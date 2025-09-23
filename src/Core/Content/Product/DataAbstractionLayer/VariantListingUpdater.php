@@ -8,6 +8,7 @@ use Doctrine\DBAL\Exception;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -48,7 +49,34 @@ class VariantListingUpdater
         $hideParentIds = [];
         $singleVariantIds = [];
 
+        $displayGroupMapping = $this->connection->fetchAllKeyValue(
+            'SELECT id, display_group FROM product WHERE id IN (:ids) AND version_id = :versionId',
+            [
+                'ids' => Uuid::fromHexToBytesList($ids),
+                'versionId' => $versionBytes,
+            ],
+            [
+                'ids' => ArrayParameterType::BINARY,
+            ]
+        );
+
+        $childDisplayGroupMapping = $this->connection->fetchAllKeyValue(
+            'SELECT parent_id, display_group FROM product WHERE parent_id IN (:ids) AND version_id = :versionId',
+            [
+                'ids' => array_keys($listingConfiguration),
+                'versionId' => $versionBytes,
+            ],
+            [
+                'ids' => ArrayParameterType::BINARY,
+            ]
+        );
+
         foreach ($listingConfiguration as $parentId => $config) {
+            $parentId = (string) $parentId;
+            $currentDisplayGroup = $displayGroupMapping[$parentId] ?? null;
+            // must mirror the `SHA2(HEX(...), 256)` expressions used by the update statements below
+            $displayGroupValue = Hasher::hash(strtoupper(Uuid::fromBytesToHex($parentId)), 'sha256');
+
             $childCount = (int) $config['child_count'];
             $groups = $config['groups'];
 
@@ -58,15 +86,23 @@ class VariantListingUpdater
 
             if ($childCount <= 0) {
                 // display parent in listing
-                $displayParentIds[] = $parentId;
+                if ($currentDisplayGroup !== $displayGroupValue) {
+                    $displayParentIds[] = $parentId;
+                }
             } else {
                 // hide parent
-                $hideParentIds[] = $parentId;
+                if ($currentDisplayGroup !== null) {
+                    $hideParentIds[] = $parentId;
+                }
             }
 
             if ($groups === []) {
+                $currentDisplayGroup = $childDisplayGroupMapping[$parentId] ?? null;
+
                 // display single variant in listing
-                $singleVariantIds[] = $parentId;
+                if (\array_key_exists($parentId, $childDisplayGroupMapping) && $currentDisplayGroup !== $displayGroupValue) {
+                    $singleVariantIds[] = $parentId;
+                }
 
                 continue;
             }

@@ -31,7 +31,6 @@ class ProductCategoryDenormalizer
     public function update(array $ids, Context $context): void
     {
         $ids = array_unique(\array_filter($ids));
-        $allIds = [];
 
         if ($ids === []) {
             return;
@@ -44,9 +43,22 @@ class ProductCategoryDenormalizer
 
         $inserts = [];
         $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
+        $deletes = [];
+
+        $oldTreesByProductId = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(product_id)), LOWER(HEX(category_id)) as category_id FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList(array_keys($categories)), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $oldTreesByProductId = FetchModeHelper::group(
+            $oldTreesByProductId,
+            static fn (array $row): string => (string) $row['category_id']
+        );
+
         foreach ($categories as $productId => $mapping) {
+            $oldTrees = $oldTreesByProductId[$productId] ?? [];
             $productId = Uuid::fromHexToBytes($productId);
-            $allIds[] = $productId;
             $categoryIds = $this->mapCategories($mapping);
 
             $json = null;
@@ -54,13 +66,16 @@ class ProductCategoryDenormalizer
                 $json = json_encode($categoryIds, \JSON_THROW_ON_ERROR);
             }
 
-            $updates->addUpdate($productId, ['category_tree' => $json]);
+            $toBeDeleted = array_values(array_diff($oldTrees, $categoryIds));
+            $toBeAdded = array_values(array_diff($categoryIds, $oldTrees));
 
-            if ($categoryIds === []) {
+            if ($toBeDeleted === [] && $toBeAdded === []) {
                 continue;
             }
 
-            foreach ($categoryIds as $id) {
+            $updates->addUpdate($productId, ['category_tree' => $json]);
+
+            foreach ($toBeAdded as $id) {
                 $inserts[] = [
                     'product_id' => $productId,
                     'product_version_id' => $versionId,
@@ -68,16 +83,22 @@ class ProductCategoryDenormalizer
                     'category_version_id' => $liveVersionId,
                 ];
             }
+
+            if ($toBeDeleted !== []) {
+                $deletes[] = ['productId' => $productId, 'categoryIds' => Uuid::fromHexToBytesList($toBeDeleted)];
+            }
         }
 
         // One transaction: until the new rows are inserted, other connections would see these products without
         // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
-        RetryableTransaction::retryable($this->connection, function () use ($allIds, $versionId, $updates, $inserts): void {
-            $this->connection->executeStatement(
-                'DELETE FROM product_category_tree WHERE `product_id` IN (:ids) AND `product_version_id` = :version',
-                ['ids' => $allIds, 'version' => $versionId],
-                ['ids' => ArrayParameterType::BINARY]
-            );
+        RetryableTransaction::retryable($this->connection, function () use ($deletes, $versionId, $updates, $inserts): void {
+            foreach ($deletes as $delete) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_category_tree WHERE `category_id` IN (:categoryIds) AND `product_id` = :productId AND `product_version_id` = :version AND `category_version_id` = :version',
+                    ['categoryIds' => $delete['categoryIds'], 'productId' => $delete['productId'], 'version' => $versionId],
+                    ['categoryIds' => ArrayParameterType::BINARY]
+                );
+            }
 
             // Executing clears the queue; retain the original for retries of the outer transaction.
             (clone $updates)->execute(['version_id' => $versionId]);

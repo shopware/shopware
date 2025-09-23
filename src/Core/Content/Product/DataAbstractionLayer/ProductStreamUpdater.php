@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\RepositoryIterator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException as DeprecatedUnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -207,10 +208,28 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $streams = $this->connection->fetchAllAssociative('SELECT id, api_filter FROM product_stream WHERE invalid = 0 AND api_filter IS NOT NULL');
 
+        if ($streams === []) {
+            return;
+        }
+
         $languageContexts = $this->getLanguageContexts($context);
+
+        /** @var list<array<string, string>> $result */
+        $result = $this->connection->fetchAllAssociative(
+            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_stream_id IN (:ids) AND product_id IN (:productIds)',
+            ['ids' => array_column($streams, 'id'), 'productIds' => Uuid::fromHexToBytesList($ids)],
+            ['ids' => ArrayParameterType::BINARY, 'productIds' => ArrayParameterType::BINARY]
+        );
+
+        $oldMatches = FetchModeHelper::group(
+            $result,
+            static fn (array $row): string => (string) $row['product_id']
+        );
 
         /** @var list<array{streamId: string, productIds: list<string>}> $matches */
         $matches = [];
+        /** @var array<string, list<string>> $deletesByStream */
+        $deletesByStream = [];
 
         foreach ($streams as $stream) {
             $filter = json_decode((string) $stream['api_filter'], true, 512, \JSON_THROW_ON_ERROR);
@@ -218,6 +237,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
+            $oldMatchesOfStream = $oldMatches[$stream['id']] ?? [];
             $criteria = $this->getCriteria($filter, $ids);
 
             if ($criteria === null) {
@@ -232,23 +252,33 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
-            if ($matchedIds === []) {
-                continue;
+            $toBeDeleted = array_values(array_diff($oldMatchesOfStream, $matchedIds));
+            $toBeAdded = array_values(array_diff($matchedIds, $oldMatchesOfStream));
+
+            if ($toBeAdded !== []) {
+                $matches[] = ['streamId' => (string) $stream['id'], 'productIds' => $toBeAdded];
             }
 
-            $matches[] = ['streamId' => (string) $stream['id'], 'productIds' => $matchedIds];
+            if ($toBeDeleted !== []) {
+                $deletesByStream[$stream['id']] = Uuid::fromHexToBytesList($toBeDeleted);
+            }
         }
 
-        RetryableTransaction::retryable($this->connection, function () use ($ids, $matches): void {
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $matches, $deletesByStream): void {
             if ($matches !== []) {
                 $this->lockProducts($ids);
             }
 
-            $this->connection->executeStatement(
-                'DELETE FROM product_stream_mapping WHERE product_id IN (:ids)',
-                ['ids' => Uuid::fromHexToBytesList($ids)],
-                ['ids' => ArrayParameterType::BINARY]
-            );
+            foreach ($deletesByStream as $streamId => $productIds) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
+                    [
+                        'ids' => $productIds,
+                        'streamId' => $streamId,
+                    ],
+                    ['ids' => ArrayParameterType::BINARY],
+                );
+            }
 
             foreach ($matches as $match) {
                 $this->insertMappings($match['productIds'], $match['streamId']);

@@ -53,7 +53,8 @@ class ProductCategoryDenormalizerTest extends TestCase
         $writes = $this->captureWrites(
             [['product_id' => $productId, 'paths' => '', 'ids' => Uuid::randomHex()]],
             static fn (ProductCategoryDenormalizer $denormalizer) => $denormalizer->update([$productId], Context::createDefaultContext()),
-            retryFirstCommit: true
+            retryFirstCommit: true,
+            storedTree: [['product_id' => $productId, 'category_id' => Uuid::randomHex()]]
         );
 
         static::assertSame([1, 1, 1, 2, 2, 2], $writes, 'The retry must replay the delete, product update and mapping insert.');
@@ -62,10 +63,11 @@ class ProductCategoryDenormalizerTest extends TestCase
     /**
      * @param list<array{product_id: string, paths: string, ids: string}> $mapping category mapping the read side returns per product
      * @param \Closure(ProductCategoryDenormalizer): void $action
+     * @param list<array{product_id: string, category_id: string}> $storedTree tree rows already stored for the products
      *
      * @return list<int|null> for every write, the number of the outermost transaction it ran in, or null outside of one
      */
-    private function captureWrites(array $mapping, \Closure $action, bool $retryFirstCommit = false): array
+    private function captureWrites(array $mapping, \Closure $action, bool $retryFirstCommit = false, array $storedTree = []): array
     {
         $recorder = new TransactionRecorder($retryFirstCommit);
 
@@ -79,6 +81,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
         $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
         $connection->method('executeQuery')->willReturn($result);
+        $connection->method('fetchAllAssociative')->willReturn($storedTree);
         $connection->method('prepare')->willReturn($statement);
         $connection->method('executeStatement')->willReturnCallback($recorder->write(...));
         $connection->method('getTransactionNestingLevel')->willReturnCallback(static fn (): int => $recorder->depth);

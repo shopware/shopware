@@ -445,16 +445,20 @@ class ProductStreamUpdaterTest extends TestCase
     public function testUpdateProductsSearchesLanguagesDependingOnTranslatedFields(string $field, int $expectedSearches): void
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
+        // first call fetches the streams, second one the existing mappings of the given products
+        $connection->method('fetchAllAssociative')->willReturnOnConsecutiveCalls(
             [
-                'id' => Uuid::randomBytes(),
-                'api_filter' => json_encode([[
-                    'type' => 'equals',
-                    'field' => $field,
-                    'value' => '1',
-                ]]),
+                [
+                    'id' => Uuid::randomBytes(),
+                    'api_filter' => json_encode([[
+                        'type' => 'equals',
+                        'field' => $field,
+                        'value' => '1',
+                    ]]),
+                ],
             ],
-        ]);
+            [],
+        );
 
         $registry = new StaticDefinitionInstanceRegistry(
             [ProductDefinition::class, ProductTranslationDefinition::class],

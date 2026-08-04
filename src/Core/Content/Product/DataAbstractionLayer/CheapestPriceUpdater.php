@@ -79,12 +79,11 @@ class CheapestPriceUpdater
             $container = new CheapestPriceContainer($prices);
             $serializedContainer = serialize($container);
 
-            // nothing has changed for the cheapest price of this product and its variants
-            if (($existingContainers[Uuid::fromHexToBytes($productId)] ?? null) === $serializedContainer) {
-                continue;
+            // The accessors below are still checked one by one, so a variant whose accessor got out
+            // of sync is repaired even when the container itself did not change.
+            if (($existingContainers[Uuid::fromHexToBytes($productId)] ?? null) !== $serializedContainer) {
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price' => $serializedContainer]);
             }
-
-            $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price' => $serializedContainer]);
 
             $variantIds = $container->getVariantIds();
 

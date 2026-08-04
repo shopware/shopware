@@ -252,6 +252,12 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
             $deletesByStream[$obsoleteStreamId] = Uuid::fromHexToBytesList($ids);
         }
 
+        if ($deletesByStream === [] && $matches === []) {
+            return;
+        }
+
+        // deleting and inserting in one transaction keeps readers from seeing a product that is
+        // temporarily missing from a stream it still belongs to
         RetryableTransaction::retryable($this->connection, function () use ($ids, $matches, $deletesByStream): void {
             if ($matches !== []) {
                 $this->lockProducts($ids);

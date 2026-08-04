@@ -87,30 +87,53 @@ class ProductCategoryDenormalizer
                 ];
             }
 
-            if ($toBeDeleted !== []) {
-                $deletes[] = ['productId' => $productId, 'categoryIds' => Uuid::fromHexToBytesList($toBeDeleted)];
+            foreach ($toBeDeleted as $id) {
+                $deletes[] = ['product_id' => $productId, 'category_id' => Uuid::fromHexToBytes($id)];
             }
         }
 
         // One transaction: until the new rows are inserted, other connections would see these products without
         // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
         RetryableTransaction::retryable($this->connection, function () use ($deletes, $versionId, $updates, $inserts): void {
-            // `category_version_id` is intentionally not constrained: the inserts below always write
-            // the live category version, so matching it against `$versionId` would never delete
-            // anything in a non live version context
-            foreach ($deletes as $delete) {
-                $this->connection->executeStatement(
-                    'DELETE FROM product_category_tree WHERE `category_id` IN (:categoryIds) AND `product_id` = :productId AND `product_version_id` = :version',
-                    ['categoryIds' => $delete['categoryIds'], 'productId' => $delete['productId'], 'version' => $versionId],
-                    ['categoryIds' => ArrayParameterType::BINARY]
-                );
-            }
+            $this->deleteTree($deletes, $versionId);
 
             // Executing clears the queue; retain the original for retries of the outer transaction.
             (clone $updates)->execute(['version_id' => $versionId]);
 
             $this->insertTree($inserts);
         });
+    }
+
+    /**
+     * `category_version_id` is intentionally not constrained: the inserts always write the live
+     * category version, so matching it against `$versionId` would never delete anything in a non
+     * live version context.
+     *
+     * @param list<array{product_id: string, category_id: string}> $deletes
+     */
+    private function deleteTree(array $deletes, string $versionId): void
+    {
+        if ($deletes === []) {
+            return;
+        }
+
+        foreach (array_chunk($deletes, 250) as $chunk) {
+            // one placeholder pair per row to delete, so the whole chunk is a single statement
+            $tuples = implode(', ', array_fill(0, \count($chunk), '(?, ?)'));
+
+            $parameters = [$versionId];
+            foreach ($chunk as $delete) {
+                $parameters[] = $delete['product_id'];
+                $parameters[] = $delete['category_id'];
+            }
+
+            $this->connection->executeStatement(
+                'DELETE FROM product_category_tree
+                    WHERE `product_version_id` = ?
+                        AND (`product_id`, `category_id`) IN (' . $tuples . ')',
+                $parameters
+            );
+        }
     }
 
     /**

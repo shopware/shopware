@@ -90,9 +90,12 @@ class ProductCategoryDenormalizer
         // One transaction: until the new rows are inserted, other connections would see these products without
         // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
         RetryableTransaction::retryable($this->connection, function () use ($deletes, $versionId, $updates, $inserts): void {
+            // `category_version_id` is intentionally not constrained: the inserts below always write
+            // the live category version, so matching it against `$versionId` would never delete
+            // anything in a non live version context
             foreach ($deletes as $delete) {
                 $this->connection->executeStatement(
-                    'DELETE FROM product_category_tree WHERE `category_id` IN (:categoryIds) AND `product_id` = :productId AND `product_version_id` = :version AND `category_version_id` = :version',
+                    'DELETE FROM product_category_tree WHERE `category_id` IN (:categoryIds) AND `product_id` = :productId AND `product_version_id` = :version',
                     ['categoryIds' => $delete['categoryIds'], 'productId' => $delete['productId'], 'version' => $versionId],
                     ['categoryIds' => ArrayParameterType::BINARY]
                 );

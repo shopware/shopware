@@ -3687,6 +3687,12 @@ Both endpoints stay pinned to the protocol revision they served before, so the n
 
 ## API
 
+### Administration sales channel proxy routes require order creation privileges
+
+The Administration Store API proxy at `/api/_proxy/store-api/{salesChannelId}/{_path}` now requires `sales_channel:read`. Creating an order through `/api/_proxy-order/{salesChannelId}` requires `order:create`. Both privileges are already part of the standard "Orders creator" permission. Integrations with custom ACL roles must add the corresponding privilege.
+
+When switching the customer for a manual order, requested checkout permissions are now restricted to the permissions supported by the Administration order flow. Unsupported permissions are ignored.
+
 ### OAuth authorization endpoint
 
 - `GET /api/oauth/authorize` starts the authorization code flow. It validates `response_type=code`, `client_id`, `redirect_uri`, `code_challenge` and `code_challenge_method=S256` and redirects the browser to the consent page of the Administration. Errors are only redirected to a redirect URI registered for the client; otherwise a JSON error is returned.

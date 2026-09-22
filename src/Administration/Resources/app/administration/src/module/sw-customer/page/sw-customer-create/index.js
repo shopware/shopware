@@ -22,6 +22,7 @@ export default {
         'customerValidationService',
         'companyAccountNameFieldsService',
         'customFieldDataProviderService',
+        'customerVatIdService',
     ],
 
     mixins: [Mixin.getByName('notification')],
@@ -35,6 +36,7 @@ export default {
             isSaveSuccessful: false,
             isLoading: false,
             customerCustomFieldSets: null,
+            billingCountry: null,
         };
     },
 
@@ -67,6 +69,14 @@ export default {
             }
 
             return Boolean(this.customer.firstName?.trim().length && this.customer.lastName?.trim().length);
+        },
+
+        countryRepository() {
+            return this.repositoryFactory.create('country');
+        },
+
+        isVatIdRequired() {
+            return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS && !!this.billingCountry?.vatIdRequired;
         },
 
         languageRepository() {
@@ -110,6 +120,10 @@ export default {
     },
 
     watch: {
+        async 'address.countryId'(countryId) {
+            this.billingCountry = countryId ? await this.countryRepository.get(countryId) : null;
+        },
+
         'customer.salesChannelId'(salesChannelId) {
             this.loadCompanyNamesRequired();
 
@@ -260,6 +274,10 @@ export default {
                 hasError = true;
             }
 
+            if (!(await this.validVatIdField())) {
+                hasError = true;
+            }
+
             if (hasError) {
                 this.createNotificationError({
                     message: this.$t('sw-customer.detail.messageSaveError'),
@@ -278,6 +296,10 @@ export default {
                 this.customer.lastName ??= '';
                 this.address.firstName ??= '';
                 this.address.lastName ??= '';
+            }
+
+            if (this.customer.vatIds) {
+                this.customer.vatIds = this.customerVatIdService.normalizeVatIds(this.customer.vatIds);
             }
 
             const languageId = await this.languageId;
@@ -328,6 +350,12 @@ export default {
                     }),
                 });
             });
+        },
+
+        async validVatIdField() {
+            const country = this.address.countryId ? await this.countryRepository.get(this.address.countryId) : null;
+
+            return this.customerVatIdService.validateVatIds(this.customer, country);
         },
 
         createErrorMessageForCompanyField() {

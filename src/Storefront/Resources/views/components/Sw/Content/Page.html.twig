@@ -6,11 +6,21 @@
     page = null
 %}
 
+{% set scrollNavigation = page.settings.scrollNavigation ?? null %}
+
 {% set attributeDefaults = {
     class: 'sw-content-page',
     'data-page-id': page.id,
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>
+    {% if scrollNavigation.active ?? false %}
+        <twig:Sw:Content:ScrollNavigation
+            :page="page"
+            :mode="scrollNavigation.mode ?? 'sidebar'"
+            :position="scrollNavigation.position ?? 'right'"
+        />
+    {% endif %}
+
     <twig:Slot :elements="page.elements" />
 </div>

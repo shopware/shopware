@@ -120,13 +120,27 @@ class SalesChannelContextPersister
         if ($affected === 0) {
             $customer = $context->getCustomer();
 
-            $this->connection->insert('sales_channel_api_context', [
-                'token' => $newToken,
-                'payload' => json_encode([]),
-                'sales_channel_id' => Uuid::fromHexToBytes($context->getSalesChannelId()),
-                'customer_id' => $customer ? Uuid::fromHexToBytes($customer->getId()) : null,
-                'updated_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-            ]);
+            // The old token's row can be gone (expired, cleaned up, or never persisted) while the customer
+            // still has a context row for this sales channel. That row is this customer's context, so hand
+            // it the new token instead of inserting a second one and violating the unique key on
+            // (sales_channel_id, customer_id). The payload is left alone: replace() renames the token, and
+            // the caller writes the payload through save() afterwards.
+            $this->connection->executeStatement(
+                <<<'SQL'
+                INSERT INTO `sales_channel_api_context` (`token`, `payload`, `sales_channel_id`, `customer_id`, `updated_at`)
+                VALUES (:newToken, :payload, :salesChannelId, :customerId, :updatedAt)
+                ON DUPLICATE KEY UPDATE
+                    `token` = :newToken,
+                    `updated_at` = :updatedAt
+                SQL,
+                [
+                    'newToken' => $newToken,
+                    'payload' => json_encode([], \JSON_THROW_ON_ERROR),
+                    'salesChannelId' => Uuid::fromHexToBytes($context->getSalesChannelId()),
+                    'customerId' => $customer ? Uuid::fromHexToBytes($customer->getId()) : null,
+                    'updatedAt' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                ]
+            );
         }
 
         $this->cartPersister->replace($oldToken, $newToken, $context);

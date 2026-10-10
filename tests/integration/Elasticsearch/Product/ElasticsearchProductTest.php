@@ -2266,14 +2266,14 @@ class ElasticsearchProductTest extends TestCase
     public function providerCheapestPricePercentageFilterAndSorting(): \Generator
     {
         yield 'Test filter with greater than 50 percent ratio sorted descending' => [
-            'ids' => ['product-3', 'product-5', 'product-2'],
+            'ids' => ['product-7', 'product-6', 'product-3', 'product-5', 'product-2'],
             'operator' => RangeFilter::GT,
             'percentage' => 50,
             'direction' => FieldSorting::DESCENDING,
         ];
 
         yield 'Test filter with greater than 50 percent ratio sorted ascending' => [
-            'ids' => ['product-2', 'product-5', 'product-3'],
+            'ids' => ['product-2', 'product-5', 'product-3', 'product-6', 'product-7'],
             'operator' => RangeFilter::GT,
             'percentage' => 50,
             'direction' => FieldSorting::ASCENDING,
@@ -2294,18 +2294,51 @@ class ElasticsearchProductTest extends TestCase
         ];
 
         yield 'Test percent ratio sorted descending' => [
-            'ids' => ['product-3', 'product-5', 'product-2', 'product-4', 'product-1', 'product-7', 'product-6'],
+            'ids' => ['product-7', 'product-6', 'product-3', 'product-5', 'product-2', 'product-4', 'product-1'],
             'operator' => null,
             'percentage' => null,
             'direction' => FieldSorting::DESCENDING,
         ];
 
         yield 'Test percent ratio sorted ascending' => [
-            'ids' => ['product-6', 'product-7', 'product-1', 'product-4', 'product-2', 'product-5', 'product-3'],
+            'ids' => ['product-1', 'product-4', 'product-2', 'product-5', 'product-3', 'product-6', 'product-7'],
             'operator' => null,
             'percentage' => null,
             'direction' => FieldSorting::ASCENDING,
         ];
+    }
+
+    public function testProductWithoutCheapestPriceHasNoPercentage(): void
+    {
+        $ids = self::$indexedIds;
+        // `variant-1` is displayed in listings and therefore indexed, but has no cheapest price of its own; its variants are sold without a list price
+        $family = ['variant-1' => $ids->get('variant-1'), 'variant-1.1' => $ids->get('variant-1.1'), 'variant-1.2' => $ids->get('variant-1.2')];
+
+        $search = function (?Filter $filter, FieldSorting ...$sortings) use ($family): array {
+            $criteria = new Criteria(array_values($family));
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addSorting(...$sortings, ...[new FieldSorting('product.productNumber')]);
+            if ($filter !== null) {
+                $criteria->addFilter($filter);
+            }
+
+            $found = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context)->getIds();
+
+            return array_map(static fn (string $id): string|false => array_search($id, $family, true), $found);
+        };
+
+        static::assertSame(
+            [
+                'ratio of 100' => ['variant-1.1', 'variant-1.2'],
+                'without ratio' => ['variant-1'],
+                'sorted by ratio, highest first' => ['variant-1.1', 'variant-1.2', 'variant-1'],
+            ],
+            [
+                'ratio of 100' => $search(new EqualsFilter('product.cheapestPrice.percentage', 100)),
+                'without ratio' => $search(new EqualsFilter('product.cheapestPrice.percentage', null)),
+                'sorted by ratio, highest first' => $search(null, new FieldSorting('product.cheapestPrice.percentage', FieldSorting::DESCENDING)),
+            ]
+        );
     }
 
     public function testNestedSorting(): void
@@ -2352,7 +2385,7 @@ class ElasticsearchProductTest extends TestCase
             $aggregation = $result->get('percentage');
 
             static::assertInstanceOf(StatsResult::class, $aggregation);
-            static::assertSame(0.0, $aggregation->getMin());
+            static::assertEqualsWithDelta(33.33, $aggregation->getMin(), 0.01, 'the lowest ratio is 50 of 150; products without a list price count as 100');
             static::assertSame(100.0, $aggregation->getMax());
         } catch (\Exception $e) {
             $this->tearDown();

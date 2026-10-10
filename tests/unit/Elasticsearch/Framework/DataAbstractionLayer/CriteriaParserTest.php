@@ -288,6 +288,14 @@ double getRatio(def accessors, def doc) {
         }\n
         return 100 - (double) doc[key].value;
     }\n
+    for (accessor in accessors) {
+        def key = accessor['key'].replace('_percentage', '');
+        if (doc.containsKey(key) && !doc[key].empty) {
+            // without a list price nothing is taken off, so the ratio is 100
+            return 100;
+        }
+    }\n
+    // a product without a cheapest price has no ratio and sorts lowest, as NULL does in SQL
     return 0;
 }\n
 return getRatio(params['accessors'], doc);\n
@@ -705,9 +713,21 @@ String getPercentageKey(def accessors, def doc) {
     return '';
 }
 
+boolean hasCheapestPrice(def accessors, def doc) {
+    for (accessor in accessors) {
+        def key = accessor['key'].replace('_percentage', '');
+        if (doc.containsKey(key) && !doc[key].empty) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 def percentageKey = getPercentageKey(params['accessors'], doc);
 
-if (percentageKey == '') {
+// a product without a cheapest price, such as a parent with variants, has no ratio
+if (percentageKey == '' && !hasCheapestPrice(params['accessors'], doc)) {
     if (params.containsKey('eq') && params['eq'] === null) {
         return true;
     }
@@ -715,7 +735,8 @@ if (percentageKey == '') {
     return false;
 }
 
-def ratio = 100 - (double) doc[percentageKey].value;
+// without a list price nothing is taken off, so the ratio is 100
+def ratio = percentageKey == '' ? 100.0 : 100 - (double) doc[percentageKey].value;
 
 def match = true;
 if (params.containsKey('eq')) {

@@ -125,6 +125,12 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
             );
         }
 
+        if ($isPercentageAccessor) {
+            // Without a list price nothing is taken off: a discount of 0, which is a ratio of 100 below.
+            // A product without a cheapest price, such as a parent with variants, stays NULL and has no ratio.
+            $select[] = \sprintf('IF(`%s`.`cheapest_price_accessor` IS NULL, NULL, 0)', $root);
+        }
+
         $result = \sprintf('COALESCE(%s)', implode(',', $select));
 
         // The DB stores the discount percentage (e.g. 25 for "25% off"), but the API

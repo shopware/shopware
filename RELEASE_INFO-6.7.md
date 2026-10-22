@@ -1045,6 +1045,12 @@ The `unit` entity has a new optional field `uneceCode` for the unit's UN/ECE Rec
 
 Only codes from these lists are saved, and they are case-sensitive. Any other value fails the write with the error code `UNIT__INVALID_UNECE_CODE` on `/uneceCode`. An empty value is stored as `null`.
 
+### Old Administration notifications are deleted
+
+The new scheduled task `notification.cleanup` deletes Administration notifications once a day when they are older than the system config value `core.notification.entryLifetimeSeconds`.
+The default is 30 days (`2592000`).
+Set it to `-1` to keep all notifications.
+
 ### Duplicate document number errors name the document type
 
 When a document cannot be generated because its number is already taken, the error now names the document type, for example `Document number 1000 has already been allocated for document type "invoice".`, and carries `number` and `documentType` as parameters.

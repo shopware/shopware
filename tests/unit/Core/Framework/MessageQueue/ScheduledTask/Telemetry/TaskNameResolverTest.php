@@ -30,6 +30,7 @@ class TaskNameResolverTest extends TestCase
         yield 'theme.delete_files passes through' => ['theme.delete_files', 'theme.delete_files'];
         yield 'telemetry.collect_periodic_metrics passes through' => ['telemetry.collect_periodic_metrics', 'telemetry.collect_periodic_metrics'];
         yield 'shopware.elasticsearch.create.alias passes through' => ['shopware.elasticsearch.create.alias', 'shopware.elasticsearch.create.alias'];
+        yield 'notification.cleanup passes through' => ['notification.cleanup', 'notification.cleanup'];
 
         // unknown / plugin names collapse to other, bounding label cardinality
         yield 'plugin custom task is other' => ['my_plugin.custom_task', 'other'];

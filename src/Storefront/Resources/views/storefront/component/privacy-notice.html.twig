@@ -10,6 +10,22 @@
         {% block component_privacy_dpi %}
             {% set cmsPath = 'frontend.cms.page' %}
             {% set privacyNoticeSnippet = feature('ACCESSIBILITY_TWEAKS') ? 'general.privacyNoticeTextModal' : 'general.privacyNoticeText' %}
+            {% set showLegalGuaranteeNotice = (requiresTermsOfService ?? true) and config('core.cart.showLegalGuaranteeNotice') %}
+            {% set legalGuaranteeNoticeModalId = 'legalGuaranteeNoticeModal' %}
+            {% set legalGuaranteeNoticeModalTagOpen = '<button type="button" class="btn btn-link-inline" aria-haspopup="dialog" data-bs-toggle="modal" data-bs-target="#' ~ legalGuaranteeNoticeModalId ~ '">' %}
+            {% set legalGuaranteeNoticeModalTagClose = '</button>' %}
+
+            {% block component_privacy_legal_guarantee_notice_paragraph %}
+                {% if showLegalGuaranteeNotice %}
+                    <p class="legal-guarantee-notice">
+                        {{ 'checkout.confirmLegalGuaranteeNotice'|trans({
+                            '%legalGuaranteeNoticeModalTagOpen%': legalGuaranteeNoticeModalTagOpen,
+                            '%legalGuaranteeNoticeModalTagClose%': legalGuaranteeNoticeModalTagClose,
+                        })|raw }}
+                    </p>
+                {% endif %}
+            {% endblock %}
+
             {% if config('core.loginRegistration.requireDataProtectionCheckbox') == 1 %}
                 {% if feature('ACCESSIBILITY_TWEAKS') %}
                     {% set dataProtectionLabel = privacyNoticeSnippet|trans({
@@ -62,21 +78,70 @@
                 <div class="data-protection-information">
                     {% block component_privacy_label %}
                         {% set cmsPath = 'frontend.cms.page' %}
-                        {% set privacyNoticeSnippet = feature('ACCESSIBILITY_TWEAKS') ? 'general.privacyNoticeTextModal' : 'general.privacyNoticeText' %}
+                        {% set privacyNoticeSnippet = 'general.privacyNoticeInformation' %}
+                        {% set privacyUrl = path(cmsPath, { id: config('core.basicInformation.privacyPage') }) %}
+                        {% set tosUrl = path(cmsPath, { id: config('core.basicInformation.tosPage') }) %}
+
+                        {% if feature('ACCESSIBILITY_TWEAKS') %}
+                            {% set privacyTagOpen = '<button type="button" class="btn btn-link-inline" aria-haspopup="dialog" data-ajax-modal="true" data-url="' ~ privacyUrl ~ '">' %}
+                            {% set tosTagOpen = '<button type="button" class="btn btn-link-inline" aria-haspopup="dialog" data-ajax-modal="true" data-url="' ~ tosUrl ~ '">' %}
+                            {% set tagClose = '</button>' %}
+                        {% else %}
+                            {% set privacyTagOpen = '<a data-ajax-modal="true" data-url="' ~ privacyUrl ~ '" href="' ~ privacyUrl ~ '">' %}
+                            {% set tosTagOpen = '<a data-ajax-modal="true" data-url="' ~ tosUrl ~ '" href="' ~ tosUrl ~ '">' %}
+                            {% set tagClose = '</a>' %}
+                        {% endif %}
 
                         <div>
                             {{ privacyNoticeSnippet|trans({
-                                '%privacyUrl%': path(cmsPath, { id: config('core.basicInformation.privacyPage') }),
-                                '%tosUrl%': path(cmsPath, { id: config('core.basicInformation.tosPage') }),
-                                '%privacyModalTagOpen%': '<button type="button" class="btn btn-link-inline" aria-haspopup="dialog" data-ajax-modal="true" data-url="' ~ path(cmsPath, { id: config('core.basicInformation.privacyPage') }) ~ '">',
-                                '%privacyModalTagClose%': '</button>',
-                                '%tosModalTagOpen%': '<button type="button" class="btn btn-link-inline" aria-haspopup="dialog" data-ajax-modal="true" data-url="' ~ path(cmsPath, { id: config('core.basicInformation.tosPage') }) ~ '">',
-                                '%tosModalTagClose%': '</button>',
+                                '%privacyModalTagOpen%': privacyTagOpen,
+                                '%privacyModalTagClose%': tagClose,
+                                '%tosModalTagOpen%': tosTagOpen,
+                                '%tosModalTagClose%': tagClose,
                             })|raw }}
                         </div>
                     {% endblock %}
                 </div>
             {% endif %}
+
+            {% block component_privacy_legal_guarantee_notice_modal %}
+                {% if showLegalGuaranteeNotice %}
+                    <div class="modal modal-lg fade"
+                         id="{{ legalGuaranteeNoticeModalId }}"
+                         tabindex="-1"
+                         role="dialog"
+                         aria-modal="true"
+                         aria-hidden="true"
+                         aria-labelledby="{{ legalGuaranteeNoticeModalId }}-header">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                {% block component_privacy_legal_guarantee_notice_modal_header %}
+                                    <div class="modal-header">
+                                        <div id="{{ legalGuaranteeNoticeModalId }}-header" class="modal-title js-pseudo-modal-template-title-element h5">
+                                            {{ 'checkout.confirmLegalGuaranteeNoticeLink'|trans|sw_sanitize }}
+                                        </div>
+                                        <button class="btn-close close"
+                                                type="button"
+                                                data-bs-dismiss="modal"
+                                                aria-label="{{ 'global.default.close'|trans|striptags }}">
+                                        </button>
+                                    </div>
+                                {% endblock %}
+
+                                {% block component_privacy_legal_guarantee_notice_modal_body %}
+                                    <div class="modal-body confirm-legal-guarantee-notice">
+                                        <a href="{{ context.languageId|sw_legal_guarantee_notice_link }}"
+                                           target="_blank"
+                                           rel="noopener">
+                                            {{ context.languageId|sw_legal_guarantee_notice }}
+                                        </a>
+                                    </div>
+                                {% endblock %}
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            {% endblock %}
         {% endblock %}
     </fieldset>
 {% endblock %}

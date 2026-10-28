@@ -41,9 +41,10 @@
     "required": "*",
     "requiredFields": "Fields marked with asterisks (*) are required.",
     "privacyTitle": "Privacy",
-    "privacyNoticeText": "By selecting continue you confirm that you have read our <a data-ajax-modal=\"true\" data-url=\"%privacyUrl%\" href=\"%privacyUrl%\" title=\"Data protection information\">data protection information</a> and accepted our <a data-ajax-modal=\"true\" data-url=\"%tosUrl%\" href=\"%tosUrl%\" title=\"general terms and conditions\">general terms and conditions</a>.",
-    "privacyNoticeTextModal": "By selecting continue you confirm that you have read our %privacyModalTagOpen%data protection information%privacyModalTagClose% and accepted our %tosModalTagOpen%general terms and conditions%tosModalTagClose%.",
-    "privacyNoticeTextPage": "By selecting continue you confirm that you have read our <a href=\"%privacyUrl%\">data protection information</a> and accepted our <a href=\"%tosUrl%\">general terms and conditions</a>.",
+    "privacyNoticeText": "I have acknowledged the <a data-ajax-modal=\"true\" data-url=\"%privacyUrl%\" href=\"%privacyUrl%\" title=\"Privacy policy\">privacy policy</a> and have read and agree to the <a data-ajax-modal=\"true\" data-url=\"%tosUrl%\" href=\"%tosUrl%\" title=\"general terms and conditions\">general terms and conditions</a>.",
+    "privacyNoticeTextModal": "I have acknowledged the %privacyModalTagOpen%privacy policy%privacyModalTagClose% and have read and agree to the %tosModalTagOpen%general terms and conditions%tosModalTagClose%.",
+    "privacyNoticeTextPage": "I have acknowledged the <a href=\"%privacyUrl%\">privacy policy</a> and have read and agree to the <a href=\"%tosUrl%\">general terms and conditions</a>.",
+    "privacyNoticeInformation": "Please note our %privacyModalTagOpen%privacy policy%privacyModalTagClose% and %tosModalTagOpen%general terms and conditions%tosModalTagClose%.",
     "privacyLink": "Privacy policy",
     "imprintLink": "Imprint",
     "404ErrorPageHeader": "Page not found",
@@ -199,7 +200,7 @@
     "personalPhoneLabel": "Phone",
     "personalPhonePlaceholder": "Enter phone number...",
     "registerDifferentShipping": "Shipping and billing address do not match.",
-    "registerSubmit": "Continue",
+    "registerSubmit": "Register",
     "greetings": "Hello, ",
     "overviewLink": "Overview",
     "profileLink": "Your profile",
@@ -427,6 +428,7 @@
     "registerMetaTitle": "Shipping information",
     "registerGuestmodeLabel": "Do not create a customer account.",
     "registerCustomermodeLabel": "Create a customer account.",
+    "registerSubmit": "Continue",
     "cartTitle": "Shopping cart",
     "cartMetaTitle": "Shopping cart",
     "cartHeader": "Shopping cart",
@@ -493,6 +495,7 @@
     "confirmRevocationNoticeModal": "Please note our %revocationModalTagOpen%cancellation policy%revocationModalTagClose%.",
     "confirmRevocationNoticePage": "Please note our <a href=\"%url%\">cancellation policy</a>.",
     "confirmLegalGuaranteeNoticeLink": "Your legal guarantee rights",
+    "confirmLegalGuaranteeNotice": "Please note %legalGuaranteeNoticeModalTagOpen%your legal guarantee rights%legalGuaranteeNoticeModalTagClose%.",
     "confirmTermsText": "I have read and accepted the <a class=\"checkout-confirm-terms-modal\" data-ajax-modal=\"true\" data-url=\"%url%\" href=\"%url%\">general terms and conditions</a>.",
     "confirmTermsTextWithGuarantee": "I have read and accepted the <a class=\"checkout-confirm-terms-modal\" data-ajax-modal=\"true\" data-url=\"%url%\" href=\"%url%\">general terms and conditions</a> and acknowledged %legalGuaranteeNoticeModalTagOpen%my legal guarantee rights%legalGuaranteeNoticeModalTagClose%.",
     "confirmTermsTextModal": "I have read and accepted the %tosModalTagOpen%general terms and conditions%tosModalTagClose%.",
@@ -655,6 +658,9 @@
   "detail": {
     "garanLabelShowLink": "Show GARAN label",
     "garanLabelHideLink": "Hide GARAN label",
+    "garanLabelTitle": "GARAN label",
+    "garanLabelYourEuropeLink": "Information about the commercial guarantee of durability on Your Europe (opens in a new tab)",
+    "garanTermsLink": "Guarantee terms",
     "ordernumberLabel": "Product number:",
     "productNumberLabel": "Product number:",
     "addProduct": "Add to shopping cart",
@@ -798,7 +804,13 @@
     "groupComfortFeaturesVimeoVideo": "Vimeo video",
     "groupMarketing": "Marketing",
     "groupMarketingDescription": "Allows Google to collect personal data for online advertising and marketing.",
-    "groupMarketingAdConsent": "Google Advertising"
+    "groupMarketingAdConsent": "Google Advertising",
+    "wishlist" : {
+      "description": "In order to use the wishlist functionality you need to accept the \"wishlist cookie\" or log in to your account.",
+      "title": "Missing cookie",
+      "accept": "Accept cookie",
+      "login": "Log In"
+    }
   },
   "ellipsis": {
     "expandLabel": "show more",

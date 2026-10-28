@@ -42,8 +42,9 @@
     "requiredFields": "Die mit einem Stern (*) markierten Felder sind Pflichtfelder.",
     "privacyTitle": "Datenschutz",
     "privacyNoticeText": "Ich habe die <a data-ajax-modal=\"true\" data-url=\"%privacyUrl%\" href=\"%privacyUrl%\" title=\"Datenschutzbestimmungen\">Datenschutzbestimmungen</a> zur Kenntnis genommen und die <a data-ajax-modal=\"true\" data-url=\"%tosUrl%\" href=\"%tosUrl%\" title=\"AGB\">AGB</a> gelesen und bin mit ihnen einverstanden.",
-    "privacyNoticeTextModal": "Ich habe die %privacyModalTagOpen%Datenschutzbestimmungen%privacyModalTagClose% zur Kenntnis genommen und meine %tosModalTagOpen%gesetzlichen Gewährleistungsrechte%tosModalTagClose% zur Kenntnis genommen und bin mit ihnen einverstanden.",
+    "privacyNoticeTextModal": "Ich habe die %privacyModalTagOpen%Datenschutzbestimmungen%privacyModalTagClose% zur Kenntnis genommen und die %tosModalTagOpen%AGB%tosModalTagClose% gelesen und bin mit ihnen einverstanden.",
     "privacyNoticeTextPage": "Ich habe die <a href=\"%privacyUrl%\">Datenschutzbestimmungen</a> zur Kenntnis genommen und die <a href=\"%tosUrl%\">AGB</a> gelesen und bin mit ihnen einverstanden.",
+    "privacyNoticeInformation": "Bitte beachten Sie unsere %privacyModalTagOpen%Datenschutzbestimmungen%privacyModalTagClose% und %tosModalTagOpen%AGB%tosModalTagClose%.",
     "privacyLink": "Datenschutz",
     "imprintLink": "Impressum",
     "404ErrorPageHeader": "Seite nicht gefunden",
@@ -199,7 +200,7 @@
     "personalPhoneLabel": "Telefon",
     "personalPhonePlaceholder": "Telefonnummer eingeben ...",
     "registerDifferentShipping": "Lieferadresse weicht von Rechnungsadresse ab.",
-    "registerSubmit": "Weiter",
+    "registerSubmit": "Registrieren",
     "greetings": "Hallo, ",
     "overviewLink": "Übersicht",
     "profileLink": "Persönliches Profil",
@@ -427,6 +428,7 @@
     "registerMetaTitle": "Versandinformationen",
     "registerGuestmodeLabel": "Kein Kundenkonto anlegen.",
     "registerCustomermodeLabel": "Kundenkonto anlegen.",
+    "registerSubmit": "Weiter",
     "cartTitle": "Warenkorb",
     "cartMetaTitle": "Warenkorb",
     "cartHeader": "Warenkorb",
@@ -493,6 +495,7 @@
     "confirmRevocationNoticeModal": "Bitte beachten Sie die %revocationModalTagOpen%Widerrufsbelehrung%revocationModalTagClose%.",
     "confirmRevocationNoticePage": "Bitte beachten Sie die <a href=\"%url%\">Widerrufsbelehrung</a>.",
     "confirmLegalGuaranteeNoticeLink": "Ihre gesetzlichen Gewährleistungsrechte",
+    "confirmLegalGuaranteeNotice": "Bitte beachten Sie %legalGuaranteeNoticeModalTagOpen%Ihre gesetzlichen Gewährleistungsrechte%legalGuaranteeNoticeModalTagClose%.",
     "confirmTermsText": "Ich habe die <a data-ajax-modal=\"true\" data-url=\"%url%\" href=\"%url%\" title=\"AGB\">AGB</a> gelesen und bin mit ihnen einverstanden.",
     "confirmTermsTextWithGuarantee": "Ich habe die <a data-ajax-modal=\"true\" data-url=\"%url%\" href=\"%url%\" title=\"AGB\">AGB</a> gelesen und bin mit ihnen einverstanden und bestätige %legalGuaranteeNoticeModalTagOpen%meine gesetzlichen Gewährleistungsrechte%legalGuaranteeNoticeModalTagClose%.",
     "confirmTermsTextModal": "Ich habe die %tosModalTagOpen%AGB%tosModalTagClose% gelesen und bin mit ihnen einverstanden.",
@@ -655,6 +658,9 @@
   "detail": {
     "garanLabelShowLink": "GARAN-Kennzeichnung anzeigen",
     "garanLabelHideLink": "GARAN-Kennzeichnung ausblenden",
+    "garanLabelTitle": "GARAN-Kennzeichnung",
+    "garanLabelYourEuropeLink": "Informationen zur gewerblichen Haltbarkeitsgarantie auf „Ihr Europa“ (öffnet in einem neuen Tab)",
+    "garanTermsLink": "Garantiebedingungen",
     "ordernumberLabel": "Produktnummer:",
     "productNumberLabel": "Produktnummer:",
     "addProduct": "In den Warenkorb",
@@ -798,7 +804,13 @@
     "groupComfortFeaturesVimeoVideo": "Vimeo-Video",
     "groupMarketing": "Marketing",
     "groupMarketingDescription": "Erlaubt es Google, personenbezogene Daten für Online-Werbung und Marketing zu sammeln.",
-    "groupMarketingAdConsent": "Google Werbung und Marketing"
+    "groupMarketingAdConsent": "Google Werbung und Marketing",
+    "wishlist": {
+      "description": "Um die Merkzettel-Funktion nutzen zu können, müssen Sie den \"Merkzettel-Cookie\" akzeptieren oder sich in Ihr Konto einloggen.",
+      "title": "Fehlender Cookie",
+      "accept": "Cookie akzeptieren",
+      "login": "Anmelden"
+    }
   },
   "ellipsis": {
     "expandLabel": "mehr anzeigen",

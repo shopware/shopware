@@ -1644,6 +1644,18 @@ class ProductRepositoryTest extends TestCase
         static::assertNull($stored[$ids->get('red')]);
         static::assertSame('0', $stored[$ids->get('green')]);
 
+        // The Administration reads variants without inheritance and needs null to show the switch as inherited.
+        $rawVariants = $this->repository->search(new Criteria($ids->getList(['red', 'green'])), $this->context);
+
+        $red = $rawVariants->getEntities()->get($ids->get('red'));
+        static::assertInstanceOf(ProductEntity::class, $red);
+        static::assertNull($red->get('guaranteeConfirmed'));
+        static::assertFalse($red->isGuaranteeConfirmed());
+
+        $green = $rawVariants->getEntities()->get($ids->get('green'));
+        static::assertInstanceOf(ProductEntity::class, $green);
+        static::assertFalse($green->get('guaranteeConfirmed'));
+
         $context = Context::createDefaultContext();
         $context->setConsiderInheritance(true);
 
@@ -1656,6 +1668,65 @@ class ProductRepositoryTest extends TestCase
         $green = $variants->getEntities()->get($ids->get('green'));
         static::assertInstanceOf(ProductEntity::class, $green);
         static::assertFalse($green->isGuaranteeConfirmed());
+    }
+
+    public function testGuaranteeTermsInheritance(): void
+    {
+        $ids = new IdsCollection();
+
+        $products = [
+            [
+                'id' => $ids->create('parent'),
+                'productNumber' => Uuid::randomHex(),
+                'name' => 'T-shirt',
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+                'tax' => ['name' => 'test', 'taxRate' => 15],
+                'stock' => 10,
+                'guaranteeTermsMedia' => ['id' => $ids->create('terms'), 'fileName' => 'guarantee-terms'],
+                'guaranteeTermsUrl' => 'https://example.com/guarantee-terms',
+            ],
+            [
+                'id' => $ids->create('red'),
+                'productNumber' => Uuid::randomHex(),
+                'parentId' => $ids->get('parent'),
+                'name' => 'red',
+                'stock' => 10,
+            ],
+            [
+                'id' => $ids->create('green'),
+                'productNumber' => Uuid::randomHex(),
+                'parentId' => $ids->get('parent'),
+                'name' => 'green',
+                'stock' => 10,
+                'guaranteeTermsUrl' => 'https://example.com/green-guarantee-terms',
+            ],
+        ];
+
+        $this->repository->create($products, $this->context);
+
+        $rawRed = $this->repository->search(new Criteria([$ids->get('red')]), $this->context)->getEntities()->first();
+        static::assertInstanceOf(ProductEntity::class, $rawRed);
+        static::assertNull($rawRed->getGuaranteeTermsMediaId());
+        static::assertNull($rawRed->getGuaranteeTermsUrl());
+
+        $context = Context::createDefaultContext();
+        $context->setConsiderInheritance(true);
+
+        $criteria = new Criteria($ids->getList(['red', 'green']));
+        $criteria->addAssociation('guaranteeTermsMedia');
+
+        $variants = $this->repository->search($criteria, $context)->getEntities();
+
+        $red = $variants->get($ids->get('red'));
+        static::assertInstanceOf(ProductEntity::class, $red);
+        static::assertSame($ids->get('terms'), $red->getGuaranteeTermsMediaId());
+        static::assertSame($ids->get('terms'), $red->getGuaranteeTermsMedia()?->getId());
+        static::assertSame('https://example.com/guarantee-terms', $red->getGuaranteeTermsUrl());
+
+        $green = $variants->get($ids->get('green'));
+        static::assertInstanceOf(ProductEntity::class, $green);
+        static::assertSame($ids->get('terms'), $green->getGuaranteeTermsMedia()?->getId());
+        static::assertSame('https://example.com/green-guarantee-terms', $green->getGuaranteeTermsUrl());
     }
 
     public function testVariantInheritanceWithCategories(): void

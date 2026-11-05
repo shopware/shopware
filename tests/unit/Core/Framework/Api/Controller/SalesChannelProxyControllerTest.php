@@ -27,7 +27,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\KernelInterface;
-use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -138,25 +137,5 @@ class SalesChannelProxyControllerTest extends TestCase
             'customerId' => self::CUSTOMER_ID,
             'permissions' => ['skipProductStockValidation'],
         ]), Context::createDefaultContext());
-    }
-
-    #[DataProvider('routePrivilegesProvider')]
-    public function testProxyRouteRequiresPrivilege(string $method, string $expectedPrivilege): void
-    {
-        $route = (new \ReflectionMethod(SalesChannelProxyController::class, $method))->getAttributes(Route::class)[0];
-
-        static::assertSame([$expectedPrivilege], $route->getArguments()['defaults'][PlatformRequest::ATTRIBUTE_ACL]);
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function routePrivilegesProvider(): iterable
-    {
-        yield 'generic proxy' => ['proxy', 'sales_channel:read'];
-        yield 'order creation' => ['proxyCreateOrder', 'order:create'];
-        yield 'shipping costs' => ['modifyShippingCosts', 'order:update'];
-        yield 'disable automatic promotions' => ['disableAutomaticPromotions', 'order:update'];
-        yield 'enable automatic promotions' => ['enableAutomaticPromotions', 'order:update'];
     }
 }

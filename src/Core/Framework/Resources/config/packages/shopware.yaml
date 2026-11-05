@@ -334,6 +334,7 @@ shopware:
         enable_url_upload_feature: true
         enable_url_validation: true
         url_upload_max_size: 0
+        allowed_protocols: ['http', 'https', 'ftp']
         remote_thumbnails:
             enable: false
             pattern: '{mediaUrl}/{mediaPath}?width={width}&ts={mediaUpdatedAt}'
@@ -610,5 +611,6 @@ shopware:
         search_keyword:
             relevant_keyword_count: 8
     app_system:
+        enable_url_validation: true
         allow_unencrypted_traffic: false
         allowed_private_ip_addresses: []

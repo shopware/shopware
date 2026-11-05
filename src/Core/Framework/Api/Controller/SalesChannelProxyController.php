@@ -465,12 +465,11 @@ class SalesChannelProxyController extends AbstractController
         $salesChannelId = $salesChannelContext->getSalesChannelId();
 
         $payload = $this->contextPersister->load($contextToken, $salesChannelId);
-        $requestPermissions = $request->request->has(SalesChannelContextService::PERMISSIONS)
-            ? $request->request->all(SalesChannelContextService::PERMISSIONS)
-            : null;
+        $requestPermissions = $request->request->all()[SalesChannelContextService::PERMISSIONS] ?? [];
+        $requestPermissions = \is_array($requestPermissions) ? $requestPermissions : [];
 
         $permissions = self::ADMIN_ORDER_PERMISSIONS;
-        if ($requestPermissions !== null) {
+        if ($request->request->has(SalesChannelContextService::PERMISSIONS)) {
             $permissions = \array_filter(
                 self::ADMIN_ORDER_PERMISSIONS,
                 static fn (string $permission): bool => \in_array($permission, $requestPermissions, true),

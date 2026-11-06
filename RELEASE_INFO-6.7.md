@@ -1467,6 +1467,10 @@ The additional migrations get later timestamps, so they run after the tables the
 bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
 ```
 
+### Deprecated `PluginZipImportCommand::$cacheClearer`
+
+The property is unused and will be removed in 6.8.
+
 ## API
 
 ### Checkout draft route

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Checkout\Customer\SalesChannel;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryDefinition;
 use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerRecoveryIsExpiredRoute;
 use Shopware\Core\Defaults;
@@ -13,6 +14,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Random;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -46,9 +48,20 @@ class CustomerRecoveryRouteTest extends TestCase
             [
                 'id' => $this->hashId,
                 'customerId' => $customerId,
-                'hash' => $this->hash,
+                'hash' => static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash),
             ],
         ], Context::createDefaultContext());
+    }
+
+    public function testStoredDigestIsNotAcceptedAsToken(): void
+    {
+        $customerRecoveryRoute = static::getContainer()->get(CustomerRecoveryIsExpiredRoute::class);
+
+        $context = static::getContainer()->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $digest = static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash);
+
+        static::expectException(ConstraintViolationException::class);
+        $customerRecoveryRoute->load(new RequestDataBag(['hash' => $digest]), $context);
     }
 
     public function testNotDecorated(): void

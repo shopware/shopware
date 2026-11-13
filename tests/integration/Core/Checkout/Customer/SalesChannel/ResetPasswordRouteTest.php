@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
@@ -192,13 +193,9 @@ class ResetPasswordRouteTest extends TestCase
 
     public function testPlaintextRecoveryRowIsRejected(): void
     {
-        $customerId = $this->createCustomer('shopware1234', 'plaintext@test.de');
-        $token = Random::getAlphanumericString(32);
+        Feature::skipTestIfInActive('v6.8.0.0', $this);
 
-        static::getContainer()->get('customer_recovery.repository')->create([[
-            'customerId' => $customerId,
-            'hash' => $token,
-        ]], Context::createDefaultContext());
+        $token = $this->createPlaintextRecovery('plaintext@test.de');
 
         $this->browser
             ->request(
@@ -215,6 +212,45 @@ class ResetPasswordRouteTest extends TestCase
 
         static::assertArrayHasKey('errors', $response);
         static::assertSame('CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED', $response['errors'][0]['code']);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
+     */
+    public function testPlaintextRecoveryRowIsAcceptedBeforeV68(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $token = $this->createPlaintextRecovery('plaintext@test.de');
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/recovery-password-confirm',
+                [
+                    'hash' => $token,
+                    'newPassword' => 'password123456',
+                    'newPasswordConfirm' => 'password123456',
+                ]
+            );
+
+        static::assertSame(200, $this->browser->getResponse()->getStatusCode(), (string) $this->browser->getResponse()->getContent());
+    }
+
+    /**
+     * @return string the token written to the row as an extension would before 6.8
+     */
+    private function createPlaintextRecovery(string $email): string
+    {
+        $customerId = $this->createCustomer('shopware1234', $email);
+        $token = Random::getAlphanumericString(32);
+
+        static::getContainer()->get('customer_recovery.repository')->create([[
+            'customerId' => $customerId,
+            'hash' => $token,
+        ]], Context::createDefaultContext());
+
+        return $token;
     }
 
     /**

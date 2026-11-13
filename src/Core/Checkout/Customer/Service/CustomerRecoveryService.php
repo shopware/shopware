@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Util\RecoveryTokenHasher;
@@ -27,9 +28,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *
  * Call `generateRecovery()` when you have already resolved the customer yourself, for example after creating
  * one from an import, a point of sale, or a guest conversion. It replaces the customer's current recovery,
- * stores only a keyed digest of the new token, builds the reset URL and dispatches
- * `CustomerAccountRecoverRequestEvent`, which sends the mail. The plaintext token exists only inside that URL
- * and in `PasswordRecoveryUrlEvent`; it is never persisted and cannot be read back from the entity.
+ * stores the new token, builds the reset URL and dispatches `CustomerAccountRecoverRequestEvent`, which sends
+ * the mail. With `v6.8.0.0` active only a keyed digest of the token is stored: the plaintext token then exists
+ * only inside that URL and in `PasswordRecoveryUrlEvent`, and cannot be read back from the entity.
  *
  * Call `isTokenExpired()` to check a token a customer submits, and `resetPassword()` to redeem it.
  * The token is single use: a successful reset deletes the recovery.
@@ -83,7 +84,7 @@ class CustomerRecoveryService
 
         $this->customerRecoveryRepository->create([[
             'customerId' => $customerId,
-            'hash' => $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, $token),
+            'hash' => $this->toStoredValue($token),
         ]], $repoContext);
 
         $recovery = $this->customerRecoveryRepository->search($criteria, $repoContext)->getEntities()->first();
@@ -152,10 +153,24 @@ class CustomerRecoveryService
     private function findByToken(#[\SensitiveParameter] string $token, Context $context): ?CustomerRecoveryEntity
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, $token)));
+        $criteria->addFilter(new EqualsFilter('hash', $this->toStoredValue($token)));
         $criteria->addAssociation('customer');
 
         return $this->customerRecoveryRepository->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
+     * The value `customer_recovery.hash` holds for a token: the keyed digest, or the token itself before 6.8,
+     * where extensions still write and read plaintext rows.
+     */
+    private function toStoredValue(#[\SensitiveParameter] string $token): string
+    {
+        // @deprecated tag:v6.8.0 - remove the condition, the stored value is always the digest
+        if (!Feature::isActive('v6.8.0.0')) {
+            return $token;
+        }
+
+        return $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, $token);
     }
 
     private function isExpired(CustomerRecoveryEntity $recovery): bool

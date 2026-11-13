@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
 use Shopware\Core\Framework\Log\Package;
@@ -50,6 +51,8 @@ class UserRecoveryControllerTest extends TestCase
 
     public function testCheckUserRecoveryRejectsAPlaintextRow(): void
     {
+        Feature::skipTestIfInActive('v6.8.0.0', $this);
+
         $token = $this->createPlaintextRow(self::VALID_EMAIL);
 
         $this->getBrowser()->request('GET', '/api/_action/user/user-recovery/hash', ['hash' => $token]);

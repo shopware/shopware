@@ -388,6 +388,39 @@ class UserRecoveryServiceTest extends TestCase
         );
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testGenerateUserRecoveryStoresTheMailedTokenBeforeV68(): void
+    {
+        $recoveryRepository = $this->createRecoveryRepositoryForGeneration();
+
+        $recoveryUrl = $this->getGeneratedRecoveryUrl(static::createStub(RouterInterface::class), $recoveryRepository);
+        $token = substr($recoveryUrl, \strlen('https://shop.example.com/admin#/login/user-recovery/'));
+
+        static::assertSame($token, $recoveryRepository->creates[0][0]['hash']);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCheckHashLooksUpThePlaintextTokenBeforeV68(): void
+    {
+        $recoveryEntity = new UserRecoveryEntity();
+        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
+        $recoveryEntity->setCreatedAt(new \DateTimeImmutable());
+
+        $recoveryRepository = new StaticEntityRepository([
+            new UserRecoveryCollection([$recoveryEntity]),
+        ], new UserRecoveryDefinition());
+
+        static::assertTrue($this->createLookupService($recoveryRepository)->checkHash(self::HASH, Context::createDefaultContext()));
+
+        static::assertEquals([new EqualsFilter('hash', self::HASH)], $recoveryRepository->searchedCriteria[0]->getFilters());
+    }
+
     public function testCheckHashLooksUpTheDigestOfTheSubmittedToken(): void
     {
         $recoveryEntity = new UserRecoveryEntity();

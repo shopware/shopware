@@ -23,6 +23,7 @@ use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
@@ -98,6 +99,29 @@ class CustomerRecoveryServiceTest extends TestCase
         static::assertSame($this->context, $requestEvent->getSalesChannelContext());
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testGenerateRecoveryStoresThePlaintextTokenBeforeV68(): void
+    {
+        $recovery = $this->createRecovery();
+        $repository = new StaticEntityRepository([
+            [],
+            new CustomerRecoveryCollection([$recovery]),
+        ], new CustomerRecoveryDefinition());
+
+        $token = null;
+        $this->dispatcher->addListener(PasswordRecoveryUrlEvent::class, static function (PasswordRecoveryUrlEvent $event) use (&$token): void {
+            $token = $event->getHash();
+        });
+
+        $this->createService($repository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
+
+        static::assertIsString($token);
+        static::assertSame($token, $repository->creates[0][0]['hash']);
+    }
+
     public function testGenerateRecoveryDeletesNothingWhenTheCustomerHasNoRecovery(): void
     {
         $recovery = $this->createRecovery();
@@ -165,6 +189,23 @@ class CustomerRecoveryServiceTest extends TestCase
 
         $expectedDigest = $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, self::TOKEN);
         static::assertEquals([new EqualsFilter('hash', $expectedDigest)], $repository->searchedCriteria[0]->getFilters());
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testIsTokenExpiredLooksUpThePlaintextTokenBeforeV68(): void
+    {
+        $recovery = $this->createRecovery();
+        $recovery->setCreatedAt(new \DateTimeImmutable('2026-11-11 11:00:00'));
+        $repository = new StaticEntityRepository([
+            new CustomerRecoveryCollection([$recovery]),
+        ], new CustomerRecoveryDefinition());
+
+        static::assertFalse($this->createService($repository)->isTokenExpired(self::TOKEN, Context::createDefaultContext()));
+
+        static::assertEquals([new EqualsFilter('hash', self::TOKEN)], $repository->searchedCriteria[0]->getFilters());
     }
 
     public function testIsTokenExpiredThrowsForAnUnknownToken(): void

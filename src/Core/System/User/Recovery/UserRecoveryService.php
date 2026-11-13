@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
@@ -73,7 +74,7 @@ class UserRecoveryService
 
         $recoveryData = [
             'userId' => $userId,
-            'hash' => $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token),
+            'hash' => $this->toStoredValue($token),
         ];
 
         $this->userRecoveryRepo->create([$recoveryData], $context);
@@ -121,13 +122,15 @@ class UserRecoveryService
      */
     public function checkHash(#[\SensitiveParameter] string $hash, Context $context): bool
     {
-        return $this->findValidRecovery($hash, $context) !== null;
+        $recovery = $this->findRecovery($hash, $context);
+
+        return $recovery !== null && !$this->isExpired($recovery);
     }
 
     public function updatePassword(#[\SensitiveParameter] string $hash, #[\SensitiveParameter] string $password, Context $context): bool
     {
-        $recovery = $this->findValidRecovery($hash, $context);
-        if ($recovery === null) {
+        $recovery = $this->findRecovery($hash, $context);
+        if ($recovery === null || $this->isExpired($recovery)) {
             return false;
         }
 
@@ -148,7 +151,12 @@ class UserRecoveryService
      */
     public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
     {
-        return $this->findValidRecovery($hash, $context, withUser: true)?->getUser();
+        $recovery = $this->findRecovery($hash, $context, withUser: true);
+        if ($recovery === null || $this->isExpired($recovery)) {
+            return null;
+        }
+
+        return $recovery->getUser();
     }
 
     private function getUserIdByEmail(string $userEmail, Context $context): ?string
@@ -168,28 +176,38 @@ class UserRecoveryService
     }
 
     /**
-     * Resolves the recovery for a submitted token and applies the expiry, so every lookup by token shares one rule.
+     * Resolves the recovery for a submitted token, so every lookup by token shares one rule.
      */
-    private function findValidRecovery(#[\SensitiveParameter] string $hash, Context $context, bool $withUser = false): ?UserRecoveryEntity
+    private function findRecovery(#[\SensitiveParameter] string $hash, Context $context, bool $withUser = false): ?UserRecoveryEntity
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash)));
+        $criteria->addFilter(new EqualsFilter('hash', $this->toStoredValue($hash)));
         if ($withUser) {
             $criteria->addAssociation('user');
         }
 
-        $recovery = $this->getUserRecovery($criteria, $context);
-        if ($recovery === null) {
-            return null;
-        }
+        return $this->getUserRecovery($criteria, $context);
+    }
 
+    private function isExpired(UserRecoveryEntity $recovery): bool
+    {
         $validSince = $this->clock->now()->sub(new \DateInterval(self::TOKEN_LIFETIME));
         $createdAt = $recovery->getCreatedAt();
-        if ($createdAt === null || $createdAt <= $validSince) {
-            return null;
+
+        return $createdAt === null || $createdAt <= $validSince;
+    }
+
+    /**
+     * The value `user_recovery.hash` holds for a token: the keyed digest, or the token itself before 6.8.
+     */
+    private function toStoredValue(#[\SensitiveParameter] string $token): string
+    {
+        // @deprecated tag:v6.8.0 - remove the condition, the stored value is always the digest
+        if (!Feature::isActive('v6.8.0.0')) {
+            return $token;
         }
 
-        return $recovery;
+        return $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token);
     }
 
     private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void

@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
@@ -105,7 +106,8 @@ class UserRecoveryServiceTest extends TestCase
         $userId = $user->getId();
         $creatData = [
             'createdAt' => $createdTime,
-            'hash' => $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash),
+            // @deprecated tag:v6.8.0 - seed the digest only
+            'hash' => Feature::isActive('v6.8.0.0') ? $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash) : $hash,
             'userId' => $userId,
         ];
 
@@ -155,6 +157,8 @@ class UserRecoveryServiceTest extends TestCase
 
     public function testStoredHashIsNotTheMailedToken(): void
     {
+        Feature::skipTestIfInActive('v6.8.0.0', $this);
+
         $token = $this->createRecovery(self::VALID_EMAIL);
 
         $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
@@ -164,12 +168,42 @@ class UserRecoveryServiceTest extends TestCase
         static::assertSame($this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token), $recovery->getHash());
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
+     */
+    public function testStoredHashIsTheMailedTokenBeforeV68(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $token = $this->createRecovery(self::VALID_EMAIL);
+
+        $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
+        static::assertInstanceOf(UserRecoveryEntity::class, $recovery);
+
+        static::assertSame($token, $recovery->getHash());
+    }
+
     public function testPlaintextRowIsNotRedeemable(): void
     {
+        Feature::skipTestIfInActive('v6.8.0.0', $this);
+
         $token = $this->createPlaintextRow();
 
         static::assertFalse($this->userRecoveryService->checkHash($token, $this->context));
         static::assertNull($this->userRecoveryService->getUserByHash($token, $this->context));
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
+     */
+    public function testPlaintextRowIsRedeemableBeforeV68(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $token = $this->createPlaintextRow();
+
+        static::assertTrue($this->userRecoveryService->checkHash($token, $this->context));
+        static::assertInstanceOf(UserEntity::class, $this->userRecoveryService->getUserByHash($token, $this->context));
     }
 
     public function testUpdatePassword(): void

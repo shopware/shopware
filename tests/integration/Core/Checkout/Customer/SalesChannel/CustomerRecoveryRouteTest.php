@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerRecoveryIsExpiredRoute;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -48,7 +49,10 @@ class CustomerRecoveryRouteTest extends TestCase
             [
                 'id' => $this->hashId,
                 'customerId' => $customerId,
-                'hash' => static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash),
+                // @deprecated tag:v6.8.0 - seed the digest only
+                'hash' => Feature::isActive('v6.8.0.0')
+                    ? static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash)
+                    : $this->hash,
             ],
         ], Context::createDefaultContext());
     }

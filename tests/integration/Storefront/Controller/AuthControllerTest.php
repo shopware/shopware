@@ -26,6 +26,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
 use Shopware\Core\Framework\Log\Package;
@@ -941,7 +942,10 @@ class AuthControllerTest extends TestCase
             [
                 'id' => $hashId,
                 'customerId' => $customer->getId(),
-                'hash' => static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $hash),
+                // @deprecated tag:v6.8.0 - seed the digest only
+                'hash' => Feature::isActive('v6.8.0.0')
+                    ? static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $hash)
+                    : $hash,
             ],
         ], Context::createDefaultContext());
 

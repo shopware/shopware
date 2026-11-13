@@ -658,6 +658,45 @@ Custom conditions that read the cart's line items or deliveries work inside the 
 With the `v6.8.0.0` feature flag active, the rule builder offers "Whole cart" or "This delivery" on the cart weight, cart volume and free shipping item conditions.
 "This delivery" wraps the condition in the new container, "Whole cart" stays the default.
 The Administration doesn't offer rules using it for payment methods or promotions, because only shipping method availability and price rows evaluate a rule per delivery.
+### Password recovery tokens are stored as keyed digests
+
+Admin user and customer password recovery tokens are no longer stored in plaintext in `user_recovery.hash` and `customer_recovery.hash`.
+Both columns now hold an HMAC-SHA256 digest keyed with `APP_SECRET`, so a leaked database copy or a read-only SQL injection no longer yields a usable reset link, and a row cannot be forged without the secret.
+The token itself is unchanged: it is still 32 characters long, mailed once, valid for two hours and deleted on use.
+Recovery rows that exist at update time are deleted by a migration; a reset started before the update has to be requested again.
+Rotating `APP_SECRET` invalidates reset links that are still in flight.
+
+`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` now return the digest, and a `customer_recovery` row written with a plaintext token is no longer accepted by the core routes.
+Read the plaintext token from the reset URL of `CustomerAccountRecoverRequestEvent` or `UserRecoveryRequestEvent`, or from `PasswordRecoveryUrlEvent::getHash()`.
+
+Extensions that create `customer_recovery` rows themselves, for example to mail a reset link to a customer resolved by customer number, after a guest conversion or after an import, use the new `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` instead.
+`generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces the whole sequence of writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`; the token never leaves the service except inside that URL.
+`isTokenExpired($token, $context)` checks a submitted token and throws `CustomerNotFoundByHashException` for an unknown one.
+`resetPassword($token, $newPassword, $context)` redeems it: it sets the password, clears a legacy password, confirms a pending double opt-in registration, deletes the recovery and returns the customer; it throws `CustomerRecoveryHashExpiredException` for an unknown or expired token.
+The Store API routes `recovery-password`, `customer-recovery-is-expired` and `recovery-password-confirm` behave as before.
+When the customer passes the core filters, `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail($data, $context, validateStorefrontUrl: false)` works as well and exists on all supported versions.
+
+Before:
+
+```php
+$this->customerRecoveryRepository->create([['customerId' => $customerId, 'hash' => Random::getAlphanumericString(32)]], $context->getContext());
+$recovery = $this->customerRecoveryRepository->search($criteria, $context->getContext())->getEntities()->first();
+$resetUrl = $storefrontUrl . '/account/recover/password?hash=' . $recovery->getHash();
+$this->eventDispatcher->dispatch(new CustomerAccountRecoverRequestEvent($context, $recovery, $resetUrl), CustomerAccountRecoverRequestEvent::EVENT_NAME);
+```
+
+After:
+
+```php
+$this->customerRecoveryService->generateRecovery($customerId, $context, $storefrontUrl);
+```
+
+To support older versions from the same plugin build, inject the service as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+
+`Shopware\Core\System\User\Recovery\UserRecoveryService::getUserByHash()` returns `null` for an expired token, as `checkHash()` and `updatePassword()` already treated it.
+
+The error messages of `CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED` and `CHECKOUT__CUSTOMER_NOT_FOUND_BY_HASH` no longer contain the submitted token, and their `parameters` are empty.
+The `$hash` parameter of `CustomerException::customerNotFoundByHash()`, `CustomerException::customerRecoveryHashExpired()` and of the constructors of `CustomerNotFoundByHashException` and `CustomerRecoveryHashExpiredException` is optional now and is removed in 6.8; call them without it.
 
 ### Rule Builder: new "Item with longest side and girth" condition
 

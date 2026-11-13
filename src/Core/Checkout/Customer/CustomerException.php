@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Checkout\Order\Exception\GuestNotAuthenticatedException;
 use Shopware\Core\Checkout\Order\Exception\WrongGuestCredentialsException;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterRemoval;
 use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
@@ -220,9 +221,17 @@ class CustomerException extends HttpException
         );
     }
 
-    public static function customerNotFoundByHash(string $hash): CustomerNotFoundByHashException
+    #[ParameterRemoval(version: 'v6.8.0', parameterName: 'hash', description: 'The submitted token is a secret and is not part of the message or the parameters.')]
+    public static function customerNotFoundByHash(#[\SensitiveParameter] ?string $hash = null): CustomerNotFoundByHashException
     {
-        return new CustomerNotFoundByHashException($hash);
+        if (\func_num_args() > 0) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Passing $hash to ' . self::class . '::customerNotFoundByHash is deprecated. The token is a secret and is not part of the message or the parameters.',
+            );
+        }
+
+        return new CustomerNotFoundByHashException();
     }
 
     public static function customerNotFoundByIdException(string $id): CustomerNotFoundByIdException
@@ -235,9 +244,17 @@ class CustomerException extends HttpException
         return new CustomerNotFoundException($email);
     }
 
-    public static function customerRecoveryHashExpired(string $hash): CustomerRecoveryHashExpiredException
+    #[ParameterRemoval(version: 'v6.8.0', parameterName: 'hash', description: 'The submitted token is a secret and is not part of the message or the parameters.')]
+    public static function customerRecoveryHashExpired(#[\SensitiveParameter] ?string $hash = null): CustomerRecoveryHashExpiredException
     {
-        return new CustomerRecoveryHashExpiredException($hash);
+        if (\func_num_args() > 0) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Passing $hash to ' . self::class . '::customerRecoveryHashExpired is deprecated. The token is a secret and is not part of the message or the parameters.',
+            );
+        }
+
+        return new CustomerRecoveryHashExpiredException();
     }
 
     public static function customerWishlistNotActivated(): ShopwareHttpException

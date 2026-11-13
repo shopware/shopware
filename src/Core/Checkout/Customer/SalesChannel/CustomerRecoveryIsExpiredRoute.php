@@ -73,7 +73,7 @@ class CustomerRecoveryIsExpiredRoute extends AbstractCustomerRecoveryIsExpiredRo
 
         $customerRecovery = $this->customerRecoveryRepository->search($customerHashCriteria, $context->getContext())->getEntities()->first();
         if (!$customerRecovery) {
-            throw CustomerException::customerNotFoundByHash($hash);
+            throw CustomerException::customerNotFoundByHash();
         }
 
         return new CustomerRecoveryIsExpiredResponse($this->isExpired($customerRecovery));

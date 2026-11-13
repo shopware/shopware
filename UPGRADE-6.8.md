@@ -917,6 +917,31 @@ $lineItem = $lineItemFactoryRegistry->create([
 ], $salesChannelContext);
 ```
 
+## Removal of the `$hash` parameter of the customer recovery hash exceptions
+
+The submitted recovery token is a secret and is no longer part of the exception message or parameters, so the `$hash` parameter of these methods is removed:
+
+```
+\Shopware\Core\Checkout\Customer\CustomerException::customerNotFoundByHash()
+\Shopware\Core\Checkout\Customer\CustomerException::customerRecoveryHashExpired()
+\Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException::__construct()
+\Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException::__construct()
+```
+
+```php
+// Before:
+throw CustomerException::customerNotFoundByHash($hash);
+throw new CustomerRecoveryHashExpiredException($hash);
+```
+
+```php
+// After:
+throw CustomerException::customerNotFoundByHash();
+throw new CustomerRecoveryHashExpiredException();
+```
+
+Catching the exceptions, their error codes and their HTTP status codes are unchanged.
+
 ## Removal of `$options` parameter in custom validator's constraints
 
 The `$options` of all Shopware's custom validator constraint are removed, if you use one of them, please use named argument instead

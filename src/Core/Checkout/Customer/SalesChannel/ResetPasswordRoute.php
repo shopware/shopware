@@ -79,7 +79,7 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
         $hash = $data->get('hash');
 
         if (!$this->checkHash($hash, $context->getContext())) {
-            throw CustomerException::customerRecoveryHashExpired($hash);
+            throw CustomerException::customerRecoveryHashExpired();
         }
 
         $customerHashCriteria = new Criteria();
@@ -88,13 +88,13 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
 
         $customerRecovery = $this->customerRecoveryRepository->search($customerHashCriteria, $context->getContext())->getEntities()->first();
         if (!$customerRecovery) {
-            throw CustomerException::customerNotFoundByHash($hash);
+            throw CustomerException::customerNotFoundByHash();
         }
 
         $customer = $customerRecovery->getCustomer();
 
         if (!$customer) {
-            throw CustomerException::customerNotFoundByHash($hash);
+            throw CustomerException::customerNotFoundByHash();
         }
 
         // reset login and pw-reset limit when password was changed

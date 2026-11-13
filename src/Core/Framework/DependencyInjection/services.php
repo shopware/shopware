@@ -124,6 +124,7 @@ use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Util\Backtrace\BacktraceCollector;
 use Shopware\Core\Framework\Util\HtmlPurifierConfigProvider;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Validation\Constraint\NoHtmlValidator;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Kernel;
@@ -909,6 +910,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('console.command');
 
     $services->set(HtmlPurifierConfigProvider::class);
+
+    $services->set(RecoveryTokenHasher::class)
+        ->args([param('kernel.secret')]);
 
     $services->set(HtmlSanitizer::class)
         ->public()

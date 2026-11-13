@@ -2,7 +2,9 @@
 
 namespace Shopware\Tests\Integration\Core\System\User\Api;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -11,8 +13,8 @@ use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
+use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
@@ -27,15 +29,43 @@ class UserRecoveryControllerTest extends TestCase
 
     private const VALID_EMAIL = UserProvisioner::USER_EMAIL_FALLBACK;
 
+    public function testCheckUserRecoveryAcceptsAValidToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+
+        $this->getBrowser()->request('GET', '/api/_action/user/user-recovery/hash', ['hash' => $token]);
+
+        static::assertSame(200, $this->getBrowser()->getResponse()->getStatusCode());
+    }
+
+    public function testCheckUserRecoveryRejectsAnExpiredToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        $this->expireRecoveries();
+
+        $this->getBrowser()->request('GET', '/api/_action/user/user-recovery/hash', ['hash' => $token]);
+
+        static::assertSame(400, $this->getBrowser()->getResponse()->getStatusCode());
+    }
+
+    public function testCheckUserRecoveryRejectsAPlaintextRow(): void
+    {
+        $token = $this->createPlaintextRow(self::VALID_EMAIL);
+
+        $this->getBrowser()->request('GET', '/api/_action/user/user-recovery/hash', ['hash' => $token]);
+
+        static::assertSame(400, $this->getBrowser()->getResponse()->getStatusCode());
+    }
+
     public function testUpdateUserPassword(): void
     {
-        $this->createRecovery(self::VALID_EMAIL);
+        $token = $this->createRecovery(self::VALID_EMAIL);
 
         $this->getBrowser()->request(
             'PATCH',
             '/api/_action/user/user-recovery/password',
             [
-                'hash' => $this->getHash(),
+                'hash' => $token,
                 'password' => 'NewPassword!',
                 'passwordConfirm' => 'NewPassword!',
             ]
@@ -53,6 +83,24 @@ class UserRecoveryControllerTest extends TestCase
             '/api/_action/user/user-recovery/password',
             [
                 'hash' => 'invalid',
+                'password' => 'NewPassword!',
+                'passwordConfirm' => 'NewPassword!',
+            ]
+        );
+
+        static::assertSame(400, $this->getBrowser()->getResponse()->getStatusCode());
+    }
+
+    public function testUpdateUserPasswordRejectsAnExpiredToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        $this->expireRecoveries();
+
+        $this->getBrowser()->request(
+            'PATCH',
+            '/api/_action/user/user-recovery/password',
+            [
+                'hash' => $token,
                 'password' => 'NewPassword!',
                 'passwordConfirm' => 'NewPassword!',
             ]
@@ -120,24 +168,52 @@ class UserRecoveryControllerTest extends TestCase
         $logger->setHandlers($handlers);
     }
 
-    private function createRecovery(string $email): void
+    /**
+     * @return string the plaintext token taken from the mailed reset URL
+     */
+    private function createRecovery(string $email): string
     {
+        $resetUrl = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
+            $resetUrl = $event->getResetUrl();
+        });
+
         static::getContainer()->get(UserRecoveryService::class)->generateUserRecovery(
             $email,
             Context::createDefaultContext()
         );
+
+        static::assertIsString($resetUrl);
+        $tokenStart = strrpos($resetUrl, '/');
+        static::assertIsInt($tokenStart);
+
+        return substr($resetUrl, $tokenStart + 1);
     }
 
-    private function getHash(): string
+    /**
+     * @return string the token written to the row as project code would before 6.8
+     */
+    private function createPlaintextRow(string $email): string
     {
         $criteria = new Criteria();
-        $criteria->setLimit(1);
+        $criteria->addFilter(new EqualsFilter('email', $email));
+        $userId = static::getContainer()->get('user.repository')->searchIds($criteria, Context::createDefaultContext())->firstId();
+        static::assertIsString($userId);
 
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery = static::getContainer()->get('user_recovery.repository')->search(
-            $criteria,
-            Context::createDefaultContext()
-        )->getEntities()->first());
+        $token = Random::getAlphanumericString(32);
+        static::getContainer()->get('user_recovery.repository')->create([[
+            'hash' => $token,
+            'userId' => $userId,
+        ]], Context::createDefaultContext());
 
-        return $recovery->getHash();
+        return $token;
+    }
+
+    private function expireRecoveries(): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `user_recovery` SET `created_at` = :createdAt',
+            ['createdAt' => (new \DateTimeImmutable('-3 hours'))->format(Defaults::STORAGE_DATE_TIME_FORMAT)]
+        );
     }
 }

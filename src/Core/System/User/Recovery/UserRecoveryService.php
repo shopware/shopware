@@ -13,12 +13,14 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
 use Shopware\Core\Framework\Util\Random;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
+use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
@@ -29,6 +31,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('fundamentals@framework')]
 class UserRecoveryService
 {
+    private const TOKEN_LIFETIME = 'PT2H';
+
     /**
      * @param EntityRepository<UserRecoveryCollection> $userRecoveryRepo
      * @param EntityRepository<UserCollection> $userRepo
@@ -44,6 +48,7 @@ class UserRecoveryService
         private readonly SalesChannelContextServiceInterface $salesChannelContextService,
         private readonly EntityRepository $salesChannelRepository,
         private readonly ClockInterface $clock,
+        private readonly RecoveryTokenHasher $hasher,
     ) {
     }
 
@@ -64,9 +69,11 @@ class UserRecoveryService
             $this->userRecoveryRepo->delete([['id' => $existingRecoveryId]], $context);
         }
 
+        $token = Random::getAlphanumericString(32);
+
         $recoveryData = [
             'userId' => $userId,
-            'hash' => Random::getAlphanumericString(32),
+            'hash' => $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token),
         ];
 
         $this->userRecoveryRepo->create([$recoveryData], $context);
@@ -76,8 +83,6 @@ class UserRecoveryService
         if (!$recovery) {
             return;
         }
-
-        $hash = $recovery->getHash();
 
         try {
             $url = TrustedOriginUrlGenerator::generateAdministrationUrl($this->router);
@@ -89,7 +94,7 @@ class UserRecoveryService
             throw UserException::invalidAppUrl((string) $e->getParameter('appUrl'));
         }
 
-        $recoveryUrl = $url . '#/login/user-recovery/' . $hash;
+        $recoveryUrl = $url . '#/login/user-recovery/' . $token;
 
         $salesChannel = $this->getSalesChannel($context);
 
@@ -111,31 +116,20 @@ class UserRecoveryService
         );
     }
 
-    public function checkHash(string $hash, Context $context): bool
+    /**
+     * @return bool whether the token belongs to a recovery that has not expired
+     */
+    public function checkHash(#[\SensitiveParameter] string $hash, Context $context): bool
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(
-            new EqualsFilter('hash', $hash)
-        );
-
-        $recovery = $this->getUserRecovery($criteria, $context);
-
-        $validDateTime = $this->clock->now()->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
+        return $this->findValidRecovery($hash, $context) !== null;
     }
 
-    public function updatePassword(string $hash, #[\SensitiveParameter] string $password, Context $context): bool
+    public function updatePassword(#[\SensitiveParameter] string $hash, #[\SensitiveParameter] string $password, Context $context): bool
     {
-        if (!$this->checkHash($hash, $context)) {
+        $recovery = $this->findValidRecovery($hash, $context);
+        if ($recovery === null) {
             return false;
         }
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-
-        $recovery = $this->getUserRecovery($criteria, $context);
-        \assert($recovery instanceof UserRecoveryEntity); // It can't be null as we checked the hash before
 
         $updateData = [
             'id' => $recovery->getUserId(),
@@ -149,15 +143,12 @@ class UserRecoveryService
         return true;
     }
 
-    public function getUserByHash(string $hash, Context $context): ?UserEntity
+    /**
+     * @return UserEntity|null the user the token belongs to, null when the token is unknown or expired
+     */
+    public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-        $criteria->addAssociation('user');
-
-        $user = $this->getUserRecovery($criteria, $context);
-
-        return $user?->getUser();
+        return $this->findValidRecovery($hash, $context, withUser: true)?->getUser();
     }
 
     private function getUserIdByEmail(string $userEmail, Context $context): ?string
@@ -174,6 +165,31 @@ class UserRecoveryService
     private function getUserRecovery(Criteria $criteria, Context $context): ?UserRecoveryEntity
     {
         return $this->userRecoveryRepo->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
+     * Resolves the recovery for a submitted token and applies the expiry, so every lookup by token shares one rule.
+     */
+    private function findValidRecovery(#[\SensitiveParameter] string $hash, Context $context, bool $withUser = false): ?UserRecoveryEntity
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash)));
+        if ($withUser) {
+            $criteria->addAssociation('user');
+        }
+
+        $recovery = $this->getUserRecovery($criteria, $context);
+        if ($recovery === null) {
+            return null;
+        }
+
+        $validSince = $this->clock->now()->sub(new \DateInterval(self::TOKEN_LIFETIME));
+        $createdAt = $recovery->getCreatedAt();
+        if ($createdAt === null || $createdAt <= $validSince) {
+            return null;
+        }
+
+        return $recovery;
     }
 
     private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void

@@ -11,9 +11,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Util\Random;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
+use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
@@ -45,12 +47,15 @@ class UserRecoveryServiceTest extends TestCase
 
     private Context $context;
 
+    private RecoveryTokenHasher $hasher;
+
     protected function setUp(): void
     {
         $container = static::getContainer();
         $this->userRepo = $container->get('user.repository');
         $this->userRecoveryRepo = $container->get('user_recovery.repository');
         $this->userRecoveryService = $container->get(UserRecoveryService::class);
+        $this->hasher = $container->get(RecoveryTokenHasher::class);
         $this->context = Context::createDefaultContext();
     }
 
@@ -82,7 +87,7 @@ class UserRecoveryServiceTest extends TestCase
 
     public function testGenerateUserRecoveryWithoutExistingUser(): void
     {
-        $this->createRecovery('foo@bar.com');
+        $this->userRecoveryService->generateUserRecovery('foo@bar.com', $this->context);
 
         $userRecovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
         static::assertNull($userRecovery);
@@ -100,7 +105,7 @@ class UserRecoveryServiceTest extends TestCase
         $userId = $user->getId();
         $creatData = [
             'createdAt' => $createdTime,
-            'hash' => $hash,
+            'hash' => $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash),
             'userId' => $userId,
         ];
 
@@ -148,13 +153,28 @@ class UserRecoveryServiceTest extends TestCase
         ];
     }
 
+    public function testStoredHashIsNotTheMailedToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+
+        $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
+        static::assertInstanceOf(UserRecoveryEntity::class, $recovery);
+
+        static::assertNotSame($token, $recovery->getHash());
+        static::assertSame($this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token), $recovery->getHash());
+    }
+
+    public function testPlaintextRowIsNotRedeemable(): void
+    {
+        $token = $this->createPlaintextRow();
+
+        static::assertFalse($this->userRecoveryService->checkHash($token, $this->context));
+        static::assertNull($this->userRecoveryService->getUserByHash($token, $this->context));
+    }
+
     public function testUpdatePassword(): void
     {
-        $this->createRecovery(self::VALID_EMAIL);
-
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first());
-
-        $hash = $recovery->getHash();
+        $hash = $this->createRecovery(self::VALID_EMAIL);
 
         $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
         static::assertInstanceOf(UserEntity::class, $user);
@@ -173,14 +193,7 @@ class UserRecoveryServiceTest extends TestCase
 
     public function testGetUserByHash(): void
     {
-        $this->createRecovery(self::VALID_EMAIL);
-
-        $criteria = new Criteria();
-        $criteria->setLimit(1);
-
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first());
-
-        $hash = $recovery->getHash();
+        $hash = $this->createRecovery(self::VALID_EMAIL);
 
         $invalid = $this->userRecoveryService->getUserByHash('invalid', $this->context);
         static::assertNull($invalid);
@@ -204,12 +217,43 @@ class UserRecoveryServiceTest extends TestCase
         static::assertNotCount(0, $validator->event->getContext()->getRuleIds());
     }
 
-    private function createRecovery(string $email): void
+    /**
+     * @return string the plaintext token taken from the mailed reset URL
+     */
+    private function createRecovery(string $email): string
     {
+        $resetUrl = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
+            $resetUrl = $event->getResetUrl();
+        });
+
         $this->userRecoveryService->generateUserRecovery(
             $email,
             Context::createDefaultContext()
         );
+
+        static::assertIsString($resetUrl);
+        $tokenStart = strrpos($resetUrl, '/');
+        static::assertIsInt($tokenStart);
+
+        return substr($resetUrl, $tokenStart + 1);
+    }
+
+    /**
+     * @return string the token written to the row as project code would before 6.8
+     */
+    private function createPlaintextRow(): string
+    {
+        $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+
+        $token = Random::getAlphanumericString(32);
+        $this->userRecoveryRepo->create([[
+            'hash' => $token,
+            'userId' => $user->getId(),
+        ]], $this->context);
+
+        return $token;
     }
 }
 

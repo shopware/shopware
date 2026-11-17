@@ -604,7 +604,12 @@ class ServiceSourceResolverTest extends TestCase
                 $staging,
                 $appName
             )
-            ->willReturnCallback(static fn (string $zip, string $directory): string => Path::join($directory, $appName));
+            ->willReturnCallback(function (string $zip, string $directory) use ($appName): Manifest {
+                $manifest = static::createStub(Manifest::class);
+                $manifest->method('getPath')->willReturn(Path::join($directory, $appName));
+
+                return $manifest;
+            });
 
         $filesystem->expects($this->once())
             ->method('remove')

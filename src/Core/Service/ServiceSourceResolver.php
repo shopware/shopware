@@ -107,7 +107,7 @@ class ServiceSourceResolver implements Source
         }
 
         try {
-            $extracted = $this->appExtractor->extract($localZipLocation, $staging, $serviceName);
+            $extracted = $this->appExtractor->extract($localZipLocation, $staging, $serviceName)->getPath();
 
             $this->replace($extracted, $destination);
         } catch (PluginException|AppArchiveValidationFailure $e) {

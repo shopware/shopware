@@ -2074,6 +2074,10 @@ The members that loaded the options for the old `sw-single-select` were removed.
 Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
 The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
 Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
+## Open in Storefront members removed from `sw-product-detail`
+
+The `visibleStorefrontSalesChannels` computed property and the `openInStorefrontHasUnsavedChanges` data property were removed from `sw-product-detail` without replacement.
+`sw-product-open-in-storefront-modal` loads the Storefront sales channels of the product and checks for unsaved changes itself.
 
 ## Product indexing members removed from `sw-category-tree`
 

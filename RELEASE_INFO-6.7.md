@@ -1259,6 +1259,17 @@ Custom rules that load the customer by its id find no customer.
 Shops with such rules see them apply earlier in the checkout once their frontend sends an address.
 Contexts without an address behave as before.
 The prospective customer is removed when the visitor logs in or registers.
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
 ### Manifest validation runs on every app install and update
 
 Manifest validation now also runs when an app is installed or updated from the store, the Administration or as a service, not only through the CLI.

@@ -293,6 +293,10 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
     showUsagesOf(mediaIds);
 });
 ```
+### Open a product in the Storefront from the product listing
+
+The product listing offers the "Open in Storefront" action of the product detail page in the context menu of each row.
+The `visibleStorefrontSalesChannels` computed property and the `openInStorefrontHasUnsavedChanges` data property of `sw-product-detail` are deprecated and will be removed in 6.8 without replacement, because the modal now loads the sales channels and checks for unsaved changes itself.
 
 ## Storefront
 

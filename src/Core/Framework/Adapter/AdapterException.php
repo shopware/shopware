@@ -35,6 +35,8 @@ class AdapterException extends HttpException
     final public const INVALID_ARGUMENT = 'FRAMEWORK__INVALID_ARGUMENT_EXCEPTION';
     public const OPERATOR_NOT_SUPPORTED = 'FRAMEWORK__OPERATOR_NOT_SUPPORTED';
     final public const TWIG_METHOD_CALL_NOT_ALLOWED = 'FRAMEWORK__TWIG_METHOD_CALL_NOT_ALLOWED';
+    final public const TWIG_CONTROLLER_NOT_ALLOWED = 'FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED';
+    final public const TWIG_FRAGMENT_URI_NOT_ALLOWED = 'FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED';
     final public const CACHE_DIRECTORY_ERROR = 'FRAMEWORK__CACHE_DIRECTORY_ERROR';
 
     /**
@@ -204,6 +206,25 @@ class AdapterException extends HttpException
             self::CACHE_DIRECTORY_ERROR,
             'Unable to write in the "{{ directory }}" directory',
             ['directory' => $directory]
+        );
+    }
+
+    public static function twigControllerNotAllowed(string $controller): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_CONTROLLER_NOT_ALLOWED,
+            'Twig controller "{{ controller }}" is not allowed',
+            ['controller' => $controller]
+        );
+    }
+
+    public static function twigFragmentUriNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_FRAGMENT_URI_NOT_ALLOWED,
+            'Passing a fragment URL to a Twig render function is not allowed. Use controller() for an allowed action.',
         );
     }
 

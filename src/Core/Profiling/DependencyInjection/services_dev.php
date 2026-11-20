@@ -26,7 +26,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('profiler'),
             service(Connection::class),
         ])
-        ->tag('controller.service_arguments');
+        ->tag('controller.service_arguments')
+        ->tag('shopware.twig.allowed_controller', ['controller' => ProfilerController::class . '::explainAction']);
 
     $services->set(ProfilerWhitelist::class)
         ->tag('shopware.route_scope_whitelist');

@@ -48,6 +48,11 @@ class RouteScopeListener implements EventSubscriberInterface
      */
     public function checkScope(ControllerEvent $event): void
     {
+        // The fragment allowlist listener sets this after accepting the action and removing template route attributes.
+        if ($event->getRequest()->attributes->get(PlatformRequest::ATTRIBUTE_TWIG_ALLOWED_CONTROLLER) === true) {
+            return;
+        }
+
         if ($this->isWhitelistedController($event)) {
             return;
         }

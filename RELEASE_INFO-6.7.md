@@ -1056,7 +1056,8 @@ The `product.viewer` role now includes the `sales_channel_domain:read` privilege
 ### App asset validation
 
 App assets are now validated before publication.
-Unsupported files are skipped and logged.
+App authors must use supported static asset formats.
+Unsupported files are skipped and logged; regeneration also removes previously published copies.
 
 ### Inline `<custom-fields>` in `manifest.xml` stay supported
 

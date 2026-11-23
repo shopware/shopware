@@ -596,7 +596,9 @@ class ThemeCompiler implements ThemeCompilerInterface
             }
 
             $files = $this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->visibility);
-            if ($this->themeFilesystemResolver->isApp($configuration)) {
+            // A legacy theme dump can lack the app marker; prefer current app provenance.
+            $currentConfiguration = $configurationCollection->getByTechnicalName($configuration->getTechnicalName());
+            if ($this->themeFilesystemResolver->isApp($configuration) || ($currentConfiguration?->isApp() ?? false)) {
                 $files = array_filter($files, function (CopyBatchInput $file) use ($configuration): bool {
                     foreach ($file->getTargetFiles() as $target) {
                         if (!AppAssetFileFilter::isPublishable($target)) {

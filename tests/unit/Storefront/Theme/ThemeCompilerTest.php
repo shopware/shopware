@@ -597,6 +597,37 @@ PHP_EOL,
         yield 'an app sharing a trusted bundle name remains filtered' => [true, true, true, true];
     }
 
+    public function testLegacyThemeDumpUsesCurrentAppProvenance(): void
+    {
+        $source = __DIR__ . '/../../Core/Framework/Plugin/Util/_fixtures/AppWithExecutableFiles';
+        $bundle = static::createStub(BundleInterface::class);
+        $bundle->method('getPath')->willReturn($source);
+        $kernel = static::createStub(Kernel::class);
+        $kernel->method('getBundles')->willReturn(['AssetDemo' => $bundle]);
+        $kernel->method('getBundle')->willReturn($bundle);
+        $resolver = new ThemeFilesystemResolver(new StaticSourceResolver([
+            'AssetDemo' => new ThemeFilesystem($source),
+        ]), $kernel);
+        $currentApp = new StorefrontPluginConfiguration('AssetDemo');
+        $currentApp->setIsApp(true);
+        // Older dumps have no app marker, and may carry absolute asset paths.
+        $legacyDump = new StorefrontPluginConfiguration('AssetDemo');
+        $legacyDump->setAssetPaths([$source . '/Resources/assets']);
+
+        $this->getThemeCompiler(new CopyBatchInputFactory(), $resolver)->compileTheme(
+            TestDefaults::SALES_CHANNEL,
+            'test',
+            $legacyDump,
+            new StorefrontPluginConfigurationCollection([$currentApp]),
+            true,
+            Context::createDefaultContext(),
+        );
+
+        static::assertTrue($this->filesystem->fileExists('theme/test/assets/logo.svg'));
+        static::assertFalse($this->filesystem->fileExists('theme/test/assets/app_code.php'));
+        static::assertFalse($this->filesystem->fileExists('theme/test/assets/web.config'));
+    }
+
     public function testThemeAssetsSurviveDelayedDeletes(): void
     {
         $adapter = new DelayedThemeAssetDeleteAdapter();

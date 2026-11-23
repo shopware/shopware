@@ -9,10 +9,13 @@ use League\Flysystem\UnableToCreateDirectory;
 use League\Flysystem\UnableToDeleteDirectory;
 use League\Flysystem\UnableToReadFile;
 use League\Flysystem\Visibility;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Deprecation\BCChange\ClassMoved;
@@ -55,6 +58,7 @@ class AssetService
         private readonly SourceResolver $sourceResolver,
         private readonly ParameterBagInterface $parameterBag,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -114,6 +118,7 @@ class AssetService
             $publicDirectory,
             $appName,
             $force,
+            isApp: true,
         );
     }
 
@@ -174,6 +179,7 @@ class AssetService
         string $originDirectory,
         string $bundleOrAppName,
         bool $force,
+        bool $isApp = false,
     ): void {
         if (!is_dir($originDirectory)) {
             return;
@@ -190,14 +196,19 @@ class AssetService
         $targetDirectory = $this->getTargetDirectory($bundleOrAppName);
 
         $remoteBundleManifest = $manifest[$bundleOrAppName] ?? null;
+        $hasRemoteManifest = $remoteBundleManifest !== null;
 
-        if ($remoteBundleManifest === null) {
+        if (!$hasRemoteManifest || $isApp) {
             // Delayed directory deletes can remove files uploaded under the same keys afterwards.
             // Unknown hashes force an overwrite while sync() deletes only obsolete files.
-            $remoteBundleManifest = [];
+            $remoteBundleManifest ??= [];
             foreach ($this->assetFilesystem->listContents($targetDirectory, true) as $item) {
                 if ($item->isFile()) {
-                    $remoteBundleManifest[substr($item->path(), \strlen($targetDirectory) + 1)] = '';
+                    $relativePath = substr($item->path(), \strlen($targetDirectory) + 1);
+                    // Unsafe app files may have been published without a matching manifest.
+                    if (!$hasRemoteManifest || !AppAssetFileFilter::isPublishable($relativePath)) {
+                        $remoteBundleManifest[$relativePath] = '';
+                    }
                 }
             }
         }
@@ -207,7 +218,7 @@ class AssetService
         }
 
         $localBundleManifest = $this->buildBundleManifest(
-            $this->getBundleFiles($originDirectory)
+            $this->getBundleFiles($originDirectory, $isApp)
         );
 
         if ($remoteBundleManifest === $localBundleManifest) {
@@ -227,12 +238,21 @@ class AssetService
     /**
      * @return array<SplFileInfo>
      */
-    private function getBundleFiles(string $directory): array
+    private function getBundleFiles(string $directory, bool $isApp): array
     {
         $files = Finder::create()
             ->ignoreDotFiles(false)
             ->files()
             ->in($directory)
+            ->filter(function (SplFileInfo $file) use ($isApp): bool {
+                if (!$isApp || AppAssetFileFilter::isPublishable($file->getRelativePathname())) {
+                    return true;
+                }
+
+                $this->logger->warning('Skipped unsafe public app asset.', ['path' => $file->getPathname()]);
+
+                return false;
+            })
             ->getIterator();
 
         return array_values(iterator_to_array($files, false));

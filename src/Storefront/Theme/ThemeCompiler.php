@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -287,6 +288,15 @@ class ThemeCompiler implements ThemeCompilerInterface
 
             $targetPath = $themePath . '/js/' . $folderName;
             foreach ($files as $file) {
+                if ($this->themeFilesystemResolver->isApp($pluginConfig) && !AppAssetFileFilter::isPublishable($file->getFilename())) {
+                    $this->logger->warning('Skipped unsafe app theme script asset.', [
+                        'app' => $pluginConfig->getTechnicalName(),
+                        'path' => $file->getPathname(),
+                    ]);
+
+                    continue;
+                }
+
                 $filePath = $file->getRealPath();
                 if ($filePath) {
                     $copyFiles[] = new CopyBatchInput($filePath, [$targetPath . '/' . $file->getFilename()], $this->visibility);
@@ -585,7 +595,25 @@ class ThemeCompiler implements ThemeCompilerInterface
                 $asset = $fs->path('Resources', $asset);
             }
 
-            $collected = [...$collected, ...$this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->visibility)];
+            $files = $this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->visibility);
+            if ($this->themeFilesystemResolver->isApp($configuration)) {
+                $files = array_filter($files, function (CopyBatchInput $file) use ($configuration): bool {
+                    foreach ($file->getTargetFiles() as $target) {
+                        if (!AppAssetFileFilter::isPublishable($target)) {
+                            $this->logger->warning('Skipped unsafe app theme asset.', [
+                                'app' => $configuration->getTechnicalName(),
+                                'path' => $target,
+                            ]);
+
+                            return false;
+                        }
+                    }
+
+                    return true;
+                });
+            }
+
+            $collected = [...$collected, ...$files];
         }
 
         return array_values($collected);

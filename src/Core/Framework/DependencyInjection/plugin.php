@@ -283,6 +283,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SourceResolver::class),
             service('parameter_bag'),
             service('event_dispatcher'),
+            service('logger'),
         ]);
 
     // @deprecated tag:v6.8.0 Will be removed

@@ -7,6 +7,8 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\UnableToWriteFile;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
@@ -21,6 +23,7 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Filesystem as ThemeFilesystem;
+use Shopware\Core\Kernel;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\App\StaticSourceResolver;
 use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
@@ -30,6 +33,7 @@ use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
 use Shopware\Storefront\Theme\Exception\ThemeCompileException;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
 use Shopware\Storefront\Theme\ScssPhpCompiler;
+use Shopware\Storefront\Theme\StorefrontPluginConfiguration\File;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\FileCollection;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
@@ -46,6 +50,7 @@ use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem as SymfonyFilesystem;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 
 /**
  * @internal
@@ -529,6 +534,67 @@ PHP_EOL,
                 fclose($stream);
             }
         }
+    }
+
+    #[DataProvider('appAssetPublicationProvider')]
+    public function testAppThemePublicationFiltersBothCopyPaths(bool $isApp, bool $withAssets, bool $withScripts, bool $nameCollides): void
+    {
+        $source = __DIR__ . '/../../Core/Framework/Plugin/Util/_fixtures/AppWithExecutableFiles';
+        $bundle = static::createStub(BundleInterface::class);
+        $bundle->method('getPath')->willReturn($source);
+        $kernel = static::createStub(Kernel::class);
+        $kernel->method('getBundles')->willReturn($isApp && !$nameCollides ? [] : ['AssetDemo' => $bundle]);
+        $kernel->method('getBundle')->willReturn($bundle);
+        $resolver = new ThemeFilesystemResolver(new StaticSourceResolver([
+            'AssetDemo' => new ThemeFilesystem($source),
+            'ParentTheme' => new ThemeFilesystem($source),
+        ]), $kernel);
+
+        $app = new StorefrontPluginConfiguration('AssetDemo');
+        $app->setIsApp($isApp);
+        $app->setAssetPaths(['assets']);
+        if ($withScripts) {
+            $app->getScriptFiles()->add(new File('asset-demo.js'));
+        }
+        $parent = new StorefrontPluginConfiguration('ParentTheme');
+        $parent->setAssetPaths(['@AssetDemo']);
+        $configurations = new StorefrontPluginConfigurationCollection([$app, $parent]);
+        $this->filesystem->write('theme/test/assets/app_code.php', 'previously published');
+
+        $log = new TestHandler();
+        $this->getThemeCompiler(new CopyBatchInputFactory(), $resolver, new Logger('theme-assets', [$log]))->compileTheme(
+            TestDefaults::SALES_CHANNEL,
+            'test',
+            $parent,
+            $configurations,
+            $withAssets,
+            Context::createDefaultContext(),
+        );
+
+        $scriptPath = 'theme/' . $this->pathBuilder->assemblePath(TestDefaults::SALES_CHANNEL, 'test') . '/js/asset-demo/';
+        static::assertSame($withScripts, $this->filesystem->fileExists($scriptPath . 'asset-demo.js'));
+        foreach (['app_code.php', 'image.PHP.jpg', 'web.config'] as $file) {
+            static::assertSame($withScripts && !$isApp, $this->filesystem->fileExists($scriptPath . $file), $file);
+        }
+        if ($withAssets) {
+            static::assertTrue($this->filesystem->fileExists('theme/test/assets/logo.svg'));
+            static::assertSame(!$isApp, $this->filesystem->fileExists('theme/test/assets/app_code.php'));
+            static::assertSame(!$isApp, $this->filesystem->fileExists('theme/test/assets/web.config'));
+        }
+        static::assertSame($isApp, $log->hasWarningRecords());
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, bool, bool}>
+     */
+    public static function appAssetPublicationProvider(): iterable
+    {
+        yield 'app assets and scripts including inherited assets' => [true, true, true, false];
+        yield 'app scripts when asset copying is disabled' => [true, false, true, false];
+        yield 'inherited app assets without scripts' => [true, true, false, false];
+        yield 'trusted bundle assets and scripts' => [false, true, true, false];
+        yield 'trusted bundle scripts when asset copying is disabled' => [false, false, true, false];
+        yield 'an app sharing a trusted bundle name remains filtered' => [true, true, true, true];
     }
 
     public function testThemeAssetsSurviveDelayedDeletes(): void

@@ -27,6 +27,8 @@ class StorefrontPluginConfiguration extends Struct
 
     protected ?bool $isTheme = null;
 
+    protected bool $isApp = false;
+
     protected FileCollection $styleFiles;
 
     protected FileCollection $scriptFiles;
@@ -97,6 +99,16 @@ class StorefrontPluginConfiguration extends Struct
     public function setIsTheme(bool $isTheme): void
     {
         $this->isTheme = $isTheme;
+    }
+
+    public function isApp(): bool
+    {
+        return $this->isApp;
+    }
+
+    public function setIsApp(bool $isApp): void
+    {
+        $this->isApp = $isApp;
     }
 
     public function getStyleFiles(): FileCollection

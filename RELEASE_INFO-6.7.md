@@ -1053,6 +1053,11 @@ The `product.viewer` role now includes the `sales_channel_domain:read` privilege
 
 ## App System
 
+### App asset validation
+
+App assets are now validated before publication.
+Unsupported files are skipped and logged.
+
 ### Inline `<custom-fields>` in `manifest.xml` stay supported
 
 The deprecation of the inline `<custom-fields>` element in `manifest.xml` was withdrawn, and it keeps working in 6.8.

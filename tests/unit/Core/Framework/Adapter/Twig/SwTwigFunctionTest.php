@@ -8,6 +8,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Twig\SwTwigFunction;
+use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -16,6 +17,8 @@ use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\Request;
 use Twig\Environment;
+use Twig\Error\RuntimeError;
+use Twig\Loader\ArrayLoader;
 use Twig\Source;
 use Twig\Template;
 
@@ -31,6 +34,44 @@ class SwTwigFunctionTest extends TestCase
     protected function setUp(): void
     {
         $this->environment = static::createStub(Environment::class);
+    }
+
+    #[DataProvider('constructorCalls')]
+    public function testTemplatesCannotReinitializeObjects(object $object, string $template): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('Calling a constructor from Twig must be rejected');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame('original', $object->value);
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{object, string}>
+     */
+    public static function constructorCalls(): \Generator
+    {
+        $object = new class {
+            public function __construct(public string $value = 'original')
+            {
+            }
+        };
+        $struct = new class extends Struct {
+            public function __construct(public string $value = 'original')
+            {
+            }
+        };
+
+        yield 'ordinary object constructor' => [$object, '{% do object.__construct(\'changed\') %}'];
+        yield 'struct shortcut constructor' => [$struct, '{% do object.__construct(\'changed\') %}'];
+        yield 'constructor name is case insensitive' => [clone $object, '{% do object.__CONSTRUCT(\'changed\') %}'];
+        yield 'attribute function constructor' => [clone $struct, '{% do attribute(object, \'__construct\', [\'changed\']) %}'];
     }
 
     /**

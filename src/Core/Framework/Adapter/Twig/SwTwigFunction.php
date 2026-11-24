@@ -174,6 +174,7 @@ class SwTwigFunction
      */
     private static function deniedMethods(object $object): array
     {
+        $deniedMethods = ['__construct' => '__construct'];
         $allowed = [];
         if ($object instanceof Context || $object instanceof SalesChannelContext || $object instanceof ContextSource) {
             $pattern = '/^(set|add|remove|lock)[A-Z]/';
@@ -183,10 +184,9 @@ class SwTwigFunction
             $pattern = '/^set[A-Z]/';
             $named = self::DENIED_REQUEST_METHODS;
         } else {
-            return [];
+            return $deniedMethods;
         }
 
-        $deniedMethods = [];
         foreach (get_class_methods($object) as $method) {
             if (\in_array($method, $allowed, true)) {
                 continue;

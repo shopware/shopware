@@ -3,10 +3,12 @@
 
 ## Core
 
-### Direct constructor calls from Twig are restricted
+### Twig restricts object initialization and closure manipulation
 
 Twig templates can no longer call `__construct()` on objects.
 Move object initialization into PHP and pass the initialized objects to templates.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()`, and to `unserialize()` or `__unserialize()` on `ArrayIterator` and `ArrayObject`, are also restricted.
+Use Twig arrow functions as callbacks.
 
 ## API
 

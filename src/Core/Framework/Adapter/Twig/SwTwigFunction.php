@@ -22,20 +22,36 @@ use Twig\Template;
 #[Package('framework')]
 class SwTwigFunction
 {
-    /**
-     * Methods that change a request context or run a callback with changed state, next to set/add/remove/lock methods.
-     */
-    private const DENIED_CONTEXT_METHODS = ['scope', 'state', 'live', 'withPermissions', 'enableInheritance', 'disableInheritance', 'assign', 'assignRecursive'];
-
-    /**
-     * Add methods a template may still call on a context: extensions only carry data for templates and PHP checks their type.
-     */
-    private const ALLOWED_CONTEXT_METHODS = ['addExtension', 'addArrayExtension', 'addExtensions'];
-
-    /**
-     * Request methods that rebuild the request or change process-wide state, next to set methods.
-     */
-    private const DENIED_REQUEST_METHODS = ['initialize', 'createFromGlobals', 'create', 'duplicate', 'overrideGlobals', 'enableHttpMethodParameterOverride'];
+    private const METHOD_RESTRICTIONS = [
+        Context::class => [
+            'pattern' => '/^(set|add|remove|lock)[A-Z]/',
+            'methods' => ['scope', 'state', 'live', 'withPermissions', 'enableInheritance', 'disableInheritance', 'assign', 'assignRecursive'],
+            'allow' => ['addExtension', 'addArrayExtension', 'addExtensions'],
+        ],
+        SalesChannelContext::class => [
+            'pattern' => '/^(set|add|remove|lock)[A-Z]/',
+            'methods' => ['scope', 'state', 'live', 'withPermissions', 'enableInheritance', 'disableInheritance', 'assign', 'assignRecursive'],
+            'allow' => ['addExtension', 'addArrayExtension', 'addExtensions'],
+        ],
+        ContextSource::class => [
+            'pattern' => '/^(set|add|remove|lock)[A-Z]/',
+            'methods' => ['scope', 'state', 'live', 'withPermissions', 'enableInheritance', 'disableInheritance', 'assign', 'assignRecursive'],
+            'allow' => ['addExtension', 'addArrayExtension', 'addExtensions'],
+        ],
+        Request::class => [
+            'pattern' => '/^set[A-Z]/',
+            'methods' => ['initialize', 'createFromGlobals', 'create', 'duplicate', 'overrideGlobals', 'enableHttpMethodParameterOverride'],
+        ],
+        \Closure::class => [
+            'methods' => ['fromCallable', 'bind', 'bindTo', 'call'],
+        ],
+        \ArrayIterator::class => [
+            'methods' => ['unserialize', '__unserialize'],
+        ],
+        \ArrayObject::class => [
+            'methods' => ['unserialize', '__unserialize'],
+        ],
+    ];
 
     /**
      * Cached instead of a getter name when a template reads a denied method like a property.
@@ -110,7 +126,9 @@ class SwTwigFunction
         int $lineno = -1
     ): mixed {
         try {
-            if (!$sandboxed && $type === Template::ARRAY_CALL && strtolower((string) $item) === '__construct') {
+            if (!$sandboxed && $type === Template::ARRAY_CALL
+                && (strtolower((string) $item) === '__construct' || $object instanceof \ArrayIterator || $object instanceof \ArrayObject)
+            ) {
                 return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
             }
 
@@ -179,25 +197,27 @@ class SwTwigFunction
     private static function deniedMethods(object $object): array
     {
         $deniedMethods = ['__construct' => '__construct'];
-        $allowed = [];
-        if ($object instanceof Context || $object instanceof SalesChannelContext || $object instanceof ContextSource) {
-            $pattern = '/^(set|add|remove|lock)[A-Z]/';
-            $named = self::DENIED_CONTEXT_METHODS;
-            $allowed = self::ALLOWED_CONTEXT_METHODS;
-        } elseif ($object instanceof Request) {
-            $pattern = '/^set[A-Z]/';
-            $named = self::DENIED_REQUEST_METHODS;
-        } else {
-            return $deniedMethods;
-        }
-
-        foreach (get_class_methods($object) as $method) {
-            if (\in_array($method, $allowed, true)) {
+        foreach (self::METHOD_RESTRICTIONS as $class => $restriction) {
+            if (!$object instanceof $class) {
                 continue;
             }
 
-            if (preg_match($pattern, $method) === 1 || \in_array($method, $named, true)) {
-                $deniedMethods[strtolower($method)] = $method;
+            if (!isset($restriction['pattern'])) {
+                foreach ($restriction['methods'] as $method) {
+                    $deniedMethods[strtolower($method)] = $method;
+                }
+
+                continue;
+            }
+
+            foreach (get_class_methods($object) as $method) {
+                if (\in_array($method, $restriction['allow'] ?? [], true)) {
+                    continue;
+                }
+
+                if (preg_match($restriction['pattern'], $method) === 1 || \in_array($method, $restriction['methods'], true)) {
+                    $deniedMethods[strtolower($method)] = $method;
+                }
             }
         }
 

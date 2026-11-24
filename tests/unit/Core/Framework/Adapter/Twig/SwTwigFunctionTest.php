@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
+use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\Request;
@@ -86,6 +87,77 @@ class SwTwigFunctionTest extends TestCase
         static::assertSame('value|value', $twig->render('test', [
             'data' => new ArrayStruct(['__construct' => 'value']),
             'wrapper' => new \ArrayObject(['__construct' => 'value']),
+        ]));
+    }
+
+    #[DataProvider('restrictedObjectMethods')]
+    public function testTemplatesCannotCreateOrRebindClosuresOrRestoreIterators(string $template, object $object, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The restricted method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertStringContainsString($method, $previous->getMessage());
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{string, object, string}>
+     */
+    public static function restrictedObjectMethods(): \Generator
+    {
+        yield 'closure factory' => ['{% do (value => value).fromCallable(\'strtoupper\') %}', new \stdClass(), 'fromCallable'];
+        yield 'closure bind' => ['{% do (value => value).bind(value => value, object) %}', new \stdClass(), 'bind'];
+        yield 'closure bindTo case variant' => ['{% do (value => value).BINDTO(object) %}', new \stdClass(), 'bindTo'];
+        yield 'closure call through attribute' => ['{% do attribute(value => value, \'call\', [object]) %}', new \stdClass(), 'call'];
+        yield 'iterator legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayIterator(), 'unserialize'];
+        yield 'iterator modern restoration' => ['{% do object.__unserialize([]) %}', new \ArrayIterator(), '__unserialize'];
+        yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
+        yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];
+        yield 'array object modern restoration through attribute' => ['{% do attribute(object, \'__unserialize\', [[]]) %}', new \ArrayObject(), '__unserialize'];
+        yield 'overridden method spelling in subclass' => [
+            '{% do object.unserialize(\'\') %}',
+            new class extends \ArrayObject {
+                // @phpstan-ignore method.nameCase, method.nameCase (Deliberately exercise PHP's case-insensitive overrides.)
+                public function UNSERIALIZE(string $data): void
+                {
+                    TestCase::fail('The override must not run');
+                }
+            },
+            'unserialize',
+        ];
+    }
+
+    public function testTemplatesCanInvokeClosuresAndIterate(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ (value => value|upper).__invoke(\'hello\') }}|{{ [\'world\']|map(value => value|upper)|join }}|{{ collection.map(value => value|upper)|join }}|{% for value in iterator %}{{ value }}{% endfor %}',
+        ]));
+
+        static::assertSame('HELLO|WORLD|TEST|ab', $twig->render('test', [
+            'collection' => new
+            /**
+             * @extends Collection<string>
+             */
+            class(['test']) extends Collection {},
+            'iterator' => new \ArrayIterator(['a', 'b']),
+        ]));
+    }
+
+    public function testRestorationNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% if object[\'unserialize\'] is defined %}{{ object[\'unserialize\'] }}{% endif %}|{{ iterator[\'__unserialize\'] }}',
+        ]));
+
+        static::assertSame('value|value', $twig->render('test', [
+            'object' => new \ArrayObject(['unserialize' => 'value']),
+            'iterator' => new \ArrayIterator(['__unserialize' => 'value']),
         ]));
     }
 

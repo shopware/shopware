@@ -116,6 +116,12 @@ class SwTwigFunctionTest extends TestCase
         yield 'closure bindTo case variant' => ['{% do (value => value).BINDTO(object) %}', new \stdClass(), 'bindTo'];
         yield 'closure call through attribute' => ['{% do attribute(value => value, \'call\', [object]) %}', new \stdClass(), 'call'];
         yield 'iterator legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayIterator(), 'unserialize'];
+        yield 'iterator value comparator' => ['{% do object.uasort(\'strcmp\') %}', new \ArrayIterator(['b', 'a']), 'uasort'];
+        yield 'iterator key comparator case variant' => ['{% do object.UKSORT(\'strcmp\') %}', new \ArrayIterator(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'inherited iterator comparator' => ['{% do attribute(object, \'uasort\', [\'strcmp\']) %}', new \RecursiveArrayIterator(['b', 'a']), 'uasort'];
+        yield 'array object value comparator' => ['{% do object.uasort(\'strcmp\') %}', new \ArrayObject(['b', 'a']), 'uasort'];
+        yield 'array object key comparator' => ['{% do object.uksort(\'strcmp\') %}', new \ArrayObject(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'iterator arrow comparator is also restricted' => ['{% do object.uasort((a, b) => 0) %}', new \ArrayIterator(['b', 'a']), 'uasort'];
         yield 'iterator modern restoration' => ['{% do object.__unserialize([]) %}', new \ArrayIterator(), '__unserialize'];
         yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
         yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];

@@ -46,10 +46,10 @@ class SwTwigFunction
             'methods' => ['fromCallable', 'bind', 'bindTo', 'call'],
         ],
         \ArrayIterator::class => [
-            'methods' => ['unserialize', '__unserialize'],
+            'methods' => ['uasort', 'uksort', 'unserialize', '__unserialize'],
         ],
         \ArrayObject::class => [
-            'methods' => ['unserialize', '__unserialize'],
+            'methods' => ['uasort', 'uksort', 'unserialize', '__unserialize'],
         ],
     ];
 

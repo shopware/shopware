@@ -144,7 +144,7 @@ class SwTwigFunction
                 }
             }
 
-            if (!$callback instanceof \Closure && \is_callable($callback, false, $callableName) && $env->hasExtension(SecurityExtension::class)) {
+            if ($callback !== null && !$callback instanceof \Closure && \is_callable($callback, false, $callableName) && $env->hasExtension(SecurityExtension::class)) {
                 $env->getExtension(SecurityExtension::class)->guardCallback($callableName);
             }
         }
@@ -159,7 +159,7 @@ class SwTwigFunction
             if ($object instanceof Struct) {
                 FieldVisibility::$isInTwigRenderingContext = true;
                 if ($type === Template::METHOD_CALL) {
-                    if ((self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object)) !== []) {
+                    if (isset((self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object))[strtolower((string) $item)])) {
                         self::assertCallAllowed($object, (string) $item, $type);
                     }
 
@@ -179,7 +179,7 @@ class SwTwigFunction
                     /** @phpstan-ignore method.dynamicName */
                     return $object->$getterMethod();
                 }
-            } elseif (\is_object($object) && (self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object)) !== []) {
+            } elseif (\is_object($object) && isset((self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object))[strtolower((string) $item)])) {
                 self::assertCallAllowed($object, (string) $item, $type);
             }
 

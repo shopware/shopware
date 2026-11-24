@@ -93,6 +93,24 @@ class SwTwigFunctionTest extends TestCase
         ]));
     }
 
+    public function testOrdinaryArrayStructCallsDoNotBypassConstructorRestrictions(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ object.get("value") }}{{ object.get("value") }}{% do object.__CONSTRUCT({"value": "changed"}) %}',
+        ]));
+        $object = new ArrayStruct(['value' => 'original']);
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The constructor must remain forbidden after ordinary method calls');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame('original', $object->get('value'));
+        }
+    }
+
     #[DataProvider('restrictedObjectMethods')]
     public function testTemplatesCannotCreateOrRebindClosuresOrRestoreIterators(string $template, object $object, string $method): void
     {

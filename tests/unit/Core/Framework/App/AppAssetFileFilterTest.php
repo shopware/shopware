@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -26,7 +27,7 @@ class AppAssetFileFilterTest extends TestCase
         yield 'source map' => ['js/app.js.map', true];
         yield 'required vite metadata' => ['storefront/components/.vite/build-meta.json', true];
         yield 'json data' => ['data/config.json', true];
-        yield 'locale part that is no extension' => ['messages.pl.json', true];
+        yield 'locale part that is no extension' => ['messages.de.json', true];
         yield 'web manifest' => ['site.webmanifest', true];
         yield 'web assembly' => ['wasm/module.wasm', true];
         yield 'text file' => ['LICENSE.txt', true];
@@ -41,9 +42,12 @@ class AppAssetFileFilterTest extends TestCase
         yield 'dotfile with a publishable extension' => ['.hidden.txt', true];
 
         yield 'html document' => ['pages/index.html', false];
+        yield 'html document with an upper case extension' => ['pages/INDEX.HTML', false];
         yield 'htm document' => ['pages/index.htm', false];
         yield 'xml document' => ['data/feed.xml', false];
-        yield 'pdf document' => ['docs/manual.pdf', false];
+        yield 'pdf document' => ['docs/manual.pdf', true];
+        yield 'pdf.js character map' => ['pdfviewer/web/cmaps/78-H.bcmap', true];
+        yield 'pdf.js locale' => ['pdfviewer/web/locale/de/viewer.properties', true];
         yield 'archive' => ['dist.zip', false];
         yield 'file without an extension' => ['LICENSE', false];
         yield 'dotfile without a publishable extension' => ['.gitkeep', false];
@@ -57,6 +61,13 @@ class AppAssetFileFilterTest extends TestCase
         yield 'phar archive' => ['archive.phar', false];
         yield 'cgi script' => ['run.cgi', false];
         yield 'server side include' => ['page.shtml', false];
+        yield 'perl extension before a script extension' => ['x.pl.js', false];
+        yield 'python extension before an image extension' => ['x.py.png', false];
+        yield 'ruby extension before a stylesheet extension' => ['x.rb.css', false];
+        yield 'shell extension before a text extension' => ['x.sh.txt', false];
+        yield 'asp extension before a stylesheet extension' => ['x.asp.css', false];
+        yield 'aspx extension before a json extension' => ['x.aspx.json', false];
+        yield 'jsp extension before an image extension' => ['x.JSP.jpg', false];
         yield 'php extension followed by a publishable extension' => ['readme.php.txt', false];
         yield 'php extension between other extensions' => ['readme.txt.php.css', false];
         yield 'mixed case compound php extension' => ['image.PHP.jpg', false];
@@ -71,8 +82,80 @@ class AppAssetFileFilterTest extends TestCase
     }
 
     #[DataProvider('fileProvider')]
-    public function testIsPublishable(string $path, bool $publishable): void
+    public function testIsPublishableWithTheDefaultConfiguration(string $path, bool $publishable): void
     {
-        static::assertSame($publishable, AppAssetFileFilter::isPublishable($path));
+        $filter = new AppAssetFileFilter(self::getDefaultAllowedExtensions());
+
+        static::assertSame($publishable, $filter->isPublishable($path));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function webAssetProvider(): iterable
+    {
+        yield 'stylesheet' => ['css/all.css', true];
+        yield 'script' => ['js/app.js', true];
+        yield 'font' => ['fonts/icons.woff2', true];
+        yield 'json data' => ['data/config.json', true];
+        yield 'image' => ['images/logo.png', false];
+        yield 'text file' => ['LICENSE.txt', false];
+        yield 'php script' => ['index.php', false];
+    }
+
+    #[DataProvider('webAssetProvider')]
+    public function testWithoutAllowedExtensionsOnlyWebAssetsArePublishable(string $path, bool $publishable): void
+    {
+        static::assertSame($publishable, (new AppAssetFileFilter())->isPublishable($path));
+    }
+
+    public function testConfiguredExtensionsArePublishable(): void
+    {
+        $filter = new AppAssetFileFilter(['html', ' .ZIP ', '', '.']);
+
+        static::assertTrue($filter->isPublishable('pages/index.html'));
+        static::assertTrue($filter->isPublishable('pages/INDEX.HTML'));
+        static::assertTrue($filter->isPublishable('dist.zip'));
+        static::assertTrue($filter->isPublishable('css/all.css'));
+        static::assertFalse($filter->isPublishable('images/logo.png'));
+        static::assertFalse($filter->isPublishable('LICENSE'));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function configuredUnsafeFileProvider(): iterable
+    {
+        yield 'php extension before a configured extension' => [['html'], 'x.php.html'];
+        yield 'php extension configured' => [['php'], 'index.php'];
+        yield 'versioned php extension configured' => [['php8'], 'index.php8'];
+        yield 'phtml extension configured' => [['phtml'], 'page.phtml'];
+        yield 'script extension configured' => [['pl'], 'run.pl'];
+        yield 'htaccess as extension configured' => [['htaccess'], '.htaccess'];
+        yield 'web config extension configured' => [['config'], 'web.config'];
+        yield 'user ini extension configured' => [['ini'], '.user.ini'];
+    }
+
+    /**
+     * @param list<string> $allowedExtensions
+     */
+    #[DataProvider('configuredUnsafeFileProvider')]
+    public function testUnsafeFilesStayRejectedWhenTheirExtensionIsConfigured(array $allowedExtensions, string $path): void
+    {
+        static::assertFalse((new AppAssetFileFilter($allowedExtensions))->isPublishable($path));
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function getDefaultAllowedExtensions(): array
+    {
+        $config = Yaml::parseFile(__DIR__ . '/../../../../../src/Core/Framework/Resources/config/packages/shopware.yaml');
+        static::assertIsArray($config);
+
+        $allowedExtensions = $config['shopware']['filesystem']['allowed_extensions'] ?? null;
+        static::assertIsArray($allowedExtensions);
+
+        return $allowedExtensions;
     }
 }

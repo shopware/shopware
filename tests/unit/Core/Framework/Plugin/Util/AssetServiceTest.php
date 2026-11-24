@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\WriteBatchInterface;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\PluginNotFoundException;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
@@ -340,11 +341,34 @@ class AssetServiceTest extends TestCase
         foreach ($unsafeFiles as $file) {
             static::assertFalse($filesystem->fileExists('bundles/assetdemo/' . $file), $file);
         }
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.html'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.php.html'));
         static::assertTrue($filesystem->fileExists('bundles/assetdemo/styles.css'));
         static::assertTrue($filesystem->fileExists('bundles/assetdemo/.vite/build-meta.json'));
         $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame(['.vite/build-meta.json', 'styles.css'], array_keys($publishedManifest['assetdemo']));
         static::assertTrue($log->hasWarningThatContains('Skipped unsafe public app asset.'));
+    }
+
+    public function testAppAssetsIncludeExtensionsAllowedByTheShop(): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+        $service = $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithExecutableFiles'),
+            ]),
+            appAssetFileFilter: new AppAssetFileFilter(['html', 'jpg']),
+        );
+
+        $service->copyAssetsFromApp('AssetDemo', '');
+
+        $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['.vite/build-meta.json', 'page.html', 'styles.css'], array_keys($publishedManifest['assetdemo']));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.php.html'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/image.PHP.jpg'));
     }
 
     /**
@@ -657,6 +681,7 @@ class AssetServiceTest extends TestCase
         ?StaticSourceResolver $staticSourceResolver = null,
         ?ParameterBag $parameterBag = null,
         ?LoggerInterface $logger = null,
+        ?AppAssetFileFilter $appAssetFileFilter = null,
     ): AssetService {
         if ($kernel === null) {
             $kernel = static::createStub(KernelInterface::class);
@@ -678,6 +703,7 @@ class AssetServiceTest extends TestCase
             ]),
             new EventDispatcher(),
             $logger ?? new NullLogger(),
+            $appAssetFileFilter ?? new AppAssetFileFilter(['txt']),
         );
     }
 

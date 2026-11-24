@@ -27,6 +27,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\Validator\SCSSValidator;
 use Symfony\Component\Asset\Package as AssetPackage;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
 use Symfony\Component\Finder\Finder;
 
@@ -69,6 +70,7 @@ class ThemeCompiler implements ThemeCompilerInterface
         private readonly array $customAllowedRegex = [],
         private readonly bool $validate = false,
         private readonly string $visibility = Visibility::PUBLIC,
+        private readonly AppAssetFileFilter $appAssetFileFilter = new AppAssetFileFilter(),
     ) {
         $this->packages = \is_array($packages) ? $packages : iterator_to_array($packages);
     }
@@ -288,7 +290,7 @@ class ThemeCompiler implements ThemeCompilerInterface
 
             $targetPath = $themePath . '/js/' . $folderName;
             foreach ($files as $file) {
-                if ($this->themeFilesystemResolver->isApp($pluginConfig) && !AppAssetFileFilter::isPublishable($file->getFilename())) {
+                if ($this->themeFilesystemResolver->isApp($pluginConfig) && !$this->appAssetFileFilter->isPublishable($file->getFilename())) {
                     $this->logger->warning('Skipped unsafe app theme script asset.', [
                         'app' => $pluginConfig->getTechnicalName(),
                         'path' => $file->getPathname(),
@@ -577,6 +579,9 @@ class ThemeCompiler implements ThemeCompilerInterface
         }
 
         $fs = $this->themeFilesystemResolver->getFilesystemForStorefrontConfig($configuration);
+        // A legacy theme dump can lack the app marker; prefer current app provenance.
+        $currentConfiguration = $configurationCollection->getByTechnicalName($configuration->getTechnicalName());
+        $isApp = $this->themeFilesystemResolver->isApp($configuration) || ($currentConfiguration?->isApp() ?? false);
 
         foreach ($configuration->getAssetPaths() as $asset) {
             if (str_starts_with($asset, '@')) {
@@ -595,13 +600,21 @@ class ThemeCompiler implements ThemeCompilerInterface
                 $asset = $fs->path('Resources', $asset);
             }
 
+            // Legacy theme dumps store absolute paths, which must still point into the app.
+            if ($isApp && !Path::isBasePath($fs->location, $asset)) {
+                $this->logger->warning('Skipped app theme asset directory outside the app.', [
+                    'app' => $configuration->getTechnicalName(),
+                    'path' => $asset,
+                ]);
+
+                continue;
+            }
+
             $files = $this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->visibility);
-            // A legacy theme dump can lack the app marker; prefer current app provenance.
-            $currentConfiguration = $configurationCollection->getByTechnicalName($configuration->getTechnicalName());
-            if ($this->themeFilesystemResolver->isApp($configuration) || ($currentConfiguration?->isApp() ?? false)) {
+            if ($isApp) {
                 $files = array_filter($files, function (CopyBatchInput $file) use ($configuration): bool {
                     foreach ($file->getTargetFiles() as $target) {
-                        if (!AppAssetFileFilter::isPublishable($target)) {
+                        if (!$this->appAssetFileFilter->isPublishable($target)) {
                             $this->logger->warning('Skipped unsafe app theme asset.', [
                                 'app' => $configuration->getTechnicalName(),
                                 'path' => $target,

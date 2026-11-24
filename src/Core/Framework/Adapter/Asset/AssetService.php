@@ -59,6 +59,7 @@ class AssetService
         private readonly ParameterBagInterface $parameterBag,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly AppAssetFileFilter $appAssetFileFilter = new AppAssetFileFilter(),
     ) {
     }
 
@@ -206,7 +207,7 @@ class AssetService
                 if ($item->isFile()) {
                     $relativePath = substr($item->path(), \strlen($targetDirectory) + 1);
                     // Unsafe app files may have been published without a matching manifest.
-                    if (!$hasRemoteManifest || !AppAssetFileFilter::isPublishable($relativePath)) {
+                    if (!$hasRemoteManifest || !$this->appAssetFileFilter->isPublishable($relativePath)) {
                         $remoteBundleManifest[$relativePath] = '';
                     }
                 }
@@ -245,7 +246,7 @@ class AssetService
             ->files()
             ->in($directory)
             ->filter(function (SplFileInfo $file) use ($isApp): bool {
-                if (!$isApp || AppAssetFileFilter::isPublishable($file->getRelativePathname())) {
+                if (!$isApp || $this->appAssetFileFilter->isPublishable($file->getRelativePathname())) {
                     return true;
                 }
 

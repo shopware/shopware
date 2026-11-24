@@ -13,26 +13,35 @@ use Shopware\Core\Framework\Log\Package;
  * "index.php.txt" as well, although its last extension is publishable.
  * Bundles are trusted code and publish their files as they are.
  *
+ * The publishable types are the web code types only apps ship (stylesheets, scripts, fonts, ...) and the content types a shop
+ * allows as public files in "shopware.filesystem.allowed_extensions" (images, audio, video, documents), which media uploads use as well.
+ * The two lists are not merged into one: the media list lacks stylesheets, scripts and fonts, and adding them there would widen
+ * what media uploads accept. HTML is not allowed by default, as a published HTML document runs scripts on the origin of the shop.
+ * The configuration parameter is used instead of the MediaFileExtensionWhitelistEvent, as asset installation and theme compilation
+ * run without a Context.
+ *
  * @internal
  */
 #[Package('framework')]
 class AppAssetFileFilter
 {
     /**
-     * The asset types an app may publish, by the last extension of the file name: stylesheets, scripts with their source maps and data,
-     * images, fonts and a few media formats. HTML is not among them, as a published HTML document would run scripts on the origin of the shop.
+     * Web code types apps ship, which the media upload list does not contain.
+     * "bcmap" and "properties" are data files of the pdf.js viewer used by app themes.
      */
-    private const PUBLISHABLE_EXTENSIONS = [
-        'css', 'js', 'mjs', 'map', 'json', 'webmanifest', 'wasm', 'txt',
-        'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'ico',
+    private const WEB_ASSET_EXTENSIONS = [
+        'css', 'js', 'mjs', 'map', 'json', 'wasm', 'webmanifest',
         'woff', 'woff2', 'ttf', 'otf', 'eot',
-        'mp4', 'webm', 'mp3', 'ogg', 'wav',
+        'bcmap', 'properties',
     ];
 
     /**
      * Extensions a web server may execute as a script, checked on every part of the file name
      */
-    private const EXECUTABLE_EXTENSIONS = ['phtml', 'phps', 'pht', 'phtm', 'phar', 'cgi', 'fcgi', 'shtml', 'shtm'];
+    private const EXECUTABLE_EXTENSIONS = [
+        'phtml', 'phps', 'pht', 'phtm', 'phar', 'cgi', 'fcgi', 'shtml', 'shtm',
+        'pl', 'py', 'rb', 'sh', 'asp', 'aspx', 'jsp',
+    ];
 
     /**
      * Files that configure the web server or PHP for the directory they are located in
@@ -40,9 +49,36 @@ class AppAssetFileFilter
     private const SERVER_CONFIGURATION_FILES = ['.htaccess', '.htpasswd', '.user.ini', 'web.config'];
 
     /**
+     * @var array<string, true>
+     */
+    private readonly array $publishableExtensions;
+
+    /**
+     * @param array<array-key, mixed> $allowedExtensions The value of "shopware.filesystem.allowed_extensions"
+     */
+    public function __construct(array $allowedExtensions = [])
+    {
+        $publishableExtensions = array_fill_keys(self::WEB_ASSET_EXTENSIONS, true);
+
+        foreach ($allowedExtensions as $extension) {
+            if (!\is_scalar($extension)) {
+                continue;
+            }
+
+            $extension = mb_strtolower(ltrim(trim((string) $extension), '.'));
+
+            if ($extension !== '') {
+                $publishableExtensions[$extension] = true;
+            }
+        }
+
+        $this->publishableExtensions = $publishableExtensions;
+    }
+
+    /**
      * @param string $path The path or name of the file inside the app, only the file name decides
      */
-    public static function isPublishable(string $path): bool
+    public function isPublishable(string $path): bool
     {
         $fileName = mb_strtolower(basename(str_replace('\\', '/', $path)));
 
@@ -54,16 +90,12 @@ class AppAssetFileFilter
         // the first part is the base name, which is no extension
         array_shift($extensions);
 
-        if ($extensions === [] || !\in_array($extensions[\count($extensions) - 1], self::PUBLISHABLE_EXTENSIONS, true)) {
-            return false;
-        }
-
         foreach ($extensions as $extension) {
             if (preg_match('/^php[0-9]*$/D', $extension) === 1 || \in_array($extension, self::EXECUTABLE_EXTENSIONS, true)) {
                 return false;
             }
         }
 
-        return true;
+        return $extensions !== [] && isset($this->publishableExtensions[$extensions[\count($extensions) - 1]]);
     }
 }

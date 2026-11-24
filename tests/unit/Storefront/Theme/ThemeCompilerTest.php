@@ -7,6 +7,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\UnableToWriteFile;
+use League\Flysystem\Visibility;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,6 +18,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -628,6 +630,111 @@ PHP_EOL,
         static::assertFalse($this->filesystem->fileExists('theme/test/assets/web.config'));
     }
 
+    #[DataProvider('assetPathOutsideTheAppProvider')]
+    public function testAppAssetPathsOutsideTheAppAreSkipped(string $assetPath, bool $isApp): void
+    {
+        $root = sys_get_temp_dir() . '/' . uniqid('theme-asset-escape-', true);
+        $io = new SymfonyFilesystem();
+        $io->dumpFile($root . '/app/Resources/assets/logo.svg', '<svg/>');
+        $io->dumpFile($root . '/outside/secret.svg', '<svg/>');
+
+        try {
+            $bundle = static::createStub(BundleInterface::class);
+            $bundle->method('getPath')->willReturn($root . '/app');
+            $kernel = static::createStub(Kernel::class);
+            $kernel->method('getBundles')->willReturn($isApp ? [] : ['EscapeDemo' => $bundle]);
+            $kernel->method('getBundle')->willReturn($bundle);
+            $resolver = new ThemeFilesystemResolver(new StaticSourceResolver([
+                'EscapeDemo' => new ThemeFilesystem($root . '/app'),
+            ]), $kernel);
+
+            $theme = new StorefrontPluginConfiguration('EscapeDemo');
+            $theme->setIsApp($isApp);
+            $theme->setAssetPaths(['assets', str_replace('%root%', $root, $assetPath)]);
+
+            $log = new TestHandler();
+            $this->getThemeCompiler(new CopyBatchInputFactory(), $resolver, new Logger('theme-assets', [$log]))->compileTheme(
+                TestDefaults::SALES_CHANNEL,
+                'test',
+                $theme,
+                new StorefrontPluginConfigurationCollection([$theme]),
+                true,
+                Context::createDefaultContext(),
+            );
+
+            static::assertTrue($this->filesystem->fileExists('theme/test/assets/logo.svg'));
+            static::assertSame(!$isApp, $this->filesystem->fileExists('theme/test/outside/secret.svg'));
+            static::assertSame($isApp, $log->hasWarningThatContains('Skipped app theme asset directory outside the app.'));
+        } finally {
+            $io->remove($root);
+        }
+    }
+
+    /**
+     * @param list<string> $allowedExtensions
+     */
+    #[DataProvider('appAssetAllowedExtensionsProvider')]
+    public function testAppThemeAssetsFollowTheExtensionsAllowedByTheShop(array $allowedExtensions, bool $htmlPublished): void
+    {
+        $root = sys_get_temp_dir() . '/' . uniqid('theme-asset-extensions-', true);
+        $io = new SymfonyFilesystem();
+        $io->dumpFile($root . '/app/Resources/assets/logo.svg', '<svg/>');
+        $io->dumpFile($root . '/app/Resources/assets/viewer.html', '<!DOCTYPE html>');
+        $io->dumpFile($root . '/app/Resources/assets/viewer.php.html', '<?php echo "executed";');
+
+        try {
+            $kernel = static::createStub(Kernel::class);
+            $kernel->method('getBundles')->willReturn([]);
+            $resolver = new ThemeFilesystemResolver(new StaticSourceResolver([
+                'ExtensionDemo' => new ThemeFilesystem($root . '/app'),
+            ]), $kernel);
+
+            $theme = new StorefrontPluginConfiguration('ExtensionDemo');
+            $theme->setIsApp(true);
+            $theme->setAssetPaths(['assets']);
+
+            $this->getThemeCompiler(
+                new CopyBatchInputFactory(),
+                $resolver,
+                appAssetFileFilter: new AppAssetFileFilter($allowedExtensions),
+            )->compileTheme(
+                TestDefaults::SALES_CHANNEL,
+                'test',
+                $theme,
+                new StorefrontPluginConfigurationCollection([$theme]),
+                true,
+                Context::createDefaultContext(),
+            );
+
+            static::assertTrue($this->filesystem->fileExists('theme/test/assets/logo.svg'));
+            static::assertSame($htmlPublished, $this->filesystem->fileExists('theme/test/assets/viewer.html'));
+            static::assertFalse($this->filesystem->fileExists('theme/test/assets/viewer.php.html'));
+        } finally {
+            $io->remove($root);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, bool}>
+     */
+    public static function appAssetAllowedExtensionsProvider(): iterable
+    {
+        yield 'html is not allowed by default' => [['svg'], false];
+        yield 'html allowed by the shop' => [['svg', 'html'], true];
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function assetPathOutsideTheAppProvider(): iterable
+    {
+        yield 'absolute app path' => ['%root%/outside', true];
+        yield 'absolute app path traversing out of the app' => ['%root%/app/Resources/../../outside', true];
+        yield 'relative app path traversing out of the app' => ['../../outside', true];
+        yield 'absolute bundle path' => ['%root%/outside', false];
+        yield 'relative bundle path traversing out of the bundle' => ['../../outside', false];
+    }
+
     public function testThemeAssetsSurviveDelayedDeletes(): void
     {
         $adapter = new DelayedThemeAssetDeleteAdapter();
@@ -1019,6 +1126,7 @@ PHP_EOL,
         ?ThemeFilesystemResolver $themeFilesystemResolver = null,
         ?LoggerInterface $logger = null,
         ?ScssPhpCompiler $scssPhpCompiler = null,
+        ?AppAssetFileFilter $appAssetFileFilter = null,
     ): ThemeCompiler {
         return new ThemeCompiler(
             $this->filesystem,
@@ -1035,7 +1143,9 @@ PHP_EOL,
             $this->pathBuilder,
             $scssPhpCompiler ?? $this->scssPhpCompiler,
             [],
-            false
+            false,
+            Visibility::PUBLIC,
+            $appAssetFileFilter ?? new AppAssetFileFilter(['svg']),
         );
     }
 }

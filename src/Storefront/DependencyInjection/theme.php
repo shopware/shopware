@@ -10,6 +10,7 @@ use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\Notification\NotificationService;
@@ -135,6 +136,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('storefront.theme.allowed_scss_values'),
             param('storefront.theme.validate_on_compile'),
             param('shopware.filesystem.theme.visibility'),
+            service(AppAssetFileFilter::class),
         ]);
 
     $services->set(ThemeLifecycleService::class)

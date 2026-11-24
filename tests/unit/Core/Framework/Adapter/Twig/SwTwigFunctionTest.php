@@ -111,6 +111,29 @@ class SwTwigFunctionTest extends TestCase
         }
     }
 
+    public function testNestedAdapterExceptionDoesNotRetryTheOuterMethod(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader());
+        $twig->addExtension(new SecurityExtension([]));
+        $object = new class extends Struct {
+            public int $calls = 0;
+
+            public function run(Environment $environment): void
+            {
+                ++$this->calls;
+                $environment->getExtension(SecurityExtension::class)->guardCallback('strtoupper');
+            }
+        };
+
+        $this->expectExceptionObject(AdapterException::securityFunctionNotAllowed('strtoupper'));
+
+        try {
+            SwTwigFunction::getAttribute($twig, new Source('', 'test'), $object, 'run', [$twig], Template::METHOD_CALL);
+        } finally {
+            static::assertSame(1, $object->calls);
+        }
+    }
+
     #[DataProvider('restrictedObjectMethods')]
     public function testTemplatesCannotCallRestrictedObjectMethods(string $template, object $object, string $method): void
     {

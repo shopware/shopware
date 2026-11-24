@@ -3,7 +3,6 @@
 namespace Shopware\Core\Framework\Adapter\Twig;
 
 use Shopware\Core\Framework\Adapter\AdapterException;
-use Shopware\Core\Framework\Adapter\Twig\Exception\TwigMethodCallNotAllowedException;
 use Shopware\Core\Framework\Api\Context\ContextSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
@@ -164,8 +163,8 @@ class SwTwigFunction
             }
 
             return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
-        } catch (TwigMethodCallNotAllowedException $exception) {
-            // The fallback below would call the denied method.
+        } catch (AdapterException $exception) {
+            // This also covers a security rejection propagated by a nested method call.
             throw $exception;
         } catch (\Throwable) {
             return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);

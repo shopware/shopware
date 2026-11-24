@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\String\AbstractString;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
 use Twig\Source;
@@ -127,12 +128,20 @@ class SwTwigFunction
     ): mixed {
         // Callback denials must not reach the fallback invocation below.
         if ($arguments !== [] && !$isDefinedTest && $type !== Template::ARRAY_CALL
-            && ($object instanceof \ArrayIterator || $object instanceof \ArrayObject)
-            && \in_array(strtolower((string) $item), ['uasort', 'uksort'], true)
-            && $env->hasExtension(SecurityExtension::class)
         ) {
-            $callback = $arguments['callback'] ?? reset($arguments);
-            if (!$callback instanceof \Closure && \is_callable($callback, false, $callableName)) {
+            $callback = null;
+            if (($object instanceof \ArrayIterator || $object instanceof \ArrayObject)
+                && \in_array(strtolower((string) $item), ['uasort', 'uksort'], true)
+            ) {
+                $callback = $arguments['callback'] ?? reset($arguments);
+            } elseif ($object instanceof AbstractString && strtolower((string) $item) === 'replacematches') {
+                $replacement = $arguments['to'] ?? $arguments[1] ?? null;
+                if (\is_array($replacement)) {
+                    $callback = $replacement;
+                }
+            }
+
+            if (!$callback instanceof \Closure && \is_callable($callback, false, $callableName) && $env->hasExtension(SecurityExtension::class)) {
                 $env->getExtension(SecurityExtension::class)->guardCallback($callableName);
             }
         }

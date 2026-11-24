@@ -10,6 +10,7 @@ Move object initialization into PHP and pass the initialized objects to template
 Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()`, and to `unserialize()` or `__unserialize()` on `ArrayIterator` and `ArrayObject`, are also restricted.
 Use Twig arrow functions as callbacks.
 Iterator `uasort()` and `uksort()` methods accept Twig arrow functions and PHP callbacks listed in `shopware.twig.allowed_php_functions`.
+The same callback allowlist applies to array callbacks passed to Symfony string objects' `replaceMatches()` method.
 
 ## API
 

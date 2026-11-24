@@ -18,6 +18,8 @@ use Shopware\Core\Framework\Struct\Collection;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\String\ByteString;
+use Symfony\Component\String\UnicodeString;
 use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Loader\ArrayLoader;
@@ -225,6 +227,53 @@ class SwTwigFunctionTest extends TestCase
     public static function compareIteratorValues(string $left, string $right): int
     {
         return strcmp($left, $right);
+    }
+
+    #[DataProvider('stringReplacementCalls')]
+    public function testStringReplacementChecksArrayCallbacks(object $string, string $template): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+        $twig->addExtension(new SecurityExtension([]));
+
+        try {
+            $twig->render('test', ['value' => $string, 'callback' => [self::class, 'replaceMatchedText']]);
+            static::fail('An unlisted replacement callback must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::SECURITY_FUNCTION_NOT_ALLOWED, $previous->getErrorCode());
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{object, string}>
+     */
+    public static function stringReplacementCalls(): \Generator
+    {
+        yield 'unicode positional replacement' => [new UnicodeString('abc'), '{{ value.replaceMatches("/b/", callback) }}'];
+        yield 'byte named replacement' => [new ByteString('abc'), '{{ value.REPLACEMATCHES(fromRegexp: "/b/", to: callback) }}'];
+        yield 'attribute replacement' => [new UnicodeString('abc'), '{{ attribute(value, "replaceMatches", ["/b/", callback]) }}'];
+    }
+
+    public function testStringReplacementPreservesLiteralStringsAndAllowedCallbacks(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ value.replaceMatches("/b/", "strtoupper") }}|{{ value.replaceMatches("/b/", matches => matches[0]|upper) }}|{{ value.replaceMatches("/b/", callback) }}',
+        ]));
+        $twig->addExtension(new SecurityExtension([self::class . '::replaceMatchedText']));
+
+        static::assertSame('astrtoupperc|aBc|aBc', $twig->render('test', [
+            'value' => new UnicodeString('abc'),
+            'callback' => [self::class, 'replaceMatchedText'],
+        ]));
+    }
+
+    /**
+     * @param list<string> $matches
+     */
+    public static function replaceMatchedText(array $matches): string
+    {
+        return strtoupper($matches[0]);
     }
 
     /**

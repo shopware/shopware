@@ -110,6 +110,9 @@ class AssetService
         $fs = $this->sourceResolver->filesystemForAppName($appName);
 
         if (!$fs->has(self::EXTENSION_RESOURCES_DIRECTORY)) {
+            // Files published by a previous version may include unsafe ones, which must not stay public.
+            $this->removeObsoleteAppAssets($appName);
+
             return;
         }
 
@@ -167,6 +170,25 @@ class AssetService
 
         unset($manifest[mb_strtolower($name)]);
         $this->writeManifest($manifest);
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws FilesystemException
+     */
+    private function removeObsoleteAppAssets(string $appName): void
+    {
+        $appName = mb_strtolower($appName);
+
+        if (!isset($this->getManifest()[$appName]) && !$this->assetFilesystem->directoryExists($this->getTargetDirectory($appName))) {
+            return;
+        }
+
+        $this->removeAssets($appName);
+
+        if (!EnvironmentHelper::getVariable('SHOPWARE_SKIP_ASSET_INSTALL_CACHE_INVALIDATION', false)) {
+            $this->cacheInvalidator->invalidate(['asset-metaData'], true);
+        }
     }
 
     /**

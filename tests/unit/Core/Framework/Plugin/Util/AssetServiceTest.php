@@ -350,6 +350,70 @@ class AssetServiceTest extends TestCase
         static::assertTrue($log->hasWarningThatContains('Skipped unsafe public app asset.'));
     }
 
+    #[DataProvider('appWithoutPublicDirectoryProvider')]
+    public function testAppWithoutPublicDirectoryRemovesPreviouslyPublishedAssets(bool $hasManifest, bool $force): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+        $filesystem->write('bundles/assetdemo/app_code.php', 'previously published');
+        $filesystem->write('bundles/assetdemo/styles.css', 'previously published');
+        $filesystem->write('bundles/other/styles.css', 'other app');
+        $manifest = ['other' => ['styles.css' => 'hash']];
+        if ($hasManifest) {
+            $manifest['assetdemo'] = ['app_code.php' => 'old hash', 'styles.css' => 'old hash'];
+        }
+        $privateFilesystem->write('asset-manifest.json', json_encode($manifest, \JSON_THROW_ON_ERROR));
+
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())->method('invalidate')->with(['asset-metaData'], true);
+
+        $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            cacheInvalidator: $cacheInvalidator,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles'),
+            ]),
+        )->copyAssetsFromApp('AssetDemo', '', $force);
+
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/app_code.php'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/styles.css'));
+        static::assertTrue($filesystem->fileExists('bundles/other/styles.css'));
+        $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['other'], array_keys($publishedManifest));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function appWithoutPublicDirectoryProvider(): iterable
+    {
+        yield 'existing manifest' => [true, false];
+        yield 'missing manifest' => [false, false];
+        yield 'forced publication' => [true, true];
+    }
+
+    public function testAppWithoutPublicDirectoryAndPublishedAssetsWritesNothing(): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            cacheInvalidator: $cacheInvalidator,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles'),
+            ]),
+        )->copyAssetsFromApp('AssetDemo', '');
+
+        static::assertFalse($privateFilesystem->fileExists('asset-manifest.json'));
+        static::assertSame([], $filesystem->listContents('', true)->toArray());
+    }
+
     public function testAppAssetsIncludeExtensionsAllowedByTheShop(): void
     {
         $filesystem = $this->createFilesystem();

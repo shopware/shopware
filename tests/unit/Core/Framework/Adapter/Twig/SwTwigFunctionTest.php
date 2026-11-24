@@ -155,6 +155,7 @@ class SwTwigFunctionTest extends TestCase
      */
     public static function restrictedObjectMethods(): \Generator
     {
+        yield 'explicit closure invocation' => ['{{ (value => value).__invoke("value") }}', new \stdClass(), '__invoke'];
         yield 'closure factory' => ['{% do (value => value).fromCallable(\'strtoupper\') %}', new \stdClass(), 'fromCallable'];
         yield 'closure bind' => ['{% do (value => value).bind(value => value, object) %}', new \stdClass(), 'bind'];
         yield 'closure bindTo case variant' => ['{% do (value => value).BINDTO(object) %}', new \stdClass(), 'bindTo'];
@@ -164,6 +165,7 @@ class SwTwigFunctionTest extends TestCase
         yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
         yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];
         yield 'array object modern restoration through attribute' => ['{% do attribute(object, \'__unserialize\', [[]]) %}', new \ArrayObject(), '__unserialize'];
+        yield 'magic method call despite a matching array key' => ['{% do object.__serialize() %}', new \ArrayObject(['__serialize' => 'value']), '__serialize'];
         yield 'unicode string restoration' => ['{% do object.__unserialize({"string": "changed"}) %}', new UnicodeString('original'), '__unserialize'];
         yield 'byte string restoration through attribute' => ['{% do attribute(object, \'__UNSERIALIZE\', [{"string": "changed"}]) %}', new ByteString('original'), '__unserialize'];
         yield 'iterator sorting with an arrow function' => ['{% do object.uasort((a, b) => a <=> b) %}', new \ArrayIterator(['b', 'a']), 'uasort'];
@@ -184,13 +186,49 @@ class SwTwigFunctionTest extends TestCase
         ];
     }
 
-    public function testTemplatesCanInvokeClosuresAndIterate(): void
+    #[DataProvider('globalLifecycleMethodCalls')]
+    public function testLifecycleMethodsAreDeniedOnAnyClass(string $template, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
+        $object = new TwigLifecycleMethods();
+
+        try {
+            $twig->render('test', ['object' => $object]);
+            static::fail('The lifecycle method must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::twigMethodCallNotAllowed($object::class, $method)->getMessage(), $previous->getMessage());
+            static::assertSame(0, $object->calls);
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function globalLifecycleMethodCalls(): \Generator
+    {
+        yield 'legacy deserialization' => ['{% do object.unserialize("data") %}', 'unserialize'];
+        yield 'case insensitive deserialization' => ['{% do object.UNSERIALIZE("data") %}', 'unserialize'];
+        yield 'modern deserialization through attribute' => ['{% do attribute(object, "__unserialize", [[]]) %}', '__unserialize'];
+        yield 'serialization through property access' => ['{% do object.__serialize %}', '__serialize'];
+        yield 'explicit magic forwarding' => ['{% do object.__call("unserialize", ["data"]) %}', '__call'];
+        yield 'dynamic magic forwarding' => ['{% do object.__notdeclared() %}', '__notdeclared'];
+        yield 'explicit magic getter' => ['{{ object.__get("value") }}', '__get'];
+        yield 'explicit string conversion' => ['{{ object.__toString() }}', '__toString'];
+        yield 'explicit invocation' => ['{% do object.__invoke() %}', '__invoke'];
+        yield 'explicit wakeup' => ['{% do object.__wakeup() %}', '__wakeup'];
+        yield 'explicit clone through attribute' => ['{% do attribute(object, "__CLONE") %}', '__clone'];
+    }
+
+    public function testTemplatesCanUseArrowCallbacksAndIterate(): void
     {
         $twig = new TwigEnvironment(new ArrayLoader([
-            'test' => '{{ (value => value|upper).__invoke(\'hello\') }}|{{ [\'world\']|map(value => value|upper)|join }}|{{ collection.map(value => value|upper)|join }}|{% for value in iterator %}{{ value }}{% endfor %}',
+            'test' => '{{ stringable }}|{{ [\'world\']|map(value => value|upper)|join }}|{{ collection.map(value => value|upper)|join }}|{% for value in iterator %}{{ value }}{% endfor %}',
         ]));
 
-        static::assertSame('HELLO|WORLD|TEST|ab', $twig->render('test', [
+        static::assertSame('value|WORLD|TEST|ab', $twig->render('test', [
+            'stringable' => new TwigLifecycleMethods(),
             'collection' => new
             /**
              * @extends Collection<string>
@@ -209,6 +247,19 @@ class SwTwigFunctionTest extends TestCase
         static::assertSame('value|value|value|value', $twig->render('test', [
             'object' => new \ArrayObject(['unserialize' => 'value', 'uasort' => 'value']),
             'iterator' => new \ArrayIterator(['__unserialize' => 'value', 'uksort' => 'value']),
+        ]));
+    }
+
+    public function testMagicMethodNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{{ data["__clone"] }}|{{ data["unserialize"] }}|{{ object.__serialize }}|{{ iterator.__unserialize }}',
+        ]));
+
+        static::assertSame('clone|restore|serialize|unserialize', $twig->render('test', [
+            'data' => new ArrayStruct(['__clone' => 'clone', 'unserialize' => 'restore']),
+            'object' => new \ArrayObject(['__serialize' => 'serialize']),
+            'iterator' => new \ArrayIterator(['__unserialize' => 'unserialize']),
         ]));
     }
 
@@ -802,5 +853,71 @@ class StructForTests extends Struct
     public function hasVariants(): bool
     {
         return true;
+    }
+}
+
+/**
+ * @internal
+ */
+class TwigLifecycleMethods
+{
+    public int $calls = 0;
+
+    /**
+     * @param array<mixed> $data
+     */
+    public function __unserialize(array $data): void
+    {
+        ++$this->calls;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function __serialize(): array
+    {
+        ++$this->calls;
+
+        return [];
+    }
+
+    /**
+     * @param array<mixed> $arguments
+     */
+    public function __call(string $name, array $arguments): void
+    {
+        ++$this->calls;
+    }
+
+    public function __get(string $name): string
+    {
+        ++$this->calls;
+
+        return 'value';
+    }
+
+    public function __toString(): string
+    {
+        return 'value';
+    }
+
+    public function __invoke(): void
+    {
+        ++$this->calls;
+    }
+
+    public function __wakeup(): void
+    {
+        ++$this->calls;
+    }
+
+    public function __clone(): void
+    {
+        ++$this->calls;
+    }
+
+    public function unserialize(string $data): void
+    {
+        ++$this->calls;
     }
 }

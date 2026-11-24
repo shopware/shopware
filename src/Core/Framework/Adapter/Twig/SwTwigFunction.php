@@ -46,13 +46,13 @@ class SwTwigFunction
             'methods' => ['fromCallable', 'bind', 'bindTo', 'call'],
         ],
         \ArrayIterator::class => [
-            'methods' => ['unserialize', '__unserialize', 'uasort', 'uksort'],
+            'methods' => ['uasort', 'uksort'],
         ],
         \ArrayObject::class => [
-            'methods' => ['unserialize', '__unserialize', 'uasort', 'uksort'],
+            'methods' => ['uasort', 'uksort'],
         ],
         AbstractString::class => [
-            'methods' => ['__unserialize', 'replaceMatches'],
+            'methods' => ['replaceMatches'],
         ],
     ];
 
@@ -62,7 +62,7 @@ class SwTwigFunction
     private const DENIED_GETTER = ':denied';
 
     /**
-     * Denied methods by class, keyed by lower-case name as PHP resolves them; empty for unrestricted classes.
+     * Denied methods by class, keyed by lower-case name as PHP resolves them.
      *
      * @var array<class-string, array<string, string>>
      */
@@ -130,9 +130,16 @@ class SwTwigFunction
     ): mixed {
         try {
             if (!$sandboxed && $type === Template::ARRAY_CALL
-                && (strtolower((string) $item) === '__construct' || $object instanceof \ArrayIterator || $object instanceof \ArrayObject)
+                && (str_starts_with((string) $item, '__') || strtolower((string) $item) === 'unserialize'
+                    || $object instanceof \ArrayIterator || $object instanceof \ArrayObject)
             ) {
                 return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
+            }
+
+            // Native and dynamically dispatched magic methods may not be enumerated by get_class_methods().
+            if (\is_object($object) && str_starts_with((string) $item, '__')) {
+                self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object);
+                self::assertCallAllowed($object, (string) $item, $type);
             }
 
             if ($object instanceof Struct) {
@@ -175,18 +182,21 @@ class SwTwigFunction
 
     private static function assertCallAllowed(object $object, string $item, string $type): void
     {
-        $method = self::$deniedMethodsByClass[$object::class][strtolower($item)] ?? null;
+        $method = self::$deniedMethodsByClass[$object::class][strtolower($item)]
+            ?? (str_starts_with($item, '__') ? strtolower($item) : null);
         if ($method === null) {
             return;
         }
 
         if ($type !== Template::METHOD_CALL) {
-            // Mirrors the lookup order: Structs prefer get/is accessors, other objects public properties.
+            // Structs prefer get/is accessors; other objects may expose properties or array keys.
             if ($object instanceof Struct) {
                 if (method_exists($object, 'get' . $item) || method_exists($object, 'is' . $item)) {
                     return;
                 }
-            } elseif (\array_key_exists($item, get_object_vars($object))) {
+            } elseif (\array_key_exists($item, get_object_vars($object))
+                || ($object instanceof \ArrayAccess && $object->offsetExists($item))
+            ) {
                 return;
             }
         }
@@ -199,7 +209,14 @@ class SwTwigFunction
      */
     private static function deniedMethods(object $object): array
     {
-        $deniedMethods = ['__construct' => '__construct'];
+        $deniedMethods = ['__construct' => '__construct', 'unserialize' => 'unserialize'];
+        $methods = get_class_methods($object);
+        foreach ($methods as $method) {
+            if (str_starts_with($method, '__')) {
+                $deniedMethods[strtolower($method)] = $method;
+            }
+        }
+
         foreach (self::METHOD_RESTRICTIONS as $class => $restriction) {
             if (!$object instanceof $class) {
                 continue;
@@ -213,7 +230,7 @@ class SwTwigFunction
                 continue;
             }
 
-            foreach (get_class_methods($object) as $method) {
+            foreach ($methods as $method) {
                 if (\in_array($method, $restriction['allow'] ?? [], true)) {
                     continue;
                 }

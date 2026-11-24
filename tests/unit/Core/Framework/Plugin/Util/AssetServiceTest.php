@@ -351,7 +351,7 @@ class AssetServiceTest extends TestCase
     }
 
     #[DataProvider('appWithoutPublicDirectoryProvider')]
-    public function testAppWithoutPublicDirectoryRemovesPreviouslyPublishedAssets(bool $hasManifest, bool $force): void
+    public function testAppWithoutPublicDirectoryRemovesPreviouslyPublishedAssets(string $fixture, bool $hasManifest, bool $force): void
     {
         $filesystem = $this->createFilesystem();
         $privateFilesystem = $this->createFilesystem();
@@ -372,7 +372,7 @@ class AssetServiceTest extends TestCase
             $privateFilesystem,
             cacheInvalidator: $cacheInvalidator,
             staticSourceResolver: new StaticSourceResolver([
-                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles'),
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/' . $fixture),
             ]),
         )->copyAssetsFromApp('AssetDemo', '', $force);
 
@@ -384,13 +384,16 @@ class AssetServiceTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool, bool}>
+     * @return iterable<string, array{string, bool, bool}>
      */
     public static function appWithoutPublicDirectoryProvider(): iterable
     {
-        yield 'existing manifest' => [true, false];
-        yield 'missing manifest' => [false, false];
-        yield 'forced publication' => [true, true];
+        yield 'missing public directory with existing manifest' => ['AppWithoutPublicFiles', true, false];
+        yield 'missing public directory without manifest' => ['AppWithoutPublicFiles', false, false];
+        yield 'missing public directory with forced publication' => ['AppWithoutPublicFiles', true, true];
+        yield 'regular file instead of public directory with existing manifest' => ['AppWithRegularFileAsPublic', true, false];
+        yield 'regular file instead of public directory without manifest' => ['AppWithRegularFileAsPublic', false, false];
+        yield 'regular file instead of public directory with forced publication' => ['AppWithRegularFileAsPublic', true, true];
     }
 
     public function testAppWithoutPublicDirectoryAndPublishedAssetsWritesNothing(): void

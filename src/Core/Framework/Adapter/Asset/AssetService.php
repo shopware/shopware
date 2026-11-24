@@ -108,15 +108,14 @@ class AssetService
     public function copyAssetsFromApp(string $appName, string $appPath, bool $force = false): void
     {
         $fs = $this->sourceResolver->filesystemForAppName($appName);
+        $publicDirectory = $fs->path(self::EXTENSION_RESOURCES_DIRECTORY);
 
-        if (!$fs->has(self::EXTENSION_RESOURCES_DIRECTORY)) {
+        if (!$fs->has(self::EXTENSION_RESOURCES_DIRECTORY) || !\is_dir($publicDirectory)) {
             // Files published by a previous version may include unsafe ones, which must not stay public.
             $this->removeObsoleteAppAssets($appName);
 
             return;
         }
-
-        $publicDirectory = $fs->path(self::EXTENSION_RESOURCES_DIRECTORY);
 
         $this->copyAssetsFromBundleOrApp(
             $publicDirectory,

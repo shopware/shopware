@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
+use Shopware\Core\Framework\Adapter\Twig\SecurityExtension;
 use Shopware\Core\Framework\Adapter\Twig\SwTwigFunction;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -116,12 +117,6 @@ class SwTwigFunctionTest extends TestCase
         yield 'closure bindTo case variant' => ['{% do (value => value).BINDTO(object) %}', new \stdClass(), 'bindTo'];
         yield 'closure call through attribute' => ['{% do attribute(value => value, \'call\', [object]) %}', new \stdClass(), 'call'];
         yield 'iterator legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayIterator(), 'unserialize'];
-        yield 'iterator value comparator' => ['{% do object.uasort(\'strcmp\') %}', new \ArrayIterator(['b', 'a']), 'uasort'];
-        yield 'iterator key comparator case variant' => ['{% do object.UKSORT(\'strcmp\') %}', new \ArrayIterator(['b' => 1, 'a' => 2]), 'uksort'];
-        yield 'inherited iterator comparator' => ['{% do attribute(object, \'uasort\', [\'strcmp\']) %}', new \RecursiveArrayIterator(['b', 'a']), 'uasort'];
-        yield 'array object value comparator' => ['{% do object.uasort(\'strcmp\') %}', new \ArrayObject(['b', 'a']), 'uasort'];
-        yield 'array object key comparator' => ['{% do object.uksort(\'strcmp\') %}', new \ArrayObject(['b' => 1, 'a' => 2]), 'uksort'];
-        yield 'iterator arrow comparator is also restricted' => ['{% do object.uasort((a, b) => 0) %}', new \ArrayIterator(['b', 'a']), 'uasort'];
         yield 'iterator modern restoration' => ['{% do object.__unserialize([]) %}', new \ArrayIterator(), '__unserialize'];
         yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
         yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];
@@ -165,6 +160,71 @@ class SwTwigFunctionTest extends TestCase
             'object' => new \ArrayObject(['unserialize' => 'value']),
             'iterator' => new \ArrayIterator(['__unserialize' => 'value']),
         ]));
+    }
+
+    #[DataProvider('iteratorComparators')]
+    public function testIteratorComparatorUsesTheFunctionAllowlist(object $iterator, string $method): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader());
+        $twig->addExtension(new SecurityExtension([]));
+
+        $this->expectExceptionObject(AdapterException::securityFunctionNotAllowed('strcmp'));
+
+        SwTwigFunction::getAttribute($twig, new Source('', 'test'), $iterator, $method, ['callback' => 'strcmp'], Template::METHOD_CALL);
+    }
+
+    /**
+     * @return \Generator<string, array{iterator: object, method: string}>
+     */
+    public static function iteratorComparators(): \Generator
+    {
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'iterator values' => ['iterator' => new \ArrayIterator(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'iterator keys with case variant' => ['iterator' => new \ArrayIterator(['b' => 1, 'a' => 2]), 'method' => 'UKSORT'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'recursive iterator' => ['iterator' => new \RecursiveArrayIterator(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'array object values' => ['iterator' => new \ArrayObject(['b', 'a']), 'method' => 'uasort'];
+        // @phpstan-ignore symplify.forbiddenArrayMethodCall (Provider data describes a method call to validate.)
+        yield 'array object keys' => ['iterator' => new \ArrayObject(['b' => 1, 'a' => 2]), 'method' => 'uksort'];
+    }
+
+    public function testIteratorSortingAcceptsArrowFunctionsAndAllowedCallbacks(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% do values.uasort((a, b) => a <=> b) %}{{ values|join }}|{% do keys.uksort(\'strcmp\') %}{{ keys|keys|join }}|{% do arrayValues.uasort(callback) %}{{ arrayValues|join }}',
+        ]));
+        $twig->addExtension(new SecurityExtension(['strcmp', self::class . '::compareIteratorValues']));
+
+        static::assertSame('ab|ab|ab', $twig->render('test', [
+            'values' => new \ArrayIterator(['b', 'a']),
+            'keys' => new \ArrayObject(['b' => 1, 'a' => 2]),
+            'arrayValues' => new \ArrayIterator(['b', 'a']),
+            'callback' => [self::class, 'compareIteratorValues'],
+        ]));
+    }
+
+    public function testIteratorSortingRejectsUnlistedArrayCallbacks(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% do attribute(values, \'uasort\', [callback]) %}',
+        ]));
+        $twig->addExtension(new SecurityExtension([]));
+
+        try {
+            $twig->render('test', ['values' => new \ArrayIterator(['b', 'a']), 'callback' => [self::class, 'compareIteratorValues']]);
+            static::fail('The unlisted callback must not run');
+        } catch (RuntimeError $exception) {
+            $previous = $exception->getPrevious();
+            static::assertInstanceOf(AdapterException::class, $previous);
+            static::assertSame(AdapterException::SECURITY_FUNCTION_NOT_ALLOWED, $previous->getErrorCode());
+        }
+    }
+
+    public static function compareIteratorValues(string $left, string $right): int
+    {
+        return strcmp($left, $right);
     }
 
     /**

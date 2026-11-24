@@ -46,10 +46,10 @@ class SwTwigFunction
             'methods' => ['fromCallable', 'bind', 'bindTo', 'call'],
         ],
         \ArrayIterator::class => [
-            'methods' => ['uasort', 'uksort', 'unserialize', '__unserialize'],
+            'methods' => ['unserialize', '__unserialize'],
         ],
         \ArrayObject::class => [
-            'methods' => ['uasort', 'uksort', 'unserialize', '__unserialize'],
+            'methods' => ['unserialize', '__unserialize'],
         ],
     ];
 
@@ -111,7 +111,7 @@ class SwTwigFunction
      * Implements a shortcut for receiving property values from the Shopware specific `Struct` class.
      * The method is set into the compiled Twig templates in the Twig Environment override in {@see TwigEnvironment::compile()}.
      *
-     * @param list<mixed> $arguments
+     * @param array<array-key, mixed> $arguments
      */
     public static function getAttribute(
         Environment $env,
@@ -125,6 +125,18 @@ class SwTwigFunction
         bool $sandboxed = false,
         int $lineno = -1
     ): mixed {
+        // Callback denials must not reach the fallback invocation below.
+        if ($arguments !== [] && !$isDefinedTest && $type !== Template::ARRAY_CALL
+            && ($object instanceof \ArrayIterator || $object instanceof \ArrayObject)
+            && \in_array(strtolower((string) $item), ['uasort', 'uksort'], true)
+            && $env->hasExtension(SecurityExtension::class)
+        ) {
+            $callback = $arguments['callback'] ?? reset($arguments);
+            if (!$callback instanceof \Closure && \is_callable($callback, false, $callableName)) {
+                $env->getExtension(SecurityExtension::class)->guardCallback($callableName);
+            }
+        }
+
         try {
             if (!$sandboxed && $type === Template::ARRAY_CALL
                 && (strtolower((string) $item) === '__construct' || $object instanceof \ArrayIterator || $object instanceof \ArrayObject)

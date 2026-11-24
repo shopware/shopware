@@ -36,6 +36,9 @@ class SwTwigFunctionTest extends TestCase
         $this->environment = static::createStub(Environment::class);
     }
 
+    /**
+     * @param object{value: string} $object
+     */
     #[DataProvider('constructorCalls')]
     public function testTemplatesCannotReinitializeObjects(object $object, string $template): void
     {
@@ -53,7 +56,7 @@ class SwTwigFunctionTest extends TestCase
     }
 
     /**
-     * @return \Generator<string, array{object, string}>
+     * @return \Generator<string, array{object{value: string}, string}>
      */
     public static function constructorCalls(): \Generator
     {
@@ -72,6 +75,18 @@ class SwTwigFunctionTest extends TestCase
         yield 'struct shortcut constructor' => [$struct, '{% do object.__construct(\'changed\') %}'];
         yield 'constructor name is case insensitive' => [clone $object, '{% do object.__CONSTRUCT(\'changed\') %}'];
         yield 'attribute function constructor' => [clone $struct, '{% do attribute(object, \'__construct\', [\'changed\']) %}'];
+    }
+
+    public function testConstructorNamedArrayKeysRemainReadable(): void
+    {
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% if data[\'__construct\'] is defined %}{{ data[\'__construct\'] }}{% endif %}|{% if wrapper[\'__construct\'] is defined %}{{ wrapper[\'__construct\'] }}{% endif %}',
+        ]));
+
+        static::assertSame('value|value', $twig->render('test', [
+            'data' => new ArrayStruct(['__construct' => 'value']),
+            'wrapper' => new \ArrayObject(['__construct' => 'value']),
+        ]));
     }
 
     /**

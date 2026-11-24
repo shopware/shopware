@@ -110,6 +110,10 @@ class SwTwigFunction
         int $lineno = -1
     ): mixed {
         try {
+            if (!$sandboxed && $type === Template::ARRAY_CALL && strtolower((string) $item) === '__construct') {
+                return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
+            }
+
             if ($object instanceof Struct) {
                 FieldVisibility::$isInTwigRenderingContext = true;
                 if ($type === Template::METHOD_CALL) {

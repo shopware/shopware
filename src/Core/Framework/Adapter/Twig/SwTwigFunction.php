@@ -52,6 +52,9 @@ class SwTwigFunction
         \ArrayObject::class => [
             'methods' => ['unserialize', '__unserialize'],
         ],
+        AbstractString::class => [
+            'methods' => ['__unserialize'],
+        ],
     ];
 
     /**

@@ -123,6 +123,8 @@ class SwTwigFunctionTest extends TestCase
         yield 'inherited iterator restriction' => ['{% do object.__UNSERIALIZE([]) %}', new \RecursiveArrayIterator([]), '__unserialize'];
         yield 'array object legacy restoration' => ['{% do object.unserialize(\'\') %}', new \ArrayObject(), 'unserialize'];
         yield 'array object modern restoration through attribute' => ['{% do attribute(object, \'__unserialize\', [[]]) %}', new \ArrayObject(), '__unserialize'];
+        yield 'unicode string restoration' => ['{% do object.__unserialize({"string": "changed"}) %}', new UnicodeString('original'), '__unserialize'];
+        yield 'byte string restoration through attribute' => ['{% do attribute(object, \'__UNSERIALIZE\', [{"string": "changed"}]) %}', new ByteString('original'), '__unserialize'];
         yield 'overridden method spelling in subclass' => [
             '{% do object.unserialize(\'\') %}',
             new class extends \ArrayObject {

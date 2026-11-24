@@ -11,6 +11,7 @@ Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()`, an
 Use Twig arrow functions as callbacks.
 Iterator `uasort()` and `uksort()` methods accept Twig arrow functions and PHP callbacks listed in `shopware.twig.allowed_php_functions`.
 The same callback allowlist applies to array callbacks passed to Symfony string objects' `replaceMatches()` method.
+Direct `__unserialize()` calls on Symfony string objects are restricted.
 
 ## API
 

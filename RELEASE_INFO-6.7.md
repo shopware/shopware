@@ -3,15 +3,15 @@
 
 ## Core
 
-### Twig restricts object initialization and closure manipulation
+### Twig restricts unsafe object methods
 
 Twig templates can no longer call `__construct()` on objects.
 Move object initialization into PHP and pass the initialized objects to templates.
-Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()`, and to `unserialize()` or `__unserialize()` on `ArrayIterator` and `ArrayObject`, are also restricted.
-Use Twig arrow functions as callbacks.
-Iterator `uasort()` and `uksort()` methods accept Twig arrow functions and PHP callbacks listed in `shopware.twig.allowed_php_functions`.
-The same callback allowlist applies to array callbacks passed to Symfony string objects' `replaceMatches()` method.
-Direct `__unserialize()` calls on Symfony string objects are restricted.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
+Direct `uasort()`, `uksort()`, `unserialize()` and `__unserialize()` calls on `ArrayIterator` and `ArrayObject` are restricted.
+Use the Twig `sort` filter with an arrow function to sort values.
+Direct `replaceMatches()` and `__unserialize()` calls on Symfony string objects are restricted.
+Move regular-expression replacements into PHP and pass the result to templates.
 
 ## API
 

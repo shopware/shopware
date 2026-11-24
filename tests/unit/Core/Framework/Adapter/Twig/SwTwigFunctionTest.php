@@ -112,7 +112,7 @@ class SwTwigFunctionTest extends TestCase
     }
 
     #[DataProvider('restrictedObjectMethods')]
-    public function testTemplatesCannotCreateOrRebindClosuresOrRestoreIterators(string $template, object $object, string $method): void
+    public function testTemplatesCannotCallRestrictedObjectMethods(string $template, object $object, string $method): void
     {
         $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
 
@@ -143,6 +143,11 @@ class SwTwigFunctionTest extends TestCase
         yield 'array object modern restoration through attribute' => ['{% do attribute(object, \'__unserialize\', [[]]) %}', new \ArrayObject(), '__unserialize'];
         yield 'unicode string restoration' => ['{% do object.__unserialize({"string": "changed"}) %}', new UnicodeString('original'), '__unserialize'];
         yield 'byte string restoration through attribute' => ['{% do attribute(object, \'__UNSERIALIZE\', [{"string": "changed"}]) %}', new ByteString('original'), '__unserialize'];
+        yield 'iterator sorting with an arrow function' => ['{% do object.uasort((a, b) => a <=> b) %}', new \ArrayIterator(['b', 'a']), 'uasort'];
+        yield 'array object sorting with an arrow function' => ['{% do object.uksort((a, b) => a <=> b) %}', new \ArrayObject(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'iterator sorting through attribute' => ['{% do attribute(object, \'UKSORT\', [\'strcmp\']) %}', new \ArrayIterator(['b' => 1, 'a' => 2]), 'uksort'];
+        yield 'string replacement with a literal' => ['{{ object.replaceMatches("/b/", "B") }}', new UnicodeString('abc'), 'replaceMatches'];
+        yield 'string replacement with an arrow function' => ['{{ object.replaceMatches("/b/", matches => matches[0]|upper) }}', new ByteString('abc'), 'replaceMatches'];
         yield 'overridden method spelling in subclass' => [
             '{% do object.unserialize(\'\') %}',
             new class extends \ArrayObject {
@@ -172,25 +177,25 @@ class SwTwigFunctionTest extends TestCase
         ]));
     }
 
-    public function testRestorationNamedArrayKeysRemainReadable(): void
+    public function testRestrictedMethodNamedArrayKeysRemainReadable(): void
     {
         $twig = new TwigEnvironment(new ArrayLoader([
-            'test' => '{% if object[\'unserialize\'] is defined %}{{ object[\'unserialize\'] }}{% endif %}|{{ iterator[\'__unserialize\'] }}',
+            'test' => '{% if object[\'unserialize\'] is defined %}{{ object[\'unserialize\'] }}{% endif %}|{{ iterator[\'__unserialize\'] }}|{{ object[\'uasort\'] }}|{{ iterator[\'uksort\'] }}',
         ]));
 
-        static::assertSame('value|value', $twig->render('test', [
-            'object' => new \ArrayObject(['unserialize' => 'value']),
-            'iterator' => new \ArrayIterator(['__unserialize' => 'value']),
+        static::assertSame('value|value|value|value', $twig->render('test', [
+            'object' => new \ArrayObject(['unserialize' => 'value', 'uasort' => 'value']),
+            'iterator' => new \ArrayIterator(['__unserialize' => 'value', 'uksort' => 'value']),
         ]));
     }
 
     #[DataProvider('iteratorComparators')]
-    public function testIteratorComparatorUsesTheFunctionAllowlist(object $iterator, string $method): void
+    public function testIteratorSortingIsDeniedEvenForAllowedCallbacks(object $iterator, string $method): void
     {
         $twig = new TwigEnvironment(new ArrayLoader());
-        $twig->addExtension(new SecurityExtension([]));
+        $twig->addExtension(new SecurityExtension(['strcmp']));
 
-        $this->expectExceptionObject(AdapterException::securityFunctionNotAllowed('strcmp'));
+        $this->expectExceptionObject(AdapterException::twigMethodCallNotAllowed($iterator::class, strtolower($method)));
 
         SwTwigFunction::getAttribute($twig, new Source('', 'test'), $iterator, $method, ['callback' => 'strcmp'], Template::METHOD_CALL);
     }
@@ -212,22 +217,7 @@ class SwTwigFunctionTest extends TestCase
         yield 'array object keys' => ['iterator' => new \ArrayObject(['b' => 1, 'a' => 2]), 'method' => 'uksort'];
     }
 
-    public function testIteratorSortingAcceptsArrowFunctionsAndAllowedCallbacks(): void
-    {
-        $twig = new TwigEnvironment(new ArrayLoader([
-            'test' => '{% do values.uasort((a, b) => a <=> b) %}{{ values|join }}|{% do keys.uksort(\'strcmp\') %}{{ keys|keys|join }}|{% do arrayValues.uasort(callback) %}{{ arrayValues|join }}',
-        ]));
-        $twig->addExtension(new SecurityExtension(['strcmp', self::class . '::compareIteratorValues']));
-
-        static::assertSame('ab|ab|ab', $twig->render('test', [
-            'values' => new \ArrayIterator(['b', 'a']),
-            'keys' => new \ArrayObject(['b' => 1, 'a' => 2]),
-            'arrayValues' => new \ArrayIterator(['b', 'a']),
-            'callback' => [self::class, 'compareIteratorValues'],
-        ]));
-    }
-
-    public function testIteratorSortingRejectsUnlistedArrayCallbacks(): void
+    public function testIteratorSortingRejectsArrayCallbacks(): void
     {
         $twig = new TwigEnvironment(new ArrayLoader([
             'test' => '{% do attribute(values, \'uasort\', [callback]) %}',
@@ -236,11 +226,11 @@ class SwTwigFunctionTest extends TestCase
 
         try {
             $twig->render('test', ['values' => new \ArrayIterator(['b', 'a']), 'callback' => [self::class, 'compareIteratorValues']]);
-            static::fail('The unlisted callback must not run');
+            static::fail('The restricted sorting method must not run');
         } catch (RuntimeError $exception) {
             $previous = $exception->getPrevious();
             static::assertInstanceOf(AdapterException::class, $previous);
-            static::assertSame(AdapterException::SECURITY_FUNCTION_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
         }
     }
 
@@ -249,7 +239,7 @@ class SwTwigFunctionTest extends TestCase
         return strcmp($left, $right);
     }
 
-    public function testIteratorSubclassCanRenameItsComparatorParameter(): void
+    public function testIteratorSortingRestrictionAppliesToRenamedComparatorParameters(): void
     {
         $iterator = new
         /**
@@ -268,22 +258,24 @@ class SwTwigFunctionTest extends TestCase
         ]));
         $twig->addExtension(new SecurityExtension(['strcmp']));
 
-        static::assertSame('ab', $twig->render('test', ['object' => $iterator]));
+        $this->expectExceptionObject(new RuntimeError(AdapterException::twigMethodCallNotAllowed($iterator::class, 'uasort')->getMessage()));
+
+        $twig->render('test', ['object' => $iterator]);
     }
 
     #[DataProvider('stringReplacementCalls')]
-    public function testStringReplacementChecksArrayCallbacks(object $string, string $template): void
+    public function testStringReplacementIsDeniedEvenForAllowedCallbacks(object $string, string $template): void
     {
         $twig = new TwigEnvironment(new ArrayLoader(['test' => $template]));
-        $twig->addExtension(new SecurityExtension([]));
+        $twig->addExtension(new SecurityExtension([self::class . '::replaceMatchedText']));
 
         try {
             $twig->render('test', ['value' => $string, 'callback' => [self::class, 'replaceMatchedText']]);
-            static::fail('An unlisted replacement callback must not run');
+            static::fail('The restricted replacement method must not run');
         } catch (RuntimeError $exception) {
             $previous = $exception->getPrevious();
             static::assertInstanceOf(AdapterException::class, $previous);
-            static::assertSame(AdapterException::SECURITY_FUNCTION_NOT_ALLOWED, $previous->getErrorCode());
+            static::assertSame(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED, $previous->getErrorCode());
         }
     }
 
@@ -295,19 +287,6 @@ class SwTwigFunctionTest extends TestCase
         yield 'unicode positional replacement' => [new UnicodeString('abc'), '{{ value.replaceMatches("/b/", callback) }}'];
         yield 'byte named replacement' => [new ByteString('abc'), '{{ value.REPLACEMATCHES(fromRegexp: "/b/", to: callback) }}'];
         yield 'attribute replacement' => [new UnicodeString('abc'), '{{ attribute(value, "replaceMatches", ["/b/", callback]) }}'];
-    }
-
-    public function testStringReplacementPreservesLiteralStringsAndAllowedCallbacks(): void
-    {
-        $twig = new TwigEnvironment(new ArrayLoader([
-            'test' => '{{ value.replaceMatches("/b/", "strtoupper") }}|{{ value.replaceMatches("/b/", matches => matches[0]|upper) }}|{{ value.replaceMatches("/b/", callback) }}',
-        ]));
-        $twig->addExtension(new SecurityExtension([self::class . '::replaceMatchedText']));
-
-        static::assertSame('astrtoupperc|aBc|aBc', $twig->render('test', [
-            'value' => new UnicodeString('abc'),
-            'callback' => [self::class, 'replaceMatchedText'],
-        ]));
     }
 
     /**

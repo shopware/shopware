@@ -1,5 +1,21 @@
 # 6.7.17.0 (upcoming)
 
+## Security Fixes
+
+### App asset validation
+
+Fixed an app vulnerability that could publish executable files and web server configuration to the public filesystem.
+App assets are now validated before publication.
+Apps may publish stylesheets, scripts, source maps, JSON, WebAssembly, web manifests and fonts, and every file type of `shopware.filesystem.allowed_extensions`, which also limits public media uploads.
+Script and server configuration files are rejected regardless of this configuration, also when the script extension is not the last one of the file name.
+Unsupported files are skipped and logged; regeneration also removes previously published copies.
+Theme asset directories of apps must be located inside the app; other directories are skipped and logged.
+
+App authors must use supported file types.
+HTML is not allowed by default, so apps that ship HTML pages, for example a bundled PDF viewer or an iframe page, must serve them from their own server.
+A shop that changed `shopware.filesystem.allowed_extensions` changes what apps may publish as well.
+If your shop needs HTML files from apps, add `html` to `shopware.filesystem.allowed_extensions` and serve the public filesystem from a separate domain or with a `Content-Security-Policy: sandbox` header.
+
 ## Critical Fixes
 
 ### Many-to-many associations restrict deletes again
@@ -1052,12 +1068,6 @@ If the IP address of the Administration user is not on the maintenance allowlist
 The `product.viewer` role now includes the `sales_channel_domain:read` privilege, which the modal needs to load the domains; a migration adds it to existing roles.
 
 ## App System
-
-### App asset validation
-
-App assets are now validated before publication.
-App authors must use supported static asset formats.
-Unsupported files are skipped and logged; regeneration also removes previously published copies.
 
 ### Inline `<custom-fields>` in `manifest.xml` stay supported
 

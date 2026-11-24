@@ -48,12 +48,23 @@ class SwTwigFunction
         ],
         \ArrayIterator::class => [
             'methods' => ['unserialize', '__unserialize'],
+            'callbacks' => [
+                'uasort' => ['position' => 0, 'name' => 'callback', 'arraysOnly' => false],
+                'uksort' => ['position' => 0, 'name' => 'callback', 'arraysOnly' => false],
+            ],
         ],
         \ArrayObject::class => [
             'methods' => ['unserialize', '__unserialize'],
+            'callbacks' => [
+                'uasort' => ['position' => 0, 'name' => 'callback', 'arraysOnly' => false],
+                'uksort' => ['position' => 0, 'name' => 'callback', 'arraysOnly' => false],
+            ],
         ],
         AbstractString::class => [
             'methods' => ['__unserialize'],
+            'callbacks' => [
+                'replaceMatches' => ['position' => 1, 'name' => 'to', 'arraysOnly' => true],
+            ],
         ],
     ];
 
@@ -68,6 +79,11 @@ class SwTwigFunction
      * @var array<class-string, array<string, string>>
      */
     private static array $deniedMethodsByClass = [];
+
+    /**
+     * @var array<class-string, array<string, array{position: int, name: string, arraysOnly: bool}>>
+     */
+    private static array $callbackArgumentsByClass = [];
 
     /**
      * @var array<int, array{returned: bool, value: mixed}>
@@ -130,21 +146,18 @@ class SwTwigFunction
         int $lineno = -1
     ): mixed {
         // Callback denials must not reach the fallback invocation below.
-        if ($arguments !== [] && !$isDefinedTest && $type !== Template::ARRAY_CALL
+        if ($arguments !== [] && !$isDefinedTest && $type !== Template::ARRAY_CALL && \is_object($object)
+            && ($callbacks = self::$callbackArgumentsByClass[$object::class] ??= self::callbackArguments($object)) !== []
+            && isset($callbacks[strtolower((string) $item)])
         ) {
-            $callback = null;
-            if (($object instanceof \ArrayIterator || $object instanceof \ArrayObject)
-                && \in_array(strtolower((string) $item), ['uasort', 'uksort'], true)
-            ) {
-                $callback = $arguments['callback'] ?? reset($arguments);
-            } elseif ($object instanceof AbstractString && strtolower((string) $item) === 'replacematches') {
-                $replacement = $arguments['to'] ?? $arguments[1] ?? null;
-                if (\is_array($replacement)) {
-                    $callback = $replacement;
-                }
-            }
+            $parameter = $callbacks[strtolower((string) $item)];
+            $callback = $arguments[$parameter['name']] ?? $arguments[$parameter['position']]
+                ?? ($parameter['position'] === 0 ? reset($arguments) : null);
 
-            if ($callback !== null && !$callback instanceof \Closure && \is_callable($callback, false, $callableName) && $env->hasExtension(SecurityExtension::class)) {
+            if ((!$parameter['arraysOnly'] || \is_array($callback))
+                && $callback !== null && !$callback instanceof \Closure
+                && \is_callable($callback, false, $callableName) && $env->hasExtension(SecurityExtension::class)
+            ) {
                 $env->getExtension(SecurityExtension::class)->guardCallback($callableName);
             }
         }
@@ -246,6 +259,25 @@ class SwTwigFunction
         }
 
         return $deniedMethods;
+    }
+
+    /**
+     * @return array<string, array{position: int, name: string, arraysOnly: bool}>
+     */
+    private static function callbackArguments(object $object): array
+    {
+        $callbacks = [];
+        foreach (self::METHOD_RESTRICTIONS as $class => $restriction) {
+            if (!$object instanceof $class) {
+                continue;
+            }
+
+            foreach ($restriction['callbacks'] ?? [] as $method => $parameter) {
+                $callbacks[strtolower($method)] = $parameter;
+            }
+        }
+
+        return $callbacks;
     }
 
     private static function resolveGetter(Struct $object, string $item): string

@@ -249,6 +249,28 @@ class SwTwigFunctionTest extends TestCase
         return strcmp($left, $right);
     }
 
+    public function testIteratorSubclassCanRenameItsComparatorParameter(): void
+    {
+        $iterator = new
+        /**
+         * @extends \ArrayIterator<int, string>
+         */
+        class(['b', 'a']) extends \ArrayIterator {
+            public function uasort(callable $comparator): true
+            {
+                parent::uasort($comparator);
+
+                return true;
+            }
+        };
+        $twig = new TwigEnvironment(new ArrayLoader([
+            'test' => '{% do object.uasort(comparator: "strcmp") %}{{ object|join }}',
+        ]));
+        $twig->addExtension(new SecurityExtension(['strcmp']));
+
+        static::assertSame('ab', $twig->render('test', ['object' => $iterator]));
+    }
+
     #[DataProvider('stringReplacementCalls')]
     public function testStringReplacementChecksArrayCallbacks(object $string, string $template): void
     {

@@ -78,6 +78,7 @@
                             "required": [
                                 "name",
                                 "category",
+                                "tags",
                                 "ttl"
                             ],
                             "properties": {
@@ -92,6 +93,12 @@
                                         "EXTERNAL",
                                         "AUXILIARY"
                                     ]
+                                },
+                                "tags": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
                                 },
                                 "ttl": {
                                     "type": "integer",

@@ -18,6 +18,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -536,20 +537,22 @@ class ThemeCompilerImportMapTest extends TestCase
 
         return new ThemeCompiler(
             static::createStub(FilesystemOperator::class),
-            static::createStub(FilesystemOperator::class),
             $this->assetFilesystem,
             new CopyBatchInputFactory(),
             static::createStub(ThemeFileResolver::class),
             true,
             static::createStub(EventDispatcherInterface::class),
             static::createStub(ThemeFilesystemResolver::class),
-            $packages,
             static::createStub(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             $themePathBuilder,
             static::createStub(AbstractScssCompiler::class),
-            [],
-            false,
+            new ThemeScssVariablesDumper(
+                static::createStub(FilesystemOperator::class),
+                static::createStub(AbstractScssCompiler::class),
+                static::createStub(EventDispatcherInterface::class),
+                $packages,
+            ),
             'public',
         );
     }

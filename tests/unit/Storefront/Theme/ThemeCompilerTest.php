@@ -37,6 +37,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeCompilerConcatenatedSubscriber;
 use Shopware\Tests\Integration\Storefront\Theme\fixtures\MockThemeVariablesSubscriber;
 use Shopware\Tests\Unit\Storefront\Theme\fixtures\ThemeAndPlugin\AsyncPlugin\AsyncPlugin;
@@ -180,16 +181,31 @@ class ThemeCompilerTest extends TestCase
         );
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    #[DataProvider('configForDumpVariables')]
-    public function testDumpVariables(array $config, string $expected): void
+    public function testCompilePassesScssVariablesToCompilerWithoutWritingFiles(): void
     {
         $themeConfig = new StorefrontPluginConfiguration('test');
-        $themeConfig->setThemeConfig($config);
+        $themeConfig->setThemeConfig([
+            'fields' => [
+                'sw-color-brand-primary' => [
+                    'type' => 'color',
+                    'value' => '#008490',
+                ],
+            ],
+        ]);
 
-        $this->getThemeCompiler()->compileTheme(
+        $scssCompiler = $this->createMock(ScssPhpCompiler::class);
+        $scssCompiler->expects($this->once())
+            ->method('compileString')
+            ->with(
+                static::anything(),
+                static::logicalAnd(
+                    static::stringContains('$theme-id: themeId;'),
+                    static::stringContains('$sw-color-brand-primary: #008490;'),
+                )
+            )
+            ->willReturn('');
+
+        $this->getThemeCompiler(scssPhpCompiler: $scssCompiler)->compileTheme(
             TestDefaults::SALES_CHANNEL,
             'themeId',
             $themeConfig,
@@ -198,216 +214,8 @@ class ThemeCompilerTest extends TestCase
             Context::createDefaultContext()
         );
 
-        static::assertSame($expected, $this->tempFilesystem->read('theme-variables.scss'));
-        static::assertSame($expected, $this->tempFilesystem->read('theme-variables/themeId.scss'));
-    }
-
-    public static function configForDumpVariables(): \Generator
-    {
-        yield 'finds config fields and returns string with scss variables' => [
-            [
-                'fields' => [
-                    'sw-color-brand-primary' => [
-                        'name' => 'sw-color-brand-primary',
-                        'type' => 'color',
-                        'value' => '#008490',
-                    ],
-                    'sw-color-brand-secondary' => [
-                        'name' => 'sw-color-brand-secondary',
-                        'type' => 'color',
-                        'value' => '#526e7f',
-                    ],
-                    'sw-border-color' => [
-                        'name' => 'sw-border-color',
-                        'type' => 'color',
-                        'value' => '#bcc1c7',
-                    ],
-                    'sw-custom-header' => [
-                        'name' => 'sw-custom-header',
-                        'type' => 'checkbox',
-                        'value' => false,
-                    ],
-                    'sw-custom-footer' => [
-                        'name' => 'sw-custom-header',
-                        'type' => 'checkbox',
-                        'value' => true,
-                    ],
-                    'sw-custom-cart' => [
-                        'name' => 'sw-custom-header',
-                        'type' => 'switch',
-                        'value' => false,
-                    ],
-                    'sw-custom-product-box' => [
-                        'name' => 'sw-custom-header',
-                        'type' => 'switch',
-                        'value' => true,
-                    ],
-                    'sw-text-field' => [
-                        'name' => 'sw-text-field',
-                        'type' => 'text',
-                        'value' => '2px solid #000',
-                    ],
-                    'sw-custom-textarea' => [
-                        'name' => 'sw-custom-textarea',
-                        'type' => 'textarea',
-                        'value' => '123',
-                    ],
-                    'sw-invalid-textarea' => [
-                        'name' => 'sw-invalid-textarea',
-                        'type' => 'media',
-                        'value' => [123],
-                    ],
-                    'sw-custom-url' => [
-                        'name' => 'sw-custom-url',
-                        'type' => 'url',
-                        'value' => 'https://www.shopware.com',
-                    ],
-                    'sw-custom-media' => [
-                        'name' => 'sw-custom-media',
-                        'type' => 'media',
-                        'value' => '456',
-                    ],
-                    'sw-invalid-media' => [
-                        'name' => 'sw-invalid-media',
-                        'type' => 'media',
-                        'value' => [false],
-                    ],
-                    'sw-invalid-type' => [
-                        'name' => 'sw-invalid-type',
-                        'value' => [false],
-                    ],
-                    'sw-multi-test' => [
-                        'name' => 'sw-multi-test',
-                        'type' => 'text',
-                        'value' => [
-                            'top',
-                            'bottom',
-                        ],
-                        'custom' => [
-                            'componentName' => 'sw-multi-select',
-                            'options' => [
-                                [
-                                    'value' => 'bottom',
-                                ],
-                                [
-                                    'value' => 'top',
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            <<<PHP_EOL
-// ATTENTION! This file is auto generated by the Shopware\Storefront\Theme\ThemeCompiler and should not be edited.
-
-\$theme-id: themeId;
-\$sw-color-brand-primary: #008490;
-\$sw-color-brand-secondary: #526e7f;
-\$sw-border-color: #bcc1c7;
-\$sw-custom-header: 0;
-\$sw-custom-footer: 1;
-\$sw-custom-cart: 0;
-\$sw-custom-product-box: 1;
-\$sw-text-field: 2px solid #000;
-\$sw-custom-textarea: '123';
-\$sw-custom-url: 'https://www.shopware.com';
-\$sw-custom-media: '456';
-\$sw-asset-theme-url: 'http://localhost';
-
-PHP_EOL,
-        ];
-
-        yield 'ignores fields with scss config property set to false' => [
-            [
-                'fields' => [
-                    'sw-color-brand-primary' => [
-                        'name' => 'sw-color-brand-primary',
-                        'type' => 'color',
-                        'value' => '#008490',
-                    ],
-                    'sw-color-brand-secondary' => [
-                        'name' => 'sw-color-brand-secondary',
-                        'type' => 'color',
-                        'value' => '#526e7f',
-                    ],
-                    // Prevent adding field as sass variable
-                    'sw-ignore-me' => [
-                        'name' => 'sw-border-color',
-                        'type' => 'text',
-                        'value' => 'Foo bar',
-                        'scss' => false,
-                    ],
-                ],
-            ],
-            <<<PHP_EOL
-// ATTENTION! This file is auto generated by the Shopware\Storefront\Theme\ThemeCompiler and should not be edited.
-
-\$theme-id: themeId;
-\$sw-color-brand-primary: #008490;
-\$sw-color-brand-secondary: #526e7f;
-\$sw-asset-theme-url: 'http://localhost';
-
-PHP_EOL,
-        ];
-        yield 'HasNoConfigFieldsAndReturnsOnlyDefaultVariables' => [
-            [
-                'blocks' => [
-                    'themeColors' => [
-                        'label' => [
-                            'en-GB' => 'Theme colours',
-                            'de-DE' => 'Theme-Farben',
-                        ],
-                    ],
-                    'typography' => [
-                        'label' => [
-                            'en-GB' => 'Typography',
-                            'de-DE' => 'Typografie',
-                        ],
-                    ],
-                ],
-            ],
-            '// ATTENTION! This file is auto generated by the Shopware\Storefront\Theme\ThemeCompiler and should not be edited.
-
-$theme-id: themeId;
-$sw-asset-theme-url: \'http://localhost\';
-',
-        ];
-        yield 'MayHaveZeroValueButNotNull' => [
-            [
-                'fields' => [
-                    'sw-zero-margin' => [
-                        'name' => 'sw-zero-margin',
-                        'type' => 'text',
-                        'value' => 0,
-                    ],
-                    'sw-null-margin' => [
-                        'name' => 'sw-null-margin',
-                        'type' => 'text',
-                        'value' => null,
-                    ],
-                    'sw-unset-margin' => [
-                        'name' => 'sw-unset-margin',
-                        'type' => 'text',
-                    ],
-                    'sw-empty-margin' => [
-                        'name' => 'sw-empty-margin',
-                        'type' => 'text',
-                        'value' => '',
-                    ],
-                ],
-            ],
-            <<<PHP_EOL
-// ATTENTION! This file is auto generated by the Shopware\Storefront\Theme\ThemeCompiler and should not be edited.
-
-\$theme-id: themeId;
-\$sw-zero-margin: 0;
-\$sw-null-margin: null;
-\$sw-unset-margin: null;
-\$sw-empty-margin: null;
-\$sw-asset-theme-url: 'http://localhost';
-
-PHP_EOL,
-        ];
+        static::assertFalse($this->tempFilesystem->fileExists('theme-variables.scss'));
+        static::assertFalse($this->tempFilesystem->fileExists('theme-variables/themeId.scss'));
     }
 
     public function testScssVariablesEventAddsNewVariablesToArray(): void
@@ -923,22 +731,26 @@ PHP_EOL,
         ?LoggerInterface $logger = null,
         ?ScssPhpCompiler $scssPhpCompiler = null,
     ): ThemeCompiler {
+        $scssPhpCompiler ??= $this->scssPhpCompiler;
+
         return new ThemeCompiler(
             $this->filesystem,
-            $this->tempFilesystem,
             static::createStub(FilesystemOperator::class),
             $copyBatchInputFactory ?? $this->copyBatchInputFactory,
             $this->themeFileResolver,
             true,
             $this->eventDispatcher,
             $themeFilesystemResolver ?? $this->themeFilesystemResolver,
-            ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             $this->cacheInvalidator,
             $logger ?? $this->logger,
             $this->pathBuilder,
-            $scssPhpCompiler ?? $this->scssPhpCompiler,
-            [],
-            false
+            $scssPhpCompiler,
+            new ThemeScssVariablesDumper(
+                $this->tempFilesystem,
+                $scssPhpCompiler,
+                $this->eventDispatcher,
+                ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
+            ),
         );
     }
 }

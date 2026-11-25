@@ -17,14 +17,11 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Storefront\Event\ThemeCompilerConcatenatedStylesEvent;
-use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
 use Shopware\Storefront\Theme\Exception\ThemeException;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\File;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\FileCollection;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
-use Shopware\Storefront\Theme\Validator\SCSSValidator;
-use Symfony\Component\Asset\Package as AssetPackage;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
 use Symfony\Component\Finder\Finder;
@@ -32,11 +29,6 @@ use Symfony\Component\Finder\Finder;
 #[Package('discovery')]
 class ThemeCompiler implements ThemeCompilerInterface
 {
-    /**
-     * @var array<string, AssetPackage>
-     */
-    private array $packages;
-
     /**
      * @var array<string, array{
      *     manifest: array<string, array{file?: string, name?: string, src?: string, isEntry?: bool, css?: list<string>}>,
@@ -47,29 +39,22 @@ class ThemeCompiler implements ThemeCompilerInterface
 
     /**
      * @internal
-     *
-     * @param iterable<string, AssetPackage> $packages
-     * @param array<int, string> $customAllowedRegex
      */
     public function __construct(
         private readonly FilesystemOperator $filesystem,
-        private readonly FilesystemOperator $tempFilesystem,
         private readonly FilesystemOperator $assetFilesystem,
         private readonly CopyBatchInputFactory $copyBatchInputFactory,
         private readonly ThemeFileResolver $themeFileResolver,
         private readonly bool $debug,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ThemeFilesystemResolver $themeFilesystemResolver,
-        iterable $packages,
         private readonly CacheInvalidator $cacheInvalidator,
         private readonly LoggerInterface $logger,
         private readonly AbstractThemePathBuilder $themePathBuilder,
         private readonly AbstractScssCompiler $scssCompiler,
-        private readonly array $customAllowedRegex = [],
-        private readonly bool $validate = false,
+        private readonly ThemeScssVariablesDumper $scssVariablesDumper,
         private readonly string $visibility = Visibility::PUBLIC,
     ) {
-        $this->packages = \is_array($packages) ? $packages : iterator_to_array($packages);
     }
 
     public function compileTheme(
@@ -603,7 +588,7 @@ class ThemeCompiler implements ThemeCompilerInterface
         Context $context
     ): string {
         try {
-            $variables = $this->dumpVariables($configuration->getThemeConfig() ?? [], $themeId, $salesChannelId, $context);
+            $variables = $this->scssVariablesDumper->build($configuration->getThemeConfig() ?? [], $themeId, $salesChannelId, $context);
             $features = $this->getFeatureConfigScssMap();
             $resolveImportPath = $this->getResolveImportPathsCallback($resolveMappings);
 
@@ -670,109 +655,6 @@ class ThemeCompiler implements ThemeCompilerInterface
         $featuresScss = implode(',', array_map(static fn ($value, $key): string => \sprintf('"%s": %s', $key, json_encode($value, \JSON_THROW_ON_ERROR)), $allFeatures, array_keys($allFeatures)));
 
         return \sprintf('$sw-features: (%s);', $featuresScss);
-    }
-
-    /**
-     * Creates the strings that will be written to the SCSS file.
-     * If variables have no or nullish value they will be written as "null" in SCSS.
-     *
-     * @param array<string, string|int|null> $variables
-     *
-     * @return array<string>
-     */
-    private function formatVariables(array $variables): array
-    {
-        return array_map(static fn ($value, $key): string => \sprintf(
-            '$%s: %s;',
-            $key,
-            isset($value) && $value !== '' ? $value : 'null'
-        ), $variables, array_keys($variables));
-    }
-
-    /**
-     * @param array{
-     *     fields?: array<string, array{
-     *         value?: array<mixed>|bool|float|int|string|null,
-     *         scss?: bool|null,
-     *         type?: string|null,
-     *         ...<string, mixed>
-     *     }>,
-     *     ...<string, mixed>
-     * } $config
-     *
-     * @throws FilesystemException
-     */
-    private function dumpVariables(array $config, string $themeId, string $salesChannelId, Context $context): string
-    {
-        $variables = [
-            'theme-id' => $themeId,
-        ];
-
-        foreach ($config['fields'] ?? [] as $key => $data) {
-            if (
-                !\is_array($data)
-                || (\array_key_exists('scss', $data) && $data['scss'] === false)
-                || !isset($data['type'])
-            ) {
-                continue;
-            }
-
-            if ($this->validate) {
-                $data['value'] = SCSSValidator::validate($this->scssCompiler, $data, $this->customAllowedRegex, true);
-            }
-
-            if (!\array_key_exists('value', $data)) {
-                // If a variable does not exist, it should still be written with a null value.
-                $variables[$key] = null;
-                continue;
-            }
-
-            if (
-                \in_array($data['type'], ['media', 'textarea', 'url'], true)
-                && \is_string($data['value'])
-                && !\str_starts_with($data['value'], '\'')
-                && !\str_ends_with($data['value'], '\'')
-            ) {
-                $variables[$key] = '\'' . $data['value'] . '\'';
-            } elseif ($data['type'] === 'switch' || $data['type'] === 'checkbox') {
-                $variables[$key] = (int) $data['value'];
-            } elseif (!\is_array($data['value'])) {
-                $variables[$key] = (string) $data['value'];
-            }
-        }
-
-        foreach ($this->packages as $key => $package) {
-            $variables[\sprintf('sw-asset-%s-url', $key)] = \sprintf('\'%s\'', $package->getUrl(''));
-        }
-
-        $themeVariablesEvent = new ThemeCompilerEnrichScssVariablesEvent(
-            $variables,
-            $salesChannelId,
-            $context
-        );
-
-        $this->eventDispatcher->dispatch($themeVariablesEvent);
-
-        $dump = str_replace(
-            ['#class#', '#variables#'],
-            [self::class, implode(\PHP_EOL, $this->formatVariables($themeVariablesEvent->getVariables()))],
-            $this->getVariableDumpTemplate()
-        );
-
-        $this->tempFilesystem->write('theme-variables.scss', $dump);
-        $this->tempFilesystem->write('theme-variables/' . $themeId . '.scss', $dump);
-
-        return $dump;
-    }
-
-    private function getVariableDumpTemplate(): string
-    {
-        return <<<PHP_EOL
-// ATTENTION! This file is auto generated by the #class# and should not be edited.
-
-#variables#
-
-PHP_EOL;
     }
 
     private function concatenateStyles(

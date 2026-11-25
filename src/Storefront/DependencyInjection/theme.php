@@ -76,6 +76,7 @@ use Shopware\Storefront\Theme\ThemeMergedConfigBuilder;
 use Shopware\Storefront\Theme\ThemeRuntimeConfigService;
 use Shopware\Storefront\Theme\ThemeRuntimeConfigStorage;
 use Shopware\Storefront\Theme\ThemeScripts;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Shopware\Storefront\Theme\ThemeService;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilder;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
@@ -116,23 +117,30 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ScssPhpCompiler::class);
 
+    $services->set(ThemeScssVariablesDumper::class)
+        ->args([
+            service('shopware.filesystem.temp'),
+            service(ScssPhpCompiler::class),
+            service('event_dispatcher'),
+            tagged_iterator('shopware.asset'),
+            param('storefront.theme.allowed_scss_values'),
+            param('storefront.theme.validate_on_compile'),
+        ]);
+
     $services->set(ThemeCompiler::class)
         ->args([
             service('shopware.filesystem.theme'),
-            service('shopware.filesystem.temp'),
             service('shopware.filesystem.asset'),
             service(CopyBatchInputFactory::class),
             service(ThemeFileResolver::class),
             param('kernel.debug'),
             service('event_dispatcher'),
             service(ThemeFilesystemResolver::class),
-            tagged_iterator('shopware.asset'),
             service(CacheInvalidator::class),
             service(LoggerInterface::class),
             service(AbstractThemePathBuilder::class),
             service(ScssPhpCompiler::class),
-            param('storefront.theme.allowed_scss_values'),
-            param('storefront.theme.validate_on_compile'),
+            service(ThemeScssVariablesDumper::class),
             param('shopware.filesystem.theme.visibility'),
         ]);
 
@@ -425,6 +433,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('theme.repository'),
             service(StaticFileConfigDumper::class),
             service(ThemeFilesystemResolver::class),
+            service(AbstractConfigLoader::class),
+            service(ThemeScssVariablesDumper::class),
         ])
         ->tag('console.command');
 

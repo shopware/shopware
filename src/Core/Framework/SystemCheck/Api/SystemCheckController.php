@@ -75,6 +75,7 @@ class SystemCheckController
             $checks[] = [
                 'name' => $check->name(),
                 'category' => $check->category()->name,
+                'tags' => $check->tags(),
                 'result' => $last === null ? null : [
                     'status' => $last->result->status->value,
                     'healthy' => $last->result->healthy,

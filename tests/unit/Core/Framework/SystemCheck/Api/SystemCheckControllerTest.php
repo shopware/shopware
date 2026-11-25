@@ -44,7 +44,7 @@ class SystemCheckControllerTest extends TestCase
         $this->systemChecker = $this->createMock(SystemChecker::class);
         $this->controller = new SystemCheckController(
             [
-                $this->check('AppUrlVerification', ttl: 3600),
+                $this->check('AppUrlVerification', ttl: 3600, tags: ['apps']),
                 $this->check('SalesChannelsReadiness', ttl: 86400),
                 $this->check('ShopId', ttl: 3600, web: true),
                 $this->check('LocalesReadiness', ttl: 3600),
@@ -82,6 +82,16 @@ class SystemCheckControllerTest extends TestCase
         static::assertFalse($checks['SalesChannelsReadiness']['stale']);
     }
 
+    public function testListsTheTagsOfEachCheck(): void
+    {
+        $this->systemChecker->expects($this->once())->method('check')->willReturn([]);
+
+        $tags = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'tags', 'name');
+
+        static::assertSame(['apps'], $tags['AppUrlVerification']);
+        static::assertSame([], $tags['LocalesReadiness']);
+    }
+
     public function testQueuesAllChecksAndAnswersWithTheFastOnesThatJustRan(): void
     {
         $this->systemChecker->expects($this->once())->method('queueCheck')->with(null);
@@ -102,12 +112,16 @@ class SystemCheckControllerTest extends TestCase
         $this->controller->run(new Request(['check' => 'LocalesReadiness']));
     }
 
-    private function check(string $name, int $ttl, bool $web = false): BaseCheck
+    /**
+     * @param list<string> $tags
+     */
+    private function check(string $name, int $ttl, bool $web = false, array $tags = []): BaseCheck
     {
         $check = static::createStub(BaseCheck::class);
         $check->method('name')->willReturn($name);
         $check->method('category')->willReturn(Category::EXTERNAL);
         $check->method('ttl')->willReturn($ttl);
+        $check->method('tags')->willReturn($tags);
         $check->method('allowedToRunIn')->willReturnCallback(static fn (SystemCheckExecutionContext $context) => $web && $context === SystemCheckExecutionContext::WEB);
 
         return $check;

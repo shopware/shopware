@@ -198,6 +198,8 @@ The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 The 6.7 destructive migrations clear the cached values in `media.thumbnails_ro` in batches.
 Run them after all storefront, API, and worker instances have switched to the projected thumbnails.
+The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
+During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
 On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
 
 ### Moving a category re-indexes its products

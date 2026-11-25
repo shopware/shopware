@@ -196,6 +196,22 @@ When several raisers block the same shipping method, like the delivery calculato
 Deliveries without an identifier and deliveries with negative shipping costs, like shipping discounts, are left out of the list.
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
+The 6.7 destructive migrations clear the cached values in `media.thumbnails_ro` in batches.
+Run them after all storefront, API, and worker instances have switched to the projected thumbnails.
+On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
+
+### Moving a category re-indexes its products
+
+Changing the `parentId` of a category now queues the product indexer for all products assigned to that category or one of its descendants.
+Before, `product.categoryTree` and `product.categoriesRo` kept the old parents, so listings and "line item in category" rules were wrong until the products were re-indexed.
+Integrations that called `POST /api/_action/index-products` after moving a category no longer need to.
+The Administration category tree no longer sends these requests after a drag and drop.
+Its `syncProducts()` and `indexProducts()` methods and its `productRepository` computed property are deprecated and will be removed in 6.8.
+### Environment-specific bundle and plugin configuration
+
+Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.
+PHP configuration files also receive the current environment through `$container->env()`.
+Check existing environment-specific configuration that was previously ignored, including Monolog handler levels.
 
 ### Subscription IDs on `RecurringDataStruct`
 

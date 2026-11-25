@@ -103,21 +103,21 @@ class IntraCommunityTaxResolver implements ResetInterface
      * @internal
      *
      * A cart with only digital products has nothing to ship, so it is taxed by the billing country.
-     * This applies to business customers when the seller is in the EU.
+     * This applies to business customers when the seller is in the EU. Documents pass the order.
      */
-    public function isTaxedByBillingCountry(?CustomerEntity $customer, CountryEntity $billingCountry, string $salesChannelId): bool
+    public function isTaxedByBillingCountry(?CustomerEntity $customer, CountryEntity $billingCountry, string $salesChannelId, ?OrderEntity $order = null): bool
     {
         if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
             return false;
         }
 
-        $dispatchCountryId = $this->resolveDispatchCountryId($salesChannelId, $billingCountry, $customer, null);
+        $dispatchCountryId = $this->resolveDispatchCountryId($salesChannelId, $billingCountry, $customer, $order);
 
         return $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId) !== null;
     }
 
     /**
-     * Orders whose products are all digital are no intra-community delivery, their documents state reverse charge.
+     * Orders the cart decided by the billing address are no intra-community delivery, their documents state reverse charge.
      */
     public function isIntraCommunityDelivery(OrderEntity $order): bool
     {
@@ -131,7 +131,7 @@ class IntraCommunityTaxResolver implements ResetInterface
     {
         $shippingAddress = $this->getShippingAddress($order);
         $country = $shippingAddress?->getCountry();
-        $vatIds = $this->getExemptVatIds($order, $country, isDigitalOnly: false);
+        $vatIds = $this->getExemptVatIds($order, $country, isDecidedByBillingAddress: false);
         if ($shippingAddress === null || $vatIds === null) {
             return null;
         }
@@ -142,8 +142,8 @@ class IntraCommunityTaxResolver implements ResetInterface
     /**
      * @internal
      *
-     * Whether the documents of a tax-free order whose products are all digital state reverse charge: the rules of an
-     * intra-community delivery, applied to the billing address that decided the cart.
+     * Whether the documents of a tax-free order the cart decided by the billing address state reverse charge: the rules
+     * of an intra-community delivery, applied to the billing address.
      */
     public function isReverseCharge(OrderEntity $order): bool
     {
@@ -183,23 +183,22 @@ class IntraCommunityTaxResolver implements ResetInterface
      */
     private function getReverseChargeVatIds(OrderEntity $order): ?array
     {
-        return $this->getExemptVatIds($order, $this->getBillingAddress($order)?->getCountry(), isDigitalOnly: true);
+        return $this->getExemptVatIds($order, $this->getBillingAddress($order)?->getCountry(), isDecidedByBillingAddress: true);
     }
 
     /**
-     * The cart decides an order whose products are all digital by its billing address and every other order by its
-     * shipping address, so documents state at most one of the two exemptions.
+     * Documents state at most one of the two exemptions, the one of the address that decided the cart.
      *
      * @return list<string>|null the VAT IDs that count for the order, null if it is not exempt
      */
-    private function getExemptVatIds(OrderEntity $order, ?CountryEntity $country, bool $isDigitalOnly): ?array
+    private function getExemptVatIds(OrderEntity $order, ?CountryEntity $country, bool $isDecidedByBillingAddress): ?array
     {
         $customer = $order->getOrderCustomer()?->getCustomer();
         if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS
             || $country === null
             || !$country->getIsEu()
             || $order->getPrice()->getTaxStatus() !== CartPrice::TAX_STATE_FREE
-            || $this->isDigitalOnly($order) !== $isDigitalOnly
+            || $this->isDecidedByBillingAddress($order, $customer) !== $isDecidedByBillingAddress
         ) {
             return null;
         }
@@ -208,6 +207,20 @@ class IntraCommunityTaxResolver implements ResetInterface
         $dispatchCountryId = $this->resolveDispatchCountryId($order->getSalesChannelId(), $country, $customer, $order);
 
         return $this->isIntraCommunity($vatIds, $country, $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId)) ? $vatIds : null;
+    }
+
+    /**
+     * Same switch as the cart's: an order whose products are all digital within the intra-EU opt-in of its billing country.
+     * The order does not record which address decided the cart, so this reads the current Tax-free (B2B) setting of the
+     * billing country.
+     */
+    private function isDecidedByBillingAddress(OrderEntity $order, ?CustomerEntity $customer): bool
+    {
+        $billingCountry = $this->getBillingAddress($order)?->getCountry();
+
+        return $billingCountry !== null
+            && $this->isDigitalOnly($order)
+            && $this->isTaxedByBillingCountry($customer, $billingCountry, $order->getSalesChannelId(), $order);
     }
 
     /**

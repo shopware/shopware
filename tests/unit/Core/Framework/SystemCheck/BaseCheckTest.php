@@ -21,7 +21,7 @@ class BaseCheckTest extends TestCase
     public function testJsonSerialize(): void
     {
         static::assertSame(
-            ['name' => 'MyCheck', 'category' => 'FEATURE', 'ttl' => 3600],
+            ['name' => 'MyCheck', 'category' => 'FEATURE', 'tags' => [], 'ttl' => 3600],
             (new MyCheck())->jsonSerialize(),
         );
     }

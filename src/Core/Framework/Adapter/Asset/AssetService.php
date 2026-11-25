@@ -218,19 +218,14 @@ class AssetService
         $targetDirectory = $this->getTargetDirectory($bundleOrAppName);
 
         $remoteBundleManifest = $manifest[$bundleOrAppName] ?? null;
-        $hasRemoteManifest = $remoteBundleManifest !== null;
 
-        if (!$hasRemoteManifest || $isApp) {
+        if ($remoteBundleManifest === null) {
             // Delayed directory deletes can remove files uploaded under the same keys afterwards.
             // Unknown hashes force an overwrite while sync() deletes only obsolete files.
-            $remoteBundleManifest ??= [];
+            $remoteBundleManifest = [];
             foreach ($this->assetFilesystem->listContents($targetDirectory, true) as $item) {
                 if ($item->isFile()) {
-                    $relativePath = substr($item->path(), \strlen($targetDirectory) + 1);
-                    // Unsafe app files may have been published without a matching manifest.
-                    if (!$hasRemoteManifest || !$this->appAssetFileFilter->isPublishable($relativePath)) {
-                        $remoteBundleManifest[$relativePath] = '';
-                    }
+                    $remoteBundleManifest[substr($item->path(), \strlen($targetDirectory) + 1)] = '';
                 }
             }
         }

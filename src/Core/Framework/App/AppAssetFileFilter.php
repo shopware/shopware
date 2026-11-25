@@ -17,6 +17,8 @@ use Shopware\Core\Framework\Log\Package;
  * allows as public files in "shopware.filesystem.allowed_extensions" (images, audio, video, documents), which media uploads use as well.
  * The two lists are not merged into one: the media list lacks stylesheets, scripts and fonts, and adding them there would widen
  * what media uploads accept. HTML is not allowed by default, as a published HTML document runs scripts on the origin of the shop.
+ * SVG stays allowed through the default list without media content validation because app themes and storefront assets rely on SVG
+ * icons and graphics, and apps already run JavaScript on the storefront origin.
  * The configuration parameter is used instead of the MediaFileExtensionWhitelistEvent, as asset installation and theme compilation
  * run without a Context.
  *
@@ -40,7 +42,8 @@ class AppAssetFileFilter
      */
     private const EXECUTABLE_EXTENSIONS = [
         'phtml', 'phps', 'pht', 'phtm', 'phar', 'cgi', 'fcgi', 'shtml', 'shtm',
-        'pl', 'py', 'rb', 'sh', 'asp', 'aspx', 'jsp',
+        'pl', 'py', 'rb', 'sh', 'asp', 'aspx', 'jsp', 'jspx',
+        'cfm', 'cfc', 'ashx', 'asmx', 'asa', 'cer', 'cshtml',
     ];
 
     /**
@@ -91,7 +94,8 @@ class AppAssetFileFilter
         array_shift($extensions);
 
         foreach ($extensions as $extension) {
-            if (preg_match('/^php[0-9]*$/D', $extension) === 1 || \in_array($extension, self::EXECUTABLE_EXTENSIONS, true)) {
+            $normalizedExtension = trim($extension);
+            if (preg_match('/^php[0-9]*$/D', $normalizedExtension) === 1 || \in_array($normalizedExtension, self::EXECUTABLE_EXTENSIONS, true)) {
                 return false;
             }
         }

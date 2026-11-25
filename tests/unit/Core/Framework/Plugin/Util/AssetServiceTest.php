@@ -339,6 +339,12 @@ class AssetServiceTest extends TestCase
         $service->copyAssetsFromApp('AssetDemo', '', $force);
 
         foreach ($unsafeFiles as $file) {
+            if ($file === 'untracked.php') {
+                static::assertSame($hasManifest && !$force, $filesystem->fileExists('bundles/assetdemo/' . $file), $file);
+
+                continue;
+            }
+
             static::assertFalse($filesystem->fileExists('bundles/assetdemo/' . $file), $file);
         }
         static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.html'));

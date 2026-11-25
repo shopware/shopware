@@ -14,11 +14,12 @@ Theme asset directories of apps must be located inside the app; other directorie
 App authors must use supported file types.
 HTML is not allowed by default, so apps that ship HTML pages, for example a bundled PDF viewer or an iframe page, must serve them from their own server.
 A shop that changed `shopware.filesystem.allowed_extensions` changes what apps may publish as well.
+Extensions added through `MediaFileExtensionWhitelistEvent` do not apply to app assets.
 If your shop needs HTML files from apps, add `html` to `shopware.filesystem.allowed_extensions` and serve the public filesystem from a separate domain or with a `Content-Security-Policy: sandbox` header.
 
 Operators must clean up files that were published before the update:
 
-- Run `bin/console assets:install` and `bin/console theme:compile` without `--keep-assets` after the update.
+- Run `bin/console assets:install --force` and `bin/console theme:compile` without `--keep-assets` after the update.
 - Delete unsupported files from the `bundles/` directories of inactive or removed apps.
   Asset installation only regenerates active apps.
 - Delete directories in `theme/` that no sales channel uses anymore.

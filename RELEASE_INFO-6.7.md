@@ -136,6 +136,14 @@ Each product displays the variant that determines its position instead: the chea
 The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPriceSorting`.
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
+## Core
+
+### Media thumbnails are available immediately after a write
+
+Read `media.thumbnails` through the DAL.
+The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
+Extensions that need additional thumbnail fields or thumbnail-loaded subscribers should request the explicit association.
+`MediaIndexerEvent` is emitted for writes that affect media covers and no longer runs for a full media reindex.
 
 ### PHPUnit 13 allowed
 

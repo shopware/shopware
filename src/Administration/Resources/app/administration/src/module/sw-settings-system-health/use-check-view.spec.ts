@@ -9,6 +9,7 @@ describe('module/sw-settings-system-health/use-check-view', () => {
             check: {
                 name: 'MyCheck',
                 category: 'FEATURE',
+                tags: [],
                 ttl: 3600,
                 result: {
                     status: 'OK',
@@ -25,7 +26,7 @@ describe('module/sw-settings-system-health/use-check-view', () => {
     });
 
     it('should give empty details for a check that never ran', () => {
-        const { extra, status } = useCheckView({ check: { name: 'MyCheck', category: 'FEATURE', ttl: 3600, result: null } });
+        const { extra, status } = useCheckView({ check: { name: 'MyCheck', category: 'FEATURE', ttl: 3600, tags: [], result: null } });
 
         expect(extra.value).toEqual({});
         expect(status.value).toBeNull();

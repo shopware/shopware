@@ -19,6 +19,7 @@ use Shopware\Core\Content\Cms\CmsPageDefinition;
 use Shopware\Core\Content\LandingPage\Event\LandingPageIndexerEvent;
 use Shopware\Core\Content\LandingPage\SalesChannel\LandingPageRoute;
 use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
+use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\SalesChannel\MediaRoute;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsDefinition;
@@ -41,6 +42,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -380,17 +382,39 @@ class CacheInvalidationSubscriber
         $this->cacheInvalidator->invalidate($logs);
     }
 
+    public function onMediaWritten(EntityWrittenContainerEvent $event): void
+    {
+        $context = $event->getContext();
+        if ($context->hasState(EntityIndexerRegistry::DISABLE_INDEXING)) {
+            return;
+        }
+
+        /** @var list<string> $mediaIds */
+        $mediaIds = $event->getPrimaryKeys(MediaDefinition::ENTITY_NAME);
+        $this->invalidateMediaIds($mediaIds);
+    }
+
     /**
-     * @codeCoverageIgnore
-     *
-     * @see \Shopware\Tests\Integration\Core\Framework\Adapter\Cache\MediaCacheInvalidationTest
+     * @deprecated tag:v6.8.0 - Use invalidateMediaIds() instead.
      */
     public function invalidateMedia(MediaIndexerEvent $event): void
     {
-        $mediaIds = $event->getIds();
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Use invalidateMediaIds() instead.');
+
+        $mediaIds = Feature::silent('v6.8.0.0', static fn () => $event->getIds());
+        $this->invalidateMediaIds($mediaIds);
+    }
+
+    /**
+     * @param array<string> $mediaIds
+     */
+    public function invalidateMediaIds(array $mediaIds): void
+    {
         if ($mediaIds === []) {
             return;
         }
+
+        $mediaIds = array_values(array_unique($mediaIds));
 
         $pending = [];
         foreach ($this->getMediaProductBatches($mediaIds) as $ids) {

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -26,6 +27,7 @@ use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConf
 use Shopware\Storefront\Theme\Validator\SCSSValidator;
 use Symfony\Component\Asset\Package;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
 use Symfony\Component\Finder\Finder;
 
@@ -56,6 +58,7 @@ class ThemeCompiler implements ThemeCompilerInterface
         private readonly array $customAllowedRegex = [],
         private readonly bool $validate = false,
         private readonly array $themeFilesystemConfig = [],
+        private readonly AppAssetFileFilter $appAssetFileFilter = new AppAssetFileFilter(),
     ) {
     }
 
@@ -204,6 +207,15 @@ class ThemeCompiler implements ThemeCompilerInterface
 
             $targetPath = $themePath . '/js/' . $folderName;
             foreach ($files as $file) {
+                if ($this->themeFilesystemResolver->isApp($pluginConfig) && !$this->appAssetFileFilter->isPublishable($file->getFilename())) {
+                    $this->logger->warning('Skipped unsafe app theme script asset.', [
+                        'app' => $pluginConfig->getTechnicalName(),
+                        'path' => $file->getPathname(),
+                    ]);
+
+                    continue;
+                }
+
                 if (file_exists($file->getRealPath())) {
                     $copyFiles[] = new CopyBatchInput($file->getRealPath(), [$targetPath . '/' . $file->getFilename()], $this->themeFilesystemConfig['visibility'] ?? Visibility::PUBLIC);
                 }
@@ -261,6 +273,11 @@ class ThemeCompiler implements ThemeCompilerInterface
             return [];
         }
 
+        $fs = $this->themeFilesystemResolver->getFilesystemForStorefrontConfig($configuration);
+        // A legacy theme dump can lack the app marker; prefer current app provenance.
+        $currentConfiguration = $configurationCollection->getByTechnicalName($configuration->getTechnicalName());
+        $isApp = $this->themeFilesystemResolver->isApp($configuration) || ($currentConfiguration?->isApp() ?? false);
+
         foreach ($configuration->getAssetPaths() as $asset) {
             if (mb_strpos((string) $asset, '@') === 0) {
                 $name = mb_substr((string) $asset, 1);
@@ -274,12 +291,39 @@ class ThemeCompiler implements ThemeCompilerInterface
                 continue;
             }
 
-            $fs = $this->themeFilesystemResolver->getFilesystemForStorefrontConfig($configuration);
             if ($asset[0] !== '/' && $fs->has('Resources', $asset)) {
                 $asset = $fs->path('Resources', $asset);
             }
 
-            $collected = [...$collected, ...$this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->themeFilesystemConfig['visibility'] ?? Visibility::PUBLIC)];
+            // Legacy theme dumps store absolute paths, which must still point into the app.
+            if ($isApp && !Path::isBasePath($fs->location, $asset)) {
+                $this->logger->warning('Skipped app theme asset directory outside the app.', [
+                    'app' => $configuration->getTechnicalName(),
+                    'path' => $asset,
+                ]);
+
+                continue;
+            }
+
+            $files = $this->copyBatchInputFactory->fromDirectory($asset, $outputPath, $this->themeFilesystemConfig['visibility'] ?? Visibility::PUBLIC);
+            if ($isApp) {
+                $files = array_filter($files, function (CopyBatchInput $file) use ($configuration): bool {
+                    foreach ($file->getTargetFiles() as $target) {
+                        if (!$this->appAssetFileFilter->isPublishable($target)) {
+                            $this->logger->warning('Skipped unsafe app theme asset.', [
+                                'app' => $configuration->getTechnicalName(),
+                                'path' => $target,
+                            ]);
+
+                            return false;
+                        }
+                    }
+
+                    return true;
+                });
+            }
+
+            $collected = [...$collected, ...$files];
         }
 
         return array_values($collected);

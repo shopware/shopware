@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -43,7 +44,7 @@ class McpContextProviderTest extends TestCase
         static::assertSame(Context::createCLIContext()->getSource()::class, $context->getSource()::class);
     }
 
-    public function testReturnsCLIContextWhenNoContextOnRequest(): void
+    public function testThrowsWhenRequestHasNoResolvedContext(): void
     {
         $request = new Request();
 
@@ -51,8 +52,9 @@ class McpContextProviderTest extends TestCase
         $requestStack->push($request);
 
         $provider = new McpContextProvider($requestStack);
-        $context = $provider->getContext();
 
-        static::assertSame(Context::createCLIContext()->getSource()::class, $context->getSource()::class);
+        $this->expectExceptionObject(McpException::missingAuthenticationContext());
+
+        $provider->getContext();
     }
 }

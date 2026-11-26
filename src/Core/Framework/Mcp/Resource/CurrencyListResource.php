@@ -5,10 +5,10 @@ namespace Shopware\Core\Framework\Mcp\Resource;
 use Mcp\Capability\Attribute\McpResource;
 use Mcp\Schema\Result\ReadResourceResult;
 use Mcp\Server\RequestContext;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\Currency\CurrencyCollection;
 
@@ -30,12 +30,13 @@ class CurrencyListResource
      */
     public function __construct(
         private readonly EntityRepository $currencyRepository,
+        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
     public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
     {
-        $result = $this->currencyRepository->search(new Criteria(), Context::createDefaultContext());
+        $result = $this->currencyRepository->search(new Criteria(), $this->contextProvider->getContext());
 
         $currencies = [];
         foreach ($result->getEntities() as $currency) {

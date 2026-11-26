@@ -10,6 +10,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Resource\CurrencyListResource;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyCollection;
@@ -47,7 +48,10 @@ class CurrencyListResourceTest extends TestCase
         $repository = static::createStub(EntityRepository::class);
         $repository->method('search')->willReturn($searchResult);
 
-        $resource = new CurrencyListResource($repository);
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($context);
+
+        $resource = new CurrencyListResource($repository, $contextProvider);
         $result = ($resource)()->contents[0];
         static::assertInstanceOf(TextResourceContents::class, $result);
 

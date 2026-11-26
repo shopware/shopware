@@ -5,10 +5,10 @@ namespace Shopware\Core\Framework\Mcp\Resource;
 use Mcp\Capability\Attribute\McpResource;
 use Mcp\Schema\Result\ReadResourceResult;
 use Mcp\Server\RequestContext;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\Language\LanguageCollection;
 
@@ -30,6 +30,7 @@ class LanguageListResource
      */
     public function __construct(
         private readonly EntityRepository $languageRepository,
+        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
@@ -38,7 +39,7 @@ class LanguageListResource
         $criteria = new Criteria();
         $criteria->addAssociation('locale');
 
-        $result = $this->languageRepository->search($criteria, Context::createDefaultContext());
+        $result = $this->languageRepository->search($criteria, $this->contextProvider->getContext());
 
         $languages = [];
         foreach ($result->getEntities() as $language) {

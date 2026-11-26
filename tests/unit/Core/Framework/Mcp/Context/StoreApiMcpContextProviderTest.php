@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\StoreApiMcpContextProvider;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
@@ -57,5 +58,19 @@ class StoreApiMcpContextProviderTest extends TestCase
 
         static::assertNull($provider->getSalesChannelContext());
         static::assertSame(Context::createCLIContext()->getSource()::class, $provider->getContext()->getSource()::class);
+    }
+
+    public function testThrowsWhenRequestHasNoResolvedSalesChannelContext(): void
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+
+        $provider = new StoreApiMcpContextProvider($requestStack);
+
+        static::assertNull($provider->getSalesChannelContext());
+
+        $this->expectExceptionObject(McpException::missingAuthenticationContext());
+
+        $provider->getContext();
     }
 }

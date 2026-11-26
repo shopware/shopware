@@ -24,7 +24,7 @@ class McpException extends HttpException
         return new self(
             Response::HTTP_UNAUTHORIZED,
             self::MCP_MISSING_AUTHENTICATION_CONTEXT,
-            'The MCP request is not authenticated: no API context was resolved for the request.',
+            'The MCP request is not authenticated: no authenticated API context was resolved for the request.',
         );
     }
 

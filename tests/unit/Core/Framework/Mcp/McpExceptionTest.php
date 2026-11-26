@@ -27,6 +27,14 @@ class McpExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testMissingAuthenticationContextIsUnauthorized(): void
+    {
+        $e = McpException::missingAuthenticationContext();
+
+        static::assertSame(Response::HTTP_UNAUTHORIZED, $e->getStatusCode());
+        static::assertSame('MCP__MISSING_AUTHENTICATION_CONTEXT', $e->getErrorCode());
+    }
+
     public function testOAuthProtectedResourceMetadataUnavailableIsNotFoundWithTheReason(): void
     {
         $previous = new \InvalidArgumentException('must use https');

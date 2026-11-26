@@ -64,8 +64,12 @@ class StateMachineResourceTest extends TestCase
             $context,
         );
 
-        $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn($searchResult);
+        // The resource must search with the context of the provider, never with a context of its own.
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())
+            ->method('search')
+            ->with(static::isInstanceOf(Criteria::class), static::identicalTo($context))
+            ->willReturn($searchResult);
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);

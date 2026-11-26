@@ -37,6 +37,6 @@ class McpBundleHttpRouteCompilerPass implements CompilerPassInterface
             return;
         }
 
-        $container->getDefinition(self::ROUTE_LOADER_ID)->setArguments([[]]);
+        $container->getDefinition(self::ROUTE_LOADER_ID)->replaceArgument(0, []);
     }
 }

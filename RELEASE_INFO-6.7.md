@@ -1,4 +1,4 @@
-# 6.7.17.0 (upcoming)
+# 6.7.17.1
 
 ## Security Fixes
 
@@ -25,6 +25,8 @@ Operators must clean up files that were published before the update:
 - Delete directories in `theme/` that no sales channel uses anymore.
   Compiling a theme writes a new directory, and the scheduled task `theme.delete_files` removes the old one only after a grace period.
 - Apply the cleanup to every storage that serves the public filesystem, for example a remote bucket, and purge CDN and proxy caches.
+
+# 6.7.17.0 (upcoming)
 
 ## Critical Fixes
 

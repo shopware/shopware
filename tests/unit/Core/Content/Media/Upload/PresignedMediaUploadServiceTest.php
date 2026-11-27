@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Unit\Core\Content\Media\Upload;
 
+use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToReadFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -9,12 +11,18 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
+use Shopware\Core\Content\Media\AiOrigin\AiOriginDetector;
+use Shopware\Core\Content\Media\AiOrigin\ExifReader;
+use Shopware\Core\Content\Media\AiOrigin\Format\JpegReader;
+use Shopware\Core\Content\Media\AiOrigin\MediaAiOrigin;
+use Shopware\Core\Content\Media\AiOrigin\Processor\XmpDigitalSourceTypeProcessor;
 use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\Core\Params\MediaLocationStruct;
 use Shopware\Core\Content\Media\Event\BeforeMediaFileReplacedEvent;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaException;
+use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Media\TypeDetector\TypeDetector;
 use Shopware\Core\Content\Media\Upload\FileMetadataResult;
 use Shopware\Core\Content\Media\Upload\MediaFileCleanupService;
@@ -30,8 +38,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Tests\Unit\Core\Content\Media\AiOrigin\_fixtures\ProvenanceImageBuilder as Image;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -370,6 +380,40 @@ class PresignedMediaUploadServiceTest extends TestCase
         static::assertSame(1920, $update['metaData']['width']);
         static::assertSame(1080, $update['metaData']['height']);
         static::assertSame(\IMAGETYPE_JPEG, $update['metaData']['type']);
+    }
+
+    public function testFinalizeReadsTheStoredImageFromTheStorageToDetectItsAiOrigin(): void
+    {
+        $path = 'media/ab/cd/generated.jpg';
+        $storage = $this->createMock(FilesystemOperator::class);
+        $storage->expects($this->once())->method('readStream')->with($path)->willReturn($this->streamOf(Image::jpeg(xmpPackets: [Image::xmp(Image::TRAINED)])));
+
+        $aiOrigin = $this->finalizeImageAndGetAiOrigin($path, $storage);
+
+        static::assertSame(MediaAiOrigin::Generated->value, $aiOrigin);
+    }
+
+    public function testFinalizeSucceedsWhenTheStoredImageCannotBeRead(): void
+    {
+        $path = 'media/ab/cd/generated.jpg';
+        $storage = static::createStub(FilesystemOperator::class);
+        $storage->method('readStream')->willThrowException(UnableToReadFile::fromLocation($path));
+
+        $aiOrigin = $this->finalizeImageAndGetAiOrigin($path, $storage);
+
+        static::assertNull($aiOrigin);
+    }
+
+    public function testFinalizeSucceedsWhenTheAiOriginDetectionFails(): void
+    {
+        $path = 'media/ab/cd/generated.jpg';
+        $storage = static::createStub(FilesystemOperator::class);
+        $detector = static::createStub(AiOriginDetector::class);
+        $detector->method('detectFromStorage')->willThrowException(new \RuntimeException('detection failed'));
+
+        $aiOrigin = $this->finalizeImageAndGetAiOrigin($path, $storage, $detector);
+
+        static::assertNull($aiOrigin);
     }
 
     public function testFinalizeStripsCharsetFromContentTypeBeforePersisting(): void
@@ -1031,25 +1075,83 @@ class PresignedMediaUploadServiceTest extends TestCase
         static::assertSame($mediaId, $result->mediaId);
     }
 
+    private function finalizeImageAndGetAiOrigin(string $path, FilesystemOperator $storage, ?AiOriginDetector $aiOriginDetector = null): mixed
+    {
+        $mediaId = '0189b0a1-0000-0000-0000-000000000001';
+        $typeDetector = static::createStub(TypeDetector::class);
+        $typeDetector->method('detect')->willReturn(new ImageType());
+
+        [$repo, $service] = $this->createService(
+            [new MediaCollection([$this->buildMedia($mediaId)]), new MediaCollection()],
+            typeDetector: $typeDetector,
+            storage: $storage,
+            aiOriginDetector: $aiOriginDetector,
+        );
+
+        $this->mediaPathStrategy->method('generate')->willReturn([$mediaId => $path]);
+        $this->eventDispatcher->expects($this->exactly(3))->method('dispatch');
+        $this->mediaFileCleanup->expects($this->once())->method('dispatchThumbnailGeneration');
+        $this->extensionValidator->expects($this->once())->method('validate');
+        $this->presignedUrlGenerator->expects($this->once())->method('getFileMetadata')->willReturn(new FileMetadataResult(
+            size: 12345,
+            lastModified: new \DateTimeImmutable(),
+            etag: 'etag',
+            contentType: 'image/jpeg',
+        ));
+
+        $service->finalize(
+            $mediaId,
+            new PresignedUploadFinalizePayload(fileName: 'generated', extension: 'jpg', mimeType: 'image/jpeg', path: $path),
+            Context::createDefaultContext(),
+        );
+
+        static::assertCount(1, $repo->updates);
+
+        return $repo->updates[0][0]['aiOrigin'];
+    }
+
+    private function streamOf(string $bytes): mixed
+    {
+        $stream = fopen('php://memory', 'r+b');
+        static::assertIsResource($stream);
+        fwrite($stream, $bytes);
+        rewind($stream);
+
+        return $stream;
+    }
+
     /**
      * @param list<MediaCollection|\Closure(Criteria, Context): MediaCollection> $searches
      *
      * @return array{StaticEntityRepository<MediaCollection>, PresignedMediaUploadService}
      */
-    private function createService(array $searches = [], ?EventDispatcherInterface $eventDispatcher = null): array
-    {
+    private function createService(
+        array $searches = [],
+        ?EventDispatcherInterface $eventDispatcher = null,
+        ?TypeDetector $typeDetector = null,
+        ?FilesystemOperator $storage = null,
+        ?AiOriginDetector $aiOriginDetector = null,
+    ): array {
         $repo = new StaticEntityRepository($searches);
+        $exifReader = new ExifReader();
 
         $service = new PresignedMediaUploadService(
             $repo,
             $this->presignedUrlGenerator,
             $eventDispatcher ?? $this->eventDispatcher,
-            static::createStub(TypeDetector::class),
+            $typeDetector ?? static::createStub(TypeDetector::class),
             $this->mediaFileCleanup,
             $this->extensionValidator,
             $this->mediaPathStrategy,
             new NullLogger(),
-            new NativeClock()
+            new NativeClock(),
+            $aiOriginDetector ?? new AiOriginDetector(
+                [new JpegReader($exifReader)],
+                [new XmpDigitalSourceTypeProcessor()],
+                $storage ?? static::createStub(FilesystemOperator::class),
+                static::createStub(FilesystemOperator::class),
+                new MockHttpClient(),
+            ),
         );
 
         return [$repo, $service];

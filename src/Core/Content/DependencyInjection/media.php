@@ -15,6 +15,19 @@ use Shopware\Core\Content\Media\Aggregate\MediaTag\MediaTagDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeDefinition;
 use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
+use Shopware\Core\Content\Media\AiOrigin\AiOriginDetector;
+use Shopware\Core\Content\Media\AiOrigin\ExifReader;
+use Shopware\Core\Content\Media\AiOrigin\Format\JpegReader;
+use Shopware\Core\Content\Media\AiOrigin\Format\PngReader;
+use Shopware\Core\Content\Media\AiOrigin\Format\WebpReader;
+use Shopware\Core\Content\Media\AiOrigin\Processor\C2paProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\ComfyUiProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\GeneratorSoftwareProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\GeneratorTextChunkProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\MidjourneyProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\NovelAiProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\StableDiffusionWebUiProcessor;
+use Shopware\Core\Content\Media\AiOrigin\Processor\XmpDigitalSourceTypeProcessor;
 use Shopware\Core\Content\Media\Api\MediaDownloadController;
 use Shopware\Core\Content\Media\Api\MediaFolderController;
 use Shopware\Core\Content\Media\Api\MediaUploadController;
@@ -250,6 +263,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.private'),
             service(FileContentValidationStrategy::class),
             service(MetadataLoader::class),
+            service(AiOriginDetector::class),
             service(TypeDetector::class),
             service('event_dispatcher'),
             service(MediaLocationBuilder::class),
@@ -391,6 +405,53 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             tagged_iterator('shopware.metadata.loader'),
         ]);
     // endregion Metadata
+
+    $services->set(ExifReader::class);
+
+    $services->set(JpegReader::class)
+        ->args([service(ExifReader::class)])
+        ->tag('shopware.media.ai_origin.format_reader');
+
+    $services->set(PngReader::class)
+        ->args([service(ExifReader::class)])
+        ->tag('shopware.media.ai_origin.format_reader');
+
+    $services->set(WebpReader::class)
+        ->args([service(ExifReader::class)])
+        ->tag('shopware.media.ai_origin.format_reader');
+
+    $services->set(C2paProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 1000]);
+
+    $services->set(XmpDigitalSourceTypeProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 900]);
+
+    $services->set(StableDiffusionWebUiProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 500]);
+
+    $services->set(ComfyUiProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 500]);
+
+    $services->set(NovelAiProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 500]);
+
+    $services->set(GeneratorTextChunkProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 500]);
+
+    $services->set(MidjourneyProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 500]);
+
+    $services->set(GeneratorSoftwareProcessor::class)
+        ->tag('shopware.media.ai_origin.processor', ['priority' => 100]);
+
+    $services->set(AiOriginDetector::class)
+        ->args([
+            tagged_iterator('shopware.media.ai_origin.format_reader'),
+            tagged_iterator('shopware.media.ai_origin.processor'),
+            service('shopware.filesystem.public'),
+            service('shopware.filesystem.private'),
+            service('http_client'),
+        ]);
 
     // region TypeDetector
     $services->set(AudioTypeDetector::class)
@@ -546,6 +607,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbstractMediaPathStrategy::class),
             service('logger'),
             service(ClockInterface::class),
+            service(AiOriginDetector::class),
         ]);
 
     $services->set(PresignedUploadController::class)

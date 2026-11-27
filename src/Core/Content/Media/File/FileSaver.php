@@ -5,6 +5,7 @@ namespace Shopware\Core\Content\Media\File;
 use League\Flysystem\FilesystemOperator;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
+use Shopware\Core\Content\Media\AiOrigin\AiOriginDetector;
 use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\Core\Event\UpdateMediaPathEvent;
 use Shopware\Core\Content\Media\Event\BeforeMediaFileReplacedEvent;
@@ -13,6 +14,7 @@ use Shopware\Core\Content\Media\Infrastructure\Path\SqlMediaLocationBuilder;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaException;
+use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Media\MediaType\MediaType;
 use Shopware\Core\Content\Media\Metadata\MetadataLoader;
 use Shopware\Core\Content\Media\TypeDetector\TypeDetector;
@@ -45,6 +47,7 @@ class FileSaver
         private readonly FilesystemOperator $filesystemPrivate,
         private readonly FileContentValidationStrategy $fileContentValidationStrategy,
         private readonly MetadataLoader $metadataLoader,
+        private readonly AiOriginDetector $aiOriginDetector,
         private readonly TypeDetector $typeDetector,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly SqlMediaLocationBuilder $locationBuilder,
@@ -104,7 +107,7 @@ class FileSaver
             $context
         );
 
-        $this->saveFileToMediaDir($mediaFile, $media, $context);
+        $this->saveFileToMediaDir($mediaFile, $media, $mediaType, $context);
 
         $this->cleanup->dispatchThumbnailGeneration($mediaId, $context);
     }
@@ -238,7 +241,7 @@ class FileSaver
         );
     }
 
-    private function saveFileToMediaDir(MediaFile $mediaFile, MediaEntity $media, Context $context): void
+    private function saveFileToMediaDir(MediaFile $mediaFile, MediaEntity $media, MediaType $mediaType, Context $context): void
     {
         $stream = fopen($mediaFile->getFileName(), 'r');
         if (!\is_resource($stream)) {
@@ -261,12 +264,33 @@ class FileSaver
 
             $this->eventDispatcher->dispatch($event);
         } finally {
+            try {
+                $this->detectAndSaveAiOrigin($mediaType, $stream, $mediaFile, $media, $context);
+            } catch (\Throwable) {
+            }
+
             // The Google Cloud Storage filesystem closes the stream even though it should not. To prevent a fatal
             // error, we therefore need to check whether the stream has been closed yet.
             if (\is_resource($stream)) {
                 fclose($stream);
             }
         }
+    }
+
+    private function detectAndSaveAiOrigin(MediaType $mediaType, mixed $stream, MediaFile $mediaFile, MediaEntity $media, Context $context): void
+    {
+        if (!$mediaType instanceof ImageType) {
+            return;
+        }
+
+        $aiOrigin = $this->aiOriginDetector->detect($stream, $mediaFile->getFileExtension());
+        if ($aiOrigin === null) {
+            return;
+        }
+
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($media, $aiOrigin): void {
+            $this->mediaRepository->update([['id' => $media->getId(), 'aiOrigin' => $aiOrigin->value]], $context);
+        });
     }
 
     private function getFileSystem(MediaEntity $media): FilesystemOperator
@@ -297,6 +321,7 @@ class FileSaver
             'fileSize' => $mediaFile->getFileSize(),
             'fileName' => $destination,
             'metaData' => $metadata,
+            'aiOrigin' => null,
             'mediaTypeRaw' => serialize($mediaType),
             'uploadedAt' => $this->clock->now(),
         ];

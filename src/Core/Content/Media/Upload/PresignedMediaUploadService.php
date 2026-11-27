@@ -4,6 +4,8 @@ namespace Shopware\Core\Content\Media\Upload;
 
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\Media\AiOrigin\AiOriginDetector;
+use Shopware\Core\Content\Media\AiOrigin\MediaAiOrigin;
 use Shopware\Core\Content\Media\Core\Application\AbstractMediaPathStrategy;
 use Shopware\Core\Content\Media\Core\Event\UpdateMediaPathEvent;
 use Shopware\Core\Content\Media\Core\Params\MediaLocationStruct;
@@ -54,6 +56,7 @@ readonly class PresignedMediaUploadService
         private AbstractMediaPathStrategy $mediaPathStrategy,
         private LoggerInterface $logger,
         private ClockInterface $clock,
+        private AiOriginDetector $aiOriginDetector,
     ) {
         $this->fileNameValidator = new FileNameValidator();
     }
@@ -296,12 +299,26 @@ readonly class PresignedMediaUploadService
             'fileName' => $payload->fileName,
             'mediaTypeRaw' => serialize($mediaType),
             'metaData' => $this->buildMetadata($s3Metadata->etag, $mimeType, $payload),
+            'aiOrigin' => $this->detectAiOrigin($mediaType, $payload, $media->isPrivate())?->value,
             'uploadedAt' => $media->getUploadedAt() ?? $this->clock->now(),
         ];
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($data): void {
             $this->mediaRepository->update([$data], $context);
         });
+    }
+
+    private function detectAiOrigin(MediaType $mediaType, PresignedUploadFinalizePayload $payload, bool $private): ?MediaAiOrigin
+    {
+        if (!$mediaType instanceof ImageType) {
+            return null;
+        }
+
+        try {
+            return $this->aiOriginDetector->detectFromStorage($payload->path, $payload->extension, $private);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function dispatchFinalizeEvents(string $mediaId, string $path, string $mimeType, Context $context): void

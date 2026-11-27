@@ -6,6 +6,7 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\UnableToCheckExistence;
 use League\Flysystem\UnableToCreateDirectory;
 use League\Flysystem\UnableToDeleteDirectory;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Installer;
@@ -46,6 +47,7 @@ class AssetInstallCommand extends Command
      * @throws UnableToCreateDirectory
      * @throws UnableToCheckExistence
      * @throws FilesystemException
+     * @throws AdapterException if a bundle resolves to no asset directory of its own or one of its asset file paths escapes it
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -57,9 +59,16 @@ class AssetInstallCommand extends Command
             $this->assetService->copyAssets($bundle, $input->getOption('force'));
         }
 
+        $skippedApps = [];
         foreach ($this->activeAppsLoader->getActiveApps() as $app) {
             $io->writeln(\sprintf('Copying files for app: %s', $app['name']));
-            $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+
+            try {
+                $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+            } catch (AdapterException $e) {
+                $skippedApps[] = $app['name'];
+                $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
+            }
         }
 
         $io->writeln('Copying files for bundle: Installer');
@@ -69,6 +78,12 @@ class AssetInstallCommand extends Command
         if (!\is_file($publicDir . '/.htaccess') && \is_file($publicDir . '/.htaccess.dist')) {
             $io->writeln('Copying .htaccess.dist to .htaccess');
             copy($publicDir . '/.htaccess.dist', $publicDir . '/.htaccess');
+        }
+
+        if ($skippedApps !== []) {
+            $io->warning(\sprintf('Copied the files of all bundles, but skipped the files of these apps: %s', implode(', ', $skippedApps)));
+
+            return self::SUCCESS;
         }
 
         $io->success('Successfully copied all bundle files');

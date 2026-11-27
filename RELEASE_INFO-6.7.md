@@ -9,7 +9,8 @@ Move object initialization into PHP and pass the initialized objects to template
 Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
 Pass arrow functions directly to supported Twig filters or collection methods instead of calling `__invoke()`.
 Direct `uasort()` and `uksort()` calls on `ArrayIterator` and `ArrayObject` are restricted.
-Use the Twig `sort` filter with an arrow function to sort values.
+Use the result of the Twig `sort` filter with an arrow function to sort values.
+Sort by key in PHP before passing data to templates.
 Direct `replaceMatches()` calls on Symfony string objects are restricted.
 Move regular-expression replacements into PHP and pass the result to templates.
 

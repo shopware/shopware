@@ -13,6 +13,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\String\AbstractString;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\SandboxExtension;
+use Twig\Sandbox\SecurityError;
 use Twig\Source;
 use Twig\Template;
 
@@ -128,7 +130,16 @@ class SwTwigFunction
         bool $sandboxed = false,
         int $lineno = -1
     ): mixed {
+        $readingRestrictedData = false;
         try {
+            if ($object instanceof Struct) {
+                FieldVisibility::$isInTwigRenderingContext = true;
+            }
+
+            if ($sandboxed && $item instanceof \Stringable) {
+                $env->getExtension(SandboxExtension::class)->ensureToStringAllowed($item, $lineno, $source);
+            }
+
             if (!$sandboxed && $type === Template::ARRAY_CALL
                 && (str_starts_with((string) $item, '__') || strtolower((string) $item) === 'unserialize'
                     || $object instanceof \ArrayIterator || $object instanceof \ArrayObject)
@@ -136,14 +147,48 @@ class SwTwigFunction
                 return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
             }
 
+            if (\is_object($object) && $type !== Template::METHOD_CALL
+                && (str_starts_with((string) $item, '__') || isset((self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object))[strtolower((string) $item)]))
+                && (!$object instanceof Struct || (!method_exists($object, (string) $item) && !method_exists($object, 'get' . $item) && !method_exists($object, 'is' . $item)))
+            ) {
+                // Finish an authorized data read here, without probing an offset twice or falling back to a method.
+                if ($object instanceof \ArrayAccess) {
+                    $arrayItem = \is_bool($item) || \is_float($item) ? (int) $item : $item;
+                    if ($arrayItem instanceof \Stringable && ($object instanceof \ArrayObject || $object instanceof \ArrayIterator)) {
+                        $arrayItem = (string) $arrayItem;
+                    }
+                    if ($sandboxed && !\in_array($object::class, CoreExtension::ARRAY_LIKE_CLASSES, true)) {
+                        $env->getExtension(SandboxExtension::class)->checkPropertyAllowed($object, $arrayItem, $lineno, $source);
+                    }
+                    $readingRestrictedData = true;
+                    if ($object->offsetExists($arrayItem)) {
+                        return $isDefinedTest ? true : $object->offsetGet($arrayItem);
+                    }
+                    $readingRestrictedData = false;
+                }
+                if (\array_key_exists((string) $item, get_object_vars($object))) {
+                    if ($sandboxed) {
+                        $env->getExtension(SandboxExtension::class)->checkPropertyAllowed($object, (string) $item, $lineno, $source);
+                    }
+
+                    /** @phpstan-ignore property.dynamicName */
+                    return $isDefinedTest ? true : $object->$item;
+                }
+            }
+
             // Native and dynamically dispatched magic methods may not be enumerated by get_class_methods().
             if (\is_object($object) && str_starts_with((string) $item, '__')) {
+                if ($type !== Template::METHOD_CALL && $arguments === [] && !method_exists($object, (string) $item) && !method_exists($object, '__call')
+                    && (!$object instanceof Struct || (!method_exists($object, 'get' . $item) && !method_exists($object, 'is' . $item)))
+                ) {
+                    return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
+                }
                 self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object);
                 self::assertCallAllowed($object, (string) $item, $type);
+                $readingRestrictedData = true;
             }
 
             if ($object instanceof Struct) {
-                FieldVisibility::$isInTwigRenderingContext = true;
                 if ($type === Template::METHOD_CALL) {
                     if (isset((self::$deniedMethodsByClass[$object::class] ??= self::deniedMethods($object))[strtolower((string) $item)])) {
                         self::assertCallAllowed($object, (string) $item, $type);
@@ -170,10 +215,14 @@ class SwTwigFunction
             }
 
             return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
-        } catch (AdapterException $exception) {
+        } catch (AdapterException|SecurityError $exception) {
             // This also covers a security rejection propagated by a nested method call.
             throw $exception;
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            if ($readingRestrictedData) {
+                throw $exception;
+            }
+
             return CoreExtension::getAttribute($env, $source, $object, $item, $arguments, $type, $isDefinedTest, $ignoreStrictCheck, $sandboxed, $lineno);
         } finally {
             FieldVisibility::$isInTwigRenderingContext = false;
@@ -194,9 +243,7 @@ class SwTwigFunction
                 if (method_exists($object, 'get' . $item) || method_exists($object, 'is' . $item)) {
                     return;
                 }
-            } elseif (\array_key_exists($item, get_object_vars($object))
-                || ($object instanceof \ArrayAccess && $object->offsetExists($item))
-            ) {
+            } elseif (\array_key_exists($item, get_object_vars($object))) {
                 return;
             }
         }

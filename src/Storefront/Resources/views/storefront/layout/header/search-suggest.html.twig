@@ -85,20 +85,29 @@
 
                                                     {% set referencePrice = price.referencePrice %}
 
-                                                    {% if product.calculatedPrices.count > 1 or displayFromVariants %}
-                                                        {{ 'listing.listingTextFrom'|trans|sw_sanitize }}
-                                                    {% endif %}
-                                                    <span class="search-suggest-product-price">
-                                                        {{ price.unitPrice|currency }}
-                                                    </span>
+                                                    {% block layout_search_suggest_result_price_from %}
+                                                        {% if product.calculatedPrices.count > 1 or displayFromVariants %}
+                                                            {{ 'listing.listingTextFrom'|trans|sw_sanitize }}
+                                                        {% endif %}
+                                                    {% endblock %}
 
-                                                    {% if price.referencePrice is not null %}
-                                                        <br><small class="search-suggest-product-reference-price">({{ price.referencePrice.price|currency }} / {{ price.referencePrice.referenceUnit }}&nbsp;{{ price.referencePrice.unitName }})</small>
-                                                    {% endif %}
+                                                    {% block layout_search_suggest_result_price_unit %}
+                                                        <span class="search-suggest-product-price">
+                                                            {{ price.unitPrice|currency }}
+                                                        </span>
+                                                    {% endblock %}
 
-                                                    {% if price.regulationPrice.price is not null %}
-                                                        <small class="search-suggest-product-list-price">{{ 'general.listPricePreviously'|trans({'%price%': price.regulationPrice.price|currency }) }}</small>
-                                                    {% endif %}
+                                                    {% block layout_search_suggest_result_price_reference %}
+                                                        {% if price.referencePrice is not null %}
+                                                            <br><small class="search-suggest-product-reference-price">({{ price.referencePrice.price|currency }} / {{ price.referencePrice.referenceUnit }}&nbsp;{{ price.referencePrice.unitName }})</small>
+                                                        {% endif %}
+                                                    {% endblock %}
+
+                                                    {% block layout_search_suggest_result_price_regulation %}
+                                                        {% if price.regulationPrice.price is not null %}
+                                                            <small class="search-suggest-product-list-price">{{ 'general.listPricePreviously'|trans({'%price%': price.regulationPrice.price|currency }) }}</small>
+                                                        {% endif %}
+                                                    {% endblock %}
                                                 </div>
                                             {% endblock %}
                                         </div>

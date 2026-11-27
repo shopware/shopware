@@ -2,9 +2,11 @@
     {% set showCounter = showCounter ?? true %}
 
     {% if showCounter %}
-        <span class="header-wishlist-icon">
-            {% sw_icon 'heart' %}
-        </span>
+        {% block layout_header_actions_wishlist_widget_icon %}
+            <span class="header-wishlist-icon">
+                {% sw_icon 'heart' %}
+            </span>
+        {% endblock %}
     {% endif %}
 
     {% set wishlistStorageOptions = {
@@ -15,17 +17,21 @@
 
     {% set wishlistWidgetOptions = { showCounter: showCounter } %}
 
-    <span class="badge bg-primary header-wishlist-badge"
-          id="wishlist-basket"
-          data-wishlist-storage="true"
-          data-wishlist-storage-options="{{ wishlistStorageOptions|json_encode }}"
-          data-wishlist-widget="true"
-          data-wishlist-widget-options="{{ wishlistWidgetOptions|json_encode }}"
-    ></span>
+    {% block layout_header_actions_wishlist_widget_badge %}
+        <span class="badge bg-primary header-wishlist-badge"
+              id="wishlist-basket"
+              data-wishlist-storage="true"
+              data-wishlist-storage-options="{{ wishlistStorageOptions|json_encode }}"
+              data-wishlist-widget="true"
+              data-wishlist-widget-options="{{ wishlistWidgetOptions|json_encode }}"
+        ></span>
+    {% endblock %}
 
-    <span class="visually-hidden"
-          id="wishlist-basket-live-area"
-          data-wishlist-live-area-text="{{ 'header.wishlistAriaLiveTemplate'|trans }}"
-          aria-live="polite"
-    ></span>
+    {% block layout_header_actions_wishlist_widget_live_area %}
+        <span class="visually-hidden"
+              id="wishlist-basket-live-area"
+              data-wishlist-live-area-text="{{ 'header.wishlistAriaLiveTemplate'|trans }}"
+              aria-live="polite"
+        ></span>
+    {% endblock %}
 {% endblock %}

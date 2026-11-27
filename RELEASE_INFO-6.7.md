@@ -212,6 +212,26 @@ The warning about it is only logged in development builds.
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+### Extension points for media usages in the delete dialog and the "Used in" list
+
+Apps and plugins can now show their own usages of media in the media module:
+
+- The media delete dialog renders the component section `sw-media-modal-delete-usage` and publishes the ids of the media selected for deletion as the dataset `sw-media-modal-delete__mediaIds`.
+  Media inside selected folders are not included, like in the dialog's own usage check.
+- The "Used in" list of the media sidebar renders the component section `sw-media-quickinfo-usage` below the list and publishes the id of the shown media as the dataset `sw-media-quickinfo-usage__mediaId`.
+  The dataset changes when another media is selected.
+
+When the delete dialog shows the "Used in" list of the media to delete, that list renders no section and publishes no dataset, so an extension appears only once in the dialog.
+
+```js
+ui.componentSection.add({
+    component: 'div',
+    positionId: 'sw-media-modal-delete-usage',
+    props: { locationId: 'my-app-media-delete-usage' },
+});
+
+const mediaIds = await data.get({ id: 'sw-media-modal-delete__mediaIds' });
+```
 
 ## Storefront
 

@@ -133,7 +133,7 @@ export async function createWrapper(
                         },
                     },
                     template: `<div><slot v-if="hasSelection" name="bulk"/><div v-for="(item, itemIndex) in dataSource" :key="item.id" class="document-row">
-                        <span class="document-number"><slot name="column-number" v-bind="{ itemIndex }"/></span>
+                        <span class="document-number"><slot name="column-number" v-bind="{ item }"/></span>
                         <slot name="column-title" v-bind="{ item }"/>
                         <slot name="column-fileName" v-bind="{ item }"/>
                         <slot name="column-fileSize" v-bind="{ item }"/>

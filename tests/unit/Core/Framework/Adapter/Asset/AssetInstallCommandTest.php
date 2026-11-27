@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Asset;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetInstallCommand;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Plugin\Util\AssetService;
@@ -71,6 +72,40 @@ class AssetInstallCommandTest extends TestCase
 
         $runner = new CommandTester($command);
         $runner->execute(['--force' => true]);
+    }
+
+    public function testAppWithInvalidAssetsIsSkippedAndTheOthersAreCopied(): void
+    {
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->method('getBundles')->willReturn([]);
+        $kernel->method('getProjectDir')->willReturn(sys_get_temp_dir());
+
+        $appLoader = $this->createMock(ActiveAppsLoader::class);
+        $appLoader->method('getActiveApps')->willReturn([
+            ['name' => 'BadApp', 'path' => '/bad'],
+            ['name' => 'GoodApp', 'path' => '/good'],
+        ]);
+
+        $copiedApps = [];
+        $service = $this->createMock(AssetService::class);
+        $service->method('copyAssetsFromApp')->willReturnCallback(function (string $name) use (&$copiedApps): void {
+            $copiedApps[] = $name;
+            if ($name === 'BadApp') {
+                throw AdapterException::invalidAssetDirectory('BadApp');
+            }
+        });
+
+        $command = new AssetInstallCommand($kernel, $service, $appLoader);
+
+        $runner = new CommandTester($command);
+        $status = $runner->execute([]);
+
+        static::assertSame(Command::SUCCESS, $status);
+        static::assertSame(['BadApp', 'GoodApp'], $copiedApps);
+        static::assertStringContainsString(
+            'skipped the files of these apps: BadApp',
+            (string) preg_replace('/\s+/', ' ', $runner->getDisplay())
+        );
     }
 
     private function getBundle(): ExampleBundle

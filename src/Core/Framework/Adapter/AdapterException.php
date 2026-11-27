@@ -36,6 +36,9 @@ class AdapterException extends HttpException
     public const OPERATOR_NOT_SUPPORTED = 'FRAMEWORK__OPERATOR_NOT_SUPPORTED';
     final public const TWIG_METHOD_CALL_NOT_ALLOWED = 'FRAMEWORK__TWIG_METHOD_CALL_NOT_ALLOWED';
     final public const CACHE_DIRECTORY_ERROR = 'FRAMEWORK__CACHE_DIRECTORY_ERROR';
+    final public const INVALID_ASSET_DIRECTORY = 'FRAMEWORK__INVALID_ASSET_DIRECTORY';
+    final public const ASSET_DIRECTORY_IN_USE = 'FRAMEWORK__ASSET_DIRECTORY_IN_USE';
+    final public const INVALID_ASSET_PATH = 'FRAMEWORK__INVALID_ASSET_PATH';
 
     /**
      * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
@@ -214,6 +217,44 @@ class AdapterException extends HttpException
             self::TWIG_METHOD_CALL_NOT_ALLOWED,
             'Calling "{{ class }}::{{ method }}()" from a template is not allowed',
             ['class' => $class, 'method' => $method]
+        );
+    }
+
+    public static function invalidAssetDirectory(string $name): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_DIRECTORY,
+            'The name "{{ name }}" does not resolve to an asset directory of its own.',
+            [
+                'name' => $name,
+            ]
+        );
+    }
+
+    public static function assetDirectoryInUse(string $appName, string $bundleName): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ASSET_DIRECTORY_IN_USE,
+            'The app "{{ appName }}" cannot publish its assets, because its asset directory belongs to "{{ bundleName }}".',
+            [
+                'appName' => $appName,
+                'bundleName' => $bundleName,
+            ]
+        );
+    }
+
+    public static function invalidAssetPath(string $directory, string $path): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_PATH,
+            'The asset "{{ path }}" lies outside of its asset directory "{{ directory }}".',
+            [
+                'directory' => $directory,
+                'path' => $path,
+            ]
         );
     }
 }

@@ -5,9 +5,11 @@ namespace Shopware\Core\Framework\Plugin\Util;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\Visibility;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
+use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Parameter\AdditionalBundleParameters;
@@ -16,6 +18,7 @@ use Shopware\Core\Framework\Plugin\Exception\PluginNotFoundException;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Plugin\PluginException;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Installer\Installer;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
@@ -64,8 +67,13 @@ class AssetService
         );
     }
 
+    /**
+     * @throws AdapterException if the app has no asset directory of its own, a bundle or plugin owns it, or a file path resolves outside of it
+     */
     public function copyAssetsFromApp(string $appName, string $appPath, bool $force = false): void
     {
+        $this->getAppAssetDirectory($appName);
+
         $fs = $this->sourceResolver->filesystemForAppName($appName);
 
         if (!$fs->has('Resources/public')) {
@@ -100,14 +108,70 @@ class AssetService
 
     public function removeAssets(string $name): void
     {
-        $targetDirectory = $this->getTargetDirectory($name);
-
-        $this->filesystem->deleteDirectory($targetDirectory);
+        if ($this->getAssetDirectory($name) !== null) {
+            $this->filesystem->deleteDirectory($this->getTargetDirectory($name));
+        }
 
         $manifest = $this->getManifest();
 
         unset($manifest[mb_strtolower($name)]);
         $this->writeManifest($manifest);
+    }
+
+    /**
+     * @internal
+     *
+     * @param list<string> $installedAppNames
+     */
+    public function removeAssetsOfApp(string $appName, array $installedAppNames): void
+    {
+        $assetDirectory = $this->getAssetDirectory($appName);
+
+        if ($assetDirectory === null || $this->findBundleByAssetDirectory($assetDirectory) !== null) {
+            return;
+        }
+
+        foreach ($installedAppNames as $installedAppName) {
+            if (mb_strtolower($installedAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($installedAppName) === $assetDirectory) {
+                return;
+            }
+        }
+
+        $this->removeAssets($appName);
+    }
+
+    /**
+     * @internal
+     *
+     * @param list<string> $installedAppNames
+     *
+     * @throws AdapterException if the app has no asset directory of its own below "bundles" or a file in "Resources/public" lies outside of it
+     */
+    public function validateAppAssetDirectory(Manifest $manifest, array $installedAppNames): void
+    {
+        $appName = $manifest->getMetadata()->getName();
+        $assetDirectory = $this->getAppAssetDirectory($appName);
+
+        foreach ($installedAppNames as $installedAppName) {
+            // App names are unique regardless of case, so a different spelling of the same name is the app itself.
+            if (mb_strtolower($installedAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($installedAppName) === $assetDirectory) {
+                throw AdapterException::assetDirectoryInUse($appName, $installedAppName); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+            }
+        }
+
+        $publicDirectory = $this->sourceResolver->filesystemForManifest($manifest)->path('Resources/public');
+
+        if (!is_dir($publicDirectory)) {
+            return;
+        }
+
+        foreach ($this->getBundleFiles($publicDirectory) as $file) {
+            if (!$this->isInsideAssetDirectory($file->getRelativePathname())) {
+                throw AdapterException::invalidAssetPath($this->getTargetDirectory($appName), $file->getRelativePathname()); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+            }
+        }
     }
 
     private function copyAssetsFromBundleOrApp(string $originDirectory, string $bundleOrAppName, bool $force): void
@@ -189,11 +253,94 @@ class AssetService
      * Adopted from symfony, as they also strip the bundle suffix:
      * https://github.com/symfony/symfony/blob/7.2/src/Symfony/Bundle/FrameworkBundle/Command/AssetsInstallCommand.php#L128
      */
+    private function getAssetDirectory(string $name): ?string
+    {
+        if ($this->filesystemRefusesPath($name)) {
+            return null;
+        }
+
+        $assetDir = (string) preg_replace('/bundle$/', '', mb_strtolower($name));
+
+        if ($assetDir === '' || str_starts_with($assetDir, '.') || strpbrk($assetDir, '/\\') !== false) {
+            return null;
+        }
+
+        return $assetDir;
+    }
+
+    /**
+     * @throws AdapterException
+     */
     private function getTargetDirectory(string $name): string
     {
-        $assetDir = preg_replace('/bundle$/', '', mb_strtolower($name));
+        $assetDir = $this->getAssetDirectory($name);
+
+        if ($assetDir === null) {
+            throw AdapterException::invalidAssetDirectory($name); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+        }
 
         return 'bundles/' . $assetDir;
+    }
+
+    /**
+     * @throws AdapterException if the name has no asset directory of its own or a kernel bundle or plugin owns it
+     */
+    private function getAppAssetDirectory(string $appName): string
+    {
+        $assetDirectory = $this->getAssetDirectory($appName);
+
+        if ($assetDirectory === null) {
+            throw AdapterException::invalidAssetDirectory($appName); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+        }
+
+        $bundleName = $this->findBundleByAssetDirectory($assetDirectory);
+
+        if ($bundleName !== null) {
+            throw AdapterException::assetDirectoryInUse($appName, $bundleName); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+        }
+
+        return $assetDirectory;
+    }
+
+    /**
+     * `assets:install` publishes the Installer without it being a kernel bundle.
+     * The additional bundles of inactive plugins stay out, as their classes may not load on this Shopware version.
+     */
+    private function findBundleByAssetDirectory(string $assetDirectory): ?string
+    {
+        $bundles = [
+            ...array_values($this->kernel->getBundles()),
+            new Installer(),
+            ...array_values($this->pluginLoader->getPluginInstances()->all()),
+        ];
+
+        foreach ($bundles as $bundle) {
+            if ($this->getAssetDirectory($bundle->getName()) === $assetDirectory) {
+                return $bundle->getName();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The filesystem treats backslashes as directory separators.
+     */
+    private function isInsideAssetDirectory(string $relativePath): bool
+    {
+        if ($this->filesystemRefusesPath($relativePath)) {
+            return false;
+        }
+
+        return !\in_array('..', explode('/', str_replace('\\', '/', $relativePath)), true);
+    }
+
+    /**
+     * The filesystem throws on control and format characters and on invalid UTF-8, for which the match fails.
+     */
+    private function filesystemRefusesPath(string $path): bool
+    {
+        return preg_match('#\p{C}#u', $path) !== 0;
     }
 
     /**
@@ -216,8 +363,16 @@ class AssetService
         // we use array_diff_key because we don't care about the hash, just the file names
         $removes = array_keys(array_diff_key($remoteManifest, $localManifest));
 
+        foreach ($uploads as $file) {
+            if (!$this->isInsideAssetDirectory($file)) {
+                throw AdapterException::invalidAssetPath($targetDirectory, $file); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
+            }
+        }
+
         foreach ($removes as $file) {
-            $this->filesystem->delete($targetDirectory . '/' . $file);
+            if ($this->isInsideAssetDirectory($file)) {
+                $this->filesystem->delete($targetDirectory . '/' . $file);
+            }
         }
 
         $batches = [];

@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Adapter\Asset;
 
 use Composer\Console\Input\InputOption;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
@@ -46,9 +47,16 @@ class AssetInstallCommand extends Command
             $this->assetService->copyAssetsFromBundle($bundle->getName(), $input->getOption('force'));
         }
 
+        $skippedApps = [];
         foreach ($this->activeAppsLoader->getActiveApps() as $app) {
             $io->writeln(\sprintf('Copying files for app: %s', $app['name']));
-            $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+
+            try {
+                $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+            } catch (AdapterException $e) {
+                $skippedApps[] = $app['name'];
+                $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
+            }
         }
 
         $io->writeln('Copying files for bundle: Installer');
@@ -59,6 +67,12 @@ class AssetInstallCommand extends Command
         if (!file_exists($publicDir . '/.htaccess') && file_exists($publicDir . '/.htaccess.dist')) {
             $io->writeln('Copying .htaccess.dist to .htaccess');
             copy($publicDir . '/.htaccess.dist', $publicDir . '/.htaccess');
+        }
+
+        if ($skippedApps !== []) {
+            $io->warning(\sprintf('Copied the files of all bundles, but skipped the files of these apps: %s', implode(', ', $skippedApps)));
+
+            return self::SUCCESS;
         }
 
         $io->success('Successfully copied all bundle files');

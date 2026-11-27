@@ -136,7 +136,7 @@ class TwigFragmentRuntimeTest extends TestCase
             )
             ->willReturn('/_fragment?_hash=signed');
 
-        $runtime = $this->createRuntime($this->createStub(FragmentHandler::class), $generator);
+        $runtime = $this->createRuntime(static::createStub(FragmentHandler::class), $generator);
 
         static::assertSame('/_fragment?_hash=signed', $runtime->generateFragmentUri(new ControllerReference(self::ALLOWED_CONTROLLER, [
             PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => ['api'],

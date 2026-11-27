@@ -19,4 +19,4 @@ Bridges the authenticated HTTP request context into MCP tool invocations.
 - Never fall back to the system context on an HTTP request.
   `Context::isAllowed()` grants every privilege to a source that is not an `AdminApiSource`, so every tool's ACL check would pass for an unauthenticated caller.
 - Resources and tools read their `Context` through a provider, never with `Context::createDefaultContext()`, so the same check applies to them.
-- `McpBundleHttpRouteCompilerPass` additionally removes the routes of the MCP bundle's own HTTP transport, so tools are only reachable over HTTP through `api.mcp.endpoint` and `store-api.mcp.endpoint`.
+- `McpServerBuilderCompilerPass` additionally removes the routes of the MCP bundle's own HTTP transport, so tools are only reachable over HTTP through `api.mcp.endpoint` and `store-api.mcp.endpoint`.

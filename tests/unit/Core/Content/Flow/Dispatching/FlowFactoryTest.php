@@ -101,5 +101,10 @@ class FlowFactoryTest extends TestCase
 
         static::assertFalse($flow->hasStore(MessageAware::MESSAGE));
         static::assertSame($payload, $flow->getData(MessageAware::MESSAGE));
+
+        $buffered = $flowFactory->restoreBuffered($flowFactory->createBuffered($event));
+
+        static::assertFalse($buffered->hasStore(MessageAware::MESSAGE));
+        static::assertSame($payload, $buffered->getData(MessageAware::MESSAGE));
     }
 }

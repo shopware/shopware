@@ -42,20 +42,28 @@ Properties:
 } %}
 #}
 
-<fieldset class="form-radio-group mb-3">
-    {% set feedbackId = "#{name}-feedback" %}
+{% block component_form_radio_group %}
+    <fieldset class="form-radio-group mb-3">
+        {% set feedbackId = "#{name}-feedback" %}
 
-    <legend class="form-radio-group-legend fs-5 fw-bold">
-        {{ label|raw }} <span class="form-required-label" aria-hidden="true">{{ 'general.required'|trans|sw_sanitize }}</span>
-    </legend>
-
-    {{ options }}
-
-    <div id="{{ feedbackId }}" class="form-field-feedback">
-        {% block component_form_radio_group_feedback_violations %}
-            {% if violationPath is not empty and formViolations.getViolations(violationPath) is not empty %}
-                {% sw_include '@Storefront/storefront/utilities/form-violation.html.twig' %}
-            {% endif %}
+        {% block component_form_radio_group_legend %}
+            <legend class="form-radio-group-legend fs-5 fw-bold">
+                {{ label|raw }} <span class="form-required-label" aria-hidden="true">{{ 'general.required'|trans|sw_sanitize }}</span>
+            </legend>
         {% endblock %}
-    </div>
-</fieldset>
+
+        {% block component_form_radio_group_options %}
+            {{ options }}
+        {% endblock %}
+
+        {% block component_form_radio_group_feedback %}
+            <div id="{{ feedbackId }}" class="form-field-feedback">
+                {% block component_form_radio_group_feedback_violations %}
+                    {% if violationPath is not empty and formViolations.getViolations(violationPath) is not empty %}
+                        {% sw_include '@Storefront/storefront/utilities/form-violation.html.twig' %}
+                    {% endif %}
+                {% endblock %}
+            </div>
+        {% endblock %}
+    </fieldset>
+{% endblock %}

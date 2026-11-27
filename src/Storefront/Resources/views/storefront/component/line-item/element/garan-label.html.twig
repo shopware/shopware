@@ -17,16 +17,22 @@
         {% set garanLabel = productId|sw_garan_label_nested(context.context) %}
     {% endif %}
 
-    {% if garanLabel %}
-        <div class="line-item-garan-label">
-            <button type="button"
-                    class="garan-label-button"
-                    aria-label="{{ 'detail.garanLabelTitle'|trans|striptags }}"
-                    aria-haspopup="dialog"
-                    data-ajax-modal="true"
-                    data-url="{{ path('frontend.product.garan-label', { productId: productId }) }}">
-                {{ garanLabel|raw }}
-            </button>
-        </div>
-    {% endif %}
+    {% block component_line_item_garan_label_content %}
+        {% if garanLabel %}
+            <div class="line-item-garan-label">
+                {% block component_line_item_garan_label_content_button %}
+                    <button type="button"
+                            class="garan-label-button"
+                            aria-label="{{ 'detail.garanLabelTitle'|trans|striptags }}"
+                            aria-haspopup="dialog"
+                            data-ajax-modal="true"
+                            data-url="{{ path('frontend.product.garan-label', { productId: productId }) }}">
+                        {% block component_line_item_garan_label_content_label %}
+                            {{ garanLabel|raw }}
+                        {% endblock %}
+                    </button>
+                {% endblock %}
+            </div>
+        {% endif %}
+    {% endblock %}
 {% endblock %}

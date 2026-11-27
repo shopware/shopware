@@ -6,29 +6,39 @@
 
     {% set feedbackId = "#{formId}-grecaptcha-v2-feedback" %}
 
-    <div class="captcha-google-re-captcha-v2"
-         data-google-re-captcha-v2="true"
-         data-google-re-captcha-v2-options="{{ googleReCaptchaV2Options|json_encode }}">
-        <input
-            type="hidden"
-            class="grecaptcha-v2-input"
-            name="{{ constant('Shopware\\Storefront\\Framework\\Captcha\\GoogleReCaptchaV2::CAPTCHA_REQUEST_PARAMETER') }}"
-            data-validation="grecaptcha"
-            data-validate-hidden="true"
-            aria-describedby="{{ feedbackId }}">
+    {% block component_captcha_google_re_captcha_v2_wrapper %}
+        <div class="captcha-google-re-captcha-v2"
+             data-google-re-captcha-v2="true"
+             data-google-re-captcha-v2-options="{{ googleReCaptchaV2Options|json_encode }}">
+            {% block component_captcha_google_re_captcha_v2_input %}
+                <input
+                    type="hidden"
+                    class="grecaptcha-v2-input"
+                    name="{{ constant('Shopware\\Storefront\\Framework\\Captcha\\GoogleReCaptchaV2::CAPTCHA_REQUEST_PARAMETER') }}"
+                    data-validation="grecaptcha"
+                    data-validate-hidden="true"
+                    aria-describedby="{{ feedbackId }}">
+            {% endblock %}
 
-        <div class="grecaptcha-v2-container"></div>
+            {% block component_captcha_google_re_captcha_v2_container %}
+                <div class="grecaptcha-v2-container"></div>
+            {% endblock %}
 
-        {% if googleReCaptchaV2Options.invisible %}
-            {% set recaptchaV3Active = config('core.basicInformation.activeCaptchasV2.googleReCaptchaV3.isActive') %}
+            {% block component_captcha_google_re_captcha_v2_invisible %}
+                {% if googleReCaptchaV2Options.invisible %}
+                    {% set recaptchaV3Active = config('core.basicInformation.activeCaptchasV2.googleReCaptchaV3.isActive') %}
 
-            {% if not recaptchaV3Active %}
-                <div class="data-protection-information grecaptcha-protection-information">
-                    {{ 'captcha.googleReCaptcha.dataProtectionInformation'|trans|sw_sanitize }}
-                </div>
-            {% endif %}
-        {% endif %}
+                    {% if not recaptchaV3Active %}
+                        <div class="data-protection-information grecaptcha-protection-information">
+                            {{ 'captcha.googleReCaptcha.dataProtectionInformation'|trans|sw_sanitize }}
+                        </div>
+                    {% endif %}
+                {% endif %}
+            {% endblock %}
 
-        <div id="{{ feedbackId }}" class="form-field-feedback"></div>
-    </div>
+            {% block component_captcha_google_re_captcha_v2_feedback %}
+                <div id="{{ feedbackId }}" class="form-field-feedback"></div>
+            {% endblock %}
+        </div>
+    {% endblock %}
 {% endblock %}

@@ -1661,47 +1661,31 @@ Use `'sha256'` directly if you computed the imitation token hash yourself.
 
 ## Product prices card extension points
 
-The product prices card shows display prices and purchase prices in separate sections with their own inheritance controls.
-The advanced pricing link moved to the card header.
-During 6.7, the new layout was only active with the `v6.8.0.0` feature flag.
+The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
 
-The following blocks were deprecated and are removed.
-Move overrides to the replacement blocks:
+Move your extensions as follows:
 
-| Removed block | Replacement |
-| --- | --- |
-| `sw_product_price_form_fields` | `sw_product_price_form_tax_field`, `sw_product_price_form_display_prices` and `sw_product_price_form_purchase_prices` |
-| `sw_product_price_form_price_field` | `sw_product_price_form_display_prices` and `sw_product_price_form_purchase_prices` |
-| `sw_product_price_form_link` | `sw_product_price_form_currency_link` or `sw_product_detail_base_price_card_advanced_prices_button` |
-| `sw_product_price_form_maintain_currencies_link` | `sw_product_price_form_currency_link` |
-| `sw_product_price_form_advanced_prices_link` | `sw_product_detail_base_price_card_advanced_prices_button` in `sw-product-detail-base` |
-| `sw_product_detail_base_advanced_prices_link` | `sw_product_detail_base_price_card_advanced_prices_button` |
+| Component | Removed | Use instead |
+| --- | --- | --- |
+| `sw-product-price-form` | The whole component | `sw-product-price-card-form` |
+| `sw-product-price-form` | Block `sw_product_price_form` | Block `sw_product_price_card_form` |
+| `sw-product-price-form` | Block `sw_product_price_form_tax_field` | Block `sw_product_price_card_form_tax_field` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_fields` and `sw_product_price_form_price_field` | Blocks `sw_product_price_card_form_tax_field`, `sw_product_price_card_form_display_prices` and `sw_product_price_card_form_purchase_prices` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_link` and `sw_product_price_form_maintain_currencies_link` | Block `sw_product_price_card_form_currency_link` |
+| `sw-product-price-form` | Block `sw_product_price_form_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` of `sw-product-detail-base` |
+| `sw-product-price-form` | Block `sw_product_price_form_maintain_currencies_modal` | Block `sw_product_price_card_form_maintain_currencies_modal` |
+| `sw-product-price-form` | Computed `prices` and `parentPrices` | `product.price`, `product.purchasePrices`, `parentProduct.price` and `parentProduct.purchasePrices`, or `displayPrices` for the effective display prices |
+| `sw-product-price-form` | Method `removePriceInheritation()` | `copyDefaultPrice(prices)` or `copyDefaultPurchasePrice(prices)` |
+| `sw-product-price-form` | Method `inheritationCheckFunction()` | `isPriceInherited(prices)` |
+| `sw-product-price-form` | CSS classes `sw-product-price-form__*` | CSS classes `sw-product-price-card-form__*` |
+| `sw-product-detail-base` | Block `sw_product_detail_base_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` |
+| `sw-list-price-field` | Props `purchasePrices` and `hidePurchasePrices`, blocks `sw_product_price_form_purchase_price_field` and `sw_product_price_form_purchase_price_field_content` | A separate `sw-purchase-price-field` |
+| `sw-product-detail` | Method `getDefaultPurchasePrices()` | Nothing, products without purchase prices keep `purchasePrices` as `null`; set a default yourself if you need one |
+| `sw-product-detail` | Method `syncVariantPriceInheritance()` | Nothing, display and purchase prices of a variant inherit independently; move load-time customizations to `loadProduct()` |
 
-The display and purchase price sections bind their own price array to the inheritance wrapper, so `currentValue` is that array.
-Replace `currentValue.price` and `currentValue.purchasePrices` with `currentValue` in the corresponding section.
-
-The following members of `sw-product-price-form` were deprecated and are removed:
-
-* `removePriceInheritation()`: use `copyDefaultPrice(prices)` for display prices or `copyDefaultPurchasePrice(prices)` for purchase prices.
-* `inheritationCheckFunction()`: use `isPriceInherited(prices)`.
-* `prices` and `parentPrices`: use `product.price`, `product.purchasePrices`, `parentProduct.price` and `parentProduct.purchasePrices`.
-  `displayPrices` returns the effective display prices, including inherited ones.
-
-`sw-list-price-field` no longer renders purchase prices.
-Its `purchasePrices` and `hidePurchasePrices` props and the `sw_product_price_form_purchase_price_field` and `sw_product_price_form_purchase_price_field_content` blocks were deprecated and are removed.
-Render `sw-purchase-price-field` separately where purchase prices are needed.
-
-The CSS classes `sw-product-price-form__prices`, `sw-product-price-form__price-list`, `sw-product-price-form__links` and `sw-product-price-form__currency` of the old layout were deprecated and are removed.
-
-The following methods of `sw-product-detail` were deprecated and are removed:
-
-* `syncVariantPriceInheritance()`: display and purchase prices of a variant inherit independently.
-  Remove calls to it, as it would reset independently overridden purchase prices.
-  Move load-time customizations that overrode it to `loadProduct()`.
-* `getDefaultPurchasePrices()`: products without purchase prices keep `purchasePrices` as `null`.
-  Set `product.purchasePrices` explicitly in an extension when a default purchase price is required.
-
-`sw-product-price-form.getTaxLabel()` appends the formatted tax rate to the tax name, for example `Standard rate (19%)`.
+The price sections of `sw-product-price-card-form` bind a single price array to their inheritance wrapper.
+In a slot override, `currentValue` is that array instead of an object with `price` and `purchasePrices`.
 
 ## Jest helper `test/_helper_/majorFeatureFlags` removed
 

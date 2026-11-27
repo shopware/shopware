@@ -41,8 +41,6 @@ const defaultPrice = {
     linked: true,
 };
 
-let wrapper;
-
 const setup = async (propOverride) => {
     const props = {
         value: [structuredClone(dollarPrice), structuredClone(euroPrice)],
@@ -53,7 +51,7 @@ const setup = async (propOverride) => {
         ...propOverride,
     };
 
-    wrapper = mount(await wrapTestComponent('sw-price-field', { sync: true }), {
+    return mount(await wrapTestComponent('sw-price-field', { sync: true }), {
         global: {
             stubs: {
                 'sw-contextual-field': await wrapTestComponent('sw-contextual-field', { sync: true }),
@@ -74,8 +72,6 @@ const setup = async (propOverride) => {
         },
         props,
     });
-
-    return wrapper;
 };
 
 describe('components/form/sw-price-field', () => {
@@ -102,7 +98,6 @@ describe('components/form/sw-price-field', () => {
     });
 
     afterEach(() => {
-        wrapper?.unmount();
         jest.useRealTimers();
     });
 
@@ -217,34 +212,17 @@ describe('components/form/sw-price-field', () => {
         expect(document.body.innerHTML).toContain('help for net price');
     });
 
-    it('should clear linked net when gross is cleared', async () => {
-        const price = { ...dollarPrice, linked: true };
+    it.each([
+        { cleared: 'gross', linked: true, expected: { gross: null, net: null } },
+        { cleared: 'net', linked: true, expected: { gross: null, net: null } },
+        { cleared: 'gross', linked: false, expected: { gross: null, net: dollarPrice.net } },
+    ])('should clear $cleared with linked $linked', async ({ cleared, linked, expected }) => {
+        const price = { ...dollarPrice, linked };
         const wrapper = await setup({ allowEmpty: true, value: [price] });
 
-        await wrapper.findComponent('.sw-price-field__gross').vm.$emit('input-change', null);
+        await wrapper.findComponent(`.sw-price-field__${cleared}`).vm.$emit('input-change', null);
 
-        expect(price.gross).toBeNull();
-        expect(price.net).toBeNull();
-    });
-
-    it('should clear linked gross when net is cleared', async () => {
-        const price = { ...dollarPrice, linked: true };
-        const wrapper = await setup({ allowEmpty: true, value: [price] });
-
-        await wrapper.findComponent('.sw-price-field__net').vm.$emit('input-change', null);
-
-        expect(price.gross).toBeNull();
-        expect(price.net).toBeNull();
-    });
-
-    it('should keep unlinked net when gross is cleared', async () => {
-        const price = { ...dollarPrice, linked: false };
-        const wrapper = await setup({ allowEmpty: true, value: [price] });
-
-        await wrapper.findComponent('.sw-price-field__gross').vm.$emit('input-change', null);
-
-        expect(price.gross).toBeNull();
-        expect(price.net).toBe(dollarPrice.net);
+        expect(price).toEqual(expect.objectContaining(expected));
     });
 
     it('should set gross value when the net value is updated', async () => {

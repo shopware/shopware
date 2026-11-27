@@ -40,8 +40,6 @@ const defaultPrice = {
     linked: true,
 };
 
-let wrapper;
-
 const setup = async (propOverride) => {
     const props = {
         price: [structuredClone(dollarPrice), structuredClone(euroPrice)],
@@ -52,7 +50,7 @@ const setup = async (propOverride) => {
         ...propOverride,
     };
 
-    wrapper = mount(await wrapTestComponent('sw-purchase-price-field', { sync: true }), {
+    return mount(await wrapTestComponent('sw-purchase-price-field', { sync: true }), {
         global: {
             stubs: {
                 'sw-price-field': {
@@ -67,64 +65,31 @@ const setup = async (propOverride) => {
         },
         props,
     });
-
-    return wrapper;
 };
 
 describe('components/form/sw-purchase-price-field', () => {
-    afterEach(() => {
-        wrapper?.unmount();
+    const changed = { ...dollarPrice, gross: 60, net: 50 };
+    const cleared = { ...dollarPrice, gross: null, net: null };
+
+    it('should pass the price of the selected currency and allow it to be empty', async () => {
+        const priceField = (await setup()).findComponent('.sw-purchase-price-field');
+
+        expect(priceField.props('value')).toEqual([dollarPrice]);
+        expect(priceField.props('allowEmpty')).toBe(true);
     });
 
-    it('should return the price for the selected currency', async () => {
-        const wrapper = await setup();
+    it.each([
+        { name: 'update a price', price: [dollarPrice, euroPrice], change: changed, expected: [changed, euroPrice] },
+        { name: 'add a price', price: [euroPrice], change: changed, expected: [euroPrice, changed] },
+        { name: 'remove a cleared price', price: [dollarPrice, euroPrice], change: cleared, expected: [euroPrice] },
+        { name: 'emit null without prices', price: [dollarPrice], change: cleared, expected: null },
+    ])('should $name', async ({ price, change, expected }) => {
+        const passedPrice = structuredClone(price);
+        const wrapper = await setup({ price: passedPrice });
 
-        expect(wrapper.findComponent('.sw-purchase-price-field').props('value')).toEqual([dollarPrice]);
-    });
+        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', change);
 
-    it('should update the purchase price', async () => {
-        const price = [structuredClone(dollarPrice), structuredClone(euroPrice)];
-        const wrapper = await setup({ price });
-        const updatedPrice = { ...dollarPrice, gross: 60, net: 50 };
-
-        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', updatedPrice);
-
-        expect(wrapper.emitted('update:value')[0]).toEqual([[updatedPrice, euroPrice]]);
-    });
-
-    it('should add a purchase price', async () => {
-        const price = [structuredClone(euroPrice)];
-        const wrapper = await setup({ price });
-        const newPrice = { ...dollarPrice, gross: 60, net: 50 };
-
-        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', newPrice);
-
-        expect(wrapper.emitted('update:value')[0]).toEqual([[euroPrice, newPrice]]);
-    });
-
-    it('should remove an empty purchase price', async () => {
-        const price = [structuredClone(dollarPrice), structuredClone(euroPrice)];
-        const wrapper = await setup({ price });
-        const emptyPrice = { ...dollarPrice, gross: null, net: null };
-
-        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', emptyPrice);
-
-        expect(wrapper.emitted('update:value')[0]).toEqual([[euroPrice]]);
-    });
-
-    it('should emit null when the last purchase price is removed', async () => {
-        const price = [structuredClone(dollarPrice)];
-        const wrapper = await setup({ price });
-        const emptyPrice = { ...dollarPrice, gross: null, net: null };
-
-        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', emptyPrice);
-
-        expect(wrapper.emitted('update:value')[0]).toEqual([null]);
-    });
-
-    it('should allow an empty purchase price', async () => {
-        const wrapper = await setup({ price: [] });
-
-        expect(wrapper.findComponent('.sw-purchase-price-field').props('allowEmpty')).toBe(true);
+        expect(wrapper.emitted('update:value')[0]).toEqual([expected]);
+        expect(passedPrice).toEqual(price);
     });
 });

@@ -1,7 +1,6 @@
 /**
  * @sw-package inventory
  */
-import type { VueWrapper } from '@vue/test-utils';
 import { RouterLinkStub, shallowMount } from '@vue/test-utils';
 
 const productIsNew = jest.fn();
@@ -16,6 +15,10 @@ async function createWrapper(props: Record<string, unknown> = {}) {
             stubs: {
                 'mt-card': {
                     template: '<div><slot /><slot name="headerRight" /></div>',
+                },
+                'sw-silence-deprecations': {
+                    props: ['flag'],
+                    template: '<slot />',
                 },
                 'sw-container': {
                     template: '<div class="sw-container"><slot /></div>',
@@ -41,8 +44,6 @@ async function createWrapper(props: Record<string, unknown> = {}) {
 }
 
 describe('sw-product-detail-base pricing', () => {
-    let wrapper: VueWrapper;
-
     beforeEach(() => {
         productIsNew.mockReset().mockReturnValue(false);
         const store = Shopware.Store.get('swProductDetail');
@@ -56,14 +57,10 @@ describe('sw-product-detail-base pricing', () => {
         store.modeSettings = ['prices'];
     });
 
-    afterEach(() => {
-        wrapper?.unmount();
-    });
-
     it.activeFeatureFlags(['v6.8.0.0'])(
         'should link to advanced pricing from the card header for a saved product',
         async () => {
-            wrapper = await createWrapper();
+            const wrapper = await createWrapper();
             await flushPromises();
 
             const link = wrapper.getComponent(RouterLinkStub);
@@ -77,10 +74,18 @@ describe('sw-product-detail-base pricing', () => {
         },
     );
 
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the price card form', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.find('sw-product-price-card-form').exists()).toBe(true);
+        expect(wrapper.find('sw-product-price-form').exists()).toBe(false);
+    });
+
     it.activeFeatureFlags(['v6.8.0.0'])('should hide advanced pricing for a new product', async () => {
         productIsNew.mockReturnValue(true);
 
-        wrapper = await createWrapper();
+        const wrapper = await createWrapper();
         await flushPromises();
 
         expect(wrapper.find('.sw-product-detail-base__advanced-prices').exists()).toBe(false);
@@ -88,7 +93,7 @@ describe('sw-product-detail-base pricing', () => {
 
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy advanced prices link.
     it.deprecated('v6.8.0.0')('should render the advanced pricing link below the price form', async () => {
-        wrapper = await createWrapper({ productId: 'productId' });
+        const wrapper = await createWrapper({ productId: 'productId' });
         await flushPromises();
 
         const link = wrapper.get('.sw-container').getComponent(RouterLinkStub);
@@ -98,5 +103,14 @@ describe('sw-product-detail-base pricing', () => {
             params: { id: 'productId' },
         });
         expect(wrapper.find('.sw-product-detail-base__advanced-prices').exists()).toBe(false);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with sw-product-price-form.
+    it.deprecated('v6.8.0.0')('should render the deprecated price form', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.find('sw-product-price-form').exists()).toBe(true);
+        expect(wrapper.find('sw-product-price-card-form').exists()).toBe(false);
     });
 });

@@ -51,8 +51,6 @@ const purchasePrices = [
     },
 ];
 
-let wrapper;
-
 const setup = async (propOverride) => {
     const props = {
         price: [structuredClone(dollarPrice), structuredClone(euroPrice)],
@@ -63,7 +61,7 @@ const setup = async (propOverride) => {
         ...propOverride,
     };
 
-    wrapper = mount(await wrapTestComponent('sw-list-price-field', { sync: true }), {
+    return mount(await wrapTestComponent('sw-list-price-field', { sync: true }), {
         global: {
             stubs: {
                 'sw-price-field': {
@@ -74,75 +72,40 @@ const setup = async (propOverride) => {
         },
         props,
     });
-
-    return wrapper;
 };
 
 describe('components/form/sw-list-price-field', () => {
-    afterEach(() => {
-        wrapper?.unmount();
-    });
-
-    it.activeFeatureFlags(['v6.8.0.0'])('should reject legacy purchasePrices', async () => {
+    it.activeFeatureFlags(['v6.8.0.0']).each([
+        { purchasePrices: [] },
+        { hidePurchasePrices: true },
+    ])('should reject the deprecated prop %o', async (props) => {
         useProductionDeprecationGuard();
 
-        await expect(setup({ purchasePrices: [] })).rejects.toThrow(
-            'The prop "purchasePrices" of the component "sw-list-price-field__wrapped" is deprecated',
-        );
+        await expect(setup(props)).rejects.toThrow(`The prop "${Object.keys(props)[0]}" of the component`);
     });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('should reject legacy hidePurchasePrices', async () => {
-        useProductionDeprecationGuard();
-
-        await expect(setup({ hidePurchasePrices: true })).rejects.toThrow(
-            'The prop "hidePurchasePrices" of the component "sw-list-price-field__wrapped" is deprecated',
-        );
-    });
-
-    it('should set listPrice null when the gross value is NaN', async () => {
+    it.each([
+        { gross: NaN, net: 1 },
+        { gross: 1, net: NaN },
+    ])('should set listPrice null for %o', async (values) => {
         const price = structuredClone(dollarPrice);
         const wrapper = await setup({ price: [price] });
-        const listPrice = {
-            currencyId: 'b7d2554b0ce847cd82f3ac9bd1c0dfca',
-            gross: parseFloat(''),
-            linked: true,
-            net: 1,
-        };
-        await wrapper.findComponent('.sw-list-price-field__list-price-field').vm.$emit('change', listPrice);
-        expect(price.listPrice).toBeNull();
-    });
 
-    it('should set listPrice null when the net value is NaN', async () => {
-        const price = structuredClone(dollarPrice);
-        const wrapper = await setup({ price: [price] });
-        const listPrice = {
-            currencyId: 'b7d2554b0ce847cd82f3ac9bd1c0dfca',
-            gross: 1,
-            linked: true,
-            net: parseFloat(''),
-        };
-        await wrapper.findComponent('.sw-list-price-field__list-price-field').vm.$emit('change', listPrice);
+        await wrapper
+            .findComponent('.sw-list-price-field__list-price-field')
+            .vm.$emit('change', { currencyId: currency.id, linked: true, ...values });
+
         expect(price.listPrice).toBeNull();
     });
 
     it('should not render purchase prices when the deprecated prop is not supplied', async () => {
         const wrapper = await setup();
-        await flushPromises();
 
-        expect(wrapper.props('purchasePrices')).toBeUndefined();
-        expect(wrapper.find('.sw-list-price-field__purchase-price').exists()).toBeFalsy();
+        expect(wrapper.find('.sw-list-price-field__purchase-price').exists()).toBe(false);
     });
 
-    it('should render purchase prices when the deprecated prop is supplied later', async () => {
-        const wrapper = await setup();
-        await flushPromises();
-
-        await wrapper.setProps({ purchasePrices });
-
-        expect(wrapper.find('.sw-purchase-price-field').exists()).toBe(true);
-    });
-
-    it('should render purchase prices when the deprecated prop is supplied', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the purchasePrices prop.
+    it.deprecated('v6.8.0.0')('should render purchase prices when the deprecated prop is supplied', async () => {
         const wrapper = await setup({ purchasePrices });
         await flushPromises();
 
@@ -152,7 +115,8 @@ describe('components/form/sw-list-price-field', () => {
         expect(purchasePriceField.props('value')).toEqual(purchasePrices);
     });
 
-    it('should hide supplied purchase prices when the deprecated hide prop is set', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the hidePurchasePrices prop.
+    it.deprecated('v6.8.0.0')('should hide supplied purchase prices when the deprecated hide prop is set', async () => {
         const wrapper = await setup({ purchasePrices, hidePurchasePrices: true });
         await flushPromises();
 

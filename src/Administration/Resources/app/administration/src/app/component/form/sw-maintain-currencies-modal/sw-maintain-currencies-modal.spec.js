@@ -29,10 +29,8 @@ const prices = [
     },
 ];
 
-let wrapper;
-
 async function createWrapper(propOverrides = {}) {
-    wrapper = mount(await wrapTestComponent('sw-maintain-currencies-modal', { sync: true }), {
+    return mount(await wrapTestComponent('sw-maintain-currencies-modal', { sync: true }), {
         global: {
             stubs: {
                 'sw-data-grid': await wrapTestComponent('sw-data-grid', {
@@ -64,13 +62,10 @@ async function createWrapper(propOverrides = {}) {
             ...propOverrides,
         },
     });
-
-    return wrapper;
 }
 
 describe('src/app/component/form/sw-maintain-currencies-modal', () => {
     afterEach(() => {
-        wrapper?.unmount();
         jest.restoreAllMocks();
     });
 

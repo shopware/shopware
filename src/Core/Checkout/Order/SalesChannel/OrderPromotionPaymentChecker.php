@@ -6,7 +6,6 @@ use Shopware\Core\Checkout\Cart\Rule\PaymentMethodRule;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
-use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -79,23 +78,8 @@ final readonly class OrderPromotionPaymentChecker
         $rules = [...($promotion->getCartRules() ?? []), ...($promotion->getOrderRules() ?? []), ...($promotion->getPersonaRules() ?? [])];
 
         foreach ($rules as $rule) {
-            if (!$this->checkRule($rule)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function checkRule(RuleEntity $rule): bool
-    {
-        $payload = $rule->getPayload();
-        if (!$payload instanceof Container) {
-            return true;
-        }
-
-        foreach ($payload->getRules() as $condition) {
-            if ($condition instanceof Container && $this->checkRuleType($condition) === false) {
+            $payload = $rule->getPayload();
+            if ($payload instanceof Container && !$this->checkRuleType($payload)) {
                 return false;
             }
         }

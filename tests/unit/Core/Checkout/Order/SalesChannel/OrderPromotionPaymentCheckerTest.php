@@ -20,8 +20,9 @@ use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
+use Shopware\Core\Framework\Rule\Container\Container;
+use Shopware\Core\Framework\Rule\Container\NotRule;
 use Shopware\Core\Framework\Rule\Container\OrRule;
-use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -46,7 +47,7 @@ class OrderPromotionPaymentCheckerTest extends TestCase
 
     public function testLoadsTheRulesOfTheOrderPromotions(): void
     {
-        $promotion = self::createPromotion([]);
+        $promotion = self::createPromotion(new AndRule());
         $order = self::createOrder($promotion);
 
         $repository = new StaticEntityRepository([new PromotionCollection([$promotion])], new PromotionDefinition());
@@ -59,13 +60,10 @@ class OrderPromotionPaymentCheckerTest extends TestCase
         static::assertSame(['cartRules', 'orderRules', 'personaRules'], array_keys($criteria->getAssociations()));
     }
 
-    /**
-     * @param list<Rule> $conditions
-     */
-    #[DataProvider('ruleProvider')]
-    public function testPaymentChangeableByRuleConditions(array $conditions, bool $expectedChangeable): void
+    #[DataProvider('payloadProvider')]
+    public function testPaymentChangeableByRulePayload(Container $payload, bool $expectedChangeable): void
     {
-        $promotion = self::createPromotion($conditions);
+        $promotion = self::createPromotion($payload);
 
         $checker = new OrderPromotionPaymentChecker(new StaticEntityRepository([new PromotionCollection([$promotion])], new PromotionDefinition()));
 
@@ -73,22 +71,37 @@ class OrderPromotionPaymentCheckerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{list<Rule>, bool}>
+     * @return iterable<string, array{Container, bool}>
      */
-    public static function ruleProvider(): iterable
+    public static function payloadProvider(): iterable
     {
-        yield 'rule without payment method condition' => [[new CustomerGroupRule(), new CartAmountRule()], true];
-        yield 'payment method condition next to other conditions' => [[new CustomerGroupRule(), new PaymentMethodRule()], false];
+        yield 'no payment method condition' => [new AndRule([new OrRule([new AndRule([new CustomerGroupRule(), new CartAmountRule()])])]), true];
+        yield 'payment method condition next to other conditions' => [new AndRule([new OrRule([new AndRule([new CustomerGroupRule(), new PaymentMethodRule()])])]), false];
+        yield 'payment method condition at the root' => [new AndRule([new PaymentMethodRule()]), false];
+        yield 'negated payment method condition' => [new AndRule([new OrRule([new AndRule([new NotRule([new PaymentMethodRule()])])])]), false];
     }
 
-    /**
-     * @param list<Rule> $conditions
-     */
-    private static function createPromotion(array $conditions): PromotionEntity
+    public function testPaymentBoundPromotionNextToAPlainPromotion(): void
+    {
+        $plainPromotion = self::createPromotion(new AndRule([new OrRule([new AndRule([new CustomerGroupRule()])])]));
+        $paymentBoundPromotion = self::createPromotion(new AndRule([new OrRule([new AndRule([new PaymentMethodRule()])])]));
+
+        $order = self::createOrder($plainPromotion);
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId(Uuid::randomHex());
+        $lineItem->setPayload(['promotionId' => $paymentBoundPromotion->getId()]);
+        $order->getLineItems()?->add($lineItem);
+
+        $checker = new OrderPromotionPaymentChecker(new StaticEntityRepository([new PromotionCollection([$plainPromotion, $paymentBoundPromotion])], new PromotionDefinition()));
+
+        static::assertFalse($checker->isPaymentChangeable($order, Context::createDefaultContext()));
+    }
+
+    private static function createPromotion(Container $payload): PromotionEntity
     {
         $rule = new RuleEntity();
         $rule->setId(Uuid::randomHex());
-        $rule->setPayload(new AndRule([new OrRule([new AndRule($conditions)])]));
+        $rule->setPayload($payload);
 
         $promotion = new PromotionEntity();
         $promotion->setId(Uuid::randomHex());

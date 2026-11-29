@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Order\SalesChannel;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -383,10 +384,14 @@ class SetPaymentOrderRouteTest extends TestCase
         static::assertCount(1, $this->getTransactions($orderId));
     }
 
-    public function testSetPaymentMethodWithPaymentBoundPromotionOtherPaymentMethod(): void
+    /**
+     * @param list<array<string, mixed>> $conditions
+     */
+    #[DataProvider('paymentBoundConditionProvider')]
+    public function testSetPaymentMethodWithPaymentBoundPromotionOtherPaymentMethod(array $conditions): void
     {
         $orderId = $this->ids->get('order-1');
-        $this->addPaymentBoundPromotion($orderId);
+        $this->addPaymentBoundPromotion($orderId, $conditions);
 
         $this->browser
             ->request(
@@ -404,12 +409,41 @@ class SetPaymentOrderRouteTest extends TestCase
 
     public function testSetPaymentMethodWithPaymentBoundPromotionSamePaymentMethod(): void
     {
-        $this->addPaymentBoundPromotion($this->ids->get('order-1'));
+        $this->addPaymentBoundPromotion($this->ids->get('order-1'), self::paymentMethodCondition());
 
         $this->sendValidRequest($this->ids->get('order-1'), $this->getAvailablePaymentMethodId());
     }
 
-    private function addPaymentBoundPromotion(string $orderId): void
+    /**
+     * @return iterable<string, array{list<array<string, mixed>>}>
+     */
+    public static function paymentBoundConditionProvider(): iterable
+    {
+        yield 'condition in containers' => [self::paymentMethodCondition()];
+        yield 'condition at the root' => [[['type' => 'paymentMethod', 'value' => ['operator' => '=', 'paymentMethodIds' => [Uuid::randomHex()]]]]];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function paymentMethodCondition(): array
+    {
+        return [[
+            'type' => 'orContainer',
+            'children' => [[
+                'type' => 'andContainer',
+                'children' => [[
+                    'type' => 'paymentMethod',
+                    'value' => ['operator' => '=', 'paymentMethodIds' => [Uuid::randomHex()]],
+                ]],
+            ]],
+        ]];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $conditions
+     */
+    private function addPaymentBoundPromotion(string $orderId, array $conditions): void
     {
         static::getContainer()->get('promotion.repository')->create([[
             'id' => $this->ids->get('voucherA'),
@@ -419,19 +453,7 @@ class SetPaymentOrderRouteTest extends TestCase
             'cartRules' => [[
                 'name' => 'Payment method rule',
                 'priority' => 1,
-                'conditions' => [[
-                    'type' => 'orContainer',
-                    'children' => [[
-                        'type' => 'andContainer',
-                        'children' => [[
-                            'type' => 'paymentMethod',
-                            'value' => [
-                                'operator' => '=',
-                                'paymentMethodIds' => [$this->getAvailablePaymentMethodId()],
-                            ],
-                        ]],
-                    ]],
-                ]],
+                'conditions' => $conditions,
             ]],
         ]], Context::createDefaultContext());
 

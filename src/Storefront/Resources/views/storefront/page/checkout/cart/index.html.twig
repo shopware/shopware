@@ -170,6 +170,10 @@
                                                         <option value="{{ country.id }}"
                                                             {{ country.id == context.shippingLocation.country.id ? 'selected="selected"' : '' }}>
                                                             {{ country.translated.name }}
+
+                                                            {% if not country.shippingAvailable %}
+                                                                {{ 'address.countryPostfixNoShipping'|trans|sw_sanitize }}
+                                                            {% endif %}
                                                         </option>
                                                     {% endfor %}
                                                 </select>

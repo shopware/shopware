@@ -83,7 +83,7 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 
 ### Payment change of orders with payment-bound promotions
 
-`POST /store-api/order/payment` now returns `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` (HTTP 403) when another payment method is requested for an order with a promotion that depends on the payment method; headless frontends should offer the payment change only when `paymentChangeable` of `GET /store-api/order?checkPromotion=true` is `true`.
+`POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method; offer the change only when `paymentChangeable` is `true`.
 
 ### Store API media schema allows `null` where responses send it
 

@@ -24,6 +24,7 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRouteResponse;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
@@ -70,7 +71,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -122,7 +123,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             $eventDispatcher,
             static::createStub(AccountService::class),
@@ -169,7 +170,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             new EventDispatcher(),
             static::createStub(AccountService::class),
@@ -266,7 +267,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -334,7 +335,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -390,7 +391,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             static::createStub(RateLimiter::class),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(AccountService::class),
@@ -444,7 +445,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             new StaticEntityRepository([new OrderCollection([$order])], new OrderDefinition()),
-            new StaticEntityRepository([$promotions], new PromotionDefinition()),
+            new OrderPromotionPaymentChecker(new StaticEntityRepository([$promotions], new PromotionDefinition())),
             static::createStub(RateLimiter::class),
             new EventDispatcher(),
             static::createStub(AccountService::class),
@@ -547,7 +548,7 @@ class OrderRouteTest extends TestCase
 
         $route = new OrderRoute(
             $orderRepository,
-            static::createStub(EntityRepository::class),
+            new OrderPromotionPaymentChecker(static::createStub(EntityRepository::class)),
             $rateLimiter,
             $eventDispatcher,
             $accountService,

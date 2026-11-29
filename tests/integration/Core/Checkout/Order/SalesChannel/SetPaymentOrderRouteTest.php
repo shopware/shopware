@@ -383,6 +383,70 @@ class SetPaymentOrderRouteTest extends TestCase
         static::assertCount(1, $this->getTransactions($orderId));
     }
 
+    public function testSetPaymentMethodWithPaymentBoundPromotionOtherPaymentMethod(): void
+    {
+        $orderId = $this->ids->get('order-1');
+        $this->addPaymentBoundPromotion($orderId);
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/order/payment',
+                [
+                    'orderId' => $orderId,
+                    'paymentMethodId' => $this->getAvailablePaymentMethodId(1),
+                ]
+            );
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $this->browser->getResponse()->getStatusCode());
+        static::assertCount(1, $this->getTransactions($orderId));
+    }
+
+    public function testSetPaymentMethodWithPaymentBoundPromotionSamePaymentMethod(): void
+    {
+        $this->addPaymentBoundPromotion($this->ids->get('order-1'));
+
+        $this->sendValidRequest($this->ids->get('order-1'), $this->getAvailablePaymentMethodId());
+    }
+
+    private function addPaymentBoundPromotion(string $orderId): void
+    {
+        static::getContainer()->get('promotion.repository')->create([[
+            'id' => $this->ids->get('voucherA'),
+            'name' => 'Prepayment discount',
+            'active' => true,
+            'useCodes' => false,
+            'cartRules' => [[
+                'name' => 'Payment method rule',
+                'priority' => 1,
+                'conditions' => [[
+                    'type' => 'orContainer',
+                    'children' => [[
+                        'type' => 'andContainer',
+                        'children' => [[
+                            'type' => 'paymentMethod',
+                            'value' => [
+                                'operator' => '=',
+                                'paymentMethodIds' => [$this->getAvailablePaymentMethodId()],
+                            ],
+                        ]],
+                    ]],
+                ]],
+            ]],
+        ]], Context::createDefaultContext());
+
+        static::getContainer()->get('order_line_item.repository')->create([[
+            'orderId' => $orderId,
+            'identifier' => 'payment-bound-promotion',
+            'type' => LineItem::PROMOTION_LINE_ITEM_TYPE,
+            'quantity' => 1,
+            'label' => 'Prepayment discount',
+            'payload' => ['promotionId' => $this->ids->get('voucherA')],
+            'price' => new CalculatedPrice(-1, -1, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            'priceDefinition' => new QuantityPriceDefinition(-1, new TaxRuleCollection()),
+        ]], Context::createDefaultContext());
+    }
+
     private function createOrder(string $customerId): string
     {
         $id = Uuid::randomHex();

@@ -17,6 +17,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\ResetPasswordRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Content\ContactForm\SalesChannel\AbstractContactFormRoute;
 use Shopware\Core\Content\ContactForm\SalesChannel\ContactFormRoute;
@@ -390,7 +391,7 @@ class ControllerRateLimiterTest extends TestCase
     {
         $orderRoute = new OrderRoute(
             static::getContainer()->get('order.repository'),
-            static::getContainer()->get('promotion.repository'),
+            new OrderPromotionPaymentChecker(static::getContainer()->get('promotion.repository')),
             $this->mockResetLimiter([
                 RateLimiter::GUEST_LOGIN => 1,
             ]),

@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\Order\RestoredOrder;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Gateway\SalesChannel\AbstractCheckoutGatewayRoute;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedCriteriaEvent;
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedEvent;
@@ -56,7 +57,8 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly InitialStateIdLoader $initialStateIdLoader,
         private readonly AbstractCheckoutGatewayRoute $checkoutGatewayRoute,
-        private readonly ExtensionDispatcher $extensions
+        private readonly ExtensionDispatcher $extensions,
+        private readonly OrderPromotionPaymentChecker $promotionPaymentChecker,
     ) {
     }
 
@@ -106,6 +108,8 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         $this->validateRequest($request, $restored);
 
         $this->validatePaymentState($order);
+
+        $this->validatePromotions($order, $paymentMethodId, $context->getContext());
 
         $this->setPaymentMethod($paymentMethodId, $order, $restored->context);
 
@@ -192,11 +196,7 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
             return false;
         }
 
-        $lastTransaction = $order->getPrimaryOrderTransaction();
-
-        if (!Feature::isActive('v6.8.0.0')) {
-            $lastTransaction = $transactions->last();
-        }
+        $lastTransaction = $this->getLastTransaction($order);
 
         if ($lastTransaction === null) {
             return false;
@@ -307,6 +307,30 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         }
 
         throw OrderException::paymentMethodNotChangeable();
+    }
+
+    private function validatePromotions(OrderEntity $order, string $paymentMethodId, Context $context): void
+    {
+        if ($this->getLastTransaction($order)?->getPaymentMethodId() === $paymentMethodId) {
+            return;
+        }
+
+        if ($this->promotionPaymentChecker->isPaymentChangeable($order, $context)) {
+            return;
+        }
+
+        throw OrderException::paymentMethodNotChangeable();
+    }
+
+    private function getLastTransaction(OrderEntity $order): ?OrderTransactionEntity
+    {
+        $lastTransaction = $order->getPrimaryOrderTransaction();
+
+        if (!Feature::isActive('v6.8.0.0')) {
+            $lastTransaction = $order->getTransactions()?->last();
+        }
+
+        return $lastTransaction;
     }
 
     private function hasChangedAmount(CartPrice $original, CalculatedPrice $transactionAmount): bool

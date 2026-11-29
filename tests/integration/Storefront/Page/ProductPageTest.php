@@ -329,7 +329,7 @@ class ProductPageTest extends TestCase
     {
         $context = $this->createSalesChannelContextWithNavigation();
         $canonicalProduct = $this->getRandomProduct($context);
-        $product = $this->getRandomProduct($context, config: array_merge_recursive($productConfig, ['canonicalProductId' => $canonicalProduct->getId()]));
+        $product = $this->getRandomProduct($context, config: [...$productConfig, 'canonicalProductId' => $canonicalProduct->getId()]);
         $request = new Request([], [], ['productId' => $product->getId()]);
 
         $event = null;

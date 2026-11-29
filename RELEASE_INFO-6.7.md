@@ -2,6 +2,10 @@
 
 ## API
 
+### Newsletter unsubscribe accepts internationalized domains
+
+`POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
+
 ### Store API media schema allows `null` where responses send it
 
 The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for the fields that the responses already send as `null`: `alt`, `title`, `config`, `customFields` and `updatedAt`, and for media without an uploaded file also `mimeType`, `fileExtension`, `fileName`, `path`, `uploadedAt`, `fileSize` and `metaData`.
@@ -813,10 +817,6 @@ Only rules of the default tax groups that still have their original rate and wer
 Shops that adjusted these rules themselves keep their rules, and should compare them with the current rates.
 
 ## API
-
-### Newsletter unsubscribe accepts internationalized domains
-
-`POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
 
 ### Checkout draft route
 

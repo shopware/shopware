@@ -1,6 +1,60 @@
 # 6.7.18.0 (upcoming)
 
+## Critical Fixes
+
+### Administration login with cross-origin assets
+
+Administration workers load from the shop origin while retaining the installation's subdirectory.
+Same-origin asset URLs retain their configured path, including S3 proxy prefixes.
+This restores Administration login when assets are hosted on a separate S3 or CDN domain.
+Rebuild custom Administration bundles to apply this fix.
+Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
+
+### Escaped `<` and `>` stay text in sanitized HTML again
+
+Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.
+An escaped `<` in front of a word, for example `Price &lt;abc` in a CMS text element, became a tag and all following text was removed.
+For fields with `AllowHtml`, such as product and category descriptions, the shortened text was stored.
+Escaped `&lt;` and `&gt;` are kept as text again.
+Double-encoded entities from a sender, for example `&amp;ouml;`, are still repaired to `ö` in 6.7.
+With 6.8 this repair is removed and the sender has to send single-encoded HTML.
+Activate the `v6.8.0.0` feature flag to check your data before updating.
+Text that was shortened on save since 6.7.6.0 can't be restored automatically and has to be entered again.
+Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it before you output it as raw HTML.
+
 ## Core
+
+### Locale codes in translations resolve to the system language first
+
+When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.
+If the system language does not have that locale, they go to a root language before a child language.
+Languages of equal priority are resolved by the lowest ID.
+Before, the language that was loaded last won.
+New entities then failed with `Translation required for system language`, which broke plugin installs and updates, and updates of existing entities wrote the text to the child language.
+To write a translation for a child language that shares its locale with another language, use the language ID as key instead of the locale code.
+
+### CSV exports escape values that start a formula
+
+Values in CSV exports that start with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed, or with the full-width `＝`, `＋`, `－` or `＠`, now get a single quote (`'`) in front.
+A value that already starts with quotes followed by one of these characters gets one more quote.
+Spreadsheet applications then show such a value as text instead of running it as a formula.
+This also applies to the file of invalid records that an import creates.
+The header row and plain numbers such as `-2` stay unchanged.
+Integrations that read exported files themselves see the added quote.
+
+`CsvReader` removes one quote in front of a value that starts with one of these characters, in every imported file.
+An exported file therefore imports with its original values, and a value such as `'+49 30 123456` in a file made by hand is imported as `+49 30 123456`.
+
+CSV exports and imports now quote values as defined in RFC 4180, like spreadsheet applications do: a backslash is a plain character, and every double quote in a value is doubled.
+Files exported by an earlier version that contain a backslash right before a double quote, for example a JSON custom field with a quote in its text, are read differently.
+Export such files again, or import them once with `escape` set to `\` in `config.parameters` of `POST /api/_action/import-export/prepare`.
+Do not store the parameter in the profile config: exports no longer use an escape character, so a profile with this setting misreads its own new exports.
+
+### Media cache invalidation uses bounded batches
+
+Reindexing or updating media shared by many products uses bounded batches to reduce worker memory usage.
+Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
+Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
 ### Search config cache is kept per language
 
@@ -46,7 +100,36 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Cart deliveries and transactions have an identifier
+
+`Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` take a new last constructor argument `identifier`, read through `getIdentifier()`.
+It names the delivery or transaction within the cart like the id of a line item: it is unique in the cart, and the same delivery or transaction gets the same identifier again in the next calculation.
+Whoever builds a delivery or transaction sets it, for example an extension that splits deliveries per warehouse can use the warehouse id.
+The delivery and transaction core builds use `Delivery::DEFAULT_IDENTIFIER` and `Transaction::DEFAULT_IDENTIFIER` (`default`), and a shipping discount delivery gets the identifier of the delivery it discounts, followed by `-` and the id of the discount line item.
+A delivery or transaction without an identifier can not be addressed, and neither can the shipping discount delivery of such a delivery.
+
+The identifier is stored on the order delivery and order transaction and restored when an order is converted back to a cart, so editing or recalculating an order keeps it.
+Order deliveries and order transactions that did not come from a cart delivery or transaction have no identifier, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
+Converting such an order to a cart names them by their order delivery or order transaction id, and so it does for a delivery or transaction that repeats the identifier of an earlier one in the order.
+Recalculating the order stores that id as their identifier, for transactions only while the order is awaiting payment.
+Not passing an identifier is deprecated, it becomes required in 6.8.
+Converting a cart that holds two deliveries or two transactions with the same identifier to an order is deprecated too, it throws an `OrderException` in 6.8.
+
+### Blocked shipping method errors reference their deliveries
+
+`ShippingMethodBlockedError` now lists the identifiers of the cart deliveries blocked for its shipping method.
+Read them with `getDeliveryIdentifiers()`, or as `deliveryIdentifiers` in the error parameters of the Store API cart, and match them against the `identifier` of the cart deliveries.
+The error id does not change, so a shipping method blocked for several deliveries raises one error that lists all of them.
+When several raisers block the same shipping method, like the delivery calculator, a cart validator and the checkout gateway, the `ErrorCollection` keeps one error with the deliveries of all of them.
+Deliveries without an identifier and deliveries with negative shipping costs, like shipping discounts, are left out of the list.
+The list is empty when the error is not tied to a delivery.
+When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
+
 ## API
+
+### Newsletter unsubscribe accepts internationalized domains
+
+`POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
 
 ### Store API media schema allows `null` where responses send it
 
@@ -60,6 +143,13 @@ If you generate types from the schema, regenerate them and handle `null` for the
 `GET /store-api/legal-guarantee-notice` also returns `text`, the notice as HTML in the language of `svg`.
 The SVG is now `aria-hidden`, so headless frontends should render `text` as its text alternative.
 
+### Deliveries and transactions have an `identifier`
+
+Deliveries and transactions of the Store API cart have a new `identifier` field that names them within the cart and stays the same across calculations.
+Order deliveries and order transactions in the Admin API and Store API have a new `identifier` field with the identifier of the cart delivery or transaction the order was placed from.
+It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
+Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -72,6 +162,12 @@ A top-level manifest section the shop's Shopware version doesn't know is now ski
 Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
+
+### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
+`Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
@@ -95,6 +191,28 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Modules can declare child entities
+
+A module manifest can now list entities that belong to its `entity` and have no module of their own in `childEntities`.
+The media manager shows default folders of those child entities with the module's icon and color.
+
+```js
+Shopware.Module.register('swag-example', {
+    entity: 'swag_example',
+    childEntities: ['swag_example_attachment'],
+    // ...
+});
+```
+
+The Product module now lists `product_document` as a child entity.
+If two modules list the same child entity, the first registered module wins.
+The warning about it is only logged in development builds.
+
+### Deprecated index request of the variant generator
+
+The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
+The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
 ## Storefront
 
 ### Production Vite builds generate JavaScript SBOMs
@@ -116,6 +234,13 @@ The format comes from the new snippet `general.pagination.metaPageSuffix`, set i
 The notice SVGs are now `aria-hidden`, and the notice link is described by the notice's text, visually hidden and rendered by the new Twig filter `sw_legal_guarantee_notice_text`.
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
+
+### Modals and offcanvas move the keyboard focus to their first focusable element
+
+Modals opened with `PseudoModalUtil` and every offcanvas now focus their first focusable element when they open, instead of the dialog element itself.
+An element with the `autofocus` attribute inside the dialog takes precedence.
+The same logic is available for custom dialogs with the new `window.focusHandler.setInitialFocus(container)`.
+JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
 
 # 6.7.17.0
 

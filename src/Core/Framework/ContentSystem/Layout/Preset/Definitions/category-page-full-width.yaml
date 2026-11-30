@@ -8,9 +8,6 @@ category: "commerce"
 priority: 190
 layout:
   - component: Sw:Grid:Container
-    properties:
-      mode: explicit
-      columns: 1
     slots:
       content:
         - component: Sw:Navigation:Breadcrumb

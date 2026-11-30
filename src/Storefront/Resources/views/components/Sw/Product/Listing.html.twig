@@ -35,6 +35,11 @@
 
 {% set listingLayout = app.request.get('listingLayout') %}
 {% set singleColumnGrid = { columns: [{ type: 'auto' }], areas: [['a1']] } %}
+{% set toolbarGrid = {
+    lg: { columns: [{ type: 'auto' }, { type: 'auto' }], areas: [['a1', 'a2']] },
+    sm: singleColumnGrid,
+    md: singleColumnGrid,
+} %}
 {% set listingGrid = { lg: singleColumnGrid } %}
 {% if listingLayout != 'horizontal' %}
     {% set listingGrid = listingGrid|merge({
@@ -51,7 +56,7 @@
         <twig:Sw:Grid:Container
             class="sw-product-listing__toolbar"
             inner:class="sw-product-listing__toolbar-grid"
-            :columns="{ xs: '1', sm: '1', md: '1', lg: '2', xl: '2' }"
+            :gridLayout="toolbarGrid"
             margin="0 0 24px 0"
         >
             <twig:Slot name="filters-panel"></twig:Slot>

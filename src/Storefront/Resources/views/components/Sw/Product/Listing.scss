@@ -13,21 +13,6 @@
     }
 }
 
-.sw-product-listing__grid {
-    .sw-grid-container__inner {
-        opacity: 1;
-        transition: all 0.2s ease-in-out;
-
-    &__actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: end;
-        gap: var(--spacer-sm);
-        margin-bottom: var(--spacer-sm);
-    }
-}
-
 // Without a filter panel in the slot the actions span the toolbar, so they stay right-aligned.
 .sw-product-listing__actions:only-child {
     grid-column: 1 / -1;

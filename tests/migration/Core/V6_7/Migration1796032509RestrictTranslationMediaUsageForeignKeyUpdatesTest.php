@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Migration\V6_7\Migration1794315371AddSlotConfigMediaUsageTables;
 use Shopware\Core\Migration\V6_7\Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates;
@@ -40,6 +41,10 @@ class Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdatesTest exte
     protected function tearDown(): void
     {
         (new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates())->update($this->connection);
+        (new IndexerQueuer($this->connection))->finishIndexer([
+            'cms_page_media_usage.indexer',
+            ...array_map(static fn (string $table) => $table . '.indexer', self::TABLES),
+        ]);
     }
 
     public function testGetCreationTimestamp(): void
@@ -54,6 +59,15 @@ class Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdatesTest exte
         $migration = new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates();
         $migration->update($this->connection);
         $migration->update($this->connection);
+
+        static::assertSame(array_fill_keys(self::TABLES, ['CASCADE', 'RESTRICT']), $this->fetchTranslationForeignKeyRules());
+    }
+
+    public function testAddsTheForeignKeyWhenAnInterruptedRunDroppedIt(): void
+    {
+        $this->connection->executeStatement('ALTER TABLE `product_translation_media_usage` DROP FOREIGN KEY `fk.product_translation_media_usage.translation`');
+
+        (new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates())->update($this->connection);
 
         static::assertSame(array_fill_keys(self::TABLES, ['CASCADE', 'RESTRICT']), $this->fetchTranslationForeignKeyRules());
     }

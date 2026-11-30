@@ -145,12 +145,16 @@ class ShopConfiguratorTest extends TestCase
             ['productIds' => ArrayParameterType::BINARY]
         );
 
-        static::assertEquals([
+        $expected = [
             $ids->get('product-a') . '-' . Defaults::LANGUAGE_SYSTEM => $ids->get('media-de'),
             $ids->get('product-a') . '-' . $englishLanguageId => $ids->get('media-en'),
             $ids->get('product-b') . '-' . Defaults::LANGUAGE_SYSTEM => $ids->get('media-de'),
             $ids->get('product-b') . '-' . $englishLanguageId => $ids->get('media-en'),
-        ], $usages);
+        ];
+        ksort($expected);
+        ksort($usages);
+
+        static::assertSame($expected, $usages);
     }
 
     public function testSwitchDefaultCurrencyWithNewCurrency(): void

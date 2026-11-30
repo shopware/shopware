@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
@@ -458,13 +459,17 @@ class ShopConfigurator
      */
     private static function reattachTranslationMediaUsages(Connection $connection, array $mediaUsages, array $languageIdMapping): void
     {
+        $queue = new MultiInsertQueryQueue($connection);
+
         foreach ($mediaUsages as $table => $rows) {
             foreach ($rows as $row) {
                 $row['language_id'] = $languageIdMapping[Uuid::fromBytesToHex($row['language_id'])];
 
-                $connection->insert($table, $row);
+                $queue->addInsert($table, $row);
             }
         }
+
+        $queue->execute();
     }
 
     private function getCurrencyId(string $currencyName): ?string

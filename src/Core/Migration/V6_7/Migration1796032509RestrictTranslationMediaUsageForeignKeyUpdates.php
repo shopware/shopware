@@ -45,11 +45,12 @@ class Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates extends 
                 ['table' => $table, 'foreignKey' => $foreignKey]
             );
 
-            if ($updateRule !== 'CASCADE') {
+            if ($updateRule === 'RESTRICT') {
                 continue;
             }
 
-            // two statements, MariaDB keeps a stale foreign key entry when one statement drops and re-adds the same name
+            // two statements, MariaDB keeps a stale foreign key entry when one statement drops and re-adds the same name.
+            // DDL commits implicitly, so a re-run after an interruption between them finds no foreign key and adds it.
             $this->dropForeignKeyIfExists($connection, $table, $foreignKey);
 
             $connection->executeStatement(\sprintf('

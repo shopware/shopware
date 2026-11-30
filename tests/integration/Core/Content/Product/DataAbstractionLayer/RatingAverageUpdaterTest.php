@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\RatingAverageUpdater;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -26,6 +27,7 @@ class RatingAverageUpdaterTest extends TestCase
     public function testResetClearsStaleFamilyRatingsOnlyInTheRequestedVersion(): void
     {
         $connection = static::getContainer()->get(Connection::class);
+        $inserts = new MultiInsertQueryQueue($connection);
         $parent = Uuid::randomHex();
         $ratedVariant = Uuid::randomHex();
         $zeroVariant = Uuid::randomHex();
@@ -37,7 +39,7 @@ class RatingAverageUpdaterTest extends TestCase
         foreach ([Defaults::LIVE_VERSION, $draft] as $version) {
             foreach ($ratings as $id => $rating) {
                 $isVariant = $id !== $parent && $id !== $unrelated;
-                $connection->insert('product', [
+                $inserts->addInsert('product', [
                     'id' => Uuid::fromHexToBytes($id),
                     'version_id' => Uuid::fromHexToBytes($version),
                     'product_number' => $id,
@@ -48,6 +50,8 @@ class RatingAverageUpdaterTest extends TestCase
                 ]);
             }
         }
+
+        $inserts->execute();
 
         (new RatingAverageUpdater($connection))->update(
             [$parent, $ratedVariant, $parent],
@@ -69,13 +73,14 @@ class RatingAverageUpdaterTest extends TestCase
     public function testBatchUpdateKeepsEachProductsAverage(): void
     {
         $connection = static::getContainer()->get(Connection::class);
+        $inserts = new MultiInsertQueryQueue($connection);
         $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
         $ids = [];
         $expected = [];
         for ($index = 0; $index < 501; ++$index) {
             $id = Uuid::randomHex();
             $ids[] = $id;
-            $connection->insert('product', [
+            $inserts->addInsert('product', [
                 'id' => Uuid::fromHexToBytes($id),
                 'version_id' => $version,
                 'product_number' => $id,
@@ -84,7 +89,7 @@ class RatingAverageUpdaterTest extends TestCase
             ]);
             $points = $index % 5 + 1;
             foreach ([1, $points] as $rating) {
-                $connection->insert('product_review', [
+                $inserts->addInsert('product_review', [
                     'id' => Uuid::randomBytes(),
                     'product_id' => Uuid::fromHexToBytes($id),
                     'product_version_id' => $version,
@@ -99,6 +104,8 @@ class RatingAverageUpdaterTest extends TestCase
             }
             $expected[$id] = (1 + $points) / 2.0;
         }
+
+        $inserts->execute();
 
         (new RatingAverageUpdater($connection))->update($ids, Context::createDefaultContext());
 

@@ -16,6 +16,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class ProductCategoryDenormalizer
 {
+    private const BATCH_SIZE = 500;
+
     /**
      * @internal
      */
@@ -41,7 +43,7 @@ class ProductCategoryDenormalizer
         $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $inserts = [];
-        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: 500);
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
         foreach ($categories as $productId => $mapping) {
             $productId = Uuid::fromHexToBytes($productId);
             $allIds[] = $productId;
@@ -93,7 +95,7 @@ class ProductCategoryDenormalizer
             return;
         }
 
-        $queue = new MultiInsertQueryQueue($this->connection, 500, true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, true);
         foreach ($inserts as $insert) {
             $queue->addInsert('product_category_tree', $insert);
         }

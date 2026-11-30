@@ -31,7 +31,9 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryStates;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -1083,6 +1085,63 @@ class RecalculationServiceTest extends TestCase
             static::assertSame(2, $deliveries->get($expensiveId)?->getPosition());
             static::assertSame([$cheapId, $expensiveId], $deliveries->getShipments($order->getPrimaryOrderDeliveryId())->getKeys());
         }
+    }
+
+    public function testRecalculationKeepsTheStateOfEveryShipment(): void
+    {
+        $cart = $this->generateDemoCart();
+        $delivery = $cart->getDeliveries()->first();
+        static::assertNotNull($delivery);
+
+        $shipments = new DeliveryCollection();
+        $shipmentIds = [];
+        foreach (array_values($delivery->getPositions()->getElements()) as $index => $position) {
+            $id = Uuid::randomHex();
+            $shippingCosts = 10.0 * ($index + 1);
+            $shipment = new Delivery(
+                new DeliveryPositionCollection([$position]),
+                $delivery->getDeliveryDate(),
+                $delivery->getShippingMethod(),
+                $delivery->getLocation(),
+                new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                $id
+            );
+            $shipment->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct($id));
+            $shipments->add($shipment);
+            $shipmentIds[] = $id;
+        }
+        $cart->setDeliveries($shipments);
+        $orderId = $this->persistCart($cart)['orderId'];
+
+        $expectedStates = [
+            $shipmentIds[0] => OrderDeliveryStates::STATE_PARTIALLY_SHIPPED,
+            $shipmentIds[1] => OrderDeliveryStates::STATE_SHIPPED,
+        ];
+        $stateMachineRegistry = static::getContainer()->get(StateMachineRegistry::class);
+        $stateMachineRegistry->transition(new Transition(OrderDeliveryDefinition::ENTITY_NAME, $shipmentIds[0], StateMachineTransitionActions::ACTION_SHIP_PARTIALLY, 'stateId'), $this->context);
+        $stateMachineRegistry->transition(new Transition(OrderDeliveryDefinition::ENTITY_NAME, $shipmentIds[1], StateMachineTransitionActions::ACTION_SHIP, 'stateId'), $this->context);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->createShippingDiscount(5.0);
+        static::getContainer()->get(RecalculationService::class)->applyAutomaticPromotions($orderId, $this->context->createWithVersionId($versionId));
+        $this->orderRepository->merge($versionId, $this->context);
+
+        $deliveries = $this->orderRepository->search(
+            (new Criteria([$orderId]))->addAssociation('deliveries.stateMachineState'),
+            $this->context
+        )->getEntities()->first()?->getDeliveries();
+        static::assertNotNull($deliveries);
+
+        $discountDeliveries = $deliveries->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingCosts()->getTotalPrice() < 0);
+        static::assertNotCount(0, $discountDeliveries);
+        foreach ($discountDeliveries as $discountDelivery) {
+            $expectedStates[$discountDelivery->getId()] = OrderDeliveryStates::STATE_OPEN;
+        }
+
+        $states = $deliveries->map(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getStateMachineState()?->getTechnicalName());
+        ksort($expectedStates);
+        ksort($states);
+        static::assertSame($expectedStates, $states);
     }
 
     public function testRecalculationOfPinnedDisabledPromotion(): void

@@ -24,7 +24,7 @@
     {% endif %}
 
     {% set countryOptions %}
-        {% block component_address_field_option_placeholder %}
+        {% block component_address_field_country_option_placeholder %}
             {% if not initialCountryId %}
                 <option value=""
                         disabled="disabled"
@@ -34,7 +34,7 @@
             {% endif %}
         {% endblock %}
         {% for country in page.countries %}
-            {% block component_address_field_option_country %}
+            {% block component_address_field_country_option %}
                 <option value="{{ country.id }}"
                         {% if country.id == initialCountryId %}selected="selected"{% endif %}
                         data-zipcode-required="{{ country.postalCodeRequired }}"
@@ -57,7 +57,7 @@
         {% endfor %}
     {% endset %}
 
-    {% block component_address_field_select %}
+    {% block component_address_field_country_select %}
         {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
             label: 'address.countryLabel'|trans|sw_sanitize,
             id: idPrefix ~ prefix ~ 'AddressCountry',

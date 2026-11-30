@@ -39,7 +39,7 @@
                                     {% endblock %}
                                 </div>
                                 <div class="col">
-                                    {% block layout_header_search_form %}
+                                    {% block layout_header_search_include %}
                                         {% sw_include '@Storefront/storefront/layout/header/search.html.twig' %}
                                     {% endblock %}
                                 </div>
@@ -101,7 +101,7 @@
                                                         title="{{ 'header.wishlist'|trans|striptags }}"
                                                         aria-labelledby="wishlist-basket-live-area"
                                                     >
-                                                        {% block layout_header_actions_wishlist_widget %}
+                                                        {% block layout_header_actions_wishlist_include %}
                                                             {% sw_include '@Storefront/storefront/layout/header/actions/wishlist-widget.html.twig' %}
                                                         {% endblock %}
                                                     </a>
@@ -114,7 +114,7 @@
                                 {% block layout_header_actions_account %}
                                     <div class="col-auto">
                                         <div class="account-menu">
-                                            {% block layout_header_actions_account_widget %}
+                                            {% block layout_header_actions_account_include %}
                                                 {% sw_include '@Storefront/storefront/layout/header/actions/account-widget.html.twig' %}
                                             {% endblock %}
                                         </div>

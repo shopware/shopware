@@ -14,7 +14,7 @@ Used by JavaScript when offcanvas auto-open is disabled.
                 {% block component_add_to_cart_alert_template_icon %}
                     {% sw_icon 'checkmark-circle' style {size: 'xs'} %}
                 {% endblock %}
-                {% block component_add_to_cart_alert_message %}
+                {% block component_add_to_cart_alert_template_message %}
                     <span class="ms-2">{{ 'checkout.addToCartSuccess'|trans({'%count%': 1})|sw_sanitize }}</span>
                 {% endblock %}
             </div>

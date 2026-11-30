@@ -9,7 +9,7 @@ describe('user detail permissions', () => {
 
     beforeEach(() => {
         Shopware.Store.get('session').languageId = '';
-        jest.spyOn(Shopware.ExtensionAPI, 'publishData').mockImplementation(() => {});
+        jest.spyOn(Shopware.ExtensionAPI, 'publishData').mockImplementation(() => () => {});
     });
 
     afterEach(() => {
@@ -26,7 +26,7 @@ describe('user detail permissions', () => {
         { admin: false, self: true, existing: true, editor: false, credentials: false, keys: false },
         { admin: true, self: false, existing: true, editor: false, credentials: false, keys: false },
     ])('enforces credentials=$credentials and keys=$keys for $admin/$self/$existing/$editor', async (scenario) => {
-        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: scenario.admin });
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: scenario.admin } as Entity<'user'>);
         const accessKeys = { get: jest.fn(), has: jest.fn(), add: jest.fn(), remove: jest.fn() };
         const generateKey = jest.fn();
         const field = { props: ['disabled'], template: '<input :disabled="disabled" />' };
@@ -93,7 +93,7 @@ describe('user detail permissions', () => {
         );
         const buttons = wrapper.findAllComponents<ComponentPublicInstance>({ name: 'mt-button' });
         const addKey = buttons.find((button) => button.text().includes('addAccessKey'));
-        expect(addKey?.props('disabled') ?? false).toBe(!scenario.keys);
+        expect(addKey?.get<HTMLButtonElement>('button').element.disabled).toBe(!scenario.keys);
         expect(wrapper.get<HTMLButtonElement>('.sw-settings-user-detail__grid-context-menu-edit').element.disabled).toBe(
             !scenario.keys,
         );
@@ -103,10 +103,12 @@ describe('user detail permissions', () => {
 
         if (!scenario.keys) {
             addKey?.vm.$emit('click');
-            const editKey: VueWrapper = wrapper.getComponent('.sw-settings-user-detail__grid-context-menu-edit');
+            const editKey = wrapper.getComponent<ComponentPublicInstance>(
+                '.sw-settings-user-detail__grid-context-menu-edit',
+            );
             editKey.vm.$emit('click');
             await wrapper.setData({ currentIntegration: { id: 'key' }, showDeleteModal: 'key' });
-            const saveKey: VueWrapper = wrapper.getComponent(
+            const saveKey = wrapper.getComponent<ComponentPublicInstance>(
                 '.sw-settings-user-detail__detail .sw-settings-user-detail__save-action',
             );
             saveKey.vm.$emit('click');

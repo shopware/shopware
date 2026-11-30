@@ -15,6 +15,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigS
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeConstraints;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\BoxSpacingNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
@@ -153,31 +154,40 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertContains('moveLivePointer', \array_slice($events, 0, $update));
     }
 
-    #[TestDox('a publish whose stored tree diverges from the head moves the live pointer on to the adopted revision and records only that one as published')]
-    public function testDivergentPublishRecordsOnlyTheAdoptedRevision(): void
+    #[TestDox('a publish whose head the write boundary changes moves the live pointer once, before the DAL write, onto the predicted revision')]
+    public function testDivergentPublishMovesOntoThePredictedRevision(): void
     {
-        $now = new \DateTimeImmutable();
         $moves = [];
         $recorded = [];
-
-        $store = static::createStub(LayoutRevisionStore::class);
-        $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
-        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, $now, null, $now));
-        $store->method('tree')->willReturn([]);
-        $store->method('divergentLayoutChecksum')->willReturn('checksum');
-        $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
-        $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$moves): void {
-            $moves[] = [$revisionId, $previous];
-        });
-        $store->method('recordPublication')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
-            $recorded[] = $revisionId;
-        });
+        $inserted = [];
+        $reconciler = static::createStub(AttributionReconciler::class);
+        $reconciler->method('reconcile')->willReturn([StoredElementBuilder::create('Sw:Block', 'seeded')->build()]);
         $events = [];
 
-        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $store)
+        $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $moves, $recorded, $inserted))
+            ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
+
+        static::assertCount(1, $inserted);
+        $predicted = $inserted[0]['revision'];
+        static::assertSame(self::HEAD, $predicted->parent);
+        static::assertSame(['seeded'], array_map(static fn (StoredElement $element): string => $element->id, $inserted[0]['tree']));
+        static::assertSame([[$predicted->id, self::LIVE]], $moves);
+        static::assertSame([$predicted->id], $recorded);
+    }
+
+    #[TestDox('a column that still differs from the predicted revision after the write is adopted, and only it is recorded as published')]
+    public function testMispredictedPublishAdoptsTheColumn(): void
+    {
+        $moves = [];
+        $recorded = [];
+        $inserted = [];
+        $events = [];
+
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->publishingStore('checksum', $moves, $recorded, $inserted))
             ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
 
         $adopted = Uuid::fromStringToHex('content-layout-revision:' . self::LAYOUT_ID . ':checksum');
+        static::assertSame([], $inserted);
         static::assertSame([[self::HEAD, self::LIVE], [$adopted, self::HEAD]], $moves);
         static::assertSame([$adopted], $recorded);
     }
@@ -261,6 +271,36 @@ class LayoutRevisionServiceTest extends TestCase
         });
 
         return $repository;
+    }
+
+    /**
+     * A draft whose empty head is not live yet, with the column after the DAL write diverging by `$checksum`.
+     *
+     * @param list<array{0: string, 1: ?string}> $moves
+     * @param list<string> $recorded
+     * @param list<array{revision: LayoutRevision, tree: list<StoredElement>}> $inserted
+     */
+    private function publishingStore(?string $checksum, array &$moves, array &$recorded, array &$inserted): LayoutRevisionStore
+    {
+        $now = new \DateTimeImmutable();
+
+        $store = static::createStub(LayoutRevisionStore::class);
+        $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
+        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, $now, null, $now));
+        $store->method('tree')->willReturn([]);
+        $store->method('divergentLayoutChecksum')->willReturn($checksum);
+        $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
+        $store->method('insertRevision')->willReturnCallback(static function (string $layoutId, LayoutRevision $revision, array $tree) use (&$inserted): void {
+            $inserted[] = ['revision' => $revision, 'tree' => $tree];
+        });
+        $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$moves): void {
+            $moves[] = [$revisionId, $previous];
+        });
+        $store->method('recordPublication')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
+            $recorded[] = $revisionId;
+        });
+
+        return $store;
     }
 
     /**

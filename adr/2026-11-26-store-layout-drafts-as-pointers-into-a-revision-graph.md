@@ -147,6 +147,7 @@ The publish invalidates the layout's cache tag again after the commit, because t
 On the same write, `LayoutWriteBoundary`, the normalisation step of every layout write, normalises the tree with the registries at publish time, for example by seeding a type default added since the draft was edited.
 The column can then differ from `head`.
 In that case the column becomes a new revision on top of `head`, attributed to the publisher, and the live pointer moves onto it.
+The publish predicts that revision with the same normalisation before the DAL write, so the live pointer moves before the write.
 
 Writes that bypass publishing are detected, not prevented.
 Before every draft write, `LayoutRevisionService::reconcile()` compares the SHA2 checksum of the column with the live revision.
@@ -181,10 +182,9 @@ publish(draft, expectedHeadRevisionId):
                 and isAncestorOrSelf(live, draft.head)):  # and the draft contains it
                                                        -> 409 LAYOUT_PUBLISH_CONFLICT
     delete draft
-    move live pointer to draft.head
-    write draft.head to content_layout.layout through the DAL
-    published = draft.head, or a new revision on top of it if the column differs from draft.head
+    published = draft.head, or a new revision on top of it if the write boundary changes draft.head
     move live pointer to published
+    write draft.head to content_layout.layout through the DAL
     record published_at and published_by_id once, last_live_at every time
     compact()
 ```

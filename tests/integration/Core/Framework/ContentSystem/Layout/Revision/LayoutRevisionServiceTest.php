@@ -195,7 +195,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($adopted, $this->graph($layoutId)->live);
     }
 
-    #[TestDox('a head the write gate changes on publishing goes live as the column holds it, so the next write adopts nothing')]
+    #[TestDox('a head the write gate changes on publishing goes live as the column holds it, predicted before the write, so the next write adopts nothing')]
     public function testPublishingAHeadTheWriteGateChangesPublishesTheColumn(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -213,6 +213,11 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($draft->head, $live->parent);
         static::assertSame($publisher, $live->publishedBy);
         static::assertEquals($headLastLive, $history->revision($draft->head)?->lastLiveAt);
+        $checksum = static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT SHA2(`layout`, 256) FROM `content_layout` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($layoutId)],
+        );
+        static::assertNotSame(Uuid::fromStringToHex('content-layout-revision:' . $layoutId . ':' . $checksum), $live->id, 'The column was adopted after the write instead of predicted before it.');
         static::assertSame($live->id, $this->service->createDraft($layoutId, $this->context)->base);
     }
 

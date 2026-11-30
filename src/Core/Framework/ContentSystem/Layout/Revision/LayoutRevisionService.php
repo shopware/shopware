@@ -19,6 +19,7 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -149,8 +150,9 @@ readonly class LayoutRevisionService
      * caller has not seen: if the live revision changed since the draft was opened, it may only have moved forward,
      * and the draft must contain it. Containment alone is not enough, since a rollback moves live back to a revision
      * every newer draft contains. The DAL update and the pointer move share one transaction, so a tree the write gate refuses
-     * leaves the draft and the live pointer where they were. The pointer moves before the DAL update, since a deadlock on
-     * the unique live index is retried only until that write has run its callbacks.
+     * leaves the draft and the live pointer where they were. The pointer moves before the DAL update, onto the revision
+     * that update will store, since a deadlock on the unique live index is retried only until that write has run its
+     * callbacks.
      */
     public function publish(string $layoutId, string $draftId, string $expectedHeadRevisionId, Context $context): void
     {
@@ -166,10 +168,17 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $this->store->moveLivePointer($layoutId, $draft->head, $live);
-            $this->contentLayoutRepository->update([['id' => $layoutId, 'layout' => $this->tree($layoutId, $draft->head)]], $context);
-            $published = $this->writtenRevision($layoutId, $draft->head, $context);
-            $this->store->moveLivePointer($layoutId, $published, $draft->head);
+            $head = $this->tree($layoutId, $draft->head);
+            $published = $this->revisionToWrite($layoutId, $draft->head, $head, $context);
+            $this->store->moveLivePointer($layoutId, $published, $live);
+            $this->contentLayoutRepository->update([['id' => $layoutId, 'layout' => $head]], $context);
+            $written = $this->writtenRevision($layoutId, $published, $context);
+
+            if ($written !== $published) {
+                $this->store->moveLivePointer($layoutId, $written, $published);
+                $published = $written;
+            }
+
             $this->store->recordPublication($layoutId, $published, $this->now(), $this->userId($context));
             $this->compact($layoutId, $published);
         });
@@ -192,7 +201,33 @@ readonly class LayoutRevisionService
      * The DAL write runs the write boundary again, and its output depends on the registries at publish time: a type
      * default added since the draft was edited lands in the column but not in the head. Marking the head live
      * would leave the column looking like a write that bypassed publishing, which the next write adopts and every
-     * other open draft then conflicts with; the column becomes a revision on top of the head instead.
+     * other open draft then conflicts with; the column becomes a revision on top of the head instead. That revision
+     * is predicted with the same boundary before the write, so the live pointer can move before it. A head the
+     * boundary rejects is left to the DAL write, which rejects it as a layout write.
+     *
+     * @param list<StoredElement> $head
+     */
+    private function revisionToWrite(string $layoutId, string $headId, array $head, Context $context): string
+    {
+        try {
+            $written = $this->writeBoundary->apply(new StoredTree($head))->roots;
+        } catch (ContentSystemException) {
+            return $headId;
+        }
+
+        if (Json::encode($this->treeCodec->encode(new StoredTree($written))) === Json::encode($this->treeCodec->encode(new StoredTree($head)))) {
+            return $headId;
+        }
+
+        $revision = new LayoutRevision(Uuid::randomHex(), $headId, $this->now(), $this->userId($context));
+        $this->store->insertRevision($layoutId, $revision, $written);
+
+        return $revision->id;
+    }
+
+    /**
+     * Adopts the column when it still differs from the predicted revision; the pointer then moves after the DAL
+     * write, where a deadlock is no longer retried.
      */
     private function writtenRevision(string $layoutId, string $head, Context $context): string
     {

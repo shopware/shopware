@@ -14,6 +14,13 @@ use Shopware\Core\Framework\Util\Hasher;
 #[Package('inventory')]
 class Migration1795424732FixGoogleProductExportTemplatePrice extends MigrationStep
 {
+    /**
+     * Hasher::hash() (xxh128) of every Google body template that Shopware shipped with `product.calculatedPrices.last`:
+     * all versions of `product-export-templates/google-product-search-de/body.xml.twig` and
+     * `agentic-product-export-templates/google/body.xml.twig` in the Administration on trunk and the 6.5, 6.6 and 6.7 release branches,
+     * and `Fixtures/productComparison-export-profiles/new-template-google.xml.twig`, which Migration1635230747UpdateProductExportTemplate wrote.
+     * A stored body with one of these hashes is an unmodified shipped template. Any other body was edited and is not changed.
+     */
     private const SHIPPED_TEMPLATE_HASHES = [
         '016c2dd5e2931c21fbb4f6bc42d36c5e',
         '0d6a37891f36366ce62da7cb3239fcb1',

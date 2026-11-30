@@ -99,10 +99,9 @@ class SalesChannelProductDefinition extends ProductDefinition implements SalesCh
         $fields->add(
             (new OneToOneAssociationField('seoCategory', 'seoCategory', 'id', CategoryDefinition::class))->addFlags(new ApiAware(), new Runtime())->setDescription('Main category used for SEO URL generation in the current sales channel')
         );
-        $blobOnly = Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0');
-        $cheapestPrice = new CheapestPriceField(Feature::isActive('v6.8.0.0') || $blobOnly ? 'cheapest_price_blob' : 'cheapest_price', 'cheapestPrice');
+        $cheapestPrice = new CheapestPriceField('cheapest_price_blob', 'cheapestPrice');
         // @deprecated tag:v6.9.0 - A non-null legacy value remains authoritative until a 6.8 indexing write clears it.
-        if (Feature::isActive('v6.8.0.0') && !$blobOnly) {
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
             $cheapestPrice->addFlags(new LegacyStorage('cheapest_price'));
         }
         $fields->add($cheapestPrice->addFlags(new WriteProtected(), new Inherited(), new ApiCriteriaAware()));

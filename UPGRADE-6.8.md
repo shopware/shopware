@@ -470,7 +470,8 @@ Update extensions that read these SQL columns directly to handle both storage st
 Writes should use the product APIs and indexing instead of modifying the serialized payload.
 The JSON data in `cheapest_price_accessor` is unchanged.
 
-Stop all 6.7 instances and workers before starting 6.8 indexing writes: 6.7 readers cannot use products whose legacy values have been cleared.
+Upgrade all remaining 6.7 instances and workers to a release with the blob read fallback before starting 6.8 indexing writes, or stop those instances.
+Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
 Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
 The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 

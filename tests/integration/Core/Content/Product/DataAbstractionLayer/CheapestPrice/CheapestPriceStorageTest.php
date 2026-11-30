@@ -41,7 +41,6 @@ class CheapestPriceStorageTest extends TestCase
     #[DataProvider('inheritanceProvider')]
     public function testLegacyAndBlobSelectionPrecedesInheritance(?string $parentLegacy, ?string $parentBlob, ?string $childLegacy, ?string $childBlob, ?string $expected): void
     {
-        Feature::skipTestIfInActive('v6.8.0.0', $this);
         if (Feature::has('v6.9.0.0')) {
             Feature::skipTestIfActive('v6.9.0.0', $this);
         }
@@ -85,7 +84,7 @@ class CheapestPriceStorageTest extends TestCase
         static::assertSame($this->serializePrice($childLegacy ?? $childBlob), $price === null ? null : serialize($price));
     }
 
-    public function testReadsOnlyTheStorageForTheActiveMajor(): void
+    public function testPrefersLegacyUntilTheBlobOnlyCutover(): void
     {
         $blobOnly = Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0');
         $ids = new IdsCollection();

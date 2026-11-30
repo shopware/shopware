@@ -64,8 +64,8 @@ class SalesChannelProductDefinitionTest extends TestCase
     {
         $field = $this->createDefinition()->getFields()->get('cheapestPrice');
         static::assertInstanceOf(CheapestPriceField::class, $field);
-        static::assertSame('cheapest_price', $field->getStorageName());
-        static::assertNull($field->getFlag(LegacyStorage::class));
+        static::assertSame('cheapest_price_blob', $field->getStorageName());
+        static::assertSame('cheapest_price', $field->getFlag(LegacyStorage::class)?->getStorageName());
     }
 
     public function testDefinesTheRuntimeCalculationFields(): void

@@ -96,7 +96,7 @@ export default {
          * so an override of it keeps working.
          * Returns `false` with the 6.8 flag, as if the member were removed.
          */
-        isAgenticCommerceSalesChannelTypeDeprecated(salesChannelTypeId) {
+        deprecatedIsAgenticCommerceSalesChannelType(salesChannelTypeId) {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return false;
             }
@@ -120,7 +120,7 @@ export default {
 
             const isDisabledAgenticCommerceType =
                 !Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
-                this.isAgenticCommerceSalesChannelTypeDeprecated(item.id);
+                Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(item.id));
             const messageKey = isDisabledAgenticCommerceType
                 ? 'sw-sales-channel.modal.messageAgenticCommerce'
                 : 'sw-sales-channel.modal.messageNoProductStreams';
@@ -141,7 +141,7 @@ export default {
             return (
                 this.addChannelAction.disabled(item.id) ||
                 (!Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
-                    this.isAgenticCommerceSalesChannelTypeDeprecated(item.id))
+                    Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(item.id)))
             );
         },
 

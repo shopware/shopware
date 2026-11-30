@@ -155,7 +155,10 @@ export default {
                 'sw-sales-channel-detail.showAgenticCommerceDeprecationBanner is deprecated. Will be removed.',
             );
 
-            return this.isAgenticCommerceDeprecated && !readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin');
+            return (
+                readDeprecatedComputed(this, 'isAgenticCommerce') &&
+                !readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin')
+            );
         },
 
         /**
@@ -166,7 +169,7 @@ export default {
          * so an override of it keeps working.
          * Returns `false` with the 6.8 flag, as if the member were removed.
          */
-        isAgenticCommerceDeprecated() {
+        deprecatedIsAgenticCommerce() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return false;
             }
@@ -182,7 +185,7 @@ export default {
          * so an override of it keeps working.
          * Returns `false` with the 6.8 flag, as if the member were removed.
          */
-        showAgenticCommerceDeprecationBannerDeprecated() {
+        deprecatedShowAgenticCommerceDeprecationBanner() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return false;
             }
@@ -196,7 +199,7 @@ export default {
                 return this.isProductComparison;
             }
 
-            return this.isProductComparison || this.isAgenticCommerceDeprecated;
+            return this.isProductComparison || readDeprecatedComputed(this, 'isAgenticCommerce');
         },
 
         salesChannelDetailTabs() {
@@ -220,7 +223,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+                if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
                     tabs.push(
                         createRouteTab(
                             'sw-sales-channel.detail.productExport.tabInsights',
@@ -244,7 +247,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+                if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
                     tabs.push(
                         createRouteTab(
                             'sw-sales-channel.detail.agenticCommerce.tabIntegration',
@@ -393,7 +396,7 @@ export default {
          * so an override of it keeps working.
          * Does nothing with the 6.8 flag, as if the member were removed.
          */
-        onClickInstallAgenticCommercePluginDeprecated() {
+        deprecatedOnClickInstallAgenticCommercePlugin() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return;
             }
@@ -725,7 +728,7 @@ export default {
                 };
             });
 
-            if (!this.isAgenticCommerceDeprecated || !this.salesChannel?.id) {
+            if (!readDeprecatedComputed(this, 'isAgenticCommerce') || !this.salesChannel?.id) {
                 return;
             }
 
@@ -763,7 +766,7 @@ export default {
             // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
             await Promise.resolve();
 
-            if (!this.isAgenticCommerceDeprecated || !this.salesChannel?.id) {
+            if (!readDeprecatedComputed(this, 'isAgenticCommerce') || !this.salesChannel?.id) {
                 return true;
             }
 

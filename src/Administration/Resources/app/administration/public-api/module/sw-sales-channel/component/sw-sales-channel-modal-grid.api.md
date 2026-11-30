@@ -32,9 +32,9 @@ computed
 
 methods
   createdComponent(): any
+  deprecatedIsAgenticCommerceSalesChannelType(salesChannelTypeId: any): any  [deprecated tag:v6.8.0] [private]
   getTooltip(item: any): any
   isAgenticCommerceSalesChannelType(salesChannelTypeId: any): any  [deprecated tag:v6.8.0]
-  isAgenticCommerceSalesChannelTypeDeprecated(salesChannelTypeId: any): any  [deprecated tag:v6.8.0] [private]
   isDisabled(item: any): any
   isProductComparisonSalesChannelType(salesChannelTypeId: any): any
   onAddChannel(id: any): any

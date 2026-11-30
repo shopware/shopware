@@ -160,7 +160,7 @@ export default {
          * so an override of it keeps working.
          * Returns `false` with the 6.8 flag, as if the member were removed.
          */
-        isAgenticCommerceDeprecated() {
+        deprecatedIsAgenticCommerce() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return false;
             }
@@ -174,7 +174,7 @@ export default {
                 return this.isProductComparison;
             }
 
-            return this.isProductComparison || this.isAgenticCommerceDeprecated;
+            return this.isProductComparison || readDeprecatedComputed(this, 'isAgenticCommerce');
         },
 
         isGoogleProductSearchTemplate() {
@@ -214,7 +214,7 @@ export default {
          * so an override of it keeps working.
          * Returns no entries with the 6.8 flag, as if the member were removed.
          */
-        resolvedAgenticCommerceExportConfigDeprecated() {
+        deprecatedResolvedAgenticCommerceExportConfig() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return [];
             }
@@ -634,7 +634,7 @@ export default {
                 .filter((exportTemplate) => {
                     // @deprecated tag:v6.8.0 - Will be removed
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                        if (this.isAgenticCommerceDeprecated) {
+                        if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
                             return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
                         }
                     }
@@ -1084,7 +1084,7 @@ export default {
          * so an override of it keeps working.
          * Returns no bind with the 6.8 flag, as if the member were removed.
          */
-        getAgenticCommerceExportElementBindDeprecated(element) {
+        deprecatedGetAgenticCommerceExportElementBind(element) {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return {};
             }
@@ -1100,7 +1100,7 @@ export default {
          * so an override of it keeps working.
          * Returns no title with the 6.8 flag, as if the member were removed.
          */
-        getAgenticCommerceExportCardTitleDeprecated(configEntry) {
+        deprecatedGetAgenticCommerceExportCardTitle(configEntry) {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return '';
             }
@@ -1116,7 +1116,7 @@ export default {
          * so an override of it keeps working.
          * Does nothing with the 6.8 flag, as if the member were removed.
          */
-        onAgenticCommerceExportFieldUpdateDeprecated(configEntry, fieldName, value) {
+        deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return;
             }

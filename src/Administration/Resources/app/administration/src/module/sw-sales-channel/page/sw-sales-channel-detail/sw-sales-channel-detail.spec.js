@@ -851,7 +851,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
                 await flushPromises();
 
-                expect(wrapper.vm.showAgenticCommerceDeprecationBannerDeprecated).toBe(true);
+                expect(wrapper.vm.deprecatedShowAgenticCommerceDeprecationBanner).toBe(true);
                 expect(wrapper.find('.mt-banner').exists()).toBe(true);
             },
         );
@@ -867,7 +867,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             await flushPromises();
 
-            expect(wrapper.vm.showAgenticCommerceDeprecationBannerDeprecated).toBe(false);
+            expect(wrapper.vm.deprecatedShowAgenticCommerceDeprecationBanner).toBe(false);
             expect(wrapper.find('.mt-banner').exists()).toBe(false);
         });
 
@@ -882,7 +882,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             await flushPromises();
 
-            expect(wrapper.vm.showAgenticCommerceDeprecationBannerDeprecated).toBe(false);
+            expect(wrapper.vm.deprecatedShowAgenticCommerceDeprecationBanner).toBe(false);
             expect(wrapper.find('.mt-banner').exists()).toBe(false);
         });
 
@@ -906,7 +906,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
                 await flushPromises();
 
-                wrapper.vm.onClickInstallAgenticCommercePluginDeprecated();
+                wrapper.vm.deprecatedOnClickInstallAgenticCommercePlugin();
                 await flushPromises();
 
                 expect(mockPush).toHaveBeenCalledWith({ name: 'sw.extension.store.landing-page' });
@@ -931,7 +931,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             await flushPromises();
 
-            wrapper.vm.onClickInstallAgenticCommercePluginDeprecated();
+            wrapper.vm.deprecatedOnClickInstallAgenticCommercePlugin();
             await flushPromises();
 
             expect(mockPush).toHaveBeenCalledWith({

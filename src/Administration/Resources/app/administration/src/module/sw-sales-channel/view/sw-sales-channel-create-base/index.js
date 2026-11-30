@@ -2,6 +2,7 @@
  * @sw-package discovery
  */
 
+import readDeprecatedComputed from '../../helper/read-deprecated-computed';
 import template from './sw-sales-channel-create-base.html.twig';
 
 const utils = Shopware.Utils;
@@ -30,7 +31,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (this.isAgenticCommerceDeprecated) {
+                if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
                     Shopware.Feature.silence('V6_8_0_0', () => this.prefillAgenticCommerceDefaults());
                 }
             }

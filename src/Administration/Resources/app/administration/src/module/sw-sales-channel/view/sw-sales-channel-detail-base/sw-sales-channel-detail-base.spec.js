@@ -1641,8 +1641,8 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
                 },
             });
 
-            expect(wrapper.vm.isAgenticCommerceDeprecated).toBe(true);
-            expect(wrapper.vm.resolvedAgenticCommerceExportConfigDeprecated).toHaveLength(1);
+            expect(wrapper.vm.deprecatedIsAgenticCommerce).toBe(true);
+            expect(wrapper.vm.deprecatedResolvedAgenticCommerceExportConfig).toHaveLength(1);
 
             const card = wrapper.get(
                 'div.mt-card[position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"]',

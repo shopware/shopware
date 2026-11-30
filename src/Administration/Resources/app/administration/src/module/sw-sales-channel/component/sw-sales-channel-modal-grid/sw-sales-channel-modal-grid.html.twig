@@ -49,7 +49,7 @@
                 >
                     <span>{{ item.translated.name }}</span>
                     <mt-promo-badge
-                        v-if="isAgenticCommerceSalesChannelTypeDeprecated(item.id)"
+                        v-if="deprecatedIsAgenticCommerceSalesChannelType(item.id)"
                         variant="new"
                         size="s"
                     />

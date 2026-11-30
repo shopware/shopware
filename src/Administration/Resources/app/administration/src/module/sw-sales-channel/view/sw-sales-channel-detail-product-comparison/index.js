@@ -74,7 +74,7 @@ export default {
          * so an override of it keeps working.
          * Returns `false` with the 6.8 flag, as if the member were removed.
          */
-        isAgenticCommerceDeprecated() {
+        deprecatedIsAgenticCommerce() {
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return false;
             }

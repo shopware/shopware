@@ -45,10 +45,11 @@ computed
   allowSaving: any
   customFieldRepository: any  [deprecated tag:v6.8.0]
   defaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0]
+  deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowAgenticCommerceDeprecationBanner: any  [deprecated tag:v6.8.0] [private]
   hasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0]
   identifier: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]
-  isAgenticCommerceDeprecated: any  [deprecated tag:v6.8.0] [private]
   isHeadless: any
   isProductComparison: any
   isProductExportChannel: any
@@ -59,7 +60,6 @@ computed
   salesChannelDetailTabs: any
   salesChannelRepository: any
   showAgenticCommerceDeprecationBanner: any  [deprecated tag:v6.8.0]
-  showAgenticCommerceDeprecationBannerDeprecated: any  [deprecated tag:v6.8.0] [private]
   storefrontSalesChannelCriteria: any
   tooltipSave: any
 
@@ -70,6 +70,7 @@ methods
   clearRequiredSalesChannelFieldErrors(): any
   clearResolvedRequiredSalesChannelFieldErrors(): any
   createdComponent(): any
+  deprecatedOnClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0] [private]
   detectCurrentTemplate(): any
   generateAccessUrl(): any
   getLoadSalesChannelCriteria(): any
@@ -85,7 +86,6 @@ methods
   loadSalesChannel(): any
   onChangeLanguage(): any
   onClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0]
-  onClickInstallAgenticCommercePluginDeprecated(): any  [deprecated tag:v6.8.0] [private]
   onSave(): Promise<any>
   onTemplateModalClose(): any
   onTemplateModalConfirm(): any

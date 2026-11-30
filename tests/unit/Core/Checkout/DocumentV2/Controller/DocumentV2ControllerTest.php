@@ -1356,7 +1356,7 @@ class DocumentV2ControllerTest extends TestCase
         return new DocumentUploader(
             $this->createDocumentPersister(documentTypeRegistry: $documentTypeRegistry),
             new StaticEntityRepository([new DocumentBaseConfigCollection([])]),
-            new StaticEntityRepository([
+            StaticEntityRepository::of(OrderCollection::class, [
                 static function (Criteria $criteria, Context $context): OrderCollection {
                     $order = new OrderEntity();
                     $order->setId(Uuid::randomHex());

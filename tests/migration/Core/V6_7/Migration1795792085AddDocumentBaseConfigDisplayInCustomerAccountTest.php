@@ -79,11 +79,11 @@ class Migration1795792085AddDocumentBaseConfigDisplayInCustomerAccountTest exten
      */
     public static function backfillProvider(): iterable
     {
-        yield 'enabled' => ['config' => '{"displayInCustomerAccount": true}', 'expected' => 1];
-        yield 'disabled' => ['config' => '{"displayInCustomerAccount": false}', 'expected' => 0];
-        yield 'key absent' => ['config' => '{"displayHeader": true}', 'expected' => null];
-        yield 'not a boolean' => ['config' => '{"displayInCustomerAccount": "1"}', 'expected' => null];
-        yield 'no config' => ['config' => null, 'expected' => null];
+        yield 'copies an enabled flag' => ['config' => '{"displayInCustomerAccount": true}', 'expected' => 1];
+        yield 'copies a disabled flag' => ['config' => '{"displayInCustomerAccount": false}', 'expected' => 0];
+        yield 'leaves the column empty when the key is missing' => ['config' => '{"displayHeader": true}', 'expected' => null];
+        yield 'leaves the column empty for a non-boolean value' => ['config' => '{"displayInCustomerAccount": "1"}', 'expected' => null];
+        yield 'leaves the column empty without a config' => ['config' => null, 'expected' => null];
     }
 
     #[DataProvider('backfillProvider')]

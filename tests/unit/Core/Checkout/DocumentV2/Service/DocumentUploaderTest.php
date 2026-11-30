@@ -65,7 +65,7 @@ class DocumentUploaderTest extends TestCase
         $orderVersionId = Uuid::randomHex();
         $documentRepository = $this->createDocumentRepository();
 
-        $orderRepository = new StaticEntityRepository([
+        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
             static function (Criteria $criteria, Context $context) use ($orderId, $orderVersionId): OrderCollection {
                 static::assertSame([$orderId], $criteria->getIds());
                 static::assertSame($orderVersionId, $context->getVersionId());
@@ -225,8 +225,8 @@ class DocumentUploaderTest extends TestCase
                 static::createStub(FileNameProvider::class),
                 static::createStub(EventDispatcherInterface::class),
             ),
-            $baseConfigRepository ?? $this->createBaseConfigRepository(null, null),
-            $orderRepository ?? new StaticEntityRepository([
+            $baseConfigRepository ?? $this->createBaseConfigRepository(global: null, salesChannel: null),
+            $orderRepository ?? StaticEntityRepository::of(OrderCollection::class, [
                 static function (Criteria $criteria, Context $context): OrderCollection {
                     $order = new OrderEntity();
                     $order->setId(Uuid::randomHex());
@@ -265,7 +265,7 @@ class DocumentUploaderTest extends TestCase
      */
     private function createBaseConfigRepository(?bool $global, ?bool $salesChannel): StaticEntityRepository
     {
-        return new StaticEntityRepository([
+        return StaticEntityRepository::of(DocumentBaseConfigCollection::class, [
             static function (Criteria $criteria) use ($global, $salesChannel): DocumentBaseConfigCollection {
                 $typeFilter = $criteria->getFilters()[0];
                 static::assertInstanceOf(EqualsFilter::class, $typeFilter);

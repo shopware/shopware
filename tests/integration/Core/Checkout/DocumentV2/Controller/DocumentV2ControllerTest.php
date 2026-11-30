@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Checkout\DocumentV2\Controller;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator as LegacyDocumentGenerator;
@@ -236,19 +237,16 @@ class DocumentV2ControllerTest extends TestCase
 
     public function testUploadStoresDocumentFileAndDownloadReturnsIt(): void
     {
-        $this->upsertBaseConfig(['displayInCustomerAccount' => true], DocumentType::INVOICE->value);
-
         $orderId = $this->createDraftOrder();
         $orderVersionId = $this->orderRepository->createVersion($orderId, $this->context, 'DRAFT');
 
         $content = 'uploaded invoice';
-        $documentNumber = '1002-' . Uuid::randomHex();
 
         $this->getBrowser()->request(
             'POST',
             '/api/_action/order/document-v2/upload?' . http_build_query([
                 'documentDate' => self::DOCUMENT_DATE,
-                'documentNumber' => $documentNumber,
+                'documentNumber' => '1002-' . Uuid::randomHex(),
                 'documentType' => DocumentType::INVOICE->value,
                 'extension' => DocumentFormat::PDF->value,
                 'fileName' => 'uploaded-invoice',
@@ -274,16 +272,6 @@ class DocumentV2ControllerTest extends TestCase
         static::assertIsString($payload['deepLinkCode'] ?? null);
         static::assertNotSame('', $payload['deepLinkCode']);
         static::assertSame([DocumentFormat::PDF->value], $payload['formats'] ?? null);
-
-        $document = static::getContainer()->get('document.repository')
-            ->search(new Criteria([$payload['documentId']]), $this->context)
-            ->first();
-
-        static::assertInstanceOf(DocumentEntity::class, $document);
-        static::assertSame(
-            ['documentNumber' => $documentNumber, 'displayInCustomerAccount' => true],
-            $document->getConfig(),
-        );
 
         $files = $this->loadDocumentFiles($payload['documentId']);
         static::assertCount(1, $files);
@@ -518,13 +506,59 @@ class DocumentV2ControllerTest extends TestCase
 
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode(), (string) $response->getContent());
-        static::assertStringContainsString(DocumentV2Exception::ORDER_NOT_FOUND, (string) $response->getContent());
+
+        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(DocumentV2Exception::ORDER_NOT_FOUND, $payload['errors'][0]['code'] ?? null);
 
         $storedMediaIds = static::getContainer()->get('media.repository')
             ->searchIds((new Criteria())->addFilter(new EqualsFilter('fileName', $fileName)), $this->context)
             ->getIds();
 
         static::assertSame([], $storedMediaIds);
+    }
+
+    #[TestWith([true, 'invoice-1000'])]
+    #[TestWith([false, 'invoice-1001'])]
+    #[TestWith([true, ''])]
+    public function testUploadedInvoiceUsesCustomerAccountVisibilityFromBaseConfig(bool $visible, string $documentNumber): void
+    {
+        $this->upsertBaseConfig(['displayInCustomerAccount' => $visible], DocumentType::INVOICE->value);
+
+        $orderId = $this->createDraftOrder();
+        $orderVersionId = $this->orderRepository->createVersion($orderId, $this->context, 'DRAFT');
+        $mediaId = $this->createDocumentMedia('uploaded invoice');
+
+        $browser = $this->getBrowser(true, [], [
+            'document:create',
+            'document:read',
+            'document_file:create',
+            'document_file:read',
+            'media:read',
+        ]);
+        $browser->jsonRequest('POST', '/api/_action/order/document-v2/upload', [
+            'documentType' => DocumentType::INVOICE->value,
+            'format' => DocumentFormat::PDF->value,
+            'orderId' => $orderId,
+            'orderVersionId' => $orderVersionId,
+            'mediaId' => $mediaId,
+            'documentNumber' => $documentNumber,
+        ]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        $payload = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $document = static::getContainer()->get('document.repository')
+            ->search(new Criteria([$payload['documentId']]), $this->context)
+            ->getEntities()->first();
+
+        static::assertInstanceOf(DocumentEntity::class, $document);
+        static::assertArrayHasKey('displayInCustomerAccount', $document->getConfig());
+        static::assertSame($visible, $document->getConfig()['displayInCustomerAccount']);
+        if ($documentNumber === '') {
+            static::assertArrayNotHasKey('documentNumber', $document->getConfig());
+        } else {
+            static::assertSame($documentNumber, $document->getConfig()['documentNumber']);
+        }
     }
 
     public function testUploadAcceptsPublicLibraryMedia(): void

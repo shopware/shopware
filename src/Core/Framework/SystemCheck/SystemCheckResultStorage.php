@@ -9,12 +9,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
+use Symfony\Component\HttpKernel\CacheClearer\CacheClearerInterface;
 
 /**
  * @internal
  */
 #[Package('framework')]
-class SystemCheckResultStorage
+class SystemCheckResultStorage implements CacheClearerInterface
 {
     public function __construct(
         private readonly Connection $connection,
@@ -52,8 +53,14 @@ class SystemCheckResultStorage
      */
     public function all(): array
     {
+        try {
+            $rows = $this->connection->fetchAllAssociative('SELECT name, status, healthy, message, extra, checked_at FROM system_check_result');
+        } catch (\Throwable) {
+            return [];
+        }
+
         $results = [];
-        foreach ($this->connection->fetchAllAssociative('SELECT name, status, healthy, message, extra, checked_at FROM system_check_result') as $row) {
+        foreach ($rows as $row) {
             $stored = StoredResult::fromRow($row);
             if ($stored !== null) {
                 $results[$stored->result->name] = $stored;
@@ -61,5 +68,16 @@ class SystemCheckResultStorage
         }
 
         return $results;
+    }
+
+    /**
+     * Results are only kept until the next cache clear.
+     */
+    public function clear(string $cacheDir): void
+    {
+        try {
+            $this->connection->executeStatement('DELETE FROM system_check_result');
+        } catch (\Throwable) {
+        }
     }
 }

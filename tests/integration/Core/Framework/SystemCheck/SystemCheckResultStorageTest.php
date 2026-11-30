@@ -93,6 +93,15 @@ class SystemCheckResultStorageTest extends TestCase
         ], $this->storage->all());
     }
 
+    public function testACacheClearRemovesTheStoredResults(): void
+    {
+        $this->storage->save([new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true)]);
+
+        $this->storage->clear('');
+
+        static::assertSame([], $this->storage->all());
+    }
+
     /**
      * @return list<array<string, mixed>>
      */

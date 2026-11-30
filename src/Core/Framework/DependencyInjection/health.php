@@ -27,7 +27,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service(ClockInterface::class),
-        ]);
+        ])
+        ->tag('kernel.cache_clearer');
 
     $services->set(SystemChecker::class)
         ->args([
@@ -42,6 +43,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             tagged_iterator('shopware.system_check'),
             service(SystemCheckResultStorage::class),
             service(SystemChecker::class),
+            service(ClockInterface::class),
         ]);
 
     $services->set(RunSystemChecksHandler::class)

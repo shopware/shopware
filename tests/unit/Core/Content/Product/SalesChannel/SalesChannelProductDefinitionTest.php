@@ -6,17 +6,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\LegacyStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -34,6 +38,34 @@ class SalesChannelProductDefinitionTest extends TestCase
 
         static::assertSame(SalesChannelProductEntity::class, $definition->getEntityClass());
         static::assertSame(SalesChannelProductCollection::class, $definition->getCollectionClass());
+    }
+
+    public function testCheapestPriceReadsTheBlob(): void
+    {
+        Feature::registerFeature('v6.8.0.0', ['default' => true]);
+        Feature::registerFeature('v6.9.0.0', ['default' => true]);
+        $field = $this->createDefinition()->getFields()->get('cheapestPrice');
+        static::assertInstanceOf(CheapestPriceField::class, $field);
+        static::assertSame('cheapest_price_blob', $field->getStorageName());
+        static::assertNull($field->getFlag(LegacyStorage::class));
+    }
+
+    #[DisabledFeatures(['v6.9.0.0'])]
+    public function testCheapestPriceKeepsLegacyStorageUntilTheFirstIndexingWrite(): void
+    {
+        $field = $this->createDefinition()->getFields()->get('cheapestPrice');
+        static::assertInstanceOf(CheapestPriceField::class, $field);
+        static::assertSame('cheapest_price_blob', $field->getStorageName());
+        static::assertSame('cheapest_price', $field->getFlag(LegacyStorage::class)?->getStorageName());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0', 'v6.9.0.0'])]
+    public function testCheapestPriceKeepsTheLegacySourceOfTruth(): void
+    {
+        $field = $this->createDefinition()->getFields()->get('cheapestPrice');
+        static::assertInstanceOf(CheapestPriceField::class, $field);
+        static::assertSame('cheapest_price_blob', $field->getStorageName());
+        static::assertSame('cheapest_price', $field->getFlag(LegacyStorage::class)?->getStorageName());
     }
 
     public function testDefinesTheRuntimeCalculationFields(): void

@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\AsArray;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\LegacyStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
@@ -342,12 +343,10 @@ class EntityReader implements EntityReaderInterface
                 $parentAlias = $root . '.' . $parentAssociation->getPropertyName();
 
                 // contains the field accessor for the child value (eg. `product.name`.`name`)
-                $childAccessor = EntityDefinitionQueryHelper::escape($root) . '.'
-                    . EntityDefinitionQueryHelper::escape($field->getStorageName());
+                $childAccessor = $this->buildStorageAccessor($root, $field);
 
                 // contains the field accessor for the parent value (eg. `product.parent`.`name`)
-                $parentAccessor = EntityDefinitionQueryHelper::escape($parentAlias) . '.'
-                    . EntityDefinitionQueryHelper::escape($field->getStorageName());
+                $parentAccessor = $this->buildStorageAccessor($parentAlias, $field);
 
                 // contains the alias for the resolved field (eg. `product.name`)
                 $fieldAlias = EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName());
@@ -366,8 +365,7 @@ class EntityReader implements EntityReaderInterface
             // all other StorageAware fields are stored inside the main entity
             if ($field instanceof StorageAware) {
                 $query->addSelect(
-                    EntityDefinitionQueryHelper::escape($root) . '.'
-                    . EntityDefinitionQueryHelper::escape($field->getStorageName()) . ' as '
+                    $this->buildStorageAccessor($root, $field) . ' as '
                     . EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName())
                 );
             }
@@ -383,6 +381,18 @@ class EntityReader implements EntityReaderInterface
                 $excludedFields,
             );
         }
+    }
+
+    private function buildStorageAccessor(string $root, Field&StorageAware $field): string
+    {
+        $root = EntityDefinitionQueryHelper::escape($root);
+        $accessor = $root . '.' . EntityDefinitionQueryHelper::escape($field->getStorageName());
+        $legacy = $field->getFlag(LegacyStorage::class);
+        if ($legacy === null) {
+            return $accessor;
+        }
+
+        return \sprintf('COALESCE(CAST(%s.%s AS BINARY), %s)', $root, EntityDefinitionQueryHelper::escape($legacy->getStorageName()), $accessor);
     }
 
     /**

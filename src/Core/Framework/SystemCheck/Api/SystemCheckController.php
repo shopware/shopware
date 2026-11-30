@@ -2,9 +2,12 @@
 
 namespace Shopware\Core\Framework\SystemCheck\Api;
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\Framework\SystemCheck\BaseCheck;
+use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
+use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
 use Shopware\Core\Framework\SystemCheck\SystemChecker;
 use Shopware\Core\Framework\SystemCheck\SystemCheckResultStorage;
 use Shopware\Core\PlatformRequest;
@@ -27,27 +30,40 @@ class SystemCheckController
         private readonly iterable $checks,
         private readonly SystemCheckResultStorage $resultStorage,
         private readonly SystemChecker $systemChecker,
+        private readonly ClockInterface $clock,
     ) {
     }
 
+    /**
+     * Checks that are fast enough for a web request run now, every other check shows its last stored result.
+     */
     #[Route(path: '/api/_info/system-check/results', name: 'api.info.system-check.results', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['GET'])]
     public function list(): JsonResponse
     {
-        $results = $this->resultStorage->all();
+        $now = $this->clock->now();
+        $stored = $this->resultStorage->all();
+
+        $live = [];
+        foreach ($this->systemChecker->check(SystemCheckExecutionContext::WEB) as $webResult) {
+            $live[$webResult->name] = new StoredResult($webResult, $now);
+        }
 
         $checks = [];
         foreach ($this->checks as $check) {
-            $stored = $results[$check->name()] ?? null;
+            $last = $check->allowedToRunIn(SystemCheckExecutionContext::WEB)
+                ? $live[$check->name()] ?? null
+                : $stored[$check->name()] ?? null;
 
             $checks[] = [
                 'name' => $check->name(),
                 'category' => $check->category()->name,
-                'result' => $stored === null ? null : [
-                    'status' => $stored->result->status->name,
-                    'healthy' => $stored->result->healthy,
-                    'message' => $stored->result->message,
-                    'extra' => $stored->result->extra,
-                    'checkedAt' => $stored->checkedAt->format(\DATE_ATOM),
+                'result' => $last === null ? null : [
+                    'status' => $last->result->status->name,
+                    'healthy' => $last->result->healthy,
+                    'message' => $last->result->message,
+                    'extra' => $last->result->extra,
+                    'checkedAt' => $last->checkedAt->format(\DATE_ATOM),
+                    'stale' => $last->checkedAt->getTimestamp() + $check->ttl() < $now->getTimestamp(),
                 ],
             ];
         }

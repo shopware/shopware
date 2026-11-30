@@ -12,8 +12,10 @@ use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
+use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
 use Shopware\Core\Framework\SystemCheck\SystemChecker;
 use Shopware\Core\Framework\SystemCheck\SystemCheckResultStorage;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -30,38 +32,54 @@ class SystemCheckControllerTest extends TestCase
 
     protected function setUp(): void
     {
-        $storedResult = new StoredResult(
-            new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true),
-            new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')),
-        );
+        $tenOClock = new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC'));
 
         $storage = static::createStub(SystemCheckResultStorage::class);
-        $storage->method('all')->willReturn(['AppUrlVerification' => $storedResult]);
+        $storage->method('all')->willReturn([
+            'AppUrlVerification' => new StoredResult(new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true), $tenOClock),
+            'SalesChannelsReadiness' => new StoredResult(new Result('SalesChannelsReadiness', Status::OK, 'All pages load', true), $tenOClock),
+            'ShopId' => new StoredResult(new Result('ShopId', Status::ERROR, 'Shop identity changed', false), $tenOClock),
+        ]);
 
         $this->systemChecker = $this->createMock(SystemChecker::class);
         $this->controller = new SystemCheckController(
-            [$this->check('AppUrlVerification', Category::EXTERNAL), $this->check('LocalesReadiness', Category::FEATURE)],
+            [
+                $this->check('AppUrlVerification', ttl: 3600),
+                $this->check('SalesChannelsReadiness', ttl: 86400),
+                $this->check('ShopId', ttl: 3600, web: true),
+                $this->check('LocalesReadiness', ttl: 3600),
+            ],
             $storage,
             $this->systemChecker,
+            new MockClock('2026-11-24 12:00:00', 'UTC'),
         );
     }
 
-    public function testListsEveryCheckWithItsLastResult(): void
+    public function testRunsTheWebChecksAndShowsTheLastResultOfTheOthers(): void
     {
-        $this->systemChecker->expects($this->never())->method('check');
+        $this->systemChecker->expects($this->once())
+            ->method('check')
+            ->with(SystemCheckExecutionContext::WEB)
+            ->willReturn([new Result('ShopId', Status::OK, 'Shop identity unchanged', true)]);
 
-        $response = $this->controller->list();
+        $checks = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'result', 'name');
 
-        static::assertSame([
-            'checks' => [
-                [
-                    'name' => 'AppUrlVerification',
-                    'category' => 'EXTERNAL',
-                    'result' => ['status' => 'OK', 'healthy' => true, 'message' => 'APP_URL points to this shop', 'extra' => [], 'checkedAt' => '2026-11-24T10:00:00+00:00'],
-                ],
-                ['name' => 'LocalesReadiness', 'category' => 'FEATURE', 'result' => null],
-            ],
-        ], json_decode((string) $response->getContent(), true));
+        static::assertSame(
+            ['status' => 'OK', 'healthy' => true, 'message' => 'Shop identity unchanged', 'extra' => [], 'checkedAt' => '2026-11-24T12:00:00+00:00', 'stale' => false],
+            $checks['ShopId'],
+        );
+        static::assertSame('2026-11-24T10:00:00+00:00', $checks['AppUrlVerification']['checkedAt']);
+        static::assertNull($checks['LocalesReadiness']);
+    }
+
+    public function testFlagsResultsOlderThanTheirCheckAllowsAsStale(): void
+    {
+        $this->systemChecker->expects($this->once())->method('check')->willReturn([]);
+
+        $checks = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'result', 'name');
+
+        static::assertTrue($checks['AppUrlVerification']['stale']);
+        static::assertFalse($checks['SalesChannelsReadiness']['stale']);
     }
 
     public function testQueuesAllChecks(): void
@@ -80,11 +98,13 @@ class SystemCheckControllerTest extends TestCase
         $this->controller->run(new Request(['check' => 'LocalesReadiness']));
     }
 
-    private function check(string $name, Category $category): BaseCheck
+    private function check(string $name, int $ttl, bool $web = false): BaseCheck
     {
         $check = static::createStub(BaseCheck::class);
         $check->method('name')->willReturn($name);
-        $check->method('category')->willReturn($category);
+        $check->method('category')->willReturn(Category::EXTERNAL);
+        $check->method('ttl')->willReturn($ttl);
+        $check->method('allowedToRunIn')->willReturnCallback(static fn (SystemCheckExecutionContext $context) => $web && $context === SystemCheckExecutionContext::WEB);
 
         return $check;
     }

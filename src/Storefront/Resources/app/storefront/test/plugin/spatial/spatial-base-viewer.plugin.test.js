@@ -803,5 +803,37 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             expect(plugin.dive).toBeUndefined();
             expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
         });
+
+        test('rejects without building a viewer when the state url does not answer within 15 seconds', async () => {
+            jest.useFakeTimers();
+            global.fetch = jest.fn((url, { signal }) => new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+            }));
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            try {
+                const viewer = expect(plugin.initViewer()).rejects.toThrow('did not load within 15000 ms');
+                await jest.advanceTimersByTimeAsync(14999);
+                expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(false);
+                await jest.advanceTimersByTimeAsync(1);
+                await viewer;
+            } finally {
+                jest.useRealTimers();
+            }
+
+            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
+        });
+
+        test('stops waiting for the state once it is loaded', async () => {
+            respondWith(stateResponse(sceneState));
+            const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            await plugin.initViewer();
+
+            expect(clearTimeoutSpy).toHaveBeenCalled();
+            expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(false);
+            clearTimeoutSpy.mockRestore();
+        });
     });
 });

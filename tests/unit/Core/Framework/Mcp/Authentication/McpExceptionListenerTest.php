@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Authentication;
 
+use Doctrine\DBAL\Driver\PDO\Exception as PDOException;
+use Doctrine\DBAL\Exception\ConnectionException;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Mcp\Schema\JsonRpc\Error;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -25,6 +27,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[CoversClass(McpExceptionListener::class)]
 class McpExceptionListenerTest extends TestCase
 {
+    private const DRIVER_MESSAGE = 'SQLSTATE[HY000] [1045] Access denied for user \'dbuser\'@\'10.0.0.5\' (using password: YES)';
+
     public function testSubscribedEventsContainsExceptionEvent(): void
     {
         $events = McpExceptionListener::getSubscribedEvents();
@@ -276,6 +280,51 @@ class McpExceptionListenerTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function mcpRouteProvider(): iterable
+    {
+        yield 'Admin API MCP route' => ['/api/_mcp', 'api.mcp.endpoint'];
+        yield 'Store API MCP route' => ['/store-api/_mcp', 'store-api.mcp.endpoint'];
+    }
+
+    #[DataProvider('mcpRouteProvider')]
+    #[TestDox('hides database connection errors on $pathInfo without debug mode')]
+    public function testHidesDatabaseConnectionErrorWithoutDebugMode(string $pathInfo, string $routeName): void
+    {
+        $listener = $this->createListener(debug: false);
+        $event = $this->createExceptionEvent($pathInfo, $routeName, $this->createConnectionException());
+
+        $listener->onException($event);
+
+        $response = $event->getResponse();
+        static::assertNotNull($response);
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+
+        $content = $response->getContent();
+        static::assertNotFalse($content);
+        $body = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(Error::SERVER_ERROR, $body['error']['code']);
+        static::assertSame('Internal Server Error', $body['error']['message']);
+    }
+
+    #[TestDox('shows database connection errors in debug mode')]
+    public function testShowsDatabaseConnectionErrorInDebugMode(): void
+    {
+        $listener = $this->createListener(debug: true);
+        $exception = $this->createConnectionException();
+        $event = $this->createExceptionEvent('/store-api/_mcp', 'store-api.mcp.endpoint', $exception);
+
+        $listener->onException($event);
+
+        $content = $event->getResponse()?->getContent();
+        static::assertIsString($content);
+        $body = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame($exception->getMessage(), $body['error']['message']);
+        static::assertStringContainsString(self::DRIVER_MESSAGE, $body['error']['message']);
+    }
+
+    /**
      * @return iterable<string, array{int, int}>
      */
     public static function jsonRpcCodeProvider(): iterable
@@ -318,12 +367,17 @@ class McpExceptionListenerTest extends TestCase
         static::assertSame($expectedCode, $body['error']['code']);
     }
 
-    private function createListener(): McpExceptionListener
+    private function createListener(bool $debug = false): McpExceptionListener
     {
         $allowedHosts = static::createStub(McpAllowedHostsProvider::class);
         $allowedHosts->method('getAllowedHosts')->willReturn([]);
 
-        return new McpExceptionListener(new McpOAuthMetadata($allowedHosts, 'http://shop.example'));
+        return new McpExceptionListener(new McpOAuthMetadata($allowedHosts, 'http://shop.example'), $debug);
+    }
+
+    private function createConnectionException(): ConnectionException
+    {
+        return new ConnectionException(new PDOException(self::DRIVER_MESSAGE, null, 1045), null);
     }
 
     /**

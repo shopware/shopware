@@ -37,6 +37,7 @@ use Shopware\Core\PlatformRequest;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\PhpProcess;
 use Symfony\Contracts\Cache\CacheInterface;
 
@@ -69,6 +70,11 @@ class McpListenStreamTest extends TestCase
      * Seconds after the stream opened when the other process bumps the tools version.
      */
     private const BUMP_AFTER = 1.0;
+
+    /**
+     * Seconds the bump of the other process waits for a row or metadata lock before it fails.
+     */
+    private const BUMP_LOCK_WAIT_TIMEOUT = 10;
 
     private static ?Kernel $listenKernel = null;
 
@@ -134,8 +140,17 @@ class McpListenStreamTest extends TestCase
             static::assertSame('no', $response->headers->get('X-Accel-Buffering'));
 
             $frames = self::sendAndTimeFrames($response, $bumper->start(...));
-            $bumper->wait();
-            static::assertTrue($bumper->isSuccessful(), $bumper->getErrorOutput());
+
+            // the bump is due long before the stream ends, a bump still running waits for a lock
+            $locks = $bumper->isRunning() ? self::lockDiagnostics($connection) : '';
+
+            try {
+                $bumper->wait();
+            } catch (ProcessTimedOutException $e) {
+                static::fail($e->getMessage() . \PHP_EOL . $locks);
+            }
+
+            static::assertTrue($bumper->isSuccessful(), $bumper->getOutput() . $bumper->getErrorOutput() . \PHP_EOL . $locks);
             $bumpedAt = (float) trim($bumper->getOutput());
         } finally {
             $connection->executeStatement('DELETE FROM `mcp_list_version`');
@@ -233,19 +248,58 @@ class McpListenStreamTest extends TestCase
     /**
      * Runs the bump the way the CLI does it (`app:install`, `plugin:install`): in another PHP process, through
      * the same statement as McpListVersions::bump(). Prints the time it committed.
+     *
+     * The short lock wait timeouts make a blocked bump fail with the MySQL error, before the process timeout,
+     * so the test reports which lock it waited for instead of a bare process timeout.
      */
     private function bumpInAnotherProcess(Connection $connection): PhpProcess
     {
         $params = $connection->getParams();
         $dsn = \sprintf('mysql:host=%s;port=%d;dbname=%s', $params['host'] ?? '127.0.0.1', $params['port'] ?? 3306, $params['dbname'] ?? '');
 
-        return new PhpProcess(\sprintf(
-            '<?php usleep(%d); $pdo = new PDO(%s, %s, %s); $pdo->exec("INSERT INTO `mcp_list_version` (`list`, `version`, `updated_at`) VALUES (\'tools\', 1, NOW(3)) ON DUPLICATE KEY UPDATE `version` = `version` + 1, `updated_at` = NOW(3)"); echo microtime(true);',
+        $process = new PhpProcess(\sprintf(
+            '<?php try { usleep(%1$d); $pdo = new PDO(%3$s, %4$s, %5$s); $pdo->exec("SET SESSION innodb_lock_wait_timeout = %2$d, lock_wait_timeout = %2$d"); $pdo->exec("INSERT INTO `mcp_list_version` (`list`, `version`, `updated_at`) VALUES (\'tools\', 1, NOW(3)) ON DUPLICATE KEY UPDATE `version` = `version` + 1, `updated_at` = NOW(3)"); echo microtime(true); } catch (\Throwable $e) { fwrite(STDERR, $e->getMessage()); exit(1); }',
             (int) (self::BUMP_AFTER * 1_000_000),
+            self::BUMP_LOCK_WAIT_TIMEOUT,
             var_export($dsn, true),
             var_export($params['user'] ?? 'root', true),
             var_export($params['password'] ?? '', true),
         ));
+        $process->setTimeout(self::BUMP_LOCK_WAIT_TIMEOUT * 3);
+
+        return $process;
+    }
+
+    /**
+     * Describes who holds or waits for locks while the bump of the other process is blocked: whether the shared
+     * test connection still has an open transaction, the open InnoDB transactions, the lock waits, the metadata
+     * locks on `mcp_list_version` and the process list. Queries the server does not support are skipped.
+     */
+    private static function lockDiagnostics(Connection $connection): string
+    {
+        $diagnostics = [\sprintf(
+            'shared test connection: transaction active %s, nesting level %d, connection id %s',
+            $connection->isTransactionActive() ? 'yes' : 'no',
+            $connection->getTransactionNestingLevel(),
+            var_export($connection->fetchOne('SELECT CONNECTION_ID()'), true),
+        )];
+
+        $queries = [
+            'innodb transactions' => 'SELECT trx_mysql_thread_id, trx_state, trx_started, trx_wait_started, trx_rows_locked, trx_tables_locked, trx_query FROM information_schema.INNODB_TRX',
+            'innodb lock waits' => 'SELECT * FROM performance_schema.data_lock_waits',
+            'metadata locks on mcp_list_version' => 'SELECT ml.OBJECT_TYPE, ml.LOCK_TYPE, ml.LOCK_DURATION, ml.LOCK_STATUS, t.PROCESSLIST_ID FROM performance_schema.metadata_locks ml LEFT JOIN performance_schema.threads t ON t.THREAD_ID = ml.OWNER_THREAD_ID WHERE ml.OBJECT_NAME = \'mcp_list_version\'',
+            'process list' => 'SELECT ID, COMMAND, TIME, STATE, INFO FROM information_schema.PROCESSLIST WHERE COMMAND <> \'Sleep\' OR ID = CONNECTION_ID()',
+        ];
+
+        foreach ($queries as $label => $sql) {
+            try {
+                $diagnostics[] = $label . ': ' . json_encode($connection->fetchAllAssociative($sql), \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PRETTY_PRINT);
+            } catch (\Throwable $e) {
+                $diagnostics[] = $label . ': unavailable, ' . $e->getMessage();
+            }
+        }
+
+        return implode(\PHP_EOL, $diagnostics);
     }
 
     /**

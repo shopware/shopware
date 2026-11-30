@@ -194,6 +194,13 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 ## Storefront
 
+### Create a private theme app through the Admin MCP
+
+Use `shopware-theme-template` to look up the installed Storefront templates and their Twig blocks.
+Supply your Twig overrides and SCSS to `shopware-theme-app` to review a private theme app.
+Publish the reviewed revision to its sales channel with `dryRun=false`.
+The shop must allow runtime extension management and the integration needs the tool's declared privileges.
+
 ### Production Vite builds generate JavaScript SBOMs
 
 Production Vite builds now generate CycloneDX JSON inventories at `Resources/sbom/storefront/shopware.cdx.json` for the shared Shopware module and `Resources/sbom/storefront/components.cdx.json` for each bundle's components. The reports are kept outside public assets and are not published by `assets:install`. Extension component builds include bundled npm packages regardless of their development-dependency classification, including when using custom Vite configurations. The reports also include dependencies bundled into Web Workers, including shared and inline workers. Retain these reports when packaging extensions after source cleanup.

@@ -1,0 +1,149 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Storefront\Mcp\Theme;
+
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Util\Json;
+
+/**
+ * @internal
+ */
+#[Package('discovery')]
+final readonly class ThemeAppDraft
+{
+    /**
+     * @param array<mixed> $templates
+     */
+    public function __construct(
+        public string $label,
+        public string $stylesheet,
+        public array $templates,
+        public string $primaryColor = '',
+    ) {
+    }
+
+    public function error(): ?string
+    {
+        if (trim($this->label) === '' || mb_strlen($this->label) > 80 || preg_match('/[[:cntrl:]]/u', $this->label)) {
+            return 'Use a single-line theme name of 1 to 80 characters.';
+        }
+
+        if ($this->primaryColor !== '' && !preg_match('/^#[a-f0-9]{6}$/iD', $this->primaryColor)) {
+            return 'Enter a six-digit hex brand color, for example #12685b.';
+        }
+
+        if ($this->stylesheet === '' && $this->templates === [] && $this->primaryColor === '') {
+            return 'Supply a stylesheet, a template or a brand color.';
+        }
+
+        if (!array_is_list($this->templates) || \count($this->templates) > 32) {
+            return 'Supply a list of up to 32 Storefront templates.';
+        }
+
+        $paths = [];
+        $size = \strlen($this->stylesheet);
+        foreach ($this->templates as $template) {
+            $path = $template['path'] ?? null;
+            $source = $template['source'] ?? null;
+            if (!\is_string($path) || \strlen($path) > 240 || !preg_match('~^storefront/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.html\.twig$~D', $path)) {
+                return 'Use a relative path such as storefront/layout/header/header.html.twig for each template.';
+            }
+            if (!\is_string($source) || trim($source) === '' || isset($paths[strtolower($path)])) {
+                return 'Each template needs source text and a unique path: ' . $path;
+            }
+            $paths[strtolower($path)] = true;
+            $size += \strlen($source);
+        }
+        if ($size > 262144) {
+            return 'The combined Twig and SCSS source exceeds 256 KiB.';
+        }
+
+        return null;
+    }
+
+    public function technicalName(): string
+    {
+        return 'McpTheme' . substr(Hasher::hash($this->buildFiles('Theme'), 'sha256'), 0, 24);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function files(): array
+    {
+        return $this->buildFiles($this->technicalName());
+    }
+
+    public function matchesDirectory(string $directory): bool
+    {
+        $expected = $this->files();
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->isLink() || !$file->isFile()) {
+                return false;
+            }
+            $path = substr($file->getPathname(), \strlen($directory) + 1);
+            if (!isset($expected[$path]) || $file->getSize() !== \strlen($expected[$path]) || file_get_contents($file->getPathname()) !== $expected[$path]) {
+                return false;
+            }
+            unset($expected[$path]);
+        }
+
+        return $expected === [];
+    }
+
+    public function revision(string $salesChannelId): string
+    {
+        return Hasher::hash([$salesChannelId, $this->technicalName()], 'sha256');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function buildFiles(string $name): array
+    {
+        $displayName = $this->label . ' (' . substr($name, -8) . ')';
+        $label = htmlspecialchars($displayName, \ENT_XML1 | \ENT_QUOTES, 'UTF-8');
+
+        $theme = [
+            'name' => $displayName,
+            'author' => 'Shopware merchant',
+            'views' => ['@Storefront', '@Plugins', '@' . $name],
+            'style' => ['@Storefront'],
+            'script' => ['@Storefront'],
+            'asset' => ['@Storefront'],
+            'configInheritance' => ['@Storefront'],
+        ];
+        if ($this->primaryColor !== '') {
+            $theme['config'] = ['fields' => ['sw-color-brand-primary' => ['value' => $this->primaryColor]]];
+        }
+        $files = [
+            'manifest.xml' => <<<XML
+                <?xml version="1.0" encoding="UTF-8"?>
+                <manifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Framework/App/Manifest/Schema/manifest-3.0.xsd">
+                    <meta>
+                        <name>{$name}</name>
+                        <label>{$label}</label>
+                        <description>{$label}</description>
+                        <author>Shopware merchant</author>
+                        <version>1.0.0</version>
+                        <copyright>Shopware merchant</copyright>
+                        <license>proprietary</license>
+                    </meta>
+                </manifest>
+                XML,
+        ];
+        if ($this->stylesheet !== '') {
+            $theme['style'][] = 'app/storefront/src/scss/base.scss';
+            $files['Resources/app/storefront/src/scss/base.scss'] = $this->stylesheet;
+        }
+        $files['Resources/theme.json'] = Json::encode($theme);
+        foreach ($this->templates as $template) {
+            $files['Resources/views/' . $template['path']] = $template['source'];
+        }
+        ksort($files);
+
+        return $files;
+    }
+}

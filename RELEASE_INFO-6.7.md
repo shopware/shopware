@@ -115,6 +115,13 @@ Recalculating the order stores that id as their identifier, for transactions onl
 Not passing an identifier is deprecated, it becomes required in 6.8.
 Converting a cart that holds two deliveries or two transactions with the same identifier to an order is deprecated too, it throws an `OrderException` in 6.8.
 
+### `AbstractProductStreamBuilder` can be autowired
+
+`Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder` is now a service alias for `ProductStreamBuilder`.
+Type-hint it instead of the deprecated `ProductStreamBuilderInterface`, which is removed in 6.8 together with `buildFilters()`.
+Call `enrichCriteria()` instead of `buildFilters()`.
+The `frosh/shopware-rector` rules migrate both automatically.
+
 ### Blocked shipping method errors reference their deliveries
 
 `ShippingMethodBlockedError` now lists the identifiers of the cart deliveries blocked for its shipping method.

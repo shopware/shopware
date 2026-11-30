@@ -212,6 +212,7 @@ The warning about it is only logged in development builds.
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
 ### Extension points for media usages in the delete dialog and the "Used in" list
 
 Apps and plugins can now show their own usages of media in the media module:

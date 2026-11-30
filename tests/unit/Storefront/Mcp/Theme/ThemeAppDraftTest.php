@@ -8,8 +8,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Storefront\Mcp\Theme\ThemeAppDraft;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Filesystem\Path;
 
 /**
  * @internal
@@ -18,14 +16,13 @@ use Symfony\Component\Filesystem\Path;
 #[CoversClass(ThemeAppDraft::class)]
 class ThemeAppDraftTest extends TestCase
 {
-    public function testRevisionBindsTheFilesAndSalesChannel(): void
+    public function testDesignUpdatesKeepTheSameAppName(): void
     {
         $first = new ThemeAppDraft('Store', '.hero { display: grid; }', []);
-        $revised = new ThemeAppDraft('Store', '.hero { display: flex; }', []);
+        $revised = new ThemeAppDraft('Store', '.hero { display: flex; }', [], version: '1.1.0');
 
-        static::assertNotSame($first->revision('one'), $revised->revision('one'));
-        static::assertNotSame($revised->revision('one'), $revised->revision('two'));
-        static::assertNotSame($first->technicalName(), $revised->technicalName());
+        static::assertSame($first->technicalName(), $revised->technicalName());
+        static::assertStringContainsString('<version>1.1.0</version>', $revised->files()['manifest.xml']);
     }
 
     public function testThemeContainsTheAuthoredMarkupAndStyles(): void
@@ -38,29 +35,9 @@ class ThemeAppDraftTest extends TestCase
         static::assertSame($draft->technicalName(), Manifest::createFromXml($files['manifest.xml'])->getMetadata()->getName());
         static::assertStringContainsString('Tea &amp; Coffee', $files['manifest.xml']);
         static::assertSame($source, $files['Resources/views/' . $path]);
-        static::assertSame($draft->stylesheet, $files['Resources/app/storefront/src/scss/base.scss']);
-    }
-
-    public function testDetectsChangesToAnInstalledPackage(): void
-    {
-        $draft = new ThemeAppDraft('Autumn', '.hero { display: grid; }', []);
-        $fs = new Filesystem();
-        $dir = $fs->tempnam(sys_get_temp_dir(), 'theme-integrity-');
-        $fs->remove($dir);
-
-        try {
-            foreach ($draft->files() as $path => $contents) {
-                $fs->dumpFile(Path::join($dir, $path), $contents);
-            }
-            static::assertTrue($draft->matchesDirectory($dir));
-            $fs->dumpFile(Path::join($dir, '.extra'), 'unexpected');
-            static::assertFalse($draft->matchesDirectory($dir));
-            $fs->remove(Path::join($dir, '.extra'));
-            $fs->dumpFile(Path::join($dir, 'manifest.xml'), 'changed');
-            static::assertFalse($draft->matchesDirectory($dir));
-        } finally {
-            $fs->remove($dir);
-        }
+        static::assertSame('.hero { display: grid; }', $files['Resources/app/storefront/src/assets/theme-design.css']);
+        static::assertStringContainsString('assets/theme-design.css', $files['Resources/views/storefront/layout/meta.html.twig']);
+        static::assertSame(['@Storefront'], json_decode($files['Resources/theme.json'], true, flags: \JSON_THROW_ON_ERROR)['style']);
     }
 
     /**
@@ -77,6 +54,7 @@ class ThemeAppDraftTest extends TestCase
      */
     public static function invalidTemplates(): iterable
     {
+        yield 'scalar item' => [['invalid']];
         yield 'outside storefront views' => [[['path' => '../manifest.xml', 'source' => 'layout']]];
         yield 'non-template file' => [[['path' => 'storefront/file.txt', 'source' => 'layout']]];
         yield 'missing source' => [[['path' => 'storefront/base.html.twig']]];

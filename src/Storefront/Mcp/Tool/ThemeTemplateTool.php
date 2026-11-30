@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Symfony\Component\Finder\Finder;
@@ -17,7 +18,7 @@ use Symfony\Component\Finder\Finder;
  * @internal
  */
 #[Package('discovery')]
-#[McpTool(name: 'shopware-theme-template', description: 'Find core Storefront Twig templates by path fragment, or read an exact template to design theme layouts against the installed Shopware version.', annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false))]
+#[McpTool(name: 'shopware-theme-template', description: 'Find core Storefront Twig templates by path fragment, or read an exact template to design theme layouts against the installed Shopware version.', annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false))]
 #[McpToolGroup('theme')]
 #[McpToolRequires('theme:read')]
 final class ThemeTemplateTool extends McpToolResponse
@@ -35,7 +36,7 @@ final class ThemeTemplateTool extends McpToolResponse
         }
 
         if (trim($query) === '') {
-            return $this->errorResult('Enter a template name or a path fragment such as layout/header.');
+            return $this->errorResult('Enter a template name or a path fragment such as layout/header.', McpToolError::INVALID_ARGUMENTS);
         }
 
         $files = (new Finder())->files()->in(__DIR__ . '/../../Resources/views/storefront')->name('*.html.twig');

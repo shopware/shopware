@@ -20,13 +20,22 @@ final readonly class ThemeAppDraft
         public string $stylesheet,
         public array $templates,
         public string $primaryColor = '',
+        public string $version = '1.0.0',
     ) {
     }
 
     public function error(): ?string
     {
-        if (trim($this->label) === '' || mb_strlen($this->label) > 80 || preg_match('/[[:cntrl:]]/u', $this->label)) {
+        if (!mb_check_encoding($this->label, 'UTF-8') || trim($this->label) === '' || mb_strlen($this->label) > 80 || preg_match('/[[:cntrl:]]/u', $this->label)) {
             return 'Use a single-line theme name of 1 to 80 characters.';
+        }
+
+        if (!preg_match('/^(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}$/D', $this->version)) {
+            return 'Use a numeric major.minor.patch version.';
+        }
+
+        if (!mb_check_encoding($this->stylesheet, 'UTF-8')) {
+            return 'Use UTF-8 for the stylesheet.';
         }
 
         if ($this->primaryColor !== '' && !preg_match('/^#[a-f0-9]{6}$/iD', $this->primaryColor)) {
@@ -44,19 +53,26 @@ final readonly class ThemeAppDraft
         $paths = [];
         $size = \strlen($this->stylesheet);
         foreach ($this->templates as $template) {
+            if (!\is_array($template)) {
+                return 'Each template must contain a path and source.';
+            }
+
             $path = $template['path'] ?? null;
             $source = $template['source'] ?? null;
             if (!\is_string($path) || \strlen($path) > 240 || !preg_match('~^storefront/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.html\.twig$~D', $path)) {
                 return 'Use a relative path such as storefront/layout/header/header.html.twig for each template.';
             }
-            if (!\is_string($source) || trim($source) === '' || isset($paths[strtolower($path)])) {
+            if (!\is_string($source) || !mb_check_encoding($source, 'UTF-8') || trim($source) === '' || isset($paths[strtolower($path)])) {
                 return 'Each template needs source text and a unique path: ' . $path;
+            }
+            if ($this->stylesheet !== '' && strtolower($path) === 'storefront/layout/meta.html.twig') {
+                return 'The supplied stylesheet uses storefront/layout/meta.html.twig. Include your own stylesheet link when overriding that template.';
             }
             $paths[strtolower($path)] = true;
             $size += \strlen($source);
         }
         if ($size > 262144) {
-            return 'The combined Twig and SCSS source exceeds 256 KiB.';
+            return 'The combined Twig and CSS source exceeds 256 KiB.';
         }
 
         return null;
@@ -64,7 +80,7 @@ final readonly class ThemeAppDraft
 
     public function technicalName(): string
     {
-        return 'McpTheme' . substr(Hasher::hash($this->buildFiles('Theme'), 'sha256'), 0, 24);
+        return 'McpTheme' . substr(Hasher::hash($this->label, 'sha256'), 0, 24);
     }
 
     /**
@@ -72,42 +88,11 @@ final readonly class ThemeAppDraft
      */
     public function files(): array
     {
-        return $this->buildFiles($this->technicalName());
-    }
-
-    public function matchesDirectory(string $directory): bool
-    {
-        $expected = $this->files();
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if (!$file instanceof \SplFileInfo || $file->isLink() || !$file->isFile()) {
-                return false;
-            }
-            $path = substr($file->getPathname(), \strlen($directory) + 1);
-            if (!isset($expected[$path]) || $file->getSize() !== \strlen($expected[$path]) || file_get_contents($file->getPathname()) !== $expected[$path]) {
-                return false;
-            }
-            unset($expected[$path]);
-        }
-
-        return $expected === [];
-    }
-
-    public function revision(string $salesChannelId): string
-    {
-        return Hasher::hash([$salesChannelId, $this->technicalName()], 'sha256');
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function buildFiles(string $name): array
-    {
-        $displayName = $this->label . ' (' . substr($name, -8) . ')';
-        $label = htmlspecialchars($displayName, \ENT_XML1 | \ENT_QUOTES, 'UTF-8');
+        $name = $this->technicalName();
+        $label = htmlspecialchars($this->label, \ENT_XML1 | \ENT_QUOTES, 'UTF-8');
 
         $theme = [
-            'name' => $displayName,
+            'name' => $this->label,
             'author' => 'Shopware merchant',
             'views' => ['@Storefront', '@Plugins', '@' . $name],
             'style' => ['@Storefront'],
@@ -127,7 +112,7 @@ final readonly class ThemeAppDraft
                         <label>{$label}</label>
                         <description>{$label}</description>
                         <author>Shopware merchant</author>
-                        <version>1.0.0</version>
+                        <version>{$this->version}</version>
                         <copyright>Shopware merchant</copyright>
                         <license>proprietary</license>
                     </meta>
@@ -135,8 +120,15 @@ final readonly class ThemeAppDraft
                 XML,
         ];
         if ($this->stylesheet !== '') {
-            $theme['style'][] = 'app/storefront/src/scss/base.scss';
-            $files['Resources/app/storefront/src/scss/base.scss'] = $this->stylesheet;
+            $theme['asset'][] = 'app/storefront/src/assets';
+            $files['Resources/app/storefront/src/assets/theme-design.css'] = $this->stylesheet;
+            $files['Resources/views/storefront/layout/meta.html.twig'] = <<<'TWIG'
+                {% sw_extends '@Storefront/storefront/layout/meta.html.twig' %}
+                {% block layout_head_stylesheet %}
+                    {{ parent() }}
+                    <link rel="stylesheet" href="{{ asset('assets/theme-design.css', 'theme') }}">
+                {% endblock %}
+                TWIG;
         }
         $files['Resources/theme.json'] = Json::encode($theme);
         foreach ($this->templates as $template) {

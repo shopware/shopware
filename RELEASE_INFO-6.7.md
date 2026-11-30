@@ -197,9 +197,10 @@ The generator no longer calls them, because its sync requests queue the indexing
 ### Create a private theme app through the Admin MCP
 
 Use `shopware-theme-template` to look up the installed Storefront templates and their Twig blocks.
-Supply your Twig overrides and SCSS to `shopware-theme-app` to review a private theme app.
-Publish the reviewed revision to its sales channel with `dryRun=false`.
-The shop must allow runtime extension management and the integration needs the tool's declared privileges.
+Export Twig overrides and optional browser CSS with `shopware-theme-app`.
+A user with `theme:read` can obtain the ZIP for review.
+An extension administrator reviews the source as trusted storefront code, uploads the app and assigns the theme.
+Keep the label and increment the version for subsequent uploads.
 
 ### Production Vite builds generate JavaScript SBOMs
 

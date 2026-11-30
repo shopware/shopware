@@ -4,10 +4,12 @@ namespace Shopware\Tests\Unit\Storefront\Mcp\Tool;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAnalysisCompilerPass;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Storefront\Mcp\Tool\ThemeAppTool;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
@@ -16,25 +18,31 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[CoversClass(ThemeAppTool::class)]
 class ThemeAppToolTest extends TestCase
 {
-    public function testAllowlistingThePublisherShowsItsExtensionAndAssignmentPrivileges(): void
+    public function testExportsTheRequestedFilesInAnInstallableZip(): void
     {
-        $container = new ContainerBuilder();
-        $container->register('mcp.server.admin.builder');
-        $container->register(ThemeAppTool::class)->addTag('mcp.tool');
-        (new McpToolAnalysisCompilerPass())->process($container);
+        $fs = new Filesystem();
+        $tool = new ThemeAppTool(new McpContextProvider(new RequestStack()), $fs);
+        $result = $tool('Studio', '.hero { display: grid; }');
+        static::assertFalse($result->isError());
+        $path = $fs->tempnam(sys_get_temp_dir(), 'export-test-');
+        try {
+            $contents = base64_decode($result->data['base64'], true);
+            static::assertIsString($contents);
+            $fs->dumpFile($path, $contents);
+            $zip = new \ZipArchive();
+            static::assertTrue($zip->open($path));
+            $name = substr($result->data['filename'], 0, -\strlen('-1.0.0.zip'));
+            static::assertSame('.hero { display: grid; }', $zip->getFromName($name . '/Resources/app/storefront/src/assets/theme-design.css'));
+            static::assertSame(\count($result->data['files']), $zip->numFiles);
+            static::assertTrue($zip->close());
+        } finally {
+            $fs->remove($path);
+        }
+    }
 
-        /** @var array<string, array{static: list<string>}> $tools */
-        $tools = $container->getParameter('shopware.mcp.tool_privileges');
-
-        static::assertEqualsCanonicalizing([
-            'sales_channel:read',
-            'theme:read',
-            'theme:create',
-            'theme:update',
-            'theme_sales_channel:create',
-            'theme_sales_channel:delete',
-            'system.plugin_upload',
-            'system.plugin_maintain',
-        ], $tools['shopware-theme-app']['static']);
+    public function testRejectsMalformedNamesBeforeCreatingTheArchive(): void
+    {
+        $tool = new ThemeAppTool(new McpContextProvider(new RequestStack()), new Filesystem());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $tool("\xff", '.hero {}')->error?->code);
     }
 }

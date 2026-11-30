@@ -113,6 +113,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
 | `shopware-entity-upsert` | `<entity>:create`, `<entity>:update` (dynamic) |
 | `shopware-entity-delete` | `<entity>:delete` (dynamic) |
+| `shopware-theme-app` and `shopware-theme-template` (Storefront) | `theme:read` |
 | `shopware-theme-config` (Storefront) | `theme:read`, `theme:update` |
 | `shopware-entity-schema` | none, `#[McpToolRequiresNoPrivilege]` (reads entity definitions only) |
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
@@ -331,6 +332,7 @@ How to choose:
 | `shopware-entity-delete` | false | true | true | false |
 | `shopware-order-state` | false | true | false | false |
 | `shopware-system-config-write` | false | true | true | false |
+| `shopware-theme-app` and `shopware-theme-template` (Storefront) | true | omitted | omitted | false |
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 
 Notes on the less obvious rows:

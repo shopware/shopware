@@ -12,10 +12,12 @@ Core MCP tools live in `src/Core/Framework/Mcp/Tool/` and only depend on Core se
 
 - `ThemeConfigTool` (`shopware-theme-config`) -- read and update theme configuration (colors, logos, fonts) for a sales channel. Uses `ThemeService` for config retrieval and updates with theme recompilation.
 - `shopware-theme-template` finds and reads the installed Storefront Twig sources.
-- `shopware-theme-app` builds a private app from Twig overrides and SCSS for a Storefront sales channel UUID.
-  Review the source with a dry run and pass the resulting revision when publishing.
-  Poll with a dry run to read the assignment state.
-  Keep uploads on the decorated extension upload path so hosted installations can apply their admission checks.
+- `shopware-theme-app` returns a base64 ZIP with its filename and file inventory.
+  The client decodes the ZIP for download.
+  Treat Storefront Twig as trusted application code with access to storefront data and configuration.
+  A human reviews the archive, uploads it through Administration and assigns the theme.
+  Reuse the label and increment the version to update the same app.
+  Custom CSS is served as a static asset.
 
 For `shopware-theme-config`, the `salesChannelId` parameter accepts either a UUID or the sales channel name. Agents usually know the name, not the ID, so requiring a UUID made the tool fail on the most natural input. Both are matched in a single query (`sales_channel.id` OR `sales_channel_translation.name`, the latter case-insensitive via the column collation), so neither form shadows the other.
 

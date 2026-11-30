@@ -241,6 +241,7 @@ Modals opened with `PseudoModalUtil` and every offcanvas now focus their first f
 An element with the `autofocus` attribute inside the dialog takes precedence.
 The same logic is available for custom dialogs with the new `window.focusHandler.setInitialFocus(container)`.
 JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
+
 ### The spatial gallery viewers show scene states
 
 The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`, which defaults to `null`.

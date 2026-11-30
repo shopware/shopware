@@ -707,6 +707,12 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             delete global.fetch;
         });
 
+        test('has no state url unless one is given', () => {
+            const plugin = createPlugin({ modelUrl: 'http://test/file.glb', sliderPosition: 0 });
+
+            expect(plugin.options.sceneStateUrl).toBeNull();
+        });
+
         test('builds the viewer from the scene state behind the state url', async () => {
             respondWith(stateResponse(sceneState));
             const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });

@@ -243,7 +243,7 @@ The same logic is available for custom dialogs with the new `window.focusHandler
 JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
 ### The spatial gallery viewers show scene states
 
-The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`.
+The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`, which defaults to `null`.
 When it is set, the viewer fetches the DIVE scene state JSON from that URL and shows the whole scene instead of the model behind `modelUrl`.
 Without it, the viewers show the model as before.
 A state that cannot be fetched or is not a JSON object disables the slide, as a model that cannot be loaded does.

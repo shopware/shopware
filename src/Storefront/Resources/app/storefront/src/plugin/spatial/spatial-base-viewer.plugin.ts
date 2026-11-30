@@ -14,6 +14,13 @@ import { loadDIVE } from './utils/spatial-dive-load-util';
 // @ts-ignore
 export default class SpatialBaseViewerPlugin extends Plugin {
 
+    /**
+     * Without a `sceneStateUrl`, the viewer shows the model behind `modelUrl`.
+     */
+    public static options: { sceneStateUrl: string | null } = {
+        sceneStateUrl: null,
+    };
+
     protected rendering = false;
 
     public canvas: HTMLCanvasElement | undefined;
@@ -24,7 +31,7 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     public options!: {
         modelUrl: string;
         sliderPosition: number;
-        sceneStateUrl?: string | null;
+        sceneStateUrl: string | null;
     };
 
     protected dive: QuickView | undefined;

@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\MigrationStep;
-use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -14,6 +13,11 @@ use Symfony\Component\Filesystem\Filesystem;
 #[Package('inventory')]
 class Migration1795424732FixGoogleProductExportTemplatePrice extends MigrationStep
 {
+    private const PRICE_STATEMENTS = [
+        '{% set price = product.calculatedPrices.last %}' => '{% set price = product.calculatedPrices.first %}',
+        '{%- set price = product.calculatedPrices.last -%}' => '{%- set price = product.calculatedPrices.first -%}',
+    ];
+
     public function getCreationTimestamp(): int
     {
         return 1795424732;
@@ -21,19 +25,25 @@ class Migration1795424732FixGoogleProductExportTemplatePrice extends MigrationSt
 
     public function update(Connection $connection): void
     {
-        $filesystem = new Filesystem();
-        $fixtures = __DIR__ . '/../Fixtures/productComparison-export-profiles/issue-18322/';
+        /** @var array<string, string> $templates */
+        $templates = $connection->fetchAllKeyValue(
+            'SELECT id, body_template FROM product_export WHERE body_template LIKE :googlePrice',
+            ['googlePrice' => '%<g:price>%'],
+        );
 
         $now = (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT);
 
-        foreach (['google', 'agentic_google'] as $name) {
+        foreach ($templates as $id => $template) {
+            $fixed = str_replace(array_keys(self::PRICE_STATEMENTS), array_values(self::PRICE_STATEMENTS), $template);
+
+            if ($fixed === $template) {
+                continue;
+            }
+
             $connection->update(
                 'product_export',
-                [
-                    'body_template' => $filesystem->readFile($fixtures . $name . '_new.xml.twig'),
-                    'updated_at' => $now,
-                ],
-                ['body_template' => $filesystem->readFile($fixtures . $name . '_old.xml.twig')],
+                ['body_template' => $fixed, 'updated_at' => $now],
+                ['id' => $id],
             );
         }
     }

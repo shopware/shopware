@@ -23,9 +23,9 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
 {
     use IntegrationTestBehaviour;
 
-    private const FIXTURES = __DIR__ . '/../../../../src/Core/Migration/Fixtures/productComparison-export-profiles/issue-18322/';
-
     private const ADMIN_ROOT = __DIR__ . '/../../../../src/Administration/Resources/app/administration/src/module/sw-sales-channel/';
+
+    private const FIXTURES = __DIR__ . '/../../../../src/Core/Migration/Fixtures/productComparison-export-profiles/';
 
     private Connection $connection;
 
@@ -42,58 +42,99 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
     /**
      * @return iterable<string, array{string}>
      */
-    public static function templateNameProvider(): iterable
+    public static function googleTemplateProvider(): iterable
     {
-        yield 'google product comparison' => ['google'];
-        yield 'agentic commerce google' => ['agentic_google'];
+        yield 'google product comparison' => ['product-export-templates/google-product-search-de/body.xml.twig'];
+        yield 'agentic commerce google' => ['agentic-product-export-templates/google/body.xml.twig'];
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string}>
      */
-    public static function adminTemplateProvider(): iterable
+    public static function otherFeedTemplateProvider(): iterable
     {
-        yield 'google product comparison' => ['google', 'product-export-templates/google-product-search-de/body.xml.twig'];
-        yield 'agentic commerce google' => ['agentic_google', 'agentic-product-export-templates/google/body.xml.twig'];
+        yield 'idealo' => ['product-export-templates/idealo/body.csv.twig'];
+        yield 'billiger.de' => ['product-export-templates/billiger-de/body.csv.twig'];
+        yield 'agentic commerce open-ai' => ['agentic-product-export-templates/open-ai/body.json.twig'];
     }
 
-    #[DataProvider('templateNameProvider')]
-    public function testMigrationUpgradesUnmodifiedTemplate(string $name): void
+    #[DataProvider('googleTemplateProvider')]
+    public function testMigrationFixesTheShippedGoogleTemplates(string $adminPath): void
     {
-        $old = $this->readFixture($name . '_old.xml.twig');
-        $new = $this->readFixture($name . '_new.xml.twig');
-        static::assertStringContainsString('calculatedPrices.last', $old);
-        static::assertStringContainsString('calculatedPrices.first', $new);
+        $shipped = $this->readFile(self::ADMIN_ROOT . $adminPath);
+        $beforeFix = str_replace('calculatedPrices.first', 'calculatedPrices.last', $shipped);
+        static::assertNotSame($shipped, $beforeFix);
 
-        $id = $this->insertProductExport($old);
+        $id = $this->insertProductExport($beforeFix);
 
         $migration = new Migration1795424732FixGoogleProductExportTemplatePrice();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
         $row = $this->fetchProductExport($id);
-        static::assertSame($new, $row['body']);
+        static::assertSame($shipped, $row['body']);
         static::assertNotNull($row['updatedAt']);
     }
 
-    public function testMigrationLeavesCustomerModifiedTemplatesAlone(): void
+    public function testMigrationFixesAnOlderShippedGoogleTemplate(): void
     {
-        $customTemplate = $this->readFixture('google_old.xml.twig') . "<!-- customized -->\n";
-        $id = $this->insertProductExport($customTemplate);
+        $older = $this->readFile(self::FIXTURES . 'issue-12852/google_old.xml.twig');
+        static::assertStringContainsString('{% set price = product.calculatedPrices.last %}', $older);
+
+        $id = $this->insertProductExport($older);
+
+        (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
+
+        static::assertSame(
+            str_replace('calculatedPrices.last', 'calculatedPrices.first', $older),
+            $this->fetchProductExport($id)['body'],
+        );
+    }
+
+    public function testMigrationFixesACustomizedGoogleTemplateThatKeepsThePriceStatement(): void
+    {
+        $shipped = $this->readFile(self::ADMIN_ROOT . 'product-export-templates/google-product-search-de/body.xml.twig');
+        $customized = str_replace('calculatedPrices.first', 'calculatedPrices.last', $shipped) . "<!-- customized -->\n";
+
+        $id = $this->insertProductExport($customized);
+
+        (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
+
+        static::assertSame($shipped . "<!-- customized -->\n", $this->fetchProductExport($id)['body']);
+    }
+
+    public function testMigrationLeavesAnEditedPriceStatementAlone(): void
+    {
+        $shipped = $this->readFile(self::ADMIN_ROOT . 'product-export-templates/google-product-search-de/body.xml.twig');
+        $edited = str_replace(
+            '{% set price = product.calculatedPrices.first %}',
+            '{% set price = product.calculatedPrices.last ?? product.calculatedPrice %}',
+            $shipped,
+        );
+        static::assertNotSame($shipped, $edited);
+
+        $id = $this->insertProductExport($edited);
 
         (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
 
         $row = $this->fetchProductExport($id);
-        static::assertSame($customTemplate, $row['body']);
+        static::assertSame($edited, $row['body']);
         static::assertNull($row['updatedAt']);
     }
 
-    #[DataProvider('adminTemplateProvider')]
-    public function testShippedAdminTemplatesMatchPostFixFixtures(string $name, string $adminPath): void
+    #[DataProvider('otherFeedTemplateProvider')]
+    public function testMigrationLeavesOtherFeedsAlone(string $adminPath): void
     {
-        $admin = file_get_contents(self::ADMIN_ROOT . $adminPath);
-        static::assertNotFalse($admin);
-        static::assertSame($admin, $this->readFixture($name . '_new.xml.twig'));
+        $template = $this->readFile(self::ADMIN_ROOT . $adminPath);
+        static::assertStringContainsString('calculatedPrices.last', $template);
+
+        $id = $this->insertProductExport($template);
+
+        (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
+
+        $row = $this->fetchProductExport($id);
+        static::assertSame($template, $row['body']);
+        static::assertNull($row['updatedAt']);
     }
 
     /**
@@ -148,9 +189,9 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
         return $id;
     }
 
-    private function readFixture(string $name): string
+    private function readFile(string $path): string
     {
-        $content = file_get_contents(self::FIXTURES . $name);
+        $content = file_get_contents($path);
         static::assertNotFalse($content);
 
         return $content;

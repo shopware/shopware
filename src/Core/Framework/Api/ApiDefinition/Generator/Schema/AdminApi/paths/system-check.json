@@ -7,8 +7,8 @@
                 "tags": [
                     "System Info & Health Check"
                 ],
-                "summary": "List the system checks with their last stored result",
-                "description": "Reads the stored results and runs no check. A check that never ran has no result.",
+                "summary": "List the system checks with their last result",
+                "description": "Runs the checks that are fast enough for a web request. Every other check shows its last stored result, flagged as stale when it is older than the check allows. Stored results are removed on a cache clear.",
                 "operationId": "systemCheckResults",
                 "responses": {
                     "200": {
@@ -52,7 +52,8 @@
                                                                     "healthy",
                                                                     "message",
                                                                     "extra",
-                                                                    "checkedAt"
+                                                                    "checkedAt",
+                                                                    "stale"
                                                                 ],
                                                                 "properties": {
                                                                     "status": {
@@ -82,6 +83,10 @@
                                                                     "checkedAt": {
                                                                         "type": "string",
                                                                         "format": "date-time"
+                                                                    },
+                                                                    "stale": {
+                                                                        "type": "boolean",
+                                                                        "description": "The result is older than the check allows. Run the check again for a current one."
                                                                     }
                                                                 }
                                                             }

@@ -1,6 +1,6 @@
-name: "Category page"
+name: "Category page - with sidebar"
 nameSnippet: "sw-experience-studio.presets.category-page.name"
-description: "Collection of components that make up the category page."
+description: "Category page with product listing and filters in a sidebar with additional navigation."
 descriptionSnippet: "sw-experience-studio.presets.category-page.description"
 icon: "regular-boxes"
 illustration: "preset-category-page"
@@ -8,10 +8,17 @@ category: "commerce"
 priority: 200
 layout:
   - component: Sw:Grid:Container
+    slots:
+      content:
+        - component: Sw:Navigation:Breadcrumb
+        - component: Sw:Content:Text
+          properties:
+            text: "<h1>{{map:category.name}}</h1>"
+  - component: Sw:Grid:Container
     properties:
       gridLayout:
         lg:
-          columns: [{ type: px, value: 300 }, { type: auto }]
+          columns: [{ type: percent, value: 25 }, { type: auto }]
           areas: [[a1, a2]]
         sm:
           columns: [{ type: auto }]
@@ -22,16 +29,30 @@ layout:
       justify: stretch
     slots:
       content:
-        - component: Sw:Navigation:Tree
-          style:
-            display:
-              xs: false
-              sm: false
-              md: false
-              lg: true
-              xl: true
-              xxl: true
-        - component: Sw:Product:Listing
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+            margin:
+              xs: "0"
+              sm: "0"
+              md: "0"
+              lg: "0"
+              xl: "0"
+              xxl: "0"
           slots:
-            filters-panel:
+            content:
+              - component: Sw:Navigation:Tree
+                properties:
+                  displayType: collapse
+                style:
+                  display:
+                    xs: false
+                    sm: false
+                    md: false
+                    lg: true
+                    xl: true
+                    xxl: true
               - component: Sw:Filter:Panel
+                properties:
+                  displayType: vertical
+        - component: Sw:Product:Listing

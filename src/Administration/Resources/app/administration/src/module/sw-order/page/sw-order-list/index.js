@@ -460,15 +460,74 @@ export default {
         },
 
         getVariantFromPaymentState(order) {
-            const technicalName = this.getTransactionState(order)?.technicalName;
+            const technicalName = this.orderTransactionState(order)?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
         },
 
         getVariantFromDeliveryState(order) {
-            const technicalName = this.getDeliveryState(order)?.technicalName;
+            const technicalName = this.orderDeliveryState(order)?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
+        },
+
+        /**
+         * @private
+         *
+         * The shipping address the delivery address column shows for `order`.
+         */
+        orderDeliveryAddress(order) {
+            // @deprecated tag:v6.8.0 - `getDeliveryAddress` will be removed, use order.primaryOrderDelivery.shippingOrderAddress instead, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return order.primaryOrderDelivery?.shippingOrderAddress ?? null;
+            }
+
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryAddress(order));
+        },
+
+        /**
+         * @private
+         *
+         * The delivery state the delivery state column shows for `order`.
+         */
+        orderDeliveryState(order) {
+            // @deprecated tag:v6.8.0 - `getDeliveryState` will be removed, use order.primaryOrderDelivery.stateMachineState instead, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return order.primaryOrderDelivery?.stateMachineState ?? null;
+            }
+
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order));
+        },
+
+        /**
+         * @private
+         *
+         * The payment state the transaction state column shows for `order`.
+         */
+        orderTransactionState(order) {
+            // @deprecated tag:v6.8.0 - `getTransactionState` will be removed, use order.primaryOrderTransaction.stateMachineState instead, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return order.primaryOrderTransaction?.stateMachineState ?? null;
+            }
+
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
+        },
+
+        /**
+         * @private
+         *
+         * Applies the criteria of the filter sidebar to the listing.
+         */
+        onFilterCriteriaChanged(criteria) {
+            // @deprecated tag:v6.8.0 - `updateCriteria` of this component will be removed, use the listing mixin implementation directly, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
+                return;
+            }
+
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.updateCriteria(criteria);
+            });
         },
 
         onDelete(id) {

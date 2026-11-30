@@ -20,6 +20,23 @@ const saveShippingCharge = Utils.debounce(function saveShippingCharge(amount) {
     this.saveAndRecalculate();
 }, 800);
 
+/**
+ * Reads the deprecated computed `name` of `vm` for core, with the deprecations of 6.8 silenced, so an
+ * override of it keeps working. Only the `deprecated…` wrapper computeds call it; core reads those.
+ *
+ * It runs the getter itself instead of reading the cached computed: Vue checks a cached computed that a
+ * watcher or another computed depends on again later, outside of the silence, and would report it then.
+ *
+ * @private
+ * @deprecated tag:v6.8.0 - Will be removed with `shippingCosts`
+ */
+function readDeprecatedComputed(vm, name) {
+    const computed = vm.$options.computed[name];
+    const getter = typeof computed === 'function' ? computed : computed.get;
+
+    return Shopware.Feature.silence('V6_8_0_0', () => getter.call(vm, vm));
+}
+
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
@@ -235,6 +252,24 @@ export default {
                 this.onShippingChargeEdited(value);
             },
         },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `shippingCosts`
+         *
+         * Reads and writes `shippingCosts` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShippingCosts: {
+            get() {
+                return readDeprecatedComputed(this, 'shippingCosts');
+            },
+            set(value) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.shippingCosts = value;
+                });
+            },
+        },
     },
 
     created() {
@@ -259,6 +294,19 @@ export default {
             );
 
             saveShippingCharge.call(this, amount);
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onShippingChargeEdited`
+         *
+         * Calls `onShippingChargeEdited` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnShippingChargeEdited(amount) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onShippingChargeEdited(amount);
+            });
         },
 
         loadingChange(loading) {

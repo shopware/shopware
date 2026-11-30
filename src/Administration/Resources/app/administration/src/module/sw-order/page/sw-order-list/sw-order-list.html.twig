@@ -193,11 +193,11 @@
 
                 {% block sw_order_list_grid_columns_delivery_address %}
                 <template #column-primaryOrderDelivery.shippingOrderAddress.street="{ item }">
-                    <template v-if="getDeliveryAddress(item)">
-                        <span v-if="getDeliveryAddress(item).company">{{ getDeliveryAddress(item).company }}<span v-if="getDeliveryAddress(item).department"> - {{ getDeliveryAddress(item).department }}</span>,</span>
-                        {{ getDeliveryAddress(item).street }},
-                        {{ getDeliveryAddress(item).zipcode }}
-                        {{ getDeliveryAddress(item).city }}
+                    <template v-if="orderDeliveryAddress(item)">
+                        <span v-if="orderDeliveryAddress(item).company">{{ orderDeliveryAddress(item).company }}<span v-if="orderDeliveryAddress(item).department"> - {{ orderDeliveryAddress(item).department }}</span>,</span>
+                        {{ orderDeliveryAddress(item).street }},
+                        {{ orderDeliveryAddress(item).zipcode }}
+                        {{ orderDeliveryAddress(item).city }}
                     </template>
 
                 </template>
@@ -227,7 +227,7 @@
                 {% block sw_order_list_grid_columns_transaction_state %}
                 <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
                     <div
-                        v-if="getTransactionState(item)"
+                        v-if="orderTransactionState(item)"
                         class="sw-order-list__state"
                     >
                         <sw-color-badge
@@ -235,7 +235,7 @@
                             rounded
                         />
 
-                        {{ getTransactionState(item).translated.name }}
+                        {{ orderTransactionState(item).translated.name }}
                     </div>
                 </template>
                 {% endblock %}
@@ -243,7 +243,7 @@
                 {% block sw_order_list_grid_columns_delivery_state %}
                 <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
                     <div
-                        v-if="getDeliveryState(item)"
+                        v-if="orderDeliveryState(item)"
                         class="sw-order-list__state"
                     >
                         <sw-color-badge
@@ -251,7 +251,7 @@
                             rounded
                         />
 
-                        {{ getDeliveryState(item).translated.name }}
+                        {{ orderDeliveryState(item).translated.name }}
                     </div>
                 </template>
                 {% endblock %}
@@ -439,11 +439,11 @@
                         {% block sw_order_list_bulk_edit_grid_columns_transaction_state %}
                         <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
                             <sw-label
-                                v-if="getTransactionState(item)"
+                                v-if="orderTransactionState(item)"
                                 :variant="getVariantFromPaymentState(item)"
                                 appearance="pill"
                             >
-                                {{ getTransactionState(item).translated.name }}
+                                {{ orderTransactionState(item).translated.name }}
                             </sw-label>
                         </template>
                         {% endblock %}
@@ -451,11 +451,11 @@
                         {% block sw_order_list_bulk_edit_grid_columns_delivery_state %}
                         <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
                             <sw-label
-                                v-if="getDeliveryState(item)"
+                                v-if="orderDeliveryState(item)"
                                 :variant="getVariantFromDeliveryState(item)"
                                 appearance="pill"
                             >
-                                {{ getDeliveryState(item).translated.name }}
+                                {{ orderDeliveryState(item).translated.name }}
                             </sw-label>
                         </template>
                         {% endblock %}
@@ -493,7 +493,7 @@
                 :filters="listFilters"
                 :defaults="defaultFilters"
                 :active-filter-number="activeFilterNumber"
-                @criteria-changed="updateCriteria"
+                @criteria-changed="onFilterCriteriaChanged"
             />
             {% endblock %}
         </sw-sidebar>

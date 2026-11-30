@@ -62,7 +62,11 @@ methods
   onConfirmDelete(id: any): Promise<any>
   onDelete(id: any): any
   onEdit(order: any): any
+  onFilterCriteriaChanged(criteria: any): any  [private]
   onInlineEditSave(order: any): any
+  orderDeliveryAddress(order: any): any  [private]
+  orderDeliveryState(order: any): any  [private]
+  orderTransactionState(order: any): any  [private]
 
 blocks
   sw_order_list

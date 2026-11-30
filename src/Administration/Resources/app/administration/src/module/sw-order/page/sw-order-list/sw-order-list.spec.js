@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -166,9 +166,6 @@ Shopware.Service().register('filterService', () => {
 describe('src/module/sw-order/page/sw-order-list', () => {
     beforeEach(() => {
         allowDeprecation('sw-order-list.filterSelectCriteria is deprecated');
-        allowDeprecation('sw-order-list.getDelivery() is deprecated');
-        allowDeprecation('sw-order-list.transaction() is deprecated');
-        allowDeprecation('sw-order-list.getTransactionState() is deprecated');
     });
 
     let wrapper;
@@ -552,7 +549,8 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         );
     });
 
-    it('should consider criteria filters via updateCriteria', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria`.
+    it.deprecated('v6.8.0.0')('should consider criteria filters via updateCriteria', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -561,6 +559,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         await flushPromises();
 
         expect(wrapper.vm.filterCriteria).toContainEqual(filter);
+        expect(deprecations).toHaveTriggered('sw-order-list.updateCriteria() is deprecated.');
     });
 
     it('should render the delivery address from primaryOrderDelivery', async () => {
@@ -640,42 +639,6 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         const stateCells = wrapper.findAll('.sw-order-list__state');
         const stateTexts = stateCells.map((cell) => cell.text());
         expect(stateTexts).toContain('Paid');
-    });
-
-    it.activeFeatureFlags(['v6.8.0.0'])('should not fall back to deliveries and transactions', async () => {
-        global.activeAclRoles = [];
-        wrapper = await createWrapper();
-
-        const order = {
-            primaryOrderDelivery: null,
-            primaryOrderTransaction: null,
-            deliveries: [
-                {
-                    stateMachineState: {
-                        technicalName: 'shipped',
-                        translated: { name: 'Fallback Shipped' },
-                    },
-                },
-            ],
-            transactions: new EntityCollection(null, null, null, new Criteria(1, 25), [
-                {
-                    stateMachineState: {
-                        technicalName: 'paid',
-                        translated: { name: 'Fallback Paid' },
-                    },
-                },
-            ]),
-        };
-
-        // Where the test itself activates the major, the guard logs the baselined deprecations instead of recording them.
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        expect(wrapper.vm.getDelivery(order)).toBeNull();
-        expect(wrapper.vm.transaction(order)).toBeNull();
-        error.mock.calls.forEach(([label, message]) => {
-            expect(label).toBe('[Deprecation]');
-            expect(message).toMatch(/^sw-order-list\.(getDelivery|transaction)\(\) is deprecated/);
-        });
     });
 
     /**
@@ -898,6 +861,8 @@ describe('src/module/sw-order/page/sw-order-list', () => {
 
             expect(wrapper.vm.transaction(order)).toBeNull();
             expect(wrapper.vm.getTransactionState(order)).toBeNull();
+            expect(deprecations).toHaveTriggered('sw-order-list.transaction() is deprecated.');
+            expect(deprecations).toHaveTriggered('sw-order-list.getTransactionState() is deprecated.');
         });
 
         it('should render no delivery address when both primaryOrderDelivery and deliveries are missing', async () => {

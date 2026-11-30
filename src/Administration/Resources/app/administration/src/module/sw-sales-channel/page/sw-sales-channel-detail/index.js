@@ -4,7 +4,7 @@
 
 import EntityValidationService from 'src/app/service/entity-validation.service';
 import template from './sw-sales-channel-detail.html.twig';
-import readDeprecatedComputed from '../../helper/read-deprecated-computed';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail.scss';
 
 const { Mixin, Context, Defaults } = Shopware;

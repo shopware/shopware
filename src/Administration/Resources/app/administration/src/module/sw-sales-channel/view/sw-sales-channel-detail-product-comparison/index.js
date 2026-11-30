@@ -3,7 +3,7 @@
  */
 
 import template from './sw-sales-channel-detail-product-comparison.html.twig';
-import readDeprecatedComputed from '../../helper/read-deprecated-computed';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail-product-comparison.scss';
 
 const { Mixin, Defaults } = Shopware;

@@ -199,6 +199,12 @@ The Product module now lists `product_document` as a child entity.
 If two modules list the same child entity, the first registered module wins.
 The warning about it is only logged in development builds.
 
+### The order detail page no longer passes `isSaveSuccessful` to its tabs
+
+`sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
+Overrides of these tabs that read the prop get its default `false`.
+The prop is removed in 6.8 without replacement.
+
 ### Deprecated index request of the variant generator
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.

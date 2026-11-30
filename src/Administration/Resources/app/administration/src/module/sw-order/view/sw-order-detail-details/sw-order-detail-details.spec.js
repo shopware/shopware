@@ -343,14 +343,14 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
             expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
             expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
         });
+    });
 
-        it.activeFeatureFlags(['v6.8.0.0'])('behaves as if the shipping cost members were removed', async () => {
-            global.activeAclRoles = ['order.editor'];
-            wrapper = await createWrapper();
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the delivery card without a shipping cost field', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
 
-            expect(wrapper.find('.sw-order-detail-details__shipping-cost').exists()).toBe(false);
-            expect(wrapper.find(deliveryCardSelector).exists()).toBe(true);
-        });
+        expect(wrapper.find('.sw-order-detail-details__shipping-cost').exists()).toBe(false);
+        expect(wrapper.find(deliveryCardSelector).exists()).toBe(true);
     });
 
     it('should render a single delivery card for an order with one shipment', async () => {

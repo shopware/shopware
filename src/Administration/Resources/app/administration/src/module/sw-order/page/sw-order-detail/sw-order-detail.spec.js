@@ -284,7 +284,8 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.find('.sw-order-detail__manual-order-label').exists()).toBeTruthy();
     });
 
-    it('should not pass the deprecated isSaveSuccessful prop to the order views', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should not pass the deprecated isSaveSuccessful prop to the order views', async () => {
         wrapper = await createWrapper();
         Shopware.Store.get('swOrderDetail').order = { orderNumber: 1 };
         await flushPromises();

@@ -118,7 +118,7 @@ async function changeFilterCriteria(wrapper, criteria) {
     return wrapper.vm.filterCriteria;
 }
 
-describe('src/module/sw-order/page/sw-order-list core use of the deprecated members', () => {
+describe('src/module/sw-order/page/sw-order-list delivery and payment columns', () => {
     afterEach(() => {
         Shopware.Component.getOverrideRegistry().delete('sw-order-list');
     });
@@ -140,47 +140,7 @@ describe('src/module/sw-order/page/sw-order-list core use of the deprecated memb
         expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState`, `getTransactionState` and `updateCriteria`.
-    it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
-        const updateCriteria = jest.fn();
-        Shopware.Component.override('sw-order-list', {
-            methods: {
-                getDeliveryAddress() {
-                    return { street: 'Override Street 1', zipcode: '44444', city: 'Override City' };
-                },
-                getDeliveryState() {
-                    return stateOf('Override Shipped');
-                },
-                getTransactionState() {
-                    return stateOf('Override Paid');
-                },
-                updateCriteria,
-            },
-        });
-        const wrapper = await createWrapper();
-        await showOrder(wrapper, createOrder());
-        const filter = Criteria.equals('orderNumber', '10000');
-        await changeFilterCriteria(wrapper, [filter]);
-
-        expect(wrapper.text()).toContain('Override Street 1');
-        expect(wrapper.text()).toContain('Override Shipped');
-        expect(wrapper.text()).toContain('Override Paid');
-        expect(updateCriteria).toHaveBeenCalledWith([filter]);
-        expect(deprecations).not.toHaveTriggered('sw-order-list.');
-    });
-
-    // @deprecated tag:v6.8.0 - Test will be removed together with the fallback of `getDelivery` and `transaction`.
-    it.deprecated('v6.8.0.0')('falls back to the other deliveries and transactions without reporting', async () => {
-        const wrapper = await createWrapper();
-        await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
-
-        expect(wrapper.text()).toContain('Fallback Street 1');
-        expect(wrapper.text()).toContain('Fallback Shipped');
-        expect(wrapper.text()).toContain('Fallback Paid');
-        expect(deprecations).not.toHaveTriggered('sw-order-list.');
-    });
-
-    it.activeFeatureFlags(['v6.8.0.0'])('behaves as if the deprecated members were removed', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('shows only the primary delivery and transaction', async () => {
         const wrapper = await createWrapper();
         await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
         const filter = Criteria.equals('orderNumber', '10000');
@@ -188,5 +148,47 @@ describe('src/module/sw-order/page/sw-order-list core use of the deprecated memb
         expect(wrapper.text()).toContain('10000');
         expect(wrapper.text()).not.toContain('Fallback');
         expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
+    });
+
+    describe('core use of the deprecated members', () => {
+        // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState`, `getTransactionState` and `updateCriteria`.
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+            const updateCriteria = jest.fn();
+            Shopware.Component.override('sw-order-list', {
+                methods: {
+                    getDeliveryAddress() {
+                        return { street: 'Override Street 1', zipcode: '44444', city: 'Override City' };
+                    },
+                    getDeliveryState() {
+                        return stateOf('Override Shipped');
+                    },
+                    getTransactionState() {
+                        return stateOf('Override Paid');
+                    },
+                    updateCriteria,
+                },
+            });
+            const wrapper = await createWrapper();
+            await showOrder(wrapper, createOrder());
+            const filter = Criteria.equals('orderNumber', '10000');
+            await changeFilterCriteria(wrapper, [filter]);
+
+            expect(wrapper.text()).toContain('Override Street 1');
+            expect(wrapper.text()).toContain('Override Shipped');
+            expect(wrapper.text()).toContain('Override Paid');
+            expect(updateCriteria).toHaveBeenCalledWith([filter]);
+            expect(deprecations).not.toHaveTriggered('sw-order-list.');
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with the fallback of `getDelivery` and `transaction`.
+        it.deprecated('v6.8.0.0')('falls back to the other deliveries and transactions without reporting', async () => {
+            const wrapper = await createWrapper();
+            await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
+
+            expect(wrapper.text()).toContain('Fallback Street 1');
+            expect(wrapper.text()).toContain('Fallback Shipped');
+            expect(wrapper.text()).toContain('Fallback Paid');
+            expect(deprecations).not.toHaveTriggered('sw-order-list.');
+        });
     });
 });

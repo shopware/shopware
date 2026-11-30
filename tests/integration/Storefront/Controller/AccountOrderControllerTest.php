@@ -667,6 +667,11 @@ class AccountOrderControllerTest extends TestCase
             $unavailableProductId => 'Engraving',
         ], 'engraving');
 
+        // a custom position needs the price overwrite permission, which a storefront context never has
+        $customLineItemOrderId = $this->createOrderWithProducts($context, $customer, $salesChannelId, [
+            $unavailableProductId => 'Custom position',
+        ], LineItem::CUSTOM_LINE_ITEM_TYPE);
+
         // an order that still has at least one buyable product keeps its reorder entry
         $goneProductId = $this->createProduct($context, 'Gone product', $salesChannelId);
         $partlyAvailableProductId = $this->createProduct($context, 'Second product', $salesChannelId);
@@ -692,6 +697,7 @@ class AccountOrderControllerTest extends TestCase
         // nothing buyable left, so no form at all
         static::assertStringNotContainsString('/checkout/cart/reorder/' . $unavailableOrderId, $content);
         static::assertStringContainsString('/checkout/cart/reorder/' . $pluginLineItemOrderId, $content);
+        static::assertStringNotContainsString('/checkout/cart/reorder/' . $customLineItemOrderId, $content);
         // the route resolves the products from the order, so nothing is posted any more
         static::assertStringNotContainsString('lineItems[', $content);
     }

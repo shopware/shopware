@@ -27,4 +27,20 @@ class SystemCheckResultStorageTest extends TestCase
         $storage = new SystemCheckResultStorage($connection, new MockClock());
         $storage->save([new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true)]);
     }
+
+    public function testAFailingReadShowsNoResults(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willThrowException(static::createStub(TableNotFoundException::class));
+
+        static::assertSame([], (new SystemCheckResultStorage($connection, new MockClock()))->all());
+    }
+
+    public function testAFailingClearDoesNotFailTheCacheClear(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('executeStatement')->willThrowException(static::createStub(TableNotFoundException::class));
+
+        (new SystemCheckResultStorage($connection, new MockClock()))->clear('/tmp');
+    }
 }

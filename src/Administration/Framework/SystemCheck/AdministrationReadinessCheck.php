@@ -45,6 +45,11 @@ class AdministrationReadinessCheck extends BaseCheck
         return self::NAME;
     }
 
+    public function ttl(): int
+    {
+        return 86400;
+    }
+
     public function category(): Category
     {
         return Category::FEATURE;

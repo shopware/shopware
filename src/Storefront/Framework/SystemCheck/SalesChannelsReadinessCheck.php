@@ -53,6 +53,11 @@ class SalesChannelsReadinessCheck extends BaseCheck
         return 'SalesChannelsReadiness';
     }
 
+    public function ttl(): int
+    {
+        return 86400;
+    }
+
     protected function allowedSystemCheckExecutionContexts(): array
     {
         return SystemCheckExecutionContext::readiness();

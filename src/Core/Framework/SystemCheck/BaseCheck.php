@@ -16,6 +16,14 @@ abstract class BaseCheck
 
     abstract public function name(): string;
 
+    /**
+     * How long a stored result of this check stays current, in seconds. Older results are reported as stale.
+     */
+    public function ttl(): int
+    {
+        return 3600;
+    }
+
     public function allowedToRunIn(SystemCheckExecutionContext $context): bool
     {
         return \in_array($context, $this->allowedSystemCheckExecutionContexts(), true);

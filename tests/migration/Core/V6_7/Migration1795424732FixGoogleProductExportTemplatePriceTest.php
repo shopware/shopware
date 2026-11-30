@@ -51,6 +51,21 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
     /**
      * @return iterable<string, array{string}>
      */
+    public static function shippedGoogleFixtureProvider(): iterable
+    {
+        yield 'old-template-google' => ['old-template-google.xml.twig'];
+        yield 'new-template-google' => ['new-template-google.xml.twig'];
+        yield 'next-19135 old' => ['next-19135/body_old.xml.twig'];
+        yield 'next-19135 new' => ['next-19135/body_new.xml.twig'];
+        yield 'next-39314 old' => ['next-39314/google_old.xml.twig'];
+        yield 'next-39314 new' => ['next-39314/google_new.xml.twig'];
+        yield 'issue-12852 old' => ['issue-12852/google_old.xml.twig'];
+        yield 'issue-12852 new' => ['issue-12852/google_new.xml.twig'];
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function otherFeedTemplateProvider(): iterable
     {
         yield 'idealo' => ['product-export-templates/idealo/body.csv.twig'];
@@ -76,9 +91,10 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
         static::assertNotNull($row['updatedAt']);
     }
 
-    public function testMigrationFixesAnOlderShippedGoogleTemplate(): void
+    #[DataProvider('shippedGoogleFixtureProvider')]
+    public function testMigrationFixesOlderShippedGoogleTemplates(string $fixture): void
     {
-        $older = $this->readFile(self::FIXTURES . 'issue-12852/google_old.xml.twig');
+        $older = $this->readFile(self::FIXTURES . $fixture);
         static::assertStringContainsString('{% set price = product.calculatedPrices.last %}', $older);
 
         $id = $this->insertProductExport($older);
@@ -91,7 +107,7 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
         );
     }
 
-    public function testMigrationFixesACustomizedGoogleTemplateThatKeepsThePriceStatement(): void
+    public function testMigrationLeavesACustomizedGoogleTemplateAlone(): void
     {
         $shipped = $this->readFile(self::ADMIN_ROOT . 'product-export-templates/google-product-search-de/body.xml.twig');
         $customized = str_replace('calculatedPrices.first', 'calculatedPrices.last', $shipped) . "<!-- customized -->\n";
@@ -100,25 +116,8 @@ class Migration1795424732FixGoogleProductExportTemplatePriceTest extends TestCas
 
         (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
 
-        static::assertSame($shipped . "<!-- customized -->\n", $this->fetchProductExport($id)['body']);
-    }
-
-    public function testMigrationLeavesAnEditedPriceStatementAlone(): void
-    {
-        $shipped = $this->readFile(self::ADMIN_ROOT . 'product-export-templates/google-product-search-de/body.xml.twig');
-        $edited = str_replace(
-            '{% set price = product.calculatedPrices.first %}',
-            '{% set price = product.calculatedPrices.last ?? product.calculatedPrice %}',
-            $shipped,
-        );
-        static::assertNotSame($shipped, $edited);
-
-        $id = $this->insertProductExport($edited);
-
-        (new Migration1795424732FixGoogleProductExportTemplatePrice())->update($this->connection);
-
         $row = $this->fetchProductExport($id);
-        static::assertSame($edited, $row['body']);
+        static::assertSame($customized, $row['body']);
         static::assertNull($row['updatedAt']);
     }
 

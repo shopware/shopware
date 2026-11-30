@@ -2,6 +2,7 @@
  * @sw-package inventory
  */
 
+import createApiErrorMessage from 'src/core/helper/api-error-message.helper';
 import template from './sw-product-modal-variant-generation.html.twig';
 import VariantsGenerator from '../../../helper/sw-products-variants-generator';
 import './sw-product-modal-variant-generation.scss';
@@ -403,13 +404,16 @@ export default {
 
                     this.swProductDetailLoadAll();
                 })
-                .catch(() => {
+                .catch((error) => {
                     this.isLoading = false;
                     this.actualProgress = 0;
                     this.maxProgress = 0;
 
                     this.createNotificationError({
-                        message: this.$t('sw-product.variations.generatedListMessageGenerateError'),
+                        message: createApiErrorMessage(
+                            error,
+                            this.$t('sw-product.variations.generatedListMessageGenerateError'),
+                        ),
                     });
                 });
         },

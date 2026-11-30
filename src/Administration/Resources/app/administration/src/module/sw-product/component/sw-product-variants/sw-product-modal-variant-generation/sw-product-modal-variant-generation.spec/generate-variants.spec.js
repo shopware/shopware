@@ -17,7 +17,7 @@ function createConfiguratorSettings(settings = []) {
     );
 }
 
-async function createWrapper(configuratorSettings = createConfiguratorSettings()) {
+async function createWrapper(configuratorSettings = createConfiguratorSettings(), mocks = {}) {
     return shallowMount(
         await wrapTestComponent('sw-product-modal-variant-generation', {
             sync: true,
@@ -32,6 +32,7 @@ async function createWrapper(configuratorSettings = createConfiguratorSettings()
                 },
             },
             global: {
+                mocks,
                 stubs: {
                     'sw-modal': {
                         template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>',
@@ -73,6 +74,12 @@ function createVariantsGenerator(calls, saveVariants) {
         saveVariantListingConfig: record('saveVariantListingConfig', () => Promise.resolve()),
         saveVariants: record('saveVariants', saveVariants),
     };
+}
+
+function createBadRequestError(apiError) {
+    return Object.assign(new AxiosError('Request failed with status code 400'), {
+        response: { status: 400, data: { errors: [apiError] } },
+    });
 }
 
 function createQueueItem() {
@@ -203,23 +210,25 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         {
             expected: 'translated',
             failure: 'the product number is already assigned',
-            error: Object.assign(new AxiosError('Request failed with status code 400'), {
-                response: {
-                    status: 400,
-                    data: {
-                        errors: [
-                            {
-                                status: '400',
-                                code: 'CONTENT__DUPLICATE_PRODUCT_NUMBER',
-                                title: 'Bad Request',
-                                detail: 'Product with number "SW10000.1" already exists.',
-                                meta: { parameters: { number: 'SW10000.1' } },
-                            },
-                        ],
-                    },
-                },
+            error: createBadRequestError({
+                status: '400',
+                code: 'CONTENT__DUPLICATE_PRODUCT_NUMBER',
+                title: 'Bad Request',
+                detail: 'Product with number "SW10000.1" already exists.',
+                meta: { parameters: { number: 'SW10000.1' } },
             }),
             message: 'Product No. "SW10000.1" is already assigned.',
+        },
+        {
+            expected: 'general',
+            failure: 'the error code has no snippet',
+            error: createBadRequestError({
+                status: '400',
+                code: 'FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE',
+                title: 'Bad Request',
+                detail: 'The field "optionId" on "product_option" references a missing "property_group_option" entity or version.',
+            }),
+            message: 'sw-product.variations.generatedListMessageGenerateError',
         },
         {
             expected: 'general',
@@ -228,14 +237,13 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             message: 'sw-product.variations.generatedListMessageGenerateError',
         },
     ])('should show the $expected error notification when $failure', async ({ error, message }) => {
-        const wrapper = await createWrapper();
         const i18n = createI18n({
             legacy: false,
             locale: 'en-GB',
             missingWarn: false,
             messages: { 'en-GB': globalSnippets },
         });
-        jest.spyOn(Shopware, 'Snippet', 'get').mockReturnValue({ t: i18n.global.t });
+        const wrapper = await createWrapper(createConfiguratorSettings(), { $t: i18n.global.t });
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
 
         await wrapper.setData({

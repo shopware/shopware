@@ -2,7 +2,6 @@
  * @sw-package inventory
  */
 
-import createApiErrorMessage from 'src/core/helper/api-error-message.helper';
 import template from './sw-product-modal-variant-generation.html.twig';
 import VariantsGenerator from '../../../helper/sw-products-variants-generator';
 import './sw-product-modal-variant-generation.scss';
@@ -409,11 +408,15 @@ export default {
                     this.actualProgress = 0;
                     this.maxProgress = 0;
 
+                    const apiError = error?.response?.data?.errors?.[0];
+                    const messageKey = `global.error-codes.${apiError?.code}`;
+                    const translated = apiError ? this.$t(messageKey, apiError.meta?.parameters ?? {}) : messageKey;
+
                     this.createNotificationError({
-                        message: createApiErrorMessage(
-                            error,
-                            this.$t('sw-product.variations.generatedListMessageGenerateError'),
-                        ),
+                        message:
+                            translated !== messageKey
+                                ? translated
+                                : this.$t('sw-product.variations.generatedListMessageGenerateError'),
                     });
                 });
         },

@@ -64,6 +64,11 @@ class ProductDetailReadinessCheck extends BaseCheck
         return 'ProductDetailReadiness';
     }
 
+    public function ttl(): int
+    {
+        return 86400;
+    }
+
     protected function allowedSystemCheckExecutionContexts(): array
     {
         return SystemCheckExecutionContext::readiness();

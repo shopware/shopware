@@ -78,7 +78,7 @@ class CategoryBreadcrumbBuilder
 
     public function getProductSeoCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
-        $category = $this->getMainCategory($product, $context);
+        $category = $this->resolveMainCategory($product, $context);
         if ($category !== null) {
             return $category;
         }
@@ -166,7 +166,7 @@ class CategoryBreadcrumbBuilder
         return $product;
     }
 
-    private function getMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
+    private function resolveMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
         $categoryIds = $product->getCategoryIds() ?? [];
 

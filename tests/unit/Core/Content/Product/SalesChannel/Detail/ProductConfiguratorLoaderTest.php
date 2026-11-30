@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Detail;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingEntity;
@@ -27,6 +28,146 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(ProductConfiguratorLoader::class)]
 class ProductConfiguratorLoaderTest extends TestCase
 {
+    private const PARENT_ID = '019daa897f1b704f86f41462be8afdf5';
+    private const RED_VARIANT_ID = '019daa897f1f731689ed4b566563a148';
+    private const BLUE_VARIANT_ID = '019daa897f2072c5b5e1a0e3b4a1c0d2';
+    private const OTHER_PARENT_ID = '01a1d4474a86707a92f9cc64b7728296';
+    private const OTHER_PARENT_VARIANT_ID = '01a1d4474ade701ca18cffdd3d9ecb79';
+    private const COLOR_GROUP_ID = '019c040bf56271d8b812ed5d5605c471';
+    private const RED_ID = '019c040bf56271d8b812ed5d57f42178';
+    private const BLUE_ID = '019c040bf56271d8b812ed5d58a1e3f9';
+
+    public function testLoadReadsTheConfiguratorOnceForTheSameProductAndContext(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->once())
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $product = $this->buildRedVariant();
+        $fromDetailRoute = $loader->load($product, $context);
+        $fromBuyBox = $loader->load(clone $product, $context);
+
+        static::assertCount(1, $optionRepository->searchedCriteria);
+        static::assertEquals($fromDetailRoute, $fromBuyBox);
+        static::assertNotSame($fromDetailRoute->get(self::COLOR_GROUP_ID), $fromBuyBox->get(self::COLOR_GROUP_ID));
+    }
+
+    public function testLoadReadsAgainForAnotherSalesChannelContext(): void
+    {
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->exactly(2))
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
+        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
+
+        static::assertCount(2, $optionRepository->searchedCriteria);
+    }
+
+    /**
+     * @param \Closure(SalesChannelProductEntity): void $changeProduct
+     */
+    #[DataProvider('productChangesThatAffectTheConfigurator')]
+    public function testLoadReadsAgainWhenTheProductDiffers(\Closure $changeProduct): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->exactly(2))
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $loader->load($this->buildRedVariant(), $context);
+
+        $otherProduct = $this->buildRedVariant();
+        $changeProduct($otherProduct);
+        $loader->load($otherProduct, $context);
+
+        static::assertCount(2, $optionRepository->searchedCriteria);
+    }
+
+    public static function productChangesThatAffectTheConfigurator(): \Generator
+    {
+        yield 'another variant of the same parent selects other options' => [
+            static function (SalesChannelProductEntity $product): void {
+                $product->setId(self::BLUE_VARIANT_ID);
+                $product->setOptionIds([self::BLUE_ID]);
+            },
+        ];
+
+        yield 'a variant of another parent uses the same options' => [
+            static function (SalesChannelProductEntity $product): void {
+                $product->setId(self::OTHER_PARENT_VARIANT_ID);
+                $product->setParentId(self::OTHER_PARENT_ID);
+            },
+        ];
+
+        yield 'an individual group order sorts the groups differently' => [
+            static function (SalesChannelProductEntity $product): void {
+                $product->setVariantListingConfig(new VariantListingConfig(null, null, [
+                    ['id' => self::COLOR_GROUP_ID, 'representation' => 'box', 'expressionForListings' => false],
+                ]));
+            },
+        ];
+    }
+
+    public function testChangesToALoadedConfiguratorDoNotReachLaterLoads(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->once())
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $this->buildColorOptionRepository(searches: 1));
+
+        $first = $loader->load($this->buildRedVariant(), $context);
+        $first->get(self::COLOR_GROUP_ID)?->getOptions()?->remove(self::BLUE_ID);
+
+        $second = $loader->load($this->buildRedVariant(), $context);
+        $second->remove(self::COLOR_GROUP_ID);
+
+        $third = $loader->load($this->buildRedVariant(), $context);
+
+        $options = $third->get(self::COLOR_GROUP_ID)?->getOptions();
+        static::assertNotNull($options);
+        static::assertSame([self::RED_ID, self::BLUE_ID], array_values($options->getIds()));
+    }
+
+    public function testResetForgetsLoadedConfigurators(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->exactly(2))
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $loader->load($this->buildRedVariant(), $context);
+        $loader->reset();
+        $loader->load($this->buildRedVariant(), $context);
+
+        static::assertCount(2, $optionRepository->searchedCriteria);
+    }
+
     public function testLoadOrdersGroupsNotCoveredByTheIndividualConfigurationByPosition(): void
     {
         $parentId = Uuid::randomHex();
@@ -407,6 +548,39 @@ class ProductConfiguratorLoaderTest extends TestCase
         ))->loadFromCombinations($product, new AvailableCombinationResult(), Generator::generateSalesChannelContext());
 
         static::assertCount(0, $groups);
+    }
+
+    private function buildRedVariant(): SalesChannelProductEntity
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(self::RED_VARIANT_ID);
+        $product->setParentId(self::PARENT_ID);
+        $product->setOptionIds([self::RED_ID]);
+
+        return $product;
+    }
+
+    private function buildColorCombinations(): AvailableCombinationResult
+    {
+        $combinations = new AvailableCombinationResult();
+        $combinations->addCombination([self::RED_ID], true);
+        $combinations->addCombination([self::BLUE_ID], true);
+
+        return $combinations;
+    }
+
+    /**
+     * @return StaticEntityRepository<PropertyGroupOptionCollection>
+     */
+    private function buildColorOptionRepository(int $searches): StaticEntityRepository
+    {
+        return new StaticEntityRepository(array_map(
+            fn () => new PropertyGroupOptionCollection([
+                $this->buildOption(self::RED_ID, 'Red', self::COLOR_GROUP_ID, 'Color', 1, settingPosition: 1),
+                $this->buildOption(self::BLUE_ID, 'Blue', self::COLOR_GROUP_ID, 'Color', 1, settingPosition: 2),
+            ]),
+            range(1, $searches)
+        ));
     }
 
     private function buildOption(

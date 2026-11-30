@@ -841,7 +841,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(AvailableCombinationLoader::class),
             service('property_group_option.repository'),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(AvailableCombinationLoader::class)
         ->args([

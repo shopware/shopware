@@ -13,11 +13,18 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaI
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Contracts\Service\ResetInterface;
 
 #[Package('inventory')]
-class ProductConfiguratorLoader
+class ProductConfiguratorLoader implements ResetInterface
 {
+    /**
+     * @var \WeakMap<SalesChannelContext, array<string, PropertyGroupCollection>>|null
+     */
+    private ?\WeakMap $loaded = null;
+
     /**
      * @internal
      *
@@ -41,11 +48,34 @@ class ProductConfiguratorLoader
             return new PropertyGroupCollection();
         }
 
-        return $this->loadFromCombinations(
+        $loadedByContext = $this->loaded ??= new \WeakMap();
+        $loaded = $loadedByContext[$context] ?? [];
+
+        $key = Hasher::hash([
+            $parentId,
+            $product->getOptionIds(),
+            $product->getVariantListingConfig()?->getConfiguratorGroupConfig(),
+        ]);
+
+        if (isset($loaded[$key])) {
+            return clone $loaded[$key];
+        }
+
+        $groups = $this->loadFromCombinations(
             $product,
             $this->combinationLoader->loadCombinations($parentId, $context),
             $context
         );
+
+        $loaded[$key] = clone $groups;
+        $loadedByContext[$context] = $loaded;
+
+        return $groups;
+    }
+
+    public function reset(): void
+    {
+        $this->loaded = null;
     }
 
     /**

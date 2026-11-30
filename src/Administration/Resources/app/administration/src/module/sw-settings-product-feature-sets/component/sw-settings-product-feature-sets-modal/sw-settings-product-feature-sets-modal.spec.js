@@ -46,6 +46,8 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
     }
 
     async function createWrapper(additionalOptions = {}, productFeatureSet = {}) {
+        const { provide = {}, ...globalOptions } = additionalOptions;
+
         return mount(
             await wrapTestComponent('sw-settings-product-feature-sets-modal', {
                 sync: true,
@@ -119,8 +121,9 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
                                 },
                             }),
                         },
+                        ...provide,
                     },
-                    ...additionalOptions,
+                    ...globalOptions,
                 },
                 props: {
                     productFeatureSet: {
@@ -282,10 +285,6 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
         const search = jest.fn(() => Promise.resolve([]));
         const wrapper = await createWrapper({
             provide: {
-                shortcutService: {
-                    startEventListener: () => {},
-                    stopEventListener: () => {},
-                },
                 repositoryFactory: {
                     create: () => ({ search }),
                 },
@@ -324,10 +323,6 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
         });
         const wrapper = await createWrapper({
             provide: {
-                shortcutService: {
-                    startEventListener: () => {},
-                    stopEventListener: () => {},
-                },
                 repositoryFactory: {
                     create: () => ({ search }),
                 },
@@ -374,10 +369,6 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             const search = jest.fn(() => Promise.resolve([]));
             const wrapper = await createWrapper({
                 provide: {
-                    shortcutService: {
-                        startEventListener: () => {},
-                        stopEventListener: () => {},
-                    },
                     repositoryFactory: {
                         create: () => ({ search }),
                     },

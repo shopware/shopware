@@ -43,10 +43,12 @@ data
 computed
   addButtonDisabled: any
   checkIfReferencePriceSelected: any
+  currentLocale: any
   customFieldColumns: any
   customFieldCriteria: any
   customFieldTotal: any
   customFieldsRepository: any
+  fallbackLocale: any
   productFeatureSetCriteria: any
   productFeatureSetRepository: any
   productInformationColumns: any

@@ -119,14 +119,22 @@ export default {
             return new Criteria(1, 25);
         },
 
+        currentLocale() {
+            return Shopware.Store.get('session').currentLocale;
+        },
+
+        fallbackLocale() {
+            return Shopware.Context.app.fallbackLocale;
+        },
+
         customFieldCriteria() {
             const criteria = new Criteria(1, this.customFieldLimit);
             const term = this.customFieldSearchTerm.trim();
 
             if (term) {
                 const locales = new Set([
-                    Shopware.Store.get('session').currentLocale,
-                    Shopware.Context.app.fallbackLocale,
+                    this.currentLocale,
+                    this.fallbackLocale,
                 ]);
                 const fields = [
                     'name',

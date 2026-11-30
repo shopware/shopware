@@ -155,12 +155,6 @@ Limitations:
 - The goods are assumed to leave from one country per sales channel.
   Warehouses in other countries are not covered.
 - A VAT ID of the shop owner's country wins over every other VAT ID of the customer, because an order does not record which VAT ID the customer used.
-- Apart from the billing address, digital products follow the same rules as goods.
-  The separate EU rules for them, for example for private customers in other member states, are not implemented yet.
-- The ZUGFeRD and XRechnung XML of other tax-free orders, for example deliveries to third countries or orders of tax-free customer groups, keeps VAT category `Z`.
-- A cart with physical and digital products is decided by the shipping address.
-- Product prices outside the cart, for example in listings and on detail pages, use the shipping address for digital products as well.
-- Invoices, cancellation invoices and credit notes of tax-free orders whose products are all digital print no exemption note yet.
 - The ZUGFeRD and XRechnung XML of tax-free orders that are neither intra-community deliveries nor reverse-charge orders of digital products, for example orders to third countries or of tax-free customer groups, keeps VAT category `Z`.
 - Apart from the billing address, digital products follow the same rules as goods.
   The separate EU rules for them, for example for private customers in other member states, are not implemented yet.

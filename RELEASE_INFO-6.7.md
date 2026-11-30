@@ -25,6 +25,7 @@ An extension that copies them into its own `Required` field needs the flag there
 {{ customer.displayName }}
 {{ order.orderCustomer.displayName }}
 ```
+
 ### CSV exports escape values that start a formula
 
 Values in CSV exports that start with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed, or with the full-width `＝`, `＋`, `－` or `＠`, now get a single quote (`'`) in front.

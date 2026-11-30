@@ -461,6 +461,7 @@ Previously, these routes could return unrelated records or fail because the unde
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Its service registration was removed; move existing service references and decorators to `SearchConfigLoader`.
 Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
 Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
 

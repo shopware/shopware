@@ -16,7 +16,6 @@ use Symfony\Contracts\Cache\ItemInterface;
  *
  * @phpstan-import-type SearchConfig from SearchConfigLoader
  */
-// @phpstan-ignore shopware.deprecatedServiceFeatureTag (Symfony transfers the inactiveFeature tag to the outer memoizing decorator.)
 #[Package('framework')]
 class CachedSearchConfigLoader extends SearchConfigLoader
 {
@@ -28,15 +27,12 @@ class CachedSearchConfigLoader extends SearchConfigLoader
     public function __construct(
         private readonly SearchConfigLoader $decorated,
         private readonly CacheInterface $cache,
-        private readonly CacheTagCollector $cacheTagCollector,
-        private readonly bool $usePersistentCache = true,
+        private readonly CacheTagCollector $cacheTagCollector
     ) {
-        if ($this->usePersistentCache) {
-            Feature::triggerDeprecationOrThrow(
-                'v6.8.0.0',
-                Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
-            );
-        }
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
+        );
     }
 
     /**
@@ -44,19 +40,12 @@ class CachedSearchConfigLoader extends SearchConfigLoader
      */
     public function load(Context $context): array
     {
-        if ($this->usePersistentCache) {
-            Feature::triggerDeprecationOrThrow(
-                'v6.8.0.0',
-                Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
-            );
-        }
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
+        );
 
         $this->cacheTagCollector->addTag(self::CACHE_KEY);
-
-        // Keep existing service decorators in the chain until the 6.8 removal.
-        if (!$this->usePersistentCache) {
-            return $this->decorated->load($context);
-        }
 
         $key = self::CACHE_KEY . '-' . implode('-', $context->getLanguageIdChain());
 

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Search;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader;
 use Shopware\Core\Framework\Log\Package;
@@ -18,6 +19,11 @@ use Symfony\Contracts\Cache\CacheInterface;
 class MemoizedSearchConfigLoaderTest extends TestCase
 {
     use IntegrationTestBehaviour;
+
+    public function testPersistentCacheLoaderIsNotRegistered(): void
+    {
+        static::assertFalse(static::getContainer()->has(CachedSearchConfigLoader::class));
+    }
 
     public function testDalWritesRefreshConfigurationWithoutAServiceReset(): void
     {

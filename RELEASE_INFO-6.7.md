@@ -15,7 +15,8 @@ Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 ### Memoized product search configuration
 
 Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
-`CachedSearchConfigLoader` is deprecated and will be removed in 6.8; inject the `SearchConfigLoader` service instead.
+The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
+The PHP class is deprecated and will be removed in 6.8.
 
 ### CSV exports escape values that start a formula
 

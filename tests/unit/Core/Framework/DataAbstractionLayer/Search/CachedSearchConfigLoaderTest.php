@@ -89,19 +89,6 @@ class CachedSearchConfigLoaderTest extends TestCase
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
-    public function testCompatibilityHopDoesNotUseThePersistentCache(): void
-    {
-        $loader = new CachedSearchConfigLoader($this->decorated, $this->cache, static::createStub(CacheTagCollector::class), usePersistentCache: false);
-        $context = Context::createDefaultContext();
-
-        $loader->load($context);
-        $loader->load($context);
-
-        static::assertSame([Defaults::LANGUAGE_SYSTEM, Defaults::LANGUAGE_SYSTEM], $this->loadedLanguageIds);
-        static::assertFalse($this->cache->hasItem(CachedSearchConfigLoader::CACHE_KEY . '-' . implode('-', $context->getLanguageIdChain())));
-    }
-
-    #[DisabledFeatures(['v6.8.0.0'])]
     public function testTheCacheTagDropsTheConfigOfAllLanguages(): void
     {
         $germanId = Uuid::randomHex();

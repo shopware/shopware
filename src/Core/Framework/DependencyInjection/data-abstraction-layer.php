@@ -108,7 +108,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\MigrationQueryGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\ApiCriteriaValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedCompressedCriteriaDecoder;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
@@ -287,16 +286,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
         ]);
-
-    $services->set(CachedSearchConfigLoader::class)
-        ->decorate(SearchConfigLoader::class, null, -1000)
-        ->args([
-            service(CachedSearchConfigLoader::class . '.inner'),
-            service('cache.object'),
-            service(CacheTagCollector::class),
-            false,
-        ])
-        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(MemoizedSearchConfigLoader::class)
         ->decorate(SearchConfigLoader::class, null, -2000)

@@ -458,6 +458,12 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
+## Persistent search configuration cache removed
+
+`CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
+Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
+
 ## Recovery entity accessors
 
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.

@@ -10,8 +10,11 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader;
+use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 
@@ -35,6 +38,10 @@ class CachedSearchConfigLoaderTest extends TestCase
 
     protected function setUp(): void
     {
+        if (Feature::isActive('v6.8.0.0')) {
+            return;
+        }
+
         $decorated = static::createStub(SearchConfigLoader::class);
         $this->decorated = $decorated;
         $decorated->method('load')->willReturnCallback(function (Context $context): array {
@@ -55,6 +62,19 @@ class CachedSearchConfigLoaderTest extends TestCase
         $this->loader = new CachedSearchConfigLoader($decorated, $this->cache, static::createStub(CacheTagCollector::class));
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the deprecated persistent cache loader.
+     */
+    public function testConstructionThrowsWithTheMajorFlag(): void
+    {
+        $this->expectExceptionObject(FeatureException::error(
+            'Tried to access deprecated functionality: ' . Feature::deprecatedClassMessage(CachedSearchConfigLoader::class, 'v6.8.0.0', SearchConfigLoader::class)
+        ));
+
+        new CachedSearchConfigLoader(static::createStub(SearchConfigLoader::class), new ArrayAdapter(), static::createStub(CacheTagCollector::class));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testLoadsTheConfigOncePerLanguage(): void
     {
         $germanId = Uuid::randomHex();
@@ -68,6 +88,20 @@ class CachedSearchConfigLoaderTest extends TestCase
         static::assertSame([Defaults::LANGUAGE_SYSTEM, $germanId], $this->loadedLanguageIds);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCompatibilityHopDoesNotUseThePersistentCache(): void
+    {
+        $loader = new CachedSearchConfigLoader($this->decorated, $this->cache, static::createStub(CacheTagCollector::class), usePersistentCache: false);
+        $context = Context::createDefaultContext();
+
+        $loader->load($context);
+        $loader->load($context);
+
+        static::assertSame([Defaults::LANGUAGE_SYSTEM, Defaults::LANGUAGE_SYSTEM], $this->loadedLanguageIds);
+        static::assertFalse($this->cache->hasItem(CachedSearchConfigLoader::CACHE_KEY . '-' . implode('-', $context->getLanguageIdChain())));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testTheCacheTagDropsTheConfigOfAllLanguages(): void
     {
         $germanId = Uuid::randomHex();
@@ -84,6 +118,7 @@ class CachedSearchConfigLoaderTest extends TestCase
         static::assertSame([Defaults::LANGUAGE_SYSTEM, $germanId], $this->loadedLanguageIds);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testAddsTheCacheTagToTheRequestOnEveryLoad(): void
     {
         $cacheTagCollector = $this->createMock(CacheTagCollector::class);

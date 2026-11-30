@@ -7,6 +7,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
+use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheEvent;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
@@ -112,6 +113,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecode
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
@@ -292,7 +294,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CachedSearchConfigLoader::class . '.inner'),
             service('cache.object'),
             service(CacheTagCollector::class),
-        ]);
+            false,
+        ])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
+
+    $services->set(MemoizedSearchConfigLoader::class)
+        ->decorate(SearchConfigLoader::class, null, -2000)
+        ->args([
+            service(MemoizedSearchConfigLoader::class . '.inner'),
+            service(CacheTagCollector::class),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset'])
+        ->tag('kernel.event_listener', ['event' => InvalidateCacheEvent::class, 'method' => 'invalidate']);
 
     $services->set(CriteriaArrayConverter::class)
         ->args([

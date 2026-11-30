@@ -12,6 +12,11 @@ Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
 ## Core
 
+### Memoized product search configuration
+
+Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
+`CachedSearchConfigLoader` is deprecated and will be removed in 6.8; inject the `SearchConfigLoader` service instead.
+
 ### CSV exports escape values that start a formula
 
 Values in CSV exports that start with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed, or with the full-width `＝`, `＋`, `－` or `＠`, now get a single quote (`'`) in front.

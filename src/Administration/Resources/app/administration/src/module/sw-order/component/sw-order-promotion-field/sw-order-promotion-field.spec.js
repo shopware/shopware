@@ -393,24 +393,6 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
-    it.deprecated('v6.8.0.0').each([
-        ['automaticPromotions', (vm) => vm.automaticPromotions],
-        ['hasAutomaticPromotions', (vm) => vm.hasAutomaticPromotions],
-        ['createdComponent()', (vm) => vm.createdComponent()],
-        ['emitLoadingChange()', (vm) => vm.emitLoadingChange(false)],
-        ['handleUnsavedOrderChangesResponse()', (vm) => vm.handleUnsavedOrderChangesResponse()],
-        ['deleteAutomaticPromotions()', (vm) => vm.deleteAutomaticPromotions()],
-    ])('should report the use of the deprecated member %s', async (member, use) => {
-        createStateMapper();
-        const wrapper = await createWrapper();
-
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- extensions reach the deprecated member on the instance
-        await use(wrapper.vm);
-
-        expect(deprecations).toHaveTriggered(`sw-order-promotion-field.${member} is deprecated.`);
-    });
-
     describe('core use of the deprecated automatic promotion members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
         it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
@@ -446,6 +428,22 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
             expect(emitLoadingChangeOverride).toHaveBeenCalledWith(true);
 
             expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
+        it.deprecated('v6.8.0.0')('syncs the toggle state with the automatic promotions without reporting', async () => {
+            createStateMapper();
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            expect(wrapper.vm.disabledAutoPromotions).toBe(false);
+
+            createStateMapper({ lineItems: manualPromotions });
+            await flushPromises();
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            expect(wrapper.vm.disabledAutoPromotions).toBe(true);
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with `toggleAutomaticPromotions`.

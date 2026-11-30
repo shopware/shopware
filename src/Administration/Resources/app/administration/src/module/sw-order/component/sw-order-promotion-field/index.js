@@ -288,7 +288,7 @@ export default {
     },
 
     created() {
-        // @deprecated tag:v6.8.0 - Will be removed, automatic promotions without a code are no longer removable
+        // @deprecated tag:v6.8.0 - Will be removed together with this hook, automatic promotions without a code are no longer removable
         if (!Shopware.Feature.isActive('V6_8_0_0')) {
             // Watched inside the guard, so the major never reads the deprecated computed.
             this.$watch('deprecatedAutomaticPromotions', () => {

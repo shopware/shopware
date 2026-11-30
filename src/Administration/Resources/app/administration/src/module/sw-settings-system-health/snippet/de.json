@@ -40,7 +40,8 @@
             "run": "Prüfung ausführen",
             "not-run": "Diese Prüfung lief noch nicht.",
             "category-line": "Prüfung der Kategorie {category}",
-            "checked-at": "Zuletzt {date}"
+            "checked-at": "Zuletzt {date}",
+            "checked-at-outdated": "Zuletzt {date}, veraltet"
         },
         "resolution": {
             "resolve": "Klären"

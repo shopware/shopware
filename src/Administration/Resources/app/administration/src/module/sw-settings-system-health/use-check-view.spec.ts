@@ -15,6 +15,7 @@ describe('module/sw-settings-system-health/use-check-view', () => {
                     message: '',
                     extra: { code: 200 },
                     checkedAt: '2026-11-24T10:00:00+00:00',
+                    stale: false,
                 },
             },
         });

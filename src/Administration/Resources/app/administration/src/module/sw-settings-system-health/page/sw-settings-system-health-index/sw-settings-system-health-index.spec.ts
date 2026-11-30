@@ -11,7 +11,15 @@ function check(name: string, category: string, result: Partial<SystemHealthResul
         result:
             result === null
                 ? null
-                : { status: 'OK', healthy: true, message: '', extra: {}, checkedAt: '2026-11-24T10:00:00+00:00', ...result },
+                : {
+                      status: 'OK',
+                      healthy: true,
+                      message: '',
+                      extra: {},
+                      checkedAt: '2026-11-24T10:00:00+00:00',
+                      stale: false,
+                      ...result,
+                  },
     };
 }
 

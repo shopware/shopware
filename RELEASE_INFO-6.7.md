@@ -192,13 +192,6 @@ The warning about it is only logged in development builds.
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
-### New blocks in the variant delete confirmations
-
-Two new blocks let extensions add a hint to the variant delete confirmations:
-
-- `sw_product_variants_overview_data_grid_action_modals_confirm_delete_text` in `sw-product-variants-overview`
-- `sw_product_modal_variant_generation_upload_info_box` in `sw-product-modal-variant-generation`
-
 ## Storefront
 
 ### Production Vite builds generate JavaScript SBOMs

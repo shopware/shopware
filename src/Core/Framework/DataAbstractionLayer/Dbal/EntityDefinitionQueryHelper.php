@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver\FieldResolverContext;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -367,53 +368,27 @@ class EntityDefinitionQueryHelper
      */
     public function getFieldAccessor(string $fieldName, EntityDefinition $definition, string $root, Context $context): string
     {
-        $fieldName = self::removeExtensionPathSegments($fieldName, $definition, $root);
+        [$field, $definition, $root, $accessor] = $this->resolveFieldAccessor($fieldName, $definition, $root);
 
-        $original = $fieldName;
-        $prefix = $root . '.';
+        return $this->buildInheritedAccessor($field, $root, $definition, $context, $accessor);
+    }
 
-        if (str_starts_with($fieldName, $prefix)) {
-            $fieldName = mb_substr($fieldName, mb_strlen($prefix));
-        } else {
-            $original = $prefix . $original;
+    /**
+     * @return array{string, bool} SQL accessor and whether it reads a JSON datetime
+     */
+    public function getFieldAccessorForComparison(string $fieldName, EntityDefinition $definition, string $root, Context $context): array
+    {
+        [$field, $definition, $root, $accessor] = $this->resolveFieldAccessor($fieldName, $definition, $root);
+        $select = $this->buildInheritedAccessor($field, $root, $definition, $context, $accessor);
+
+        if ($field instanceof TranslatedField) {
+            $field = self::getTranslatedField($definition, $field);
         }
 
-        $fields = $definition->getFields();
-        if ($fields->has($fieldName)) {
-            $field = $fields->get($fieldName);
+        // Building the accessor loads the property mapping for custom fields.
+        $builder = $field->getAccessorBuilder();
 
-            return $this->buildInheritedAccessor($field, $root, $definition, $context, $fieldName);
-        }
-
-        $parts = explode('.', $fieldName);
-        $associationKey = array_shift($parts);
-
-        if (!$fields->has($associationKey)) {
-            throw DataAbstractionLayerException::unmappedField($original, $definition);
-        }
-
-        $field = $fields->get($associationKey);
-
-        // case for json object fields, other fields has now same option to act with more point notations but hasn't to be an association field. E.g. price.gross
-        if (!$field instanceof AssociationField && ($field instanceof StorageAware || $field instanceof TranslatedField)) {
-            return $this->buildInheritedAccessor($field, $root, $definition, $context, $fieldName);
-        }
-
-        if (!$field instanceof AssociationField) {
-            throw DataAbstractionLayerException::unexpectedFieldType($associationKey, AssociationField::class);
-        }
-
-        $referenceDefinition = $field->getReferenceDefinition();
-        if ($field instanceof ManyToManyAssociationField) {
-            $referenceDefinition = $field->getToManyReferenceDefinition();
-        }
-
-        return $this->getFieldAccessor(
-            $original,
-            $referenceDefinition,
-            $root . '.' . $field->getPropertyName(),
-            $context
-        );
+        return [$select, $builder instanceof JsonFieldAccessorBuilder && $builder->isDateTimeAccessor($field, $accessor)];
     }
 
     public static function getAssociationPath(string $accessor, EntityDefinition $definition): ?string
@@ -750,6 +725,55 @@ class EntityDefinitionQueryHelper
                 self::escape($table) . '.' . self::escape('id')
             );
         }
+    }
+
+    /**
+     * @return array{Field, EntityDefinition, string, string}
+     */
+    private function resolveFieldAccessor(string $fieldName, EntityDefinition $definition, string $root): array
+    {
+        $fieldName = self::removeExtensionPathSegments($fieldName, $definition, $root);
+
+        $original = $fieldName;
+        $prefix = $root . '.';
+
+        if (str_starts_with($fieldName, $prefix)) {
+            $fieldName = mb_substr($fieldName, mb_strlen($prefix));
+        } else {
+            $original = $prefix . $original;
+        }
+
+        $fields = $definition->getFields();
+        if ($fields->has($fieldName)) {
+            $field = $fields->get($fieldName);
+
+            return [$field, $definition, $root, $fieldName];
+        }
+
+        $parts = explode('.', $fieldName);
+        $associationKey = array_shift($parts);
+
+        if (!$fields->has($associationKey)) {
+            throw DataAbstractionLayerException::unmappedField($original, $definition);
+        }
+
+        $field = $fields->get($associationKey);
+
+        // case for json object fields, other fields has now same option to act with more point notations but hasn't to be an association field. E.g. price.gross
+        if (!$field instanceof AssociationField && ($field instanceof StorageAware || $field instanceof TranslatedField)) {
+            return [$field, $definition, $root, $fieldName];
+        }
+
+        if (!$field instanceof AssociationField) {
+            throw DataAbstractionLayerException::unexpectedFieldType($associationKey, AssociationField::class);
+        }
+
+        $referenceDefinition = $field->getReferenceDefinition();
+        if ($field instanceof ManyToManyAssociationField) {
+            $referenceDefinition = $field->getToManyReferenceDefinition();
+        }
+
+        return $this->resolveFieldAccessor($original, $referenceDefinition, $root . '.' . $field->getPropertyName());
     }
 
     private function callResolver(FieldResolverContext $context): string

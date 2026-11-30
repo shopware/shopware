@@ -721,9 +721,9 @@ class CustomFieldTest extends TestCase
         $nextDayId = Uuid::randomHex();
 
         $entities = [
-            ['id' => $midnightId, 'custom' => ['datetime' => new \DateTime('1990-01-01')]],
-            ['id' => $noonId, 'custom' => ['datetime' => new \DateTime('1990-01-01T12:00:00')]],
-            ['id' => $nextDayId, 'custom' => ['datetime' => new \DateTime('1990-01-02')]],
+            ['id' => $midnightId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01', new \DateTimeZone('UTC'))]],
+            ['id' => $noonId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01T12:00:00', new \DateTimeZone('UTC'))]],
+            ['id' => $nextDayId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-02', new \DateTimeZone('UTC'))]],
             ['id' => Uuid::randomHex(), 'custom' => ['datetime' => null]],
         ];
 
@@ -736,7 +736,7 @@ class CustomFieldTest extends TestCase
         static::assertEqualsCanonicalizing([$midnightId, $noonId], array_values($result->getEntities()->getIds()));
 
         $criteria = new Criteria();
-        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::GT => '1990-01-01T00:00:00+00:00', RangeFilter::LTE => '1990-01-02 00:00:00.000']));
+        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::GT => '1990-01-01T02:00:00+02:00', RangeFilter::LTE => '1990-01-02 00:00:00.000']));
         $result = $repo->search($criteria, Context::createDefaultContext());
         static::assertEqualsCanonicalizing([$noonId, $nextDayId], array_values($result->getEntities()->getIds()));
     }
@@ -749,16 +749,16 @@ class CustomFieldTest extends TestCase
 
         $repo = $this->getTestRepository();
         $repo->create([
-            ['id' => $id, 'custom' => ['datetime' => new \DateTime('1990-01-01T00:00:00.001')]],
+            ['id' => $id, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01T00:00:00.001', new \DateTimeZone('UTC'))]],
         ], Context::createDefaultContext());
 
         $criteria = new Criteria();
-        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::LT => '1990-01-01 00:00:00.0014']));
+        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::LT => '1990-01-01T02:00:00.0014+02:00']));
         $result = $repo->search($criteria, Context::createDefaultContext());
         static::assertSame([$id], array_values($result->getEntities()->getIds()));
 
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('custom.datetime', '1990-01-01 00:00:00.0014'));
+        $criteria->addFilter(new EqualsFilter('custom.datetime', '1990-01-01T02:00:00.0014+02:00'));
         $result = $repo->search($criteria, Context::createDefaultContext());
         static::assertSame([], array_values($result->getEntities()->getIds()));
     }

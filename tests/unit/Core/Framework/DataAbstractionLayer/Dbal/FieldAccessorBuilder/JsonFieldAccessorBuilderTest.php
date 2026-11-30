@@ -20,8 +20,8 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(JsonFieldAccessorBuilder::class)]
 class JsonFieldAccessorBuilderTest extends TestCase
 {
-    #[DataProvider('castValueProvider')]
-    public function testCastValueUsesTheTypeOfTheFieldAtTheJsonPath(string $accessor, string $expected): void
+    #[DataProvider('accessorTypeProvider')]
+    public function testAccessorIdentifiesJsonDateTimes(string $accessor, bool $expected): void
     {
         $builder = new JsonFieldAccessorBuilder(static::createStub(Connection::class));
 
@@ -33,22 +33,22 @@ class JsonFieldAccessorBuilderTest extends TestCase
             ]),
         ]);
 
-        static::assertSame($expected, $builder->castValue(':value', $field, $accessor));
+        static::assertSame($expected, $builder->isDateTimeAccessor($field, $accessor));
     }
 
-    public static function castValueProvider(): \Generator
+    public static function accessorTypeProvider(): \Generator
     {
-        yield 'datetime field is cast to datetime with microseconds' => ['data.createdAt', 'CAST(:value AS datetime(6))'];
-        yield 'date field in a nested mapping is cast to date' => ['data.child.birthday', 'CAST(:value AS DATE)'];
-        yield 'string field keeps the plain value' => ['data.name', ':value'];
-        yield 'key without mapping keeps the plain value' => ['data.unknown', ':value'];
-        yield 'the whole JSON field keeps the plain value' => ['data', ':value'];
+        yield 'datetime property' => ['data.createdAt', true];
+        yield 'date-only property' => ['data.child.birthday', false];
+        yield 'string property' => ['data.name', false];
+        yield 'unmapped property' => ['data.unknown', false];
+        yield 'whole JSON field' => ['data', false];
     }
 
-    public function testCastValueKeepsTheValueOfANonJsonField(): void
+    public function testDoesNotIdentifyNonJsonDateTimeField(): void
     {
         $builder = new JsonFieldAccessorBuilder(static::createStub(Connection::class));
 
-        static::assertSame(':value', $builder->castValue(':value', new DateTimeField('created_at', 'createdAt'), 'createdAt'));
+        static::assertFalse($builder->isDateTimeAccessor(new DateTimeField('created_at', 'createdAt'), 'createdAt'));
     }
 }

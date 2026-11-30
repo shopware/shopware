@@ -88,12 +88,12 @@ class SqlQueryParserTest extends TestCase
     }
 
     #[DataProvider('equalsFilterOnJsonFieldProvider')]
-    public function testParseEqualsFilterCastsTheValueLikeTheJsonFieldAccessor(string $entityName, string $field, string $expectedValueSql): void
+    public function testParseEqualsFilterCastsOnlyJsonDateTimeValues(string $entityName, string $field, string $expectedValueSql, string $expectedValue): void
     {
         $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
 
         $result = $parser->parse(
-            new EqualsFilter($field, '1990-01-01'),
+            new EqualsFilter($field, '1990-01-01T12:00:00.001234+02:00'),
             $this->getRegistry([UnitDefinition::class, UnitTranslationDefinition::class, JsonDefinition::class])->getByEntityName($entityName),
             Context::createDefaultContext(),
         );
@@ -102,16 +102,16 @@ class SqlQueryParserTest extends TestCase
         static::assertIsString($key);
         static::assertCount(1, $result->getWheres());
         static::assertStringEndsWith(' = ' . str_replace('#key#', $key, $expectedValueSql), $result->getWheres()[0]);
-        static::assertSame('1990-01-01', $result->getParameters()[$key]);
+        static::assertSame($expectedValue, $result->getParameters()[$key]);
     }
 
     public static function equalsFilterOnJsonFieldProvider(): \Generator
     {
-        yield 'datetime custom field is cast to datetime' => [UnitDefinition::ENTITY_NAME, 'customFields.my_date', 'CAST(:#key# AS datetime(6))'];
-        yield 'datetime custom field behind an association is cast to datetime' => [UnitTranslationDefinition::ENTITY_NAME, 'unit_translation.unit.customFields.my_date', 'CAST(:#key# AS datetime(6))'];
-        yield 'datetime custom field reached through an extensions segment is cast to datetime' => [UnitTranslationDefinition::ENTITY_NAME, 'unit_translation.extensions.unit.customFields.my_date', 'CAST(:#key# AS datetime(6))'];
-        yield 'text custom field keeps the plain value' => [UnitDefinition::ENTITY_NAME, 'customFields.my_text', ':#key#'];
-        yield 'date field in the property mapping of a JSON field is cast to date' => [JsonDefinition::ENTITY_NAME, 'root.child.childDate', 'CAST(:#key# AS DATE)'];
+        yield 'datetime custom field' => [UnitDefinition::ENTITY_NAME, 'customFields.my_date', 'CAST(:#key# AS datetime(6))', '1990-01-01 10:00:00.001234'];
+        yield 'datetime custom field behind an association' => [UnitTranslationDefinition::ENTITY_NAME, 'unit_translation.unit.customFields.my_date', 'CAST(:#key# AS datetime(6))', '1990-01-01 10:00:00.001234'];
+        yield 'datetime custom field behind an extension segment' => [UnitTranslationDefinition::ENTITY_NAME, 'unit_translation.extensions.unit.customFields.my_date', 'CAST(:#key# AS datetime(6))', '1990-01-01 10:00:00.001234'];
+        yield 'text custom field keeps the original value' => [UnitDefinition::ENTITY_NAME, 'customFields.my_text', ':#key#', '1990-01-01T12:00:00.001234+02:00'];
+        yield 'date-only JSON field keeps the original value' => [JsonDefinition::ENTITY_NAME, 'root.child.childDate', ':#key#', '1990-01-01T12:00:00.001234+02:00'];
     }
 
     public function testParseRangeFilterCastsBothBoundsOfADatetimeCustomField(): void
@@ -119,7 +119,7 @@ class SqlQueryParserTest extends TestCase
         $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
 
         $result = $parser->parse(
-            new RangeFilter('customFields.my_date', [RangeFilter::GTE => '1990-01-01', RangeFilter::LT => '1990-01-02']),
+            new RangeFilter('customFields.my_date', [RangeFilter::GTE => '1990-01-01', RangeFilter::LT => '1990-01-02T00:00:00Z']),
             $this->getRegistry()->getByEntityName(UnitDefinition::ENTITY_NAME),
             Context::createDefaultContext(),
         );
@@ -129,7 +129,7 @@ class SqlQueryParserTest extends TestCase
         static::assertCount(1, $result->getWheres());
         static::assertStringContainsString(' >= CAST(:' . $keys[0] . ' AS datetime(6))', $result->getWheres()[0]);
         static::assertStringContainsString(' < CAST(:' . $keys[1] . ' AS datetime(6))', $result->getWheres()[0]);
-        static::assertSame(['1990-01-01', '1990-01-02'], array_values($result->getParameters()));
+        static::assertSame(['1990-01-01 00:00:00.000000', '1990-01-02 00:00:00.000000'], array_values($result->getParameters()));
     }
 
     /**

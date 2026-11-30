@@ -7,11 +7,9 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ListField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -126,26 +124,26 @@ class SqlQueryParser
 
         $key = $this->getKey();
 
-        $field = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
+        [$field, $isJsonDateTime] = $this->queryHelper->getFieldAccessorForComparison($query->getField(), $definition, $root, $context);
 
         $where = [];
 
         if ($query->hasParameter(RangeFilter::GT)) {
-            $where[] = $field . ' > ' . $this->castValue(':' . $key, $query->getField(), $definition, $root);
-            $result->addParameter($key, $query->getParameter(RangeFilter::GT));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::GT), $isJsonDateTime);
+            $where[] = $field . ' > ' . $placeholder;
         } elseif ($query->hasParameter(RangeFilter::GTE)) {
-            $where[] = $field . ' >= ' . $this->castValue(':' . $key, $query->getField(), $definition, $root);
-            $result->addParameter($key, $query->getParameter(RangeFilter::GTE));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::GTE), $isJsonDateTime);
+            $where[] = $field . ' >= ' . $placeholder;
         }
 
         $key = $this->getKey();
 
         if ($query->hasParameter(RangeFilter::LT)) {
-            $where[] = $field . ' < ' . $this->castValue(':' . $key, $query->getField(), $definition, $root);
-            $result->addParameter($key, $query->getParameter(RangeFilter::LT));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::LT), $isJsonDateTime);
+            $where[] = $field . ' < ' . $placeholder;
         } elseif ($query->hasParameter(RangeFilter::LTE)) {
-            $where[] = $field . ' <= ' . $this->castValue(':' . $key, $query->getField(), $definition, $root);
-            $result->addParameter($key, $query->getParameter(RangeFilter::LTE));
+            $placeholder = $this->addComparisonParameter($result, $key, $query->getParameter(RangeFilter::LTE), $isJsonDateTime);
+            $where[] = $field . ' <= ' . $placeholder;
         }
 
         $where = '(' . implode(' AND ', $where) . ')';
@@ -270,7 +268,7 @@ class SqlQueryParser
     private function parseEqualsFilter(EqualsFilter $query, EntityDefinition $definition, string $root, Context $context, bool $negated): ParseResult
     {
         $key = $this->getKey();
-        $select = $this->queryHelper->getFieldAccessor($query->getField(), $definition, $root, $context);
+        [$select, $isJsonDateTime] = $this->queryHelper->getFieldAccessorForComparison($query->getField(), $definition, $root, $context);
         $field = $this->queryHelper->getField($query->getField(), $definition, $root);
 
         $result = new ParseResult();
@@ -287,25 +285,14 @@ class SqlQueryParser
             return $result;
         }
 
-        $placeholder = $this->castValue(':' . $key, $query->getField(), $definition, $root);
-        if ($negated || $query->getValue() === null) {
-            $result->addWhere($select . ' <=> ' . $placeholder);
-        } else {
-            $result->addWhere($select . ' = ' . $placeholder);
-        }
-
         $value = $query->getValue();
-        if ($value === null) {
-            $result->addParameter($key, null);
-
-            return $result;
-        }
-
-        if ($field instanceof IdField || $field instanceof FkField) {
+        $operator = $negated || $value === null ? ' <=> ' : ' = ';
+        if ($value !== null && ($field instanceof IdField || $field instanceof FkField)) {
             $value = Uuid::fromHexToBytes((string) $value);
         }
 
-        $result->addParameter($key, $value);
+        $placeholder = $this->addComparisonParameter($result, $key, $value, $isJsonDateTime);
+        $result->addWhere($select . $operator . $placeholder);
 
         return $result;
     }
@@ -355,35 +342,37 @@ class SqlQueryParser
         return $result;
     }
 
-    /**
-     * Casts the placeholder of a value that is compared with a field inside a JSON field to the type of its accessor.
-     */
-    private function castValue(string $placeholder, string $fieldName, EntityDefinition $definition, string $root): string
+    private function addComparisonParameter(ParseResult $result, string $key, string|bool|float|int|null $value, bool $isJsonDateTime): string
     {
-        // Resolve the field from the normalized path, like `EntityDefinitionQueryHelper::getFieldAccessor()`,
-        // so a value behind an `extensions` segment is cast like its accessor.
-        $accessor = EntityDefinitionQueryHelper::removeExtensionPathSegments($fieldName, $definition, $root);
-
-        $field = $this->queryHelper->getField($accessor, $definition, $root);
-        if (!$field instanceof JsonField) {
-            return $placeholder;
+        if ($isJsonDateTime && \is_string($value)) {
+            $value = $this->normalizeDateTime($value);
         }
 
-        $accessorBuilder = $field->getAccessorBuilder();
-        if (!$accessorBuilder instanceof JsonFieldAccessorBuilder) {
-            return $placeholder;
+        $result->addParameter($key, $value);
+
+        // Keep sub-millisecond bounds distinct from the millisecond precision of the JSON accessor.
+        return $isJsonDateTime ? 'CAST(:' . $key . ' AS datetime(6))' : ':' . $key;
+    }
+
+    private function normalizeDateTime(string $value): string
+    {
+        if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?\z/', $value)) {
+            return $value;
         }
 
-        if (str_starts_with($accessor, $root . '.')) {
-            $accessor = mb_substr($accessor, mb_strlen($root) + 1);
+        $utc = new \DateTimeZone('UTC');
+
+        try {
+            $date = new \DateTimeImmutable($value, $utc);
+        } catch (\Exception) {
+            return $value;
         }
 
-        $associationPath = EntityDefinitionQueryHelper::getAssociationPath($accessor, $definition);
-        if ($associationPath !== null) {
-            $accessor = mb_substr($accessor, mb_strlen($associationPath) + 1);
+        if (\DateTimeImmutable::getLastErrors() !== false) {
+            return $value;
         }
 
-        return $accessorBuilder->castValue($placeholder, $field, $accessor);
+        return $date->setTimezone($utc)->format('Y-m-d H:i:s.u');
     }
 
     private function getKey(): string

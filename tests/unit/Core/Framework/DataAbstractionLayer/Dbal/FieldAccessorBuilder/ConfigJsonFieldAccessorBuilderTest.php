@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\ConfigJsonFieldAccessorBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ConfigJsonField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\Log\Package;
 
@@ -18,21 +18,21 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(ConfigJsonFieldAccessorBuilder::class)]
 class ConfigJsonFieldAccessorBuilderTest extends TestCase
 {
-    public function testCastValueResolvesTheFieldBelowTheStorageKey(): void
+    public function testAccessorIdentifiesDateTimeBelowTheStorageKey(): void
     {
         $builder = new ConfigJsonFieldAccessorBuilder(static::createStub(Connection::class));
 
-        $field = new ConfigJsonField('config', 'config', [new DateField('date', 'date')]);
+        $field = new ConfigJsonField('config', 'config', [new DateTimeField('date', 'date')]);
 
-        static::assertSame('CAST(:value AS DATE)', $builder->castValue(':value', $field, 'config.date'));
+        static::assertTrue($builder->isDateTimeAccessor($field, 'config.date'));
     }
 
-    public function testCastValueKeepsTheValueOfOtherJsonFields(): void
+    public function testDoesNotIdentifyOtherJsonFields(): void
     {
         $builder = new ConfigJsonFieldAccessorBuilder(static::createStub(Connection::class));
 
-        $field = new JsonField('config', 'config', [new DateField('date', 'date')]);
+        $field = new JsonField('config', 'config', [new DateTimeField('date', 'date')]);
 
-        static::assertSame(':value', $builder->castValue(':value', $field, 'config.date'));
+        static::assertFalse($builder->isDateTimeAccessor($field, 'config.date'));
     }
 }

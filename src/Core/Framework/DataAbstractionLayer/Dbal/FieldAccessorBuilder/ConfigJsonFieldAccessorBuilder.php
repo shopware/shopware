@@ -22,13 +22,10 @@ class ConfigJsonFieldAccessorBuilder extends JsonFieldAccessorBuilder
         return parent::buildAccessor($root, $field, $context, $this->getStorageAccessor($field, $accessor));
     }
 
-    public function castValue(string $value, Field $field, string $accessor): string
+    public function isDateTimeAccessor(Field $field, string $accessor): bool
     {
-        if (!$field instanceof ConfigJsonField) {
-            return $value;
-        }
-
-        return parent::castValue($value, $field, $this->getStorageAccessor($field, $accessor));
+        return $field instanceof ConfigJsonField
+            && parent::isDateTimeAccessor($field, $this->getStorageAccessor($field, $accessor));
     }
 
     private function getStorageAccessor(ConfigJsonField $field, string $accessor): string

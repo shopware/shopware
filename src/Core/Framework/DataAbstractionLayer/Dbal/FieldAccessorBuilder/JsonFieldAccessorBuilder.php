@@ -58,29 +58,15 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
         return \sprintf('IF(JSON_TYPE(%s) != "NULL", %s, NULL)', $jsonValueExpr, $accessor);
     }
 
-    /**
-     * Casts a value expression to the type of the accessor for the same JSON path,
-     * so a comparison with that accessor does not depend on implicit type conversion of the database.
-     */
-    public function castValue(string $value, Field $field, string $accessor): string
+    public function isDateTimeAccessor(Field $field, string $accessor): bool
     {
         if (!$field instanceof JsonField) {
-            return $value;
+            return false;
         }
 
         $jsonPath = $this->getJsonPath($field, $accessor);
-        if ($jsonPath === null) {
-            return $value;
-        }
 
-        // Cast the value with full fractional precision, so a sub-millisecond bound keeps its order
-        // against the column, which the accessor reads as datetime(3).
-        $type = $this->getCastType($this->getField($jsonPath, $field->getPropertyMapping()), 'datetime(6)');
-        if ($type === null) {
-            return $value;
-        }
-
-        return \sprintf('CAST(%s AS %s)', $value, $type);
+        return $jsonPath !== null && $this->getField($jsonPath, $field->getPropertyMapping()) instanceof DateTimeField;
     }
 
     private function getJsonPath(JsonField $field, string $accessor): ?string
@@ -158,21 +144,15 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
             );
         }
 
-        $type = $this->getCastType($field);
-        if ($type !== null) {
-            return \sprintf('CAST(JSON_UNQUOTE(%s) AS %s)', $jsonValueExpr, $type);
+        if ($field instanceof DateTimeField) {
+            return \sprintf('CAST(JSON_UNQUOTE(%s) AS datetime(3))', $jsonValueExpr);
+        }
+
+        if ($field instanceof DateField) {
+            return \sprintf('CAST(JSON_UNQUOTE(%s) AS DATE)', $jsonValueExpr);
         }
 
         // The CONVERT is required for mariadb support (mysqls JSON_UNQUOTE returns utf8mb4)
         return \sprintf('CONVERT(JSON_UNQUOTE(%s) USING "utf8mb4") COLLATE utf8mb4_unicode_ci', $jsonValueExpr);
-    }
-
-    private function getCastType(?Field $field, string $dateTime = 'datetime(3)'): ?string
-    {
-        return match (true) {
-            $field instanceof DateTimeField => $dateTime,
-            $field instanceof DateField => 'DATE',
-            default => null,
-        };
     }
 }

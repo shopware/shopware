@@ -357,6 +357,32 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(deleteUser).toHaveBeenCalledTimes(disabled ? 0 : 1);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23576
+     */
+    it('rejects a delete confirmation after administrator permissions are revoked', async () => {
+        const deleteUser = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);
+        await flushPromises();
+        const deleteAction = wrapper.findComponent('.sw-settings-user-list__user-delete-action');
+        deleteAction.vm.$emit('click');
+        await flushPromises();
+
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: false });
+        await flushPromises();
+        const confirmation = wrapper
+            .findComponent('.sw-settings-user-list__delete-modal')
+            .findAllComponents({ name: 'mt-button' })
+            .find((button) => button.text() === 'global.default.delete');
+        confirmation.vm.$emit('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(true);
+        expect(wrapper.findComponent('sw-verify-user-modal-stub').exists()).toBe(false);
+        expect(deleteUser).not.toHaveBeenCalled();
+    });
+
     it('should add avatar media as association', async () => {
         wrapper = await createWrapper(['users_and_permissions.editor']);
         await flushPromises();

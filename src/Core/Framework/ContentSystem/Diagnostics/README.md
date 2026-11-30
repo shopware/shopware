@@ -21,6 +21,7 @@ Produces a `LayoutAnalysis` for a layout element tree: per-element property reso
 | `MismatchedReferenceType` | Intrinsic | Error |
 | `MismatchedPropertyType` | Intrinsic | Error |
 | `UnknownStyleOption` | Intrinsic | Error |
+| `NestedRepeatedSlot` | Intrinsic | Error |
 | `OrphanedProvider` | Intrinsic | Warning |
 | `DanglingLanguage` | Intrinsic | Warning |
 | `UnresolvedRequired` | Binding | Error |
@@ -30,7 +31,7 @@ Produces a `LayoutAnalysis` for a layout element tree: per-element property reso
 | `InvalidMapping` | Binding | Error |
 | `UnresolvedOptional` | Binding | Warning |
 
-The per-violation reporting rules, `MismatchedReferenceType`, `DanglingLanguage` and `UnfilledRequiredInput` included, are in [docs/violation-rules.md](docs/violation-rules.md).
+The per-violation reporting rules, `MismatchedReferenceType`, `DanglingLanguage`, `UnfilledRequiredInput` and `NestedRepeatedSlot` included, are in [docs/violation-rules.md](docs/violation-rules.md).
 
 ## Mapping checks
 

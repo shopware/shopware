@@ -12,6 +12,16 @@
 
 - `UnknownStyleOption` (intrinsic, error) is reported once per `style` key of an element that the style option registry's strict `all()` does not know, keyed on the option name. It reports and never repairs; the write still rejects it. Which surface shows the code differs. The diagnose route and the draft mutation routes carry it in their 200 diagnostics body (the persisted mutation routes commit before diagnosing, so the write rejects first). The preview route turns it into an `elementTypesInvalid` 400 carrying the message (not the code) via `DraftLayoutChecker`. The DAL write never produces it, because the `Layout/Codec/StoredTreeConstraints` descriptor rejects an unknown option during `encode()`, which pre-empts the gate (see [Constraint errors at the write](#constraint-errors-at-the-write)).
 
+## Nested repeated slot
+
+- `NestedRepeatedSlot` (intrinsic, error) is reported once per filled repeated slot that sits inside the content of another repeated slot, at any depth.
+  It is keyed on the element that owns the inner slot, with a null key.
+  A slot is repeated when the owning type declares [`repeat`](../../Layout/Type/docs/custom-types.md#repeated-slots) on it.
+  An empty repeated slot never reports, and the outer slot never reports.
+  An unregistered component declares no repeated slot, because `UnregisteredComponent` already reports it.
+  Being intrinsic, the violation refuses a `content_layout` write through `Validation/ContentLayoutWriteValidator`, fails the preview through `DraftLayoutChecker`,
+  and appears in the 200 body of the diagnose route and the draft mutation routes.
+
 ## Stored requirement resolution
 
 - `storedRequirementViolation()` runs one `resolveType()` call per stored `DataRequirement` the element carries (not only one recorded in `attributedSpecifications`) and reports exactly one outcome. A client-defect resolve failure is `InvalidConfig`. A resolve that succeeds but produces a type not assignable to the property's declared reference FQCN is `MismatchedReferenceType`. A resolve that succeeds and fits produces no violation (`Resolution/ElementResolver` reports it as a `Stored` resolution instead, never a `candidates` menu entry). `MismatchedReferenceType` is intrinsic, not binding-scope: the mismatch is a property of the element's own stored wiring, independent of any bound root source.

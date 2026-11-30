@@ -5,6 +5,8 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Specification;
 use Shopware\Core\Framework\Log\Package;
 
 /**
+ * @phpstan-import-type SlotRepeatSchema from SlotRepeatSpecification
+ *
  * @phpstan-type SlotSchema = array{
  *     name: string,
  *     maxElements: int|null,
@@ -12,7 +14,8 @@ use Shopware\Core\Framework\Log\Package;
  *     title?: string,
  *     titleSnippet?: string,
  *     descriptionSnippet?: string,
- *     description: string
+ *     description: string,
+ *     repeat: SlotRepeatSchema|null
  * }
  */
 #[Package('framework')]
@@ -29,6 +32,7 @@ final readonly class SlotSpecification
         private ?int $maxElements,
         private array $allowList,
         private string $description,
+        private ?SlotRepeatSpecification $repeat = null,
         private ?string $title = null,
         private ?string $titleSnippet = null,
         private ?string $descriptionSnippet = null,
@@ -38,6 +42,14 @@ final readonly class SlotSpecification
     public function name(): string
     {
         return $this->name;
+    }
+
+    /**
+     * Null for a slot the template renders once.
+     */
+    public function repeat(): ?SlotRepeatSpecification
+    {
+        return $this->repeat;
     }
 
     /**
@@ -53,6 +65,7 @@ final readonly class SlotSpecification
             ...($this->titleSnippet !== null ? ['titleSnippet' => $this->titleSnippet] : []),
             ...($this->descriptionSnippet !== null ? ['descriptionSnippet' => $this->descriptionSnippet] : []),
             'description' => $this->description,
+            'repeat' => $this->repeat?->toSchema(),
         ];
     }
 }

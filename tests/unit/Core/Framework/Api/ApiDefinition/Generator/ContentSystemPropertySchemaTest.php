@@ -10,6 +10,8 @@ use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApiFileLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Breakpoint;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -45,6 +47,28 @@ class ContentSystemPropertySchemaTest extends TestCase
         $serialized['properties']['nested']['items'] = null;
         static::assertFalse($validator->validate(json_decode(json_encode($serialized, \JSON_THROW_ON_ERROR)), $schema)->isValid());
         $serialized['properties']['nested'] = (object) ['type' => null];
+        static::assertFalse($validator->validate(json_decode(json_encode($serialized, \JSON_THROW_ON_ERROR)), $schema)->isValid());
+    }
+
+    public function testSlotSpecificationsMatchTheSerializedShape(): void
+    {
+        $path = \dirname(__DIR__, 7) . '/src/Core/Framework/Api/ApiDefinition/Generator/Schema/AdminApi';
+        $document = (new OpenApiFileLoader([$path]))->loadOpenapiSpecification();
+        $document['slotSchema'] = $document['paths']['/_info/content-system-element-types.json']['get']['responses']['200']['content']['application/json']['schema']['properties']['types']['items']['properties']['slots']['items'];
+        $validator = new Validator(null, 20, false);
+        $resolver = $validator->resolver();
+        static::assertNotNull($resolver);
+        static::assertTrue($resolver->registerRaw(Helper::toJSON($document), 'https://schema.shopware.test/admin.json'));
+        $schema = 'https://schema.shopware.test/admin.json#/slotSchema';
+
+        $once = new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Media.');
+        static::assertTrue($validator->validate(json_decode(json_encode($once->toSchema(), \JSON_THROW_ON_ERROR)), $schema)->isValid());
+
+        $repeated = new SlotSpecification('product-card', null, [], 'Per product.', new SlotRepeatSpecification('listing', 'product'));
+        $serialized = $repeated->toSchema();
+        static::assertTrue($validator->validate(json_decode(json_encode($serialized, \JSON_THROW_ON_ERROR)), $schema)->isValid());
+
+        unset($serialized['repeat']['as']);
         static::assertFalse($validator->validate(json_decode(json_encode($serialized, \JSON_THROW_ON_ERROR)), $schema)->isValid());
     }
 

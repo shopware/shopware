@@ -837,6 +837,10 @@
             "title": "Produktraster",
             "description": "Ersetzt das Standard-Produktraster durch Deine eigenen Elemente."
           },
+          "product-card": {
+            "title": "Produktkarte",
+            "description": "Ersetzt die Standard-Produktkarte jedes gelisteten Produkts durch Deine eigenen Elemente."
+          },
           "pagination": {
             "title": "Seitennavigation",
             "description": "Ersetzt die Standard-Seitennavigation durch Deine eigenen Elemente."
@@ -1120,7 +1124,9 @@
         "childElementCount": "1 Element | {count} Elemente",
         "configureElement": "Element konfigurieren",
         "duplicateElement": "Element duplizieren",
-        "deleteElement": "Element löschen"
+        "deleteElement": "Element löschen",
+        "repeatedSlot": "pro Eintrag",
+        "repeatedSlotHint": "Wird für jeden Eintrag aus „{over}“ einmal angezeigt"
       },
       "preview": {
         "title": "Vorschau",

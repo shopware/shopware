@@ -72,7 +72,8 @@ class LayoutDiagnostics
 
     /**
      * Flattens the tree and runs the checks in a fixed order. The strict style option view is read once for
-     * the whole analysis. The duplicate-id check runs once as a cross-element batch over the whole tree.
+     * the whole analysis. The duplicate-id and nested repeated slot checks run once as cross-element batches over
+     * the whole tree.
      * Every element then runs its intrinsic checks, resolves its available context, and resolves its
      * properties. Ordinary binding checks run only when `$rootContext` is not null; mapping checks follow the
      * explicit root source and reporting flag, including source-less inline findings with null root context.
@@ -104,6 +105,10 @@ class LayoutDiagnostics
 
         foreach ((new StoredTree($tree))->duplicateElementIds() as $id) {
             $violations[] = Violation::duplicateElementId($id);
+        }
+
+        foreach ($this->nestedRepeatedSlotViolations($tree, insideRepeatedSlot: false) as $violation) {
+            $violations[] = $violation;
         }
 
         foreach ($elements as $element) {
@@ -257,6 +262,61 @@ class LayoutDiagnostics
         }
 
         return $violations;
+    }
+
+    /**
+     * @param list<StoredElement> $elements
+     *
+     * @return list<Violation>
+     */
+    private function nestedRepeatedSlotViolations(array $elements, bool $insideRepeatedSlot): array
+    {
+        $violations = [];
+
+        foreach ($elements as $element) {
+            $repeatedSlotNames = $this->repeatedSlotNames($element->component);
+
+            foreach ($element->slots as $slotName => $children) {
+                $repeated = \in_array($slotName, $repeatedSlotNames, true);
+
+                // WHY: The owner of the inner slot is reported, because that slot adds the second loop.
+                if ($repeated && $insideRepeatedSlot && $children !== []) {
+                    $violations[] = new Violation(
+                        ViolationCode::NestedRepeatedSlot,
+                        $element->id,
+                        null,
+                        \sprintf('Repeated slot "%s" is filled inside another repeated slot. Nested repeated slots are not supported.', $slotName),
+                    );
+                }
+
+                foreach ($this->nestedRepeatedSlotViolations($children, $insideRepeatedSlot || $repeated) as $violation) {
+                    $violations[] = $violation;
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function repeatedSlotNames(string $component): array
+    {
+        // WHY: An unregistered component is reported as UnregisteredComponent, not as a slot defect.
+        if (!$this->registry->has($component)) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach ($this->registry->get($component)->slots() as $slot) {
+            if ($slot->repeat() !== null) {
+                $names[] = $slot->name();
+            }
+        }
+
+        return $names;
     }
 
     /**

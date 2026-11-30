@@ -8,11 +8,13 @@ use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufactu
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\Sorting\ProductSortingCollection;
 use Shopware\Core\Content\Product\SalesChannel\Sorting\ProductSortingEntity;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
+use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\EntityResult;
@@ -89,6 +91,7 @@ class ProductListingComponentTest extends TestCase
         static::assertSame([
             'filters-panel',
             'product-grid',
+            'product-card',
             'pagination',
         ], $slots);
     }
@@ -123,6 +126,39 @@ class ProductListingComponentTest extends TestCase
 
         static::assertStringContainsString('data-component="Sw:Product:Sorting"', $withoutLayoutSwitch);
         static::assertStringNotContainsString('data-component="Sw:Product:LayoutSwitch"', $withoutLayoutSwitch);
+    }
+
+    /**
+     * The listing's slots reach the product-card slot only through the outer scope of the grid container, whose own
+     * `slots` prop shadows them inside its content block.
+     */
+    public function testRendersTheProductCardSlotOncePerProductInOneGridCellEach(): void
+    {
+        $html = $this->render([
+            'listing' => $this->listing(3, 3),
+            'slots' => [
+                'product-card' => [
+                    new RenderedElement('box-image', 'Sw:Content:Text', ['text' => '<p>Image</p>']),
+                    new RenderedElement('box-price', 'Sw:Content:Text', ['text' => '<p>Price</p>']),
+                ],
+            ],
+        ]);
+
+        $cells = $this->productGridCells($html);
+        static::assertCount(3, $cells);
+
+        foreach ($cells as $index => $cell) {
+            static::assertSame(['sw-product-listing__product-card'], $this->classTokens($cell));
+
+            $instances = [];
+            foreach ($cell->childNodes as $child) {
+                if ($child instanceof \DOMElement) {
+                    $instances[] = [$child->getAttribute('data-element-id'), $child->getAttribute('data-element-item')];
+                }
+            }
+
+            static::assertSame([['box-image', (string) $index], ['box-price', (string) $index]], $instances);
+        }
     }
 
     private function requestStack(): RequestStack
@@ -170,8 +206,49 @@ class ProductListingComponentTest extends TestCase
         return $node->getAttribute('style');
     }
 
-    private function listing(int $total = 0): ProductListingResult
+    /**
+     * @return list<\DOMElement>
+     */
+    private function productGridCells(string $html): array
     {
+        $document = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<!DOCTYPE html><html><body>' . $html . '</body></html>');
+        libxml_clear_errors();
+
+        $cells = (new \DOMXPath($document))->query(
+            '//*[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__grid ")]'
+            . '/*[contains(concat(" ", normalize-space(@class), " "), " sw-grid-container__inner ")]/*'
+        );
+        static::assertInstanceOf(\DOMNodeList::class, $cells);
+
+        $elements = [];
+        foreach ($cells as $cell) {
+            static::assertInstanceOf(\DOMElement::class, $cell);
+            $elements[] = $cell;
+        }
+
+        return $elements;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function classTokens(\DOMElement $element): array
+    {
+        return array_values(array_filter(explode(' ', $element->getAttribute('class'))));
+    }
+
+    private function listing(int $total = 0, int $productCount = 0): ProductListingResult
+    {
+        $products = new ProductCollection();
+        for ($index = 0; $index < $productCount; ++$index) {
+            $product = new SalesChannelProductEntity();
+            $product->setId(Uuid::randomHex());
+            $product->setTranslated(['name' => 'Product ' . $index]);
+            $products->add($product);
+        }
+
         $manufacturer = new ProductManufacturerEntity();
         $manufacturer->setId(Uuid::randomHex());
         $manufacturer->setTranslated(['name' => 'Shopware AG']);
@@ -183,7 +260,7 @@ class ProductListingComponentTest extends TestCase
         $result = new EntitySearchResult(
             ProductDefinition::ENTITY_NAME,
             $total,
-            new ProductCollection(),
+            $products,
             $aggregations,
             new Criteria(),
             Context::createDefaultContext()

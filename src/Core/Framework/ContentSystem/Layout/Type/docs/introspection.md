@@ -36,7 +36,7 @@ Response:
         }
       },
       "slots": [
-        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "title": "Actions", "description": "..." }
+        { "name": "actions", "maxElements": 3, "allowList": ["Sw:Content:Button"], "title": "Actions", "description": "...", "repeat": null }
       ],
       "storageSchema": {
         "<propertyName>": { "kind": "property", "type": "string", "required": true },
@@ -62,6 +62,9 @@ Response:
 A property `type` is a primitive name (`string`, `boolean`, `integer`, `number`), `object`, `array`, an FQCN for hydrated data, or a list of types.
 Objects describe named members through `properties`; arrays describe their entries through `items`.
 These nested declarations describe values but do not recursively validate stored values.
+
+A slot's `repeat` is `null`, or `{ "over": "<property>", "as": "<name>" }` for a slot the template renders once per item of the collection property `over`.
+See [Repeated slots](custom-types.md#repeated-slots).
 
 `icon` is the Meteor icon name used by the sidebar tree and as the picker fallback.
 `illustration` is the independent SVG filename without its extension, or `null` when none is declared.

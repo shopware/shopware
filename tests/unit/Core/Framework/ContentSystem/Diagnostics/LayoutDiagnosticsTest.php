@@ -38,6 +38,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\Sty
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -549,6 +552,67 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics([])->analyze($tree, null)->report;
 
         static::assertFalse($report->isWellFormed());
+        static::assertSame(ViolationCode::UnregisteredComponent, $this->onlyIntrinsicError($report->intrinsicErrors())->code);
+    }
+
+    public function testReportsAFilledRepeatedSlotInsideAnotherRepeatedSlotOnItsOwner(): void
+    {
+        $inner = StoredElementBuilder::create('Sw:Loop', 'inner')->withSlot('card', [new StoredElement('text', 'Sw:Block')])->build();
+        $wrapper = StoredElementBuilder::create('Sw:Loop', 'wrapper')->withSlot('plain', [$inner])->build();
+        $outer = StoredElementBuilder::create('Sw:Loop', 'outer')->withSlot('card', [$wrapper])->build();
+
+        $report = $this->repeatingDiagnostics()->analyze([$outer], null)->report;
+
+        static::assertFalse($report->isWellFormed());
+        $error = $this->onlyIntrinsicError($report->intrinsicErrors());
+        static::assertSame(ViolationCode::NestedRepeatedSlot, $error->code);
+        static::assertSame('inner', $error->elementId);
+        static::assertNull($error->key);
+        static::assertSame('Repeated slot "card" is filled inside another repeated slot. Nested repeated slots are not supported.', $error->message);
+    }
+
+    /**
+     * @return iterable<string, array{StoredElement}>
+     */
+    public static function repeatedSlotWithoutNestingProvider(): iterable
+    {
+        yield 'a filled repeated slot with a plain slot below it' => [
+            StoredElementBuilder::create('Sw:Loop', 'outer')->withSlot('card', [
+                StoredElementBuilder::create('Sw:Loop', 'inner')->withSlot('plain', [new StoredElement('text', 'Sw:Block')])->build(),
+            ])->build(),
+        ];
+
+        yield 'an empty repeated slot inside a repeated slot' => [
+            StoredElementBuilder::create('Sw:Loop', 'outer')->withSlot('card', [
+                StoredElementBuilder::create('Sw:Loop', 'inner')->withSlot('card', [])->build(),
+            ])->build(),
+        ];
+
+        yield 'two repeated slots side by side' => [
+            StoredElementBuilder::create('Sw:Loop', 'outer')->withSlot('plain', [
+                StoredElementBuilder::create('Sw:Loop', 'first')->withSlot('card', [new StoredElement('a', 'Sw:Block')])->build(),
+                StoredElementBuilder::create('Sw:Loop', 'second')->withSlot('card', [new StoredElement('b', 'Sw:Block')])->build(),
+            ])->build(),
+        ];
+    }
+
+    #[DataProvider('repeatedSlotWithoutNestingProvider')]
+    public function testAcceptsRepeatedSlotsThatDoNotNest(StoredElement $root): void
+    {
+        $report = $this->repeatingDiagnostics()->analyze([$root], null)->report;
+
+        static::assertTrue($report->isWellFormed());
+        static::assertSame([], $report->violations);
+    }
+
+    public function testReportsOnlyTheUnregisteredComponentInsideARepeatedSlot(): void
+    {
+        $outer = StoredElementBuilder::create('Sw:Loop', 'outer')->withSlot('card', [
+            StoredElementBuilder::create('Sw:Missing', 'missing')->withSlot('card', [new StoredElement('text', 'Sw:Block')])->build(),
+        ])->build();
+
+        $report = $this->repeatingDiagnostics()->analyze([$outer], null)->report;
+
         static::assertSame(ViolationCode::UnregisteredComponent, $this->onlyIntrinsicError($report->intrinsicErrors())->code);
     }
 
@@ -1899,6 +1963,26 @@ class LayoutDiagnosticsTest extends TestCase
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
         )->analyze([$element], [])->report;
+    }
+
+    private function repeatingDiagnostics(): LayoutDiagnostics
+    {
+        return $this->diagnostics([
+            'Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build(),
+            'Sw:Loop' => new ContentSystemElementTypeSpecification(
+                'Sw:Loop',
+                'Loop',
+                '',
+                null,
+                null,
+                new CopilotSpecification('', []),
+                [],
+                [
+                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', 'item')),
+                    new SlotSpecification('plain', null, [], ''),
+                ],
+            ),
+        ]);
     }
 
     /**

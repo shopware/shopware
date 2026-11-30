@@ -27,6 +27,7 @@ enum ViolationCode: string
     case UnknownStyleOption = 'unknown_style_option';
     case DanglingLanguage = 'dangling_language';
     case InvalidMapping = 'invalid_mapping';
+    case NestedRepeatedSlot = 'nested_repeated_slot';
 
     public function scope(): ViolationScope
     {
@@ -38,6 +39,7 @@ enum ViolationCode: string
             self::MismatchedPropertyType,
             self::UnknownStyleOption,
             self::DanglingLanguage,
+            self::NestedRepeatedSlot,
             self::OrphanedProvider => ViolationScope::Intrinsic,
             self::UnresolvedRequired,
             self::AmbiguousRequired,
@@ -60,6 +62,7 @@ enum ViolationCode: string
             self::MismatchedReferenceType,
             self::MismatchedPropertyType,
             self::UnknownStyleOption,
+            self::NestedRepeatedSlot,
             self::UnresolvedRequired,
             self::AmbiguousRequired,
             self::BrokenRequiredChain,

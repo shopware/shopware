@@ -837,6 +837,10 @@
             "title": "Product grid",
             "description": "Replaces the default product grid with your own elements."
           },
+          "product-card": {
+            "title": "Product card",
+            "description": "Replaces the default product card of each listed product with your own elements."
+          },
           "pagination": {
             "title": "Pagination",
             "description": "Replaces the default pagination with your own elements."
@@ -1120,7 +1124,9 @@
         "childElementCount": "1 element | {count} elements",
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
-        "deleteElement": "Delete element"
+        "deleteElement": "Delete element",
+        "repeatedSlot": "per item",
+        "repeatedSlotHint": "Rendered once for each item of \"{over}\""
       },
       "preview": {
         "title": "Preview",

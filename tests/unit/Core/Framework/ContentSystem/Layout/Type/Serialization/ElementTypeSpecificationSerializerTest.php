@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeS
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\CopilotSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\ElementTypeSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\PropertySpecificationDto;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotRepeatSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotSpecificationDto;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Validation;
@@ -358,6 +359,7 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame('Media', $dto->slots[0]->title);
         static::assertSame('plugin.card.slots.media.title', $dto->slots[0]->titleSnippet);
         static::assertSame('plugin.card.slots.media.description', $dto->slots[0]->descriptionSnippet);
+        static::assertNull($dto->slots[0]->repeat);
     }
 
     #[TestDox('leaves absent slot title and snippets unset')]
@@ -368,6 +370,48 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertNull($dto->slots[0]->title);
         static::assertNull($dto->slots[0]->titleSnippet);
         static::assertNull($dto->slots[0]->descriptionSnippet);
+    }
+
+    public function testPopulatesSlotRepeatFromInput(): void
+    {
+        $dto = $this->serializer->denormalize([
+            'meta' => $this->buildMinimalMeta(),
+            'slots' => [
+                ['name' => 'product-card', 'repeat' => ['over' => 'listing', 'as' => 'product']],
+            ],
+        ]);
+
+        static::assertEquals(new SlotRepeatSpecificationDto(over: 'listing', as: 'product'), $dto->slots[0]->repeat);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, list<string>}>
+     */
+    public static function malformedSlotRepeatProvider(): iterable
+    {
+        yield 'a bare string reports both missing keys' => ['listing', ['slots[0].repeat.over', 'slots[0].repeat.as']];
+        yield 'a map without the item name reports the missing key' => [['over' => 'listing'], ['slots[0].repeat.as']];
+    }
+
+    /**
+     * @param list<string> $expectedPaths
+     */
+    #[DataProvider('malformedSlotRepeatProvider')]
+    public function testLeavesAMalformedSlotRepeatToValidation(mixed $repeat, array $expectedPaths): void
+    {
+        $dto = $this->serializer->denormalize([
+            'meta' => $this->buildMinimalMeta(),
+            'properties' => ['listing' => ['type' => 'string', 'title' => 'Listing', 'description' => 'Entries.']],
+            'slots' => [['name' => 'entry', 'repeat' => $repeat]],
+        ]);
+        $violations = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($dto);
+
+        $paths = [];
+        foreach ($violations as $violation) {
+            $paths[] = $violation->getPropertyPath();
+        }
+
+        static::assertSame($expectedPaths, $paths);
     }
 
     /**
@@ -595,6 +639,7 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame('Media', $normalized['slots'][0]['title']);
         static::assertSame('plugin.card.slots.media.title', $normalized['slots'][0]['titleSnippet']);
         static::assertSame('plugin.card.slots.media.description', $normalized['slots'][0]['descriptionSnippet']);
+        static::assertArrayNotHasKey('repeat', $normalized['slots'][0]);
     }
 
     /**
@@ -691,6 +736,17 @@ class ElementTypeSpecificationSerializerTest extends TestCase
 
         static::assertArrayNotHasKey('title', $normalized['properties']['text']);
         static::assertArrayNotHasKey('description', $normalized['properties']['text']);
+    }
+
+    public function testNormalizesSlotRepeat(): void
+    {
+        $dto = $this->buildMinimalDto(slots: [
+            new SlotSpecificationDto('product-card', null, [], '', new SlotRepeatSpecificationDto(over: 'listing', as: 'product')),
+        ]);
+
+        $normalized = $this->serializer->normalize($dto);
+
+        static::assertSame(['over' => 'listing', 'as' => 'product'], $normalized['slots'][0]['repeat']);
     }
 
     #[TestDox('omits empty description, title and snippets from normalized slot output')]

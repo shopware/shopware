@@ -137,13 +137,51 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 `inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
 
 **`slots`** (optional): Each slot has a `name`.
-Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`.
+Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)).
 The Administration shows `title` instead of the slot name and keeps the name when `title` is absent.
 `titleSnippet` translates the title, and `descriptionSnippet` names a short user-facing explanation of the slot; see [Administration translations](../../../docs/extending.md#administration-translations).
 `description` stays the technical description for introspection and agents and is not shown in the Administration.
 A slot name PHP casts to an integer, such as `12`, is unusable: a stored element rejects an integer slot key (`invalidMapKey`, see [stored-model.md](../../../docs/principles/stored-model.md#every-map-key-is-a-string-and-the-module-rejects-an-integer-castable-key-never-coerces-it)), so no child can be stored under it.
 
 **`bindings`** (optional): Inline binding specifications for this type. See [Custom Binding Specifications](../../../Binding/docs/custom-specifications.md).
+
+### Repeated slots
+
+`repeat` declares that the component's template renders the slot once per item of a collection.
+
+```yaml
+slots:
+  - name: product-card
+    description: "Rendered once per product of the listing."
+    repeat:
+      over: listing
+      as: product
+```
+
+`over` names a top-level property of the same type that holds the collection.
+`as` names one item of the collection inside the slot.
+Both are required, non-blank and free of dots, and the type load fails with `ELEMENT_TYPE_LOAD_FAILED` otherwise.
+
+`repeat` only describes the loop.
+The template performs it, so the declaration and the template must agree.
+The template renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
+
+```twig
+{% for product in listing.entities.elements %}
+    <twig:Slot name="product-card" :itemIndex="loop.index0">
+        <twig:Sw:Product:Card :product="product" />
+    </twig:Slot>
+{% endfor %}
+```
+
+The slot content is stored once and rendered once per item, so the same `data-element-id` occurs once per item in the DOM.
+Each top-level element of the slot carries the item index in `data-element-item`.
+A descendant of a top-level element carries no index and is told apart by its closest marked ancestor.
+
+Inside a repeated slot, an element must not derive a document-unique value, such as an HTML `id`, from its element id alone, because every item repeats it.
+`Sw:Tabs:Panel`, `Sw:Tabs:Tab` and `Sw:Product:CrossSelling` derive HTML ids this way, so they render duplicate ids when placed in a repeated slot.
+
+The layout write rejects a filled repeated slot inside the content of another repeated slot as `nested_repeated_slot`.
 
 ## Collision Detection
 

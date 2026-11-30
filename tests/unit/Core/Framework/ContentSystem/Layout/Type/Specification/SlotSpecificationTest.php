@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Type\Specifica
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
@@ -34,6 +35,7 @@ class SlotSpecificationTest extends TestCase
             'titleSnippet' => 'plugin.card.slots.media.title',
             'descriptionSnippet' => 'plugin.card.slots.media.description',
             'description' => 'Product media.',
+            'repeat' => null,
         ], $slot->toSchema());
     }
 
@@ -47,6 +49,21 @@ class SlotSpecificationTest extends TestCase
             'maxElements' => null,
             'allowList' => [],
             'description' => 'Footer area.',
+            'repeat' => null,
         ], $slot->toSchema());
+    }
+
+    public function testPublishesANullRepeatForASlotRenderedOnce(): void
+    {
+        static::assertNull((new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Media slot.'))->repeat());
+    }
+
+    public function testPublishesTheRepeatOfARepeatedSlot(): void
+    {
+        $repeat = new SlotRepeatSpecification('listing', 'product');
+        $slot = new SlotSpecification('product-card', null, [], 'Per product.', $repeat);
+
+        static::assertSame($repeat, $slot->repeat());
+        static::assertSame(['over' => 'listing', 'as' => 'product'], $slot->toSchema()['repeat']);
     }
 }

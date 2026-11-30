@@ -256,8 +256,130 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 description: '',
                 elements: [],
                 addBlockedReason: null,
+                repeatedOver: null,
             },
         ]);
+    });
+
+    it('names the repeated collection by its property key when the type declares no title for it', () => {
+        const vm = {
+            contentElement: {
+                component: 'Acme:Loop',
+                slots: {},
+            },
+            elementTypeStore: {
+                getByName: () => ({
+                    properties: {},
+                    slots: [
+                        { name: 'entry', repeat: { over: 'entries', as: 'entry' } },
+                    ],
+                }),
+            },
+            resolveAddBlockedReason: () => null,
+            $te: () => false,
+            $t: (key: string) => key,
+        };
+
+        expect(computed.slotEntries.call(vm)).toEqual([
+            expect.objectContaining({
+                name: 'entry',
+                repeatedOver: 'entries',
+            }),
+        ]);
+    });
+
+    it('names the repeated collection by its declared title when no snippet resolves', () => {
+        const vm = {
+            contentElement: {
+                component: 'Acme:Loop',
+                slots: {},
+            },
+            elementTypeStore: {
+                getByName: () => ({
+                    properties: {
+                        entries: { title: 'Entries' },
+                    },
+                    slots: [
+                        { name: 'entry', repeat: { over: 'entries', as: 'entry' } },
+                    ],
+                }),
+            },
+            resolveAddBlockedReason: () => null,
+            $te: () => false,
+            $t: (key: string) => key,
+        };
+
+        expect(computed.slotEntries.call(vm)).toEqual([
+            expect.objectContaining({
+                name: 'entry',
+                repeatedOver: 'Entries',
+            }),
+        ]);
+    });
+
+    it('marks only the slot its type repeats per item', () => {
+        const getStore = jest.spyOn(Shopware.Store, 'get').mockReturnValue({
+            getByName: () => ({
+                properties: {
+                    listing: { title: 'Listing', titleSnippet: 'listing.title' },
+                },
+                slots: [
+                    { name: 'product-grid', repeat: null },
+                    { name: 'product-card', repeat: { over: 'listing', as: 'product' } },
+                ],
+            }),
+        } as never);
+        const wrapper = mount(sidebarTreeNodeComponent, {
+            props: {
+                element: {
+                    id: 'listing-id',
+                    component: 'Sw:Product:Listing',
+                    slots: {},
+                } as never,
+            },
+            global: {
+                provide: {
+                    acl: {
+                        can: () => true,
+                    },
+                },
+                mocks: {
+                    $te: (key: string) => key === 'listing.title',
+                    $t: (key: string, params?: Record<string, string>) => {
+                        if (key === 'listing.title') {
+                            return 'Produktliste';
+                        }
+
+                        return params ? `${key} ${JSON.stringify(params)}` : key;
+                    },
+                },
+                directives: {
+                    draggable: {},
+                    droppable: {},
+                },
+                stubs: {
+                    'mt-icon': true,
+                    'mt-badge': {
+                        template: '<span><slot /></span>',
+                    },
+                },
+            },
+        });
+
+        try {
+            const headers = wrapper.findAll('.sw-experience-studio-sidebar-tree-node__slot-header');
+            expect(headers).toHaveLength(2);
+            expect(headers[0].find('.sw-experience-studio-sidebar-tree-node__slot-repeat').exists()).toBe(false);
+
+            const badge = headers[1].get('.sw-experience-studio-sidebar-tree-node__slot-repeat');
+            expect(badge.text()).toBe('sw-experience-studio.detail.sidebarTree.repeatedSlot');
+            expect(badge.attributes('title')).toBe(
+                'sw-experience-studio.detail.sidebarTree.repeatedSlotHint {"over":"Produktliste"}',
+            );
+        } finally {
+            wrapper.unmount();
+            getStore.mockRestore();
+        }
     });
 
     it('emits move payload when dropping an element into a slot', () => {

@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\CopilotSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\ElementTypeSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\PropertySpecificationDto;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotRepeatSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotSpecificationDto;
 use Shopware\Core\Framework\Log\Package;
 
@@ -48,6 +49,10 @@ class ElementTypeSpecificationSerializer
                 maxElements: $slotData['maxElements'] ?? null,
                 allowList: $slotData['allowList'] ?? [],
                 description: $slotData['description'] ?? '',
+                repeat: isset($slotData['repeat']) ? new SlotRepeatSpecificationDto(
+                    over: $slotData['repeat']['over'] ?? '',
+                    as: $slotData['repeat']['as'] ?? '',
+                ) : null,
                 title: $slotData['title'] ?? null,
                 titleSnippet: $slotData['titleSnippet'] ?? null,
                 descriptionSnippet: $slotData['descriptionSnippet'] ?? null,
@@ -143,6 +148,9 @@ class ElementTypeSpecificationSerializer
                 }
                 if ($slot->description !== '') {
                     $slotData['description'] = $slot->description;
+                }
+                if ($slot->repeat !== null) {
+                    $slotData['repeat'] = ['over' => $slot->repeat->over, 'as' => $slot->repeat->as];
                 }
                 $slots[] = $slotData;
             }

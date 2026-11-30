@@ -63,3 +63,8 @@ slots:
     descriptionSnippet: "test.card.slots.media.description"
   - name: footer
     description: "Footer area."
+  - name: entry
+    description: "Rendered once per entry."
+    repeat:
+      over: product
+      as: entry

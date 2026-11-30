@@ -33,6 +33,9 @@
     'data-component-options': listingOptions|json_encode,
 } %}
 
+{# WHY: The grid container's own slots prop shadows this one inside its content block. A filled slot gets one wrapper per product, so its elements share one grid cell. #}
+{% set productCardFilled = (slots['product-card'] ?? []) is not empty %}
+
 {% set listingLayout = app.request.get('listingLayout') %}
 {% set singleColumnGrid = { columns: [{ type: 'auto' }], areas: [['a1']] } %}
 {% set toolbarGrid = {
@@ -85,10 +88,20 @@
                     :gridLayout="listingGrid"
                     gap="16">
                     {% for product in listing.entities.elements %}
-                        <twig:Sw:Product:Card
-                            :product="product"
-                            :layout="listingLayout ? listingLayout : 'default'"
-                        />
+                        {% set productCard %}
+                            <twig:Slot name="product-card" :itemIndex="loop.index0">
+                                <twig:Sw:Product:Card
+                                    :product="product"
+                                    :layout="listingLayout ? listingLayout : 'default'"
+                                />
+                            </twig:Slot>
+                        {% endset %}
+
+                        {% if productCardFilled %}
+                            <div class="sw-product-listing__product-card">{{ productCard }}</div>
+                        {% else %}
+                            {{ productCard }}
+                        {% endif %}
                     {% endfor %}
                 </twig:Sw:Grid:Container>
             </twig:Slot>

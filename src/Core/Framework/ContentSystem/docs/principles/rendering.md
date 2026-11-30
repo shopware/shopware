@@ -21,11 +21,16 @@ writes, so a tree that bypassed it or came from a listener would render unchecke
 the storefront's `data-element-id` and the decomposed format's `assignments` address an element by its id, so a repeated
 id would address two elements.
 
+Exceptions: The storefront renders the content of a [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots) once per item, so one element's `data-element-id` occurs once per item in the DOM.
+The id stays unique in the rendered forest.
+`data-element-item` on each top-level element of the slot tells the occurrences apart.
+
 In code:
 
 - `ContentPipeline::load()` checks `prePruneForest` and the finished forest for a repeated id.
 - `WiringPlanner::plan()` validates `prePruneForest`.
 - `ContentRouteRenderingTest` pins that a wiring defect fails the render in FULL and in SKELETON.
+- `ProductListingComponentTest` pins that each item of the `product-card` slot marks its top-level elements with the item index.
 - See [pipeline-steps.md](../pipeline-steps.md).
 
 ## Structure is a function independent of rendering mode

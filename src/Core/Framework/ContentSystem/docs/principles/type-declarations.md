@@ -9,10 +9,13 @@ A stored element's `providesContext` and `acceptsContext` entries in the layout 
 Why: A type-level required consumer would apply at element creation, without ancestors or [root context](README.md#glossary), and block the write where nothing supplies the key.
 
 Exceptions: `resolvedBy` offers loader-backed default wiring through `DefaultBindingSpecificationSynthesizer`. A mappable property's `defaultMapping` offers an initial typed source only for compatible fresh scaffolds. Neither declares a mandatory consumer. Direct DAL writes do not seed mapping consumers; see [mapping initialization](data-mapping.md#initialization-preserves-authored-choices).
+A slot's `repeat` names the collection property that the component's template loops over and the name of one item inside the slot.
+It states a fact about the template, wires nothing and declares no consumer.
 
 In code:
 
 - `PropertySpecificationDto` has no wiring field.
+- `SlotRepeatSpecification` carries only `over` and `as`, and `SlotRepeatOverPropertyValidator` admits only an `over` that names a top-level property of the same type.
 - `ContextDistributor` reads each element's own `contextDefinitions`.
 - See [output-schema.md](../../Layout/Type/docs/output-schema.md).
 

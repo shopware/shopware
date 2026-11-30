@@ -5,7 +5,7 @@ import { anchorLanguageId } from '../../util/element-settings.util';
 import { type ContentElementLabelSegment, getContentElementLabelSegments } from '../../util/content-element-label.util';
 import { getInlineMappingLabel } from '../../util/element-mapping.util';
 import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
-import { translateContentSystemText } from '../../util/content-system-translation.util';
+import { getRepeatedSlotCollectionTitle, translateContentSystemText } from '../../util/content-system-translation.util';
 import { walkContentElements } from '../../util/content-element.util';
 import { announceHoveredDropZones, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
@@ -61,6 +61,8 @@ type SlotEntry = {
     elements: ContentElementNode[];
     /** Translated reason why nothing can be added, `null` when adding is possible. */
     addBlockedReason: string | null;
+    /** Translated title of the collection the storefront repeats the slot over, `null` for a slot rendered once. */
+    repeatedOver: string | null;
 };
 
 /**
@@ -213,7 +215,8 @@ export default Shopware.Component.wrapComponentConfig({
 
         slotEntries(): SlotEntry[] {
             const slots = this.contentElement.slots ?? {};
-            const definedSlots = this.elementTypeStore.getByName(this.contentElement.component)?.slots ?? [];
+            const type = this.elementTypeStore.getByName(this.contentElement.component);
+            const definedSlots = type?.slots ?? [];
             const slotNames = Array.from(
                 new Set([
                     ...definedSlots.map((slot) => slot.name),
@@ -235,6 +238,7 @@ export default Shopware.Component.wrapComponentConfig({
                     description: translateContentSystemText(definition?.descriptionSnippet, '', this.$te, this.$t),
                     elements: Array.isArray(slots[name]) ? slots[name] : [],
                     addBlockedReason: this.resolveAddBlockedReason(name),
+                    repeatedOver: getRepeatedSlotCollectionTitle(type, definition, this.$te, this.$t),
                 };
             });
         },

@@ -149,7 +149,7 @@
                                                         "type": "array",
                                                         "items": {
                                                             "type": "object",
-                                                            "required": ["name", "maxElements", "allowList", "description"],
+                                                            "required": ["name", "maxElements", "allowList", "description", "repeat"],
                                                             "properties": {
                                                                 "name": {
                                                                     "type": "string"
@@ -177,6 +177,21 @@
                                                                 },
                                                                 "description": {
                                                                     "type": "string"
+                                                                },
+                                                                "repeat": {
+                                                                    "type": ["object", "null"],
+                                                                    "description": "Null for a slot rendered once. Otherwise the template renders the slot content once per item of the collection property `over`, offering one item under the name `as`.",
+                                                                    "required": ["over", "as"],
+                                                                    "properties": {
+                                                                        "over": {
+                                                                            "type": "string",
+                                                                            "description": "A top-level property of this type that holds the collection."
+                                                                        },
+                                                                        "as": {
+                                                                            "type": "string",
+                                                                            "description": "The name under which one item of the collection is offered inside the slot."
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }

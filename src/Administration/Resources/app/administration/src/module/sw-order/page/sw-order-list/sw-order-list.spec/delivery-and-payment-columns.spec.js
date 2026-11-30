@@ -151,9 +151,8 @@ describe('src/module/sw-order/page/sw-order-list delivery and payment columns', 
     });
 
     describe('core use of the deprecated members', () => {
-        // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState`, `getTransactionState` and `updateCriteria`.
+        // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState` and `getTransactionState`.
         it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
-            const updateCriteria = jest.fn();
             Shopware.Component.override('sw-order-list', {
                 methods: {
                     getDeliveryAddress() {
@@ -165,18 +164,14 @@ describe('src/module/sw-order/page/sw-order-list delivery and payment columns', 
                     getTransactionState() {
                         return stateOf('Override Paid');
                     },
-                    updateCriteria,
                 },
             });
             const wrapper = await createWrapper();
             await showOrder(wrapper, createOrder());
-            const filter = Criteria.equals('orderNumber', '10000');
-            await changeFilterCriteria(wrapper, [filter]);
 
             expect(wrapper.text()).toContain('Override Street 1');
             expect(wrapper.text()).toContain('Override Shipped');
             expect(wrapper.text()).toContain('Override Paid');
-            expect(updateCriteria).toHaveBeenCalledWith([filter]);
             expect(deprecations).not.toHaveTriggered('sw-order-list.');
         });
 

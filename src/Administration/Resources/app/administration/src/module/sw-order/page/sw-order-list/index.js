@@ -460,74 +460,62 @@ export default {
         },
 
         getVariantFromPaymentState(order) {
-            const technicalName = this.orderTransactionState(order)?.technicalName;
+            // @deprecated tag:v6.8.0 - `getTransactionState` will be removed, every order has a primaryOrderTransaction in 6.8, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                const technicalName = order.primaryOrderTransaction?.stateMachineState?.technicalName;
+
+                return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
+            }
+
+            const technicalName = Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order))?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
         },
 
         getVariantFromDeliveryState(order) {
-            const technicalName = this.orderDeliveryState(order)?.technicalName;
+            // @deprecated tag:v6.8.0 - `getDeliveryState` will be removed, every order has a primaryOrderDelivery in 6.8, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                const technicalName = order.primaryOrderDelivery?.stateMachineState?.technicalName;
+
+                return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
+            }
+
+            const technicalName = Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order))?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
         },
 
         /**
          * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getDeliveryAddress`
          *
-         * The shipping address the delivery address column shows for `order`.
+         * Calls `getDeliveryAddress` for the template with its deprecation silenced,
+         * so an override of it keeps working.
          */
-        orderDeliveryAddress(order) {
-            // @deprecated tag:v6.8.0 - `getDeliveryAddress` will be removed, use order.primaryOrderDelivery.shippingOrderAddress instead, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return order.primaryOrderDelivery?.shippingOrderAddress ?? null;
-            }
-
+        deprecatedGetDeliveryAddress(order) {
             return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryAddress(order));
         },
 
         /**
          * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getDeliveryState`
          *
-         * The delivery state the delivery state column shows for `order`.
+         * Calls `getDeliveryState` for the template with its deprecation silenced,
+         * so an override of it keeps working.
          */
-        orderDeliveryState(order) {
-            // @deprecated tag:v6.8.0 - `getDeliveryState` will be removed, use order.primaryOrderDelivery.stateMachineState instead, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return order.primaryOrderDelivery?.stateMachineState ?? null;
-            }
-
+        deprecatedGetDeliveryState(order) {
             return Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order));
         },
 
         /**
          * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getTransactionState`
          *
-         * The payment state the transaction state column shows for `order`.
+         * Calls `getTransactionState` for the template with its deprecation silenced,
+         * so an override of it keeps working.
          */
-        orderTransactionState(order) {
-            // @deprecated tag:v6.8.0 - `getTransactionState` will be removed, use order.primaryOrderTransaction.stateMachineState instead, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return order.primaryOrderTransaction?.stateMachineState ?? null;
-            }
-
+        deprecatedGetTransactionState(order) {
             return Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
-        },
-
-        /**
-         * @private
-         *
-         * Applies the criteria of the filter sidebar to the listing.
-         */
-        onFilterCriteriaChanged(criteria) {
-            // @deprecated tag:v6.8.0 - `updateCriteria` of this component will be removed, use the listing mixin implementation directly, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
-                return;
-            }
-
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                this.updateCriteria(criteria);
-            });
         },
 
         onDelete(id) {

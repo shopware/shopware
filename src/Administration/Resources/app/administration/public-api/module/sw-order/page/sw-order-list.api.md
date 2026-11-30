@@ -49,6 +49,9 @@ computed
 
 methods
   createdComponent(): any
+  deprecatedGetDeliveryAddress(order: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedGetDeliveryState(order: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedGetTransactionState(order: any): any  [deprecated tag:v6.8.0] [private]
   disableDeletion(order: any): any
   getList(): Promise<any>
   getOrderColumns(): any
@@ -62,11 +65,7 @@ methods
   onConfirmDelete(id: any): Promise<any>
   onDelete(id: any): any
   onEdit(order: any): any
-  onFilterCriteriaChanged(criteria: any): any  [private]
   onInlineEditSave(order: any): any
-  orderDeliveryAddress(order: any): any  [private]
-  orderDeliveryState(order: any): any  [private]
-  orderTransactionState(order: any): any  [private]
 
 blocks
   sw_order_list

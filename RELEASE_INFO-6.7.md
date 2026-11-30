@@ -79,6 +79,13 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Product configurator is loaded once per request
+
+`ProductConfiguratorLoader::load()` now returns the configurator it already loaded for the same product and sales channel context, instead of reading it again.
+The product detail route and the buy-box CMS element no longer load it twice.
+The loader implements `ResetInterface`.
+If you decorate `ProductConfiguratorLoader` by extending it, override `reset()` and call `reset()` of the decorated loader.
+
 ## API
 
 ### Store API media schema allows `null` where responses send it

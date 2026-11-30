@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Product\Api;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Content\Media\Upload\PresignedMediaUploadService;
 use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentConfig;
 use Shopware\Core\Content\Product\Api\ProductActionController;
@@ -94,7 +95,7 @@ class ProductActionControllerTest extends TestCase
         $controller = new ProductActionController(
             static::createStub(VariantCombinationLoader::class),
             new ProductTypeRegistry([]),
-            new ProductDocumentConfig($this->eventDispatcher, ['pdf', 'docx'], 1024, ['pdf', 'docx', '264']),
+            new ProductDocumentConfig($this->eventDispatcher, ['pdf', 'docx'], 1024, new MediaFileExtensionListProvider($this->eventDispatcher, ['pdf', 'docx', '264'], [])),
             $presignedMediaUploadService,
         );
 

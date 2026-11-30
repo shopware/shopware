@@ -29,7 +29,7 @@ class ProductActionControllerTest extends TestCase
 
         $settings = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertIsArray($settings);
-        static::assertSame(['pdf', 'docx', 'jpg', 'jpeg', 'png'], $settings['allowedExtensions']);
+        static::assertSame(['jpg', 'jpeg', 'png', 'pdf', 'docx'], $settings['allowedExtensions']);
         static::assertContains('application/pdf', $settings['allowedMimeTypesByExtension']['pdf']);
         static::assertSame(MemorySizeCalculator::getMaxUploadSize(20 * 1024 * 1024), $settings['maxFileSize']);
     }

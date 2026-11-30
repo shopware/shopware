@@ -75,7 +75,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {
-            return readDeprecatedComputed(this, 'isAgenticCommerce');
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
         },
 
         editorConfig() {

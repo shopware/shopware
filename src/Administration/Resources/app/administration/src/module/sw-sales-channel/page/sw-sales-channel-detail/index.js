@@ -166,7 +166,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {
-            return readDeprecatedComputed(this, 'isAgenticCommerce');
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
         },
 
         /**
@@ -177,7 +177,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedHasSwagAgenticCommercePlugin() {
-            return readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin');
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasSwagAgenticCommercePlugin');
         },
 
         /**
@@ -188,7 +188,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedShowAgenticCommerceDeprecationBanner() {
-            return readDeprecatedComputed(this, 'showAgenticCommerceDeprecationBanner');
+            return readDeprecatedComputed('V6_8_0_0', this, 'showAgenticCommerceDeprecationBanner');
         },
 
         isProductExportChannel() {
@@ -360,7 +360,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedDefaultAgenticCommerceExportConfig() {
-            return readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig');
+            return readDeprecatedComputed('V6_8_0_0', this, 'defaultAgenticCommerceExportConfig');
         },
     },
 

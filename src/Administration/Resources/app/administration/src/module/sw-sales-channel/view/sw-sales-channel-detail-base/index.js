@@ -161,7 +161,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {
-            return readDeprecatedComputed(this, 'isAgenticCommerce');
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
         },
 
         isProductExportChannel() {
@@ -224,7 +224,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedResolvedAgenticCommerceExportConfig() {
-            return readDeprecatedComputed(this, 'resolvedAgenticCommerceExportConfig');
+            return readDeprecatedComputed('V6_8_0_0', this, 'resolvedAgenticCommerceExportConfig');
         },
 
         isHeadlessSalesChannel() {

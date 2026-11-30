@@ -7,27 +7,23 @@ import type { StateData } from '@shopware-ag/dive/state';
 import { loadDIVE } from './utils/spatial-dive-load-util';
 
 /**
- * Fetches the scene state behind the URL, or null when it cannot be loaded.
+ * Fetches the scene state behind the URL. Rejects when it cannot be loaded or is not a JSON object.
  */
-async function loadSceneState(sceneStateUrl: string): Promise<StateData | null> {
-    try {
-        const response = await fetch(sceneStateUrl, { headers: { Accept: 'application/json' } });
+async function loadSceneState(sceneStateUrl: string): Promise<StateData> {
+    const response = await fetch(sceneStateUrl, { headers: { Accept: 'application/json' } });
 
-        if (!response.ok) {
-            return null;
-        }
-
-        const state: unknown = await response.json();
-
-        // A string would be loaded as a model URI, so only a plain object counts as scene state.
-        if (typeof state !== 'object' || state === null || Array.isArray(state)) {
-            return null;
-        }
-
-        return state as StateData;
-    } catch {
-        return null;
+    if (!response.ok) {
+        throw new Error(`The scene state at ${sceneStateUrl} could not be loaded: HTTP ${response.status}`);
     }
+
+    const state: unknown = await response.json();
+
+    // A string would be loaded as a model URI, so only a plain object counts as scene state.
+    if (typeof state !== 'object' || state === null || Array.isArray(state)) {
+        throw new Error(`The scene state at ${sceneStateUrl} is not a JSON object`);
+    }
+
+    return state as StateData;
 }
 
 /**
@@ -168,15 +164,12 @@ export default class SpatialBaseViewerPlugin extends Plugin {
 
     /**
      * Builds the viewer for this canvas: from the scene state behind `sceneStateUrl` when the option is set,
-     * from the model URL otherwise. Returning null leaves the canvas empty.
+     * from the model URL otherwise. Returning null leaves the canvas empty;
+     * a rejection, also when the scene state cannot be loaded, puts the viewer into its error state.
      */
     protected async createQuickView(modelUrl: string): Promise<QuickView | null> {
         if (this.options.sceneStateUrl) {
             const state = await loadSceneState(this.options.sceneStateUrl);
-
-            if (state === null) {
-                return null;
-            }
 
             return window.DIVEQuickViewPlugin.QuickView(state, { autoStart: false, canvas: this.canvas });
         }

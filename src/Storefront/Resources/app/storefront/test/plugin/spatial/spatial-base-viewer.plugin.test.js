@@ -695,6 +695,10 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             objects: [{ id: 'chair', uri: 'https://shop.example.com/media/chair.glb' }],
         };
 
+        function stateResponse(body, status = 200) {
+            return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) };
+        }
+
         function respondWith(response) {
             global.fetch = jest.fn().mockResolvedValue(response);
         }
@@ -704,7 +708,7 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
         });
 
         test('builds the viewer from the scene state behind the state url', async () => {
-            respondWith({ ok: true, json: () => Promise.resolve(sceneState) });
+            respondWith(stateResponse(sceneState));
             const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
 
             await plugin.initViewer();
@@ -720,7 +724,7 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             ['without a state url', {}],
             ['with an empty state url', { sceneStateUrl: null }],
         ])('builds the viewer from the model url %s', async (_, stateOptions) => {
-            respondWith({ ok: true, json: () => Promise.resolve(sceneState) });
+            respondWith(stateResponse(sceneState));
             const plugin = createPlugin({ modelUrl: 'http://test/file.glb', sliderPosition: 0, ...stateOptions });
 
             await plugin.initViewer();
@@ -733,7 +737,7 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
         });
 
         test('requests the state once when an extension builds the viewer from it itself', async () => {
-            respondWith({ ok: true, json: () => Promise.resolve(sceneState) });
+            respondWith(stateResponse(sceneState));
             class OwnSceneViewerPlugin extends SpatialBaseViewerPlugin {
                 async createQuickView(modelUrl) {
                     if (!this.options.sceneStateUrl) {
@@ -753,45 +757,24 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledTimes(1);
         });
 
-        test('leaves the canvas empty when the state url cannot be reached', async () => {
-            global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
-
-            await plugin.initViewer();
-
-            expect(plugin.dive).toBeUndefined();
-            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
-        });
-
-        test('leaves the canvas empty when the state url answers with an error', async () => {
-            respondWith({ ok: false, status: 404, json: () => Promise.resolve({ message: 'Not Found' }) });
-            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
-
-            await plugin.initViewer();
-
-            expect(plugin.dive).toBeUndefined();
-            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
-        });
-
-        test('leaves the canvas empty when the state url answers with something other than JSON', async () => {
-            respondWith({ ok: true, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
-            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
-
-            await plugin.initViewer();
-
-            expect(plugin.dive).toBeUndefined();
-            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
-        });
-
         test.each([
-            ['a string', 'https://shop.example.com/media/chair.glb'],
-            ['a list', [sceneState]],
-            ['null', null],
-        ])('leaves the canvas empty when the state is %s instead of a scene', async (_, body) => {
-            respondWith({ ok: true, json: () => Promise.resolve(body) });
+            ['the state url cannot be reached', async () => {
+                throw new TypeError('Failed to fetch');
+            }],
+            ['the state url answers with an error', async () => stateResponse({ message: 'Not Found' }, 404)],
+            ['the state url answers with something other than JSON', async () => ({
+                ok: true,
+                status: 200,
+                json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+            })],
+            ['the state is a string instead of a scene', async () => stateResponse('https://shop.example.com/media/chair.glb')],
+            ['the state is a list instead of a scene', async () => stateResponse([sceneState])],
+            ['the state is null instead of a scene', async () => stateResponse(null)],
+        ])('rejects without building a viewer when %s', async (_, fetchState) => {
+            global.fetch = jest.fn(fetchState);
             const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
 
-            await plugin.initViewer();
+            await expect(plugin.initViewer()).rejects.toThrow();
 
             expect(plugin.dive).toBeUndefined();
             expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();

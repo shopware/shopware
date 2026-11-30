@@ -246,7 +246,7 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`.
 When it is set, the viewer fetches the DIVE scene state JSON from that URL and shows the whole scene instead of the model behind `modelUrl`.
 Without it, the viewers show the model as before.
-A state that cannot be fetched or is not a JSON object leaves the canvas empty.
+A state that cannot be fetched or is not a JSON object disables the slide, as a model that cannot be loaded does.
 
 ```twig
 <canvas

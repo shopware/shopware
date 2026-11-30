@@ -49,23 +49,21 @@ export default function describeGalleryViewerSceneState(ViewerPlugin) {
             expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledWith(sceneState, { autoStart: false, canvas });
         });
 
-        test('shows an empty canvas when the scene state cannot be loaded', async () => {
-            global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+        test.each([
+            ['the scene state cannot be loaded', () => {
+                global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+            }],
+            ['the viewer cannot show the scene state', () => {
+                window.DIVEQuickViewPlugin.QuickView.mockRejectedValue(new Error('Invalid scene state'));
+            }],
+        ])('disables the slide when %s', async (_, fail) => {
+            fail();
             const plugin = createPlugin({ sceneStateUrl, sliderPosition: 0 });
 
             await plugin.init();
 
             expect(plugin.dive).toBeUndefined();
             expect(plugin.ready).toBe(true);
-            expect(slide.classList.contains('gallery-slider-canvas-disabled')).toBe(false);
-        });
-
-        test('disables the slide when the viewer cannot show the scene state', async () => {
-            window.DIVEQuickViewPlugin.QuickView.mockRejectedValue(new Error('Invalid scene state'));
-            const plugin = createPlugin({ sceneStateUrl, sliderPosition: 0 });
-
-            await plugin.init();
-
             expect(slide.classList.contains('gallery-slider-canvas-disabled')).toBe(true);
         });
     });

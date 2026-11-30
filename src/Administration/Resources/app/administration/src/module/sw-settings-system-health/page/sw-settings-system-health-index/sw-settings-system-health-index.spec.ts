@@ -81,7 +81,9 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
             .fn()
             .mockResolvedValueOnce([failing])
             .mockResolvedValueOnce([failing])
-            .mockResolvedValueOnce([check('AppUrlVerification', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00' })]);
+            .mockResolvedValueOnce([
+                check('AppUrlVerification', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00', stale: false }),
+            ]);
         const { wrapper, run } = await createWrapper(getChecks);
 
         await wrapper.find('.check-row').trigger('click');

@@ -27,7 +27,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[CoversClass(McpExceptionListener::class)]
 class McpExceptionListenerTest extends TestCase
 {
-    private const DRIVER_MESSAGE = 'SQLSTATE[HY000] [1045] Access denied for user \'dbuser\'@\'10.0.0.5\' (using password: YES)';
+    private const DRIVER_MESSAGE = 'SQLSTATE[HY000] [2002] Connection refused';
 
     public function testSubscribedEventsContainsExceptionEvent(): void
     {
@@ -377,7 +377,7 @@ class McpExceptionListenerTest extends TestCase
 
     private function createConnectionException(): ConnectionException
     {
-        return new ConnectionException(new PDOException(self::DRIVER_MESSAGE, null, 1045), null);
+        return new ConnectionException(new PDOException(self::DRIVER_MESSAGE, null, 2002), null);
     }
 
     /**

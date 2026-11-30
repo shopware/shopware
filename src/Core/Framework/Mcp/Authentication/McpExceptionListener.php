@@ -91,7 +91,6 @@ class McpExceptionListener implements EventSubscriberInterface
         $message = $exception->getMessage();
 
         if (!$this->debug && $exception instanceof ConnectionException) {
-            // The driver message can name the database user and host.
             $message = Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR];
         }
 

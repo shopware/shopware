@@ -9,18 +9,17 @@ tags: [customer, b2b]
 
 Registering a commercial account always requires a first and last name, and `Settings > Login & Registration` offers no way to turn that off. Issue [#15321](https://github.com/shopware/shopware/issues/15321) states the case: a legal transaction with a GmbH or an AG is a transaction with a legal entity, and a legal entity has no first and last name. The same issue asks for the company name to become an account level field for commercial customers in the Administration, where today it exists only on the address.
 
-We want the shop to decide. A merchant should be able to set the contact person to required, optional or hidden, and the company name should take over as the identity when there is none.
+We want the shop to decide. A merchant should be able to set the contact person to required or optional, and the company name should take over as the identity when there is none.
 
 ## Decision
 
-Add two settings that make the contact person flexible for commercial accounts, and one resolved name that every consumer reads instead of concatenating the two columns.
+Add one setting that makes the contact person optional for commercial accounts, and one resolved name that every consumer reads instead of concatenating the two columns.
 
 ```
-core.loginRegistration.showNameFieldsForCompanyAccounts
 core.loginRegistration.nameFieldsRequiredForCompanyAccounts
 ```
 
-Both default to on, so nothing changes until a merchant switches one off. A hidden field is never required, so the first implies the second, the same rule the phone number and birthday pairs follow. There is no gate on `core.loginRegistration.showAccountTypeSelection`: the account type of a write comes from the request first and the authenticated customer second, so a registration without a selection is a private one and keeps the names required, while a logged in commercial customer stays one.
+It defaults to on, so nothing changes until a merchant switches it off. The first and last name fields stay visible either way. A second setting to hide them was dropped: a commercial customer who wants to name a contact person can still do so, and one switch is easier to understand than a pair where one implies the other. There is no gate on `core.loginRegistration.showAccountTypeSelection`: the account type of a write comes from the request first and the authenticated customer second, so a registration without a selection is a private one and keeps the names required, while a logged in commercial customer stays one.
 
 To achieve this we touch the following scopes.
 
@@ -159,7 +158,7 @@ There is no runtime patching of the customer for the render. A shop that customi
 
 ### Storefront
 
-The name fields follow the account type `<select>` through a dedicated `CompanyNameFieldsPlugin` that toggles the required rule with `window.formValidation.setFieldRequired()` and `setFieldNotRequired()`, and hides and disables the fields when the setting hides them, so a hidden name is not submitted and a stored one survives an edit. `FormFieldTogglePlugin` is not reused for two reasons: one select carries one toggle configuration in its data attributes and the account type select already drives the company fields, and the "shown but optional" state needs the required marker to follow the select while the fields stay visible, which that plugin only does together with visibility. The template reads the two settings straight from `config()`, like the phone number pair. The sidebar and the account overview read `customer.displayName`.
+The name fields follow the account type `<select>` through a dedicated `CompanyNameFieldsPlugin` that toggles the required rule with `window.formValidation.setFieldRequired()` and `setFieldNotRequired()`. The fields stay visible. `FormFieldTogglePlugin` is not reused for two reasons: one select carries one toggle configuration in its data attributes and the account type select already drives the company fields, and the optional state needs the required marker to follow the select while the fields stay visible, which that plugin only does together with visibility. The template reads the setting straight from `config()`, like the phone number pair. The sidebar and the account overview read `customer.displayName`.
 
 ```twig
 {# server rendered starting state #}
@@ -171,15 +170,9 @@ validationRules: personNameRequired ? 'required' : ''
 
 ```js
 // the visitor can switch type without a reload, so the state has to follow
-const isCompany = this._select.value === this.options.businessValue;
-const shown = !isCompany || this.options.shown;
-const required = !isCompany || (this.options.shown && this.options.required);
-
-this.el.classList.toggle(this.options.hiddenCls, !shown);
+const required = this._select.value !== this.options.businessValue || this.options.required;
 
 this._fields.forEach((field) => {
-    shown ? field.removeAttribute('disabled') : field.setAttribute('disabled', 'disabled');
-
     required
         ? window.formValidation.setFieldRequired(field)
         : window.formValidation.setFieldNotRequired(field);
@@ -188,7 +181,7 @@ this._fields.forEach((field) => {
 
 ### Administration
 
-The two name fields become optional only when both settings allow it. One API service, `companyAccountNameFieldsService`, mirrors `areRequired()` for the sales channel of the customer through the internal action route `GET /api/_action/customer/company-account-name-fields`, and only the three pages that save a customer call it: the create page, the detail page and the order customer modal. The base form and the card receive the answer as a prop and stay strict until it arrives. The company field is required for every commercial account there, whether or not the contact person is, because a commercial account in the Administration is created by a merchant who knows the company. Every read only place, the customer list, the order list, the search bar, the dashboard and the tag assignments, reads `displayName` from the API response instead of resolving the rule again in JavaScript.
+The two name fields become optional only when the setting allows it. One API service, `companyAccountNameFieldsService`, mirrors `areRequired()` for the sales channel of the customer through the internal action route `GET /api/_action/customer/company-account-name-fields`, and only the three pages that save a customer call it: the create page, the detail page and the order customer modal. The base form and the card receive the answer as a prop and stay strict until it arrives. The company field is required for every commercial account there, whether or not the contact person is, because a commercial account in the Administration is created by a merchant who knows the company. Every read only place, the customer list, the order list, the search bar, the dashboard and the tag assignments, reads `displayName` from the API response instead of resolving the rule again in JavaScript.
 
 The detail card already edits the account level company; the create page did not, so a customer created there carried the company on the billing address only. `Customers > New customer` gains the field in the account section for the commercial type, so the company is persisted on the customer from the start. This is a requirement of its own in the issue, not a side effect of the name change. A migration copies the company from the default billing address into accounts the Administration created without one.
 

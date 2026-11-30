@@ -193,7 +193,7 @@
 
                 {% block sw_order_list_grid_columns_delivery_address %}
                 <template #column-primaryOrderDelivery.shippingOrderAddress.street="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else` template will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <template v-if="item.primaryOrderDelivery?.shippingOrderAddress">
                             <span v-if="item.primaryOrderDelivery.shippingOrderAddress.company">{{ item.primaryOrderDelivery.shippingOrderAddress.company }}<span v-if="item.primaryOrderDelivery.shippingOrderAddress.department"> - {{ item.primaryOrderDelivery.shippingOrderAddress.department }}</span>,</span>
@@ -202,11 +202,13 @@
                             {{ item.primaryOrderDelivery.shippingOrderAddress.city }}
                         </template>
                     </template>
-                    <template v-else-if="deprecatedGetDeliveryAddress(item)">
-                        <span v-if="deprecatedGetDeliveryAddress(item).company">{{ deprecatedGetDeliveryAddress(item).company }}<span v-if="deprecatedGetDeliveryAddress(item).department"> - {{ deprecatedGetDeliveryAddress(item).department }}</span>,</span>
-                        {{ deprecatedGetDeliveryAddress(item).street }},
-                        {{ deprecatedGetDeliveryAddress(item).zipcode }}
-                        {{ deprecatedGetDeliveryAddress(item).city }}
+                    <template v-else>
+                        <template v-if="deprecatedGetDeliveryAddress(item)">
+                            <span v-if="deprecatedGetDeliveryAddress(item).company">{{ deprecatedGetDeliveryAddress(item).company }}<span v-if="deprecatedGetDeliveryAddress(item).department"> - {{ deprecatedGetDeliveryAddress(item).department }}</span>,</span>
+                            {{ deprecatedGetDeliveryAddress(item).street }},
+                            {{ deprecatedGetDeliveryAddress(item).zipcode }}
+                            {{ deprecatedGetDeliveryAddress(item).city }}
+                        </template>
                     </template>
 
                 </template>
@@ -235,7 +237,7 @@
 
                 {% block sw_order_list_grid_columns_transaction_state %}
                 <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else` template will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <div
                             v-if="item.primaryOrderTransaction?.stateMachineState"
@@ -249,23 +251,25 @@
                             {{ item.primaryOrderTransaction.stateMachineState.translated.name }}
                         </div>
                     </template>
-                    <div
-                        v-else-if="deprecatedGetTransactionState(item)"
-                        class="sw-order-list__state"
-                    >
-                        <sw-color-badge
-                            :color="getVariantFromPaymentState(item)"
-                            rounded
-                        />
+                    <template v-else>
+                        <div
+                            v-if="deprecatedGetTransactionState(item)"
+                            class="sw-order-list__state"
+                        >
+                            <sw-color-badge
+                                :color="getVariantFromPaymentState(item)"
+                                rounded
+                            />
 
-                        {{ deprecatedGetTransactionState(item).translated.name }}
-                    </div>
+                            {{ deprecatedGetTransactionState(item).translated.name }}
+                        </div>
+                    </template>
                 </template>
                 {% endblock %}
 
                 {% block sw_order_list_grid_columns_delivery_state %}
                 <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else` template will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <div
                             v-if="item.primaryOrderDelivery?.stateMachineState"
@@ -279,17 +283,19 @@
                             {{ item.primaryOrderDelivery.stateMachineState.translated.name }}
                         </div>
                     </template>
-                    <div
-                        v-else-if="deprecatedGetDeliveryState(item)"
-                        class="sw-order-list__state"
-                    >
-                        <sw-color-badge
-                            :color="getVariantFromDeliveryState(item)"
-                            rounded
-                        />
+                    <template v-else>
+                        <div
+                            v-if="deprecatedGetDeliveryState(item)"
+                            class="sw-order-list__state"
+                        >
+                            <sw-color-badge
+                                :color="getVariantFromDeliveryState(item)"
+                                rounded
+                            />
 
-                        {{ deprecatedGetDeliveryState(item).translated.name }}
-                    </div>
+                            {{ deprecatedGetDeliveryState(item).translated.name }}
+                        </div>
+                    </template>
                 </template>
                 {% endblock %}
 
@@ -475,7 +481,7 @@
 
                         {% block sw_order_list_bulk_edit_grid_columns_transaction_state %}
                         <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
-                            {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
+                            {# @deprecated tag:v6.8.0 - The `v-else` template will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
                             <template v-if="feature.isActive('v6.8.0.0')">
                                 <sw-label
                                     v-if="item.primaryOrderTransaction?.stateMachineState"
@@ -485,19 +491,21 @@
                                     {{ item.primaryOrderTransaction.stateMachineState.translated.name }}
                                 </sw-label>
                             </template>
-                            <sw-label
-                                v-else-if="deprecatedGetTransactionState(item)"
-                                :variant="getVariantFromPaymentState(item)"
-                                appearance="pill"
-                            >
-                                {{ deprecatedGetTransactionState(item).translated.name }}
-                            </sw-label>
+                            <template v-else>
+                                <sw-label
+                                    v-if="deprecatedGetTransactionState(item)"
+                                    :variant="getVariantFromPaymentState(item)"
+                                    appearance="pill"
+                                >
+                                    {{ deprecatedGetTransactionState(item).translated.name }}
+                                </sw-label>
+                            </template>
                         </template>
                         {% endblock %}
 
                         {% block sw_order_list_bulk_edit_grid_columns_delivery_state %}
                         <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
-                            {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
+                            {# @deprecated tag:v6.8.0 - The `v-else` template will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                             <template v-if="feature.isActive('v6.8.0.0')">
                                 <sw-label
                                     v-if="item.primaryOrderDelivery?.stateMachineState"
@@ -507,13 +515,15 @@
                                     {{ item.primaryOrderDelivery.stateMachineState.translated.name }}
                                 </sw-label>
                             </template>
-                            <sw-label
-                                v-else-if="deprecatedGetDeliveryState(item)"
-                                :variant="getVariantFromDeliveryState(item)"
-                                appearance="pill"
-                            >
-                                {{ deprecatedGetDeliveryState(item).translated.name }}
-                            </sw-label>
+                            <template v-else>
+                                <sw-label
+                                    v-if="deprecatedGetDeliveryState(item)"
+                                    :variant="getVariantFromDeliveryState(item)"
+                                    appearance="pill"
+                                >
+                                    {{ deprecatedGetDeliveryState(item).translated.name }}
+                                </sw-label>
+                            </template>
                         </template>
                         {% endblock %}
 

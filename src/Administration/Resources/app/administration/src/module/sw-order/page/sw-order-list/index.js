@@ -460,27 +460,29 @@ export default {
         },
 
         getVariantFromPaymentState(order) {
-            // @deprecated tag:v6.8.0 - `getTransactionState` will be removed, every order has a primaryOrderTransaction in 6.8, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                const technicalName = order.primaryOrderTransaction?.stateMachineState?.technicalName;
+            // @deprecated tag:v6.8.0 - Will be removed with `getTransactionState`, every order has a primaryOrderTransaction in 6.8
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                const deprecatedState = Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
 
-                return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
+                return this.stateStyleDataProviderService.getStyle('order_transaction.state', deprecatedState?.technicalName)
+                    .colorCode;
             }
 
-            const technicalName = Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order))?.technicalName;
+            const technicalName = order.primaryOrderTransaction?.stateMachineState?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_transaction.state', technicalName).colorCode;
         },
 
         getVariantFromDeliveryState(order) {
-            // @deprecated tag:v6.8.0 - `getDeliveryState` will be removed, every order has a primaryOrderDelivery in 6.8, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                const technicalName = order.primaryOrderDelivery?.stateMachineState?.technicalName;
+            // @deprecated tag:v6.8.0 - Will be removed with `getDeliveryState`, every order has a primaryOrderDelivery in 6.8
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                const deprecatedState = Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order));
 
-                return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
+                return this.stateStyleDataProviderService.getStyle('order_delivery.state', deprecatedState?.technicalName)
+                    .colorCode;
             }
 
-            const technicalName = Shopware.Feature.silence('V6_8_0_0', () => this.getDeliveryState(order))?.technicalName;
+            const technicalName = order.primaryOrderDelivery?.stateMachineState?.technicalName;
 
             return this.stateStyleDataProviderService.getStyle('order_delivery.state', technicalName).colorCode;
         },

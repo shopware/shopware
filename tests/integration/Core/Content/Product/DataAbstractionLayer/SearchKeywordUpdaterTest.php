@@ -211,18 +211,7 @@ class SearchKeywordUpdaterTest extends TestCase
         }
         $queue->execute();
 
-        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
-        $analyzer->method('analyze')->willReturnCallback(
-            static fn (ProductEntity $product, Context $context): AnalyzedKeywordCollection => $context->getLanguageId() === Defaults::LANGUAGE_SYSTEM ? $keywords : new AnalyzedKeywordCollection()
-        );
-        $updater = new SearchKeywordUpdater(
-            $this->connection,
-            static::getContainer()->get('language.repository'),
-            $this->productRepository,
-            $analyzer,
-            new MockClock()
-        );
-
+        $updater = $this->createUpdaterWithKeywords($keywords);
         $updater->update([$ids->get('dictionary-batches')], Context::createDefaultContext());
 
         $dictionary = $this->connection->fetchAllKeyValue(
@@ -250,6 +239,41 @@ class SearchKeywordUpdaterTest extends TestCase
         yield 'all terms are missing' => [0];
         yield 'existing and missing terms span batches' => [501];
         yield 'all terms already exist' => [1001];
+    }
+
+    public function testDictionaryDeduplicatesCaseVariantsAcrossInsertBatches(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'case-variants'))->price(10)->build()], $context);
+
+        // In binary order the two spellings fall on opposite sides of the 500-row boundary.
+        $keywords = new AnalyzedKeywordCollection([new AnalyzedKeyword('SKU', 1000)]);
+        for ($i = 0; $i < 499; ++$i) {
+            $keywords->add(new AnalyzedKeyword(\sprintf('aa%04d', $i), 100));
+        }
+        $keywords->add(new AnalyzedKeyword('sku', 700));
+
+        $updater = $this->createUpdaterWithKeywords($keywords);
+        $productIds = [$ids->get('case-variants')];
+        $context = Context::createDefaultContext();
+        $updater->update($productIds, $context);
+        $this->connection->executeStatement('DELETE FROM product_keyword_dictionary');
+
+        // Only the dictionary needs rebuilding. Count attempted inserts, including ignored duplicates.
+        $before = $this->sessionInsertCount();
+        $updater->update($productIds, $context);
+        static::assertSame($before + 1, $this->sessionInsertCount());
+        static::assertSame(500, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_keyword_dictionary'));
+
+        $updater->update($productIds, $context);
+        static::assertSame($before + 1, $this->sessionInsertCount());
+        $rankings = $this->connection->fetchAllKeyValue(
+            'SELECT keyword, ranking FROM product_search_keyword WHERE product_id = ? AND language_id = ? AND keyword = ? ORDER BY BINARY keyword',
+            [Uuid::fromHexToBytes($productIds[0]), Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM), 'sku']
+        );
+        static::assertSame(['SKU' => 1000.0, 'sku' => 700.0], array_map(floatval(...), $rankings));
     }
 
     /**
@@ -614,6 +638,27 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $includedField = reset($customFieldFields);
         static::assertSame('customFields.' . $customFieldName, $includedField['field']);
+    }
+
+    private function sessionInsertCount(): int
+    {
+        return (int) $this->connection->fetchAllKeyValue('SHOW SESSION STATUS LIKE \'Com_insert\'')['Com_insert'];
+    }
+
+    private function createUpdaterWithKeywords(AnalyzedKeywordCollection $keywords): SearchKeywordUpdater
+    {
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturnCallback(
+            static fn (ProductEntity $product, Context $context): AnalyzedKeywordCollection => $context->getLanguageId() === Defaults::LANGUAGE_SYSTEM ? $keywords : new AnalyzedKeywordCollection()
+        );
+
+        return new SearchKeywordUpdater(
+            $this->connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
     }
 
     /**

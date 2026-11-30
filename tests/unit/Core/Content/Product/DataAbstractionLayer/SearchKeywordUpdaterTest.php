@@ -139,7 +139,7 @@ class SearchKeywordUpdaterTest extends TestCase
             ['product_id' => $productId, 'keyword' => 'removed', 'ranking' => '500'],
         ]);
         // the dictionary already knows every analyzed keyword
-        $connection->method('fetchFirstColumn')->willReturn(['unchanged', 'reranked', 'added']);
+        $connection->method('fetchFirstColumn')->willReturn([]);
 
         $this->captureWrittenKeywords($connection, ['unchanged', 'reranked', 'added', 'removed']);
 
@@ -176,7 +176,7 @@ class SearchKeywordUpdaterTest extends TestCase
             ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
         ]);
         // … while the dictionary lost its row, as a migration truncating it would leave things
-        $connection->method('fetchFirstColumn')->willReturn([]);
+        $connection->method('fetchFirstColumn')->willReturn(['unchanged']);
 
         $this->captureWrittenKeywords($connection, ['unchanged']);
 
@@ -209,7 +209,7 @@ class SearchKeywordUpdaterTest extends TestCase
         $connection->method('fetchAllAssociative')->willReturn([
             ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
         ]);
-        $connection->method('fetchFirstColumn')->willReturn(['unchanged']);
+        $connection->method('fetchFirstColumn')->willReturn([]);
 
         $this->captureWrittenKeywords($connection, ['unchanged']);
 
@@ -242,7 +242,7 @@ class SearchKeywordUpdaterTest extends TestCase
             ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
             ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
         ]);
-        $connection->method('fetchFirstColumn')->willReturn(['unchanged']);
+        $connection->method('fetchFirstColumn')->willReturn([]);
 
         $this->captureWrittenKeywords($connection, ['unchanged']);
 

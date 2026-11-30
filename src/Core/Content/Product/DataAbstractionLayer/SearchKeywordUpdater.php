@@ -240,21 +240,20 @@ class SearchKeywordUpdater implements ResetInterface
             return [];
         }
 
-        $existing = [];
-
-        sort($keywords, \SORT_STRING);
-        foreach (array_chunk($keywords, self::INSERT_BATCH_SIZE) as $chunk) {
-            $existing = [
-                ...$existing,
-                ...$this->connection->fetchFirstColumn(
-                    'SELECT keyword FROM product_keyword_dictionary WHERE language_id = :languageId AND keyword IN (:keywords)',
-                    ['languageId' => $languageId, 'keywords' => $chunk],
-                    ['keywords' => ArrayParameterType::STRING]
-                ),
-            ];
-        }
-
-        return array_values(array_diff($keywords, $existing));
+        return $this->connection->fetchFirstColumn(
+            <<<'SQL'
+            SELECT DISTINCT candidate.term
+            FROM JSON_TABLE(:terms, '$[*]' COLUMNS (
+                term VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci PATH '$'
+            )) AS candidate
+            WHERE NOT EXISTS (
+                SELECT 1 FROM product_keyword_dictionary d
+                WHERE d.language_id = :language AND d.keyword = candidate.term
+            )
+            ORDER BY candidate.term
+            SQL,
+            ['terms' => json_encode($keywords, \JSON_THROW_ON_ERROR), 'language' => $languageId],
+        );
     }
 
     /**

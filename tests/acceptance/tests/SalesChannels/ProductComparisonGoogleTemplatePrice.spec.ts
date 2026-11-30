@@ -30,7 +30,6 @@ test(
         };
 
         const productExportId = TestDataService.IdProvider.getIdPair().uuid;
-        TestDataService.addCreatedRecord('product-export', productExportId);
 
         const currencyResponse = await TestDataService.AdminApiClient.get(`currency/${sc.currencyId}`);
         const currencyIsoCode = ((await currencyResponse.json()) as { data: { isoCode: string } }).data.isoCode;
@@ -113,26 +112,31 @@ test(
             throw new Error(`Failed to create product export (${exportResponse.status()}): ${await exportResponse.text()}`);
         }
 
-        await test.step('Open the product comparison tab of the sales channel', async () => {
-            await ShopAdmin.goesTo(`/admin#/sw/sales/channel/detail/${salesChannelId}/product-comparison`);
-            await ShopAdmin.expects(page.getByRole('button', { name: 'Generate preview' })).toBeVisible();
-        });
+        try {
+            await test.step('Open the product comparison tab of the sales channel', async () => {
+                await ShopAdmin.goesTo(`/admin#/sw/sales/channel/detail/${salesChannelId}/product-comparison`);
+                await ShopAdmin.expects(page.getByRole('button', { name: 'Generate preview' })).toBeVisible();
+            });
 
-        await test.step('Generate the preview and check the exported price', async () => {
-            const previewResponsePromise = page.waitForResponse(
-                (response) =>
-                    response.url().includes('/api/_action/product-export/preview') && response.request().method() === 'POST',
-            );
-            await page.getByRole('button', { name: 'Generate preview' }).click();
+            await test.step('Generate the preview and check the exported price', async () => {
+                const previewResponsePromise = page.waitForResponse(
+                    (response) =>
+                        response.url().includes('/api/_action/product-export/preview') &&
+                        response.request().method() === 'POST',
+                );
+                await page.getByRole('button', { name: 'Generate preview' }).click();
 
-            const previewResponse = await previewResponsePromise;
-            ShopAdmin.expects(previewResponse.ok(), await previewResponse.text()).toBeTruthy();
-            const preview = (await previewResponse.json()) as { content: string; errors: unknown[] };
-            ShopAdmin.expects(preview.errors).toEqual([]);
-            ShopAdmin.expects(preview.content).toContain(`<g:price>100.00 ${currencyIsoCode}</g:price>`);
-            ShopAdmin.expects(preview.content).not.toContain(`<g:price>70.00 ${currencyIsoCode}</g:price>`);
+                const previewResponse = await previewResponsePromise;
+                ShopAdmin.expects(previewResponse.ok(), await previewResponse.text()).toBeTruthy();
+                const preview = (await previewResponse.json()) as { content: string; errors: unknown[] };
+                ShopAdmin.expects(preview.errors).toEqual([]);
+                ShopAdmin.expects(preview.content).toContain(`<g:price>100.00 ${currencyIsoCode}</g:price>`);
+                ShopAdmin.expects(preview.content).not.toContain(`<g:price>70.00 ${currencyIsoCode}</g:price>`);
 
-            await ShopAdmin.expects(page.locator('.sw-modal .sw-code-editor')).toBeVisible();
-        });
+                await ShopAdmin.expects(page.locator('.sw-modal .sw-code-editor')).toBeVisible();
+            });
+        } finally {
+            await TestDataService.AdminApiClient.delete(`product-export/${productExportId}`);
+        }
     },
 );

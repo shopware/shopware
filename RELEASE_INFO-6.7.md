@@ -81,7 +81,7 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 
 ### Product configurator is loaded once per request
 
-`ProductConfiguratorLoader::load()` now reuses the configurator it loaded last for the same sales channel context, if the product and the context's rules, language and version did not change.
+`ProductConfiguratorLoader::load()` now reuses the configurator it loaded last, if the product and the context's sales channel, rules, language and version are the same.
 The product detail route and the buy-box CMS element no longer load it twice.
 The loader implements `ResetInterface` and has the new public method `reset(): void`.
 A subclass that already declares `reset()` needs the same signature.

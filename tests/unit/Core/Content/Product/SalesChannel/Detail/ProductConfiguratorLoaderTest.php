@@ -41,6 +41,7 @@ class ProductConfiguratorLoaderTest extends TestCase
     private const RULE_ID = '019c040bf56271d8b812ed5d59b2f4a0';
     private const LANGUAGE_ID = '019c040bf56271d8b812ed5d5ac305b1';
     private const VERSION_ID = '019c040bf56271d8b812ed5d5bd416c2';
+    private const OTHER_SALES_CHANNEL_ID = '019c040bf56271d8b812ed5d5ce527d3';
 
     public function testLoadReadsTheConfiguratorOnceForTheSameProductAndContext(): void
     {
@@ -63,7 +64,24 @@ class ProductConfiguratorLoaderTest extends TestCase
         static::assertNotSame($fromDetailRoute->get(self::COLOR_GROUP_ID), $fromBuyBox->get(self::COLOR_GROUP_ID));
     }
 
-    public function testLoadReadsAgainForAnotherSalesChannelContext(): void
+    public function testLoadReusesTheConfiguratorForAnotherContextInTheSameState(): void
+    {
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->once())
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
+        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
+
+        static::assertCount(1, $optionRepository->searchedCriteria);
+    }
+
+    public function testLoadReadsAgainForAnotherSalesChannel(): void
     {
         $optionRepository = $this->buildColorOptionRepository(searches: 2);
 
@@ -74,8 +92,12 @@ class ProductConfiguratorLoaderTest extends TestCase
 
         $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
 
-        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
-        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
+        $context = Generator::generateSalesChannelContext();
+        $otherSalesChannel = clone $context->getSalesChannel();
+        $otherSalesChannel->setId(self::OTHER_SALES_CHANNEL_ID);
+
+        $loader->load($this->buildRedVariant(), $context);
+        $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext(salesChannel: $otherSalesChannel));
 
         static::assertCount(2, $optionRepository->searchedCriteria);
     }
@@ -174,7 +196,7 @@ class ProductConfiguratorLoaderTest extends TestCase
         ];
     }
 
-    public function testLoadKeepsOnlyTheLatestConfiguratorPerContext(): void
+    public function testLoadKeepsOnlyTheLatestConfigurator(): void
     {
         $context = Generator::generateSalesChannelContext();
         $optionRepository = $this->buildColorOptionRepository(searches: 3);

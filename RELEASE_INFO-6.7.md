@@ -1,4 +1,4 @@
-# 6.7.17.1
+# 6.7.17.1 (upcoming)
 
 ## Security Fixes
 
@@ -25,6 +25,18 @@ Operators must clean up files that were published before the update:
 - Delete directories in `theme/` that no sales channel uses anymore.
   Compiling a theme writes a new directory, and the scheduled task `theme.delete_files` removes the old one only after a grace period.
 - Apply the cleanup to every storage that serves the public filesystem, for example a remote bucket, and purge CDN and proxy caches.
+
+### Twig restricts unsafe object methods
+
+Twig templates can no longer call magic methods starting with `__`, or `unserialize()`, on objects.
+Move object initialization into PHP and pass the initialized objects to templates.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
+Pass arrow functions directly to supported Twig filters or collection methods instead of calling `__invoke()`.
+Direct `uasort()` and `uksort()` calls on `ArrayIterator` and `ArrayObject` are restricted.
+Use the result of the Twig `sort` filter with an arrow function to sort values.
+Sort by key in PHP before passing data to templates.
+Direct `replaceMatches()` calls on Symfony string objects are restricted.
+Move regular-expression replacements into PHP and pass the result to templates.
 
 # 6.7.17.0 (upcoming)
 

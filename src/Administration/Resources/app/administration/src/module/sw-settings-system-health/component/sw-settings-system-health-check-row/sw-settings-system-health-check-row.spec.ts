@@ -60,6 +60,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
         const wrapper = await createWrapper({
             name: 'MyCheck',
             category: 'EXTERNAL',
+            tags: [],
             ttl: 3600,
             result: { ...result, checkedAt: '2026-11-24T08:00:00+00:00' },
         });

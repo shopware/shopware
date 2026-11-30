@@ -45,7 +45,6 @@ module.exports = {
         { component: 'sw-settings-document-detail', name: 'documentBaseConfigSalesChannelRepository', message: `sw-settings-document-detail.documentBaseConfigSalesChannelRepository ${NONE}` },
         { component: 'sw-settings-document-detail', name: 'loadAvailableSalesChannel', message: `sw-settings-document-detail.loadAvailableSalesChannel() ${NONE}` },
         { component: 'sw-settings-document-detail', name: 'showOption', message: `sw-settings-document-detail.showOption() ${NONE}` },
-        { component: 'sw-settings-document-list', name: 'sortBy', kinds: ['data'], message: `sw-settings-document-list.sortBy ${NONE}` },
         { component: 'sw-settings-document-list', name: 'expandButtonClass', message: `sw-settings-document-list.expandButtonClass ${NONE}` },
         { component: 'sw-settings-document-list', name: 'collapseButtonClass', message: `sw-settings-document-list.collapseButtonClass ${NONE}` },
         { component: 'sw-settings-snippet-set-list', name: 'onClone', message: `sw-settings-snippet-set-list.onClone() ${NONE} The duplicate action calls onConfirmClone(id) directly, without a modal.` },

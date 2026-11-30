@@ -19,7 +19,7 @@ const invalidScript = (name, code, messages) => ({
 
 describe('no-removed-module-members data', () => {
     it('scopes generic names to their component', () => {
-        const generic = ['isLoading', 'ruleFilter', 'ruleCriteria', 'repository', 'sortBy', 'getUserConfig', 'isSaveSuccessful', 'countryRepository'];
+        const generic = ['isLoading', 'ruleFilter', 'ruleCriteria', 'repository', 'getUserConfig', 'isSaveSuccessful', 'countryRepository'];
 
         expect(data.members.filter((entry) => generic.includes(entry.name)).every((entry) => !entry.unique && entry.component)).toBe(true);
     });
@@ -29,7 +29,10 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
     valid: [
         { name: 'ignores generic names outside the target', code: "Component.override('sw-product-list', { computed: { isLoading() { return this.isLoading; } } });" },
         { name: 'ignores ruleFilter of other components', code: "Component.override('sw-settings-tax-provider-detail', { computed: { ruleFilter() { return this.ruleFilter; } } });" },
-        { name: 'ignores a computed sortBy of sw-settings-document-list', code: "Component.override('sw-settings-document-list', { computed: { sortBy() { return 'name'; } } });" },
+        {
+            name: 'ignores sortBy of sw-settings-document-list, which the listing mixin keeps',
+            code: "Component.override('sw-settings-document-list', { data() { return { sortBy: 'name' }; }, computed: { acmeSortLabel() { return this.sortBy; } } });",
+        },
         { name: 'ignores the replacements', code: 'this.buildSelectedSalesChannelsCollection();\nconst criteria = this.ruleFilterCriteria;' },
     ],
     invalid: [

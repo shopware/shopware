@@ -7,8 +7,9 @@
  * - `components: { name: message }`: template tags and `Component.override/extend/build` calls with that name or base.
  * - `members: [{ component, name, unique?, kinds? }]`: declared option keys and `this.<name>` in overrides and
  *   extensions of `component` (a name or a list), and free identifiers in templates that override it, `{{ … }}` of
- *   `.html.twig` included. `unique: true` matches the name anywhere, `kinds` limits it to option kinds
- *   like `['methods']`.
+ *   `.html.twig` included. `unique: true` matches the name anywhere, `kinds` limits the declared keys to option
+ *   kinds like `['methods']`. References have no kind and always match, so list only names that the component
+ *   no longer has in 6.8, also not through a mixin.
  * - `calls: [{ service, method }]`: `this.<service>.<method>()`, `Shopware.Service('<service>').<method>()` and
  *   `<service>.<method>()`.
  * - `globals: [{ path }]`: member chains that start with `path`, also through `const { X } = Shopware`.

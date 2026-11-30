@@ -65,6 +65,12 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
             errors: [{ message: 'isLoading is removed. Use loading.order.' }, { message: 'isLoading is removed. Use loading.order.' }],
         },
         {
+            name: 'marks references to a member with kinds, which have no kind',
+            code: "Component.override('sw-b', {\n    created() {\n        this.onSave();\n    },\n});",
+            output: `Component.override('sw-b', {\n    created() {\n        ${todo('onSave is removed.')}\n        this.onSave();\n    },\n});`,
+            errors: [{ message: 'onSave is removed.' }],
+        },
+        {
             name: 'marks unique members anywhere and component calls',
             code: "this.swOrderDetailOnLoadingChange(true);\nComponent.extend('acme-card', 'sw-old-card', {});",
             output: [

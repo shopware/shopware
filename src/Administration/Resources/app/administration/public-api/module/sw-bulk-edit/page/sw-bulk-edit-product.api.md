@@ -43,7 +43,7 @@ computed
   advancedPricesFormFields: any
   assignmentFormFields: any
   currencyRepository: any
-  currentLocale: any
+  currentLocale: any  [private]
   customFieldSetCriteria: any  [deprecated tag:v6.8.0]
   customFieldSetRepository: any  [deprecated tag:v6.8.0]
   defaultCurrency: any
@@ -74,7 +74,7 @@ computed
   sellingPackagingFields: any
   seoFormFields: any
   taxCriteria: any
-  taxRateFormatter: any
+  taxRateFormatter: any  [private]
   taxRepository: any
   taxes: any
 

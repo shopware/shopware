@@ -83,10 +83,12 @@ export default {
             return Shopware.Store.get('swBulkEdit').selectedIds;
         },
 
+        /** @private */
         currentLocale() {
             return Shopware.Store.get('session').currentLocale;
         },
 
+        /** @private */
         taxRateFormatter() {
             return new Intl.NumberFormat(this.currentLocale, {
                 style: 'percent',
@@ -267,7 +269,8 @@ export default {
                         entity: 'tax',
                         changeLabel: this.$t('sw-bulk-edit.product.prices.taxRate.changeLabel'),
                         placeholder: this.$t('sw-bulk-edit.product.prices.taxRate.placeholderTax'),
-                        labelCallback: this.getTaxLabel,
+                        // @deprecated tag:v6.8.0 - Remove the condition; the label always contains the tax rate.
+                        labelCallback: this.feature.isActive('V6_8_0_0') ? this.getTaxLabel : undefined,
                         disabled: this.bulkEditProduct?.taxId?.isInherited,
                     },
                 },
@@ -313,21 +316,23 @@ export default {
                         disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
                     },
                 },
-                {
-                    name: 'purchasePrices',
-                    config: {
-                        componentName: 'sw-price-field',
-                        price: this.product?.purchasePrices,
-                        taxRate: this.taxRate,
-                        currency: this.currency,
-                        changeLabel: this.isChild
-                            ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
-                            : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
-                        placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
-                        disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
-                    },
-                },
             ];
+
+            // @deprecated tag:v6.8.0 - Remove the condition; the purchase price is always the last price field.
+            fields.splice(this.feature.isActive('V6_8_0_0') ? fields.length : 2, 0, {
+                name: 'purchasePrices',
+                config: {
+                    componentName: 'sw-price-field',
+                    price: this.product?.purchasePrices,
+                    taxRate: this.taxRate,
+                    currency: this.currency,
+                    changeLabel: this.isChild
+                        ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
+                        : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
+                    placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
+                    disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
+                },
+            });
 
             if (this.isChild) {
                 const isPriceInherited = {

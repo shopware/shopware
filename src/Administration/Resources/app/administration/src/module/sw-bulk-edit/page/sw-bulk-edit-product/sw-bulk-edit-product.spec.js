@@ -618,7 +618,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(taxId).toBe('taxRate2');
     });
 
-    it('should display tax rates using the current locale', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should display tax rates using the current locale', async () => {
         Shopware.Store.get('session').currentLocale = 'de-DE';
         jest.spyOn(config.global.mocks, '$te').mockReturnValue(false);
 
@@ -1373,7 +1373,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.find('.sw-button-process').attributes('disabled')).toBeUndefined();
     });
 
-    it('should display the purchase price at the end of the prices card', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should display the purchase price at the end of the prices card', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
         const priceFields = wrapper.findAll('.sw-bulk-edit-product-base__prices .sw-bulk-edit-change-field__container');
@@ -1389,6 +1389,44 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             'sw-bulk-edit-change-field-regulationPrice',
             'sw-bulk-edit-change-field-purchasePrices',
         ]);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy prices card order.
+    it.deprecated('v6.8.0.0')('should keep the legacy prices card order and tax labels', async () => {
+        const wrapper = await createWrapper(
+            {},
+            {
+                name: 'sw.bulk.edit.product',
+                params: { parentId: 'null' },
+            },
+            {
+                templateType: 'select',
+                options: [
+                    {
+                        value: 'taxRate1',
+                        label: 'Rate 1',
+                        name: 'Rate 1',
+                        taxRate: 7,
+                    },
+                ],
+            },
+        );
+        await flushPromises();
+
+        const priceFields = wrapper.findAll('.sw-bulk-edit-product-base__prices .sw-bulk-edit-change-field__container');
+
+        expect(
+            priceFields.map((field) =>
+                field.classes().find((className) => className.startsWith('sw-bulk-edit-change-field-')),
+            ),
+        ).toEqual([
+            'sw-bulk-edit-change-field-taxId',
+            'sw-bulk-edit-change-field-price',
+            'sw-bulk-edit-change-field-purchasePrices',
+            'sw-bulk-edit-change-field-listPrice',
+            'sw-bulk-edit-change-field-regulationPrice',
+        ]);
+        expect(wrapper.find('.sw-bulk-edit-change-field-taxId .sw-form-field-renderer__option').text()).toBe('Rate 1');
     });
 
     it('should get parent product when component created', async () => {

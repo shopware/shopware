@@ -161,6 +161,11 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 
 The system config key `core.app.shopId` is deprecated, read the shop ID from `core.app.shopIdV2` instead.
 
+### App manifests can contain sections from newer Shopware versions
+
+A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
+Apps that need such a section should require that version in `<compatibility>`.
+
 ## Administration
 
 ### Address and canonical variant selects load their options page by page in 6.8
@@ -175,13 +180,6 @@ Without the flag, both components render the old `sw-single-select` unchanged.
 The new selects come with new Twig blocks: `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result`.
 The members that load the options for the old selects are deprecated, see `UPGRADE-6.8.md`.
 Change the loaded options through the new computed properties `customerAddressCriteria` and `canonicalVariantCriteria`.
-
-### App manifests can contain sections from newer Shopware versions
-
-A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
-Apps that need such a section should require that version in `<compatibility>`.
-
-## Administration
 
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 

@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const categoryId = 'some-category-id';
 const cmsPageId = 'some-cms-page-id';
 
@@ -121,7 +123,7 @@ describe('src/module/sw-category/component/sw-category-layout-card', () => {
 
         await wrapper.setProps({
             cmsPage: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
             },
         });
         await flushPromises();
@@ -136,7 +138,7 @@ describe('src/module/sw-category/component/sw-category-layout-card', () => {
 
         await wrapper.setProps({
             cmsPage: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
             },
         });
         await flushPromises();
@@ -171,7 +173,7 @@ describe('src/module/sw-category/component/sw-category-layout-card', () => {
         await wrapper.setProps({
             cmsPage: {
                 id: cmsPageId,
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
             },
         });
 

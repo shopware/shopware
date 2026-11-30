@@ -8,6 +8,8 @@ import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 import EntityCollection from 'src/core/data/entity-collection.data';
 
+const { CMS } = Shopware.Constants;
+
 const userConfigServiceMock = {
     search: jest.fn(() => Promise.resolve({ data: {} })),
     upsert: jest.fn(() => Promise.resolve()),
@@ -215,12 +217,12 @@ async function createWrapper(
                     cmsPageTypeService: {
                         getTypes: () => [
                             {
-                                name: 'page',
-                                title: 'page',
+                                name: CMS.PAGE_TYPES.SHOP,
+                                title: CMS.PAGE_TYPES.SHOP,
                             },
                             {
-                                name: 'landingpage',
-                                title: 'landingpage',
+                                name: CMS.PAGE_TYPES.LANDING,
+                                title: CMS.PAGE_TYPES.LANDING,
                             },
                         ],
                         getType: (type) => {
@@ -274,12 +276,12 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 active: true,
             },
             {
-                name: 'page',
-                value: 'page',
+                name: CMS.PAGE_TYPES.SHOP,
+                value: CMS.PAGE_TYPES.SHOP,
             },
             {
-                name: 'landingpage',
-                value: 'landingpage',
+                name: CMS.PAGE_TYPES.LANDING,
+                value: CMS.PAGE_TYPES.LANDING,
             },
         ]);
     });
@@ -308,13 +310,13 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 onClick: expect.any(Function),
             }),
             expect.objectContaining({
-                label: 'page',
-                name: 'page',
+                label: CMS.PAGE_TYPES.SHOP,
+                name: CMS.PAGE_TYPES.SHOP,
                 onClick: expect.any(Function),
             }),
             expect.objectContaining({
-                label: 'landingpage',
-                name: 'landingpage',
+                label: CMS.PAGE_TYPES.LANDING,
+                name: CMS.PAGE_TYPES.LANDING,
                 onClick: expect.any(Function),
             }),
         ]);
@@ -418,11 +420,11 @@ describe('module/sw-cms/page/sw-cms-list', () => {
         jest.spyOn(wrapper.vm, 'resetList').mockImplementation(() => {});
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
-        const pageTab = tabs.props('items').find((item) => item.name === 'page');
+        const pageTab = tabs.props('items').find((item) => item.name === CMS.PAGE_TYPES.SHOP);
         pageTab.onClick();
 
-        expect(wrapper.vm.currentPageType).toBe('page');
-        expect(wrapper.vm.activePageTypeTab).toBe('page');
+        expect(wrapper.vm.currentPageType).toBe(CMS.PAGE_TYPES.SHOP);
+        expect(wrapper.vm.activePageTypeTab).toBe(CMS.PAGE_TYPES.SHOP);
 
         const allPagesTab = tabs.props('items').find((item) => item.name === 'all-pages');
         allPagesTab.onClick();
@@ -440,7 +442,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
             pages: [
                 {
                     id: '1a',
-                    type: 'product_list',
+                    type: CMS.PAGE_TYPES.LISTING,
                     sections: [],
                     categories: [],
                     products: [],
@@ -451,7 +453,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 },
                 {
                     id: '2a',
-                    type: 'product_detail',
+                    type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                     sections: [],
                     categories: [],
                     products: [],
@@ -462,7 +464,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 },
                 {
                     id: '3a',
-                    type: 'landingpage',
+                    type: CMS.PAGE_TYPES.LANDING,
                     sections: [],
                     categories: [],
                     products: [],
@@ -505,7 +507,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
             pages: [
                 {
                     id: '1a',
-                    type: 'product_list',
+                    type: CMS.PAGE_TYPES.LISTING,
                     sections: [],
                     categories: [],
                     products: [],
@@ -516,7 +518,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 },
                 {
                     id: '2a',
-                    type: 'product_detail',
+                    type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                     sections: [],
                     categories: [],
                     products: [],
@@ -527,7 +529,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 },
                 {
                     id: '3a',
-                    type: 'landingpage',
+                    type: CMS.PAGE_TYPES.LANDING,
                     sections: [],
                     categories: [],
                     products: [],

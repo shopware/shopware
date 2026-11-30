@@ -156,8 +156,10 @@ class SearchKeywordUpdater implements ResetInterface
         foreach ($existingProducts as $product) {
             $analyzed = $this->analyzer->analyze($product, $context, $configFields);
 
+            $storedRows = $oldKeywordsByProductId[$product->getId()] ?? [];
+
             $storedKeywords = [];
-            foreach ($oldKeywordsByProductId[$product->getId()] ?? [] as $row) {
+            foreach ($storedRows as $row) {
                 if (!isset($row['keyword'], $row['ranking'])) {
                     continue;
                 }
@@ -178,7 +180,7 @@ class SearchKeywordUpdater implements ResetInterface
             ksort($analyzedKeywords);
 
             // neither the keywords nor their rankings changed, leave the stored rows untouched
-            if ($storedKeywords === $analyzedKeywords) {
+            if ($storedKeywords === $analyzedKeywords && \count($storedRows) === \count($analyzed)) {
                 continue;
             }
 

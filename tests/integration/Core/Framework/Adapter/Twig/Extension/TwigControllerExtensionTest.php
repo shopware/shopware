@@ -90,11 +90,11 @@ class TwigControllerExtensionTest extends TestCase
 
         try {
             $twig->createTemplate($source)->render();
-            static::fail('A re-initialized controller reference must be rejected before it is rendered.');
+            static::fail('A controller reference must not be re-initialized from a template.');
         } catch (RuntimeError $error) {
             $previous = $error->getPrevious();
             static::assertInstanceOf(AdapterException::class, $previous);
-            static::assertTrue($previous->is(AdapterException::TWIG_CONTROLLER_NOT_ALLOWED));
+            static::assertTrue($previous->is(AdapterException::TWIG_METHOD_CALL_NOT_ALLOWED));
         }
     }
 

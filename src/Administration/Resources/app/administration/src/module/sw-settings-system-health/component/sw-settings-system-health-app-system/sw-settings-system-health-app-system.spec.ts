@@ -21,6 +21,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-a
                     ],
                 },
                 checkedAt: '2026-11-24T10:00:00+00:00',
+                stale: false,
             },
         };
 

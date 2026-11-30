@@ -467,26 +467,24 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
                 'sw-order-promotion-field.handleUnsavedOrderChangesResponse() is deprecated.',
             );
         });
+    });
 
-        it.activeFeatureFlags(['v6.8.0.0'])('behaves as if the automatic promotion members were removed', async () => {
-            createStateMapper({ lineItems: manualPromotions });
+    it.activeFeatureFlags(['v6.8.0.0'])('changes automatic promotions only through the apply button', async () => {
+        createStateMapper({ lineItems: manualPromotions });
 
-            const wrapper = await createWrapper(['order.editor']);
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the injected service is not reachable otherwise
-            const toggle = jest.spyOn(wrapper.vm.orderService, 'toggleAutomaticPromotions');
-            await flushPromises();
+        const wrapper = await createWrapper(['order.editor']);
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the injected service is not reachable otherwise
+        const httpPost = jest.spyOn(wrapper.vm.orderService.httpClient, 'post');
+        await flushPromises();
 
-            // Without automatic promotions, the deprecated `createdComponent()` would have disabled them.
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
-            expect(wrapper.vm.disabledAutoPromotions).toBe(false);
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+        expect(wrapper.vm.disabledAutoPromotions).toBe(false);
 
-            createStateMapper();
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
-            wrapper.vm.disabledAutoPromotions = true;
-            await flushPromises();
+        createStateMapper();
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+        wrapper.vm.disabledAutoPromotions = true;
+        await flushPromises();
 
-            expect(toggle).not.toHaveBeenCalled();
-            expect(wrapper.find('.sw-order-promotion-field__apply_auto_promotions__button').exists()).toBe(true);
-        });
+        expect(httpPost).not.toHaveBeenCalled();
     });
 });

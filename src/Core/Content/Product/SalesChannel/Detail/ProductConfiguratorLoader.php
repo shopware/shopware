@@ -21,7 +21,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class ProductConfiguratorLoader implements ResetInterface
 {
     /**
-     * @var \WeakMap<SalesChannelContext, array<string, PropertyGroupCollection>>|null
+     * @var \WeakMap<SalesChannelContext, array{key: string, groups: PropertyGroupCollection}>|null
      */
     private ?\WeakMap $loadedByContext = null;
 
@@ -49,16 +49,19 @@ class ProductConfiguratorLoader implements ResetInterface
         }
 
         $loadedByContext = $this->loadedByContext ??= new \WeakMap();
-        $loaded = $loadedByContext[$context] ?? [];
 
         $key = Hasher::hash([
             $parentId,
             $product->getOptionIds(),
             $product->getVariantListingConfig()?->getConfiguratorGroupConfig(),
+            $context->getRuleIds(),
+            $context->getLanguageIdChain(),
+            $context->getVersionId(),
         ]);
 
-        if (isset($loaded[$key])) {
-            return clone $loaded[$key];
+        $loaded = $loadedByContext[$context] ?? null;
+        if ($loaded !== null && $loaded['key'] === $key) {
+            return clone $loaded['groups'];
         }
 
         $groups = $this->loadFromCombinations(
@@ -67,8 +70,7 @@ class ProductConfiguratorLoader implements ResetInterface
             $context
         );
 
-        $loaded[$key] = clone $groups;
-        $loadedByContext[$context] = $loaded;
+        $loadedByContext[$context] = ['key' => $key, 'groups' => clone $groups];
 
         return $groups;
     }

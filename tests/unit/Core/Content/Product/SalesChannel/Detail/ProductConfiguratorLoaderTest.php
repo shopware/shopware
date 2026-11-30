@@ -16,8 +16,10 @@ use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOp
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity;
 use Shopware\Core\Content\Property\PropertyGroupDefinition;
 use Shopware\Core\Content\Property\PropertyGroupEntity;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -36,6 +38,9 @@ class ProductConfiguratorLoaderTest extends TestCase
     private const COLOR_GROUP_ID = '019c040bf56271d8b812ed5d5605c471';
     private const RED_ID = '019c040bf56271d8b812ed5d57f42178';
     private const BLUE_ID = '019c040bf56271d8b812ed5d58a1e3f9';
+    private const RULE_ID = '019c040bf56271d8b812ed5d59b2f4a0';
+    private const LANGUAGE_ID = '019c040bf56271d8b812ed5d5ac305b1';
+    private const VERSION_ID = '019c040bf56271d8b812ed5d5bd416c2';
 
     public function testLoadReadsTheConfiguratorOnceForTheSameProductAndContext(): void
     {
@@ -123,6 +128,73 @@ class ProductConfiguratorLoaderTest extends TestCase
                 ]));
             },
         ];
+    }
+
+    /**
+     * @param \Closure(SalesChannelContext): void $changeContext
+     */
+    #[DataProvider('contextChangesThatAffectTheConfigurator')]
+    public function testLoadReadsAgainWhenTheSameContextChanged(\Closure $changeContext): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $optionRepository = $this->buildColorOptionRepository(searches: 2);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->exactly(2))
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $loader->load($this->buildRedVariant(), $context);
+        $changeContext($context);
+        $loader->load($this->buildRedVariant(), $context);
+
+        static::assertCount(2, $optionRepository->searchedCriteria);
+    }
+
+    public static function contextChangesThatAffectTheConfigurator(): \Generator
+    {
+        yield 'the cart calculation changed the rules' => [
+            static function (SalesChannelContext $context): void {
+                $context->setRuleIds([self::RULE_ID]);
+            },
+        ];
+
+        yield 'the context switched to another language' => [
+            static function (SalesChannelContext $context): void {
+                $context->getContext()->assign(['languageIdChain' => [self::LANGUAGE_ID, Defaults::LANGUAGE_SYSTEM]]);
+            },
+        ];
+
+        yield 'the context switched to another version' => [
+            static function (SalesChannelContext $context): void {
+                $context->getContext()->assign(['versionId' => self::VERSION_ID]);
+            },
+        ];
+    }
+
+    public function testLoadKeepsOnlyTheLatestConfiguratorPerContext(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $optionRepository = $this->buildColorOptionRepository(searches: 3);
+
+        $combinationLoader = $this->createMock(AbstractAvailableCombinationLoader::class);
+        $combinationLoader->expects($this->exactly(3))
+            ->method('loadCombinations')
+            ->willReturn($this->buildColorCombinations());
+
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+
+        $blueVariant = $this->buildRedVariant();
+        $blueVariant->setId(self::BLUE_VARIANT_ID);
+        $blueVariant->setOptionIds([self::BLUE_ID]);
+
+        $loader->load($this->buildRedVariant(), $context);
+        $loader->load($blueVariant, $context);
+        $loader->load($this->buildRedVariant(), $context);
+
+        static::assertCount(3, $optionRepository->searchedCriteria);
     }
 
     public function testChangesToALoadedConfiguratorDoNotReachLaterLoads(): void

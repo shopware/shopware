@@ -2,6 +2,7 @@
 
 namespace Shopware\Elasticsearch\Admin\Subscriber;
 
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
@@ -13,7 +14,7 @@ use Shopware\Elasticsearch\Admin\AdminElasticsearchHelper;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Requests the change set of deleted or reassigned product visibilities and product media.
+ * Requests the change set of deleted or reassigned product visibilities and product media, and of deleted product documents.
  * Their write results carry no product id then, `ProductAdminSearchIndexer` reads it from the change set.
  *
  * @internal
@@ -22,11 +23,15 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 final readonly class ProductAdminSearchChangeSetSubscriber implements EventSubscriberInterface
 {
     /**
-     * storage name of the field that is part of the admin product document, per entity
+     * storage name of the field that is part of the admin product document, per entity;
+     * null for entities whose product id cannot change, so only their deletes need the change set
+     *
+     * @var array<string, string|null>
      */
     private const INDEXED_FIELDS = [
         ProductVisibilityDefinition::ENTITY_NAME => 'sales_channel_id',
         ProductMediaDefinition::ENTITY_NAME => 'media_id',
+        ProductDocumentDefinition::ENTITY_NAME => null,
     ];
 
     public function __construct(private AdminElasticsearchHelper $adminEsHelper)
@@ -57,7 +62,7 @@ final readonly class ProductAdminSearchChangeSetSubscriber implements EventSubsc
                     continue;
                 }
 
-                if ($command instanceof UpdateCommand && $command->hasField($field) && !$command->hasField('product_id')) {
+                if ($field !== null && $command instanceof UpdateCommand && $command->hasField($field) && !$command->hasField('product_id')) {
                     $command->requestChangeSet();
                 }
             }

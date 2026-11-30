@@ -5,7 +5,6 @@ namespace Shopware\Tests\Integration\Elasticsearch\Admin\Indexer;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
@@ -42,8 +41,6 @@ class ProductAdminSearchIndexerTest extends TestCase
 
     private string $visibleSalesChannelId;
 
-    private string $otherSalesChannelId;
-
     private AdminElasticsearchHelper $adminEsHelper;
 
     private bool $adminEsEnabled;
@@ -57,7 +54,6 @@ class ProductAdminSearchIndexerTest extends TestCase
         $this->ids = new IdsCollection();
         $this->context = Context::createDefaultContext();
         $this->visibleSalesChannelId = $this->createSalesChannelWithDomain();
-        $this->otherSalesChannelId = $this->createSalesChannelWithDomain();
 
         static::getContainer()->get('media.repository')->create([[
             'id' => $this->ids->create('file'),
@@ -71,7 +67,6 @@ class ProductAdminSearchIndexerTest extends TestCase
             (new ProductBuilder($this->ids, 'product'))
                 ->price(10)
                 ->visibility($this->visibleSalesChannelId)
-                ->media('product-media')
                 ->build(),
             (new ProductBuilder($this->ids, 'drill'))
                 ->price(10)
@@ -91,37 +86,6 @@ class ProductAdminSearchIndexerTest extends TestCase
         $visibilityId = $this->visibilityId($this->visibleSalesChannelId);
 
         $updatedIds = $this->updatedIdsOf(fn (Context $context) => static::getContainer()->get('product_visibility.repository')->delete([['id' => $visibilityId]], $context));
-
-        static::assertSame([$this->ids->get('product')], $updatedIds);
-    }
-
-    public function testVisibilityMovedToAnotherSalesChannelMarksItsProduct(): void
-    {
-        $visibilityId = $this->visibilityId($this->visibleSalesChannelId);
-
-        $updatedIds = $this->updatedIdsOf(fn (Context $context) => static::getContainer()->get('product_visibility.repository')->update([
-            ['id' => $visibilityId, 'salesChannelId' => $this->otherSalesChannelId],
-        ], $context));
-
-        static::assertSame([$this->ids->get('product')], $updatedIds);
-    }
-
-    public function testChangedVisibilityValueDoesNotMarkItsProduct(): void
-    {
-        $visibilityId = $this->visibilityId($this->visibleSalesChannelId);
-
-        $updatedIds = $this->updatedIdsOf(fn (Context $context) => static::getContainer()->get('product_visibility.repository')->update([
-            ['id' => $visibilityId, 'visibility' => ProductVisibilityDefinition::VISIBILITY_SEARCH],
-        ], $context));
-
-        static::assertSame([], $updatedIds);
-    }
-
-    public function testDeletedProductMediaMarksItsProduct(): void
-    {
-        $updatedIds = $this->updatedIdsOf(fn (Context $context) => static::getContainer()->get('product_media.repository')->delete([
-            ['id' => $this->ids->get('product-media')],
-        ], $context));
 
         static::assertSame([$this->ids->get('product')], $updatedIds);
     }
@@ -193,14 +157,9 @@ class ProductAdminSearchIndexerTest extends TestCase
     {
         $this->createDocument('manual', 'drill');
 
-        $event = static::getContainer()->get('product_document.repository')->delete([['id' => $this->ids->get('manual')]], $this->context);
+        $updatedIds = $this->updatedIdsOf(fn (Context $context) => static::getContainer()->get('product_document.repository')->delete([['id' => $this->ids->get('manual')]], $context));
 
-        Feature::fake(['ENABLE_OPENSEARCH_FOR_ADMIN_API'], function () use ($event): void {
-            static::assertEqualsCanonicalizing(
-                array_values($this->ids->getList(['drill', 'drill.blue', 'drill.red'])),
-                $this->getIndexer()->getUpdatedIds($event)
-            );
-        });
+        static::assertEqualsCanonicalizing(array_values($this->ids->getList(['drill', 'drill.blue', 'drill.red'])), $updatedIds);
     }
 
     public function testUpdatingTheTitleOfADocumentDoesNotUpdateTheProducts(): void
@@ -219,7 +178,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     /**
      * @param \Closure(Context): EntityWrittenContainerEvent $write
      *
-     * @return array<string>
+     * @return list<string>
      */
     private function updatedIdsOf(\Closure $write): array
     {

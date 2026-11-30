@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Admin\Subscriber;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -36,7 +37,7 @@ class ProductAdminSearchChangeSetSubscriberTest extends TestCase
     protected function setUp(): void
     {
         $this->registry = new StaticDefinitionInstanceRegistry(
-            [ProductDefinition::class, ProductVisibilityDefinition::class, ProductMediaDefinition::class],
+            [ProductDefinition::class, ProductVisibilityDefinition::class, ProductMediaDefinition::class, ProductDocumentDefinition::class],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
@@ -58,6 +59,8 @@ class ProductAdminSearchChangeSetSubscriberTest extends TestCase
         $mediaSwap = $this->update($this->registry->get(ProductMediaDefinition::class), ['media_id' => Uuid::randomBytes()]);
         $visibilityValueChange = $this->update($this->registry->get(ProductVisibilityDefinition::class), ['visibility' => 10]);
         $visibilityMoveWithProduct = $this->update($this->registry->get(ProductVisibilityDefinition::class), ['sales_channel_id' => Uuid::randomBytes(), 'product_id' => Uuid::randomBytes()]);
+        $documentDelete = $this->delete($this->registry->get(ProductDocumentDefinition::class));
+        $documentUpdate = $this->update($this->registry->get(ProductDocumentDefinition::class), ['title' => 'Manual']);
         $productDelete = $this->delete($this->registry->get(ProductDefinition::class));
 
         $event = EntityWriteEvent::create(WriteContext::createFromContext(Context::createDefaultContext()), [
@@ -67,6 +70,8 @@ class ProductAdminSearchChangeSetSubscriberTest extends TestCase
             $mediaSwap,
             $visibilityValueChange,
             $visibilityMoveWithProduct,
+            $documentDelete,
+            $documentUpdate,
             $productDelete,
         ]);
 
@@ -80,6 +85,8 @@ class ProductAdminSearchChangeSetSubscriberTest extends TestCase
         static::assertTrue($mediaSwap->requiresChangeSet());
         static::assertFalse($visibilityValueChange->requiresChangeSet());
         static::assertFalse($visibilityMoveWithProduct->requiresChangeSet());
+        static::assertTrue($documentDelete->requiresChangeSet());
+        static::assertFalse($documentUpdate->requiresChangeSet());
         static::assertFalse($productDelete->requiresChangeSet());
     }
 

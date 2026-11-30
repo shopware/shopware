@@ -222,14 +222,24 @@ class ProductAdminSearchIndexerTest extends TestCase
     public function testGetUpdatedIdsContainsTheProductsOfDeletedDocuments(): void
     {
         $productId = Uuid::randomHex();
+        $otherProductId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
 
         $event = $this->createWrittenEvent([
             new EntityWrittenEvent('product_document', [
-                new EntityWriteResult($documentId, ['id' => $documentId, 'versionId' => Defaults::LIVE_VERSION], 'product_document', EntityWriteResult::OPERATION_DELETE),
+                new EntityWriteResult(
+                    $documentId,
+                    ['id' => $documentId, 'versionId' => Defaults::LIVE_VERSION],
+                    'product_document',
+                    EntityWriteResult::OPERATION_DELETE,
+                    null,
+                    new ChangeSet(['product_id' => Uuid::fromHexToBytes($productId)], [], true)
+                ),
             ], Context::createDefaultContext()),
+            // the writer adds an update result without payload for the parent product, another product is written in the same event
             new EntityWrittenEvent('product', [
                 new EntityWriteResult($productId, [], 'product', EntityWriteResult::OPERATION_UPDATE),
+                new EntityWriteResult($otherProductId, [], 'product', EntityWriteResult::OPERATION_UPDATE),
             ], Context::createDefaultContext()),
         ]);
 

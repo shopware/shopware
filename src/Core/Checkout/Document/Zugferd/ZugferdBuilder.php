@@ -127,9 +127,10 @@ class ZugferdBuilder
         }
 
         $taxStatus = $order->getTaxStatus() ?? $order->getPrice()->getTaxStatus();
+        $delivery = $this->intraCommunityTaxResolver->getIntraCommunityDelivery($order);
         $taxExemption = TaxExemptionView::fromIntraCommunitySupply(
-            $this->intraCommunityTaxResolver->getIntraCommunityVatId($order),
-            $this->intraCommunityTaxResolver->getShippingAddress($order),
+            $delivery?->buyerVatId,
+            $delivery?->shippingAddress,
             $config->getVatId(),
         );
 

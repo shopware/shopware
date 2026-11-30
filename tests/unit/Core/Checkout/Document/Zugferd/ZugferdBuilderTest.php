@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
@@ -151,8 +152,7 @@ class ZugferdBuilderTest extends TestCase
     public function testAnIntraCommunityDeliveryIsStatedWithTheVatIdOfTheDocumentSettings(): void
     {
         $resolver = static::createStub(IntraCommunityTaxResolver::class);
-        $resolver->method('getIntraCommunityVatId')->willReturn('FR12345678901');
-        $resolver->method('getShippingAddress')->willReturn($this->getOrderAddress());
+        $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($this->getOrderAddress(), 'FR12345678901'));
         $builder = $this->createZugferdBuilder($resolver);
 
         $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(), Context::createDefaultContext());

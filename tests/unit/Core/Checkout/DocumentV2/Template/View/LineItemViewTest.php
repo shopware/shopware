@@ -14,6 +14,8 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\View\LineItemView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -28,14 +30,22 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(LineItemView::class)]
 class LineItemViewTest extends TestCase
 {
-    public function testWithTaxCategoryChangesOnlyTheCategory(): void
+    public function testAnExemptionDecidesTheTaxCategory(): void
     {
-        $view = new LineItemView('1', 'SW-1', '4006381333931', 'Widget', 2.0, 1.0, 'H87', 50.0, 100.0, TaxCategory::ZERO_RATED, 0.0);
+        $taxExemption = new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', new OrderAddressEntity());
 
-        static::assertEquals(
-            new LineItemView('1', 'SW-1', '4006381333931', 'Widget', 2.0, 1.0, 'H87', 50.0, 100.0, TaxCategory::INTRA_COMMUNITY_SUPPLY, 0.0),
-            $view->withTaxCategory(TaxCategory::INTRA_COMMUNITY_SUPPLY),
-        );
+        $product = $this->createProductLineItem('p-1', 'Widget');
+        $credit = $this->createCreditLineItem('Credit', new CalculatedPrice(10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $views = [
+            ...LineItemView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_FREE, [$product]), taxExemption: $taxExemption),
+            ...LineItemView::listFromCreditItems($this->createOrder(CartPrice::TAX_STATE_FREE, [$credit]), $taxExemption),
+        ];
+
+        static::assertCount(2, $views);
+        foreach ($views as $view) {
+            static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $view->taxCategory);
+        }
     }
 
     public function testListFromOrderNumbersProductLineItemsAndComputesNet(): void

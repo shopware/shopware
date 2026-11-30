@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
@@ -456,8 +457,7 @@ class InvoiceDataProviderTest extends TestCase
         $order->setLineItems(new OrderLineItemCollection([$product]));
 
         $resolver = static::createStub(IntraCommunityTaxResolver::class);
-        $resolver->method('getIntraCommunityVatId')->willReturn('FR12345678901');
-        $resolver->method('getShippingAddress')->willReturn($shippingAddress);
+        $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($shippingAddress, 'FR12345678901'));
 
         return $this->createProvider($config, $resolver)->provideRenderingData(
             new ProviderInput($order, new DocumentGenerationRequest(

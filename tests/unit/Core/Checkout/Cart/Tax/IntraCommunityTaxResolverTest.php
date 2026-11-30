@@ -45,6 +45,8 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     private const CH_ID = '44444444444444444444444444444444';
 
+    private const GR_ID = '55555555555555555555555555555555';
+
     private const CHANNEL_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
     private const SELLER_VAT = 'DE123456789';
@@ -72,6 +74,7 @@ class IntraCommunityTaxResolverTest extends TestCase
             ['id' => self::FR_ID, 'iso' => 'FR', 'vatIdPattern' => 'FR\\d{11}', 'isEu' => true],
             ['id' => self::NL_ID, 'iso' => 'NL', 'vatIdPattern' => 'NL\\d{9}B\\d{2}', 'isEu' => true],
             ['id' => self::CH_ID, 'iso' => 'CH', 'vatIdPattern' => 'CHE\\d{9}', 'isEu' => false],
+            ['id' => self::GR_ID, 'iso' => 'GR', 'vatIdPattern' => '(EL|GR)\\d{9}', 'isEu' => true],
         ] as $data) {
             $this->countries->add((new CountryEntity())->assign([
                 ...$data,
@@ -411,8 +414,9 @@ class IntraCommunityTaxResolverTest extends TestCase
         $country = $this->country(self::FR_ID);
         $order = $this->order($country, [self::FOREIGN_VAT]);
 
-        $this->resolver->isIntraCommunityDelivery($order);
+        $delivery = $this->resolver->getIntraCommunityDelivery($order);
 
+        static::assertSame($order->getPrimaryOrderDelivery()?->getShippingOrderAddress(), $delivery?->shippingAddress);
         $this->assertPublished($country, $order->getOrderCustomer()?->getCustomer(), $order);
     }
 
@@ -426,7 +430,7 @@ class IntraCommunityTaxResolverTest extends TestCase
         $country = $this->country(self::FR_ID);
         $country->setCheckVatIdPattern(false);
 
-        static::assertSame($expected, $this->resolver->getIntraCommunityVatId($this->order($country, $vatIds)));
+        static::assertSame($expected, $this->resolver->getIntraCommunityDelivery($this->order($country, $vatIds))?->buyerVatId);
     }
 
     /**
@@ -439,33 +443,34 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'a VAT ID in small letters is written in capitals' => [['nl123456789b01'], 'NL123456789B01'];
         yield 'the Greek EL prefix names a member state' => [['el123456789'], 'EL123456789'];
         yield 'no VAT ID has a country code' => [['12345678901'], null];
+        yield 'a country code without the VAT ID of a member state' => [['FR-unknown'], null];
     }
 
     public function testATaxedOrderHasNoIntraCommunityVatId(): void
     {
         $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT], CartPrice::TAX_STATE_NET);
 
-        static::assertNull($this->resolver->getIntraCommunityVatId($order));
+        static::assertNull($this->resolver->getIntraCommunityDelivery($order));
     }
 
     public function testTheIntraCommunityVatIdIsOneThePluginChose(): void
     {
         // The German VAT ID would make the delivery domestic, the plugin decides on the Dutch one
         $order = $this->order($this->country(self::FR_ID), [self::SELLER_VAT, self::FOREIGN_VAT]);
-        static::assertNull($this->resolver->getIntraCommunityVatId($order));
+        static::assertFalse($this->resolver->isIntraCommunityDelivery($order));
 
         $this->dispatcher->addListener(ResolveVatIdsExtension::onPost(), static function (ResolveVatIdsExtension $extension): void {
             $extension->result = [self::FOREIGN_VAT];
         });
 
-        static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityVatId($order));
+        static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery($order)?->buyerVatId);
     }
 
     public function testTheShippingAddressIsThatOfThePrimaryDelivery(): void
     {
         $order = $this->orderWithTwoDeliveries();
 
-        static::assertSame('primary', $this->resolver->getShippingAddress($order)?->getId());
+        static::assertSame('primary', $this->resolver->getIntraCommunityDelivery($order)?->shippingAddress->getId());
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
@@ -473,12 +478,12 @@ class IntraCommunityTaxResolverTest extends TestCase
     {
         $order = $this->orderWithTwoDeliveries();
 
-        static::assertSame('first', $this->resolver->getShippingAddress($order)?->getId());
+        static::assertSame('first', $this->resolver->getIntraCommunityDelivery($order)?->shippingAddress->getId());
 
         // The ZUGFeRD credit note drops the deliveries of the order it bills
         $order->setDeliveries(new OrderDeliveryCollection());
 
-        static::assertSame('primary', $this->resolver->getShippingAddress($order)?->getId());
+        static::assertSame('primary', $this->resolver->getIntraCommunityDelivery($order)?->shippingAddress->getId());
     }
 
     private function orderWithTwoDeliveries(): OrderEntity
@@ -490,6 +495,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
         $firstAddress = new OrderAddressEntity();
         $firstAddress->setId('first');
+        $firstAddress->setCountry($this->country(self::FR_ID));
         $firstDelivery = new OrderDeliveryEntity();
         $firstDelivery->setId('cccccccccccccccccccccccccccccccc');
         $firstDelivery->setShippingOrderAddress($firstAddress);

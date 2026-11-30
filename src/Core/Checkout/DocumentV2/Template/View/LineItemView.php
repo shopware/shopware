@@ -55,40 +55,23 @@ final readonly class LineItemView
     ) {
     }
 
-    public function withTaxCategory(TaxCategory $taxCategory): self
+    /**
+     * @return list<self>
+     */
+    public static function listFromOrder(OrderEntity $order, bool $allowNegative = false, ?TaxExemptionView $taxExemption = null): array
     {
-        return new self(
-            $this->lineId,
-            $this->productNumber,
-            $this->ean,
-            $this->name,
-            $this->quantity,
-            $this->basisQuantity,
-            $this->unitCode,
-            $this->netUnitPrice,
-            $this->lineTotal,
-            $taxCategory,
-            $this->taxRate,
-        );
+        return self::listFromTypes($order, self::BILLABLE_TYPES, $allowNegative, $taxExemption);
     }
 
     /**
      * @return list<self>
      */
-    public static function listFromOrder(OrderEntity $order, bool $allowNegative = false): array
-    {
-        return self::listFromTypes($order, self::BILLABLE_TYPES, $allowNegative);
-    }
-
-    /**
-     * @return list<self>
-     */
-    public static function listFromCreditItems(OrderEntity $order): array
+    public static function listFromCreditItems(OrderEntity $order, ?TaxExemptionView $taxExemption = null): array
     {
         $isGross = NetAmount::isOrderGross($order);
 
         $items = [];
-        self::appendCreditLineItems($order, $order->getLineItems(), $isGross, '', $items);
+        self::appendCreditLineItems($order, $order->getLineItems(), $isGross, '', $items, $taxExemption);
 
         return $items;
     }
@@ -98,12 +81,12 @@ final readonly class LineItemView
      *
      * @return list<self>
      */
-    private static function listFromTypes(OrderEntity $order, array $acceptedTypes, bool $allowNegative): array
+    private static function listFromTypes(OrderEntity $order, array $acceptedTypes, bool $allowNegative, ?TaxExemptionView $taxExemption): array
     {
         $isGross = NetAmount::isOrderGross($order);
 
         $items = [];
-        self::appendLineItems($order, $order->getLineItems(), $isGross, '', $items, $acceptedTypes, $allowNegative);
+        self::appendLineItems($order, $order->getLineItems(), $isGross, '', $items, $acceptedTypes, $allowNegative, $taxExemption);
 
         return $items;
     }
@@ -120,10 +103,11 @@ final readonly class LineItemView
         array &$items,
         array $acceptedTypes,
         bool $allowNegative,
+        ?TaxExemptionView $taxExemption,
     ): void {
         foreach ($lineItems ?? [] as $lineItem) {
-            self::appendLineItem($order, $lineItem, $isGross, $parentPosition, $items, $acceptedTypes, $allowNegative);
-            self::appendLineItems($order, $lineItem->getChildren(), $isGross, $parentPosition . $lineItem->getPosition() . '-', $items, $acceptedTypes, $allowNegative);
+            self::appendLineItem($order, $lineItem, $isGross, $parentPosition, $items, $acceptedTypes, $allowNegative, $taxExemption);
+            self::appendLineItems($order, $lineItem->getChildren(), $isGross, $parentPosition . $lineItem->getPosition() . '-', $items, $acceptedTypes, $allowNegative, $taxExemption);
         }
     }
 
@@ -139,6 +123,7 @@ final readonly class LineItemView
         array &$items,
         array $acceptedTypes,
         bool $allowNegative,
+        ?TaxExemptionView $taxExemption,
     ): void {
         if (!\in_array($lineItem->getType(), $acceptedTypes, true)) {
             return;
@@ -183,7 +168,7 @@ final readonly class LineItemView
             unitCode: self::getUnitCode($lineItem),
             netUnitPrice: $totalNet / $quantity,
             lineTotal: $totalNet,
-            taxCategory: TaxCategory::fromRate($taxRate),
+            taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $taxRate),
             taxRate: $taxRate,
         );
     }
@@ -197,10 +182,11 @@ final readonly class LineItemView
         bool $isGross,
         string $parentPosition,
         array &$items,
+        ?TaxExemptionView $taxExemption,
     ): void {
         foreach ($lineItems ?? [] as $lineItem) {
-            self::appendCreditLineItem($order, $lineItem, $isGross, $parentPosition, $items);
-            self::appendCreditLineItems($order, $lineItem->getChildren(), $isGross, $parentPosition . $lineItem->getPosition() . '-', $items);
+            self::appendCreditLineItem($order, $lineItem, $isGross, $parentPosition, $items, $taxExemption);
+            self::appendCreditLineItems($order, $lineItem->getChildren(), $isGross, $parentPosition . $lineItem->getPosition() . '-', $items, $taxExemption);
         }
     }
 
@@ -213,6 +199,7 @@ final readonly class LineItemView
         bool $isGross,
         string $parentPosition,
         array &$items,
+        ?TaxExemptionView $taxExemption,
     ): void {
         if ($lineItem->getType() !== LineItem::CREDIT_LINE_ITEM_TYPE) {
             return;
@@ -246,7 +233,7 @@ final readonly class LineItemView
         $taxes = $price->getCalculatedTaxes();
 
         if ($taxes->count() <= 1) {
-            $items[] = self::createCreditLineItem($lineItem, $position, $quantity, $taxes->first(), $price, $isGross);
+            $items[] = self::createCreditLineItem($lineItem, $position, $quantity, $taxes->first(), $price, $isGross, $taxExemption);
 
             return;
         }
@@ -254,7 +241,7 @@ final readonly class LineItemView
         $row = 1;
 
         foreach ($taxes as $tax) {
-            $items[] = self::createCreditLineItem($lineItem, $position . '-' . $row, $quantity, $tax, $price, $isGross);
+            $items[] = self::createCreditLineItem($lineItem, $position . '-' . $row, $quantity, $tax, $price, $isGross, $taxExemption);
             ++$row;
         }
     }
@@ -266,6 +253,7 @@ final readonly class LineItemView
         ?CalculatedTax $tax,
         CalculatedPrice $price,
         bool $isGross,
+        ?TaxExemptionView $taxExemption,
     ): self {
         $lineTotal = NetAmount::fromTax($tax, $price, $isGross);
         $taxRate = $tax?->getTaxRate() ?? 0.0;
@@ -281,7 +269,7 @@ final readonly class LineItemView
             unitCode: self::getUnitCode($lineItem),
             netUnitPrice: $lineTotal / $quantity,
             lineTotal: $lineTotal,
-            taxCategory: TaxCategory::fromRate($taxRate),
+            taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $taxRate),
             taxRate: $taxRate,
         );
     }

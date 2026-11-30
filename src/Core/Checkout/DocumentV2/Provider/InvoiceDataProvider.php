@@ -96,27 +96,22 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
 
         $displayAdditionalNoteDelivery = (bool) ($bundle->legacyConfig['displayAdditionalNoteDelivery'] ?? false);
 
-        $isIntraCommunityDelivery = $displayAdditionalNoteDelivery && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order);
+        $delivery = $this->intraCommunityTaxResolver->getIntraCommunityDelivery($order);
+        $isIntraCommunityDelivery = $displayAdditionalNoteDelivery && $delivery !== null;
 
         $allowNegative = $this->documentTypeRegistry
             ->getDocumentType($generationRequest->documentType)
             ->allowsNegativeLineItems();
 
         $taxExemption = TaxExemptionView::fromIntraCommunitySupply(
-            $this->intraCommunityTaxResolver->getIntraCommunityVatId($order),
-            $this->intraCommunityTaxResolver->getShippingAddress($order),
+            $delivery?->buyerVatId,
+            $delivery?->shippingAddress,
             $bundle->company->vatId,
         );
 
-        $lineItems = LineItemView::listFromOrder($order, $allowNegative);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order);
-        $taxBreakdown = TaxBreakdownView::listFromOrder($order);
-
-        if ($taxExemption !== null) {
-            $lineItems = array_map(static fn (LineItemView $item) => $item->withTaxCategory($taxExemption->taxCategory), $lineItems);
-            $allowanceCharges = array_map(static fn (AllowanceChargeView $item) => $item->withTaxCategory($taxExemption->taxCategory), $allowanceCharges);
-            $taxBreakdown = array_map(static fn (TaxBreakdownView $tax) => $tax->withTaxCategory($taxExemption->taxCategory), $taxBreakdown);
-        }
+        $lineItems = LineItemView::listFromOrder($order, $allowNegative, $taxExemption);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $taxExemption);
+        $taxBreakdown = TaxBreakdownView::listFromOrder($order, $taxExemption);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,

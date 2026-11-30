@@ -34,4 +34,12 @@ final readonly class TaxExemptionView
 
         return new self(TaxCategory::INTRA_COMMUNITY_SUPPLY, $buyerVatId, $deliveryAddress);
     }
+
+    /**
+     * The category of a position: that of the exemption, without one that of its tax rate.
+     */
+    public static function getTaxCategory(?self $taxExemption, float $taxRate): TaxCategory
+    {
+        return $taxExemption->taxCategory ?? TaxCategory::fromRate($taxRate);
+    }
 }

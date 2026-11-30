@@ -22,7 +22,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Decides the intra-Eu B2B exemption and the tax country by the seller's member state. The seller's
+ * Decides the intra-EU B2B exemption and the tax country by the seller's member state. The seller's
  * country is set in Settings > Basic information and falls back to the sales channel's default country.
  *
  * @final
@@ -55,7 +55,7 @@ class IntraCommunityTaxResolver implements ResetInterface
      */
     public function isExempt(?CustomerEntity $customer, CountryEntity $deliveryCountry, string $salesChannelId): bool
     {
-        if (!$this->appliesTo($customer, $deliveryCountry)) {
+        if (!$this->isCompanyTaxFree($customer, $deliveryCountry)) {
             return false;
         }
 
@@ -63,13 +63,16 @@ class IntraCommunityTaxResolver implements ResetInterface
             return true;
         }
 
-        return $this->hasIntraCommunityVatId($salesChannelId, $deliveryCountry, $customer, null);
+        $vatIds = $this->resolveVatIds($salesChannelId, $deliveryCountry, $customer, null);
+        $dispatchCountryId = $this->resolveDispatchCountryId($salesChannelId, $deliveryCountry, $customer, null);
+
+        return $this->isIntraCommunity($vatIds, $deliveryCountry, $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId));
     }
 
     public function getTaxCountryId(?CustomerEntity $customer, CountryEntity $deliveryCountry, string $salesChannelId): string
     {
         // Keep VAT-based country selection opt-in through the destination's B2B setting.
-        if (!$this->appliesTo($customer, $deliveryCountry) || !$deliveryCountry->getIsEu()) {
+        if (!$this->isCompanyTaxFree($customer, $deliveryCountry) || !$deliveryCountry->getIsEu()) {
             return $deliveryCountry->getId();
         }
 
@@ -79,56 +82,54 @@ class IntraCommunityTaxResolver implements ResetInterface
         }
 
         $dispatchCountryId = $this->resolveDispatchCountryId($salesChannelId, $deliveryCountry, $customer, null);
-        $sellerState = $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId);
+        $dispatchState = $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId);
 
-        return $this->hasSellerStateVatId($vatIds, $sellerState) ? $dispatchCountryId : $deliveryCountry->getId();
+        return $this->hasVatIdOfState($vatIds, $dispatchState) ? $dispatchCountryId : $deliveryCountry->getId();
     }
 
     public function isIntraCommunityDelivery(OrderEntity $order): bool
     {
-        $customer = $order->getOrderCustomer()?->getCustomer();
-        if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
-            return false;
-        }
-
-        $country = $this->getShippingAddress($order)?->getCountry();
-
-        if ($country === null || !$country->getIsEu() || $order->getPrice()->getTaxStatus() !== CartPrice::TAX_STATE_FREE) {
-            return false;
-        }
-
-        return $this->hasIntraCommunityVatId($order->getSalesChannelId(), $country, $customer, $order);
+        return $this->getIntraCommunityDelivery($order) !== null;
     }
 
     /**
      * @internal
-     *
-     * The buyer VAT ID an e-invoice states for an intra-community delivery: the first VAT ID that counts for the order
-     * and starts with the code of a member state, in capitals, because EN 16931 rejects a VAT ID without it.
      */
-    public function getIntraCommunityVatId(OrderEntity $order): ?string
+    public function getIntraCommunityDelivery(OrderEntity $order): ?IntraCommunityDelivery
     {
-        $country = $this->getShippingAddress($order)?->getCountry();
-        if ($country === null || !$this->isIntraCommunityDelivery($order)) {
+        $customer = $order->getOrderCustomer()?->getCustomer();
+        if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
             return null;
         }
 
-        $vatIds = $this->resolveVatIds($order->getSalesChannelId(), $country, $order->getOrderCustomer()?->getCustomer(), $order);
+        $shippingAddress = $this->getShippingAddress($order);
+        $country = $shippingAddress?->getCountry();
+
+        if ($country === null || !$country->getIsEu() || $order->getPrice()->getTaxStatus() !== CartPrice::TAX_STATE_FREE) {
+            return null;
+        }
+
+        $vatIds = $this->resolveVatIds($order->getSalesChannelId(), $country, $customer, $order);
+        $dispatchCountryId = $this->resolveDispatchCountryId($order->getSalesChannelId(), $country, $customer, $order);
+        if (!$this->isIntraCommunity($vatIds, $country, $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId))) {
+            return null;
+        }
+
         foreach ($vatIds as $vatId) {
             if ($this->vatIdPatternProvider->hasMemberStatePrefix($vatId)) {
-                return strtoupper($vatId);
+                return new IntraCommunityDelivery($shippingAddress, strtoupper($vatId));
             }
         }
 
-        return null;
+        return new IntraCommunityDelivery($shippingAddress, null);
     }
 
-    /**
-     * @internal
-     *
-     * The shipping address the intra-community decision for documents reads.
-     */
-    public function getShippingAddress(OrderEntity $order): ?OrderAddressEntity
+    public function reset(): void
+    {
+        $this->salesChannelCountryIds = [];
+    }
+
+    private function getShippingAddress(OrderEntity $order): ?OrderAddressEntity
     {
         // The ZUGFeRD credit note drops the deliveries of the order it bills, but keeps the primary one
         $delivery = Feature::isActive('v6.8.0.0')
@@ -138,22 +139,19 @@ class IntraCommunityTaxResolver implements ResetInterface
         return $delivery?->getShippingOrderAddress();
     }
 
-    public function reset(): void
+    /**
+     * The delivery leaves the member state it is dispatched, and every VAT ID is one of the delivery country accepts.
+     *
+     * @param list<string> $vatIds
+     * @param string|null $dispatchState null if the goods are dispatched from outside the EU or from an unknown country
+     */
+    private function isIntraCommunity(array $vatIds, CountryEntity $deliveryCountry, ?string $dispatchState): bool
     {
-        $this->salesChannelCountryIds = [];
-    }
-
-    private function hasIntraCommunityVatId(string $salesChannelId, CountryEntity $deliveryCountry, ?CustomerEntity $customer, ?OrderEntity $order): bool
-    {
-        $vatIds = $this->resolveVatIds($salesChannelId, $deliveryCountry, $customer, $order);
         if ($vatIds === []) {
             return false;
         }
 
-        $sellerState = $this->vatIdPatternProvider->getMemberStateOfCountry(
-            $this->resolveDispatchCountryId($salesChannelId, $deliveryCountry, $customer, $order)
-        );
-        if (($sellerState !== null && $deliveryCountry->getIso() === $sellerState) || $this->hasSellerStateVatId($vatIds, $sellerState)) {
+        if (($dispatchState !== null && $deliveryCountry->getIso() === $dispatchState) || $this->hasVatIdOfState($vatIds, $dispatchState)) {
             return false;
         }
 
@@ -163,9 +161,9 @@ class IntraCommunityTaxResolver implements ResetInterface
         }
 
         foreach ($vatIds as $vatId) {
-            // Without a seller state, a VAT ID of another member state cannot be told apart from a domestic one
+            // Without a dispatch state, a VAT ID of another member state cannot be told apart from a domestic one
             if (!$this->vatIdPatternProvider->matches($pattern, $vatId)
-                && ($sellerState === null || $this->vatIdPatternProvider->getMemberState($vatId) === null)
+                && ($dispatchState === null || $this->vatIdPatternProvider->getMemberState($vatId) === null)
             ) {
                 return false;
             }
@@ -175,16 +173,16 @@ class IntraCommunityTaxResolver implements ResetInterface
     }
 
     /**
-     * @param array<string> $vatIds
+     * @param list<string> $vatIds
      */
-    private function hasSellerStateVatId(array $vatIds, ?string $sellerState): bool
+    private function hasVatIdOfState(array $vatIds, ?string $memberState): bool
     {
-        if ($sellerState === null) {
+        if ($memberState === null) {
             return false;
         }
 
         foreach ($vatIds as $vatId) {
-            if ($this->vatIdPatternProvider->getMemberState($vatId) === $sellerState) {
+            if ($this->vatIdPatternProvider->getMemberState($vatId) === $memberState) {
                 return true;
             }
         }
@@ -192,7 +190,7 @@ class IntraCommunityTaxResolver implements ResetInterface
         return false;
     }
 
-    private function appliesTo(?CustomerEntity $customer, CountryEntity $deliveryCountry): bool
+    private function isCompanyTaxFree(?CustomerEntity $customer, CountryEntity $deliveryCountry): bool
     {
         return $customer?->getAccountType() === CustomerEntity::ACCOUNT_TYPE_BUSINESS && $deliveryCountry->getCompanyTax()->getEnabled();
     }

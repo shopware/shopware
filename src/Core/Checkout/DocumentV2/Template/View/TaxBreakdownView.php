@@ -29,15 +29,10 @@ final readonly class TaxBreakdownView
     ) {
     }
 
-    public function withTaxCategory(TaxCategory $taxCategory): self
-    {
-        return new self($this->calculatedAmount, $this->basisAmount, $taxCategory, $this->taxRate);
-    }
-
     /**
      * @return list<self>
      */
-    public static function listFromOrder(OrderEntity $order): array
+    public static function listFromOrder(OrderEntity $order, ?TaxExemptionView $taxExemption = null): array
     {
         $price = $order->getPrice();
 
@@ -45,7 +40,7 @@ final readonly class TaxBreakdownView
             return [new self(
                 calculatedAmount: 0.0,
                 basisAmount: $price->getNetPrice(),
-                taxCategory: TaxCategory::ZERO_RATED,
+                taxCategory: TaxExemptionView::getTaxCategory($taxExemption, 0.0),
                 taxRate: 0.0,
             )];
         }
@@ -58,7 +53,7 @@ final readonly class TaxBreakdownView
             return [new self(
                 calculatedAmount: 0.0,
                 basisAmount: $price->getNetPrice(),
-                taxCategory: TaxCategory::ZERO_RATED,
+                taxCategory: TaxExemptionView::getTaxCategory($taxExemption, 0.0),
                 taxRate: 0.0,
             )];
         }
@@ -67,7 +62,7 @@ final readonly class TaxBreakdownView
             $views[] = new self(
                 calculatedAmount: $tax->getTax(),
                 basisAmount: NetAmount::fromTax($tax, null, $isGross),
-                taxCategory: TaxCategory::fromRate($tax->getTaxRate()),
+                taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $tax->getTaxRate()),
                 taxRate: $tax->getTaxRate(),
             );
         }

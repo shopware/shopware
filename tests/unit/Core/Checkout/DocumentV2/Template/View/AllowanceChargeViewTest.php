@@ -13,6 +13,8 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\AllowanceChargeReason;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\View\AllowanceChargeView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
@@ -29,14 +31,30 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(AllowanceChargeView::class)]
 class AllowanceChargeViewTest extends TestCase
 {
-    public function testWithTaxCategoryChangesOnlyTheCategory(): void
+    public function testAnExemptionDecidesTheTaxCategory(): void
     {
-        $view = new AllowanceChargeView(false, 10.0, 100.0, 10.0, AllowanceChargeReason::DISCOUNT, 'TENOFF', TaxCategory::ZERO_RATED, 0.0);
+        $taxExemption = new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', new OrderAddressEntity());
 
-        static::assertEquals(
-            new AllowanceChargeView(false, 10.0, 100.0, 10.0, AllowanceChargeReason::DISCOUNT, 'TENOFF', TaxCategory::INTRA_COMMUNITY_SUPPLY, 0.0),
-            $view->withTaxCategory(TaxCategory::INTRA_COMMUNITY_SUPPLY),
+        $promotion = fn (?CalculatedTax $tax) => $this->createPromotionLineItem(
+            label: 'FIXED5',
+            type: LineItem::PROMOTION_LINE_ITEM_TYPE,
+            unitPrice: -5.0,
+            total: -5.0,
+            taxes: $tax ? [$tax] : [],
+            payload: ['discountType' => 'absolute', 'value' => 5],
         );
+        $zeroTax = new CalculatedTax(0.0, 0.0, 10.0);
+
+        $views = AllowanceChargeView::listFromOrder($this->createOrder(
+            CartPrice::TAX_STATE_FREE,
+            deliveries: [$this->createDelivery(10.0, []), $this->createDelivery(10.0, [$zeroTax])],
+            lineItems: [$promotion(null), $promotion($zeroTax)],
+        ), $taxExemption);
+
+        static::assertCount(4, $views);
+        foreach ($views as $view) {
+            static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $view->taxCategory);
+        }
     }
 
     public function testListFromOrderEmitsDeliveryEntryPerTax(): void

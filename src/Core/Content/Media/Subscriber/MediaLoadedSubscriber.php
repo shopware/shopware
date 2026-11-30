@@ -3,7 +3,7 @@
 namespace Shopware\Core\Content\Media\Subscriber;
 
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
-use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
+use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
@@ -33,12 +33,11 @@ class MediaLoadedSubscriber
                 continue;
             }
 
-            /** @var list<array<string, mixed>>|string|null $thumbnailsRo */
-            $thumbnailsRo = $media->has('thumbnailsRo') ? $media->get('thumbnailsRo') : null;
-
+            /** @var list<array<string, mixed>>|string|null $rows */
+            $rows = $media->has('thumbnailsRo') ? $media->get('thumbnailsRo') : null;
             $thumbnails = new MediaThumbnailCollection();
-            if (\is_array($thumbnailsRo) && $thumbnailsRo !== []) {
-                $thumbnails = ThumbnailReadProjection::hydrate($thumbnailsRo, $event->getDefinition());
+            foreach (\is_array($rows) ? $rows : [] as $row) {
+                $thumbnails->add((new MediaThumbnailEntity())->assign($row));
             }
             $media->assign(['thumbnails' => $thumbnails]);
         }

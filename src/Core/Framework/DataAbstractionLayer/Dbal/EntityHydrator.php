@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Psr\Container\ContainerInterface as ProjectionContainer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -12,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\CustomFields;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
@@ -66,10 +68,17 @@ class EntityHydrator
     private static ?\WeakMap $translatedFields = null;
 
     /**
+     * @var \WeakMap<EntityDefinition, array<Field>>|null
+     */
+    private static ?\WeakMap $projectedFields = null;
+
+    /**
      * @internal
      */
-    public function __construct(private readonly ContainerInterface $container)
-    {
+    public function __construct(
+        private readonly ContainerInterface $container,
+        private readonly ?ProjectionContainer $projections = null,
+    ) {
     }
 
     /**
@@ -237,7 +246,7 @@ class EntityHydrator
                 continue;
             }
 
-            if (!\array_key_exists($key, $row)) {
+            if ($field->is(Projected::class) || !\array_key_exists($key, $row)) {
                 continue;
             }
 
@@ -597,6 +606,21 @@ class EntityHydrator
         $entity->internalSetEntityData($definition->getEntityName(), $definition->getFieldVisibility());
 
         $entity = $hydrator->assign($definition, $entity, $root, $row, $context);
+
+        self::$projectedFields ??= new \WeakMap();
+        $projectedFields = self::$projectedFields[$definition] ??= $definition->getFields()->filterByFlag(Projected::class)->getElements();
+        foreach ($projectedFields as $field) {
+            $projected = $field->getFlag(Projected::class);
+            if ($projected === null || !\array_key_exists($root . '.' . $field->getPropertyName(), $row)) {
+                continue;
+            }
+
+            $projectionHydrator = $this->container->get(self::class);
+            \assert($projectionHydrator instanceof self);
+            $projection = $projectionHydrator->projections?->get($projected->serviceId);
+            \assert($projection instanceof Projection);
+            $projection->hydrate($entity, $definition, $field, $root, $row);
+        }
 
         return self::$hydrated[$cacheKey] = $entity;
     }

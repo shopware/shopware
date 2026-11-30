@@ -53,9 +53,6 @@ class MediaHydrator extends EntityHydrator
         if (isset($row[$root . '.private'])) {
             $entity->private = (bool) $row[$root . '.private'];
         }
-        if (\array_key_exists($root . '.thumbnailsRo', $row)) {
-            $entity->thumbnailsRo = $definition->decode('thumbnailsRo', self::value($row, $root, 'thumbnailsRo'));
-        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }

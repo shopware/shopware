@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Media\Subscriber;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
+use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaType\ImageType;
@@ -76,25 +77,39 @@ class MediaLoadedSubscriberTest extends TestCase
         static::assertSame($thumbnails, $media->get('thumbnails'));
     }
 
-    public function testReadsProjectedThumbnailOnFullMedia(): void
+    public function testKeepsProjectedThumbnailsOnFullMedia(): void
     {
         $id = Uuid::randomHex();
+        $media = new MediaEntity();
+        $thumbnail = (new MediaThumbnailEntity())->assign(['id' => $id, 'path' => 'thumbnail/cover.jpg']);
+        $thumbnails = new MediaThumbnailCollection([$thumbnail]);
+        $media->setThumbnails($thumbnails);
+
+        $this->subscriber->unserialize(new EntityLoadedEvent(new MediaDefinition(), [$media], $this->context));
+
+        static::assertSame($thumbnails, $media->getThumbnails());
+        static::assertSame($thumbnail, $media->getThumbnails()->get($id));
+    }
+
+    public function testCopiesDecodedProjectionIntoThumbnails(): void
+    {
+        $id = Uuid::randomHex();
+        $createdAt = new \DateTimeImmutable('2026-01-02');
         $media = new MediaEntity();
         $media->setThumbnailsRo([[
             'id' => $id,
             'width' => 200,
-            'path' => 'thumbnail/cover.jpg',
-            'createdAt' => '2026-01-01',
-            'updatedAt' => null,
+            'createdAt' => $createdAt,
+            'customFields' => ['caption' => 'Café'],
         ]]);
 
         $this->subscriber->unserialize(new EntityLoadedEvent(new MediaDefinition(), [$media], $this->context));
 
         $thumbnail = $media->getThumbnails()?->get($id);
         static::assertNotNull($thumbnail);
-        static::assertSame('thumbnail/cover.jpg', $thumbnail->getPath());
-        static::assertSame('2026-01-01', $thumbnail->getCreatedAt()?->format('Y-m-d'));
-        static::assertNull($thumbnail->getUpdatedAt());
+        static::assertSame(200, $thumbnail->getWidth());
+        static::assertSame($createdAt, $thumbnail->getCreatedAt());
+        static::assertSame('Café', $thumbnail->getCustomFieldsValue('caption'));
     }
 
     public function testDoesNotSetMediaTypeWhenRawIsMissingOnPartialEntity(): void

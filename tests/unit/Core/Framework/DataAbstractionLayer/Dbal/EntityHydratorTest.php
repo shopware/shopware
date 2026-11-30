@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -11,14 +12,18 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityReader;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
@@ -44,6 +49,7 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\Trans
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -80,6 +86,54 @@ class EntityHydratorTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
+    }
+
+    #[DataProvider('projectionHydrationProvider')]
+    public function testProjectionHydration(bool $partial, bool $selected, bool $generatedEntry): void
+    {
+        $container = new ContainerBuilder();
+        $projection = static::createMock(Projection::class);
+        $projection->expects($selected ? $this->once() : $this->never())->method('hydrate')
+            ->willReturnCallback(static function (Entity $entity, EntityDefinition $definition, Field $field, string $root, array $row) use ($partial): void {
+                if (!$partial) {
+                    static::assertSame('assigned', $entity->get('beforeProjection'));
+                }
+                static::assertSame('root.projected', $root . '.' . $field->getPropertyName());
+                $entity->assign(['projected' => strtoupper($row['root.projected'])]);
+            });
+        $locator = new ServiceLocator(['test.projection' => static fn () => $projection]);
+        $hydrator = new EntityHydrator($container, $locator);
+        $container->set(EntityHydrator::class, $hydrator);
+        $container->set(ProjectionTestHydrator::class, new ProjectionTestHydrator($container));
+        $this->definitionInstanceRegistry->register(new ProjectionTestDefinition());
+        $definition = $this->definitionInstanceRegistry->get(ProjectionTestDefinition::class);
+        $row = ['root.id' => Uuid::randomBytes()];
+        if ($selected) {
+            $row['root.projected'] = 'value';
+        }
+
+        $entry = $generatedEntry ? $container->get(ProjectionTestHydrator::class) : $hydrator;
+        static::assertInstanceOf(EntityHydrator::class, $entry);
+        $entities = $entry->hydrate(new EntityCollection(), ArrayEntity::class, $definition, [$row], 'root', Context::createDefaultContext(), $partial ? ['id' => [], 'projected' => []] : []);
+
+        $entity = $entities->first();
+        static::assertNotNull($entity);
+        if ($selected) {
+            static::assertSame('VALUE', $entity->get('projected'));
+        } else {
+            static::assertFalse($entity->has('projected'));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, bool}>
+     */
+    public static function projectionHydrationProvider(): iterable
+    {
+        yield 'generated hydrator' => [false, true, false];
+        yield 'partial entity' => [true, true, false];
+        yield 'projection not selected' => [false, false, false];
+        yield 'generated hydrator uses the shared locator' => [false, true, true];
     }
 
     public function testFkExtensionFieldHydration(): void
@@ -555,6 +609,41 @@ class ExposedTranslatableTestHydrator extends TranslatableTestHydrator
     public function exposeTranslatedFields(EntityDefinition $definition, array $fields): array
     {
         return $this->getTranslatedFields($definition, $fields);
+    }
+}
+
+/**
+ * @internal
+ */
+class ProjectionTestDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'projection_test';
+    }
+
+    public function getHydratorClass(): string
+    {
+        return ProjectionTestHydrator::class;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey()),
+            (new StringField('projected', 'projected'))->addFlags(new Computed(), new Projected('test.projection')),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class ProjectionTestHydrator extends EntityHydrator
+{
+    protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
+    {
+        return $entity->assign(['beforeProjection' => 'assigned']);
     }
 }
 

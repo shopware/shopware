@@ -4,8 +4,10 @@ namespace Shopware\Tests\Integration\Core\Content\Media\DataAbstractionLayer;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -70,7 +72,18 @@ class ThumbnailReadProjectionTest extends TestCase
         static::assertNotNull($explicitThumbnail);
         static::assertSame($caption, $explicitThumbnail->getCustomFieldsValue('caption'));
         static::assertSame($thumbnail->getUrl(), $explicitThumbnail->getUrl());
+        static::assertSame($thumbnail->getMediaThumbnailSizeId(), $explicitThumbnail->getMediaThumbnailSizeId());
+        static::assertSame($thumbnail->getWidth(), $explicitThumbnail->getWidth());
+        static::assertSame($thumbnail->getHeight(), $explicitThumbnail->getHeight());
+        static::assertEquals($thumbnail->getCreatedAt(), $explicitThumbnail->getCreatedAt());
+        static::assertEquals($thumbnail->getUpdatedAt(), $explicitThumbnail->getUpdatedAt());
         static::assertNull($explicit->getThumbnailsRo());
+
+        $partial = $repository->search((new Criteria([$mediaId]))->addFields(['id', 'thumbnailsRo']), $context)->getEntities()->first();
+        static::assertInstanceOf(PartialEntity::class, $partial);
+        $partialThumbnails = $partial->get('thumbnails');
+        static::assertInstanceOf(MediaThumbnailCollection::class, $partialThumbnails);
+        static::assertSame([$thumbnailId], array_values($partialThumbnails->getIds()));
 
         $criteria->getAssociation('thumbnails')->addFilter(new EqualsFilter('width', 400));
         $filtered = $repository->search($criteria, $context)->first();

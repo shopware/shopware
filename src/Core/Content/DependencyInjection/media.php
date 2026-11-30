@@ -44,6 +44,7 @@ use Shopware\Core\Content\Media\DataAbstractionLayer\MediaPathWriteValidator;
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\CmsSlotMediaIdResolver;
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\CmsSlotMediaUsageIndexer;
 use Shopware\Core\Content\Media\DataAbstractionLayer\MediaUsage\SlotConfigOverrideMediaUsageIndexer;
+use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\File\DownloadResponseGenerator;
 use Shopware\Core\Content\Media\File\FileContentValidationStrategy;
 use Shopware\Core\Content\Media\File\FileFetcher;
@@ -126,7 +127,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     // region Entity definitions
     $services->set(MediaDefinition::class)
-        ->call('setRemoteThumbnailsEnabled', [param('shopware.media.remote_thumbnails.enable')])
         ->tag('shopware.entity.definition')
         ->tag('shopware.entity.hookable');
 
@@ -600,6 +600,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // endregion Resolver
 
     // region DBAL
+    $services->set(ThumbnailReadProjection::class)
+        ->args([
+            service(MediaThumbnailDefinition::class),
+            param('shopware.media.remote_thumbnails.enable'),
+        ])
+        ->tag('shopware.dal.projection');
+
     $services->set(MediaIndexer::class)
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0'])
         ->tag('shopware.entity_indexer');

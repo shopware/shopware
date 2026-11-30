@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -71,7 +72,8 @@ class EntityReader implements EntityReaderInterface
         private readonly SqlQueryParser $parser,
         private readonly CriteriaQueryBuilder $criteriaQueryBuilder,
         private readonly LoggerInterface $logger,
-        private readonly CriteriaFieldsResolver $criteriaFieldsResolver
+        private readonly CriteriaFieldsResolver $criteriaFieldsResolver,
+        private readonly ?ContainerInterface $projections = null,
     ) {
     }
 
@@ -254,7 +256,9 @@ class EntityReader implements EntityReaderInterface
 
             $projected = $field->getFlag(Projected::class);
             if ($projected !== null) {
-                $projected->projection->project($criteria, $definition, $field, $root, $query);
+                $projection = $this->projections?->get($projected->serviceId);
+                \assert($projection instanceof Projection);
+                $projection->project($criteria, $definition, $field, $root, $query);
 
                 continue;
             }

@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Field\Flag;
 
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -11,7 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class Projected extends Flag
 {
-    public function __construct(public readonly Projection $projection)
+    public function __construct(public readonly string $serviceId)
     {
     }
 

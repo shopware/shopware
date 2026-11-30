@@ -71,16 +71,6 @@ class MediaDefinition extends EntityDefinition
 {
     final public const ENTITY_NAME = 'media';
 
-    private bool $remoteThumbnailsEnabled = false;
-
-    /**
-     * @internal
-     */
-    public function setRemoteThumbnailsEnabled(bool $enabled): void
-    {
-        $this->remoteThumbnailsEnabled = $enabled;
-    }
-
     public function getEntityName(): string
     {
         return self::ENTITY_NAME;
@@ -135,7 +125,7 @@ class MediaDefinition extends EntityDefinition
             (new BoolField('has_file', 'hasFile'))->addFlags(new ApiAware(), new Runtime()),
             (new BoolField('private', 'private'))->addFlags(new ApiAware(), new Immutable())->setDescription('When `true`, the media display is kept private.'),
             (new TranslatedField('customFields'))->addFlags(new ApiAware()),
-            (new JsonField('thumbnails_ro', 'thumbnailsRo'))->removeFlag(ApiAware::class)->addFlags(new Computed(), new Projected(new ThumbnailReadProjection($this->remoteThumbnailsEnabled))),
+            (new JsonField('thumbnails_ro', 'thumbnailsRo'))->removeFlag(ApiAware::class)->addFlags(new Computed(), new Projected(ThumbnailReadProjection::class)),
             (new TranslationsAssociationField(MediaTranslationDefinition::class, 'media_id'))->addFlags(new ApiAware(), new Required()),
             (new ManyToManyAssociationField('tags', TagDefinition::class, MediaTagDefinition::class, 'media_id', 'tag_id'))->addFlags(new SearchRanking(SearchRanking::ASSOCIATION_SEARCH_RANKING)),
             (new OneToManyAssociationField('thumbnails', MediaThumbnailDefinition::class, 'media_id'))->addFlags(new ApiAware(), new CascadeDelete())->setDescription('Generated thumbnail images in various sizes'),

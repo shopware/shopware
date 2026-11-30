@@ -228,6 +228,39 @@ class SearchKeywordUpdaterTest extends TestCase
         static::assertSame([], $this->insertedKeywords);
     }
 
+    public function testUpdateRewritesProductsWithDuplicatedKeywordRows(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([
+            new AnalyzedKeyword('unchanged', 500.0),
+        ]));
+
+        $connection = $this->createConnection([$this->createConfigField('name')]);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+        ]);
+        $connection->method('fetchFirstColumn')->willReturn(['unchanged']);
+
+        $this->captureWrittenKeywords($connection, ['unchanged']);
+
+        $updater = $this->createUpdater(
+            new StaticEntityRepository([
+                new ProductCollection([$this->createProduct($productId, null)]),
+                new ProductCollection(),
+            ], $this->createProductDefinition()),
+            $connection,
+            $analyzer
+        );
+
+        $updater->update([$productId], Context::createDefaultContext());
+
+        static::assertSame([$productId], $this->rewrittenProductIds);
+        static::assertSame(['unchanged'], $this->insertedKeywords);
+    }
+
     public function testUpdateDoesNotLoadParentProductsWhenFieldIsNotConfigured(): void
     {
         $childId = Uuid::randomHex();

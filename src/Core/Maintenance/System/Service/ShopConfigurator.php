@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Maintenance\System\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -19,6 +20,12 @@ use Symfony\Component\Intl\Currencies;
 #[Package('framework')]
 class ShopConfigurator
 {
+    private const TRANSLATION_MEDIA_USAGE_TABLES = [
+        'category_translation_media_usage',
+        'product_translation_media_usage',
+        'landing_page_translation_media_usage',
+    ];
+
     /**
      * @internal
      */
@@ -377,6 +384,11 @@ class ShopConfigurator
     private function swapDefaultLanguageId(string $newLanguageId): void
     {
         RetryableTransaction::retryable($this->connection, static function (Connection $connection) use ($newLanguageId): void {
+            $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
+            $previousSystemLanguageNewId = Uuid::randomBytes();
+
+            $mediaUsages = self::detachTranslationMediaUsages($connection, [$systemLanguageId, $newLanguageId]);
+
             $stmt = $connection->prepare(
                 'UPDATE language
              SET id = :newId
@@ -385,16 +397,74 @@ class ShopConfigurator
 
             // assign new uuid to old DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::randomBytes(),
-                'oldId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $previousSystemLanguageNewId,
+                'oldId' => $systemLanguageId,
             ]);
 
             // change id to DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $systemLanguageId,
                 'oldId' => $newLanguageId,
             ]);
+
+            self::reattachTranslationMediaUsages($connection, $mediaUsages, [
+                Defaults::LANGUAGE_SYSTEM => $previousSystemLanguageNewId,
+                Uuid::fromBytesToHex($newLanguageId) => $systemLanguageId,
+            ]);
         });
+    }
+
+    /**
+     * The translation media usage tables reference their translation with `ON UPDATE RESTRICT`,
+     * because MySQL 9.7 rejects the nested `ON UPDATE CASCADE` through the translation tables
+     * (see Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates). The rows are removed
+     * before the language id swap and written back with the swapped language ids afterwards.
+     *
+     * @param list<string> $languageIds
+     *
+     * @return array<string, list<array<string, string>>>
+     */
+    private static function detachTranslationMediaUsages(Connection $connection, array $languageIds): array
+    {
+        $mediaUsages = [];
+
+        foreach (self::TRANSLATION_MEDIA_USAGE_TABLES as $table) {
+            /** @var list<array<string, string>> $rows */
+            $rows = $connection->fetchAllAssociative(
+                \sprintf('SELECT * FROM `%s` WHERE language_id IN (:languageIds)', $table),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $connection->executeStatement(
+                \sprintf('DELETE FROM `%s` WHERE language_id IN (:languageIds)', $table),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            $mediaUsages[$table] = $rows;
+        }
+
+        return $mediaUsages;
+    }
+
+    /**
+     * @param array<string, list<array<string, string>>> $mediaUsages
+     * @param array<string, string> $languageIdMapping previous language id (hex) => new language id (bytes)
+     */
+    private static function reattachTranslationMediaUsages(Connection $connection, array $mediaUsages, array $languageIdMapping): void
+    {
+        foreach ($mediaUsages as $table => $rows) {
+            foreach ($rows as $row) {
+                $row['language_id'] = $languageIdMapping[Uuid::fromBytesToHex($row['language_id'])];
+
+                $connection->insert($table, $row);
+            }
+        }
     }
 
     private function getCurrencyId(string $currencyName): ?string

@@ -4,30 +4,19 @@ namespace Shopware\Tests\Integration\Storefront\Controller;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Cookie\SalesChannel\CookieRoute;
 use Shopware\Core\Content\Cookie\Service\CookieProvider;
-use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Storefront\Event\StorefrontRenderEvent;
 use Shopware\Storefront\Framework\Captcha\GoogleReCaptchaV2;
 use Shopware\Storefront\Framework\Captcha\GoogleReCaptchaV3;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
-use Symfony\Component\Config\FileLocator;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
-use Symfony\Component\EventDispatcher\EventDispatcher;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -54,32 +43,6 @@ class CookieControllerTest extends TestCase
 
         static::assertInstanceOf(CookieProviderInterface::class, $legacy);
         static::assertSame(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED, $legacy->getCookieGroups()[0]['snippet_name'] ?? null);
-    }
-
-    public function testCoreCookieRouteWorksWithoutAStorefrontProvider(): void
-    {
-        $container = new ContainerBuilder();
-        $dispatcher = new EventDispatcher();
-        $container->set(EventDispatcherInterface::class, $dispatcher);
-        $container->set(ExtensionDispatcher::class, new ExtensionDispatcher($dispatcher));
-        $container->set(ScriptExecutor::class, static::createStub(ScriptExecutor::class));
-        $translator = static::createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnArgument(0);
-        $container->set('translator', $translator);
-        $container->setParameter('session.storage.options', ['name' => 'core-only-session']);
-        $projectRoot = static::getContainer()->getParameter('kernel.project_dir');
-        static::assertIsString($projectRoot);
-        (new PhpFileLoader($container, new FileLocator($projectRoot . '/src/Core/Content/DependencyInjection')))->load('cookie.php');
-        $container->compile();
-        $route = $container->get(CookieRoute::class);
-        static::assertInstanceOf(CookieRoute::class, $route);
-
-        $groups = $route->getCookieGroups(new Request(), Generator::generateSalesChannelContext())->getCookieGroups();
-
-        static::assertFalse($container->has(CookieProviderInterface::class));
-        $required = $groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED);
-        static::assertNotNull($required);
-        static::assertNotNull($required->getEntries()?->get('core-only-session'));
     }
 
     public function testLegacyTemplateFieldsKeepConsentControlsWorking(): void

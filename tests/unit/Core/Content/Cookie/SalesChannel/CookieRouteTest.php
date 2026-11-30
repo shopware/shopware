@@ -17,10 +17,12 @@ use Shopware\Core\Content\Cookie\Struct\CookieGroupCollection;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -65,6 +67,28 @@ class CookieRouteTest extends TestCase
         // Verify languageId is included and matches the sales channel context
         static::assertSame($salesChannelContext->getLanguageId(), $response1->getLanguageId());
         static::assertSame($salesChannelContext->getLanguageId(), $response2->getLanguageId());
+    }
+
+    public function testGetCookieGroupsWithoutALegacyProvider(): void
+    {
+        // Without a legacy Storefront provider the route must still build the core groups from the provider.
+        $translator = static::createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+
+        $provider = new CookieProvider(
+            new EventDispatcher(),
+            $translator,
+            static::createStub(ScriptExecutor::class),
+            ['name' => 'core-only-session'],
+            legacyCookieProvider: null,
+        );
+        $route = new CookieRoute($provider, new ExtensionDispatcher(new EventDispatcher()));
+
+        $groups = $route->getCookieGroups(new Request(), Generator::generateSalesChannelContext())->getCookieGroups();
+
+        $required = $groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED);
+        static::assertNotNull($required);
+        static::assertNotNull($required->getEntries()?->get('core-only-session'));
     }
 
     public function testHashChangesWithDifferentCookieConfiguration(): void

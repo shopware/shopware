@@ -174,17 +174,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             );
         }
 
-        if (\count($groupOrFilters) > self::MAX_GROUP_AWARE_PROPERTY_GROUPS) {
-            return new Filter(
-                'properties',
-                true,
-                $this->buildLegacyAggregations($groupIds),
-                $postFilter,
-                $ids,
-                true
-            );
-        }
-
         /*
          * reduce-aggregations mode: emit group-aware buckets and flip `exclude` so the
          * AggregationListingProcessor does not re-apply the combined property filter on top.
@@ -313,6 +302,24 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
                 [...$optionWhitelist, ...$allGroupFilters]
             ),
         ];
+
+        if (\count($groupOrFilters) > self::MAX_GROUP_AWARE_PROPERTY_GROUPS) {
+            $selectedGroupIds = array_keys($groupOrFilters);
+
+            $aggregations[] = new FilterAggregation(
+                'properties-selected-groups',
+                new TermsAggregation('properties.selected-groups', 'product.properties.id'),
+                [...$propertyWhitelist, new EqualsAnyFilter('product.properties.groupId', $selectedGroupIds)]
+            );
+
+            $aggregations[] = new FilterAggregation(
+                'options-selected-groups',
+                new TermsAggregation('options.selected-groups', 'product.options.id'),
+                [...$optionWhitelist, new EqualsAnyFilter('product.options.groupId', $selectedGroupIds)]
+            );
+
+            return $aggregations;
+        }
 
         foreach ($groupOrFilters as $propertyGroupId => $_) {
             $otherGroupFilters = $groupOrFilters;

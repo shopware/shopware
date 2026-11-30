@@ -192,7 +192,7 @@ class PropertyFilterHandlerTest extends TestCase
         static::assertTrue($result->exclude());
     }
 
-    public function testCreateWithReduceAggregationsAboveFiveGroupsUsesLegacyAggregations(): void
+    public function testCreateWithReduceAggregationsAboveFiveGroupsUsesSelectedGroupAggregations(): void
     {
         [$request, $mapping, $groupedOptions] = self::reduceAggregationsRequestForGroups(6);
 
@@ -201,20 +201,40 @@ class PropertyFilterHandlerTest extends TestCase
 
         $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
 
-        $optionIds = array_merge(...array_values($groupedOptions));
+        $groupFilters = array_map(static fn (array $options) => new OrFilter([
+            new EqualsAnyFilter('product.optionIds', $options),
+            new EqualsAnyFilter('product.propertyIds', $options),
+        ]), array_values($groupedOptions));
+
+        $selectedGroupIds = array_keys($groupedOptions);
 
         $expected = new Filter(
             'properties',
             true,
             [
-                new TermsAggregation('properties', 'product.properties.id'),
-                new TermsAggregation('options', 'product.options.id'),
+                new FilterAggregation(
+                    'properties-base',
+                    new TermsAggregation('properties', 'product.properties.id'),
+                    $groupFilters
+                ),
+                new FilterAggregation(
+                    'options-base',
+                    new TermsAggregation('options', 'product.options.id'),
+                    $groupFilters
+                ),
+                new FilterAggregation(
+                    'properties-selected-groups',
+                    new TermsAggregation('properties.selected-groups', 'product.properties.id'),
+                    [new EqualsAnyFilter('product.properties.groupId', $selectedGroupIds)]
+                ),
+                new FilterAggregation(
+                    'options-selected-groups',
+                    new TermsAggregation('options.selected-groups', 'product.options.id'),
+                    [new EqualsAnyFilter('product.options.groupId', $selectedGroupIds)]
+                ),
             ],
-            new AndFilter(array_map(static fn (array $options) => new OrFilter([
-                new EqualsAnyFilter('product.optionIds', $options),
-                new EqualsAnyFilter('product.propertyIds', $options),
-            ]), array_values($groupedOptions))),
-            $optionIds,
+            new AndFilter($groupFilters),
+            array_merge(...array_values($groupedOptions)),
             true
         );
 

@@ -248,8 +248,9 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 
 On new and existing installations, SQL product search keyword indexing now defaults to off when storefront OpenSearch serves searches (`elasticsearch.enabled`).
 An explicit `shopware.product.search_keyword.indexing` setting takes precedence.
+When SQL keyword indexing is off, a failed OpenSearch storefront product search or suggestion propagates the error instead of retrying the term query or its aggregations against MySQL.
 Shops that need the SQL keyword dictionary or its product rankings alongside OpenSearch should set it to `true`.
-When switching back to keyword-backed SQL search, rebuild the product index before switching traffic.
+When switching back to keyword-backed SQL search, set keyword indexing to `true` while OpenSearch still serves traffic, then rebuild the product index before switching traffic.
 
 # 6.7.17.0
 

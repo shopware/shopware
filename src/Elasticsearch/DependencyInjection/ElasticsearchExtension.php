@@ -16,7 +16,8 @@ class ElasticsearchExtension extends Extension implements PrependExtensionInterf
         $settings = array_column($container->getExtensionConfig($this->getAlias()), 'enabled');
         // Resolve parameter references without registering env placeholders before Symfony merges the extensions.
         $defaults = new ContainerBuilder(clone $container->getParameterBag());
-        $enabled = $defaults->getParameterBag()->resolveValue(end($settings));
+        $setting = $container->hasParameter('elasticsearch.enabled') ? $container->getParameter('elasticsearch.enabled') : end($settings);
+        $enabled = $defaults->getParameterBag()->resolveValue($setting) ?? true;
         $indexing = \is_bool($enabled) ? !$enabled : $defaults->resolveEnvPlaceholders($enabled, '%%env(not:%s)%%');
 
         $container->prependExtensionConfig('shopware', ['product' => ['search_keyword' => ['indexing' => $indexing]]]);

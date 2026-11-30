@@ -7,6 +7,7 @@ use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\FullText\MatchQuery;
 use OpenSearchDSL\Search;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -41,6 +42,7 @@ class ElasticsearchHelper
         private readonly SystemConfigService $systemConfigService,
         private readonly int $termMaxWords,
         private readonly ElasticsearchTokenizer $tokenizer,
+        private readonly bool $searchKeywordIndexingEnabled = true,
     ) {
     }
 
@@ -53,6 +55,20 @@ class ElasticsearchHelper
         }
 
         return false;
+    }
+
+    public function handleSearchException(\Throwable $exception, EntityDefinition $definition, Context $context, Criteria $criteria): void
+    {
+        $this->logAndThrowException($exception);
+
+        if (!$this->searchKeywordIndexingEnabled
+            && $definition instanceof ProductDefinition
+            && $context->getSource() instanceof SalesChannelApiSource
+            && $criteria->getTerm() !== null
+            && $criteria->getTerm() !== ''
+        ) {
+            throw $exception;
+        }
     }
 
     /**

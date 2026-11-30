@@ -156,13 +156,10 @@ class PropertyFilterHandlerTest extends TestCase
 
         $request->setMethod(Request::METHOD_POST);
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
 
-        $connection = $this->createMock(Connection::class);
-
-        $connection->expects($this->once())
-            ->method('fetchAllAssociative')
-            ->willReturn($mapping);
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn($mapping);
 
         $handler = $this->getHandlerWithConnection($connection);
 
@@ -377,11 +374,9 @@ class PropertyFilterHandlerTest extends TestCase
         $request = new Request();
         $request->setMethod(Request::METHOD_POST);
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context->method('getContext')->willReturn(Context::createDefaultContext());
+        $context = Generator::generateSalesChannelContext();
 
-        /** @var StaticEntityRepository<PropertyGroupCollection> $groupRepository */
-        $groupRepository = new StaticEntityRepository([
+        $groupRepository = StaticEntityRepository::of(PropertyGroupCollection::class, [
             static fn (Criteria $criteria) => new PropertyGroupCollection([
                 (new PropertyGroupEntity())->assign([
                     'id' => 'material',
@@ -391,8 +386,7 @@ class PropertyFilterHandlerTest extends TestCase
             ]),
         ], new PropertyGroupDefinition());
 
-        /** @var StaticEntityRepository<PropertyGroupOptionCollection> $repository */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(PropertyGroupOptionCollection::class, [
             static function (Criteria $criteria) {
                 static::assertContains('linen', $criteria->getIds());
                 static::assertContains('silk', $criteria->getIds());
@@ -415,7 +409,7 @@ class PropertyFilterHandlerTest extends TestCase
         $handler = new PropertyListingFilterHandler(
             $groupRepository,
             $repository,
-            $this->createMock(Connection::class)
+            static::createStub(Connection::class)
         );
 
         $result = new ProductListingResult(

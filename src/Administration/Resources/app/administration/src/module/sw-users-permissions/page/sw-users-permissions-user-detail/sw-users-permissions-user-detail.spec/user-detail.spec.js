@@ -1,4 +1,4 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
+/* eslint-disable sw-test-rules/test-file-max-lines-warning -- Legacy behavior coverage is kept separate from the focused permission tests. */
 
 /**
  * @sw-package fundamentals@framework
@@ -207,6 +207,7 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
         jest.spyOn(Shopware.ExtensionAPI, 'publishData').mockImplementation(() => {});
 
         Shopware.Store.get('session').languageId = '123456789';
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
         wrapper = await createWrapper();
     });
 

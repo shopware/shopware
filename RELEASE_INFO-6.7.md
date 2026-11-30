@@ -24,6 +24,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Delegated user profile updates
+
+Admin API callers with `user:update` can update other users' usernames and profile fields again.
+Changing another user's password or email still requires administrator privileges.
+Restrictions on deleting users and managing their access keys remain unchanged.
+
 ### Locale codes in translations resolve to the system language first
 
 When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.

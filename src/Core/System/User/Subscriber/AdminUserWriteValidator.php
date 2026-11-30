@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -44,7 +45,7 @@ class AdminUserWriteValidator implements EventSubscriberInterface
             return;
         }
 
-        // integrations have no user, so a non-admin integration may not change any user or access key
+        // integrations have no user, so they cannot own protected user fields or access keys
         $callerId = $source->getUserId() !== null ? Uuid::fromHexToBytes($source->getUserId()) : null;
 
         $this->validateUsers($event, $callerId);
@@ -52,12 +53,16 @@ class AdminUserWriteValidator implements EventSubscriberInterface
     }
 
     /**
-     * A non-admin may only change or delete their own user.
+     * A non-admin may only change their own password or email, or delete their own user.
      */
     private function validateUsers(PreWriteValidationEvent $event, ?string $callerId): void
     {
         $userIds = [];
         foreach ($event->getExplicitCommandsForEntity(UserDefinition::ENTITY_NAME) as $command) {
+            if ($command instanceof UpdateCommand && !$command->hasAnyField('password', 'email')) {
+                continue;
+            }
+
             $userIds[] = $command->getPrimaryKey()['id'];
         }
 

@@ -187,17 +187,18 @@ class McpAllowlistEnforcementTest extends TestCase
         );
     }
 
-    public function testANonAdminCannotWriteAnotherUsersAllowlistEvenWithUserUpdate(): void
+    public function testANonAdminCanWriteAnotherUsersAllowlistWithUserUpdate(): void
     {
         $victimId = $this->victimUserId();
 
-        // only the user itself or an admin may change a user
         $caller = $this->getBrowser(true, [], ['api_action_user_mcp-allowlist', 'user:update']);
 
         $this->postAllowlist($caller, $victimId, ['tools' => ['shopware-entity-search']]);
 
-        static::assertSame(Response::HTTP_FORBIDDEN, $caller->getResponse()->getStatusCode());
-        static::assertNull($this->allowlistColumn('user', Uuid::fromHexToBytes($victimId)));
+        static::assertSame(Response::HTTP_NO_CONTENT, $caller->getResponse()->getStatusCode());
+        $stored = $this->allowlistColumn('user', Uuid::fromHexToBytes($victimId));
+        static::assertIsString($stored);
+        static::assertSame(['tools' => ['shopware-entity-search']], json_decode($stored, true, 512, \JSON_THROW_ON_ERROR));
     }
 
     public function testWritingAnIntegrationAllowlistRequiresIntegrationUpdate(): void

@@ -574,6 +574,47 @@ class UserControllerTest extends TestCase
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
     }
 
+    public function testUpdateOtherUsersUsernameAsNonAdmin(): void
+    {
+        $userId = $this->createUser(admin: false);
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [UserVerifiedScope::IDENTIFIER], ['user:update']);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['username' => 'renamed-user']);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame('renamed-user', static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT username FROM user WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($userId)]
+        ));
+    }
+
+    #[DataProvider('protectedUserFields')]
+    public function testPreventChangingOtherUsersCredentialsAsNonAdmin(string $field, string $value, bool $admin): void
+    {
+        $userId = $this->createUser(admin: $admin);
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [UserVerifiedScope::IDENTIFIER], ['user:update']);
+        $connection = static::getContainer()->get(Connection::class);
+        $original = $connection->fetchAssociative('SELECT username, email, password FROM user WHERE id = :id', ['id' => Uuid::fromHexToBytes($userId)]);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['username' => 'renamed-user', $field => $value]);
+
+        $this->assertUserChangeNotAllowed();
+        static::assertSame($original, $connection->fetchAssociative('SELECT username, email, password FROM user WHERE id = :id', ['id' => Uuid::fromHexToBytes($userId)]));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function protectedUserFields(): iterable
+    {
+        yield 'regular user password' => ['password', 'new-password-123', false];
+        yield 'regular user email' => ['email', 'changed@example.com', false];
+        yield 'admin password' => ['password', 'new-password-123', true];
+        yield 'admin email' => ['email', 'changed@example.com', true];
+    }
+
     public function testPreventManagingAccessKeysOfOtherUserAsNonAdmin(): void
     {
         $ownerId = $this->createUser(admin: true);

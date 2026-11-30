@@ -356,7 +356,7 @@
                         "$ref": "#/components/responses/404"
                     },
                     "409": {
-                        "description": "Conflict. Either `expectedHeadRevisionId` is no longer the draft head (`CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT`), or another revision went live after the draft was opened (`CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT`), including a rollback to a revision the draft descends from. Nothing was written. Open a new draft from the live state.",
+                        "description": "Conflict. Either `expectedHeadRevisionId` is no longer the draft head (`CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT`), or another revision went live after the draft was opened (`CONTENT_SYSTEM__LAYOUT_PUBLISH_CONFLICT`), including a rollback to a revision the draft descends from. Nothing was written. After a version conflict, reload the draft and retry with its `headRevisionId`; after a publish conflict, open a new draft from the live state.",
                         "content": {
                             "application/json": {
                                 "schema": {

@@ -33,6 +33,10 @@ final class AttachElements extends AbstractLayoutMutation
 
     public function apply(StoredTree $tree): StoredTree
     {
+        $this->affected = [];
+        $this->created = [];
+        $this->freshlyScaffolded = [];
+
         foreach ($this->elements as $offset => $element) {
             $attach = new AttachElement(
                 $this->registry,

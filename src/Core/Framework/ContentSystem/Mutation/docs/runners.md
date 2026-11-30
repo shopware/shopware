@@ -30,6 +30,7 @@ mirroring.
 
 `mutate()` first checks the mutation's declared write privilege (below), then runs everything else inside `Layout/LayoutRowLock::run()`: one transaction that locks the layout row before it reads anything.
 `LayoutRevisionService` takes the same lock, so a persisted mutation and a publish of one layout serialize, and the later one sees the earlier one's write.
+A deadlock with a writer of another layout retries the whole transaction, until a DAL write has run its callbacks.
 `mutate()` loads by id
 (`ContentSystemException::contentLayoutNotFound`, 404, if absent), guards the optimistic-concurrency token against
 the row's `updatedAt`. A mismatch is `layoutVersionConflict`, 409, without writing. An unparseable token is a `400`

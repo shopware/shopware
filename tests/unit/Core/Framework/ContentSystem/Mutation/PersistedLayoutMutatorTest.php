@@ -90,6 +90,26 @@ class PersistedLayoutMutatorTest extends TestCase
         static::assertSame(['block-b'], array_column($persisted, 'id'));
     }
 
+    #[TestDox('a transaction retried after a deadlock reports the mutation of the last attempt only')]
+    public function testARetriedTransactionReportsTheLastAttemptOnly(): void
+    {
+        $id = $this->ids->get('layout');
+        $context = Context::createDefaultContext();
+        $mutation = new RemoveElement('block-a');
+        $once = $this->mutator($this->rowLock(), $id)->mutate($id, self::VERSION, $mutation, $context);
+
+        $retryingRowLock = static::createStub(LayoutRowLock::class);
+        $retryingRowLock->method('run')->willReturnCallback(static function (string $layoutId, \Closure $operation): mixed {
+            $operation();
+
+            return $operation();
+        });
+        $retried = $this->mutator($retryingRowLock, $id)->mutate($id, self::VERSION, $mutation, $context);
+
+        static::assertSame($once->affectedElementIds, $retried->affectedElementIds);
+        static::assertEquals($once->orphaned, $retried->orphaned);
+    }
+
     #[TestDox('persists the mutated tree to the repository and returns the re-resolved layout')]
     public function testPersistsMutatedTreeAndReturnsReResolvedLayout(): void
     {
@@ -595,6 +615,15 @@ class PersistedLayoutMutatorTest extends TestCase
         }
 
         return $entity;
+    }
+
+    private function mutator(LayoutRowLock $rowLock, string $id): PersistedLayoutMutator
+    {
+        $entity = $this->entity($id, self::VERSION);
+        $search = static fn (): ContentLayoutCollection => new ContentLayoutCollection([$entity]);
+        $repository = StaticEntityRepository::of(ContentLayoutCollection::class, [$search, $search]);
+
+        return new PersistedLayoutMutator($rowLock, $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder(), static::createStub(MutationPipeline::class), static::createStub(LayoutRevisionService::class), static::createStub(CacheInvalidator::class));
     }
 
     private function rowLock(?\Closure $observe = null): LayoutRowLock

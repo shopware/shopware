@@ -33,7 +33,10 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -52,6 +55,8 @@ class LayoutRevisionServiceTest extends TestCase
     private const DRAFT_ID = 'draft';
 
     private const HEAD = 'head';
+
+    private const LIVE = 'live';
 
     #[TestDox('an internal fault of the write boundary on a draft edit propagates instead of being reported as an invalid layout')]
     public function testAppendRevisionPropagatesAnInternalBoundaryFault(): void
@@ -135,6 +140,48 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame('invalidate ' . ContentSection::MAIN->buildLayoutTag(self::LAYOUT_ID), $events[\count($events) - 1]);
     }
 
+    #[TestDox('publishing moves the live pointer before the DAL write, so a deadlock on the live index is still retried')]
+    public function testPublishingMovesTheLivePointerBeforeTheDalWrite(): void
+    {
+        $events = [];
+
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->store($events), null, $this->observedRepository($events))
+            ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
+
+        $update = array_search('update', $events, true);
+        static::assertIsInt($update);
+        static::assertContains('moveLivePointer', \array_slice($events, 0, $update));
+    }
+
+    #[TestDox('a publish whose stored tree diverges from the head moves the live pointer on to the adopted revision and records only that one as published')]
+    public function testDivergentPublishRecordsOnlyTheAdoptedRevision(): void
+    {
+        $now = new \DateTimeImmutable();
+        $moves = [];
+        $recorded = [];
+
+        $store = static::createStub(LayoutRevisionStore::class);
+        $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
+        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, $now, null, $now));
+        $store->method('tree')->willReturn([]);
+        $store->method('divergentLayoutChecksum')->willReturn('checksum');
+        $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
+        $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$moves): void {
+            $moves[] = [$revisionId, $previous];
+        });
+        $store->method('recordPublication')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
+            $recorded[] = $revisionId;
+        });
+        $events = [];
+
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $store)
+            ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
+
+        $adopted = Uuid::fromStringToHex('content-layout-revision:' . self::LAYOUT_ID . ':checksum');
+        static::assertSame([[self::HEAD, self::LIVE], [$adopted, self::HEAD]], $moves);
+        static::assertSame([$adopted], $recorded);
+    }
+
     public static function graphOperations(): \Generator
     {
         yield 'creating a draft' => [
@@ -155,7 +202,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         yield 'publishing a draft' => [
             static fn (LayoutRevisionService $service) => $service->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext()),
-            'markPublished',
+            'recordPublication',
         ];
 
         yield 'discarding a draft' => [
@@ -200,6 +247,23 @@ class LayoutRevisionServiceTest extends TestCase
     }
 
     /**
+     * @param list<string> $events
+     *
+     * @return EntityRepository<ContentLayoutCollection>
+     */
+    private function observedRepository(array &$events): EntityRepository
+    {
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('update')->willReturnCallback(static function () use (&$events): EntityWrittenContainerEvent {
+            $events[] = 'update';
+
+            return EntityWrittenContainerEvent::createWithWrittenEvents([], Context::createDefaultContext(), []);
+        });
+
+        return $repository;
+    }
+
+    /**
      * Records the read of the live state and every write to the revision graph.
      *
      * @param list<string> $events
@@ -221,14 +285,17 @@ class LayoutRevisionServiceTest extends TestCase
         $store->method('tree')->willReturn([]);
         $store->method('graph')->willReturn(new RevisionGraph([self::HEAD => new LayoutRevision(self::HEAD, null, $now, null)], [], self::HEAD));
 
-        foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'markPublished', 'reparent', 'deleteRevisions'] as $write) {
+        foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'moveLivePointer', 'recordPublication', 'reparent', 'deleteRevisions'] as $write) {
             $store->method($write)->willReturnCallback(static fn () => $record($write));
         }
 
         return $store;
     }
 
-    private function service(AttributionReconciler $reconciler, LayoutRowLock $rowLock, LayoutRevisionStore $store, ?CacheInvalidator $cacheInvalidator = null): LayoutRevisionService
+    /**
+     * @param EntityRepository<ContentLayoutCollection>|null $repository
+     */
+    private function service(AttributionReconciler $reconciler, LayoutRowLock $rowLock, LayoutRevisionStore $store, ?CacheInvalidator $cacheInvalidator = null, ?EntityRepository $repository = null): LayoutRevisionService
     {
         $seeder = static::createStub(LayoutDefaultSeeder::class);
         $seeder->method('seed')->willReturnArgument(0);
@@ -255,7 +322,7 @@ class LayoutRevisionServiceTest extends TestCase
             static::createStub(ValidatorInterface::class),
             $gate,
             new ViolationConstraintMapper(),
-            StaticEntityRepository::of(ContentLayoutCollection::class, []),
+            $repository ?? StaticEntityRepository::of(ContentLayoutCollection::class, []),
             new MockClock(),
             $cacheInvalidator ?? static::createStub(CacheInvalidator::class),
         );

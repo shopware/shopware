@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -13,7 +14,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * The lock is taken before anything else is read: under REPEATABLE READ the transaction's snapshot starts at its
  * first plain read, which then already sees the write of the transaction this one waited for. That holds only when
  * `run()` opens the outermost transaction: nested in one that has already read, the lock still serializes writers,
- * but the plain reads see the outer snapshot. Its callers are Admin API actions, which open no transaction.
+ * but the plain reads see the outer snapshot. Its callers are Admin API actions, which open no transaction. A
+ * deadlock between two layouts, which the lock does not serialize, retries the operation until a DAL write ran.
  *
  * @internal
  *
@@ -40,7 +42,7 @@ readonly class LayoutRowLock
      */
     public function run(string $layoutId, \Closure $operation): mixed
     {
-        return $this->connection->transactional(function () use ($layoutId, $operation): mixed {
+        return RetryableWriteTransaction::retryable($this->connection, function () use ($layoutId, $operation): mixed {
             $locked = $this->connection->fetchOne(
                 <<<'SQL'
                     SELECT 1 FROM `content_layout` WHERE `id` = :id FOR UPDATE

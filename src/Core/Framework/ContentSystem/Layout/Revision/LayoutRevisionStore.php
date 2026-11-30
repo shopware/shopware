@@ -147,23 +147,46 @@ readonly class LayoutRevisionStore
     }
 
     /**
-     * Moves the layout's live pointer onto the revision. `published_at` and `published_by_id` keep the first time it
-     * went live, `last_live_at` moves with every time, so a rollback renews a revision's place in the history.
+     * The only statements that touch the unique live index. Two layouts are not serialized by the row lock, so moves
+     * of layouts adjacent in that index can deadlock; the clear addresses the previous live row by primary key and is
+     * skipped when there is none, since a clear that matches nothing takes a gap lock every first move then shares.
+     * A wrong `$previousRevisionId` leaves two live rows for the unique key to reject.
      */
-    public function markPublished(string $layoutId, string $revisionId, \DateTimeImmutable $publishedAt, ?string $publishedBy): void
+    public function moveLivePointer(string $layoutId, string $revisionId, ?string $previousRevisionId): void
     {
-        $this->connection->executeStatement(
-            <<<'SQL'
-                UPDATE `content_layout_revision` SET `live_content_layout_id` = NULL WHERE `live_content_layout_id` = :layoutId
-                SQL,
-            ['layoutId' => Uuid::fromHexToBytes($layoutId)],
-        );
+        if ($previousRevisionId === $revisionId) {
+            return;
+        }
+
+        if ($previousRevisionId !== null) {
+            $this->connection->executeStatement(
+                <<<'SQL'
+                    UPDATE `content_layout_revision` SET `live_content_layout_id` = NULL
+                    WHERE `id` = :revisionId AND `content_layout_id` = :layoutId
+                    SQL,
+                ['revisionId' => Uuid::fromHexToBytes($previousRevisionId), 'layoutId' => Uuid::fromHexToBytes($layoutId)],
+            );
+        }
 
         $this->connection->executeStatement(
             <<<'SQL'
+                UPDATE `content_layout_revision` SET `live_content_layout_id` = `content_layout_id`
+                WHERE `id` = :revisionId AND `content_layout_id` = :layoutId
+                SQL,
+            ['revisionId' => Uuid::fromHexToBytes($revisionId), 'layoutId' => Uuid::fromHexToBytes($layoutId)],
+        );
+    }
+
+    /**
+     * `published_at` and `published_by_id` keep the first time the revision went live, `last_live_at` moves with every
+     * time, so a rollback renews a revision's place in the history.
+     */
+    public function recordPublication(string $layoutId, string $revisionId, \DateTimeImmutable $publishedAt, ?string $publishedBy): void
+    {
+        $this->connection->executeStatement(
+            <<<'SQL'
                 UPDATE `content_layout_revision`
-                SET `live_content_layout_id` = `content_layout_id`,
-                    `published_by_id` = IF(`published_at` IS NULL, :publishedBy, `published_by_id`),
+                SET `published_by_id` = IF(`published_at` IS NULL, :publishedBy, `published_by_id`),
                     `published_at` = COALESCE(`published_at`, :publishedAt),
                     `last_live_at` = :publishedAt
                 WHERE `id` = :revisionId AND `content_layout_id` = :layoutId

@@ -22,7 +22,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -34,7 +35,8 @@ use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 #[Package('framework')]
 class LayoutRevisionServiceTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private LayoutRevisionService $service;
 
@@ -200,6 +202,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->writeColumnPastTheWriteGate($layoutId, [new StoredElement('unseeded', TestElementTypeLoader::DEFAULTED_PRIMITIVE)]);
         $draft = $this->service->createDraft($layoutId, $this->context);
         $publisher = $this->createUser();
+        $headLastLive = $this->graph($layoutId)->revision($draft->head)?->lastLiveAt;
 
         $this->service->publish($layoutId, $draft->id, $draft->head, $this->asUser($publisher));
 
@@ -209,6 +212,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertNotSame($draft->head, $live->id);
         static::assertSame($draft->head, $live->parent);
         static::assertSame($publisher, $live->publishedBy);
+        static::assertEquals($headLastLive, $history->revision($draft->head)?->lastLiveAt);
         static::assertSame($live->id, $this->service->createDraft($layoutId, $this->context)->base);
     }
 

@@ -149,7 +149,8 @@ readonly class LayoutRevisionService
      * caller has not seen: if the live revision changed since the draft was opened, it may only have moved forward,
      * and the draft must contain it. Containment alone is not enough, since a rollback moves live back to a revision
      * every newer draft contains. The DAL update and the pointer move share one transaction, so a tree the write gate refuses
-     * leaves the draft and the live pointer where they were.
+     * leaves the draft and the live pointer where they were. The pointer moves before the DAL update, since a deadlock on
+     * the unique live index is retried only until that write has run its callbacks.
      */
     public function publish(string $layoutId, string $draftId, string $expectedHeadRevisionId, Context $context): void
     {
@@ -165,9 +166,11 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
+            $this->store->moveLivePointer($layoutId, $draft->head, $live);
             $this->contentLayoutRepository->update([['id' => $layoutId, 'layout' => $this->tree($layoutId, $draft->head)]], $context);
             $published = $this->writtenRevision($layoutId, $draft->head, $context);
-            $this->store->markPublished($layoutId, $published, $this->now(), $this->userId($context));
+            $this->store->moveLivePointer($layoutId, $published, $draft->head);
+            $this->store->recordPublication($layoutId, $published, $this->now(), $this->userId($context));
             $this->compact($layoutId, $published);
         });
 
@@ -317,7 +320,8 @@ readonly class LayoutRevisionService
         $createdAt = $publication['revisionId'] === null ? $publication['writtenAt'] : $this->now();
 
         $this->store->adoptLayoutColumn($layoutId, $revisionId, $publication['revisionId'], $createdAt, null);
-        $this->store->markPublished($layoutId, $revisionId, $createdAt, null);
+        $this->store->moveLivePointer($layoutId, $revisionId, $publication['revisionId']);
+        $this->store->recordPublication($layoutId, $revisionId, $createdAt, null);
 
         return $revisionId;
     }

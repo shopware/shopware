@@ -164,6 +164,9 @@ The optimistic-concurrency token is `expectedHeadRevisionId` instead of `expecte
 
 Every write (create, edit, publish, discard) runs under `LayoutRowLock`, a transaction with `SELECT … FOR UPDATE` on the layout row, which live persisted mutations take as well.
 Concurrent writers of one layout therefore serialize, and the stale one fails its `expectedHeadRevisionId` or `expectedVersion` check.
+Writers of two different layouts do not serialize, and moving their live pointers can deadlock on the unique live index.
+`LayoutRowLock` retries the whole transaction on a deadlock, until a DAL write has run its callbacks.
+A publish therefore moves the live pointer before its DAL write.
 
 Listing and reading drafts and listing the published revisions take no lock and never reconcile.
 `LayoutRevisionStore::draftWithHead()` reads the draft and its `head` tree in one statement, so a concurrent write cannot fall between the two.
@@ -177,10 +180,12 @@ publish(draft, expectedHeadRevisionId):
        and not (isAncestorOrSelf(draft.liveAtOpen, live)  # live only moved forward
                 and isAncestorOrSelf(live, draft.head)):  # and the draft contains it
                                                        -> 409 LAYOUT_PUBLISH_CONFLICT
+    delete draft
+    move live pointer to draft.head
     write draft.head to content_layout.layout through the DAL
     published = draft.head, or a new revision on top of it if the column differs from draft.head
-    move live pointer to published, record published_at and published_by_id once, last_live_at every time
-    delete draft
+    move live pointer to published
+    record published_at and published_by_id once, last_live_at every time
     compact()
 ```
 

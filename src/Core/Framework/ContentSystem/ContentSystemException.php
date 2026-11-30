@@ -974,7 +974,7 @@ class ContentSystemException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::LAYOUT_VERSION_CONFLICT,
-            'Content layout "{{ layoutId }}" was modified concurrently; the expected version no longer matches. Reload the layout and retry.',
+            'Content layout "{{ layoutId }}" was modified concurrently; the expected version or draft head no longer matches. Reload the layout or the draft and retry.',
             ['layoutId' => $layoutId]
         );
     }

@@ -788,7 +788,6 @@ shopware:
           - physical
           - digital
         search_keyword:
-            indexing: true
             relevant_keyword_count: 8
     product_documents:
         allowed_extensions: ["pdf", "docx", "jpg", "jpeg", "png"]

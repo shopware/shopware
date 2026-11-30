@@ -48,15 +48,39 @@ class MemoizedSearchConfigLoaderTest extends TestCase
         $second = new Context(new SystemSource(), languageIdChain: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', Defaults::LANGUAGE_SYSTEM]);
         $old = self::config(100.0);
         $new = self::config(200.0);
+        $config = $old;
         $inner = static::createMock(SearchConfigLoader::class);
-        $inner->expects($this->exactly(4))->method('load')->willReturnOnConsecutiveCalls($old, $old, $new, $new);
+        $inner->expects($this->exactly(4))->method('load')->willReturnCallback(
+            static function () use (&$config): array {
+                return $config;
+            }
+        );
         $loader = new MemoizedSearchConfigLoader($inner);
 
+        static::assertSame($old, $loader->load($first));
+        static::assertSame($old, $loader->load($second));
+        $config = $new;
         static::assertSame($old, $loader->load($first));
         static::assertSame($old, $loader->load($second));
         $loader->reset();
         static::assertSame($new, $loader->load($first));
         static::assertSame($new, $loader->load($second));
+    }
+
+    public function testDoesNotShareMemoizedConfigurationBetweenInstances(): void
+    {
+        $old = self::config(100.0);
+        $new = self::config(200.0);
+        $inner = static::createMock(SearchConfigLoader::class);
+        $inner->expects($this->exactly(2))->method('load')->willReturnOnConsecutiveCalls($old, $new);
+        $first = new MemoizedSearchConfigLoader($inner);
+        $context = Context::createDefaultContext();
+
+        static::assertSame($old, $first->load($context));
+        $second = new MemoizedSearchConfigLoader($inner);
+        static::assertSame($new, $second->load($context));
+        static::assertSame($old, $first->load($context));
+        static::assertSame($new, $second->load($context));
     }
 
     public function testMemoizesAnEmptyResult(): void

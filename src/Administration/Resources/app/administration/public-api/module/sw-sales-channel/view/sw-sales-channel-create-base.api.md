@@ -20,7 +20,7 @@ methods
 
 blocks
   sw_sales_channel_detail_base  [inherited]
-    sw_sales_channel_detail_agentic_commerce_tracking  [inherited] [after v-if]
+    sw_sales_channel_detail_agentic_commerce_tracking  [inherited] [after v-if] [deprecated tag:v6.8.0]
     sw_sales_channel_detail_base_general  [inherited]
       sw_sales_channel_detail_base_disabled_countries_warning  [inherited] [after v-if]
       sw_sales_channel_detail_base_general_input_business_time_zone  [inherited] [after v-if]

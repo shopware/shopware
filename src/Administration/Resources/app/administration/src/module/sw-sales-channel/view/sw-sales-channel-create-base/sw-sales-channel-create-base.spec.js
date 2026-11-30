@@ -72,6 +72,21 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-create-base', () => 
         }));
     });
 
+    it('should generate the product export access key of a new product comparison sales channel', async () => {
+        const productExport = {};
+        await createWrapper(
+            {
+                typeId: Shopware.Defaults.productComparisonTypeId,
+                configuration: {},
+            },
+            productExport,
+        );
+        await flushPromises();
+
+        expect(productExport.accessKey).toBe('product-export-key');
+        expect(productExport.fileName).toBeUndefined();
+    });
+
     // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
     it.deprecated('v6.8.0.0')('should prefill the feed file name of a new agentic commerce sales channel', async () => {
         const productExport = {};
@@ -135,6 +150,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-create-base', () => 
                 await flushPromises();
 
                 expect(productExport.fileName).toBeUndefined();
+                expect(productExport.accessKey).toBeUndefined();
             },
         );
     });

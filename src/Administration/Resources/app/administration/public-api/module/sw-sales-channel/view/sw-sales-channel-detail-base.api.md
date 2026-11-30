@@ -15,6 +15,7 @@ mixins
 
 inject
   acl
+  feature
   knownIpsService
   productExportService
   repositoryFactory
@@ -121,6 +122,7 @@ computed
   serviceCategoryCriteria: any
   serviceCategoryPlaceholder: any
   shippingMethodCriteria: any
+  showOptionsApiCard: any  [private]
   storefrontDomainsLoaded: any
   storefrontSalesChannelCurrencyCriteria: any
   storefrontSalesChannelDomainCriteria: any
@@ -171,7 +173,7 @@ methods
 
 blocks
   sw_sales_channel_detail_base
-    sw_sales_channel_detail_agentic_commerce_tracking  [after v-if]
+    sw_sales_channel_detail_agentic_commerce_tracking  [after v-if] [deprecated tag:v6.8.0]
     sw_sales_channel_detail_base_general
       sw_sales_channel_detail_base_disabled_countries_warning  [after v-if]
       sw_sales_channel_detail_base_general_input_business_time_zone  [after v-if]

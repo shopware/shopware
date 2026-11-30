@@ -180,6 +180,9 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
 
                 expect(mockGetSystemConfig).not.toHaveBeenCalled();
                 expect(tabLabels(wrapper)).not.toContain('sw-sales-channel.detail.agenticCommerce.tabIntegration');
+                expect(tabLabels(wrapper)).not.toContain('sw-sales-channel.detail.productExport.tabInsights');
+                expect(tabLabels(wrapper)).not.toContain('sw-sales-channel.detail.tabAnalytics');
+                expect(tabLabels(wrapper)).not.toContain('sw-sales-channel.detail.tabProductComparison');
                 expect(wrapper.find('.mt-banner').exists()).toBe(false);
             },
         );

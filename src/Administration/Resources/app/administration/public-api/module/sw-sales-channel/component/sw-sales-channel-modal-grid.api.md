@@ -11,6 +11,7 @@ component sw-sales-channel-modal-grid  public  js
   template src/module/sw-sales-channel/component/sw-sales-channel-modal-grid/sw-sales-channel-modal-grid.html.twig
 
 inject
+  feature
   repositoryFactory
 
 props

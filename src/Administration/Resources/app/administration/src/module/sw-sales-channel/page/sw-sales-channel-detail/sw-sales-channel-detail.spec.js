@@ -867,7 +867,6 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             await flushPromises();
 
-            expect(wrapper.vm.deprecatedShowAgenticCommerceDeprecationBanner).toBe(false);
             expect(wrapper.find('.mt-banner').exists()).toBe(false);
         });
 
@@ -882,7 +881,6 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             await flushPromises();
 
-            expect(wrapper.vm.deprecatedShowAgenticCommerceDeprecationBanner).toBe(false);
             expect(wrapper.find('.mt-banner').exists()).toBe(false);
         });
 

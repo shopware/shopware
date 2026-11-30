@@ -1921,6 +1921,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
             });
 
             expect(wrapper.find('sw-agentic-commerce-tracking-config-stub').exists()).toBe(true);
+            expect(wrapper.find('[position-identifier="sw-sales-channel-detail-base-options-api"]').exists()).toBe(false);
             expect(deprecations).not.toHaveTriggered('sw-sales-channel-detail-base.isAgenticCommerce is deprecated');
         });
 
@@ -1937,6 +1938,14 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
                 });
 
                 expect(wrapper.find('sw-agentic-commerce-tracking-config-stub').exists()).toBe(false);
+                expect(
+                    wrapper
+                        .find(
+                            'div.mt-card[position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"]',
+                        )
+                        .exists(),
+                ).toBe(false);
+                expect(wrapper.find('[position-identifier="sw-sales-channel-detail-base-options-api"]').exists()).toBe(true);
             },
         );
     });

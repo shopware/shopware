@@ -12,7 +12,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: ['repositoryFactory'],
+    inject: ['repositoryFactory', 'feature'],
 
     emits: ['grid-channel-add', 'grid-detail-open'],
 
@@ -92,15 +92,10 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerceSalesChannelType`
          *
-         * Calls `isAgenticCommerceSalesChannelType` for core with its deprecation silenced,
+         * Calls `isAgenticCommerceSalesChannelType` for the template with its deprecation silenced,
          * so an override of it keeps working.
-         * Returns `false` with the 6.8 flag, as if the member were removed.
          */
         deprecatedIsAgenticCommerceSalesChannelType(salesChannelTypeId) {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return false;
-            }
-
             return Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(salesChannelTypeId));
         },
 

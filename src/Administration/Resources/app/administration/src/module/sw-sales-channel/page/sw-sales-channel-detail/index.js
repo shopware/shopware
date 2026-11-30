@@ -165,15 +165,10 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
          *
-         * Reads `isAgenticCommerce` for core with its deprecation silenced,
+         * Reads `isAgenticCommerce` for the template with its deprecation silenced,
          * so an override of it keeps working.
-         * Returns `false` with the 6.8 flag, as if the member were removed.
          */
         deprecatedIsAgenticCommerce() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return false;
-            }
-
             return readDeprecatedComputed(this, 'isAgenticCommerce');
         },
 
@@ -181,15 +176,10 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `showAgenticCommerceDeprecationBanner`
          *
-         * Reads `showAgenticCommerceDeprecationBanner` for core with its deprecation silenced,
+         * Reads `showAgenticCommerceDeprecationBanner` for the template with its deprecation silenced,
          * so an override of it keeps working.
-         * Returns `false` with the 6.8 flag, as if the member were removed.
          */
         deprecatedShowAgenticCommerceDeprecationBanner() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return false;
-            }
-
             return readDeprecatedComputed(this, 'showAgenticCommerceDeprecationBanner');
         },
 
@@ -392,15 +382,10 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `onClickInstallAgenticCommercePlugin`
          *
-         * Calls `onClickInstallAgenticCommercePlugin` for core with its deprecation silenced,
+         * Calls `onClickInstallAgenticCommercePlugin` for the template with its deprecation silenced,
          * so an override of it keeps working.
-         * Does nothing with the 6.8 flag, as if the member were removed.
          */
         deprecatedOnClickInstallAgenticCommercePlugin() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return;
-            }
-
             Shopware.Feature.silence('V6_8_0_0', () => this.onClickInstallAgenticCommercePlugin());
         },
 

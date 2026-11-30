@@ -16,6 +16,7 @@ mixins
 inject
   acl
   entityMappingService
+  feature
   productExportService
   repositoryFactory
   salesChannelService
@@ -64,7 +65,7 @@ blocks
       sw_sales_channel_detail_product_comparison_actions
         sw_sales_channel_detail_product_comparison_actions_preview_button
         sw_sales_channel_detail_product_comparison_actions_preview_component  [after v-if]
-        sw_sales_channel_detail_product_comparison_actions_reset_button
+        sw_sales_channel_detail_product_comparison_actions_reset_button  [deprecated tag:v6.8.0]
         sw_sales_channel_detail_product_comparison_actions_test_button
       sw_sales_channel_detail_product_comparison_body
         sw_sales_channel_detail_product_comparison_input_body

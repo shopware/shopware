@@ -101,18 +101,21 @@
             </sw-button-process>
             {% endblock %}
 
+            {# @deprecated tag:v6.8.0 - Block will be removed. #}
             {% block sw_sales_channel_detail_product_comparison_actions_reset_button %}
-            <mt-button
-                v-if="deprecatedIsAgenticCommerce"
-                size="small"
-                variant="secondary"
-                class="sw-sales-channel-detail-product-comparison__reset-action"
-                :is-loading="isLoadingReset"
-                :disabled="isLoadingReset || !acl.can('sales_channel.editor')"
-                @click="resetToDefault"
-            >
-                {{ $t('sw-sales-channel.detail.agenticCommerce.buttonResetTemplate') }}
-            </mt-button>
+            <template v-if="!feature.isActive('v6.8.0.0')">
+                <mt-button
+                    v-if="deprecatedIsAgenticCommerce"
+                    size="small"
+                    variant="secondary"
+                    class="sw-sales-channel-detail-product-comparison__reset-action"
+                    :is-loading="isLoadingReset"
+                    :disabled="isLoadingReset || !acl.can('sales_channel.editor')"
+                    @click="resetToDefault"
+                >
+                    {{ $t('sw-sales-channel.detail.agenticCommerce.buttonResetTemplate') }}
+                </mt-button>
+            </template>
             {% endblock %}
 
             {% block sw_sales_channel_detail_product_comparison_actions_preview_component %}

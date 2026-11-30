@@ -40,7 +40,8 @@
             "run": "Run check",
             "not-run": "This check has not run yet.",
             "category-line": "{category} check",
-            "checked-at": "Last run {date}"
+            "checked-at": "Last run {date}",
+            "checked-at-outdated": "Last run {date}, outdated"
         },
         "resolution": {
             "resolve": "Resolve"

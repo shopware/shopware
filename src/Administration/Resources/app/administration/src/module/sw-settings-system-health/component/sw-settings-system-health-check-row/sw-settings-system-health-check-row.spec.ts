@@ -32,6 +32,7 @@ const result = {
     message: 'APP_URL points to this shop',
     extra: { appUrl: 'https://shop.example' },
     checkedAt: '2026-11-24T10:00:00+00:00',
+    stale: false,
 };
 
 describe('module/sw-settings-system-health/component/sw-settings-system-health-check-row', () => {
@@ -46,6 +47,18 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
         const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', result });
 
         expect(wrapper.find('.default-view').exists()).toBe(true);
+    });
+
+    it('should say when the last result is outdated', async () => {
+        const wrapper = await createWrapper({
+            name: 'MyCheck',
+            category: 'EXTERNAL',
+            result: { ...result, stale: true },
+        });
+
+        expect(wrapper.find('.sw-settings-system-health-check-row__checked-at').text()).toContain(
+            'sw-settings-system-health.check-row.checked-at-outdated',
+        );
     });
 
     it('should offer to run a check that never ran', async () => {

@@ -18,6 +18,8 @@ export type SystemHealthResult = {
     message: string;
     extra: Record<string, unknown>;
     checkedAt: string;
+    // older than the check allows, run it again for a current result
+    stale: boolean;
 };
 
 /**

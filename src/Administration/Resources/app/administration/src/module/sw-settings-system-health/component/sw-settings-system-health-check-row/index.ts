@@ -71,6 +71,14 @@ export default Shopware.Component.wrapComponentConfig({
             return this.check.result ? shortDate(this.check.result.checkedAt) : null;
         },
 
+        checkedAtLabel(): string {
+            const key = this.check.result?.stale
+                ? 'sw-settings-system-health.check-row.checked-at-outdated'
+                : 'sw-settings-system-health.check-row.checked-at';
+
+            return this.$t(key, { date: this.checkedAt });
+        },
+
         // a short admin-side message for checks that only return a technical one
         message(): string {
             if (!this.check.result) {

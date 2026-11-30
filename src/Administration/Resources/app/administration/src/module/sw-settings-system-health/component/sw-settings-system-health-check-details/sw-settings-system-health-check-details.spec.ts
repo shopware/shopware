@@ -9,7 +9,14 @@ function check(status: SystemHealthStatus): SystemHealthCheck {
     return {
         name: 'LocalesReadiness',
         category: 'FEATURE',
-        result: { status, healthy: status === 'OK', message: '', extra: {}, checkedAt: '2026-11-24T10:00:00+00:00' },
+        result: {
+            status,
+            healthy: status === 'OK',
+            message: '',
+            extra: {},
+            checkedAt: '2026-11-24T10:00:00+00:00',
+            stale: false,
+        },
     };
 }
 

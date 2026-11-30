@@ -10,7 +10,7 @@ function check(status: SystemHealthStatus | null) {
         result:
             status === null
                 ? null
-                : { status, healthy: null, message: '', extra: {}, checkedAt: '2026-11-24T10:00:00+00:00' },
+                : { status, healthy: null, message: '', extra: {}, checkedAt: '2026-11-24T10:00:00+00:00', stale: false },
     };
 }
 

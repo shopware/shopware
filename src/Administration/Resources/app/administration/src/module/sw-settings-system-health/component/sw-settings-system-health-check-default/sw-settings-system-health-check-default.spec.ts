@@ -15,6 +15,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
                 message: '',
                 extra: { responseCode: 200, invalidCodes: ['xx', 'yy'], empty: '' },
                 checkedAt: '2026-11-24T10:00:00+00:00',
+                stale: false,
             },
         };
 

@@ -26,7 +26,10 @@ scriptTester.run('no-removed-image-assets (scripts)', rule, {
         },
         {
             name: 'ignores images of other bundles with the same name',
-            code: "const image = '/acmeplugin/administration/static/img/cms/preview_camera_large.jpg';",
+            code: lines(
+                "const image = '/acmeplugin/administration/static/img/cms/preview_camera_large.jpg';",
+                "const preview = 'acmebundles/administration/static/img/cms/preview_camera_large.jpg';",
+            ),
         },
         {
             name: 'ignores dynamic paths',
@@ -55,6 +58,12 @@ scriptTester.run('no-removed-image-assets (scripts)', rule, {
                 { message: webp('img/cms/youtube-icon.png') },
                 { message: webp('img/sw-login-background.png') },
             ],
+        },
+        {
+            name: 'replaces the extension in paths that start with bundles/ without a leading slash',
+            code: "const previewImage = 'bundles/administration/static/img/cms/preview_mountain_large.jpg';",
+            output: "const previewImage = 'bundles/administration/static/img/cms/preview_mountain_large.webp';",
+            errors: [{ message: webp('img/cms/preview_mountain_large.jpg') }],
         },
         {
             name: 'marks images without .webp version',

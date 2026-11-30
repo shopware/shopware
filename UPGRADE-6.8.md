@@ -1221,6 +1221,11 @@ The following unused exceptions were removed:
 * `\Shopware\Core\Content\ImportExport\Exception\LogNotWritableException`
 * `\Shopware\Core\Content\ImportExport\Exception\MappingException`
 
+## Removed `RuleException::unsupportedCommandType()`
+
+The factory method `\Shopware\Core\Content\Rule\RuleException::unsupportedCommandType()` was removed without replacement.
+The data abstraction layer reports unsupported write commands with `\Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException::unsupportedCommandType()`.
+
 ## SystemConfigService: `$silent` parameter changed default value from `false` to `true`
 
 `SystemConfigService::set()`, `setMultiple()`, and `delete()` changed the default value for the `$silent` parameter from `false` to `true`, meaning config writes **no longer invalidate the HTTP cache** (`system.config-{salesChannelId}` tag) by default. The internal config cache (`system-config`) is always cleared regardless.
@@ -1710,6 +1715,35 @@ The deprecated snippet key `sw-import-export.profile.addNewProfileTooltipLanguag
 
 The deprecated data property `config` in `sw-system-config` component with the legacy card structure was removed. Please use the new data property `schema` with the tab structure instead.
 
+Removed together with it:
+* the data properties `isSyncingFromSchema` and `isSyncingFromConfig`
+* the `schema` and `config` watchers that kept both structures in sync
+* the methods `getSchemaForDomain()`, `assignConfigIds()`, `schemaToConfig()`, `getTabIndexByElementOverlap()` and `configToSchema()`
+* the `<template v-for="config in [tab.cards]">` wrapper in `sw-system-config.html.twig`, which scoped `config` to the active tab's cards for block overrides
+
+`systemConfigApiService.getConfig()` was removed as well; use `systemConfigApiService.getSchema()` instead.
+`sw-system-config` loads its schema only from `getSchema()`, so a decorated or overwritten `getConfig()` is no longer merged into the form.
+
+## Rule select filters removed from promotion and shipping components
+
+The following computed properties were removed:
+
+| Component | Removed computed properties |
+|---|---|
+| `sw-promotion-v2-settings-rule-selection` | `ruleCriteria`, `ruleCriteriaDeprecated` |
+| `sw-promotion-v2-settings-trigger` | `ruleCriteria`, `ruleCriteriaDeprecated` |
+| `sw-promotion-discount-component` | `ruleFilter`, `ruleFilterDeprecated` |
+| `sw-promotion-v2-cart-condition-form` | `ruleFilter`, `ruleFilterDeprecated` |
+| `sw-promotion-v2-conditions` | `personaRuleFilter`, `personaRuleFilterDeprecated`, `cartConditionsRuleFilter`, `orderConditionsFilter`, `orderConditionsFilterDeprecated` |
+| `sw-settings-shipping-price-matrix` | `shippingRuleFilterCriteria`, `shippingRuleFilterCriteriaDeprecated` |
+
+The promotion components use the default rule filter of the rule select instead, which filters the same way.
+
+In `sw-settings-shipping-price-matrix`, bind `ruleFilterCriteria` instead of `shippingRuleFilterCriteria`.
+The rule selects of the price matrix no longer offer rules that are only assigned to the `shipping` module type. They list rules assigned to the `price` module type or to no module type.
+
+`sw-promotion-discount-component.maxValueAdvancedPricesTooltip` was removed without replacement.
+
 ## Custom-field set loader computed properties removed
 
 The deprecated custom-field set loader computed properties were removed from these Administration components:
@@ -1750,6 +1784,16 @@ The component loads the product custom fields with the new `customFieldRepositor
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Product indexing members removed from `sw-category-tree`
+
+The `syncProducts()` and `indexProducts()` methods and the `productRepository` computed property were removed from `sw-category-tree` without replacement.
+The server re-indexes the products of a moved category itself, so extensions should stop calling or overriding these members.
+
+## Index request members removed from the variant generator
+
+The `indexProducts()` method and the `productIds` and `cacheService` properties were removed from the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` without replacement.
+Its sync requests queue the indexing of the products they write, so extensions should stop calling these members.
 
 ## Deprecated `sw-media-upload-v2.getUploadFailureMessage()`
 
@@ -2631,6 +2675,11 @@ Use the parent blocks instead
 `sw-settings-storefront-configuration` is removed without replacement.
 The Storefront settings Administration page owns its settings fields directly.
 
+## Removal of component `sw-order-user-card`
+
+`sw-order-user-card` was removed without replacement, as no Administration page used it anymore.
+The order pages show the customer data in `sw-order-general-info`, `sw-order-detail-details` and `sw-order-create-details-header`; move overrides of `sw-order-user-card` to these components.
+
 ## The following template blocks have been replaced due to typos or misleading names:
 * `sw_condiiton_date_range_field_to_date` -> `sw_condition_date_range_field_to_date`
 * `sw_cms_detail_stage_empty_stade_content` -> `sw_cms_detail_stage_empty_stage_content`
@@ -2807,6 +2856,12 @@ The old options map to the new ones like this: `-p`/`--plugin-name` becomes `--o
 The computed property `gridPreSelection` and the method `selectInGrid()` of the Administration component `sw-cms-layout-modal` were deprecated and are removed.
 The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
 Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
+
+## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
+The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
 # Storefront
 
@@ -3275,6 +3330,10 @@ State-based invalidation is not supported anymore.
 `Shopware\Core\Framework\App\Exception\AppCmsExtensionException` was removed.
 A missing CMS block file and a CMS block outside of the `cms/blocks` directory of the App are thrown as `Shopware\Core\Framework\App\AppException` instead.
 Catch `AppException` and check the error codes `FRAMEWORK__APP_CMS_BLOCK_FILE_MISSING` and `FRAMEWORK__APP_CMS_BLOCK_OUTSIDE_OF_BLOCKS_DIRECTORY`.
+
+## Old shop ID format no longer read
+
+The system config key `core.app.shopId` is no longer read, read the shop ID from `core.app.shopIdV2` instead.
 
 </details>
 

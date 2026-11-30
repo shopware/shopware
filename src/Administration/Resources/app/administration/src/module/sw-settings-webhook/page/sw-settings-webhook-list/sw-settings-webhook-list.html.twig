@@ -127,6 +127,24 @@
                 <sw-context-menu-item @click="openDeliveries(item)">
                     {{ $t('sw-settings-webhook.list.actionShowDeliveries') }}
                 </sw-context-menu-item>
+
+                <sw-context-menu-item
+                    v-if="canHaveOwnSecret(item)"
+                    class="sw-settings-webhook-list__secret-action"
+                    :disabled="!acl.can('webhook.editor') || !canChange(item)"
+                    @click="openSecret(item)"
+                >
+                    {{ $t('sw-settings-webhook.list.actionSetSecret') }}
+                </sw-context-menu-item>
+
+                <sw-context-menu-item
+                    v-tooltip.bottom="editRolesTooltip(item)"
+                    class="sw-settings-webhook-list__edit-roles-action"
+                    :disabled="!canEditRoles(item)"
+                    @click="openRoles(item)"
+                >
+                    {{ $t('sw-settings-webhook.list.actionEditRoles') }}
+                </sw-context-menu-item>
             </template>
 
             <template #delete-action="{ item, showDelete, allowDelete }">
@@ -148,6 +166,23 @@
             v-if="deliveriesWebhook"
             :webhook="deliveriesWebhook"
             @modal-close="closeDeliveries"
+        />
+        {% endblock %}
+
+        {% block sw_settings_webhook_list_secret_modal %}
+        <sw-settings-webhook-secret-modal
+            v-if="secretWebhook"
+            :webhook="secretWebhook"
+            @modal-close="closeSecret"
+        />
+        {% endblock %}
+
+        {% block sw_settings_webhook_list_roles_modal %}
+        <sw-settings-webhook-roles-modal
+            v-if="rolesWebhook"
+            :webhook="rolesWebhook"
+            @saved="getList"
+            @modal-close="closeRoles"
         />
         {% endblock %}
 

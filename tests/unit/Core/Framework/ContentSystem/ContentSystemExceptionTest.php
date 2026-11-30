@@ -32,6 +32,17 @@ class ContentSystemExceptionTest extends TestCase
         static::assertStringContainsString($expectedMessageFragment, $exception->getMessage());
     }
 
+    #[TestDox('rejects an item mapping onto an uncatalogued path under the unknown-path code, naming the item source')]
+    public function testUnknownItemMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownItemMappingPath('category.media', 'product');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Mapping path "category.media" is not offered for item source "product".', $exception->getMessage());
+        static::assertSame(['path' => 'category.media', 'rootSource' => 'product'], $exception->getParameters());
+    }
+
     #[TestDox('rejects an item mapping outside a repeated slot as a 400 naming the property and the path')]
     public function testItemMappingOutsideRepeatedSlot(): void
     {

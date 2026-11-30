@@ -59,6 +59,7 @@ final readonly class RepeatedSlotResolver
         return $itemSources;
     }
 
+    // SYNC-WITH: sw-experience-studio/util/element-mapping.util.ts findEnclosingItemSource() applies the same rule.
     /**
      * The item source that applies to one element, found by a descent that stops at the element.
      *

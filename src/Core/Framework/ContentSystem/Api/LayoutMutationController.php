@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\AbstractContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -209,7 +210,12 @@ class LayoutMutationController
         MapPropertyRequest $payload,
         Context $context,
     ): Response {
-        $mutation = $this->propertyMappingMutations->map($payload->elementId, $payload->propertyKey, MappingSourceRequestDecoder::decode($payload->source));
+        $mutation = $this->propertyMappingMutations->map(
+            $payload->elementId,
+            $payload->propertyKey,
+            MappingSourceRequestDecoder::decode($payload->source),
+            $payload->scope === ConsumerScope::Item->value ? ConsumerScope::Item : ConsumerScope::Root,
+        );
 
         return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
     }

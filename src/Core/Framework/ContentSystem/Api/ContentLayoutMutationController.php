@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
@@ -212,6 +213,7 @@ readonly class ContentLayoutMutationController
                 $payload->elementId,
                 $payload->propertyKey,
                 MappingSourceRequestDecoder::decode($payload->source),
+                $payload->scope === ConsumerScope::Item->value ? ConsumerScope::Item : ConsumerScope::Root,
             ),
             $context,
         );

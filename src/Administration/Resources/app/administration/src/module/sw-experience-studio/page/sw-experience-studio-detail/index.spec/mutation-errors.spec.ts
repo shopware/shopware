@@ -24,6 +24,10 @@ const mutationErrorCases: [string, string][] = [
         'sw-experience-studio.detail.mappingMutationErrors.invalidMappingSource',
     ],
     [
+        'CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT',
+        'sw-experience-studio.detail.mappingMutationErrors.itemMappingOutsideRepeatedSlot',
+    ],
+    [
         'CONTENT_SYSTEM__UNKNOWN_ROOT_SOURCE',
         'sw-experience-studio.detail.mutationErrors.unknownRootSource',
     ],

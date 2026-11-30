@@ -39,4 +39,7 @@ graph LR
 
 Mutate (step 2b), diagnose (step 3), and preview (step 4) are all write-free and may run repeatedly while editing. A caller that edits through mutate does not also call diagnose, because the response already carries the diagnostics. Diagnose checks a draft tree without hydrating real entity data. Preview is the only write-free step that renders against real data, and it returns a short-lived URL. Persistence (step 5) is handled through the DAL and is not part of the Admin API endpoint contract.
 
-Whole-field mapping uses `map-property`/`unmap-property`; inline editing obtains token spans and canonical text from the PHP parse endpoint, using revisions to ignore stale responses. Both use the same root-source catalogue. Preview remains a rendering surface; authored text is edited through property controls. See [data mapping](../../Mapping/README.md).
+Whole-field mapping uses `map-property`/`unmap-property`; inline editing obtains token spans and canonical text from the PHP parse endpoint, using revisions to ignore stale responses.
+Both use the root source's catalogue; whole-field mapping of an element inside a repeated slot additionally offers the item source's catalogue and sends `scope: item` for a candidate chosen from it.
+Preview remains a rendering surface; authored text is edited through property controls.
+See [data mapping](../../Mapping/README.md).

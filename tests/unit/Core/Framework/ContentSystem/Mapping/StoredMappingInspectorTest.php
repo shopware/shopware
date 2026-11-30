@@ -519,7 +519,7 @@ class StoredMappingInspectorTest extends TestCase
         $problems = $this->itemInspector()->inspect([$listing], 'category');
 
         static::assertCount(1, $problems);
-        static::assertSame(ContentSystemException::UNKNOWN_MAPPING_PATH, $problems[0]->exception->getErrorCode());
+        static::assertEquals(ContentSystemException::unknownItemMappingPath('category.missing', 'category'), $problems[0]->exception);
     }
 
     #[TestDox('judges only item-scoped mappings of a detached subtree without a root source, against the enclosing item source')]
@@ -539,6 +539,36 @@ class StoredMappingInspectorTest extends TestCase
             ContentSystemException::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT,
             $this->itemInspector()->inspectWholeField([$element], null)[0]->exception->getErrorCode(),
         );
+    }
+
+    #[TestDox('admits a new item mapping against the catalogue of the item source enclosing the element')]
+    public function testAdmitsANewItemMappingAgainstTheEnclosingItemSource(): void
+    {
+        $element = new StoredElement('element-1', 'Sw:Content:Text');
+
+        $candidate = $this->itemInspector()->admitItemProperty(
+            [$this->listing('card', [$element])],
+            $element,
+            'text',
+            MappingSourceReference::fromRootPath(self::CATEGORY_NAME_PATH),
+        );
+
+        static::assertInstanceOf(MappingCandidate::class, $candidate);
+        static::assertSame(self::CATEGORY_NAME_PATH, $candidate->path);
+    }
+
+    public function testRejectsANewItemMappingOutsideARepeatedSlot(): void
+    {
+        $element = new StoredElement('element-1', 'Sw:Content:Text');
+
+        $decision = $this->itemInspector()->admitItemProperty(
+            [$this->listing('header', [$element])],
+            $element,
+            'text',
+            MappingSourceReference::fromRootPath(self::CATEGORY_NAME_PATH),
+        );
+
+        static::assertEquals(ContentSystemException::itemMappingOutsideRepeatedSlot('text', self::CATEGORY_NAME_PATH), $decision);
     }
 
     /**

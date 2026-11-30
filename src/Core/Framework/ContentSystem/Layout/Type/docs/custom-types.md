@@ -183,6 +183,7 @@ A descendant of a top-level element carries no index and is told apart by its cl
 
 An element inside the slot reads the current item through an item-scoped [mapping](../../Element/Context/docs/consumers.md#item-mappings).
 Inserting an element whose property declares a `defaultMapping` the item source offers seeds that mapping item-scoped, so a `Sw:Product:PriceDisplay` in `product-card` shows the price of each card's product without configuration.
+An author maps any other mappable property to a candidate of the item source through `map-property` with `scope: item`, for example the `media` of a `Sw:Media:Image` to `product.cover`.
 The rendered element carries one overlay of per-item values in `itemProperties`.
 `Slot.html.twig` renders `element.forItem(itemIndex)` when `itemIndex` is set, which merges the overlay of that item into `properties` for the element and every descendant, so a component template reads one plain property map.
 A nested slot therefore receives already specialized elements and needs no `itemIndex` of its own.

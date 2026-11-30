@@ -37,6 +37,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
         'sw-experience-studio.detail.elementSettings.mapping.loadingCandidates': 'Loading dynamic data...',
         'sw-experience-studio.detail.elementSettings.mapping.loadError': 'Dynamic data could not be loaded.',
         'sw-experience-studio.detail.elementSettings.mapping.sources.rootEntity': 'Root entity',
+        'sw-experience-studio.detail.elementSettings.mapping.sources.currentItem': 'Current item',
         'sw-experience-studio.createWizard.layoutTypes.product': 'Product',
     };
 
@@ -91,21 +92,27 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
             }),
         ];
 
-        const matchingByLabel = computed.matchingCandidates.call({
-            ...i18n,
+        const matchingByLabel = methods.filterCandidates.call(
+            {
+                ...i18n,
+                searchTerm: 'category name',
+                getCandidateLabel: methods.getCandidateLabel,
+                getSourceLabel: methods.getSourceLabel,
+            },
             candidates,
-            searchTerm: 'category name',
-            getCandidateLabel: methods.getCandidateLabel,
-            getSourceLabel: methods.getSourceLabel,
-        }) as ContentSystemMappingCandidate[];
+            'root',
+        ) as ContentSystemMappingCandidate[];
 
-        const matchingByPath = computed.matchingCandidates.call({
-            ...i18n,
+        const matchingByPath = methods.filterCandidates.call(
+            {
+                ...i18n,
+                searchTerm: 'metatitle',
+                getCandidateLabel: methods.getCandidateLabel,
+                getSourceLabel: methods.getSourceLabel,
+            },
             candidates,
-            searchTerm: 'metatitle',
-            getCandidateLabel: methods.getCandidateLabel,
-            getSourceLabel: methods.getSourceLabel,
-        }) as ContentSystemMappingCandidate[];
+            'root',
+        ) as ContentSystemMappingCandidate[];
 
         expect(matchingByLabel.map((entry) => entry.path)).toEqual(['category.name']);
         expect(matchingByPath.map((entry) => entry.path)).toEqual(['category.metaTitle']);
@@ -117,30 +124,95 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
             path: 'plugin:example.message',
             source: { type: 'plugin', id: 'example', path: 'message' },
         });
-        const sourceGroups = computed.sourceGroups.call({
-            matchingCandidates: [
+        const sourceGroups = methods.groupBySource.call(
+            {},
+            [
                 pluginCandidate,
                 rootCandidate,
             ],
-            getSourceKey: methods.getSourceKey,
-        }) as Array<{ key: string; candidates: ContentSystemMappingCandidate[] }>;
+            'root',
+        ) as Array<{ key: string; candidates: ContentSystemMappingCandidate[] }>;
 
         expect(sourceGroups.map((group) => group.key)).toEqual([
-            'root:product',
-            'plugin:example',
+            'root:root:product',
+            'root:plugin:example',
         ]);
         expect(sourceGroups[0].candidates).toEqual([rootCandidate]);
         expect(sourceGroups[1].candidates).toEqual([pluginCandidate]);
     });
 
+    it('keeps the catalogue order of non-root sources after the root entity', () => {
+        const pluginCandidate = (id: string) =>
+            candidate({ path: `plugin:${id}.message`, source: { type: 'plugin', id, path: 'message' } });
+        const rootCandidate = candidate({ path: 'product.name', source: { type: 'root', id: 'product', path: 'name' } });
+
+        const sourceGroups = methods.groupBySource.call(
+            {},
+            [
+                rootCandidate,
+                pluginCandidate('first'),
+                pluginCandidate('second'),
+                pluginCandidate('third'),
+            ],
+            'item',
+        ) as Array<{ key: string }>;
+
+        expect(sourceGroups.map((group) => group.key)).toEqual([
+            'item:root:product',
+            'item:plugin:first',
+            'item:plugin:second',
+            'item:plugin:third',
+        ]);
+    });
+
+    it('offers the current item candidates in their own groups before the root candidates', () => {
+        const rootCandidate = candidate();
+        const itemCandidate = candidate({
+            path: 'product.cover',
+            source: { type: 'root', id: 'product', path: 'cover' },
+        });
+
+        const sourceGroups = computed.sourceGroups.call({
+            candidates: [rootCandidate],
+            itemCandidates: [itemCandidate],
+            searchTerm: '',
+            filterCandidates: methods.filterCandidates,
+            groupBySource: methods.groupBySource,
+        }) as Array<{ key: string; scope: string; candidates: ContentSystemMappingCandidate[] }>;
+
+        expect(
+            sourceGroups.map((group) => [
+                group.key,
+                group.scope,
+            ]),
+        ).toEqual([
+            [
+                'item:root:product',
+                'item',
+            ],
+            [
+                'root:root:category',
+                'root',
+            ],
+        ]);
+        expect(sourceGroups[0].candidates).toEqual([itemCandidate]);
+    });
+
     it('keeps the source containing the current mapping active', () => {
-        const rootGroup = { key: 'root:product', type: 'root', id: 'product', candidates: [candidate()] };
+        const rootGroup = {
+            key: 'root:root:product',
+            scope: 'root',
+            type: 'root',
+            id: 'product',
+            candidates: [candidate()],
+        };
         const pluginCandidate = candidate({
             path: 'plugin:example.message',
             source: { type: 'plugin', id: 'example', path: 'message' },
         });
         const pluginGroup = {
-            key: 'plugin:example',
+            key: 'root:plugin:example',
+            scope: 'root',
             type: 'plugin',
             id: 'example',
             candidates: [pluginCandidate],
@@ -153,14 +225,46 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
             ],
             selectedSourceKey: null,
             currentPath: pluginCandidate.path,
+            currentScope: 'root',
         });
 
         expect(active).toBe(pluginGroup);
     });
 
-    it('labels root and plugin sources for the left navigation', () => {
-        expect(methods.getSourceLabel.call(i18n, 'root', 'product')).toBe('Root entity · Product');
-        expect(methods.getSourceLabel.call(i18n, 'plugin', 'example')).toBe('plugin: example');
+    it.each([
+        'root',
+        'item',
+    ])('activates the %s group when the current mapping has that scope and both offer its path', (scope) => {
+        const shared = candidate({ path: 'product.name', source: { type: 'root', id: 'product', path: 'name' } });
+        const itemGroup = { key: 'item:root:product', scope: 'item', type: 'root', id: 'product', candidates: [shared] };
+        const rootGroup = { key: 'root:root:product', scope: 'root', type: 'root', id: 'product', candidates: [shared] };
+
+        const active = computed.activeSourceGroup.call({
+            sourceGroups: [
+                itemGroup,
+                rootGroup,
+            ],
+            selectedSourceKey: null,
+            currentPath: 'product.name',
+            currentScope: scope,
+        });
+
+        expect(active).toBe(scope === 'item' ? itemGroup : rootGroup);
+        expect(methods.isSelectedCandidate.call({ currentPath: 'product.name', currentScope: scope }, shared, 'item')).toBe(
+            scope === 'item',
+        );
+    });
+
+    it('labels root, current item and plugin sources for the left navigation', () => {
+        expect(methods.getSourceLabel.call(i18n, 'root', 'root', 'product')).toBe('Root entity · Product');
+        expect(methods.getSourceLabel.call(i18n, 'item', 'root', 'product')).toBe('Current item · Product');
+        expect(methods.getSourceLabel.call(i18n, 'root', 'plugin', 'example')).toBe('plugin: example');
+        expect(methods.getSourceLabel.call(i18n, 'item', 'plugin', 'example')).toBe('Current item · plugin: example');
+    });
+
+    it('counts current item candidates as available dynamic data', () => {
+        expect(computed.hasCandidates.call({ candidates: [], itemCandidates: [candidate()] })).toBe(true);
+        expect(computed.hasCandidates.call({ candidates: [], itemCandidates: [] })).toBe(false);
     });
 
     it('returns every candidate for an empty search term', () => {
@@ -169,13 +273,16 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
             candidate({ path: 'category.description' }),
         ];
 
-        const matching = computed.matchingCandidates.call({
-            ...i18n,
+        const matching = methods.filterCandidates.call(
+            {
+                ...i18n,
+                searchTerm: '   ',
+                getCandidateLabel: methods.getCandidateLabel,
+                getSourceLabel: methods.getSourceLabel,
+            },
             candidates,
-            searchTerm: '   ',
-            getCandidateLabel: methods.getCandidateLabel,
-            getSourceLabel: methods.getSourceLabel,
-        }) as ContentSystemMappingCandidate[];
+            'root',
+        ) as ContentSystemMappingCandidate[];
 
         expect(matching).toHaveLength(2);
     });
@@ -188,15 +295,31 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
             group: 'customFields',
         });
 
-        const matching = computed.matchingCandidates.call({
-            ...i18n,
-            candidates: [configuredCandidate],
-            searchTerm: 'werkstoff',
-            getCandidateLabel: methods.getCandidateLabel,
-            getSourceLabel: methods.getSourceLabel,
-        }) as ContentSystemMappingCandidate[];
+        const matching = methods.filterCandidates.call(
+            {
+                ...i18n,
+                searchTerm: 'werkstoff',
+                getCandidateLabel: methods.getCandidateLabel,
+                getSourceLabel: methods.getSourceLabel,
+            },
+            [configuredCandidate],
+            'root',
+        ) as ContentSystemMappingCandidate[];
 
         expect(matching).toEqual([configuredCandidate]);
+    });
+
+    it('finds current item candidates by the current item source label', () => {
+        const itemCandidate = candidate({ path: 'product.cover', source: { type: 'root', id: 'product', path: 'cover' } });
+        const context = {
+            ...i18n,
+            searchTerm: 'current item',
+            getCandidateLabel: methods.getCandidateLabel,
+            getSourceLabel: methods.getSourceLabel,
+        };
+
+        expect(methods.filterCandidates.call(context, [itemCandidate], 'item')).toEqual([itemCandidate]);
+        expect(methods.filterCandidates.call(context, [itemCandidate], 'root')).toEqual([]);
     });
 
     it('distinguishes an empty catalogue from an empty search result', () => {
@@ -239,25 +362,17 @@ describe('module/sw-experience-studio/component/sw-experience-studio-mapping-mod
         expect($emit).toHaveBeenCalledWith('retry');
     });
 
-    it('emits the selected candidate so the caller can store its context type', () => {
-        const emitted: unknown[] = [];
+    it('emits the selected candidate with its scope so the caller can store its context type', () => {
+        const $emit = jest.fn();
         const selected = candidate();
 
-        methods.onSelectCandidate.call(
-            {
-                $emit: (event: string, payload: unknown) =>
-                    emitted.push([
-                        event,
-                        payload,
-                    ]),
-            },
-            selected,
-        );
+        methods.onSelectCandidate.call({ $emit }, selected, 'item');
 
-        expect(emitted).toEqual([
+        expect($emit.mock.calls).toEqual([
             [
                 'select',
                 selected,
+                'item',
             ],
         ]);
     });

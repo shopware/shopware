@@ -17,6 +17,7 @@ props
   isLoadingMappingCandidates?: boolean  default=false  [private]
   isLoadingStyleOptions?: boolean  default=false  [private]
   isLoadingTypes?: boolean  default=false  [private]
+  itemMappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   languageId?: string  default=factory  [private]
   languageName?: string  default=''  [private]
   layout?: object  default=null  [private]
@@ -60,7 +61,7 @@ methods
   onRetryMappingCandidates(): void  [private]
   onSettingsTabChange(tabName: string): void  [private]
   onUpdateElementField(payload: { key: string; value: unknown }): void  [private]
-  onUpdateElementMapping(payload: { key: string; source: { type: string; id: string; config?: Record<string, unknown>; path?: string } | null; contextType: 'single' | 'collection' | null; }): void  [private]
+  onUpdateElementMapping(payload: { key: string; source: { type: string; id: string; config?: Record<string, unknown>; path?: string } | null; contextType: 'single' | 'collection' | null; scope?: MappingScope; }): void  [private]
   onUpdateLayoutField(payload: { key: string; value: unknown }): void  [private]
 
 blocks

@@ -119,7 +119,7 @@ A custom element type registered by a plugin or app ([Custom Element Types](cust
 
 `defaultBindingRootSources` is always present and names the root sources on which an insert that names no binding specification succeeds.
 `null` means the type has no default or its default places no root-source restriction.
-A list holds root-source ids, the ids that key `mappingCandidates` in `GET /api/_info/content-system-mapping-candidates.json`, in the order the server lists known root sources.
+A list holds root-source ids, the root-source keys of `mappingCandidates` in `GET /api/_info/content-system-mapping-candidates.json` (that map also carries the item sources of repeated slots), in the order the server lists known root sources.
 An empty list means such an insert fails on every root source, because the type has more than one default or the scoped entries of its default share no root source.
 The field does not describe an insert that names a binding specification, which can succeed on root sources the list excludes.
 

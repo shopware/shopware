@@ -46,6 +46,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSys
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredSchemaResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -332,6 +334,52 @@ class InfoControllerTest extends TestCase
                 'none' => [],
             ],
         ], json_decode($content, true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    #[TestDox('adds an entry for every item source a repeated slot declares, once per source')]
+    public function testContentSystemMappingCandidatesIncludeDeclaredItemSources(): void
+    {
+        $this->shopIdProvider->expects($this->never())->method('getShopId');
+
+        $rootSourceRegistry = static::createStub(RootSourceRegistry::class);
+        $rootSourceRegistry->method('knownRootSources')->willReturn(['category', 'product']);
+
+        $elementTypeRegistry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
+        $elementTypeRegistry->method('all')->willReturn([
+            'Sw:Product:Listing' => $this->repeatingType('Sw:Product:Listing', [
+                new SlotSpecification('pagination', null, [], ''),
+                new SlotSpecification('product-card', null, [], '', new SlotRepeatSpecification('listing', 'product')),
+            ]),
+            'Sw:Review:List' => $this->repeatingType('Sw:Review:List', [
+                new SlotSpecification('review', null, [], '', new SlotRepeatSpecification('reviews', 'review')),
+            ]),
+        ]);
+
+        $mappingCandidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
+        $mappingCandidateRegistry->method('forRootSource')->willReturnCallback(
+            static fn (string $source): array => $source === 'review' ? [
+                'review.title' => new MappingCandidate(
+                    path: 'review.title',
+                    label: 'review title',
+                    description: '',
+                    group: 'basic',
+                    valueType: 'string',
+                ),
+            ] : []
+        );
+
+        $response = $this->createController(
+            elementTypeRegistry: $elementTypeRegistry,
+            rootSourceRegistry: $rootSourceRegistry,
+            mappingCandidateRegistry: $mappingCandidateRegistry,
+        )->contentSystemMappingCandidates();
+
+        $content = $response->getContent();
+        static::assertIsString($content);
+        $data = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(['category', 'product', 'review'], array_keys($data['mappingCandidates']));
+        static::assertSame(['review.title'], array_column($data['mappingCandidates']['review'], 'path'));
     }
 
     public function testPathlessTypedCandidateHasNoInlineTokenInCatalogue(): void
@@ -966,6 +1014,14 @@ class InfoControllerTest extends TestCase
     private function bindingSpecification(string $type = 'media-gallery'): BindingSpecification
     {
         return new BindingSpecification('media-picker', $type, 'Media Picker', [], [], 'core');
+    }
+
+    /**
+     * @param list<SlotSpecification> $slots
+     */
+    private function repeatingType(string $name, array $slots): ContentSystemElementTypeSpecification
+    {
+        return new ContentSystemElementTypeSpecification($name, $name, '', null, null, new CopilotSpecification('', []), [], $slots);
     }
 
     private function alertTypeSpecification(int $priority = 0, ?string $illustration = null, ?string $labelSnippet = null): ContentSystemElementTypeSpecification

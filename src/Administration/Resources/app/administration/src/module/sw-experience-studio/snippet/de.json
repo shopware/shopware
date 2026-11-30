@@ -1189,6 +1189,7 @@
           },
           "sources": {
             "rootEntity": "Stammentität",
+            "currentItem": "Aktueller Eintrag",
             "navigationLabel": "Datenquellen"
           }
         }
@@ -1216,6 +1217,7 @@
         "mappingTypeMismatch": "Diese Datenquelle ist mit der Eigenschaft nicht kompatibel. Wähle eine kompatible Quelle.",
         "propertyAliasCollision": "Diese Eigenschaft erhält bereits Daten aus einer anderen Bindung. Wähle eine andere Eigenschaft oder passe die bestehende Bindung an.",
         "invalidMappingSource": "Die gewählte Zuordnungsquelle ist ungültig. Wähle eine Quelle aus der verfügbaren Liste.",
+        "itemMappingOutsideRepeatedSlot": "Dieses Element liegt nicht in einem Bereich, der sich pro Eintrag wiederholt, daher kann es keine Daten des aktuellen Eintrags verwenden. Wähle eine andere Quelle.",
         "missingRootSource": "Dieses Layout hat keine Datenquelle, daher können keine dynamischen Daten hinzugefügt werden."
       },
       "mutationErrors": {

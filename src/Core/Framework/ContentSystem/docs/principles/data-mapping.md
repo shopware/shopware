@@ -31,6 +31,7 @@ In code:
 A whole-field mapping is an optional, unaliased, non-redistributing consumer carrying a typed `source`.
 It is root-scoped, or item-scoped when it resolves against the current item of a [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots).
 An item-scoped mapping stores the same `source` a root-scoped mapping stores for the item source's catalogue, sits inside the content of a repeated slot, and is judged against the catalogue of the closest enclosing slot's item source.
+A request that creates a mapping names its scope; the server never infers the scope from the source.
 Its consumer-map key names the destination property. Ordinary wiring has no source. Inline mappings are authored
 tokens in opted-in top-level string properties or in the entries of a translatable string property's
 [language map](README.md#glossary), not stored consumers. `mappable` and `inlineMappable` are mutually exclusive.
@@ -38,12 +39,14 @@ tokens in opted-in top-level string properties or in the entries of a translatab
 
 Why: Ordinary root wiring and whole-field mappings share a container but have different admission and missing-value
 rules. Using path punctuation to distinguish them would misclassify whole-source and plugin references.
+The root and the item catalogue can offer the same source, such as `product.name` for a product listing on a product page, so the source cannot tell which entity the author meant.
 
 In code:
 
 - `MappingConsumers` is the shared discriminator, and `isItemMapping()` tells the item scope apart.
 - `StoredElementWiringDecoder` and `StoredTreeWiringConstraints` enforce the source-bearing shape and reject an item-scoped consumer without `source`.
 - `StoredMappingInspector` reports an item-scoped mapping outside a repeated slot as `ITEM_MAPPING_OUTSIDE_REPEATED_SLOT`, and `RepeatedSlotResolver` names the item source of each element.
+- `MapProperty` takes the scope from the `map-property` request, and `MapPropertyTest` pins that an item-scoped request is judged only against the item catalogue.
 - `InlineMappableTypeValidatorTest` and `MappingConsumersTest` pin declaration exclusivity and classification.
 - See [type declarations](../../Layout/Type/docs/custom-types.md#mappable).
 

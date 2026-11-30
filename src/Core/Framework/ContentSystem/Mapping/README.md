@@ -60,8 +60,14 @@ Diagnostic resolutions report an applied mapping for both primitive and referenc
 
 An item-scoped mapping (`scope: item`) stores the same `source` a root-scoped mapping stores for the catalogue of the item source, the `as` of the closest enclosing repeated slot.
 `StoredMappingInspector` judges it against that catalogue and reports one outside every repeated slot as `ITEM_MAPPING_OUTSIDE_REPEATED_SLOT`.
-It does so with or without a layout root source, because the item source is all its admission needs: the write gate, diagnostics, default seeding, rendering and `ReplaceElement` apply this one rule.
+It does so with or without a layout root source, because the item source is all its admission needs: the write gate, diagnostics, default seeding, rendering, `ReplaceElement` and `MapProperty` apply this one rule.
 `RepeatedSlotResolver` owns which item source applies to an element; the innermost enclosing repeated slot wins.
+
+An item mapping is created by default seeding or explicitly through `map-property` with `scope: item` on the draft or persisted route.
+The request states the scope, root by default, and the server never infers it from the source, because the root and the item catalogue may offer the same source.
+Mapping a property again replaces its mapping whatever the previous scope, and `unmap-property` removes either.
+The catalogue endpoint carries an entry for every item source a registered type's repeated slot declares, next to the root sources, so the Administration offers the candidates of the item source enclosing the selected element in their own "Current item" group.
+It finds that item source from the layout tree and the `repeat` declarations of the element types; no server field names it.
 
 In FULL mode, after loading and ordinary delivery, `ContextDeliveryResolver` admits each item mapping once and resolves it once per item through `MappingRuntimeResolver`, with the item standing in for the root value of the item source.
 The items are the entries of the slot owner's working value under the slot's `over` property: the entities of an `EntitySearchResult` through `getEntities()`, the values of an array, the iteration of any other `Traversable`, and none for any other value.

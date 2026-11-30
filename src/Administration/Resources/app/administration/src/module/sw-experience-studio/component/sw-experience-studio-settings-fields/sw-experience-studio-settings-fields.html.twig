@@ -69,7 +69,7 @@
                             <button
                                 type="button"
                                 class="sw-experience-studio-settings-fields__mapping-value"
-                                :disabled="!canRemapField(field)"
+                                :disabled="!allowEdit || !allowMapping"
                                 :title="getFieldMappingPath(field)"
                                 @click="onOpenMappingModal(field)"
                             >
@@ -430,10 +430,12 @@
     <sw-experience-studio-mapping-modal
         v-if="mappingModalField"
         :candidates="mappingModalCandidates"
+        :item-candidates="mappingModalItemCandidates"
         :is-loading="isLoadingMappingCandidates"
         :load-error="mappingCandidateLoadError"
         :property-title="getPropertyTitle(mappingModalField.property)"
         :current-path="getFieldMappingPath(mappingModalField)"
+        :current-scope="getFieldMappingScope(mappingModalField)"
         @select="onSelectMapping"
         @close="onCloseMappingModal"
         @retry="onRetryMappingCandidates"

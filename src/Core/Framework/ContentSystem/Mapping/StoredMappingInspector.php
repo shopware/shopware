@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Mapping;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
@@ -22,7 +23,8 @@ use Shopware\Core\Framework\Log\Package;
  * property can hold.
  *
  * {@see StoredMappingValidator} refuses the `content_layout` write, {@see LayoutDiagnostics} reports findings
- * on editor routes, and map mutations and default seeding use {@see admitProperty()} before storing a candidate.
+ * on editor routes, and map mutations and default seeding use {@see admitProperty()} or {@see admitItemProperty()}
+ * before storing a candidate.
  *
  * The rules are keyed on the ROOT SOURCE, not on the root-ambient context: a catalogue lookup needs the
  * source id, and a resolved context cannot supply one. That is the reason this is not simply another check
@@ -150,9 +152,17 @@ final class StoredMappingInspector
     /**
      * The admission decision used when creating a mapping or seeding a declared default. A successful
      * candidate supplies the exact source and context type that must be stored together.
+     *
+     * @param string $rootSource the source whose catalogue is asked: the layout's root source, or the item source for an item-scoped mapping
+     * @param ConsumerScope::Root|ConsumerScope::Item $scope names the kind of source in a rejection
      */
-    public function admitProperty(string $component, string $propertyKey, MappingSourceReference $source, string $rootSource): MappingCandidate|ContentSystemException
-    {
+    public function admitProperty(
+        string $component,
+        string $propertyKey,
+        MappingSourceReference $source,
+        string $rootSource,
+        ConsumerScope $scope = ConsumerScope::Root,
+    ): MappingCandidate|ContentSystemException {
         if (!$this->typeRegistry->has($component)) {
             return ContentSystemException::propertyNotMappable($component, $propertyKey);
         }
@@ -162,12 +172,35 @@ final class StoredMappingInspector
             return ContentSystemException::propertyNotMappable($component, $propertyKey);
         }
 
-        return $this->propertyCandidate($propertyKey, $property, $source, $rootSource);
+        return $this->propertyCandidate($propertyKey, $property, $source, $rootSource, $scope);
+    }
+
+    /**
+     * The admission decision used when creating an item-scoped mapping: {@see admitProperty()} against the
+     * catalogue of the item source of the repeated slot that encloses the element in the forest. The layout's
+     * root source plays no part in it.
+     *
+     * @param list<StoredElement> $forest
+     */
+    public function admitItemProperty(
+        array $forest,
+        StoredElement $element,
+        string $propertyKey,
+        MappingSourceReference $source,
+    ): MappingCandidate|ContentSystemException {
+        $itemSource = $this->repeatedSlots->enclosingItemSource($forest, $element->id);
+        if ($itemSource === null) {
+            return ContentSystemException::itemMappingOutsideRepeatedSlot($propertyKey, $source->displayName());
+        }
+
+        return $this->admitProperty($element->component, $propertyKey, $source, $itemSource, ConsumerScope::Item);
     }
 
     /**
      * The complete decision for a stored whole-field mapping, including its persisted cardinality. Rendering
      * uses this same method as the write gate so a directly stored or stale layout cannot bypass admission.
+     *
+     * @param ConsumerScope::Root|ConsumerScope::Item $scope names the kind of source in a rejection
      */
     public function admitStoredProperty(
         string $component,
@@ -175,8 +208,9 @@ final class StoredMappingInspector
         ContextType $contextType,
         MappingSourceReference $source,
         string $rootSource,
+        ConsumerScope $scope = ConsumerScope::Root,
     ): MappingCandidate|ContentSystemException {
-        $candidate = $this->admitProperty($component, $propertyKey, $source, $rootSource);
+        $candidate = $this->admitProperty($component, $propertyKey, $source, $rootSource, $scope);
         if ($candidate instanceof ContentSystemException) {
             return $candidate;
         }
@@ -251,6 +285,7 @@ final class StoredMappingInspector
             $propertyKey = (string) $consumerKey;
 
             $catalogueSource = $rootSource;
+            $scope = ConsumerScope::Root;
             if ($this->mappingConsumers->isItemMapping($consumer)) {
                 if ($itemSource === null) {
                     $exception = ContentSystemException::itemMappingOutsideRepeatedSlot($propertyKey, $source->displayName());
@@ -260,6 +295,7 @@ final class StoredMappingInspector
                 }
 
                 $catalogueSource = $itemSource;
+                $scope = ConsumerScope::Item;
             }
 
             if ($catalogueSource === null) {
@@ -279,6 +315,7 @@ final class StoredMappingInspector
                 $consumer->type,
                 $source,
                 $catalogueSource,
+                $scope,
             );
             $exception = $decision instanceof ContentSystemException ? $decision : null;
             if ($exception === null) {
@@ -382,11 +419,14 @@ final class StoredMappingInspector
         PropertySpecification $property,
         MappingSourceReference $source,
         string $rootSource,
+        ConsumerScope $scope,
     ): MappingCandidate|ContentSystemException {
         $sourceName = $source->displayName();
         $candidate = $this->candidateForSource($source, $rootSource, $this->candidateRegistry->forRootSource($rootSource));
         if ($candidate instanceof ContentSystemException) {
-            return ContentSystemException::unknownMappingPath($sourceName, $rootSource);
+            return $scope === ConsumerScope::Item
+                ? ContentSystemException::unknownItemMappingPath($sourceName, $rootSource)
+                : ContentSystemException::unknownMappingPath($sourceName, $rootSource);
         }
 
         $declaredType = $property->type()->type();

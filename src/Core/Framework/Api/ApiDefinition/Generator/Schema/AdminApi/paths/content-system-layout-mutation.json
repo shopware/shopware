@@ -857,7 +857,7 @@
         "tags": ["Content System"],
         "summary": "Map a property in a draft layout",
         "operationId": "contentSystemLayoutMapProperty",
-        "description": "Maps one mappable property to a catalogued path for the required root source. Context cardinality is derived by the server. The authored property value remains stored as fallback. A malformed source returns 400 with code CONTENT_SYSTEM__INVALID_MAPPING_SOURCE.",
+        "description": "Maps one mappable property to a catalogued path for the required root source, or with `scope` `item` to a path the item source of the repeated slot enclosing the element offers. Context cardinality is derived by the server. An existing mapping of the property is replaced whatever its scope. The authored property value remains stored as fallback. A malformed source returns 400 with code CONTENT_SYSTEM__INVALID_MAPPING_SOURCE.",
         "requestBody": {
           "required": true,
           "content": {

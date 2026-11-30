@@ -554,6 +554,45 @@ class LayoutMutationControllerTest extends TestCase
         static::assertSame(['mapped-image'], $body['affectedElementIds']);
     }
 
+    #[TestDox('resolves an image whose required media only an item mapping fills, as the editor builds it inside a repeated slot')]
+    public function testMapPropertyReturnsAnItemMappedDraft(): void
+    {
+        $this->getBrowser(permissions: ['content_layout:read']);
+        $source = ['type' => 'root', 'id' => 'product', 'path' => 'cover'];
+
+        $inserted = $this->mutate('insert-element', [
+            'type' => 'Sw:Media:Image',
+            'parentElementId' => 'listing',
+            'slot' => 'product-card',
+            'rootSource' => 'category',
+            'layout' => [[
+                'id' => 'listing',
+                'component' => 'Sw:Product:Listing',
+                'properties' => ['navigationId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a41'],
+                'dataRequirements' => ['listing' => ['source' => 'product_listing', 'config' => ['property' => 'navigationId']]],
+            ]],
+        ]);
+        $imageId = $inserted['layout'][0]['slots']['product-card'][0]['id'];
+        static::assertArrayNotHasKey('mediaId', $inserted['layout'][0]['slots']['product-card'][0]['properties'] ?? []);
+        static::assertFalse($inserted['diagnostics']['resolvable']);
+
+        $body = $this->mutate('map-property', [
+            'elementId' => $imageId,
+            'propertyKey' => 'media',
+            'source' => $source,
+            'scope' => 'item',
+            'rootSource' => 'category',
+            'layout' => $inserted['layout'],
+        ]);
+
+        $consumer = $body['layout'][0]['slots']['product-card'][0]['acceptsContext']['media'];
+        static::assertSame($source, $consumer['source']);
+        static::assertSame('item', $consumer['scope']);
+        static::assertSame([$imageId], $body['affectedElementIds']);
+        static::assertTrue($body['diagnostics']['resolvable']);
+        static::assertSame([], $body['diagnostics']['violations']);
+    }
+
     public function testMapPropertyRequiresReadPrivilege(): void
     {
         $browser = $this->getBrowser(permissions: []);

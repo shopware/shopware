@@ -64,6 +64,8 @@ export type ContentLayoutDraftMapPropertyPayload = ContentLayoutDraftMutationEnv
     propertyKey: string;
     source: { type: string; id: string; config?: Record<string, unknown>; path?: string };
     rootSource: string;
+    /** `item` maps against the current item of the repeated slot enclosing the element; the server defaults to `root`. */
+    scope?: 'root' | 'item';
 };
 
 /**

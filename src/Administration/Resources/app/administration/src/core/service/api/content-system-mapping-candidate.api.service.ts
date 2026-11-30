@@ -72,7 +72,7 @@ interface PendingInlineMappingParse {
 const MAX_CONCURRENT_INLINE_MAPPING_PARSES = 3;
 
 /**
- * Gateway for the content system mapping candidate catalogue, keyed by root source.
+ * Gateway for the content system mapping candidate catalogue, keyed by root source and by repeated-slot item source.
  */
 class ContentSystemMappingCandidateApiService extends ApiService {
     private pendingInlineMappingParses: PendingInlineMappingParse[] = [];

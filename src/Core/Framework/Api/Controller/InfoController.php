@@ -216,10 +216,10 @@ class InfoController extends AbstractController
     }
 
     /**
-     * The data-mapping catalogue, keyed by root source, so the Administration can offer an author the dynamic
-     * data a layout of that type may be mapped to. Every known root source carries an entry, empty when it
-     * offers nothing mappable, which keeps the client from having to tell "no candidates" apart from
-     * "unknown source".
+     * The data-mapping catalogue, keyed by source, so the Administration can offer an author the dynamic data a
+     * layout of that type, or an element inside a repeated slot, may be mapped to. Every known root source and
+     * every item source a registered type's repeated slot declares carries an entry, empty when it offers nothing
+     * mappable, which keeps the client from having to tell "no candidates" apart from "unknown source".
      */
     #[Route(
         path: '/api/_info/content-system-mapping-candidates.json',
@@ -231,8 +231,8 @@ class InfoController extends AbstractController
     {
         $candidates = [];
 
-        foreach ($this->rootSourceRegistry->knownRootSources() as $rootSource) {
-            $candidates[$rootSource] = array_map(
+        foreach ($this->mappingCatalogueSources() as $source) {
+            $candidates[$source] = array_map(
                 function (MappingCandidate $candidate): array {
                     return [
                         ...$candidate->toSchema(),
@@ -241,7 +241,7 @@ class InfoController extends AbstractController
                             : null,
                     ];
                 },
-                array_values($this->mappingCandidateRegistry->forRootSource($rootSource))
+                array_values($this->mappingCandidateRegistry->forRootSource($source))
             );
         }
 
@@ -510,5 +510,25 @@ class InfoController extends AbstractController
         } catch (ShopIdChangeSuggestedException $e) {
             return $e->shopId->id;
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function mappingCatalogueSources(): array
+    {
+        $sources = $this->rootSourceRegistry->knownRootSources();
+
+        foreach ($this->elementTypeRegistry->all() as $type) {
+            foreach ($type->slots() as $slot) {
+                $itemSource = $slot->repeat()?->as();
+
+                if ($itemSource !== null) {
+                    $sources[] = $itemSource;
+                }
+            }
+        }
+
+        return array_values(array_unique($sources));
     }
 }

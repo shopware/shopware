@@ -1,5 +1,8 @@
 import type { ContentElementContextConsumer, ContentElementNode } from 'src/core/service/content-element.types';
-import type { ContentSystemElementTypeProperty } from 'src/core/service/api/content-system-element-type.api.service';
+import type {
+    ContentSystemElementTypeProperty,
+    ContentSystemElementTypeSpecification,
+} from 'src/core/service/api/content-system-element-type.api.service';
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 
 /**
@@ -15,6 +18,15 @@ function isMappingConsumer(
 ): consumer is ContentElementContextConsumer & { source: NonNullable<ContentElementContextConsumer['source']> } {
     return typeof consumer?.source === 'object' && consumer.source !== null;
 }
+/**
+ * What a whole-field mapping resolves against: the layout's root entity, or the current item of the repeated slot
+ * enclosing the element. Mirrors the mapping scopes of the server's `ConsumerScope`.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export type MappingScope = 'root' | 'item';
+
 /**
  * @private
  * @sw-package discovery
@@ -153,6 +165,66 @@ export function findPropertyMapping(element: ContentElementNode | null, property
                 path: getMappingSourceDisplayName(consumer.source),
                 consumer,
             };
+        }
+    }
+
+    return null;
+}
+
+/**
+ * @returns the item source the element's subtree offers, null when the element sits in no repeated slot, or
+ * undefined when the element is not in this subtree
+ */
+function searchEnclosingItemSource(
+    element: ContentElementNode,
+    elementId: string,
+    itemSource: string | null,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null | undefined {
+    if (element.id === elementId) {
+        return itemSource;
+    }
+
+    const declaredSlots = getElementType(element.component)?.slots ?? [];
+
+    for (const [
+        slotName,
+        children,
+    ] of Object.entries(element.slots ?? {})) {
+        const childItemSource = declaredSlots.find((slot) => slot.name === slotName)?.repeat?.as ?? itemSource;
+
+        for (const child of children) {
+            const found = searchEnclosingItemSource(child, elementId, childItemSource, getElementType);
+
+            if (found !== undefined) {
+                return found;
+            }
+        }
+    }
+
+    return undefined;
+}
+
+// SYNC-WITH: src/Core/Framework/ContentSystem/Layout/Type/RepeatedSlotResolver.php enclosingItemSource() applies the same rule.
+/**
+ * Names the item source whose catalogue applies to an element: the `repeat.as` of the closest repeated slot
+ * enclosing it.
+ *
+ * @returns null when the element sits in no repeated slot or is not in the layout
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function findEnclosingItemSource(
+    roots: ContentElementNode[],
+    elementId: string,
+    getElementType: (component: string) => ContentSystemElementTypeSpecification | null,
+): string | null {
+    for (const root of roots) {
+        const found = searchEnclosingItemSource(root, elementId, null, getElementType);
+
+        if (found !== undefined) {
+            return found;
         }
     }
 

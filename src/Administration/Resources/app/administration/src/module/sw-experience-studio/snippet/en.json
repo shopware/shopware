@@ -1189,6 +1189,7 @@
           },
           "sources": {
             "rootEntity": "Root entity",
+            "currentItem": "Current item",
             "navigationLabel": "Data sources"
           }
         }
@@ -1216,6 +1217,7 @@
         "mappingTypeMismatch": "This data source is incompatible with the property. Choose a compatible source.",
         "propertyAliasCollision": "This property already receives data from another source. Choose another property or change that source.",
         "invalidMappingSource": "The selected source for dynamic data is invalid. Choose a source from the available list.",
+        "itemMappingOutsideRepeatedSlot": "This element is not inside a section that repeats per item, so it cannot use data of the current item. Choose another source.",
         "missingRootSource": "This layout has no data source, so dynamic data cannot be added."
       },
       "mutationErrors": {

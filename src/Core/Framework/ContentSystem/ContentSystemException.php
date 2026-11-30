@@ -1202,6 +1202,18 @@ class ContentSystemException extends HttpException
         );
     }
 
+    // The path is not in the mapping catalogue of the item source of the repeated slot enclosing the element.
+    // WHY: the parameter keeps the key `rootSource` of unknownMappingPath(), so a client reads both rejections alike.
+    public static function unknownItemMappingPath(string $path, string $itemSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::UNKNOWN_MAPPING_PATH,
+            'Mapping path "{{ path }}" is not offered for item source "{{ rootSource }}".',
+            ['path' => $path, 'rootSource' => $itemSource]
+        );
+    }
+
     public static function invalidMappingSource(\Throwable $previous): self
     {
         return new self(

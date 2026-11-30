@@ -21,6 +21,7 @@ import {
     getMappingCandidateTranslation,
     isInlineMappableProperty,
     isMappableProperty,
+    type MappingScope,
 } from '../../util/element-mapping.util';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import BreakpointSelect, { BASE_BREAKPOINT, orderedBreakpoints } from '../sw-experience-studio-breakpoint-select';
@@ -127,6 +128,14 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: () => [],
         },
+        /**
+         * The catalogue of the item source of the repeated slot enclosing the element; empty outside repeated slots.
+         */
+        itemMappingCandidates: {
+            type: Array as PropType<ContentSystemMappingCandidate[]>,
+            required: false,
+            default: () => [],
+        },
         isLoadingMappingCandidates: {
             type: Boolean,
             required: false,
@@ -223,6 +232,12 @@ export default Shopware.Component.wrapComponentConfig({
             return field === null ? [] : this.getMappingCandidatesForField(field);
         },
 
+        mappingModalItemCandidates(): ContentSystemMappingCandidate[] {
+            const field = this.mappingModalField;
+
+            return field === null ? [] : this.getItemMappingCandidatesForField(field);
+        },
+
         /**
          * Computed once for the panel rather than per field: inline mapping fills text rather than a typed slot, so
          * unlike `getMappingCandidatesForField` the narrowing does not depend on which property is being edited.
@@ -275,6 +290,14 @@ export default Shopware.Component.wrapComponentConfig({
             return getCandidatesForProperty(this.mappingCandidates, field.property);
         },
 
+        getItemMappingCandidatesForField(field: SettingsFieldDefinition): ContentSystemMappingCandidate[] {
+            if (!isMappableProperty(field.property)) {
+                return [];
+            }
+
+            return getCandidatesForProperty(this.itemMappingCandidates, field.property);
+        },
+
         isFieldMapped(field: SettingsFieldDefinition): boolean {
             return typeof this.mappings[field.key] === 'string';
         },
@@ -291,6 +314,10 @@ export default Shopware.Component.wrapComponentConfig({
             return this.itemMappingKeys.includes(field.key);
         },
 
+        getFieldMappingScope(field: SettingsFieldDefinition): MappingScope {
+            return this.isItemMappedField(field) ? 'item' : 'root';
+        },
+
         getFieldMappingLabel(field: SettingsFieldDefinition): string {
             const sourceLabel = this.getFieldMappingSourceLabel(field);
 
@@ -302,9 +329,9 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         /**
-         * A mapping offered by one root source can survive a layout being pointed at another, and an item mapping
-         * reads a source the root catalogue need not describe, so fall back to the stored path when the current
-         * catalogue has no entry for it.
+         * An item mapping is labelled from the item source's catalogue, any other from the root source's. A stored
+         * mapping can outlive its catalogue entry, for example after the element moved out of its repeated slot, so
+         * fall back to the stored path when the catalogue has no entry for it.
          */
         getFieldMappingSourceLabel(field: SettingsFieldDefinition): string {
             const path = this.getFieldMappingPath(field);
@@ -313,7 +340,8 @@ export default Shopware.Component.wrapComponentConfig({
                 return '';
             }
 
-            const candidate = this.mappingCandidates.find((entry) => entry.path === path);
+            const catalogue = this.isItemMappedField(field) ? this.itemMappingCandidates : this.mappingCandidates;
+            const candidate = catalogue.find((entry) => entry.path === path);
 
             if (!candidate) {
                 return path;
@@ -333,13 +361,12 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         canMapField(field: SettingsFieldDefinition): boolean {
-            return this.allowMapping && !this.isFieldMapped(field) && this.getMappingCandidatesForField(field).length > 0;
-        },
-
-        canRemapField(field: SettingsFieldDefinition): boolean {
-            // WHY: the dialog lists the root source's catalogue and writes root mappings, so re-mapping an item
-            // mapping there would silently switch it to the root entity; it can only be removed.
-            return this.allowEdit && this.allowMapping && !this.isItemMappedField(field);
+            return (
+                this.allowMapping &&
+                !this.isFieldMapped(field) &&
+                (this.getMappingCandidatesForField(field).length > 0 ||
+                    this.getItemMappingCandidatesForField(field).length > 0)
+            );
         },
 
         getFieldViolation(field: SettingsFieldDefinition): ContentSystemViolation | null {
@@ -364,7 +391,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('retry-mapping-candidates');
         },
 
-        onSelectMapping(candidate: ContentSystemMappingCandidate): void {
+        onSelectMapping(candidate: ContentSystemMappingCandidate, scope: MappingScope): void {
             const field = this.mappingModalField;
 
             this.mappingModalFieldKey = null;
@@ -377,6 +404,7 @@ export default Shopware.Component.wrapComponentConfig({
                 key: field.key,
                 source: candidate.source,
                 contextType: candidate.contextType,
+                scope,
             });
         },
 

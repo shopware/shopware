@@ -59,6 +59,7 @@ import 'src/module/sw-experience-studio/store/experience-studio-mapping-candidat
 import 'src/module/sw-experience-studio/store/experience-studio-style-option.store';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import { getLayoutTranslationFields, type LayoutTranslationField } from '../../util/layout-translation.util';
+import { findEnclosingItemSource, type MappingScope } from '../../util/element-mapping.util';
 import template from './sw-experience-studio-detail.html.twig';
 import './sw-experience-studio-detail.scss';
 
@@ -72,6 +73,8 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
     CONTENT_SYSTEM__MAPPING_TYPE_MISMATCH: 'sw-experience-studio.detail.mappingMutationErrors.mappingTypeMismatch',
     CONTENT_SYSTEM__PROPERTY_ALIAS_COLLISION: 'sw-experience-studio.detail.mappingMutationErrors.propertyAliasCollision',
     CONTENT_SYSTEM__INVALID_MAPPING_SOURCE: 'sw-experience-studio.detail.mappingMutationErrors.invalidMappingSource',
+    CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT:
+        'sw-experience-studio.detail.mappingMutationErrors.itemMappingOutsideRepeatedSlot',
     CONTENT_SYSTEM__UNKNOWN_ROOT_SOURCE: 'sw-experience-studio.detail.mutationErrors.unknownRootSource',
     CONTENT_SYSTEM__MUTATION_TARGET_NOT_FOUND: 'sw-experience-studio.detail.mutationErrors.targetNotFound',
     CONTENT_SYSTEM__MUTATION_UNKNOWN_TYPE: 'sw-experience-studio.detail.mutationErrors.unknownElementType',
@@ -572,7 +575,19 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         mappingCandidates(): ContentSystemMappingCandidate[] {
-            return this.mappingCandidateStore.getByRootSource(this.getLayoutRootSource(this.layout));
+            return this.mappingCandidateStore.getBySource(this.getLayoutRootSource(this.layout));
+        },
+
+        selectedElementItemMappingCandidates(): ContentSystemMappingCandidate[] {
+            if (!this.layout || !this.selectedElementId) {
+                return [];
+            }
+
+            const itemSource = findEnclosingItemSource(this.layout.layout, this.selectedElementId, (component) =>
+                this.elementTypeStore.getByName(component),
+            );
+
+            return this.mappingCandidateStore.getBySource(itemSource);
         },
 
         canUndo(): boolean {
@@ -2515,6 +2530,7 @@ export default Shopware.Component.wrapComponentConfig({
             propertyKey: string;
             source: { type: string; id: string; config?: Record<string, unknown>; path?: string } | null;
             contextType: 'single' | 'collection' | null;
+            scope?: MappingScope;
         }): Promise<void> {
             if (!this.layout) {
                 return;
@@ -2534,7 +2550,7 @@ export default Shopware.Component.wrapComponentConfig({
                 {
                     elementId: payload.elementId,
                     propertyKey: payload.propertyKey,
-                    ...(payload.source === null ? {} : { source: payload.source }),
+                    ...(payload.source === null ? {} : { source: payload.source, scope: payload.scope ?? 'root' }),
                 },
                 () => payload.elementId,
             );

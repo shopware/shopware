@@ -15,7 +15,7 @@ import {
     isPropertyVisible,
     resolveTranslatableFieldValue,
 } from '../../util/element-settings.util';
-import { findPropertyMapping } from '../../util/element-mapping.util';
+import { findPropertyMapping, type MappingScope } from '../../util/element-mapping.util';
 import { getEditableStyleFields } from '../../util/style-settings.util';
 import template from './sw-experience-studio-element-settings.html.twig';
 import './sw-experience-studio-element-settings.scss';
@@ -101,6 +101,15 @@ export default Shopware.Component.wrapComponentConfig({
             default: false,
         },
         mappingCandidates: {
+            type: Array as PropType<ContentSystemMappingCandidate[]>,
+            required: false,
+            default: () => [],
+        },
+        /**
+         * The catalogue of the item source of the repeated slot enclosing the selected element; empty outside
+         * repeated slots.
+         */
+        itemMappingCandidates: {
             type: Array as PropType<ContentSystemMappingCandidate[]>,
             required: false,
             default: () => [],
@@ -335,6 +344,7 @@ export default Shopware.Component.wrapComponentConfig({
             key: string;
             source: { type: string; id: string; config?: Record<string, unknown>; path?: string } | null;
             contextType: 'single' | 'collection' | null;
+            scope?: MappingScope;
         }): void {
             const selectedElement = this.selectedElement;
 
@@ -347,6 +357,7 @@ export default Shopware.Component.wrapComponentConfig({
                 propertyKey: payload.key,
                 source: payload.source,
                 contextType: payload.contextType,
+                ...(payload.scope === undefined ? {} : { scope: payload.scope }),
             });
         },
 

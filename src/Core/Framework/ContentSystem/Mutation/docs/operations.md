@@ -138,7 +138,14 @@ privilege is checked. Key gate, rejection order and write privilege: [translate-
 
 ## MapProperty
 
-Maps one declared property to an exactly catalogued typed source as a root-scoped mapping, deriving cardinality through `StoredMappingInspector`. Reads the source from `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400. The target must exist and its type be registered. Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property may be replaced. Authored properties and loader wiring remain available for fallback. `affected = [elementId]`; no fresh scaffold is reported.
+Maps one declared property to an exactly catalogued typed source, deriving cardinality through `StoredMappingInspector`.
+The caller names the scope, root by default; the operation never infers it from the source.
+A root-scoped mapping is admitted against the catalogue of `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400.
+An item-scoped mapping is admitted through `StoredMappingInspector::admitItemProperty()` against the catalogue of the item source of the repeated slot enclosing the target, with or without a root source; outside every repeated slot it throws `itemMappingOutsideRepeatedSlot` (400), and a source the item catalogue does not offer throws `unknownItemMappingPath`.
+The target must exist and its type be registered.
+Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property is replaced, whatever its scope.
+Authored properties and loader wiring remain available for fallback.
+`affected = [elementId]`; no fresh scaffold is reported.
 
 ## UnmapProperty
 

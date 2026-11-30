@@ -39,9 +39,9 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         const store = getStore();
         await store.loadMappingCandidates();
 
-        expect(store.getByRootSource('category')).toEqual([candidate]);
-        expect(store.getByRootSource('product')).toEqual([]);
-        expect(store.getByRootSource(null)).toEqual([]);
+        expect(store.getBySource('category')).toEqual([candidate]);
+        expect(store.getBySource('product')).toEqual([]);
+        expect(store.getBySource(null)).toEqual([]);
         expect(store.hasLoaded).toBe(true);
         expect(store.isLoading).toBe(false);
     });
@@ -88,7 +88,7 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         await store.loadMappingCandidates();
 
         expect(getMappingCandidates).toHaveBeenCalledTimes(2);
-        expect(store.getByRootSource('category')).toEqual([candidate]);
+        expect(store.getBySource('category')).toEqual([candidate]);
         expect(store.hasLoaded).toBe(true);
         expect(store.loadError).toBeNull();
     });
@@ -102,12 +102,12 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         jest.spyOn(Shopware, 'Service').mockReturnValue({ getMappingCandidates } as never);
         const store = getStore();
         await store.loadMappingCandidates();
-        expect(store.getByRootSource('category')).toEqual([candidate]);
+        expect(store.getBySource('category')).toEqual([candidate]);
 
         await store.loadMappingCandidates(true);
 
-        expect(store.getByRootSource('category')).toEqual([]);
-        expect(store.candidatesByRootSource).toEqual({});
+        expect(store.getBySource('category')).toEqual([]);
+        expect(store.candidatesBySource).toEqual({});
         expect(store.loadError).toBe('catalogue unavailable');
         expect(store.hasLoaded).toBe(false);
         expect(store.isLoading).toBe(false);
@@ -115,7 +115,7 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         await store.loadMappingCandidates();
 
         expect(getMappingCandidates).toHaveBeenCalledTimes(3);
-        expect(store.getByRootSource('category')).toEqual([candidate]);
+        expect(store.getBySource('category')).toEqual([candidate]);
         expect(store.hasLoaded).toBe(true);
         expect(store.loadError).toBeNull();
     });
@@ -128,7 +128,7 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         await store.loadMappingCandidates();
         await store.loadMappingCandidates();
 
-        expect(store.candidatesByRootSource).toEqual({});
+        expect(store.candidatesBySource).toEqual({});
         expect(store.hasLoaded).toBe(true);
         expect(store.loadError).toBeNull();
         expect(getMappingCandidates).toHaveBeenCalledTimes(1);

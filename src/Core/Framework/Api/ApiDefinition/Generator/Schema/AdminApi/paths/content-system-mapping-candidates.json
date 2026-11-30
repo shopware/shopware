@@ -11,11 +11,11 @@
                     "System Info & Health Check"
                 ],
                 "summary": "Get content system data mapping candidates",
-                "description": "Get the curated data a mappable element property may be mapped to, keyed by the root source a layout is bound to. Requires content_layout:read. Layout readers can also see labels and help text for active, Store-API-visible custom fields assigned to the root entity. Names offered more than once by providers are excluded from the runtime catalogue; unrelated candidates remain available. The catalogue is an allowlist rather than a projection of the entity schema: only a path listed here is admitted by the content layout write boundary.",
+                "description": "Get the curated data a mappable element property may be mapped to, keyed by source: the root source a layout is bound to, and the item source (`repeat.as`) a repeated slot of a registered element type offers to the elements inside it. Requires content_layout:read. Layout readers can also see labels and help text for active, Store-API-visible custom fields assigned to the root entity. Names offered more than once by providers are excluded from the runtime catalogue; unrelated candidates remain available. The catalogue is an allowlist rather than a projection of the entity schema: only a path listed here is admitted by the content layout write boundary.",
                 "operationId": "content-system-mapping-candidates",
                 "responses": {
                     "200": {
-                        "description": "Returns the mapping candidates of every registered root source.",
+                        "description": "Returns the mapping candidates of every registered root source and every declared item source.",
                         "content": {
                             "application\/json": {
                                 "schema": {
@@ -24,7 +24,7 @@
                                     "properties": {
                                         "mappingCandidates": {
                                             "type": "object",
-                                            "description": "Keyed by root-source id. Every registered root source carries an entry; a source that offers nothing mappable carries an empty array, so a client never has to tell \"no candidates\" apart from \"unknown source\".",
+                                            "description": "Keyed by source id. Every registered root source and every item source a registered element type's repeated slot declares carries an entry; a source that offers nothing mappable carries an empty array, so a client never has to tell \"no candidates\" apart from \"unknown source\". An item source that is also a root source has one entry, because both offer the same catalogue.",
                                             "additionalProperties": {
                                                 "type": "array",
                                                 "items": {

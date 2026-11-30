@@ -40,7 +40,7 @@
                     @click="onSelectSource(sourceGroup)"
                 >
                     <span class="sw-experience-studio-mapping-modal__source-label">
-                        {{ getSourceLabel(sourceGroup.type, sourceGroup.id) }}
+                        {{ getSourceLabel(sourceGroup.scope, sourceGroup.type, sourceGroup.id) }}
                     </span>
                     <span class="sw-experience-studio-mapping-modal__source-count">
                         {{ sourceGroup.candidates.length }}
@@ -73,7 +73,7 @@
 
             <template v-else-if="activeSourceGroup">
                 <header class="sw-experience-studio-mapping-modal__properties-header">
-                    <h3>{{ getSourceLabel(activeSourceGroup.type, activeSourceGroup.id) }}</h3>
+                    <h3>{{ getSourceLabel(activeSourceGroup.scope, activeSourceGroup.type, activeSourceGroup.id) }}</h3>
                     <p>{{ $t('sw-experience-studio.detail.elementSettings.mapping.sourceIntro') }}</p>
                 </header>
 
@@ -101,8 +101,8 @@
                             :key="candidate.path"
                             type="button"
                             class="sw-experience-studio-mapping-modal__candidate"
-                            :class="{ 'is--selected': isSelectedCandidate(candidate) }"
-                            @click="onSelectCandidate(candidate)"
+                            :class="{ 'is--selected': isSelectedCandidate(candidate, activeSourceGroup.scope) }"
+                            @click="onSelectCandidate(candidate, activeSourceGroup.scope)"
                         >
                             <span class="sw-experience-studio-mapping-modal__candidate-label">
                                 {{ getCandidateLabel(candidate) }}
@@ -116,7 +116,7 @@
                             </span>
 
                             <mt-icon
-                                v-if="isSelectedCandidate(candidate)"
+                                v-if="isSelectedCandidate(candidate, activeSourceGroup.scope)"
                                 class="sw-experience-studio-mapping-modal__candidate-check"
                                 name="regular-checkmark-xs"
                                 size="12px"

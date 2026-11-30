@@ -35,6 +35,8 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
 
     final public const PROPERTY_GROUP_IDS_REQUEST_PARAM = 'property-whitelist';
 
+    private const MAX_GROUP_AWARE_PROPERTY_GROUPS = 5;
+
     /**
      * @param EntityRepository<PropertyGroupCollection> $groupRepository
      * @param EntityRepository<PropertyGroupOptionCollection> $optionRepository
@@ -169,6 +171,17 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
                 $postFilter,
                 $ids,
                 false
+            );
+        }
+
+        if (\count($groupOrFilters) > self::MAX_GROUP_AWARE_PROPERTY_GROUPS) {
+            return new Filter(
+                'properties',
+                true,
+                $this->buildLegacyAggregations($groupIds),
+                $postFilter,
+                $ids,
+                true
             );
         }
 

@@ -177,6 +177,50 @@ class PropertyFilterHandlerTest extends TestCase
         static::assertEquals($expected, $result);
     }
 
+    public function testCreateWithReduceAggregationsKeepsGroupAwareAggregationsUpToFiveGroups(): void
+    {
+        [$request, $mapping, $groupedOptions] = self::reduceAggregationsRequestForGroups(5);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn($mapping);
+
+        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
+
+        static::assertInstanceOf(Filter::class, $result);
+        static::assertCount(12, $result->getAggregations());
+        static::assertEquals(self::expectedGroupAwareAggregations($groupedOptions), $result->getAggregations());
+        static::assertTrue($result->exclude());
+    }
+
+    public function testCreateWithReduceAggregationsAboveFiveGroupsUsesLegacyAggregations(): void
+    {
+        [$request, $mapping, $groupedOptions] = self::reduceAggregationsRequestForGroups(6);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn($mapping);
+
+        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
+
+        $optionIds = array_merge(...array_values($groupedOptions));
+
+        $expected = new Filter(
+            'properties',
+            true,
+            [
+                new TermsAggregation('properties', 'product.properties.id'),
+                new TermsAggregation('options', 'product.options.id'),
+            ],
+            new AndFilter(array_map(static fn (array $options) => new OrFilter([
+                new EqualsAnyFilter('product.optionIds', $options),
+                new EqualsAnyFilter('product.propertyIds', $options),
+            ]), array_values($groupedOptions))),
+            $optionIds,
+            true
+        );
+
+        static::assertEquals($expected, $result);
+    }
+
     public function testCreateWithInvalidIds(): void
     {
         $request = new Request([], ['properties' => 'foo|bar']);
@@ -660,6 +704,32 @@ class PropertyFilterHandlerTest extends TestCase
         }
 
         return $aggregations;
+    }
+
+    /**
+     * @return array{Request, list<array{property_group_id: string, id: string}>, array<string, list<string>>}
+     */
+    private static function reduceAggregationsRequestForGroups(int $groupCount): array
+    {
+        $ids = new IdsCollection();
+        $mapping = [];
+        $groupedOptions = [];
+
+        for ($i = 0; $i < $groupCount; ++$i) {
+            $groupId = $ids->get('group-' . $i);
+            $optionId = $ids->get('option-' . $i);
+
+            $mapping[] = ['property_group_id' => $groupId, 'id' => $optionId];
+            $groupedOptions[$groupId] = [$optionId];
+        }
+
+        $request = new Request([], [
+            'properties' => implode('|', array_column($mapping, 'id')),
+            'reduce-aggregations' => '1',
+        ]);
+        $request->setMethod(Request::METHOD_POST);
+
+        return [$request, $mapping, $groupedOptions];
     }
 
     private function getHandlerWithConnection(Connection $connection): PropertyListingFilterHandler

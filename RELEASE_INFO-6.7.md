@@ -224,6 +224,9 @@ Apps and plugins can now show their own usages of media in the media module:
 
 When the delete dialog shows the "Used in" list of the media to delete, that list renders no section and publishes no dataset, so an extension appears only once in the dialog.
 
+Read the datasets with `data.subscribe()`: it answers with the current value right away and again on every change.
+`data.get()` answers `null` for a short while after the dialog or the list appeared, because the Administration makes published datasets readable with a delay.
+
 ```js
 ui.componentSection.add({
     component: 'div',
@@ -231,7 +234,10 @@ ui.componentSection.add({
     props: { locationId: 'my-app-media-delete-usage' },
 });
 
-const mediaIds = await data.get({ id: 'sw-media-modal-delete__mediaIds' });
+// In the iframe of the location `my-app-media-delete-usage`
+data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
+    showUsagesOf(mediaIds);
+});
 ```
 
 ## Storefront

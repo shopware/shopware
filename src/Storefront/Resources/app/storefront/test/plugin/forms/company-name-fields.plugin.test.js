@@ -28,10 +28,9 @@ describe('CompanyNameFieldsPlugin', () => {
         select.value = selectedAccountType;
     };
 
-    const createPlugin = ({ shown = true, required = true } = {}) => new CompanyNameFieldsPlugin(wrapper, {
+    const createPlugin = ({ required = true } = {}) => new CompanyNameFieldsPlugin(wrapper, {
         accountTypeSelector: '#accountType',
         businessValue: 'business',
-        shown,
         required,
     });
 
@@ -61,63 +60,47 @@ describe('CompanyNameFieldsPlugin', () => {
 
     it('keeps the names required for a private account', () => {
         buildDom();
-        createPlugin({ shown: true, required: false });
+        createPlugin({ required: false });
 
         expect(firstName().getAttribute('data-validation')).toBe('required');
         expect(firstName().getAttribute('aria-required')).toBe('true');
-        expect(wrapper.classList.contains('d-none')).toBe(false);
     });
 
     it('drops the required rule when a company account is selected', () => {
         buildDom();
-        createPlugin({ shown: true, required: false });
+        createPlugin({ required: false });
 
         selectAccountType('business');
 
         expect(firstName().getAttribute('data-validation')).toBe('');
         expect(firstName().hasAttribute('aria-required')).toBe(false);
         expect(document.querySelectorAll('.form-required-label')).toHaveLength(0);
-        expect(firstName().hasAttribute('disabled')).toBe(false);
-        expect(wrapper.classList.contains('d-none')).toBe(false);
     });
 
     it('keeps the required rule when a company account still needs the names', () => {
         buildDom();
-        createPlugin({ shown: true, required: true });
+        createPlugin({ required: true });
 
         selectAccountType('business');
 
         expect(firstName().getAttribute('data-validation')).toBe('required');
         expect(firstName().getAttribute('aria-required')).toBe('true');
-        expect(wrapper.classList.contains('d-none')).toBe(false);
     });
 
-    it('hides and disables the names when a company account does not show them', () => {
+    it('restores the required rule when switching back to a private account', () => {
         buildDom();
-        createPlugin({ shown: false, required: true });
-
-        selectAccountType('business');
-
-        expect(wrapper.classList.contains('d-none')).toBe(true);
-        expect(firstName().hasAttribute('disabled')).toBe(true);
-        expect(firstName().hasAttribute('aria-required')).toBe(false);
-    });
-
-    it('restores the names when switching back to a private account', () => {
-        buildDom();
-        createPlugin({ shown: false, required: true });
+        createPlugin({ required: false });
 
         selectAccountType('business');
         selectAccountType('private');
 
-        expect(wrapper.classList.contains('d-none')).toBe(false);
-        expect(firstName().hasAttribute('disabled')).toBe(false);
         expect(firstName().getAttribute('data-validation')).toBe('required');
+        expect(firstName().getAttribute('aria-required')).toBe('true');
     });
 
     it('applies the company state when the select is already set to business on load', () => {
         buildDom('business');
-        createPlugin({ shown: true, required: false });
+        createPlugin({ required: false });
 
         expect(firstName().getAttribute('data-validation')).toBe('');
         expect(firstName().hasAttribute('aria-required')).toBe(false);
@@ -127,7 +110,7 @@ describe('CompanyNameFieldsPlugin', () => {
         buildDom();
         select.remove();
 
-        createPlugin({ shown: true, required: false });
+        createPlugin({ required: false });
 
         expect(firstName().getAttribute('data-validation')).toBe('required');
         expect(firstName().getAttribute('aria-required')).toBe('true');

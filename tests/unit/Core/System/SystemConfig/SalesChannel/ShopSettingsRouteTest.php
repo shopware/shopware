@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\System\SystemConfig\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -50,7 +49,6 @@ class ShopSettingsRouteTest extends TestCase
                 'core.loginRegistration.showBirthdayField' => true,
                 'core.loginRegistration.birthdayFieldRequired' => true,
                 'core.loginRegistration.showAccountTypeSelection' => true,
-                'core.loginRegistration.showNameFieldsForCompanyAccounts' => false,
                 'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => false,
                 'core.loginRegistration.showAdditionalAddressField1' => true,
                 'core.loginRegistration.additionalAddressField1Required' => true,
@@ -123,7 +121,6 @@ class ShopSettingsRouteTest extends TestCase
         static::assertTrue($loginRegistration->showBirthdayField);
         static::assertTrue($loginRegistration->birthdayFieldRequired);
         static::assertTrue($loginRegistration->showAccountTypeSelection);
-        static::assertFalse($loginRegistration->showNameFieldsForCompanyAccounts);
         static::assertFalse($loginRegistration->nameFieldsRequiredForCompanyAccounts);
         static::assertTrue($loginRegistration->showAdditionalAddressField1);
         static::assertTrue($loginRegistration->additionalAddressField1Required);
@@ -184,7 +181,6 @@ class ShopSettingsRouteTest extends TestCase
         static::assertFalse($settings->loginRegistration->showSalutation);
         static::assertSame('', $settings->loginRegistration->addressInputFieldArrangement);
         static::assertFalse($settings->loginRegistration->showAccountTypeSelection);
-        static::assertTrue($settings->loginRegistration->showNameFieldsForCompanyAccounts);
         static::assertTrue($settings->loginRegistration->nameFieldsRequiredForCompanyAccounts);
 
         static::assertSame(0, $settings->cart->maxQuantity);
@@ -196,37 +192,6 @@ class ShopSettingsRouteTest extends TestCase
 
         static::assertFalse($settings->newsletter->doubleOptIn);
         static::assertFalse($settings->newsletter->doubleOptInRegistered);
-    }
-
-    #[DataProvider('companyNameFieldsProvider')]
-    public function testLoadHidesTheCompanyNameFieldsBeforeItRequiresThem(
-        bool $show,
-        bool $required,
-        bool $expectedShow,
-        bool $expectedRequired
-    ): void {
-        $route = new ShopSettingsRoute(new StaticSystemConfigService([
-            TestDefaults::SALES_CHANNEL => [
-                'core.loginRegistration.showNameFieldsForCompanyAccounts' => $show,
-                'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => $required,
-            ],
-        ]), new ExtensionDispatcher(new EventDispatcher()));
-
-        $loginRegistration = $route->load(Generator::generateSalesChannelContext())->getSettings()->loginRegistration;
-
-        static::assertSame($expectedShow, $loginRegistration->showNameFieldsForCompanyAccounts);
-        static::assertSame($expectedRequired, $loginRegistration->nameFieldsRequiredForCompanyAccounts);
-    }
-
-    /**
-     * @return iterable<string, array{bool, bool, bool, bool}>
-     */
-    public static function companyNameFieldsProvider(): iterable
-    {
-        yield 'shown and required' => [true, true, true, true];
-        yield 'shown but optional' => [true, false, true, false];
-        yield 'hidden cannot be required' => [false, true, false, false];
-        yield 'hidden and optional' => [false, false, false, false];
     }
 
     public function testLoadDoesNotLeakConfigOfOtherSalesChannels(): void

@@ -4,7 +4,6 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Framework\Log\Package;
@@ -28,9 +27,7 @@ class Migration1788503141CompanyAccountNameFieldsConfigTest extends TestCase
     {
         $this->connection = KernelLifecycleManager::getConnection();
 
-        foreach (self::keys() as [$key]) {
-            $this->connection->delete('system_config', ['configuration_key' => $key]);
-        }
+        $this->connection->delete('system_config', ['configuration_key' => CompanyAccountNameFields::CONFIG_REQUIRED]);
     }
 
     public function testGetCreationTimestamp(): void
@@ -38,25 +35,23 @@ class Migration1788503141CompanyAccountNameFieldsConfigTest extends TestCase
         static::assertSame(1788503141, (new Migration1788503141CompanyAccountNameFieldsConfig())->getCreationTimestamp());
     }
 
-    #[DataProvider('keys')]
-    public function testMigrationWritesTheDefaultOnce(string $key): void
+    public function testMigrationWritesTheDefaultOnce(): void
     {
         $migration = new Migration1788503141CompanyAccountNameFieldsConfig();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
-        $values = $this->values($key);
+        $values = $this->values();
         static::assertCount(1, $values);
         static::assertSame(['_value' => true], reset($values));
     }
 
-    #[DataProvider('keys')]
-    public function testMigrationKeepsAnExistingChoice(string $key): void
+    public function testMigrationKeepsAnExistingChoice(): void
     {
         $migration = new Migration1788503141CompanyAccountNameFieldsConfig();
         $migration->update($this->connection);
 
-        $id = array_key_first($this->values($key));
+        $id = array_key_first($this->values());
         static::assertIsString($id);
 
         $this->connection->update(
@@ -67,30 +62,21 @@ class Migration1788503141CompanyAccountNameFieldsConfigTest extends TestCase
 
         $migration->update($this->connection);
 
-        $values = $this->values($key);
+        $values = $this->values();
         static::assertCount(1, $values);
         static::assertSame(['_value' => false], reset($values));
     }
 
     /**
-     * @return iterable<string, array{string}>
-     */
-    public static function keys(): iterable
-    {
-        yield 'show' => [CompanyAccountNameFields::CONFIG_SHOW];
-        yield 'required' => [CompanyAccountNameFields::CONFIG_REQUIRED];
-    }
-
-    /**
      * @return array<string, mixed>
      */
-    private function values(string $key): array
+    private function values(): array
     {
         return array_map(
             static fn (string $json) => json_decode($json, true, 512, \JSON_THROW_ON_ERROR),
             $this->connection->fetchAllKeyValue(
                 'SELECT LOWER(HEX(`id`)), `configuration_value` FROM `system_config` WHERE `configuration_key` = ?',
-                [$key],
+                [CompanyAccountNameFields::CONFIG_REQUIRED],
             )
         );
     }

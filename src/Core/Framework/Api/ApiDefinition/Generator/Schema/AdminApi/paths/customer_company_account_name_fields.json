@@ -8,7 +8,7 @@
                     "Customer"
                 ],
                 "summary": "Check whether a company account needs a contact person",
-                "description": "Resolves the two login registration settings `core.loginRegistration.showNameFieldsForCompanyAccounts` and `core.loginRegistration.nameFieldsRequiredForCompanyAccounts` for a sales channel, or for the shop when no sales channel is given, and returns whether a commercial customer of it still needs a first and a last name.",
+                "description": "Resolves the login registration setting `core.loginRegistration.nameFieldsRequiredForCompanyAccounts` for a sales channel, or for the shop when no sales channel is given, and returns whether a commercial customer of it still needs a first and a last name.",
                 "operationId": "getCompanyAccountNameFieldsRequirement",
                 "parameters": [
                     {

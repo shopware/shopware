@@ -278,7 +278,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
         [$written, $validation] = $this->changeProfile(
             $customer,
             ['firstName' => 'Jane', 'lastName' => 'Doe'],
-            new StaticSystemConfigService([CompanyAccountNameFields::CONFIG_SHOW => false]),
+            new StaticSystemConfigService([CompanyAccountNameFields::CONFIG_REQUIRED => false]),
         );
 
         static::assertSame('Jane', $written['firstName']);
@@ -290,7 +290,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
         [, $validation] = $this->changeProfile(
             $this->createBusinessCustomer(),
             ['firstName' => '', 'lastName' => '', 'company' => ''],
-            new StaticSystemConfigService([CompanyAccountNameFields::CONFIG_SHOW => false]),
+            new StaticSystemConfigService([CompanyAccountNameFields::CONFIG_REQUIRED => false]),
         );
 
         static::assertContainsEquals(CompanyAccountNameFields::companyNotBlank(), $validation->getProperty('company'));

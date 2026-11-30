@@ -21,6 +21,7 @@ const { fileTargets } = require('./override-target');
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const CALL = /Component\s*\.\s*(override|extend)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
 const REGISTER = /Component\s*\.\s*register\(\s*(['"`])([\w-]+)\1/g;
+const REGISTER_CALL = /Component\s*\.\s*register\(/;
 const SCRIPT = /\.(?:[cm]?js|[cm]?ts)$/;
 const SPEC = /\.spec\.[cm]?[jt]s$/;
 
@@ -29,7 +30,7 @@ function physicalFilename(context) {
 }
 
 /**
- * The sources of the scripts in a folder, specs excluded.
+ * The scripts in a folder as `{ file, source }`, specs excluded, sorted by name.
  */
 function readScripts(directory) {
     let names;
@@ -37,20 +38,49 @@ function readScripts(directory) {
     try {
         names = fs.readdirSync(directory);
     } catch {
-        return '';
+        return [];
     }
 
     return names
         .filter((name) => SCRIPT.test(name) && !SPEC.test(name))
         .sort()
         .flatMap((name) => {
+            const file = path.join(directory, name);
+
             try {
-                return [fs.readFileSync(path.join(directory, name), 'utf8')];
+                return [{ file, source: fs.readFileSync(file, 'utf8') }];
             } catch {
                 return [];
             }
-        })
+        });
+}
+
+function joinedSources(directory) {
+    return readScripts(directory)
+        .map(({ source }) => source)
         .join('\n');
+}
+
+/**
+ * The components the `Component.override('<name>'` and `Component.extend('<new>', '<name>'` calls in `source` target.
+ */
+function overrideTargets(source) {
+    return [...source.matchAll(CALL)].map((match) => (match[1] === 'extend' && match[5] ? match[5] : match[3]));
+}
+
+function registersComponent(source) {
+    return REGISTER_CALL.test(source);
+}
+
+function templateNames(filename) {
+    return [path.basename(filename).replace(/(\.html)?\.twig$/, ''), path.basename(path.dirname(filename))];
+}
+
+/**
+ * The file name (`sw-order-list.html.twig`) and the folder name of a template, when they are core component names.
+ */
+function coreComponentNames(filename) {
+    return templateNames(filename).filter((name) => CORE_COMPONENT_NAME.test(name));
 }
 
 /**
@@ -60,22 +90,18 @@ function readScripts(directory) {
 function templateOwner(context) {
     const filename = physicalFilename(context);
     const directory = path.dirname(filename);
-    const siblings = readScripts(directory);
-    const names = [path.basename(filename).replace(/(\.html)?\.twig$/, ''), path.basename(directory)];
-    const targets = new Set();
-
-    for (const match of siblings.matchAll(CALL)) {
-        targets.add(match[1] === 'extend' && match[5] ? match[5] : match[3]);
-    }
+    const siblings = joinedSources(directory);
+    const names = templateNames(filename);
+    const targets = new Set(overrideTargets(siblings));
 
     if (targets.size === 0) {
-        names.filter((name) => CORE_COMPONENT_NAME.test(name)).forEach((name) => targets.add(name));
+        coreComponentNames(filename).forEach((name) => targets.add(name));
     }
 
     const ownComponent =
         !/Component\s*\.\s*(override|extend)\(/.test(siblings) &&
-        (/Component\s*\.\s*register\(/.test(siblings) ||
-            [...readScripts(path.dirname(directory)).matchAll(REGISTER)].some((match) => names.includes(match[2])));
+        (registersComponent(siblings) ||
+            [...joinedSources(path.dirname(directory)).matchAll(REGISTER)].some((match) => names.includes(match[2])));
 
     return { targets: [...targets], ownComponent };
 }
@@ -96,6 +122,11 @@ function targetsOfTemplate(context) {
 }
 
 module.exports = {
+    physicalFilename,
+    readScripts,
+    overrideTargets,
+    registersComponent,
+    coreComponentNames,
     templateOwner,
     twigTargets,
     targetsOfTemplate,

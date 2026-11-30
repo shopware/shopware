@@ -205,7 +205,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedAutomaticPromotions() {
-            return readDeprecatedComputed(this, 'automaticPromotions');
+            return readDeprecatedComputed('V6_8_0_0', this, 'automaticPromotions');
         },
 
         /**
@@ -216,7 +216,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedHasAutomaticPromotions() {
-            return readDeprecatedComputed(this, 'hasAutomaticPromotions');
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasAutomaticPromotions');
         },
 
         /**
@@ -227,7 +227,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedChangesetGenerator() {
-            return readDeprecatedComputed(this, 'changesetGenerator');
+            return readDeprecatedComputed('V6_8_0_0', this, 'changesetGenerator');
         },
 
         /**
@@ -238,7 +238,7 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedHasOrderUnsavedChanges() {
-            return readDeprecatedComputed(this, 'hasOrderUnsavedChanges');
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasOrderUnsavedChanges');
         },
 
         promotionsRemoved() {

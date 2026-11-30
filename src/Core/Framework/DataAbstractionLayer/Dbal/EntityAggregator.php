@@ -87,8 +87,31 @@ class EntityAggregator implements EntityAggregatorInterface
         Context $context
     ): AggregationResultCollection {
         $aggregations = new AggregationResultCollection();
+
+        if ($criteria->getAggregations() === []) {
+            return $aggregations;
+        }
+
+        // Prepared once: a clone per aggregation also copies every other aggregation and all extensions
+        $clone = clone $criteria;
+        $clone->resetAggregations();
+        $clone->resetSorting();
+        $clone->resetPostFilters();
+        $clone->resetGroupFields();
+
+        // Early resolve terms to extract score queries
+        if ($clone->getTerm()) {
+            $pattern = $this->interpreter->interpret((string) $criteria->getTerm());
+            $queries = $this->scoreBuilder->buildScoreQueries($pattern, $definition, $definition->getEntityName(), $context);
+            $clone->addQuery(...$queries);
+            $clone->setTerm(null);
+        }
+
+        $scoreCriteria = clone $clone;
+        $clone->resetQueries();
+
         foreach ($criteria->getAggregations() as $aggregation) {
-            $result = $this->fetchAggregation($aggregation, $definition, $criteria, $context);
+            $result = $this->fetchAggregation($aggregation, $definition, $criteria, $clone, $scoreCriteria, $context);
             $aggregations->add($result);
         }
 
@@ -137,26 +160,11 @@ class EntityAggregator implements EntityAggregatorInterface
         Aggregation $aggregation,
         EntityDefinition $definition,
         Criteria $criteria,
+        Criteria $clone,
+        Criteria $scoreCriteria,
         Context $context
     ): AggregationResult {
         $this->validateAggregation($aggregation);
-
-        $clone = clone $criteria;
-        $clone->resetAggregations();
-        $clone->resetSorting();
-        $clone->resetPostFilters();
-        $clone->resetGroupFields();
-
-        // Early resolve terms to extract score queries
-        if ($clone->getTerm()) {
-            $pattern = $this->interpreter->interpret((string) $criteria->getTerm());
-            $queries = $this->scoreBuilder->buildScoreQueries($pattern, $definition, $definition->getEntityName(), $context);
-            $clone->addQuery(...$queries);
-            $clone->setTerm(null);
-        }
-
-        $scoreCriteria = clone $clone;
-        $clone->resetQueries();
 
         $query = new QueryBuilder($this->connection);
 

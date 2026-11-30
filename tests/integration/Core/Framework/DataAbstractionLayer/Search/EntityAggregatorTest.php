@@ -40,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Search\TestAggregation;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Search\Util\DateHistogramCase;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -872,6 +873,11 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(1, $count->getCount());
     }
 
+    public function testCriteriaCopiesDoNotGrowWithTheNumberOfAggregations(): void
+    {
+        static::assertSame($this->countCriteriaCopies(1), $this->countCriteriaCopies(5));
+    }
+
     public function testStatsAggregation(): void
     {
         $context = Context::createDefaultContext();
@@ -1397,6 +1403,21 @@ class EntityAggregatorTest extends TestCase
         $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
     }
 
+    private function countCriteriaCopies(int $aggregationCount): int
+    {
+        $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
+        $criteria->addExtension('copies', new CopyCountingStruct());
+
+        for ($i = 1; $i <= $aggregationCount; ++$i) {
+            $criteria->addAggregation(new CountAggregation('count-' . $i, 'product.manufacturerId'));
+        }
+
+        CopyCountingStruct::$copies = 0;
+        $this->aggregator->aggregate($this->definition, $criteria, Context::createDefaultContext());
+
+        return CopyCountingStruct::$copies;
+    }
+
     private function insertData(): void
     {
         $repository = static::getContainer()->get('product.repository');
@@ -1440,5 +1461,19 @@ class EntityAggregatorTest extends TestCase
         }
 
         return $data;
+    }
+}
+
+/**
+ * @internal
+ */
+class CopyCountingStruct extends Struct
+{
+    public static int $copies = 0;
+
+    public function __clone()
+    {
+        parent::__clone();
+        ++self::$copies;
     }
 }

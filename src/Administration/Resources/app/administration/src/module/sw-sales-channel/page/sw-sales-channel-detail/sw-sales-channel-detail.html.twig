@@ -50,8 +50,8 @@
             />
             {% endblock %}
 
-            {# @deprecated tag:v6.8.0 - Block will be removed. #}
             {% block sw_sales_channel_detail_agentic_commerce_deprecation_banner %}
+            {# @deprecated tag:v6.8.0 - Will be removed #}
             <template v-if="!feature.isActive('v6.8.0.0')">
                 <mt-banner
                     v-if="deprecatedShowAgenticCommerceDeprecationBanner"
@@ -102,7 +102,6 @@
                     </sw-tabs-item>
                     {% endblock %}
 
-                    {# @deprecated tag:v6.8.0 - Block will be removed. #}
                     {% block sw_sales_channel_detail_content_tab_product_export_insights %}
                     <sw-tabs-item
                         v-if="deprecatedIsAgenticCommerce && !isLoading"
@@ -125,7 +124,6 @@
 
                     {% block sw_sales_channel_detail_content_tab_theme %}{% endblock %}
 
-                    {# @deprecated tag:v6.8.0 - Block will be removed. #}
                     {% block sw_sales_channel_detail_content_tab_agentic_commerce_integration %}
                     <sw-tabs-item
                         v-if="deprecatedIsAgenticCommerce && !isLoading"

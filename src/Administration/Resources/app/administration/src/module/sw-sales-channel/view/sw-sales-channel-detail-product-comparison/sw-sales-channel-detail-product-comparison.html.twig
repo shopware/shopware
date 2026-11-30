@@ -101,8 +101,8 @@
             </sw-button-process>
             {% endblock %}
 
-            {# @deprecated tag:v6.8.0 - Block will be removed. #}
             {% block sw_sales_channel_detail_product_comparison_actions_reset_button %}
+            {# @deprecated tag:v6.8.0 - Will be removed #}
             <template v-if="!feature.isActive('v6.8.0.0')">
                 <mt-button
                     v-if="deprecatedIsAgenticCommerce"

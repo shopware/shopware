@@ -6,8 +6,6 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
-use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
-use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheEvent;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
@@ -291,10 +289,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->decorate(SearchConfigLoader::class, null, -2000)
         ->args([
             service(MemoizedSearchConfigLoader::class . '.inner'),
-            service(CacheTagCollector::class),
         ])
-        ->tag('kernel.reset', ['method' => 'reset'])
-        ->tag('kernel.event_listener', ['event' => InvalidateCacheEvent::class, 'method' => 'invalidate']);
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CriteriaArrayConverter::class)
         ->args([

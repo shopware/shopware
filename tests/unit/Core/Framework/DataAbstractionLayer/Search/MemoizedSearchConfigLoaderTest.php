@@ -6,8 +6,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
-use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheEvent;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
@@ -36,7 +34,7 @@ class MemoizedSearchConfigLoaderTest extends TestCase
         $inner->expects($this->exactly(2))->method('load')->willReturnCallback(
             static fn (Context $context): array => $context->getLanguageIdChain() === $firstChain ? $firstConfig : $secondConfig
         );
-        $loader = new MemoizedSearchConfigLoader($inner, static::createStub(CacheTagCollector::class));
+        $loader = new MemoizedSearchConfigLoader($inner);
 
         static::assertSame($firstConfig, $loader->load(new Context(new SystemSource(), languageIdChain: $firstChain)));
         static::assertSame($secondConfig, $loader->load(new Context(new SystemSource(), languageIdChain: $secondChain)));
@@ -52,7 +50,7 @@ class MemoizedSearchConfigLoaderTest extends TestCase
         $new = self::config(200.0);
         $inner = static::createMock(SearchConfigLoader::class);
         $inner->expects($this->exactly(4))->method('load')->willReturnOnConsecutiveCalls($old, $old, $new, $new);
-        $loader = new MemoizedSearchConfigLoader($inner, static::createStub(CacheTagCollector::class));
+        $loader = new MemoizedSearchConfigLoader($inner);
 
         static::assertSame($old, $loader->load($first));
         static::assertSame($old, $loader->load($second));
@@ -65,7 +63,7 @@ class MemoizedSearchConfigLoaderTest extends TestCase
     {
         $inner = static::createMock(SearchConfigLoader::class);
         $inner->expects($this->once())->method('load')->willReturn([]);
-        $loader = new MemoizedSearchConfigLoader($inner, static::createStub(CacheTagCollector::class));
+        $loader = new MemoizedSearchConfigLoader($inner);
 
         static::assertSame([], $loader->load(Context::createDefaultContext()));
         static::assertSame([], $loader->load(Context::createDefaultContext()));
@@ -86,7 +84,7 @@ class MemoizedSearchConfigLoaderTest extends TestCase
                 return $expected;
             }
         );
-        $loader = new MemoizedSearchConfigLoader($inner, static::createStub(CacheTagCollector::class));
+        $loader = new MemoizedSearchConfigLoader($inner);
         try {
             $loader->load(Context::createDefaultContext());
             static::fail('The failed load must propagate its exception');
@@ -94,34 +92,6 @@ class MemoizedSearchConfigLoaderTest extends TestCase
             static::assertSame($error, $exception);
         }
         static::assertSame($expected, $loader->load(Context::createDefaultContext()));
-    }
-
-    public function testCollectsCacheTagsOnMemoizedHits(): void
-    {
-        $inner = static::createMock(SearchConfigLoader::class);
-        $inner->expects($this->once())->method('load')->willReturn(self::config(100.0));
-        $collector = static::createMock(CacheTagCollector::class);
-        $collector->expects($this->exactly(2))->method('addTag')->with('search-config');
-        $loader = new MemoizedSearchConfigLoader($inner, $collector);
-
-        $loader->load(Context::createDefaultContext());
-        $loader->load(Context::createDefaultContext());
-    }
-
-    public function testInvalidationRefreshesMemoizedConfiguration(): void
-    {
-        $old = self::config(100.0);
-        $new = self::config(200.0);
-        $inner = static::createMock(SearchConfigLoader::class);
-        $inner->expects($this->exactly(2))->method('load')->willReturnOnConsecutiveCalls($old, $new);
-        $loader = new MemoizedSearchConfigLoader($inner, static::createStub(CacheTagCollector::class));
-        $context = Context::createDefaultContext();
-
-        static::assertSame($old, $loader->load($context));
-        $loader->invalidate(new InvalidateCacheEvent(['unrelated']));
-        static::assertSame($old, $loader->load($context));
-        $loader->invalidate(new InvalidateCacheEvent(['search-config']));
-        static::assertSame($new, $loader->load($context));
     }
 
     /**

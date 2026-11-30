@@ -25,10 +25,11 @@ class MemoizedSearchConfigLoaderTest extends TestCase
         static::assertFalse(static::getContainer()->has(CachedSearchConfigLoader::class));
     }
 
-    public function testDalWritesRefreshConfigurationWithoutAServiceReset(): void
+    public function testServiceResetRefreshesConfiguration(): void
     {
         $context = Context::createDefaultContext();
         $loader = static::getContainer()->get(SearchConfigLoader::class);
+        static::assertInstanceOf(MemoizedSearchConfigLoader::class, $loader);
         $before = $loader->load($context);
         static::assertNotCount(0, $before);
         $connection = static::getContainer()->get(Connection::class);
@@ -44,6 +45,8 @@ class MemoizedSearchConfigLoaderTest extends TestCase
 
         $expected = (new SearchConfigLoader($connection))->load($context);
         static::assertNotSame($before, $expected);
+        static::assertSame($before, $loader->load($context));
+        static::getContainer()->get('services_resetter')->reset();
         static::assertSame($expected, $loader->load($context));
     }
 

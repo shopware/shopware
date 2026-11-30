@@ -104,7 +104,7 @@ export default {
         },
 
         getTooltip(item) {
-            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return {
                     message: this.$t('sw-sales-channel.modal.messageNoProductStreams'),
@@ -128,7 +128,7 @@ export default {
         },
 
         isDisabled(item) {
-            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return this.addChannelAction.disabled(item.id);
             }

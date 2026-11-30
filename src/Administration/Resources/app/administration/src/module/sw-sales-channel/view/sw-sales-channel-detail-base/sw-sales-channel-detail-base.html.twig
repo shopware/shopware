@@ -240,7 +240,7 @@
     </mt-card>
     {% endblock %}
 
-    {# @deprecated tag:v6.8.0 - Will be removed #}
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
     <template v-if="!feature.isActive('v6.8.0.0')">
         <template v-if="deprecatedIsAgenticCommerce">
             <mt-card
@@ -267,7 +267,7 @@
     </template>
 
     {% block sw_sales_channel_detail_agentic_commerce_tracking %}
-    {# @deprecated tag:v6.8.0 - Will be removed #}
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
     <template v-if="!feature.isActive('v6.8.0.0')">
         <sw-agentic-commerce-tracking-config
             v-if="deprecatedIsAgenticCommerce"

@@ -184,7 +184,7 @@ export default {
         },
 
         isProductExportChannel() {
-            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return this.isProductComparison;
             }
@@ -211,7 +211,7 @@ export default {
 
             const tabs = [createRouteTab('sw-sales-channel.detail.tabBase', 'sw.sales.channel.detail.base')];
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
                     tabs.push(
@@ -235,7 +235,7 @@ export default {
                 );
             }
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
                     tabs.push(
@@ -403,7 +403,7 @@ export default {
             const hasRouteId = Boolean(this.$route.params.id);
             const hasRouteTypeId = Boolean(this.$route.params.typeId);
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
                     // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
@@ -419,7 +419,7 @@ export default {
             }
 
             if (hasRouteTypeId) {
-                // @deprecated tag:v6.8.0 - Will be removed
+                // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                 if (!Shopware.Feature.isActive('V6_8_0_0')) {
                     // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
                     Shopware.Feature.silence('V6_8_0_0', () => {
@@ -450,7 +450,7 @@ export default {
                     }
 
                     this.generateAccessUrl();
-                    // @deprecated tag:v6.8.0 - Will be removed
+                    // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
                         // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
                         Shopware.Feature.silence('V6_8_0_0', () => {
@@ -634,7 +634,7 @@ export default {
                 return;
             }
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (!Shopware.Feature.silence('V6_8_0_0', () => this.validateAgenticCommerceExportConfig())) {
                     this.isLoading = false;
@@ -648,7 +648,7 @@ export default {
                 return;
             }
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
                 let configSaving;

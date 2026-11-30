@@ -165,7 +165,7 @@ export default {
         },
 
         isProductExportChannel() {
-            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return this.isProductComparison;
             }
@@ -179,7 +179,7 @@ export default {
          * Shows the API access card, which Agentic Commerce channels hide until 6.8.
          */
         showOptionsApiCard() {
-            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
             if (Shopware.Feature.isActive('V6_8_0_0')) {
                 return Boolean(this.salesChannel);
             }
@@ -637,7 +637,7 @@ export default {
         templateSelectOptions() {
             return this.templateOptions
                 .filter((exportTemplate) => {
-                    // @deprecated tag:v6.8.0 - Will be removed
+                    // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
                         if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
                             return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;

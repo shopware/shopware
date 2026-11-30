@@ -29,7 +29,7 @@ export default {
                 this.onGenerateProductExportKey(false);
             }
 
-            // @deprecated tag:v6.8.0 - Will be removed
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
                     Shopware.Feature.silence('V6_8_0_0', () => this.prefillAgenticCommerceDefaults());

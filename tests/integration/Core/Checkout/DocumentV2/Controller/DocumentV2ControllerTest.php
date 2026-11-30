@@ -236,16 +236,19 @@ class DocumentV2ControllerTest extends TestCase
 
     public function testUploadStoresDocumentFileAndDownloadReturnsIt(): void
     {
+        $this->upsertBaseConfig(['displayInCustomerAccount' => true], DocumentType::INVOICE->value);
+
         $orderId = $this->createDraftOrder();
         $orderVersionId = $this->orderRepository->createVersion($orderId, $this->context, 'DRAFT');
 
         $content = 'uploaded invoice';
+        $documentNumber = '1002-' . Uuid::randomHex();
 
         $this->getBrowser()->request(
             'POST',
             '/api/_action/order/document-v2/upload?' . http_build_query([
                 'documentDate' => self::DOCUMENT_DATE,
-                'documentNumber' => '1002-' . Uuid::randomHex(),
+                'documentNumber' => $documentNumber,
                 'documentType' => DocumentType::INVOICE->value,
                 'extension' => DocumentFormat::PDF->value,
                 'fileName' => 'uploaded-invoice',
@@ -271,6 +274,16 @@ class DocumentV2ControllerTest extends TestCase
         static::assertIsString($payload['deepLinkCode'] ?? null);
         static::assertNotSame('', $payload['deepLinkCode']);
         static::assertSame([DocumentFormat::PDF->value], $payload['formats'] ?? null);
+
+        $document = static::getContainer()->get('document.repository')
+            ->search(new Criteria([$payload['documentId']]), $this->context)
+            ->first();
+
+        static::assertInstanceOf(DocumentEntity::class, $document);
+        static::assertSame(
+            ['documentNumber' => $documentNumber, 'displayInCustomerAccount' => true],
+            $document->getConfig(),
+        );
 
         $files = $this->loadDocumentFiles($payload['documentId']);
         static::assertCount(1, $files);
@@ -476,6 +489,42 @@ class DocumentV2ControllerTest extends TestCase
         $response = $browser->getResponse();
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
         static::assertSame($content, $response->getContent());
+    }
+
+    public function testUploadRejectsUnknownOrderVersionWithoutStoringTheFile(): void
+    {
+        $orderId = $this->createDraftOrder();
+        $fileName = 'unknown-version-' . Uuid::randomHex();
+        $content = 'uploaded invoice';
+
+        $this->getBrowser()->request(
+            'POST',
+            '/api/_action/order/document-v2/upload?' . http_build_query([
+                'documentType' => DocumentType::INVOICE->value,
+                'extension' => DocumentFormat::PDF->value,
+                'fileName' => $fileName,
+                'format' => DocumentFormat::PDF->value,
+                'orderId' => $orderId,
+                'orderVersionId' => Uuid::randomHex(),
+            ], '', '&', \PHP_QUERY_RFC3986),
+            [],
+            [],
+            [
+                'HTTP_CONTENT_LENGTH' => \strlen($content),
+                'HTTP_CONTENT_TYPE' => DocumentFormat::PDF->mimeType(),
+            ],
+            $content,
+        );
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString(DocumentV2Exception::ORDER_NOT_FOUND, (string) $response->getContent());
+
+        $storedMediaIds = static::getContainer()->get('media.repository')
+            ->searchIds((new Criteria())->addFilter(new EqualsFilter('fileName', $fileName)), $this->context)
+            ->getIds();
+
+        static::assertSame([], $storedMediaIds);
     }
 
     public function testUploadAcceptsPublicLibraryMedia(): void

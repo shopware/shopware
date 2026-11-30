@@ -255,6 +255,7 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
                 $salesChannelRow?->getFilenameInfixes() ?? [],
             ),
             logo: $logo,
+            displayInCustomerAccount: $salesChannelRow?->getDisplayInCustomerAccount() ?? $globalRow?->getDisplayInCustomerAccount() ?? false,
         );
     }
 

@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeDefinition;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileDefinition;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileEntity;
@@ -35,6 +36,9 @@ use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileNameBuilder;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentMediaGuard;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentReader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequestResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderCollection;
@@ -59,6 +63,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
 use Shopware\Core\System\NumberRange\NumberRangeEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
@@ -72,6 +77,8 @@ use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticDocumentType;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
+use Symfony\Component\Validator\Validation;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -137,11 +144,8 @@ class DocumentV2ControllerTest extends TestCase
             $typeRegistry,
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -180,11 +184,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistryWithAppType('swag_warranty', [DocumentFormat::PDF->value]),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -212,11 +213,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -257,11 +255,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -301,28 +296,28 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
+        $request = Request::create(
+            '/api/_action/order/document-v2/upload',
+            Request::METHOD_POST,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([
+                'documentNumber' => '1000',
+                'documentType' => DocumentType::INVOICE->value,
+                'format' => DocumentFormat::PDF->value,
+                'mediaId' => $mediaId,
+                'orderId' => $orderId,
+                'orderVersionId' => $orderVersionId,
+            ], \JSON_THROW_ON_ERROR),
+        );
+
         $response = $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentNumber' => '1000',
-                    'documentType' => DocumentType::INVOICE->value,
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => $mediaId,
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
+            $this->resolveUploadRequest($request),
+            $request,
             Context::createDefaultContext(),
         );
 
@@ -345,6 +340,7 @@ class DocumentV2ControllerTest extends TestCase
                 'deepLinkCode' => $payload['deepLinkCode'],
                 'config' => [
                     'documentNumber' => '1000',
+                    'displayInCustomerAccount' => false,
                 ],
             ],
         ], $this->documentRepository->creates[0]);
@@ -374,11 +370,10 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(
+                mediaRepository: $mediaRepository,
+            ),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -388,19 +383,22 @@ class DocumentV2ControllerTest extends TestCase
 
         static::expectExceptionObject(DocumentV2Exception::documentMediaNotAllowed('found-media'));
 
+        $request = Request::create(
+            '/api/_action/order/document-v2/upload',
+            Request::METHOD_POST,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([
+                'documentType' => DocumentType::INVOICE->value,
+                'format' => DocumentFormat::PDF->value,
+                'mediaId' => Uuid::randomHex(),
+                'orderId' => $orderId,
+                'orderVersionId' => $orderVersionId,
+            ], \JSON_THROW_ON_ERROR),
+        );
+
         $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentType' => DocumentType::INVOICE->value,
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => Uuid::randomHex(),
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
+            $this->resolveUploadRequest($request),
+            $request,
             Context::createDefaultContext($source),
         );
     }
@@ -433,11 +431,10 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(
+                mediaRepository: $emptyMediaRepository,
+            ),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $emptyMediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -447,19 +444,22 @@ class DocumentV2ControllerTest extends TestCase
 
         static::expectExceptionObject(DocumentV2Exception::mediaNotFound($mediaId));
 
+        $request = Request::create(
+            '/api/_action/order/document-v2/upload',
+            Request::METHOD_POST,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([
+                'documentType' => DocumentType::INVOICE->value,
+                'format' => DocumentFormat::PDF->value,
+                'mediaId' => $mediaId,
+                'orderId' => $orderId,
+                'orderVersionId' => $orderVersionId,
+            ], \JSON_THROW_ON_ERROR),
+        );
+
         $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentType' => DocumentType::INVOICE->value,
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => $mediaId,
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
+            $this->resolveUploadRequest($request),
+            $request,
             Context::createDefaultContext($source),
         );
     }
@@ -485,31 +485,30 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistryWithAppType('swag_warranty', [DocumentFormat::PDF->value]),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(
-                null,
+            $this->createDocumentUploader(
                 $this->createTypeRegistryWithAppType('swag_warranty', [DocumentFormat::PDF->value]),
             ),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
+        $request = Request::create(
+            '/api/_action/order/document-v2/upload',
+            Request::METHOD_POST,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([
+                'documentNumber' => '1000',
+                'documentType' => 'swag_warranty',
+                'format' => DocumentFormat::PDF->value,
+                'mediaId' => $mediaId,
+                'orderId' => $orderId,
+                'orderVersionId' => $orderVersionId,
+            ], \JSON_THROW_ON_ERROR),
+        );
+
         $response = $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentNumber' => '1000',
-                    'documentType' => 'swag_warranty',
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => $mediaId,
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
+            $this->resolveUploadRequest($request, $this->createTypeRegistryWithAppType('swag_warranty', [DocumentFormat::PDF->value])),
+            $request,
             Context::createDefaultContext(),
         );
 
@@ -532,11 +531,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -545,68 +541,24 @@ class DocumentV2ControllerTest extends TestCase
 
         static::expectExceptionObject(DocumentV2Exception::missingPrivileges(['media:read']));
 
+        $request = Request::create(
+            '/api/_action/order/document-v2/upload',
+            Request::METHOD_POST,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([
+                'documentNumber' => '1000',
+                'documentType' => DocumentType::INVOICE->value,
+                'format' => DocumentFormat::PDF->value,
+                'mediaId' => Uuid::randomHex(),
+                'orderId' => $orderId,
+                'orderVersionId' => $orderVersionId,
+            ], \JSON_THROW_ON_ERROR),
+        );
+
         $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentNumber' => '1000',
-                    'documentType' => DocumentType::INVOICE->value,
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => Uuid::randomHex(),
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
+            $this->resolveUploadRequest($request),
+            $request,
             Context::createDefaultContext($source),
-        );
-    }
-
-    public function testUploadRejectsUnsupportedFormat(): void
-    {
-        $orderId = Uuid::randomHex();
-        $orderVersionId = Uuid::randomHex();
-
-        $rendererRegistry = new DocumentRendererRegistry([
-            new StaticDocumentRenderer(DocumentFormat::HTML),
-        ]);
-
-        $controller = new DocumentV2Controller(
-            $this->createGenerator($rendererRegistry, $orderId),
-            $this->createDocumentReader($rendererRegistry),
-            $this->createTypeRegistry([DocumentFormat::HTML->value]),
-            $this->createArchiveGenerator(static::createStub(MediaService::class)),
-            $this->documentRepository,
-            $this->createDocumentPersister(),
-            static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
-            new StaticEntityRepository([]),
-        );
-
-        static::expectExceptionObject(
-            DocumentV2Exception::unsupportedDocumentFormat(
-                DocumentFormat::PDF->value,
-                DocumentType::INVOICE->value,
-            )
-        );
-
-        $controller->upload(
-            Request::create(
-                '/api/_action/order/document-v2/upload',
-                Request::METHOD_POST,
-                server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode([
-                    'documentType' => DocumentType::INVOICE->value,
-                    'format' => DocumentFormat::PDF->value,
-                    'mediaId' => Uuid::randomHex(),
-                    'orderId' => $orderId,
-                    'orderVersionId' => $orderVersionId,
-                ], \JSON_THROW_ON_ERROR),
-            ),
-            Context::createDefaultContext(),
         );
     }
 
@@ -670,11 +622,11 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(
+                fileNameProvider: $fileNameProvider,
+                mediaService: $mediaService,
+            ),
             $mediaService,
-            $fileNameProvider,
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -683,24 +635,27 @@ class DocumentV2ControllerTest extends TestCase
         }
 
         try {
+            $request = Request::create(
+                '/api/_action/order/document-v2/upload?' . http_build_query([
+                    'documentNumber' => '1000',
+                    'documentType' => DocumentType::INVOICE->value,
+                    'extension' => DocumentFormat::PDF->value,
+                    'fileName' => 'invoice',
+                    'format' => DocumentFormat::PDF->value,
+                    'orderId' => $orderId,
+                    'orderVersionId' => $orderVersionId,
+                ], '', '&', \PHP_QUERY_RFC3986),
+                Request::METHOD_POST,
+                server: [
+                    'CONTENT_LENGTH' => (string) \strlen($content),
+                    'CONTENT_TYPE' => DocumentFormat::PDF->mimeType(),
+                ],
+                content: $content,
+            );
+
             $response = $controller->upload(
-                Request::create(
-                    '/api/_action/order/document-v2/upload?' . http_build_query([
-                        'documentNumber' => '1000',
-                        'documentType' => DocumentType::INVOICE->value,
-                        'extension' => DocumentFormat::PDF->value,
-                        'fileName' => 'invoice',
-                        'format' => DocumentFormat::PDF->value,
-                        'orderId' => $orderId,
-                        'orderVersionId' => $orderVersionId,
-                    ], '', '&', \PHP_QUERY_RFC3986),
-                    Request::METHOD_POST,
-                    server: [
-                        'CONTENT_LENGTH' => (string) \strlen($content),
-                        'CONTENT_TYPE' => DocumentFormat::PDF->mimeType(),
-                    ],
-                    content: $content,
-                ),
+                $this->resolveUploadRequest($request),
+                $request,
                 Context::createDefaultContext(),
             );
         } finally {
@@ -759,11 +714,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -814,11 +766,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -866,11 +815,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -923,11 +869,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -1010,11 +953,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator($mediaService),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -1055,11 +995,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -1092,11 +1029,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -1125,11 +1059,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -1168,11 +1099,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -1224,11 +1152,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
-            $mediaService,
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
+            $this->createDocumentUploader(),
+            static::createStub(MediaService::class),
             new StaticEntityRepository([]),
         );
 
@@ -1257,11 +1182,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             new StaticEntityRepository([]),
         );
 
@@ -1366,11 +1288,8 @@ class DocumentV2ControllerTest extends TestCase
             $this->createTypeRegistry(),
             $this->createArchiveGenerator(static::createStub(MediaService::class)),
             $this->documentRepository,
-            $this->createDocumentPersister(),
+            $this->createDocumentUploader(),
             static::createStub(MediaService::class),
-            static::createStub(FileNameProvider::class),
-            $this->mediaRepository,
-            $this->createDocumentMediaGuard(),
             $numberRangeRepository,
         );
     }
@@ -1405,6 +1324,52 @@ class DocumentV2ControllerTest extends TestCase
             null,
             new Criteria(),
             Context::createDefaultContext(),
+        );
+    }
+
+    private function resolveUploadRequest(Request $request, ?DocumentTypeRegistry $documentTypeRegistry = null): DocumentUploadRequest
+    {
+        $resolver = new DocumentUploadRequestResolver(
+            new DataValidator(Validation::createValidatorBuilder()->getValidator()),
+            $documentTypeRegistry ?? $this->createTypeRegistry(),
+        );
+
+        $result = iterator_to_array($resolver->resolve(
+            $request,
+            new ArgumentMetadata('uploadRequest', DocumentUploadRequest::class, false, false, null),
+        ));
+
+        static::assertCount(1, $result);
+
+        return $result[0];
+    }
+
+    /**
+     * @param EntityRepository<MediaCollection>|null $mediaRepository
+     */
+    private function createDocumentUploader(
+        ?DocumentTypeRegistry $documentTypeRegistry = null,
+        ?EntityRepository $mediaRepository = null,
+        ?FileNameProvider $fileNameProvider = null,
+        ?MediaService $mediaService = null,
+    ): DocumentUploader {
+        return new DocumentUploader(
+            $this->createDocumentPersister(documentTypeRegistry: $documentTypeRegistry),
+            new StaticEntityRepository([new DocumentBaseConfigCollection([])]),
+            new StaticEntityRepository([
+                static function (Criteria $criteria, Context $context): OrderCollection {
+                    $order = new OrderEntity();
+                    $order->setId(Uuid::randomHex());
+                    $order->setVersionId($context->getVersionId());
+                    $order->setSalesChannelId(Uuid::randomHex());
+
+                    return new OrderCollection([$order]);
+                },
+            ]),
+            $mediaService ?? static::createStub(MediaService::class),
+            $fileNameProvider ?? static::createStub(FileNameProvider::class),
+            $mediaRepository ?? $this->mediaRepository,
+            $this->createDocumentMediaGuard(),
         );
     }
 

@@ -109,7 +109,7 @@ final readonly class DocumentPersister
                 'deepLinkCode' => Random::getAlphanumericString(32),
                 'config' => [
                     'documentNumber' => $input->documentNumber,
-                    'displayInCustomerAccount' => (bool) ($meta->legacyConfig['displayInCustomerAccount'] ?? false),
+                    'displayInCustomerAccount' => $meta->config->displayInCustomerAccount,
                 ],
             ],
             $documentFiles,
@@ -133,6 +133,7 @@ final readonly class DocumentPersister
         string $format,
         string $mediaId,
         ?string $referencedDocumentId,
+        bool $displayInCustomerAccount,
         Context $context,
     ): DocumentEntity {
         $documentId = Uuid::randomHex();
@@ -147,8 +148,11 @@ final readonly class DocumentPersister
                 'referencedDocumentId' => $referencedDocumentId,
                 'static' => true,
                 'deepLinkCode' => Random::getAlphanumericString(32),
-                // Omit an empty document number so the generated document_number column stays NULL
-                'config' => $documentNumber === '' ? [] : ['documentNumber' => $documentNumber],
+                'config' => [
+                    // Omit an empty document number so the generated document_number column stays NULL
+                    ...($documentNumber === '' ? [] : ['documentNumber' => $documentNumber]),
+                    'displayInCustomerAccount' => $displayInCustomerAccount,
+                ],
             ],
             [
                 [

@@ -308,7 +308,7 @@ class DocumentPersisterTest extends TestCase
             $this->renderInput->order,
             [
                 'test' => new StaticRenderData(),
-                DocumentMetaProvider::KEY => $this->createMetaRenderData(legacyConfig: ['displayInCustomerAccount' => true]),
+                DocumentMetaProvider::KEY => $this->createMetaRenderData(displayInCustomerAccount: true),
             ],
         );
 
@@ -361,7 +361,29 @@ class DocumentPersisterTest extends TestCase
         );
     }
 
-    public function testPersistUploaded(): void
+    /**
+     * @return iterable<string, array{documentNumber: string, displayInCustomerAccount: bool, expectedConfig: array<string, mixed>}>
+     */
+    public static function persistUploadedProvider(): iterable
+    {
+        yield 'shown in the customer account' => [
+            'documentNumber' => '12345',
+            'displayInCustomerAccount' => true,
+            'expectedConfig' => ['documentNumber' => '12345', 'displayInCustomerAccount' => true],
+        ];
+
+        yield 'hidden and without a document number' => [
+            'documentNumber' => '',
+            'displayInCustomerAccount' => false,
+            'expectedConfig' => ['displayInCustomerAccount' => false],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $expectedConfig
+     */
+    #[DataProvider('persistUploadedProvider')]
+    public function testPersistUploaded(string $documentNumber, bool $displayInCustomerAccount, array $expectedConfig): void
     {
         $documentTypeId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
@@ -396,12 +418,12 @@ class DocumentPersisterTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository) {
+            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository, $documentNumber) {
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);
                 static::assertSame($documentRepository->creates[0][0]['id'], $event->documentId);
                 static::assertSame(self::DOCUMENT_TYPE, $event->documentType);
-                static::assertSame('12345', $event->documentNumber);
+                static::assertSame($documentNumber, $event->documentNumber);
 
                 return $event;
             });
@@ -420,10 +442,11 @@ class DocumentPersisterTest extends TestCase
             self::DOCUMENT_TYPE,
             $orderId,
             $orderVersionId,
-            '12345',
+            $documentNumber,
             self::FORMAT,
             $mediaId,
             null,
+            $displayInCustomerAccount,
             $this->context,
         );
 
@@ -434,6 +457,7 @@ class DocumentPersisterTest extends TestCase
         static::assertSame($documentTypeId, $documentRepository->creates[0][0]['documentTypeId']);
         static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
         static::assertTrue($documentRepository->creates[0][0]['static']);
+        static::assertSame($expectedConfig, $documentRepository->creates[0][0]['config']);
 
         static::assertCount(1, $documentFileRepository->creates);
         static::assertSame(self::FORMAT, $documentFileRepository->creates[0][0]['documentFormat']);
@@ -656,16 +680,14 @@ class DocumentPersisterTest extends TestCase
         ];
     }
 
-    /**
-     * @param array<string, mixed> $legacyConfig
-     */
-    private function createMetaRenderData(array $legacyConfig = []): DocumentMetaRenderData
+    private function createMetaRenderData(bool $displayInCustomerAccount = false): DocumentMetaRenderData
     {
         return new DocumentMetaRenderData(
             config: new DocumentConfig(
                 pageSize: 'a4',
                 pageOrientation: 'portrait',
                 itemsPerPage: 10,
+                displayInCustomerAccount: $displayInCustomerAccount,
             ),
             company: new DocumentCompanyInfo(
                 'Example',
@@ -678,7 +700,6 @@ class DocumentPersisterTest extends TestCase
             documentDate: '2024-01-01 00:00:00',
             documentNumber: '12345',
             documentComment: null,
-            legacyConfig: $legacyConfig,
         );
     }
 

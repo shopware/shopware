@@ -17,7 +17,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelpe
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
@@ -28,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -40,6 +40,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class SearchKeywordUpdater implements ResetInterface
 {
     private const READ_BATCH_SIZE = 50;
+    private const INSERT_BATCH_SIZE = 500;
 
     /**
      * @var array<string, array<int, ConfigField>>
@@ -189,7 +190,7 @@ class SearchKeywordUpdater implements ResetInterface
 
             foreach ($analyzed as $keyword) {
                 $keywords[] = [
-                    'id' => Uuid::randomBytes(),
+                    'id' => Hasher::hashBinary($productId . $versionId . $languageId . $keyword->getKeyword(), 'md5'),
                     'version_id' => $versionId,
                     'product_version_id' => $versionId,
                     'language_id' => $languageId,
@@ -221,13 +222,9 @@ class SearchKeywordUpdater implements ResetInterface
             return $existingProducts;
         }
 
-        // One transaction for all three writes, so an interrupted run cannot leave a product
-        // indexed without the dictionary rows its keywords imply.
-        RetryableTransaction::retryable($this->connection, function () use ($productIdsToRewrite, $languageId, $versionId, $keywords, $dictionary): void {
-            $this->deleteKeywords($productIdsToRewrite, $languageId, $versionId);
-            $this->insertKeywords($keywords);
-            $this->insertDictionary($dictionary);
-        });
+        $this->deleteKeywords($productIdsToRewrite, $languageId, $versionId);
+        $this->insertKeywords($keywords);
+        $this->insertDictionary($dictionary);
 
         return $existingProducts;
     }
@@ -245,7 +242,8 @@ class SearchKeywordUpdater implements ResetInterface
 
         $existing = [];
 
-        foreach (array_chunk($keywords, 500) as $chunk) {
+        sort($keywords, \SORT_STRING);
+        foreach (array_chunk($keywords, self::INSERT_BATCH_SIZE) as $chunk) {
             $existing = [
                 ...$existing,
                 ...$this->connection->fetchFirstColumn(
@@ -291,7 +289,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertKeywords(array $keywords): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, ignoreErrors: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::INSERT_BATCH_SIZE, ignoreErrors: true);
         foreach ($keywords as $insert) {
             $queue->addInsert(ProductSearchKeywordDefinition::ENTITY_NAME, $insert);
         }
@@ -303,7 +301,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertDictionary(array $dictionary): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, ignoreErrors: true, useReplace: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::INSERT_BATCH_SIZE, ignoreErrors: true);
 
         foreach ($dictionary as $insert) {
             $queue->addInsert(ProductKeywordDictionaryDefinition::ENTITY_NAME, $insert);

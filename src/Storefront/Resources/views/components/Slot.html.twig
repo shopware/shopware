@@ -38,6 +38,10 @@
     {% set gridItemAlignmentOptions = ['align-self', 'justify-self'] %}
     {% block elements %}
         {% for element in elements %}
+            {% if itemIndex is not null %}
+                {% set element = element.forItem(itemIndex) %}
+            {% endif %}
+
             {% set elementProperties = element.properties %}
             {% set elementProperties = elementProperties|merge({ 'data-element-id': element.id }) %}
 

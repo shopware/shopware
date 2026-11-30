@@ -16,7 +16,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDefiniti
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -26,6 +30,8 @@ use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystem
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
+use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 
 /**
  * The mapping admissibility rules, tested once here for the two surfaces that report them
@@ -280,6 +286,7 @@ class StoredMappingInspectorTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver(static::createStub(AbstractContentSystemElementTypeRegistry::class))
         );
 
         static::assertEquals(
@@ -483,6 +490,98 @@ class StoredMappingInspectorTest extends TestCase
         static::assertSame([], $this->inspector($this->textElementType(translatable: true))->inspect([$element], 'category'));
     }
 
+    #[TestDox('judges an item-scoped mapping against the catalogue of its repeated slot\'s item source')]
+    public function testAdmitsAnItemMappingAgainstTheItemSourceOfItsRepeatedSlot(): void
+    {
+        $listing = $this->listing('card', [$this->elementMapping(self::CATEGORY_NAME_PATH, onto: 'text', scope: ConsumerScope::Item)]);
+
+        static::assertSame([], $this->itemInspector()->inspect([$listing], 'landing_page'));
+    }
+
+    public function testRejectsAnItemMappingOutsideARepeatedSlot(): void
+    {
+        $listing = $this->listing('header', [$this->elementMapping(self::CATEGORY_NAME_PATH, onto: 'text', scope: ConsumerScope::Item)]);
+
+        $problems = $this->itemInspector()->inspect([$listing], 'landing_page');
+
+        static::assertCount(1, $problems);
+        static::assertEquals(
+            ContentSystemException::itemMappingOutsideRepeatedSlot('text', self::CATEGORY_NAME_PATH),
+            $problems[0]->exception,
+        );
+        static::assertSame('element-1', $problems[0]->elementId);
+    }
+
+    public function testRejectsAnItemMappingTheItemSourceDoesNotOffer(): void
+    {
+        $listing = $this->listing('card', [$this->elementMapping('category.missing', onto: 'text', scope: ConsumerScope::Item)]);
+
+        $problems = $this->itemInspector()->inspect([$listing], 'category');
+
+        static::assertCount(1, $problems);
+        static::assertSame(ContentSystemException::UNKNOWN_MAPPING_PATH, $problems[0]->exception->getErrorCode());
+    }
+
+    #[TestDox('judges only item-scoped mappings of a detached subtree without a root source, against the enclosing item source')]
+    public function testInspectsAWholeFieldSubtreeAgainstItsEnclosingItemSource(): void
+    {
+        $element = new StoredElement(
+            id: 'element-1',
+            component: 'Sw:Content:Text',
+            contextDefinitions: new ContextDefinitions(consumers: [
+                'text' => new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath(self::CATEGORY_NAME_PATH)),
+                'title' => new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.unknown')),
+            ]),
+        );
+
+        static::assertSame([], $this->itemInspector()->inspectWholeField([$element], null, 'category'));
+        static::assertSame(
+            ContentSystemException::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT,
+            $this->itemInspector()->inspectWholeField([$element], null)[0]->exception->getErrorCode(),
+        );
+    }
+
+    /**
+     * @param list<StoredElement> $children
+     */
+    private function listing(string $slot, array $children): StoredElement
+    {
+        return new StoredElement(id: 'listing', component: 'Sw:Listing', slots: [$slot => $children]);
+    }
+
+    private function itemInspector(): StoredMappingInspector
+    {
+        $types = TestElementTypeRegistry::of([
+            'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+                ->primitive('text', 'string', mappable: true)
+                ->primitive('title', 'string', mappable: true)
+                ->build(),
+            'Sw:Listing' => new ContentSystemElementTypeSpecification(
+                'Sw:Listing',
+                'Listing',
+                '',
+                null,
+                null,
+                new CopilotSpecification('', []),
+                [],
+                [
+                    new SlotSpecification('header', null, [], ''),
+                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('categories', 'category')),
+                ],
+            ),
+        ]);
+        $candidate = new MappingCandidate(self::CATEGORY_NAME_PATH, 'a label', 'a description', 'basic', 'string');
+
+        return new StoredMappingInspector(
+            $types,
+            new TestMappingCandidateRegistry(static fn (string $rootSource): array => $rootSource === 'category' ? [self::CATEGORY_NAME_PATH => $candidate] : []),
+            new MappingTypeCompatibility(),
+            new MappingConsumers(),
+            new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($types),
+        );
+    }
+
     private function elementWithText(string $text, string $id = 'element-1'): StoredElement
     {
         return new StoredElement(
@@ -510,6 +609,7 @@ class StoredMappingInspectorTest extends TestCase
         string $id = 'element-1',
         string $component = 'Sw:Content:Text',
         ContextType $contextType = ContextType::Single,
+        ConsumerScope $scope = ConsumerScope::Root,
     ): StoredElement {
         return new StoredElement(
             id: $id,
@@ -518,7 +618,7 @@ class StoredMappingInspectorTest extends TestCase
                 $onto => new ContextConsumer(
                     type: $contextType,
                     required: false,
-                    scope: ConsumerScope::Root,
+                    scope: $scope,
                     source: MappingSourceReference::fromRootPath($path),
                 ),
             ]),
@@ -564,6 +664,7 @@ class StoredMappingInspectorTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($typeRegistry)
         );
     }
 }

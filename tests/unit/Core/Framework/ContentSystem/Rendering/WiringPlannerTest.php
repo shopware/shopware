@@ -9,11 +9,14 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\BroadcastDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ProviderDeliveryKeyResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\PartialRenderer;
 use Shopware\Core\Framework\ContentSystem\Output\SubTreeExtractor;
@@ -21,6 +24,7 @@ use Shopware\Core\Framework\ContentSystem\RenderableLayout;
 use Shopware\Core\Framework\ContentSystem\Rendering\WiringPlanner;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 
 /**
@@ -88,7 +92,7 @@ class WiringPlannerTest extends TestCase
                 ->build(),
         ];
 
-        $pruned = (new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
+        $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
             ->pruneToTarget($forest, 'target-id');
 
         // Fixture guard: the real pruner keeps only the target. The target has no consumers, so it is
@@ -183,6 +187,62 @@ class WiringPlannerTest extends TestCase
         $derived = $this->planner()->plan($layout->elements, $layout->elements);
 
         static::assertSame([], $derived[0]->contextDefinitions->getAllProviders());
+    }
+
+    #[TestDox('plans an item-scoped mapping and derives no provider for it')]
+    public function testAcceptsAnItemScopedMapping(): void
+    {
+        $layout = $this->createSingleRootLayout(
+            StoredElementBuilder::create('section', 'root-id')
+                ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+                ->build()
+        );
+
+        $derived = $this->planner()->plan($layout->elements, $layout->elements);
+
+        static::assertSame([], $derived[0]->contextDefinitions->getAllProviders());
+    }
+
+    #[DataProvider('malformedItemScopedConsumerProvider')]
+    #[TestDox('rejects an item-scoped consumer that is not an optional, unaliased, non-redistributing mapping: $_dataName')]
+    public function testRejectsAMalformedItemScopedConsumer(ContextConsumer $consumer): void
+    {
+        $layout = $this->createSingleRootLayout(
+            StoredElementBuilder::create('section', 'root-id')
+                ->withConsumer(
+                    'title',
+                    $consumer->type,
+                    $consumer->required,
+                    $consumer->redistribute,
+                    $consumer->consumerAlias,
+                    $consumer->propertyAlias,
+                    $consumer->scope,
+                    $consumer->source,
+                )
+                ->build()
+        );
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(
+            'acceptsContext[title].scope',
+            'an optional, unaliased, non-redistributing mapping with source',
+            'incompatible item-scoped consumer'
+        ));
+
+        $this->planner()->plan($layout->elements, $layout->elements);
+    }
+
+    /**
+     * @return iterable<string, array{ContextConsumer}>
+     */
+    public static function malformedItemScopedConsumerProvider(): iterable
+    {
+        $source = MappingSourceReference::root('product', 'name');
+
+        yield 'without source' => [new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Item)];
+        yield 'required' => [new ContextConsumer(ContextType::Single, true, scope: ConsumerScope::Item, source: $source)];
+        yield 'redistributing' => [new ContextConsumer(ContextType::Single, false, true, scope: ConsumerScope::Item, source: $source)];
+        yield 'consumer-aliased' => [new ContextConsumer(ContextType::Single, false, consumerAlias: 'name', scope: ConsumerScope::Item, source: $source)];
+        yield 'property-aliased' => [new ContextConsumer(ContextType::Single, false, propertyAlias: 'headline', scope: ConsumerScope::Item, source: $source)];
     }
 
     #[TestDox('rejects two consumers on one element that write the same property key')]

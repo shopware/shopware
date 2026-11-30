@@ -24,6 +24,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\PartialRenderer;
@@ -1123,7 +1124,7 @@ class StoredTreePreparerTest extends TestCase
         return new StoredTreePreparer(
             $this->typeRegistry,
             new VirtualRootWrapper(),
-            new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
+            new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             new DataLoaderConfigSerializerProvider($serializerLocator),
             new DataLoaderProvider($loaderLocator),
             new InlineMappingTokenParser(),

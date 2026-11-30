@@ -426,6 +426,38 @@ class StoredTreeShapeConformanceTest extends TestCase
             '',
         ];
 
+        yield 'an item-scoped mapping consumer' => [
+            self::forest(['acceptsContext' => [
+                'text' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => MappingSourceReference::fromRootPath('product.name')->jsonSerialize()],
+            ]]),
+            self::ACCEPTED,
+            '',
+        ];
+
+        yield 'an item-scoped consumer without a source' => [
+            self::forest(['acceptsContext' => [
+                'text' => ['type' => 'single', 'required' => false, 'scope' => 'item'],
+            ]]),
+            self::REJECTED,
+            '',
+        ];
+
+        yield 'an item-scoped mapping consumer that also redistributes' => [
+            self::forest(['acceptsContext' => [
+                'text' => ['type' => 'single', 'required' => false, 'redistribute' => true, 'scope' => 'item', 'source' => MappingSourceReference::fromRootPath('product.name')->jsonSerialize()],
+            ]]),
+            self::REJECTED,
+            '',
+        ];
+
+        yield 'a parent-scoped mapping consumer' => [
+            self::forest(['acceptsContext' => [
+                'text' => ['type' => 'single', 'required' => false, 'scope' => 'parent', 'source' => MappingSourceReference::fromRootPath('product.name')->jsonSerialize()],
+            ]]),
+            self::REJECTED,
+            '',
+        ];
+
         yield 'a consumer scope outside the enum' => [
             self::forest(['acceptsContext' => [
                 'product' => ['type' => 'single', 'required' => true, 'scope' => 'ancestor'],

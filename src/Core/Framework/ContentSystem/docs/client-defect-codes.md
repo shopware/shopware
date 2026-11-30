@@ -20,7 +20,7 @@ Style normalization runs outside the draft decoder's per-element codec catch. A 
 
 ## Mapping Validation
 
-Keep mapping-specific admission codes such as `PROPERTY_NOT_MAPPABLE`, `UNKNOWN_MAPPING_PATH`, and `MAPPING_TYPE_MISMATCH` outside `CLIENT_DEFECT_CODES`. `Mapping/StoredMappingInspector` reports whole-field and inline admission problems through `MappingProblem`. `LayoutDiagnostics` converts those findings into property-specific `ViolationCode::InvalidMapping` entries in successful diagnosis/mutation responses; the mapping write gate rejects invalid persisted mappings. These paths do not depend on the generic client-defect exception handlers.
+Keep mapping-specific admission codes such as `PROPERTY_NOT_MAPPABLE`, `UNKNOWN_MAPPING_PATH`, `MAPPING_TYPE_MISMATCH`, and `ITEM_MAPPING_OUTSIDE_REPEATED_SLOT` (an item-scoped mapping outside every repeated slot, 400) outside `CLIENT_DEFECT_CODES`. `Mapping/StoredMappingInspector` reports whole-field and inline admission problems through `MappingProblem`. `LayoutDiagnostics` converts those findings into property-specific `ViolationCode::InvalidMapping` entries in successful diagnosis/mutation responses; the mapping write gate rejects invalid persisted mappings. These paths do not depend on the generic client-defect exception handlers.
 
 Dedicated mapping actions can also reject an invalid request with HTTP 400, for example `INVALID_MAPPING_SOURCE`. That response does not require membership in `CLIENT_DEFECT_CODES`. Shared structural codes, including `PROPERTY_ALIAS_COLLISION`, retain their existing classification when reached from a mapping action. Administration translations select messages by response code independently of this list.
 

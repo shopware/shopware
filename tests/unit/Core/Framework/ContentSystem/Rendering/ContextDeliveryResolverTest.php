@@ -11,6 +11,9 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductMappingCandidateProvider;
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaEntity;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -22,7 +25,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\In
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\KeyedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -34,6 +41,9 @@ use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryIndex;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDistributor;
+use Shopware\Core\Framework\ContentSystem\Rendering\ItemDelivery;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
@@ -43,6 +53,7 @@ use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubContextStruct;
 use Shopware\Core\Test\Stub\ContentSystem\StubPathStruct;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 
 /**
@@ -71,6 +82,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()),
                 $this->mappingInspector($registry, MediaEntity::class),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
 
         $index = $resolver->resolve([$root], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext());
@@ -626,6 +638,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $mappingSources,
                 $this->mappingInspector($mappingSources),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
 
         $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], cacheContext: new RenderingCacheContext(), rootSource: null)->all()['child-1'];
@@ -649,6 +662,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $mappingSources,
                 $this->mappingInspector($mappingSources),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
 
         $this->expectExceptionObject($failure);
@@ -677,6 +691,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $registry = new ContentSystemMappingCandidateRegistry([new ProductMappingCandidateProvider(new ProductContentLayoutDefinition())], new NullLogger()),
                 $this->mappingInspector($registry),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
 
         $index = $resolver->resolve([$child], [], ['product' => $product], rootSource: 'product', cacheContext: new RenderingCacheContext());
@@ -779,6 +794,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $candidates,
                 $this->mappingInspector($candidates, coverMappable: false),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
 
         $delivery = $resolver->resolve([$this->mappedChild()], [], ['product' => new StubContextStruct('page-cover')], rootSource: 'product', cacheContext: new RenderingCacheContext());
@@ -906,6 +922,268 @@ class ContextDeliveryResolverTest extends TestCase
         static::assertSame([], $index->all()['child']->context);
     }
 
+    public function testItemMappingResolvesOncePerItemOfTheEnclosingRepeatedSlot(): void
+    {
+        $box = $this->itemMappedBox('box', 'product.name');
+        $listing = $this->listing([StoredElementBuilder::create('Sw:Section', 'section')->withSlot('main', [$box])->build()]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => ['first' => new StubPathStruct(name: 'First'), 'second' => new StubPathStruct(name: 'Second')]]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+        );
+
+        $delivery = $index->deliveryFor('box');
+        static::assertSame([], $delivery->context);
+        static::assertCount(2, $delivery->itemDeliveries);
+        static::assertSame(['title' => 'First'], $delivery->itemDeliveries[0]->context);
+        static::assertSame(['title' => 'Second'], $delivery->itemDeliveries[1]->context);
+        static::assertSame([], $index->deliveryFor('section')->itemDeliveries);
+    }
+
+    public function testItemsOfATraversableCollectionFollowItsIterationOrder(): void
+    {
+        $listing = $this->listing([$this->itemMappedBox('box', 'product.name')]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => new \ArrayIterator(['a' => new StubPathStruct(name: 'A'), 'b' => new StubPathStruct(name: 'B')])]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame(['title' => 'A'], $itemDeliveries[0]->context);
+        static::assertSame(['title' => 'B'], $itemDeliveries[1]->context);
+    }
+
+    #[TestDox('takes the items of a search result from its entities, in their order, without iterating the result itself')]
+    public function testItemsOfASearchResultAreItsEntities(): void
+    {
+        $products = new ProductCollection();
+        foreach (['B', 'A'] as $name) {
+            $product = new SalesChannelProductEntity();
+            $product->setId(Uuid::randomHex());
+            $product->setName($name);
+            $products->add($product);
+        }
+        $listing = new ProductListingResult('product', 2, $products, null, new Criteria(), Context::createDefaultContext());
+        $listing->getEntities()->sort(static fn (ProductEntity $first, ProductEntity $second): int => strcmp((string) $first->getName(), (string) $second->getName()));
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => $listing]],
+            [],
+            new RenderingCacheContext(),
+            'category',
+        );
+
+        static::assertSame(
+            [['title' => 'A'], ['title' => 'B']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('box')->itemDeliveries),
+        );
+    }
+
+    #[TestDox('walks no collection for a repeated slot whose content reads no item')]
+    public function testARepeatedSlotWithoutItemMappingsWalksNoCollection(): void
+    {
+        $unwalkable = new class implements \IteratorAggregate {
+            public function getIterator(): \Traversable
+            {
+                TestCase::fail('The collection must not be walked.');
+            }
+        };
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([StoredElementBuilder::create('Sw:Box', 'box')->build()])],
+            ['listing' => ['products' => $unwalkable]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    #[TestDox('leaves the destination out for an item whose resolved value the candidate type rejects')]
+    public function testAnIncompatibleItemValueIsLeftOutForThatItem(): void
+    {
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => [42, new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame([], $itemDeliveries[0]->context);
+        static::assertSame([], $itemDeliveries[0]->mappingFallbackKeys);
+        static::assertSame(['title' => 'A'], $itemDeliveries[1]->context);
+    }
+
+    #[TestDox('delivers nothing per item when every item mapping of the element is rejected')]
+    public function testOnlyRejectedItemMappingsDeliverNothingPerItem(): void
+    {
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.missing')])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    public function testAValueThatIsNoCollectionYieldsNoItems(): void
+    {
+        $listing = $this->listing([$this->itemMappedBox('box', 'product.name')]);
+
+        $index = $this->itemResolver()->resolve([$listing], ['listing' => ['products' => 'not a collection']], [], new RenderingCacheContext(), null);
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+    }
+
+    public function testItemMappingOutsideARepeatedSlotResolvesNothing(): void
+    {
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')
+            ->withSlot('header', [$this->itemMappedBox('box', 'product.name')])
+            ->build();
+
+        $index = $this->itemResolver()->resolve([$listing], ['listing' => ['products' => [new StubPathStruct(name: 'A')]]], [], new RenderingCacheContext(), null);
+
+        static::assertSame([], $index->deliveryFor('box')->itemDeliveries);
+        static::assertSame([], $index->deliveryFor('box')->context);
+    }
+
+    public function testItemOutcomesFollowTheRootMappingRules(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('subtitle', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'missing'))
+            ->build();
+        $listing = $this->listing([$box]);
+
+        $index = $this->itemResolver()->resolve(
+            [$listing],
+            ['listing' => ['products' => [new StubPathStruct(name: ''), new StubPathStruct(), 'no struct']]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        $itemDeliveries = $index->deliveryFor('box')->itemDeliveries;
+        static::assertSame([], $itemDeliveries[0]->context);
+        static::assertSame(['title'], $itemDeliveries[0]->mappingFallbackKeys);
+        static::assertSame(['title' => null], $itemDeliveries[1]->context);
+        static::assertSame([], $itemDeliveries[1]->mappingFallbackKeys);
+        static::assertSame([], $itemDeliveries[2]->context);
+        static::assertSame(['title'], $itemDeliveries[2]->mappingFallbackKeys);
+    }
+
+    public function testAnItemValueReachesNoProviderOfTheElement(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withProvider('title', BroadcastDistributionConfig::simple())
+            ->withSlot('content', [$this->consumer('child', 'title')])
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$box])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            [],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        static::assertSame(['title' => 'A'], $index->deliveryFor('box')->itemDeliveries[0]->context);
+        static::assertArrayNotHasKey('title', $index->deliveryFor('child')->context);
+    }
+
+    public function testARootOverlayKeepsTheItemDeliveriesOfItsElement(): void
+    {
+        $box = StoredElementBuilder::create('Sw:Box', 'box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->withConsumer('page', ContextType::Single, scope: ConsumerScope::Root)
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$box])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A')]]],
+            ['page' => 'Page'],
+            new RenderingCacheContext(),
+            null,
+        );
+
+        $delivery = $index->deliveryFor('box');
+        static::assertSame(['page' => 'Page'], $delivery->context);
+        static::assertSame(['title' => 'A'], $delivery->itemDeliveries[0]->context);
+    }
+
+    private function itemResolver(): ContextDeliveryResolver
+    {
+        $candidate = new MappingCandidate('product.name', 'name', '', 'basic', 'string');
+        $mappingSources = new TestMappingCandidateRegistry(
+            candidates: static fn (string $rootSource): array => $rootSource === 'product' ? ['product.name' => $candidate] : [],
+            resolution: static function (string $rootSource, MappingSourceReference $source, MappingSourceResolutionContext $context): MappingSourceResolution {
+                $item = $context->rootValues[$source->id] ?? null;
+                if (\is_int($item)) {
+                    return MappingSourceResolution::resolved($item);
+                }
+
+                if ($item instanceof SalesChannelProductEntity) {
+                    return MappingSourceResolution::resolved($item->getName());
+                }
+
+                if (!$item instanceof StubPathStruct) {
+                    return MappingSourceResolution::noValue();
+                }
+
+                return MappingSourceResolution::resolved($item->name);
+            },
+        );
+        $listing = new ContentSystemElementTypeSpecification(
+            'Sw:Listing',
+            'Listing',
+            '',
+            null,
+            null,
+            new CopilotSpecification('', []),
+            [],
+            [
+                new SlotSpecification('header', null, [], ''),
+                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+            ],
+        );
+
+        return new ContextDeliveryResolver(
+            new ContextDistributor(new ContextPathResolver()),
+            new ContextPathResolver(),
+            new MappingRuntimeResolver($mappingSources, $this->mappingInspector($mappingSources)),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of(['Sw:Listing' => $listing])),
+        );
+    }
+
+    /**
+     * @param list<StoredElement> $cards
+     */
+    private function listing(array $cards): StoredElement
+    {
+        return StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', $cards)->build();
+    }
+
+    private function itemMappedBox(string $id, string $path): StoredElement
+    {
+        return StoredElementBuilder::create('Sw:Box', $id)
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath($path))
+            ->build();
+    }
+
     private function resolver(): ContextDeliveryResolver
     {
         return $this->resolverWith();
@@ -959,6 +1237,7 @@ class ContextDeliveryResolverTest extends TestCase
                 $mappingSources,
                 $this->mappingInspector($mappingSources, $propertyValueType ?? $candidateValueType),
             ),
+            new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
         );
     }
 

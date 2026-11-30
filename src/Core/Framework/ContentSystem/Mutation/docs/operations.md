@@ -138,8 +138,8 @@ privilege is checked. Key gate, rejection order and write privilege: [translate-
 
 ## MapProperty
 
-Maps one declared property to an exactly catalogued typed source, deriving cardinality through `StoredMappingInspector`. Reads the source from `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400. The target must exist and its type be registered. Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property may be replaced. Authored properties and loader wiring remain available for fallback. `affected = [elementId]`; no fresh scaffold is reported.
+Maps one declared property to an exactly catalogued typed source as a root-scoped mapping, deriving cardinality through `StoredMappingInspector`. Reads the source from `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400. The target must exist and its type be registered. Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property may be replaced. Authored properties and loader wiring remain available for fallback. `affected = [elementId]`; no fresh scaffold is reported.
 
 ## UnmapProperty
 
-Removes only the source-bearing consumer at the destination property, preserving authored values and ordinary wiring. A missing target throws `mutationTargetNotFound`; an absent mapping returns the input tree unchanged. An actual removal reports `affected = [elementId]`. Neither saving nor ordinary attachment restores the removed mapping.
+Removes only the source-bearing consumer at the destination property, root- or item-scoped, preserving authored values and ordinary wiring. A missing target throws `mutationTargetNotFound`; an absent mapping returns the input tree unchanged. An actual removal reports `affected = [elementId]`. Neither saving nor ordinary attachment restores the removed mapping.

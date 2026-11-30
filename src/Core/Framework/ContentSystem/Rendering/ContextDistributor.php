@@ -141,15 +141,15 @@ final readonly class ContextDistributor
      * below it as a dot path. One child counts once however many of its keys match: it occupies a single
      * position in the distribution and then fills every matching key from that one value.
      *
-     * A {@see ConsumerScope::Root} consumer is skipped here and in {@see deliverTo()}, the two places that
-     * read the consumer map, so it is invisible to parent distribution end to end: it takes no position in an
-     * indexed or sliced hand-out and receives no parent value. Its value comes from the root-ambient map
-     * instead, which {@see ContextDeliveryResolver} overlays.
+     * A {@see ConsumerScope::Root} or {@see ConsumerScope::Item} consumer is skipped here and in {@see deliverTo()},
+     * the two places that read the consumer map, so it is invisible to parent distribution end to end: it takes
+     * no position in an indexed or sliced hand-out and receives no parent value. Its value comes from the
+     * root-ambient map or the current item instead, which {@see ContextDeliveryResolver} overlays.
      */
     private function acceptsContext(StoredElement $child, string $consumerKey): bool
     {
         foreach ($child->contextDefinitions->getAllConsumers() as $declaredKey => $consumer) {
-            if ($consumer->scope === ConsumerScope::Root) {
+            if ($consumer->scope !== ConsumerScope::Parent) {
                 continue;
             }
 
@@ -198,7 +198,7 @@ final readonly class ContextDistributor
      * optional one takes an explicit null.
      *
      * The scope skip repeats {@see acceptsContext()}'s, because the two run against the same consumer map for
-     * different questions and a root-scoped consumer must be absent from both answers.
+     * different questions and a root- or item-scoped consumer must be absent from both answers.
      *
      * @param array<string, mixed> $context
      *
@@ -207,7 +207,7 @@ final readonly class ContextDistributor
     private function deliverTo(StoredElement $child, string $providerKey, mixed $data, array $context): array
     {
         foreach ($child->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
-            if ($consumer->scope === ConsumerScope::Root) {
+            if ($consumer->scope !== ConsumerScope::Parent) {
                 continue;
             }
 

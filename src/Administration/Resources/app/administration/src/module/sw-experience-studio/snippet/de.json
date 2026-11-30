@@ -1168,6 +1168,7 @@
           "mapAction": "Dynamische Daten",
           "insertAction": "Dynamische Daten einfügen",
           "unmapAction": "Dynamische Daten entfernen",
+          "itemLabel": "Aktueller Eintrag: {label}",
           "modalTitle": "Dynamische Daten auswählen",
           "modalIntro": "Wähle die Daten, die „{property}“ beim Anzeigen der Seite füllen.",
           "sourceIntro": "Wähle eine Eigenschaft für dieses Feld aus.",

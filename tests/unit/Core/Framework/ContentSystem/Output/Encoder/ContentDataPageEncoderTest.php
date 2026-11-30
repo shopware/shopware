@@ -51,6 +51,18 @@ class ContentDataPageEncoderTest extends TestCase
         static::assertSame('content_data_page', $carrier->getApiAlias());
     }
 
+    #[TestDox('serves the item assignments after the assignments when an element renders per item')]
+    public function testEncodeServesTheItemAssignments(): void
+    {
+        $itemAssignments = ['price-1' => [['product' => 'r1'], ['product' => 'r2']]];
+        $index = new ResolvedValueIndex(['r1' => 'Alpha', 'r2' => 'Beta'], [], $itemAssignments);
+
+        $body = $this->encoder()->encode($this->renderResult([], $index))->jsonSerialize();
+
+        static::assertSame(['id', 'name', 'version', 'data', 'assignments', 'itemAssignments'], array_keys($body));
+        static::assertSame($itemAssignments, $body['itemAssignments']);
+    }
+
     #[TestDox('throws resolvedValueIndexMissing when the render result carries no value index')]
     public function testEncodeThrowsWhenIndexIsMissing(): void
     {

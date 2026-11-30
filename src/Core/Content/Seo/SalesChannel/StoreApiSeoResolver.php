@@ -152,12 +152,31 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
     /**
      * {@see RenderedElement} is not a {@see Struct}, so `getVars()` cannot walk it and the walk would stop at a
-     * content response's elements array. This branch hardcodes the element's `properties`/`slots` shape; the
-     * class docblock on the other side states the same coupling, so a shape change on either side finds this.
+     * content response's elements array. This branch hardcodes the element's `properties`/`itemProperties`/`slots`
+     * shape; the class docblock on the other side states the same coupling, so a shape change on either side finds
+     * this.
      */
     private function findRenderedElement(SeoResolverData $data, RenderedElement $element): void
     {
-        foreach ($element->properties as $value) {
+        $this->findInProperties($data, $element->properties);
+
+        foreach ($element->itemProperties as $overlay) {
+            $this->findInProperties($data, $overlay);
+        }
+
+        foreach ($element->slots as $children) {
+            foreach ($children as $child) {
+                $this->findRenderedElement($data, $child);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $properties
+     */
+    private function findInProperties(SeoResolverData $data, array $properties): void
+    {
+        foreach ($properties as $value) {
             if ($value instanceof Struct) {
                 $this->findStruct($data, $value);
 
@@ -172,12 +191,6 @@ class StoreApiSeoResolver implements EventSubscriberInterface
                 if ($item instanceof Struct) {
                     $this->findStruct($data, $item);
                 }
-            }
-        }
-
-        foreach ($element->slots as $children) {
-            foreach ($children as $child) {
-                $this->findRenderedElement($data, $child);
             }
         }
     }

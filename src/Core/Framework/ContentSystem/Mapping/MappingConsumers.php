@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Mapping;
 
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\Log\Package;
@@ -10,7 +11,7 @@ use Shopware\Core\Framework\Log\Package;
  * Tells a data mapping (a consumer with a typed source) apart from ordinary context wiring.
  *
  * A mapping's consumer-map key names its destination. Ordinary wiring may carry a `propertyAlias`;
- * mappings must be optional, root-scoped, unaliased and non-redistributing at the decode boundary.
+ * mappings must be optional, root- or item-scoped, unaliased and non-redistributing at the decode boundary.
  * Validation, diagnostics, resolution, rendering and mutations share this predicate.
  * The Administration counterpart is `util/element-mapping.util.ts`.
  *
@@ -27,6 +28,41 @@ final class MappingConsumers
     public function isMapping(ContextConsumer $consumer): bool
     {
         return $consumer->source !== null;
+    }
+
+    /**
+     * A mapping that resolves against the current item of the enclosing repeated slot rather than the layout's
+     * root entity.
+     *
+     * @phpstan-assert-if-true MappingSourceReference $consumer->source
+     */
+    public function isItemMapping(ContextConsumer $consumer): bool
+    {
+        return $consumer->source !== null && $consumer->scope === ConsumerScope::Item;
+    }
+
+    /**
+     * Whether any of the elements, or any element below them, carries an item-scoped mapping.
+     *
+     * @param list<StoredElement> $elements
+     */
+    public function containItemMapping(array $elements): bool
+    {
+        foreach ($elements as $element) {
+            foreach ($element->contextDefinitions->getAllConsumers() as $consumer) {
+                if ($this->isItemMapping($consumer)) {
+                    return true;
+                }
+            }
+
+            foreach ($element->slots as $children) {
+                if ($this->containItemMapping($children)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

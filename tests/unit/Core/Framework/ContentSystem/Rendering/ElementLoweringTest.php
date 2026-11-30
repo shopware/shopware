@@ -31,6 +31,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
@@ -64,6 +65,7 @@ use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfigSerializer;
 use Shopware\Core\Test\Stub\ContentSystem\StubStruct;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestMappingCandidateRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\TestNavigationShapedLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\TestNavigationShapedLoaderConfigSerializer;
@@ -700,6 +702,52 @@ class ElementLoweringTest extends TestCase
         );
     }
 
+    #[TestDox('resolves a page-level requirement named by a root-scoped mapping')]
+    public function testFullModeResolvesARequirementNamedByARootScopedMapping(): void
+    {
+        $loader = $this->loader();
+        $loader->expects($this->once())->method('load')->willReturn(ContentDataLoaderResult::notFound());
+
+        $root = StoredElementBuilder::create('Sw:Section', 'root-1')
+            ->withSlot('main', [
+                StoredElementBuilder::create('Sw:Box', 'child-1')
+                    ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'name'))
+                    ->build(),
+            ])
+            ->build();
+        $wrapper = $this->virtualRoot($root);
+
+        $this->lower(
+            $loader,
+            [$wrapper],
+            [new DataRequirement('product', 'entity', new StubLoaderConfig())],
+            $wrapper
+        );
+    }
+
+    #[TestDox('does not resolve a page-level requirement named only by an item-scoped mapping')]
+    public function testFullModeDoesNotResolveARequirementNamedOnlyByAnItemScopedMapping(): void
+    {
+        $loader = $this->loader();
+        $loader->expects($this->never())->method('load');
+
+        $root = StoredElementBuilder::create('Sw:Section', 'root-1')
+            ->withSlot('main', [
+                StoredElementBuilder::create('Sw:Box', 'child-1')
+                    ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+                    ->build(),
+            ])
+            ->build();
+        $wrapper = $this->virtualRoot($root);
+
+        $this->lower(
+            $loader,
+            [$wrapper],
+            [new DataRequirement('product', 'entity', new StubLoaderConfig())],
+            $wrapper
+        );
+    }
+
     /**
      * Per requirement, not all-or-nothing: a page declaring two requirements where a root-scoped consumer
      * reads only one loads exactly that one, and its value is the one delivered to the consumer. The
@@ -917,6 +965,7 @@ class ElementLoweringTest extends TestCase
                     $candidates,
                     $mappingInspector,
                 ),
+                new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
             ),
             new RenderedTreeFactory(new RenderedElementFactory($types)),
             $this->inlineMappingExpander($candidates),

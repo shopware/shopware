@@ -165,12 +165,12 @@
                 "properties": {
                     "origin": {
                         "type": "string",
-                        "enum": ["parent", "loader", "stored", "root"],
-                        "description": "Where the candidate value originates: an ancestor context provider (`parent`), the layout's root-ambient context supplied by its bound root source (`root`), a data loader (`loader`), or the element's own applied wiring (`stored`). Candidates are offers, listed whenever the source's type fits the property and independently of the wiring the element carries; the origin tells a client which wiring to write."
+                        "enum": ["parent", "loader", "stored", "root", "item"],
+                        "description": "Where the candidate value originates: an ancestor context provider (`parent`), the layout's root-ambient context supplied by its bound root source (`root`), a data loader (`loader`), the element's own applied wiring (`stored`), or an applied item-scoped mapping resolved against the current item of the enclosing repeated slot (`item`, only ever as `resolved`). Candidates are offers, listed whenever the source's type fits the property and independently of the wiring the element carries; the origin tells a client which wiring to write."
                     },
                     "contextKey": {
                         "type": ["string", "null"],
-                        "description": "For a `parent` or `root` candidate, the context key the value is provided under; `null` for a `loader` or `stored` candidate."
+                        "description": "For a `parent` or `root` candidate, the context key the value is provided under, and for an applied mapping (`root` or `item`) the typed source display name; `null` for a `loader` or `stored` candidate."
                     },
                     "providerElementId": {
                         "type": ["string", "null"],

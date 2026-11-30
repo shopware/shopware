@@ -52,6 +52,29 @@
                             "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40": { "media": "r16", "loading": "r15" }
                         }
                     },
+                    "itemAssignments": {
+                        "type": "object",
+                        "description": "Which per-item property of an element inside a repeated slot points at which value: element id mapped to one map per item of the slot owner's collection, in loop order, each mapping property key to the reference id naming that value in `data`. Item `i` of an element is its `assignments` entry with map `i` laid over it. An item without per-item values has an empty map, serialized as `[]`. Omitted when no element has per-item values.",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "oneOf": [
+                                    {
+                                        "type": "array",
+                                        "maxItems": 0,
+                                        "description": "An item without per-item values, serialized as `[]`."
+                                    },
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": { "type": "string" }
+                                    }
+                                ]
+                            }
+                        },
+                        "example": {
+                            "0188fa1b2c3d4e5f6a7b8c9d0e1f2a41": [{ "product": "r17" }, { "product": "r18" }]
+                        }
+                    },
                     "apiAlias": {
                         "type": "string",
                         "enum": ["content_data_page"]

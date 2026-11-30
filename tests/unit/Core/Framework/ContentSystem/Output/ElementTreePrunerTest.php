@@ -6,12 +6,20 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\BroadcastDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
 
 /**
  * @internal
@@ -26,7 +34,7 @@ class ElementTreePrunerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->pruner = new ElementTreePruner();
+        $this->pruner = new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([])));
         $this->dependencyAnalyzer = new ContextDependencyAnalyzer();
     }
 
@@ -293,5 +301,93 @@ class ElementTreePrunerTest extends TestCase
         $this->pruner->pruneToPathAndDescendants($provider, 'target-id', $this->dependencyAnalyzer);
 
         static::assertCount(2, $provider->slots['default']);
+    }
+
+    #[TestDox('keeps the owner of the outermost repeated slot on the path when the target reads the current item')]
+    public function testPruneKeepsTheOwnerOfARepeatedSlotForATargetReadingTheItem(): void
+    {
+        $target = StoredElementBuilder::create('Sw:Price', 'price')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+        $container = StoredElementBuilder::create('Sw:Container', 'container')
+            ->withSlot('content', [$target, StoredElementBuilder::create('Sw:Text', 'sibling')->build()])
+            ->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', [$container])->build();
+        $root = StoredElementBuilder::create('Sw:Section', 'root')->withSlot('content', [$listing])->build();
+
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($root, 'price', $this->dependencyAnalyzer);
+
+        static::assertNotNull($pruned);
+        static::assertSame('listing', $pruned->id);
+        static::assertSame(['card'], array_keys($pruned->slots));
+        $keptContainer = $pruned->slots['card'][0];
+        static::assertSame('container', $keptContainer->id);
+        static::assertSame(['price'], array_map(static fn ($child) => $child->id, $keptContainer->slots['content']));
+    }
+
+    #[TestDox('keeps the ancestors the repeated slot owner takes its own collection from')]
+    public function testPruneKeepsTheDataRootOfTheRepeatedSlotOwner(): void
+    {
+        $target = StoredElementBuilder::create('Sw:Container', 'container')
+            ->withSlot('content', [
+                StoredElementBuilder::create('Sw:Price', 'price')
+                    ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+                    ->build(),
+            ])
+            ->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')
+            ->withConsumer('listing', ContextType::Collection)
+            ->withSlot('card', [$target])
+            ->build();
+        $provider = StoredElementBuilder::create('Sw:Provider', 'provider')
+            ->withProvider('listing', BroadcastDistributionConfig::simple(), ContextType::Collection)
+            ->withSlot('content', [$listing])
+            ->build();
+
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($provider, 'container', $this->dependencyAnalyzer);
+
+        static::assertNotNull($pruned);
+        static::assertSame('provider', $pruned->id);
+        static::assertSame('listing', $pruned->slots['content'][0]->id);
+    }
+
+    #[TestDox('starts at the target inside a repeated slot when its subtree reads no item')]
+    public function testPruneStartsAtATargetInsideARepeatedSlotThatReadsNoItem(): void
+    {
+        $target = StoredElementBuilder::create('Sw:Text', 'text')->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', [$target])->build();
+
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'text', $this->dependencyAnalyzer);
+
+        static::assertNotNull($pruned);
+        static::assertSame('text', $pruned->id);
+    }
+
+    #[TestDox('starts at the target when the path crosses only slots rendered once')]
+    public function testPruneWithoutARepeatedSlotOnThePathStartsAtTheTarget(): void
+    {
+        $target = StoredElementBuilder::create('Sw:Pager', 'pager')
+            ->withSlot('content', [
+                StoredElementBuilder::create('Sw:Price', 'price')
+                    ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+                    ->build(),
+            ])
+            ->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('pagination', [$target])->build();
+
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'pager', $this->dependencyAnalyzer);
+
+        static::assertNotNull($pruned);
+        static::assertSame('pager', $pruned->id);
+    }
+
+    private function repeatingPruner(): ElementTreePruner
+    {
+        return new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([
+            'Sw:Listing' => new ContentSystemElementTypeSpecification('Sw:Listing', 'Listing', '', null, null, new CopilotSpecification('', []), [], [
+                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('listing', 'product')),
+                new SlotSpecification('pagination', null, [], ''),
+            ]),
+        ])));
     }
 }

@@ -98,7 +98,8 @@ class AvailableContextResolver
 
             $consumer = $element->contextDefinitions->getAllConsumers()[$contextKey] ?? null;
             if ($consumer?->source !== null) {
-                if ($rootSource === null) {
+                // WHY: A value resolved per item stays on the element and never reaches its children.
+                if ($rootSource === null || $consumer->scope === ConsumerScope::Item) {
                     continue;
                 }
 

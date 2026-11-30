@@ -15,6 +15,7 @@ use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
@@ -342,6 +343,7 @@ class InlineMappingInterpolatorTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($types)
         );
     }
 

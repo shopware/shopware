@@ -36,4 +36,4 @@
 
 ## Invalid mapping
 
-`InvalidMapping` is a property-specific binding error from `Mapping/StoredMappingInspector`, shared with the mapping write validator. Source and reporting-mode rules are documented under [mapping checks](../README.md#mapping-checks). Mapped references select a `Root` resolution; the shared `MappingConsumers` guard also skips the Stored-only required-loader-input check. Required primitives still need authored values. Static diagnosis reads catalogue metadata, never provider values.
+`InvalidMapping` is a property-specific binding error from `Mapping/StoredMappingInspector`, shared with the mapping write validator. Source and reporting-mode rules are documented under [mapping checks](../README.md#mapping-checks). Mapped references select a `Root` resolution, or an `Item` resolution for an item-scoped mapping; the shared `MappingConsumers` guard also skips the Stored-only required-loader-input check. Required primitives still need authored values. Static diagnosis reads catalogue metadata, never provider values.

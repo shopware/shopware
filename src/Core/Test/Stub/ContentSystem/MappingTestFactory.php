@@ -3,6 +3,7 @@
 namespace Shopware\Core\Test\Stub\ContentSystem;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
@@ -22,6 +23,6 @@ final class MappingTestFactory
 {
     public static function inspector(AbstractContentSystemElementTypeRegistry $types, AbstractContentSystemMappingCandidateRegistry $candidates, InlineMappingTokenParser $parser = new InlineMappingTokenParser()): StoredMappingInspector
     {
-        return new StoredMappingInspector($types, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), $parser);
+        return new StoredMappingInspector($types, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), $parser, new RepeatedSlotResolver($types));
     }
 }

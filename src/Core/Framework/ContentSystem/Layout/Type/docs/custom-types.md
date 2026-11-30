@@ -159,12 +159,15 @@ slots:
 ```
 
 `over` names a top-level property of the same type that holds the collection.
-`as` names one item of the collection inside the slot.
+`as` names the item source inside the slot: the source whose [mapping catalogue](../../../Mapping/README.md#item-mappings) applies to the current item, such as `product` for the candidates `ProductMappingCandidateProvider` offers.
+An `as` for which no provider offers candidates offers nothing inside the slot; it is not a load error.
 Both are required, non-blank and free of dots, and the type load fails with `ELEMENT_TYPE_LOAD_FAILED` otherwise.
 
 `repeat` only describes the loop.
 The template performs it, so the declaration and the template must agree.
-The template renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
+The items are the entries of the element's value under `over`, in iteration order: the entities of an `EntitySearchResult` through `getEntities()`, the values of an array, or the iteration of any other `Traversable`.
+Any other value has no items.
+The template loops over the same sequence in the same order, renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
 
 ```twig
 {% for product in listing.entities.elements %}
@@ -177,6 +180,14 @@ The template renders the slot content inside its loop and passes the index of th
 The slot content is stored once and rendered once per item, so the same `data-element-id` occurs once per item in the DOM.
 Each top-level element of the slot carries the item index in `data-element-item`.
 A descendant of a top-level element carries no index and is told apart by its closest marked ancestor.
+
+An element inside the slot reads the current item through an item-scoped [mapping](../../Element/Context/docs/consumers.md#item-mappings).
+Inserting an element whose property declares a `defaultMapping` the item source offers seeds that mapping item-scoped, so a `Sw:Product:PriceDisplay` in `product-card` shows the price of each card's product without configuration.
+The rendered element carries one overlay of per-item values in `itemProperties`.
+`Slot.html.twig` renders `element.forItem(itemIndex)` when `itemIndex` is set, which merges the overlay of that item into `properties` for the element and every descendant, so a component template reads one plain property map.
+A nested slot therefore receives already specialized elements and needs no `itemIndex` of its own.
+
+`Sw:Product:VariantSelection` inside a repeated slot renders without configurator options, because the variant options are loaded for the product of the shared properties only.
 
 Inside a repeated slot, an element must not derive a document-unique value, such as an HTML `id`, from its element id alone, because every item repeats it.
 `Sw:Tabs:Panel`, `Sw:Tabs:Tab` and `Sw:Product:CrossSelling` derive HTML ids this way, so they render duplicate ids when placed in a repeated slot.

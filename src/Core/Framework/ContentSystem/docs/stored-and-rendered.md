@@ -6,9 +6,9 @@ There is no unprefixed element subject. A name saying only "element" leaves the 
 
 **`Stored*`** is the storage, authoring, validation, mutation and admin-exchange side. It carries `dataRequirements`, context wiring (`contextDefinitions`) and `attributedSpecifications`, and its property values are wrapped in a value object.
 
-**`Rendered*`** is the render-time and Store-API-response side. It carries `id`, `component`, a flat `properties` map, `slots` and `style`, and its property values are raw PHP values, hydrated entities included. No data requirements, no wiring, no attribution.
+**`Rendered*`** is the render-time and Store-API-response side. It carries `id`, `component`, a flat `properties` map, `slots`, `style` and `itemProperties`, one overlay map per item of an enclosing repeated slot, and its property values are raw PHP values, hydrated entities included. No data requirements, no wiring, no attribution. Among templates, only `Slot.html.twig` reads `itemProperties`, through `RenderedElement::forItem()`; the full-format encoder, the resolved value index and the Store API SEO URL resolver read it on the server.
 
-Exclusivity holds only for the discriminating members: `dataRequirements`, `contextDefinitions` and `attributedSpecifications` on `Stored*`, and raw, unwrapped property values on `Rendered*`. `id`, `component`, `slots` and `style` are shared by both.
+Exclusivity holds only for the discriminating members: `dataRequirements`, `contextDefinitions` and `attributedSpecifications` on `Stored*`, and raw, unwrapped property values and `itemProperties` on `Rendered*`. `id`, `component`, `slots` and `style` are shared by both.
 
 ## Where each subject belongs
 

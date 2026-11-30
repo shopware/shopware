@@ -59,6 +59,32 @@ class MappingConsumersTest extends TestCase
         static::assertFalse((new MappingConsumers())->isMapping($consumer));
     }
 
+    #[TestDox('tells an item-scoped mapping from a root-scoped mapping and from item scope without a source')]
+    public function testRecognisesAnItemScopedMapping(): void
+    {
+        $consumers = new MappingConsumers();
+
+        static::assertTrue($consumers->isItemMapping(new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))));
+        static::assertFalse($consumers->isItemMapping($this->mapping('category.name')));
+        static::assertFalse($consumers->isItemMapping(new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Item)));
+    }
+
+    #[TestDox('finds an item-scoped mapping on an element or at any depth below it')]
+    public function testFindsAnItemMappingInASubtree(): void
+    {
+        $consumers = new MappingConsumers();
+        $itemMapped = new StoredElement('price', 'Sw:Price', contextDefinitions: new ContextDefinitions([], [
+            'product' => new ContextConsumer(ContextType::Single, false, scope: ConsumerScope::Item, source: MappingSourceReference::root('product')),
+        ]));
+        $rootMapped = new StoredElement('text', 'Sw:Text', contextDefinitions: new ContextDefinitions([], ['text' => $this->mapping('category.name')]));
+        $container = new StoredElement('container', 'Sw:Container', slots: ['content' => [$rootMapped, $itemMapped]]);
+
+        static::assertTrue($consumers->containItemMapping([$itemMapped]));
+        static::assertTrue($consumers->containItemMapping([$rootMapped, $container]));
+        static::assertFalse($consumers->containItemMapping([$rootMapped, new StoredElement('empty', 'Sw:Container', slots: ['content' => [$rootMapped]])]));
+        static::assertFalse($consumers->containItemMapping([]));
+    }
+
     #[TestDox('collects only the properties a mapping fills, against their paths, ignoring mirrored wiring onto another property')]
     public function testCollectsTheMappedPathsAlone(): void
     {

@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElement;
@@ -56,6 +57,7 @@ readonly class ContentLayoutMutationController
         private BindingApplicator $bindingApplicator,
         private PropertyMappingMutationFactory $propertyMappingMutations,
         private StoredMappingInspector $mappingInspector,
+        private RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -110,6 +112,7 @@ readonly class ContentLayoutMutationController
                 $this->bindingRegistry,
                 $this->bindingApplicator,
                 $this->mappingInspector,
+                $this->repeatedSlots,
             ),
             $context,
         );

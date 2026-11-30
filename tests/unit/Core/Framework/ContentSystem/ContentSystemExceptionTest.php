@@ -32,6 +32,20 @@ class ContentSystemExceptionTest extends TestCase
         static::assertStringContainsString($expectedMessageFragment, $exception->getMessage());
     }
 
+    #[TestDox('rejects an item mapping outside a repeated slot as a 400 naming the property and the path')]
+    public function testItemMappingOutsideRepeatedSlot(): void
+    {
+        $exception = ContentSystemException::itemMappingOutsideRepeatedSlot('product', 'product.cover');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT, $exception->getErrorCode());
+        static::assertSame(
+            'Item mapping "product.cover" onto property "product" is outside a repeated slot, so there is no current item to resolve it against.',
+            $exception->getMessage(),
+        );
+        static::assertFalse(ContentSystemException::isClientDefect($exception));
+    }
+
     #[TestDox('renders the declared type and the actual shape into the whole translation-shape message')]
     public function testTranslationShapeInvalidRendersTheWholeMessage(): void
     {

@@ -145,6 +145,15 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: () => ({}),
         },
+        /**
+         * Mapped property keys whose source resolves against the current item of an enclosing repeated slot rather
+         * than the layout's root entity. Each key must also be present in `mappings`.
+         */
+        itemMappingKeys: {
+            type: Array as PropType<string[]>,
+            required: false,
+            default: () => [],
+        },
         violations: {
             type: Array as PropType<ContentSystemViolation[]>,
             required: false,
@@ -278,11 +287,26 @@ export default Shopware.Component.wrapComponentConfig({
             return this.mappings[field.key] ?? null;
         },
 
-        /**
-         * A mapping offered by one root source can survive a layout being pointed at another, so fall back to the
-         * stored path when the current catalogue no longer describes it.
-         */
+        isItemMappedField(field: SettingsFieldDefinition): boolean {
+            return this.itemMappingKeys.includes(field.key);
+        },
+
         getFieldMappingLabel(field: SettingsFieldDefinition): string {
+            const sourceLabel = this.getFieldMappingSourceLabel(field);
+
+            if (!this.isItemMappedField(field)) {
+                return sourceLabel;
+            }
+
+            return this.$t('sw-experience-studio.detail.elementSettings.mapping.itemLabel', { label: sourceLabel });
+        },
+
+        /**
+         * A mapping offered by one root source can survive a layout being pointed at another, and an item mapping
+         * reads a source the root catalogue need not describe, so fall back to the stored path when the current
+         * catalogue has no entry for it.
+         */
+        getFieldMappingSourceLabel(field: SettingsFieldDefinition): string {
             const path = this.getFieldMappingPath(field);
 
             if (path === null) {
@@ -310,6 +334,12 @@ export default Shopware.Component.wrapComponentConfig({
 
         canMapField(field: SettingsFieldDefinition): boolean {
             return this.allowMapping && !this.isFieldMapped(field) && this.getMappingCandidatesForField(field).length > 0;
+        },
+
+        canRemapField(field: SettingsFieldDefinition): boolean {
+            // WHY: the dialog lists the root source's catalogue and writes root mappings, so re-mapping an item
+            // mapping there would silently switch it to the root entity; it can only be removed.
+            return this.allowEdit && this.allowMapping && !this.isItemMappedField(field);
         },
 
         getFieldViolation(field: SettingsFieldDefinition): ContentSystemViolation | null {

@@ -7,7 +7,8 @@ The runtime, API, and provider contracts are in [Mapping/README.md](../../Mappin
 
 Providers curate typed candidates; the module never derives exposed paths by reflecting over entities, loader
 results, requests, or contexts. A source is admitted only when its complete typed identity and configuration
-match a candidate offered for the layout's root source. Effective value type and cardinality must fit the
+match a candidate offered for the layout's root source, or, for an item-scoped mapping, for the item source of the
+enclosing repeated slot. Effective value type and cardinality must fit the
 destination. Provider output is checked against its advertised type at render time too.
 
 Why: Scalar values extracted from entities cannot rely on the entity encoder's field protection. A candidate
@@ -27,7 +28,9 @@ In code:
 
 ## A mapping is identified by its typed source, not by a dotted key
 
-A whole-field mapping is an optional, root-scoped, unaliased, non-redistributing consumer carrying a typed `source`.
+A whole-field mapping is an optional, unaliased, non-redistributing consumer carrying a typed `source`.
+It is root-scoped, or item-scoped when it resolves against the current item of a [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots).
+An item-scoped mapping stores the same `source` a root-scoped mapping stores for the item source's catalogue, sits inside the content of a repeated slot, and is judged against the catalogue of the closest enclosing slot's item source.
 Its consumer-map key names the destination property. Ordinary wiring has no source. Inline mappings are authored
 tokens in opted-in top-level string properties or in the entries of a translatable string property's
 [language map](README.md#glossary), not stored consumers. `mappable` and `inlineMappable` are mutually exclusive.
@@ -38,15 +41,17 @@ rules. Using path punctuation to distinguish them would misclassify whole-source
 
 In code:
 
-- `MappingConsumers` is the shared discriminator.
-- `StoredElementWiringDecoder` and `StoredTreeWiringConstraints` enforce the source-bearing shape.
+- `MappingConsumers` is the shared discriminator, and `isItemMapping()` tells the item scope apart.
+- `StoredElementWiringDecoder` and `StoredTreeWiringConstraints` enforce the source-bearing shape and reject an item-scoped consumer without `source`.
+- `StoredMappingInspector` reports an item-scoped mapping outside a repeated slot as `ITEM_MAPPING_OUTSIDE_REPEATED_SLOT`, and `RepeatedSlotResolver` names the item source of each element.
 - `InlineMappableTypeValidatorTest` and `MappingConsumersTest` pin declaration exclusivity and classification.
 - See [type declarations](../../Layout/Type/docs/custom-types.md#mappable).
 
 ## Initialization preserves authored choices
 
 Default mappings and consumer mirroring initialize only explicit `freshlyScaffolded()` IDs: new elements, presets,
-replacement nodes, and wrapping containers. Copies and ordinary reattachments preserve selected entities, existing
+replacement nodes, and wrapping containers. Inside a repeated slot a default mapping is seeded item-scoped when the
+slot's item source offers a compatible candidate, and that item source wins over the layout's root source there. Copies and ordinary reattachments preserve selected entities, existing
 mappings, and deliberate unmapping. Saving through DAL, Admin CRUD, or Sync does not invent mapping consumers.
 
 Why: A new ID does not mean new authored content. Reinitializing a copied element would silently override the author's
@@ -56,13 +61,13 @@ In code:
 
 - `DefaultMappingSeeder`, `MutationPipeline`, and `PersistedLayoutMutator` use the explicit scaffold report.
 - `AttachElement` and `AttachElements` distinguish preset insertion from authored attachment.
-- `DefaultMappingCreationTest` and `MutationPipelineTest` cover initialization and preservation.
+- `DefaultMappingCreationTest` and `MutationPipelineTest` cover initialization and preservation, and `DefaultMappingSeederTest` the item-scoped seeding.
 - See [mutation operations](../../Mutation/docs/operations.md).
 
 ## Admission and missing data are separate outcomes
 
 Whole-field missing or empty source values permit authored/loader fallback. A resolved null is delivered and
-overrides those values. A rejected or incompatible mapping stays omitted, including from child providers and keyed
+overrides those values. An item-scoped mapping takes these outcomes per item, in that item's overlay. A rejected or incompatible mapping stays omitted, including from child providers and keyed
 distribution. Inline missing or non-text values remove only the token; an empty string substitutes empty text and
 surrounding prose remains. Provider failures propagate rather than becoming missing data.
 

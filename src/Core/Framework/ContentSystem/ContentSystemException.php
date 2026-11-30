@@ -113,6 +113,7 @@ class ContentSystemException extends HttpException
     public const INVALID_MAPPING_CANDIDATE_PATH = 'CONTENT_SYSTEM__INVALID_MAPPING_CANDIDATE_PATH';
     public const MAPPING_CANDIDATE_PATH_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CANDIDATE_PATH_MISMATCH';
     public const MAPPING_CONTEXT_TYPE_MISMATCH = 'CONTENT_SYSTEM__MAPPING_CONTEXT_TYPE_MISMATCH';
+    public const ITEM_MAPPING_OUTSIDE_REPEATED_SLOT = 'CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT';
     public const UNKNOWN_INLINE_MAPPING_PATH = 'CONTENT_SYSTEM__UNKNOWN_INLINE_MAPPING_PATH';
     public const MALFORMED_INLINE_MAPPING_TOKEN = 'CONTENT_SYSTEM__MALFORMED_INLINE_MAPPING_TOKEN';
     public const INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE = 'CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE';
@@ -1160,9 +1161,23 @@ class ContentSystemException extends HttpException
         );
     }
 
-    // The client-facing 400s of the data-mapping write gate. A mapping is a root-scoped context consumer
-    // whose consumer-map key names a declared property of the element's type, so all four name a defect in a
+    // The client-facing 400s of the data-mapping write gate. A mapping is a root- or item-scoped context consumer
+    // whose consumer-map key names a declared property of the element's type, so each names a defect in a
     // stored mapping rather than in context wiring at large.
+
+    /**
+     * An item-scoped mapping outside every repeated slot: there is no current item to resolve it against. Rendering
+     * omits such a mapping like an uncatalogued one.
+     */
+    public static function itemMappingOutsideRepeatedSlot(string $propertyKey, string $path): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT,
+            'Item mapping "{{ path }}" onto property "{{ propertyKey }}" is outside a repeated slot, so there is no current item to resolve it against.',
+            ['propertyKey' => $propertyKey, 'path' => $path]
+        );
+    }
 
     // The declared property exists but its type did not opt in with `mappable: true`.
     public static function propertyNotMappable(string $component, string $propertyKey): self

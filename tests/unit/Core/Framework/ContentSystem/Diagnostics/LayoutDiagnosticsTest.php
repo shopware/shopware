@@ -37,6 +37,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\Abstract
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
@@ -51,6 +52,8 @@ use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Resolution\AvailableContextResolver;
 use Shopware\Core\Framework\ContentSystem\Resolution\CandidateOrigin;
 use Shopware\Core\Framework\ContentSystem\Resolution\ElementResolver;
+use Shopware\Core\Framework\ContentSystem\Resolution\PropertyKind;
+use Shopware\Core\Framework\ContentSystem\Resolution\PropertyResolution;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\ContentSystem\Resolution\ResolutionCandidate;
 use Shopware\Core\Framework\ContentSystem\Schema\AbstractContentSystemDataLoaderMapResolver;
@@ -346,6 +349,23 @@ class LayoutDiagnosticsTest extends TestCase
         static::assertSame('product', $warning->key);
     }
 
+    #[TestDox('emits an orphaned_provider warning for a provider whose only consumer in scope is an item mapping')]
+    public function testProviderConsumedOnlyByAnItemMappingIsOrphaned(): void
+    {
+        $child = StoredElementBuilder::create('Sw:Block', 'child-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+        $root = StoredElementBuilder::create('Sw:Block', 'root-1')
+            ->withProvider('product', BroadcastDistributionConfig::simple())
+            ->withSlot('content', [$child])
+            ->build();
+
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$root], null)->report;
+
+        $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::OrphanedProvider));
+        static::assertSame('root-1', $warning->elementId);
+    }
+
     #[TestDox('emits no orphaned_provider warning for a provider whose key a grandchild consumes')]
     public function testProviderConsumedByAGrandchildIsNotOrphaned(): void
     {
@@ -363,6 +383,90 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$root], null)->report;
 
         static::assertSame([], array_values(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::OrphanedProvider)));
+    }
+
+    /**
+     * @return iterable<string, array{list<ProvidedContext>|null}>
+     */
+    public static function rootContextWithoutRootSourceProvider(): iterable
+    {
+        yield 'no root context either' => [null];
+        yield 'a root context without its source id' => [[]];
+    }
+
+    /**
+     * @param list<ProvidedContext>|null $rootContext
+     */
+    #[DataProvider('rootContextWithoutRootSourceProvider')]
+    #[TestDox('reports an item mapping outside every repeated slot as invalid_mapping without a bound root source')]
+    public function testReportsAMisplacedItemMappingWithoutARootSource(?array $rootContext): void
+    {
+        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, mappable: true)->build()])
+            ->analyze([$element], $rootContext)->report;
+
+        $violation = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::InvalidMapping));
+        static::assertSame('el-1', $violation->elementId);
+        static::assertSame('product', $violation->key);
+        static::assertSame(ContentSystemException::itemMappingOutsideRepeatedSlot('product', 'product')->getMessage(), $violation->message);
+    }
+
+    /**
+     * @param list<ProvidedContext>|null $rootContext
+     */
+    #[DataProvider('rootContextWithoutRootSourceProvider')]
+    #[TestDox('leaves every root-scoped mapping unjudged without a bound root source, one onto an undeclared property included')]
+    public function testLeavesRootScopedMappingsUnjudgedWithoutARootSource(?array $rootContext): void
+    {
+        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
+            ->withConsumer('nonexistent', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product'))
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'unknown'))
+            ->build();
+
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, mappable: true)->build()])
+            ->analyze([$element], $rootContext)->report;
+
+        static::assertSame([], array_values(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::InvalidMapping)));
+    }
+
+    #[TestDox('counts no Item candidate as usable, so two of them leave a required reference unresolved_required rather than ambiguous_required')]
+    public function testTwoItemCandidatesAreUnresolvedRequired(): void
+    {
+        $registry = $this->registry(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()]);
+        $elementResolver = static::createStub(ElementResolver::class);
+        $elementResolver->method('resolve')->willReturn([new PropertyResolution(
+            key: 'product',
+            kind: PropertyKind::Reference,
+            required: true,
+            fqcn: SalesChannelProductEntity::class,
+            candidates: [
+                new ResolutionCandidate(origin: CandidateOrigin::Item, contextKey: 'product'),
+                new ResolutionCandidate(origin: CandidateOrigin::Item, contextKey: 'product.parent'),
+            ],
+        )]);
+        $typeResolver = static::createStub(AbstractContentSystemDataLoaderMapResolver::class);
+        $typeResolver->method('resolve')->willReturn(new ContentSystemDataLoaderMap([], []));
+        $loaderProvider = static::createStub(DataLoaderProvider::class);
+        $diagnostics = new LayoutDiagnostics(
+            static::createStub(AvailableContextResolver::class),
+            $elementResolver,
+            $registry,
+            new RootContextMapper($loaderProvider),
+            $typeResolver,
+            static::createStub(DataLoaderConfigSerializerProvider::class),
+            $this->styleOptionRegistry([]),
+            new ContextPathResolver(),
+            $this->languageLoader(),
+            new MappingConsumers(),
+            $this->mappingInspector($registry, []),
+        );
+
+        $report = $diagnostics->analyze([new StoredElement('el-1', 'Sw:Block')], [])->report;
+
+        static::assertSame(ViolationCode::UnresolvedRequired, $this->onlyBindingError($report->bindingErrors())->code);
     }
 
     #[TestDox('counts a Root candidate as usable, so two competing root-ambient offers are ambiguous_required rather than unresolved_required')]
@@ -2062,6 +2166,7 @@ class LayoutDiagnosticsTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($registry)
         );
     }
 

@@ -211,7 +211,7 @@ final readonly class ElementLowering
 
         foreach ($elements as $element) {
             $keys[] = $element->contextDefinitions->getConsumerKeysByScope(ConsumerScope::Root);
-            $keys[] = array_values($this->mappingConsumers->mappedPaths($element));
+            $keys[] = $this->rootMappedPaths($element);
             $keys[] = $this->inlineMappingExpander->mappingPaths($element, $inlineMappings);
 
             foreach ($element->slots as $children) {
@@ -220,6 +220,25 @@ final readonly class ElementLowering
         }
 
         return array_values(array_unique(array_merge([], ...$keys)));
+    }
+
+    /**
+     * An item-scoped mapping resolves against the current item, never against a page-level requirement, so its
+     * source path consumes none.
+     *
+     * @return list<string>
+     */
+    private function rootMappedPaths(StoredElement $element): array
+    {
+        $paths = [];
+
+        foreach ($element->contextDefinitions->getAllConsumers() as $consumer) {
+            if ($this->mappingConsumers->isMapping($consumer) && !$this->mappingConsumers->isItemMapping($consumer)) {
+                $paths[] = $consumer->source->displayName();
+            }
+        }
+
+        return $paths;
     }
 
     /**

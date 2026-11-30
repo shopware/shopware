@@ -4,6 +4,8 @@ namespace Shopware\Core\Framework\ContentSystem\Output;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -17,6 +19,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class ElementTreePruner
 {
+    public function __construct(
+        private readonly RepeatedSlotResolver $repeatedSlots,
+    ) {
+    }
+
     /**
      * Pre-hydration optimization: discards siblings at each level since context flows
      * parent→child only, not between siblings.
@@ -36,13 +43,40 @@ class ElementTreePruner
         }
 
         [$pathElements, $slotNames] = $resolved;
+        $targetIndex = \count($pathElements) - 1;
+        $dataRootIndex = $dependencyAnalyzer->findDataRootIndex($pathElements);
+        $ownerIndex = $this->itemOwnerIndex($pathElements, $slotNames);
 
-        return $this->reconstructFromBottom(
-            $pathElements,
-            $slotNames,
-            $dependencyAnalyzer->findDataRootIndex($pathElements),
-            \count($pathElements) - 1
-        );
+        if ($ownerIndex !== null) {
+            $dataRootIndex = min($dataRootIndex, $dependencyAnalyzer->findDataRootIndex(\array_slice($pathElements, 0, $ownerIndex + 1)));
+        }
+
+        return $this->reconstructFromBottom($pathElements, $slotNames, $dataRootIndex, $targetIndex);
+    }
+
+    /**
+     * A target whose subtree reads the current item renders per item of the repeated slot's owner, whose working
+     * value lists the items, so that owner and the ancestors it takes its own data from stay in the pruned tree.
+     * The outermost repeated slot on the path is the one kept.
+     *
+     * @param list<StoredElement> $pathElements
+     * @param list<string> $slotNames
+     *
+     * @return int|null the owner's index on the path, or null when the target's subtree reads no item
+     */
+    private function itemOwnerIndex(array $pathElements, array $slotNames): ?int
+    {
+        if (!(new MappingConsumers())->containItemMapping([$pathElements[\count($pathElements) - 1]])) {
+            return null;
+        }
+
+        foreach ($slotNames as $index => $slotName) {
+            if ($this->repeatedSlots->repeatOf($pathElements[$index]->component, $slotName) !== null) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 
     /**

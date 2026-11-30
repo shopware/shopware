@@ -66,9 +66,10 @@ class ContentPageEncoder
     }
 
     /**
-     * `id`, `component` and `properties` are always present; `slots` and `style` are omitted when empty. The
-     * `apiAlias` goes last on every node at every depth, which is the shape the framework encoder produces for
-     * a top-level struct and the shape this format now keeps all the way down.
+     * `id`, `component` and `properties` are always present; `itemProperties`, `slots` and `style` are omitted when
+     * empty. Each item overlay passes the same per-leaf protection gate as `properties`. The `apiAlias` goes last on
+     * every node at every depth, which is the shape the framework encoder produces for a top-level struct and the
+     * shape this format now keeps all the way down.
      *
      * @return array<string, mixed>
      */
@@ -79,6 +80,10 @@ class ContentPageEncoder
             'component' => $element->component,
             'properties' => $this->encodeProperties($element->properties),
         ];
+
+        if ($element->itemProperties !== []) {
+            $data['itemProperties'] = array_map($this->encodeProperties(...), $element->itemProperties);
+        }
 
         if ($element->slots !== []) {
             $slots = [];

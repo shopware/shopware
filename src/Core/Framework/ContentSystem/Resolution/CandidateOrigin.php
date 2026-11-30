@@ -14,4 +14,5 @@ enum CandidateOrigin: string
     case Loader = 'loader';
     case Stored = 'stored';
     case Root = 'root';
+    case Item = 'item';
 }

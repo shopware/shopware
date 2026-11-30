@@ -217,8 +217,8 @@ describe('data mapping', () => {
             $t: () => 'Category name',
         };
 
-        expect(methods.getFieldMappingLabel.call(context, mappableTextField)).toBe('Category name');
-        expect(methods.getFieldMappingLabel.call(context, staticTextField)).toBe('product.name');
+        expect(methods.getFieldMappingSourceLabel.call(context, mappableTextField)).toBe('Category name');
+        expect(methods.getFieldMappingSourceLabel.call(context, staticTextField)).toBe('product.name');
     });
 
     it('labels a custom-field mapping from its configured translations', () => {
@@ -239,7 +239,7 @@ describe('data mapping', () => {
             $t: (key: string) => key,
         };
 
-        expect(methods.getFieldMappingLabel.call(context, mappableTextField)).toBe('Material');
+        expect(methods.getFieldMappingSourceLabel.call(context, mappableTextField)).toBe('Material');
     });
 
     it.each([
@@ -266,10 +266,46 @@ describe('data mapping', () => {
             $t: () => 'Available source label',
         };
 
-        expect(methods.getFieldMappingLabel.call(context, mappableTextField)).toBe('Available source label');
+        expect(methods.getFieldMappingSourceLabel.call(context, mappableTextField)).toBe('Available source label');
         context.mappingCandidates = [];
-        expect(methods.getFieldMappingLabel.call(context, mappableTextField)).toBe(path);
+        expect(methods.getFieldMappingSourceLabel.call(context, mappableTextField)).toBe(path);
     });
+
+    it('labels a root mapping with its source label and an item mapping as reading the current item', () => {
+        const $t = jest.fn((key: string, values: { label: string }) => `${key}(${values.label})`);
+        const context = {
+            mappingCandidates: [],
+            mappings: { text: 'product', headline: 'category.name' },
+            itemMappingKeys: ['text'],
+            getFieldMappingPath: methods.getFieldMappingPath,
+            getFieldMappingSourceLabel: methods.getFieldMappingSourceLabel,
+            isItemMappedField: methods.isItemMappedField,
+            $t,
+        };
+
+        expect(methods.getFieldMappingLabel.call(context, mappableTextField)).toBe(
+            'sw-experience-studio.detail.elementSettings.mapping.itemLabel(product)',
+        );
+        expect(methods.getFieldMappingLabel.call(context, staticTextField)).toBe('category.name');
+        expect($t).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        { allowEdit: true, allowMapping: true, itemMappingKeys: [], expected: true },
+        { allowEdit: true, allowMapping: true, itemMappingKeys: ['text'], expected: false },
+        { allowEdit: false, allowMapping: true, itemMappingKeys: [], expected: false },
+        { allowEdit: true, allowMapping: false, itemMappingKeys: [], expected: false },
+    ])(
+        'opens the catalogue dialog from a mapping chip only for a root mapping that may change: %o',
+        ({ expected, ...state }) => {
+            const context = {
+                ...state,
+                isItemMappedField: methods.isItemMappedField,
+            };
+
+            expect(methods.canRemapField.call(context, mappableTextField)).toBe(expected);
+        },
+    );
 
     it('forwards a mapping candidate retry request from the modal', () => {
         const $emit = jest.fn();

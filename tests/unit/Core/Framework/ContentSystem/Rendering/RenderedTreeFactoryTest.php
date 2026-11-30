@@ -19,6 +19,7 @@ use Shopware\Core\Framework\ContentSystem\Output\Index\ValueOrigin;
 use Shopware\Core\Framework\ContentSystem\Output\Index\ValueProvenance;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDelivery;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryIndex;
+use Shopware\Core\Framework\ContentSystem\Rendering\ItemDelivery;
 use Shopware\Core\Framework\ContentSystem\Rendering\LoweringResult;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
@@ -173,6 +174,26 @@ class RenderedTreeFactoryTest extends TestCase
         static::assertSame(['child-1', 'root-1'], $this->sortedKeys($result->provenance));
         static::assertSame(ValueOrigin::DeclaredAuthored, $result->provenance['child-1']['headline']->origin);
         static::assertSame(ValueOrigin::LoaderResolved, $result->provenance['root-1']['product']->origin);
+    }
+
+    #[TestDox('forwards the item deliveries of an element and collects the provenance of its item overlays')]
+    public function testItemDeliveriesReachTheirElementAndTheirProvenanceIsCollected(): void
+    {
+        $child = StoredElementBuilder::create('Sw:Text', 'child-1')
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+        $root = StoredElementBuilder::create('Sw:Section', 'root-1')->withSlot('main', [$child])->build();
+
+        $result = $this->mintResult(
+            [$root],
+            $this->indexFor(['child-1' => new ContextDelivery('child-1', itemDeliveries: [new ItemDelivery(['headline' => 'First'])])]),
+            [],
+            RenderingMode::FULL
+        );
+
+        static::assertSame([['headline' => 'First']], $result->tree[0]->slots['main'][0]->itemProperties);
+        static::assertSame(['child-1'], array_keys($result->itemProvenance));
+        static::assertSame(ValueOrigin::DeliveredContext, $result->itemProvenance['child-1'][0]['headline']->origin);
     }
 
     /**

@@ -41,6 +41,7 @@ data
 
 computed
   elementFields: SettingsFieldDefinition[]  [private]
+  elementItemMappingKeys: string[]  [private]
   elementMappings: Record<string, string>  [private]
   elementPropertyValues: Record<string, unknown>  [private]
   elementStyleValues: Record<string, unknown>  [private]

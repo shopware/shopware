@@ -69,7 +69,7 @@
                             <button
                                 type="button"
                                 class="sw-experience-studio-settings-fields__mapping-value"
-                                :disabled="!allowEdit || !allowMapping"
+                                :disabled="!canRemapField(field)"
                                 :title="getFieldMappingPath(field)"
                                 @click="onOpenMappingModal(field)"
                             >

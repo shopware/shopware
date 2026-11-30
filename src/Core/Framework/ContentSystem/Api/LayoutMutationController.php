@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\AbstractContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
@@ -61,6 +62,7 @@ class LayoutMutationController
         private readonly AbstractContentSystemLayoutPresetRegistry $presetRegistry,
         private readonly PropertyMappingMutationFactory $propertyMappingMutations,
         private readonly StoredMappingInspector $mappingInspector,
+        private readonly RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -108,6 +110,7 @@ class LayoutMutationController
             $this->bindingRegistry,
             $this->bindingApplicator,
             $this->mappingInspector,
+            $this->repeatedSlots,
         );
 
         return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);

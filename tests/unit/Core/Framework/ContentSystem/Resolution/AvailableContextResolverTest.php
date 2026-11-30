@@ -26,6 +26,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\Di
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ProviderDeliveryKeyResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
@@ -701,7 +702,7 @@ class AvailableContextResolverTest extends TestCase
             new ElementResolver($registry, $map, static::createStub(DataLoaderConfigSerializerProvider::class), static::createStub(DataLoaderProvider::class), new MappingConsumers()),
             new ProviderDeliveryKeyResolver(),
             new ContextPathResolver(),
-            new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser()),
+            new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry)),
         );
         $child = new StoredElement('child', 'Sw:Block');
         $parent = StoredElementBuilder::create('Sw:MappedProvider', 'parent')
@@ -713,6 +714,36 @@ class AvailableContextResolverTest extends TestCase
         $available = $resolver->resolve('child', [$parent], $ambient, $rootSource);
 
         return array_values(array_filter($available, static fn (ProvidedContext $context): bool => !$context->root));
+    }
+
+    #[TestDox('lets no item-scoped mapping back a provider, because an item value never reaches the children')]
+    public function testItemScopedMappingBacksNoProvider(): void
+    {
+        $registry = TestElementTypeRegistry::of([
+            'Sw:MappedProvider' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedProvider')
+                ->reference('picture', Struct::class, mappable: true)
+                ->build(),
+        ]);
+        $cover = MappingSourceReference::root('product', 'cover');
+        $candidates = new TestMappingCandidateRegistry([
+            $cover->displayName() => new MappingCandidate($cover->displayName(), 'Image', '', 'media', MediaEntity::class),
+        ]);
+        $map = static::createStub(AbstractContentSystemDataLoaderMapResolver::class);
+        $map->method('resolve')->willReturn(new ContentSystemDataLoaderMap([], []));
+        $resolver = new AvailableContextResolver(
+            $registry,
+            new ElementResolver($registry, $map, static::createStub(DataLoaderConfigSerializerProvider::class), static::createStub(DataLoaderProvider::class), new MappingConsumers()),
+            new ProviderDeliveryKeyResolver(),
+            new ContextPathResolver(),
+            new StoredMappingInspector($registry, $candidates, new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry)),
+        );
+        $parent = StoredElementBuilder::create('Sw:MappedProvider', 'parent')
+            ->withConsumer('picture', ContextType::Single, scope: ConsumerScope::Item, source: $cover)
+            ->withProvider('picture', BroadcastDistributionConfig::aliased('image'))
+            ->withSlot('content', [new StoredElement('child', 'Sw:Block')])
+            ->build();
+
+        static::assertSame([], $resolver->resolve('child', [$parent], [], 'product'));
     }
 
     /**
@@ -834,7 +865,7 @@ class AvailableContextResolverTest extends TestCase
             $elementResolver,
             new ProviderDeliveryKeyResolver(),
             new ContextPathResolver(),
-            new StoredMappingInspector($registry, new TestMappingCandidateRegistry(), new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser()),
+            new StoredMappingInspector($registry, new TestMappingCandidateRegistry(), new MappingTypeCompatibility(), new MappingConsumers(), new InlineMappingTokenParser(), new RepeatedSlotResolver($registry)),
         );
     }
 }

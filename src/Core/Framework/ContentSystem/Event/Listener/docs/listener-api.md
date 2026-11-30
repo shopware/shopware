@@ -6,6 +6,9 @@
 
 A `null` property is present, not absent: `array_key_exists()` on `$properties` tells the two apart ([rule](../../../docs/principles/rendering.md#a-null-in-the-properties-of-a-renderedelement-means-a-resolution-found-nothing)).
 
+An element inside a [repeated slot](../../../Layout/Type/docs/custom-types.md#repeated-slots) may carry `$itemProperties`, one overlay per item with the values that differ per item, such as the product an item-scoped mapping resolved.
+A key there is absent from `$properties`, so a listener that reads or writes a per-item value works on the overlays through `withItemProperties()`.
+
 `RenderedTreeEditor::mapNodes()` applies one mapper to every node of a whole forest, rebuilding the copies down each branch, and is the idiom for anything beyond a single node.
 
 ## Example: Reading Time Listener

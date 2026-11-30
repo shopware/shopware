@@ -19,6 +19,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
@@ -207,6 +208,7 @@ class MutationPipelineTest extends TestCase
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $registry),
             $inspector,
+            new RepeatedSlotResolver($registry),
         );
 
         $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($replace, $this->unwiredTree(), null);
@@ -331,7 +333,7 @@ class MutationPipelineTest extends TestCase
         return new MutationPipeline(
             $diagnostics,
             new ContextConsumerMirror(),
-            new DefaultMappingSeeder($typeRegistry, $inspector),
+            new DefaultMappingSeeder($typeRegistry, $inspector, new RepeatedSlotResolver($typeRegistry)),
         );
     }
 

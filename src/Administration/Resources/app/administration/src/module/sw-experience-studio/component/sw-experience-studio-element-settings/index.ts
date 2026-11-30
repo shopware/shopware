@@ -200,6 +200,12 @@ export default Shopware.Component.wrapComponentConfig({
             }, {});
         },
 
+        elementItemMappingKeys(): string[] {
+            return Object.keys(this.elementMappings).filter(
+                (key) => findPropertyMapping(this.selectedElement, key)?.consumer.scope === 'item',
+            );
+        },
+
         elementFields(): SettingsFieldDefinition[] {
             const typeSpecification = this.selectedElementType as ContentSystemElementTypeSpecification | null;
             const selectedElement = this.selectedElement;

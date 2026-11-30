@@ -225,6 +225,64 @@ class ContentRouteRenderingTest extends TestCase
         }
     }
 
+    #[TestDox('keeps the skeleton the full format minus data for an element rendered per item, and carries its item values in every data format')]
+    public function testSkeletonIsFullMinusDataForAnElementWithItemValues(): void
+    {
+        $this->createListingLayoutWithItemMapping(2);
+        $priceId = $this->ids->get('item-price');
+
+        $full = $this->rootElements($this->requestJson($this->uri('content')));
+        $skeleton = $this->rootElements($this->requestJson($this->uri('content-skeleton')));
+        $decomposed = $this->requestJson($this->uri('content-decomposed'));
+        $data = $this->requestJson($this->uri('content-data'));
+
+        $price = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $priceId))[0];
+        static::assertIsArray($price['itemProperties'] ?? null);
+        static::assertCount(2, $price['itemProperties']);
+        static::assertArrayNotHasKey('product', $price['properties']);
+        static::assertEqualsCanonicalizing(
+            [$this->ids->get('item-product-0'), $this->ids->get('item-product-1')],
+            array_column(array_column($price['itemProperties'], 'product'), 'id'),
+        );
+
+        static::assertSame(
+            array_map($this->structuralProjection(...), $full),
+            array_map($this->structuralProjection(...), $skeleton),
+        );
+        foreach ($this->flatten($skeleton) as $element) {
+            static::assertArrayNotHasKey('properties', $element);
+            static::assertArrayNotHasKey('itemProperties', $element);
+        }
+
+        foreach ([$decomposed, $data] as $body) {
+            static::assertIsArray($body['itemAssignments'][$priceId] ?? null);
+            static::assertCount(2, $body['itemAssignments'][$priceId]);
+            foreach ($body['itemAssignments'][$priceId] as $index => $refs) {
+                static::assertSame($price['itemProperties'][$index]['product']['id'], $body['data'][$refs['product']]['id']);
+            }
+        }
+        static::assertSame($decomposed['itemAssignments'], $data['itemAssignments']);
+    }
+
+    #[TestDox('extracts a target inside a repeated slot with the item values its full render carries')]
+    public function testPartialRenderOfATargetInsideARepeatedSlotKeepsItsItemValues(): void
+    {
+        $this->createListingLayoutWithItemMapping(2);
+        $priceId = $this->ids->get('item-price');
+
+        $full = $this->rootElements($this->requestJson($this->uri('content')));
+        $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $priceId));
+
+        static::assertCount(1, $partialRoots);
+        static::assertSame($priceId, $partialRoots[0]['id']);
+        $fullPrice = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $priceId))[0];
+        static::assertCount(2, $partialRoots[0]['itemProperties'] ?? []);
+        static::assertSame(
+            array_column(array_column($fullPrice['itemProperties'], 'product'), 'id'),
+            array_column(array_column($partialRoots[0]['itemProperties'], 'product'), 'id'),
+        );
+    }
+
     #[TestDox('delivers the page-level context of the root source to a root-scoped layout root')]
     public function testPageLevelContextReachesTheConsumingRoot(): void
     {
@@ -1645,6 +1703,57 @@ class ContentRouteRenderingTest extends TestCase
             $this->ids->get('category'),
             $this->ids->get('layout'),
         );
+    }
+
+    /**
+     * A category layout whose listing renders a price display per product of the category, bound to the current
+     * product by an item-scoped mapping as the editor seeds it.
+     */
+    private function createListingLayoutWithItemMapping(int $productCount): void
+    {
+        $salesChannelIds = static::getContainer()->get(Connection::class)->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM sales_channel');
+        $products = [];
+        for ($index = 0; $index < $productCount; ++$index) {
+            $id = $this->ids->create('item-product-' . $index);
+            $products[] = [
+                'id' => $id,
+                'productNumber' => $id,
+                'name' => 'Item product ' . $index,
+                'active' => true,
+                'stock' => 10,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 15 + $index, 'net' => 10, 'linked' => false]],
+                'tax' => ['id' => $this->ids->create('item-tax-' . $index), 'name' => 'item-tax', 'taxRate' => 19],
+                'visibilities' => array_map(
+                    static fn (string $salesChannelId): array => ['salesChannelId' => $salesChannelId, 'visibility' => 30],
+                    $salesChannelIds,
+                ),
+            ];
+        }
+
+        $this->repository('category.repository')->create([[
+            'id' => $this->ids->create('category'),
+            'name' => 'Content route item category',
+            'active' => true,
+            'products' => $products,
+        ]], Context::createDefaultContext());
+
+        $this->persistLayout([[
+            'id' => $this->ids->get('listing'),
+            'component' => 'Sw:Product:Listing',
+            'properties' => ['navigationId' => $this->ids->get('category')],
+            'dataRequirements' => [
+                'listing' => ['source' => 'product_listing', 'config' => ['property' => 'navigationId']],
+            ],
+            'slots' => [
+                'product-card' => [[
+                    'id' => $this->ids->get('item-price'),
+                    'component' => 'Sw:Product:PriceDisplay',
+                    'acceptsContext' => [
+                        'product' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => ['type' => 'root', 'id' => 'product']],
+                    ],
+                ]],
+            ],
+        ]]);
     }
 
     private function createCategory(): void

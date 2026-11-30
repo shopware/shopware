@@ -51,12 +51,13 @@ final readonly class RenderedTreeFactory
     ): LoweringResult {
         $tree = [];
         $provenance = [];
+        $itemProvenance = [];
 
         foreach ($forest as $root) {
-            $tree[] = $this->mint($root, $deliveries, $loaderValues, $mode, $provenance);
+            $tree[] = $this->mint($root, $deliveries, $loaderValues, $mode, $provenance, $itemProvenance);
         }
 
-        return new LoweringResult($tree, $provenance);
+        return new LoweringResult($tree, $provenance, $itemProvenance);
     }
 
     /**
@@ -66,6 +67,7 @@ final readonly class RenderedTreeFactory
      *
      * @param array<string, array<string, ResolvedLoaderValue>> $loaderValues
      * @param array<string, array<string, ValueProvenance>> $provenance collected across the whole fold
+     * @param array<string, list<array<string, ValueProvenance>>> $itemProvenance collected across the whole fold
      */
     private function mint(
         StoredElement $element,
@@ -73,6 +75,7 @@ final readonly class RenderedTreeFactory
         array $loaderValues,
         RenderingMode $mode,
         array &$provenance,
+        array &$itemProvenance,
     ): RenderedElement {
         // A plain loop rather than array_map: the accumulator is passed by reference, and an arrow function
         // would capture it BY VALUE, so every child's provenance would be written into a copy and lost while
@@ -81,7 +84,7 @@ final readonly class RenderedTreeFactory
         foreach ($element->slots as $name => $children) {
             $minted = [];
             foreach ($children as $child) {
-                $minted[] = $this->mint($child, $deliveries, $loaderValues, $mode, $provenance);
+                $minted[] = $this->mint($child, $deliveries, $loaderValues, $mode, $provenance, $itemProvenance);
             }
 
             $slots[$name] = $minted;
@@ -91,6 +94,10 @@ final readonly class RenderedTreeFactory
 
         if ($minted->provenance !== []) {
             $provenance[$element->id] = $minted->provenance;
+        }
+
+        if ($minted->itemProvenance !== []) {
+            $itemProvenance[$element->id] = $minted->itemProvenance;
         }
 
         return $minted->element;
@@ -120,6 +127,7 @@ final readonly class RenderedTreeFactory
             $delivery->distributionReferencedKeys,
             $slots,
             $delivery->mappingFallbackKeys,
+            $delivery->itemDeliveries,
         );
     }
 }

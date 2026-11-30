@@ -9,10 +9,13 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRejection;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolutionContext;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 
@@ -35,6 +38,13 @@ use Shopware\Core\Framework\Struct\Struct;
  * A {@see ConsumerScope::Root} consumer is filled from the ambient map argument to {@see resolve()}, not by
  * the walk, so it receives at any depth with no intermediate wiring.
  *
+ * A {@see ConsumerScope::Item} mapping is resolved once per item of the closest enclosing repeated slot, at any
+ * depth inside it. The items are the entries of the slot owner's working value under the slot's `over` property,
+ * in the order the component template loops in: the entities of an `EntitySearchResult`, the values of an
+ * array, the iteration of any other `\Traversable`. The per-item values land in
+ * {@see ContextDelivery::$itemDeliveries}, never in the working map, so no provider hands them on. A repeated
+ * slot whose content carries no item mapping gets no items at all.
+ *
  * @internal
  */
 #[Package('framework')]
@@ -44,6 +54,7 @@ final readonly class ContextDeliveryResolver
         private ContextDistributor $distributor,
         private ContextPathResolver $pathResolver,
         private MappingRuntimeResolver $mappingResolver,
+        private RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -83,6 +94,7 @@ final readonly class ContextDeliveryResolver
                 $deliveries,
                 $cacheContext,
                 $rootSource,
+                null,
             );
         }
 
@@ -98,6 +110,7 @@ final readonly class ContextDeliveryResolver
      * @param array<string, array<string, mixed>> $loaderValues
      * @param array<string, mixed> $ambientContext
      * @param array<string, ContextDelivery> $deliveries
+     * @param RepeatedSlotItems|null $items the items of the closest repeated slot enclosing the element, if any
      */
     private function walk(
         StoredElement $element,
@@ -107,6 +120,7 @@ final readonly class ContextDeliveryResolver
         array &$deliveries,
         RenderingCacheContext $cacheContext,
         ?string $rootSource,
+        ?RepeatedSlotItems $items,
     ): void {
         $delivery = $this->overlayRootContext(
             $element,
@@ -117,6 +131,8 @@ final readonly class ContextDeliveryResolver
             $rootSource,
         );
 
+        $delivery = $this->overlayItemContext($element, $loaderValues, $delivery, $cacheContext, $items);
+
         $deliveries[$element->id] = $delivery;
 
         $children = $this->childrenInDeliveryOrder($element);
@@ -125,11 +141,9 @@ final readonly class ContextDeliveryResolver
             return;
         }
 
-        $childDeliveries = $this->distributor->distribute(
-            $element,
-            $this->workingValues($element, $loaderValues, $delivery),
-            $children
-        );
+        $workingValues = $this->workingValues($element, $loaderValues, $delivery);
+        $childDeliveries = $this->distributor->distribute($element, $workingValues, $children);
+        $childItems = $this->childItemsInDeliveryOrder($element, $workingValues, $items);
 
         foreach ($children as $index => $child) {
             $this->walk(
@@ -140,8 +154,156 @@ final readonly class ContextDeliveryResolver
                 $deliveries,
                 $cacheContext,
                 $rootSource,
+                $childItems[$index],
             );
         }
+    }
+
+    /**
+     * Admits each item-scoped mapping once against the item source, then resolves it once per item through the
+     * mapping runtime, with the item standing in for the root value of the item source. The outcomes follow the
+     * root mapping rules: a rejected mapping leaves the destination out, a missing or empty source permits fallback
+     * for that item, and a resolved null is delivered. Outside a repeated slot an item-scoped mapping has no item
+     * and resolves nothing.
+     *
+     * @param array<string, array<string, mixed>> $loaderValues
+     */
+    private function overlayItemContext(
+        StoredElement $element,
+        array $loaderValues,
+        ContextDelivery $delivery,
+        RenderingCacheContext $cacheContext,
+        ?RepeatedSlotItems $items,
+    ): ContextDelivery {
+        if ($items === null) {
+            return $delivery;
+        }
+
+        $mappingConsumers = new MappingConsumers();
+        $admitted = [];
+        foreach ($element->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
+            if (!$mappingConsumers->isItemMapping($consumer)) {
+                continue;
+            }
+
+            $destinationKey = (string) $consumerKey;
+            $candidate = $this->mappingResolver->admitStoredProperty(
+                $items->itemSource,
+                $element->component,
+                $destinationKey,
+                $consumer->type,
+                $consumer->source,
+                $cacheContext,
+            );
+            if ($candidate instanceof MappingCandidate) {
+                $admitted[$destinationKey] = ['candidate' => $candidate, 'source' => $consumer->source];
+            }
+        }
+
+        if ($admitted === []) {
+            return $delivery;
+        }
+
+        $itemDeliveries = [];
+        foreach ($items->items as $item) {
+            $context = [];
+            $mappingFallbackKeys = [];
+            $resolutionContext = new MappingSourceResolutionContext(
+                $element,
+                [$items->itemSource => $item],
+                $loaderValues[$element->id] ?? [],
+                $cacheContext,
+            );
+
+            foreach ($admitted as $destinationKey => $mapping) {
+                $resolved = $this->mappingResolver->resolveAdmittedProperty(
+                    $items->itemSource,
+                    $mapping['candidate'],
+                    $mapping['source'],
+                    $resolutionContext,
+                );
+
+                if ($resolved instanceof MappingRejection) {
+                    continue;
+                }
+
+                if ($resolved->isNoValue() || ($resolved->value !== null && $this->isEmptyMappingValue($resolved->value))) {
+                    $mappingFallbackKeys[] = $destinationKey;
+
+                    continue;
+                }
+
+                $context[$destinationKey] = $resolved->value;
+            }
+
+            $itemDeliveries[] = new ItemDelivery($context, $mappingFallbackKeys);
+        }
+
+        return new ContextDelivery(
+            $delivery->elementId,
+            $delivery->context,
+            $delivery->distributionReferencedKeys,
+            $delivery->mappingFallbackKeys,
+            $itemDeliveries,
+        );
+    }
+
+    /**
+     * Pairs each child of {@see childrenInDeliveryOrder()} with the items it renders for: a repeated slot of this
+     * element starts its own items, every other slot hands on the items this element sits in. A repeated slot
+     * whose content no item mapping reads starts none, so its collection is never walked.
+     *
+     * @param array<string, mixed> $workingValues
+     *
+     * @return list<RepeatedSlotItems|null>
+     */
+    private function childItemsInDeliveryOrder(StoredElement $element, array $workingValues, ?RepeatedSlotItems $items): array
+    {
+        $childItems = [];
+
+        $mappingConsumers = new MappingConsumers();
+
+        foreach ($element->slots as $slotName => $children) {
+            $repeat = $this->repeatedSlots->repeatOf($element->component, (string) $slotName);
+            $slotItems = $items;
+
+            if ($repeat !== null) {
+                $slotItems = $mappingConsumers->containItemMapping($children)
+                    ? new RepeatedSlotItems($repeat->as(), $this->itemSequence($workingValues[$repeat->over()] ?? null))
+                    : null;
+            }
+
+            foreach ($children as $_) {
+                $childItems[] = $slotItems;
+            }
+        }
+
+        return $childItems;
+    }
+
+    /**
+     * The sequence a template loop over the value walks: the entities of an `EntitySearchResult`, the values of an
+     * array, the iteration of any other `\Traversable`, and nothing for any other value.
+     *
+     * @return list<mixed>
+     */
+    private function itemSequence(mixed $value): array
+    {
+        // WHY: An EntitySearchResult is Traversable only through a deprecated iterator that throws in 6.8, and a
+        // template loops over its entities.
+        if ($value instanceof EntitySearchResult) {
+            return array_values($value->getEntities()->getElements());
+        }
+
+        if (\is_array($value)) {
+            return array_values($value);
+        }
+
+        if ($value instanceof \Traversable) {
+            return iterator_to_array($value, false);
+        }
+
+        return [];
     }
 
     /**
@@ -247,6 +409,7 @@ final readonly class ContextDeliveryResolver
             $context,
             $delivery->distributionReferencedKeys,
             array_values(array_unique($mappingFallbackKeys)),
+            $delivery->itemDeliveries,
         );
     }
 

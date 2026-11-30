@@ -109,6 +109,7 @@ class LayoutDiagnosticsResultNormalizerTest extends TestCase
         yield 'parent stays false when constructed false' => [CandidateOrigin::Parent, false, false];
         yield 'root pins false even when constructed true' => [CandidateOrigin::Root, true, false];
         yield 'root stays false when constructed false' => [CandidateOrigin::Root, false, false];
+        yield 'item pins false even when constructed true' => [CandidateOrigin::Item, true, false];
         yield 'loader passes through true' => [CandidateOrigin::Loader, true, true];
         yield 'loader passes through false' => [CandidateOrigin::Loader, false, false];
         yield 'stored is null even when constructed true' => [CandidateOrigin::Stored, true, null];

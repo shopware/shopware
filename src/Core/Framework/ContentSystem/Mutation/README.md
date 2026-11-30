@@ -27,7 +27,7 @@ config-defective element with a `400`, so callers never see a serializer `500`.
 The pipeline itself is agnostic to whether the tree came from a request draft or a loaded `content_layout`:
 
 1. **Apply** the operation to the decoded tree.
-2. **Seed** compatible default mappings onto the explicit `freshlyScaffolded()` IDs.
+2. **Seed** compatible default mappings onto the explicit `freshlyScaffolded()` IDs, item-scoped inside a repeated slot whose item source offers them.
 3. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
    output.
 4. **Mirror** the proven context consumers onto the elements the operation freshly scaffolded, via `ContextConsumerMirror`.

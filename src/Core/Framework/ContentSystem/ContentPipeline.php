@@ -105,7 +105,7 @@ class ContentPipeline
         return new RenderResult(
             $finishedTree,
             $finalizationEvent->layout,
-            $collectValueIndex ? $this->indexFactory->create($finishedTree, $lowered->provenance) : null,
+            $collectValueIndex ? $this->indexFactory->create($finishedTree, $lowered->provenance, $lowered->itemProvenance) : null,
         );
     }
 

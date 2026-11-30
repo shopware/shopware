@@ -21,6 +21,7 @@ props
   fieldIdPrefix?: string  default=''  [private]
   fields: SettingsFieldDefinition[]  [private]
   isLoadingMappingCandidates?: boolean  default=false  [private]
+  itemMappingKeys?: string[]  default=factory  [private]
   languageName?: string  default=''  [private]
   mappingCandidateLoadError?: string  default=null  [private]
   mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
@@ -48,6 +49,7 @@ computed
 
 methods
   canMapField(field: SettingsFieldDefinition): boolean  [private]
+  canRemapField(field: SettingsFieldDefinition): boolean  [private]
   clampResponsiveValue(value: number, min: number, max: number): number  [private]
   getControlProps(property: ContentSystemElementTypeProperty): Record<string, unknown>  [private]
   getControlType(property: ContentSystemElementTypeProperty): string | null  [private]
@@ -58,6 +60,7 @@ methods
   getFieldControlKey(key: string): string  [private]
   getFieldMappingLabel(field: SettingsFieldDefinition): string  [private]
   getFieldMappingPath(field: SettingsFieldDefinition): string | null  [private]
+  getFieldMappingSourceLabel(field: SettingsFieldDefinition): string  [private]
   getFieldPanelTechnicalName(field: SettingsFieldDefinition): string | null  [private]
   getFieldViolation(field: SettingsFieldDefinition): ContentSystemViolation | null  [private]
   getMappingCandidatesForField(field: SettingsFieldDefinition): ContentSystemMappingCandidate[]  [private]
@@ -82,6 +85,7 @@ methods
   isBreakpointAwareField(field: SettingsFieldDefinition): boolean  [private]
   isFieldMapped(field: SettingsFieldDefinition): boolean  [private]
   isInlineMappableField(field: SettingsFieldDefinition): boolean  [private]
+  isItemMappedField(field: SettingsFieldDefinition): boolean  [private]
   isPanelExpandedByDefault(panel: SettingsFieldPanel): boolean  [private]
   isResponsiveObjectValue(value: unknown): value is Partial<ResponsiveValue>  [private]
   normalizeResponsiveValue(property: ContentSystemElementTypeProperty, value: unknown): PrimitiveValue  [private]

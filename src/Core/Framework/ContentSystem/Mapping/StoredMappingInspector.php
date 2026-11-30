@@ -7,6 +7,7 @@ use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
@@ -25,7 +26,9 @@ use Shopware\Core\Framework\Log\Package;
  *
  * The rules are keyed on the ROOT SOURCE, not on the root-ambient context: a catalogue lookup needs the
  * source id, and a resolved context cannot supply one. That is the reason this is not simply another check
- * inside the analysis, and the reason both callers have to be handed the source explicitly.
+ * inside the analysis, and the reason both callers have to be handed the source explicitly. An item-scoped
+ * mapping is keyed on the ITEM SOURCE instead, the `as` of the repeated slot enclosing its element, so it is
+ * judged with or without a root source, while a root-scoped one is unjudged without a root source.
  *
  * {@see MappingConsumers} decides what counts as a mapping, shared across admission and its callers.
  *
@@ -51,6 +54,7 @@ final class StoredMappingInspector
         private readonly MappingTypeCompatibility $compatibility,
         private readonly MappingConsumers $mappingConsumers,
         private readonly InlineMappingTokenParser $tokenParser,
+        private readonly RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -62,9 +66,10 @@ final class StoredMappingInspector
     public function inspect(array $roots, string $rootSource): array
     {
         $problems = [];
+        $itemSources = $this->repeatedSlots->itemSources($roots);
 
         foreach ($this->flatten($roots) as $element) {
-            foreach ($this->inspectElement($element, $rootSource) as $problem) {
+            foreach ($this->inspectElement($element, $rootSource, $itemSources[$element->id] ?? null) as $problem) {
                 $problems[] = $problem;
             }
 
@@ -77,19 +82,23 @@ final class StoredMappingInspector
     }
 
     /**
-     * Whole-field mapping findings only, for structural replacement code that reports dropped consumers.
-     * Inline-token diagnostics cannot represent dropped wiring because tokens are authored property text.
+     * Whole-field mapping findings only, for structural replacement code that reports dropped consumers and for
+     * diagnostics without a root source. Inline-token diagnostics cannot represent dropped wiring because tokens
+     * are authored property text.
      *
      * @param list<StoredElement> $roots
+     * @param string|null $rootSource null leaves root-scoped mappings unjudged
+     * @param string|null $enclosingItemSource the item source of the repeated slot the roots sit in, if any
      *
      * @return list<MappingProblem>
      */
-    public function inspectWholeField(array $roots, string $rootSource): array
+    public function inspectWholeField(array $roots, ?string $rootSource, ?string $enclosingItemSource = null): array
     {
         $problems = [];
+        $itemSources = $this->repeatedSlots->itemSources($roots, $enclosingItemSource);
 
         foreach ($this->flatten($roots) as $element) {
-            foreach ($this->inspectElement($element, $rootSource) as $problem) {
+            foreach ($this->inspectElement($element, $rootSource, $itemSources[$element->id] ?? null) as $problem) {
                 $problems[] = $problem;
             }
         }
@@ -218,9 +227,11 @@ final class StoredMappingInspector
     }
 
     /**
+     * @param string|null $itemSource the item source of the repeated slot enclosing the element, if any
+     *
      * @return list<MappingProblem>
      */
-    private function inspectElement(StoredElement $element, string $rootSource): array
+    private function inspectElement(StoredElement $element, ?string $rootSource, ?string $itemSource): array
     {
         if (!$this->typeRegistry->has($element->component)) {
             // An unregistered component is already an intrinsic well-formedness violation; this rule set does
@@ -238,9 +249,24 @@ final class StoredMappingInspector
 
             $source = $consumer->source;
             $propertyKey = (string) $consumerKey;
-            $property = $declared[$propertyKey] ?? null;
 
-            if ($property === null) {
+            $catalogueSource = $rootSource;
+            if ($this->mappingConsumers->isItemMapping($consumer)) {
+                if ($itemSource === null) {
+                    $exception = ContentSystemException::itemMappingOutsideRepeatedSlot($propertyKey, $source->displayName());
+                    $problems[] = new MappingProblem($element->id, $propertyKey, $source->displayName(), $exception);
+
+                    continue;
+                }
+
+                $catalogueSource = $itemSource;
+            }
+
+            if ($catalogueSource === null) {
+                continue;
+            }
+
+            if (!isset($declared[$propertyKey])) {
                 $exception = ContentSystemException::propertyNotMappable($element->component, $propertyKey);
                 $problems[] = new MappingProblem($element->id, $propertyKey, $source->displayName(), $exception);
 
@@ -252,7 +278,7 @@ final class StoredMappingInspector
                 $propertyKey,
                 $consumer->type,
                 $source,
-                $rootSource,
+                $catalogueSource,
             );
             $exception = $decision instanceof ContentSystemException ? $decision : null;
             if ($exception === null) {

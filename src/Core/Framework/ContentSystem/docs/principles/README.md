@@ -7,6 +7,7 @@
 | stored element / rendered element | Both describe one element of a layout tree. | `StoredElement` is what a layout persists, with wiring and wrapped values. `RenderedElement` is what a page serves, with raw values and no wiring. | [stored-model.md](stored-model.md) |
 | present null / absent key | Neither gives the property a non-null value. | `LayoutDefaultSeeder` fills an absent key and never a present null. | [values.md](values.md) |
 | ordinary wiring / data mapping | Both can deliver a value to an element property. | A typed `source` marks a mapping; its catalogue admission and fallback rules differ from ordinary wiring. | [data-mapping.md](data-mapping.md) |
+| root-scoped mapping / item-scoped mapping | Both store the same typed `source` and follow the same outcome rules. | A root-scoped mapping resolves against the layout's root entity, an item-scoped one once per item of the enclosing repeated slot, into `itemProperties`. | [data-mapping.md](data-mapping.md) |
 | FULL / SKELETON | Both run the one render path and produce the same structure. | FULL resolves data. SKELETON switches off the steps the [mode table](rendering.md#structure-is-a-function-independent-of-rendering-mode) lists. | [rendering.md](rendering.md) |
 | write gate / write boundary | Both sit on the DAL write path of a layout tree. | The write boundary (`LayoutWriteBoundary::apply()`) returns a new tree from its passes, while the write gate (`LayoutGate`, `StoredTreeConstraints`) only checks the tree. | [write-admission.md](write-admission.md), [drafts-and-gates.md](drafts-and-gates.md) |
 | unsaved draft / layout draft | Both are layout trees under edit. | An unsaved draft is the stateless tree a draft route receives and returns. A layout draft is stored, as pointers into the layout's revision graph. | [drafts-and-gates.md](drafts-and-gates.md), [revision-graph.md](revision-graph.md) |
@@ -15,7 +16,7 @@
 
 ## Glossary
 
-- consumer: an element's declared need for a context value under a key, scoped to its parent or to root context (`ContextConsumer`).
+- consumer: an element's declared need for a context value under a key, scoped to its parent, to root context or, for a mapping, to the current item of a repeated slot (`ContextConsumer`).
 - provider: an element's declaration that it serves a context value to its direct children (`ContextProvider`).
 - root source: what a layout is bound to, a DAL entity type, a section or `none` (`RootSourceRegistry::knownRootSources()`).
 - mapping candidate: a provider-curated typed source, effective output type, and cardinality offered for a layout root: [data-mapping.md](data-mapping.md).
@@ -31,8 +32,8 @@
   event.
 - working map: the values an element's providers serve from, its stored values combined with loader and delivered context values under the [mapping fallback/omission rules](data-mapping.md#admission-and-missing-data-are-separate-outcomes), built by `ContextDeliveryResolver` for `ContextDistributor::distribute()`.
 - response format: the Store API body, one of full (property values inline), decomposed (structure without
-  property values plus the `data` and `assignments` maps), data (the two maps only) or skeleton
-  (structure without property values). Only skeleton renders in `RenderingMode::SKELETON`.
+  property values plus the `data` and `assignments` maps, and `itemAssignments` when an element renders per item),
+  data (those maps only) or skeleton (structure without property values). Only skeleton renders in `RenderingMode::SKELETON`.
 - draft pipeline: `MutationPipeline::run()`, which applies a mutation operation to a decoded draft and writes its derived consumer wiring.
 - the module: the Content System under `src/Core/Framework/ContentSystem/`.
 - present null, authored null, absent: a key whose value is null (authored when the author wrote it) and a key missing from the map: [values.md](values.md#a-present-null-and-an-absent-key-are-different-states).

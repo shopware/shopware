@@ -6,7 +6,7 @@
         "schemas": {
             "ContentElement": {
                 "type": "object",
-                "description": "A node of the full format's element tree: the rendered element with its property values merged into one flat map. Key order on the wire is `id`, `component`, `properties`, `slots`, `style`, with `apiAlias` last at every depth.",
+                "description": "A node of the full format's element tree: the rendered element with its property values merged into one flat map. Key order on the wire is `id`, `component`, `properties`, `itemProperties`, `slots`, `style`, with `apiAlias` last at every depth.",
                 "required": ["id", "component", "properties", "apiAlias"],
                 "properties": {
                     "id": {
@@ -30,6 +30,23 @@
                                 "additionalProperties": true
                             }
                         ]
+                    },
+                    "itemProperties": {
+                        "type": "array",
+                        "description": "Per-item property overlays of an element inside a repeated slot, one property map per item of the slot owner's collection, in the order the owner's template loops over it. Each overlay holds only the values that differ per item, such as a value an item-scoped mapping resolved against that item; `properties` keeps the values every item shares. A client renders item `i` by merging overlay `i` over `properties`, for this element and its descendants. An empty overlay is serialized as `[]`. Omitted when the element has no per-item values.",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "type": "array",
+                                    "maxItems": 0,
+                                    "description": "An empty overlay, serialized as `[]`."
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                }
+                            ]
+                        }
                     },
                     "slots": {
                         "type": "object",

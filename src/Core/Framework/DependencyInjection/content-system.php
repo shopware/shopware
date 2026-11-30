@@ -94,6 +94,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeNameReso
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\CachedContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredDefaultProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredSchemaResolver;
@@ -383,6 +384,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContextDistributor::class),
             service(ContextPathResolver::class),
             service(MappingRuntimeResolver::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     $services->set(RenderedTreeFactory::class)
@@ -408,9 +410,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // Layout Context Utilities
     $services->set(ContextDependencyAnalyzer::class);
     $services->set(ProviderDeliveryKeyResolver::class);
+    $services->set(RepeatedSlotResolver::class)
+        ->args([
+            service(ContentSystemElementTypeRegistry::class),
+        ]);
 
     // Output Services (Post-Hydration Processing)
-    $services->set(ElementTreePruner::class);
+    $services->set(ElementTreePruner::class)
+        ->args([
+            service(RepeatedSlotResolver::class),
+        ]);
     $services->set(SubTreeExtractor::class);
 
     // Entity Layout Services
@@ -862,6 +871,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(MappingTypeCompatibility::class),
             service(MappingConsumers::class),
             service(InlineMappingTokenParser::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     $services->set(StoredMappingValidator::class)
@@ -961,6 +971,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ContentSystemElementTypeRegistry::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Layout Mutation Actions (Admin API)
@@ -977,6 +988,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContentSystemLayoutPresetRegistry::class),
             service(PropertyMappingMutationFactory::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Persisted Layout Mutation (load by id, mutate, commit through the gates)
@@ -1020,6 +1032,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BindingApplicator::class),
             service(PropertyMappingMutationFactory::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // Layout revision graph (drafts point into it, publishing moves the live pointer)

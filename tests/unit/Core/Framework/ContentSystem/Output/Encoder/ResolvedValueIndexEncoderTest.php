@@ -134,6 +134,19 @@ class ResolvedValueIndexEncoderTest extends TestCase
         static::assertSame(['data' => [], 'assignments' => []], $body);
     }
 
+    #[TestDox('emits the item assignments under their own key only when an element renders per item')]
+    public function testEncodeEmitsItemAssignmentsOnlyWhenPresent(): void
+    {
+        $itemAssignments = ['price-1' => [['product' => 'r1'], []]];
+
+        $body = $this->encode(new ResolvedValueIndex(['r1' => 'Alpha'], [], $itemAssignments));
+
+        static::assertSame(['data', 'assignments', 'itemAssignments'], array_keys($body));
+        static::assertArrayHasKey('itemAssignments', $body);
+        static::assertSame($itemAssignments, $body['itemAssignments']);
+        static::assertArrayNotHasKey('itemAssignments', $this->encode(new ResolvedValueIndex(['r1' => 'Alpha'], [])));
+    }
+
     #[TestDox('fails hard on a render result carrying no index rather than serving an empty data map for it')]
     public function testEncodeThrowsWhenTheRenderResultCarriesNoIndex(): void
     {
@@ -149,7 +162,7 @@ class ResolvedValueIndexEncoderTest extends TestCase
     }
 
     /**
-     * @return array{data: array<string, mixed>, assignments: array<string, array<string, string>>}
+     * @return array{data: array<string, mixed>, assignments: array<string, array<string, string>>, itemAssignments?: array<string, list<array<string, string>>>}
      */
     private function encode(ResolvedValueIndex $index): array
     {

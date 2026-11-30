@@ -46,7 +46,7 @@ In code:
 - `ContentResponseEncodingListener` writes the full, decomposed and data formats.
 - `ContentPageEncoder` hands `Struct` leaves to `StructEncoder::encode()`.
 - The `RenderedElement` constructor enforces that no other object hides a struct.
-- `StoreApiSeoResolver` reads the `properties` and `slots` of a `RenderedElement` in a dedicated branch, because no generic `Struct` walk reaches them. A rename of either field changes that branch.
+- `StoreApiSeoResolver` reads the `properties`, `itemProperties` and `slots` of a `RenderedElement` in a dedicated branch, because no generic `Struct` walk reaches them. A rename of any of them changes that branch.
 - See [Output/README.md](../../Output/README.md).
 
 ## Every response format is a structural projection of one rendered forest

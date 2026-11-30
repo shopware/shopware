@@ -17,6 +17,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\It
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\KeyedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\SlicedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDistributor;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
@@ -320,6 +321,24 @@ class ContextDistributorTest extends TestCase
         );
 
         static::assertSame(['product'], array_keys($deliveries[0]->context));
+    }
+
+    #[TestDox('gives an item-scoped mapping no position and writes no key for it')]
+    public function testItemScopedMappingTakesNoPositionAndReceivesNoValue(): void
+    {
+        $itemMapped = StoredElementBuilder::create('Sw:Box', 'child-1')
+            ->withConsumer('items', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+        $mixed = StoredElementBuilder::create('Sw:Box', 'child-2')
+            ->withConsumer('items', ContextType::Single)
+            ->withConsumer('items.cover', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'cover'))
+            ->build();
+        $parent = $this->providerOf('items', IndexedDistributionConfig::simple());
+
+        $deliveries = $this->distributor()->distribute($parent, ['items' => ['first-item', 'second-item']], [$itemMapped, $mixed]);
+
+        static::assertSame([], $deliveries[0]->context);
+        static::assertSame(['items' => 'first-item'], $deliveries[1]->context);
     }
 
     #[TestDox('reports the key a keyed distribution selected on as a distribution referenced key')]

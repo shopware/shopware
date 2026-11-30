@@ -15,6 +15,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-l
                 message: '',
                 extra: { languageA: 'xx_XX', languageB: 'yy_YY' },
                 checkedAt: '2026-11-24T10:00:00+00:00',
+                stale: false,
             },
         };
 

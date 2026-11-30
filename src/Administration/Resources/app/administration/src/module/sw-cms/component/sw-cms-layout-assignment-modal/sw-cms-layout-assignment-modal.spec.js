@@ -97,7 +97,11 @@ responses.addResponse({
     },
 });
 
-async function createWrapper(layoutType = CMS.PAGE_TYPES.LISTING, systemConfigApiServiceOverrides = {}, products = mockProducts) {
+async function createWrapper(
+    layoutType = CMS.PAGE_TYPES.LISTING,
+    systemConfigApiServiceOverrides = {},
+    products = mockProducts,
+) {
     const origin = {
         categories: new EntityCollection(null, null, Shopware.Context.api, new Criteria(1, 25), mockCategories),
     };

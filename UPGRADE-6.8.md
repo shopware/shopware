@@ -233,9 +233,10 @@ For user interfaces that display only one delivery & transaction, there is now a
 If an extension modifies or adds new deliveries or transactions, this should be taken into account.
 To partly comply with old behaviour, primary deliveries are ordered first and primary transactions are ordered last wherever appropriate.
 
-### Administration order list
+### Administration order list and detail page
 
 The order list `sw-order-list` no longer loads the `addresses`, `deliveries` and `transactions` associations, nor `primaryOrderTransaction.paymentMethod`, `primaryOrderDelivery.shippingMethod` and `primaryOrderDelivery.shippingOrderAddress.country`.
+The order detail page `sw-order-detail` no longer loads `transactions.paymentMethod`.
 Read the primary delivery and transaction instead, or add the associations you need to the criteria in your override.
 
 The delivery and transaction helpers of `sw-order-list` were removed.

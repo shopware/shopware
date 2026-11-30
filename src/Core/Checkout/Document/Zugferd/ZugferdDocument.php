@@ -64,6 +64,11 @@ class ZugferdDocument
      */
     private const UNIT_PRICE_DECIMALS = 4;
 
+    /**
+     * Key of the tax rate group for amounts without calculated taxes, equal to the key of a 0% tax rate.
+     */
+    private const ZERO_TAX_RATE_KEY = '0';
+
     private const UNIT_PRICE_NODE_PATH = '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice/ram:ChargeAmount';
 
     /**
@@ -95,6 +100,12 @@ class ZugferdDocument
         self::LINE_TOTAL_AMOUNT => [],
         self::ALLOWANCE_AMOUNT => [],
     ];
+
+    /**
+     * The VAT breakdown (BG-23) is written in the summary, because its basis amounts are the sums of
+     * the line and allowance/charge amounts, which are only known once all of them were added.
+     */
+    private ?CartPrice $taxPrice = null;
 
     public function __construct(
         protected readonly ZugferdDocumentBuilder $zugferdBuilder,
@@ -229,16 +240,14 @@ class ZugferdDocument
             $this->addLineTotalAmount($totalNet);
         }
 
-        $unitCode = $this->getUnitCode($lineItem);
-
         $this->zugferdBuilder
             ->addNewPosition($parentPosition . $lineItem->getPosition())
             ->setDocumentPositionNetPrice(
                 \round($totalNet / $lineItem->getQuantity(), self::UNIT_PRICE_DECIMALS),
                 self::PRICE_BASIS_QUANTITY,
-                $unitCode
+                ZugferdUnitCodes::REC20_PIECE
             )
-            ->setDocumentPositionQuantity($lineItem->getQuantity(), $unitCode)
+            ->setDocumentPositionQuantity($lineItem->getQuantity(), ZugferdUnitCodes::REC20_PIECE)
             ->addDocumentPositionTax($this->getTaxCode($tax), 'VAT', $tax?->getTaxRate() ?? 0.0)
             ->setDocumentPositionLineSummation($totalNet)
             ->setDocumentPositionProductDetails(
@@ -393,21 +402,7 @@ class ZugferdDocument
 
     public function withTaxes(CartPrice $price): self
     {
-        if ($price->getTaxStatus() === CartPrice::TAX_STATE_FREE) {
-            $this->zugferdBuilder->addDocumentTax($this->getTaxCode(null), 'VAT', $price->getTotalPrice(), 0, 0);
-
-            return $this;
-        }
-
-        foreach ($price->getCalculatedTaxes() as $tax) {
-            $this->zugferdBuilder->addDocumentTax(
-                $this->getTaxCode($tax),
-                'VAT',
-                $this->getPriceWithFallback($tax),
-                $tax->getTax(),
-                $tax->getTaxRate()
-            );
-        }
+        $this->taxPrice = $price;
 
         return $this;
     }
@@ -552,23 +547,6 @@ class ZugferdDocument
         return 'Delivery refund';
     }
 
-    private function getUnitCode(OrderLineItemEntity $lineItem): string
-    {
-        $payload = $lineItem->getPayload() ?? [];
-        $uneceCode = $payload['uneceCode'] ?? null;
-        $purchaseUnit = $payload['purchaseUnit'] ?? null;
-
-        if (!\is_string($uneceCode) || $uneceCode === '') {
-            return ZugferdUnitCodes::REC20_PIECE;
-        }
-
-        if (\is_numeric($purchaseUnit) && !FloatComparator::equals((float) $purchaseUnit, 1.0)) {
-            return ZugferdUnitCodes::REC20_PIECE;
-        }
-
-        return $uneceCode;
-    }
-
     private function getPercentageBasisAmount(bool $isPercentage, float $discountValue, float $actualAmount): ?float
     {
         if (!$isPercentage || $discountValue === 0.0) {
@@ -584,55 +562,142 @@ class ZugferdDocument
             throw DocumentException::generationError('Paid amount is greater than order total amount.');
         }
 
-        $lineTotal = $this->calculateTaxes(self::LINE_TOTAL_AMOUNT, $order, $calculator);
-        $chargeAmount = $this->calculateTaxes(self::CHARGE_AMOUNT, $order, $calculator);
-        $allowanceAmount = $this->calculateTaxes(self::ALLOWANCE_AMOUNT, $order, $calculator);
+        $lineAmounts = $this->sumNetAmountsByTaxRate(self::LINE_TOTAL_AMOUNT, $order, $calculator);
+        $chargeAmounts = $this->sumNetAmountsByTaxRate(self::CHARGE_AMOUNT, $order, $calculator);
+        $allowanceAmounts = $this->sumNetAmountsByTaxRate(self::ALLOWANCE_AMOUNT, $order, $calculator);
 
-        $chargeAmount = abs($chargeAmount);
-        $allowanceAmount = abs($allowanceAmount);
+        $lineTotal = round(array_sum($lineAmounts), 2);
+        $chargeAmount = abs(round(array_sum($chargeAmounts), 2));
+        $allowanceAmount = abs(round(array_sum($allowanceAmounts), 2));
 
         if ($order->getAmountTotal() >= 0.0) {
             $lineTotal = abs($lineTotal);
         }
 
+        // BR-CO-13: the tax basis is derived from the document amounts, not taken from the order
+        $taxBasisTotal = round($lineTotal + $chargeAmount - $allowanceAmount, 2);
+
+        $taxTotal = $this->addTaxBreakdown($lineAmounts, $chargeAmounts, $allowanceAmounts)
+            ?? round($order->getAmountTotal() - $order->getAmountNet(), 2);
+
+        // BR-CO-15
+        $grandTotal = round($taxBasisTotal + $taxTotal, 2);
+
         $this->zugferdBuilder
             ->setDocumentSummation(
-                $order->getAmountTotal(),
-                $order->getAmountTotal() - $this->paidAmount,
-                $lineTotal,
-                $chargeAmount,
-                $allowanceAmount,
-                $order->getAmountNet(),
-                $order->getAmountTotal() - $order->getAmountNet(),
-                $order->getAmountNet() - $lineTotal - $chargeAmount + $allowanceAmount,
-                $this->paidAmount
+                grandTotalAmount: $grandTotal,
+                duePayableAmount: $order->getAmountTotal() - $this->paidAmount,
+                lineTotalAmount: $lineTotal,
+                chargeTotalAmount: $chargeAmount,
+                allowanceTotalAmount: $allowanceAmount,
+                taxBasisTotalAmount: $taxBasisTotal,
+                taxTotalAmount: $taxTotal,
+                // BR-CO-16: the order total can differ from the per item rounded net amounts plus taxes,
+                // e.g. for gross prices with vertical tax calculation, so the difference is a rounding amount
+                roundingAmount: round($order->getAmountTotal() - $grandTotal, 2),
+                totalPrepaidAmount: $this->paidAmount,
             );
     }
 
-    private function calculateTaxes(string $type, OrderEntity $order, AmountCalculator $calculator): float
+    /**
+     * Writes the VAT breakdown (BG-23) and returns the tax total (BT-110), or null if no taxes were given.
+     *
+     * @param array<array-key, float> $lineAmounts
+     * @param array<array-key, float> $chargeAmounts
+     * @param array<array-key, float> $allowanceAmounts
+     */
+    private function addTaxBreakdown(array $lineAmounts, array $chargeAmounts, array $allowanceAmounts): ?float
+    {
+        $price = $this->taxPrice;
+        if ($price === null) {
+            return null;
+        }
+
+        // BR-S-08, BR-Z-08: the basis of a VAT category is the sum of its line net amounts plus charges minus allowances
+        $basisAmounts = $lineAmounts;
+        foreach ($chargeAmounts as $rate => $amount) {
+            $basisAmounts[$rate] = ($basisAmounts[$rate] ?? 0.0) + abs($amount);
+        }
+        foreach ($allowanceAmounts as $rate => $amount) {
+            $basisAmounts[$rate] = ($basisAmounts[$rate] ?? 0.0) - abs($amount);
+        }
+
+        if ($price->getTaxStatus() === CartPrice::TAX_STATE_FREE) {
+            $basis = $basisAmounts === [] ? $price->getTotalPrice() : array_sum($basisAmounts);
+            $this->zugferdBuilder->addDocumentTax($this->getTaxCode(null), 'VAT', round($basis, 2), 0, 0);
+
+            return 0.0;
+        }
+
+        $taxTotal = 0.0;
+        foreach ($price->getCalculatedTaxes() as $tax) {
+            $rate = (string) $tax->getTaxRate();
+            $basis = $basisAmounts[$rate] ?? $this->getPriceWithFallback($tax);
+            unset($basisAmounts[$rate]);
+
+            $this->zugferdBuilder->addDocumentTax(
+                $this->getTaxCode($tax),
+                'VAT',
+                round($basis, 2),
+                $tax->getTax(),
+                $tax->getTaxRate()
+            );
+
+            $taxTotal += $tax->getTax();
+        }
+
+        // amounts without calculated taxes are zero rated and need a breakdown of their own (BR-Z-01)
+        if (isset($basisAmounts[self::ZERO_TAX_RATE_KEY])) {
+            $this->zugferdBuilder->addDocumentTax(
+                $this->getTaxCode(null),
+                'VAT',
+                round($basisAmounts[self::ZERO_TAX_RATE_KEY], 2),
+                0,
+                0
+            );
+        }
+
+        return round($taxTotal, 2);
+    }
+
+    /**
+     * Sums the net amounts of the mapped prices per tax rate, rounded per item, as they are written to the document.
+     * This is intentionally independent of the order's tax calculation type: EN16931 requires the totals
+     * to be the plain sums of the written line and allowance/charge amounts (BR-CO-10, BR-CO-11, BR-CO-12),
+     * while a vertical calculation on the total can differ from those sums by a cent.
+     *
+     * @return array<array-key, float> net amount per tax rate
+     */
+    private function sumNetAmountsByTaxRate(string $type, OrderEntity $order, AmountCalculator $calculator): array
     {
         if (!\array_key_exists($type, $this->mappedPrices)) {
             throw DocumentException::generationError(\sprintf('Type "%s" not supported', $type));
         }
 
+        $amounts = [];
+        $taxedPrices = [];
+        foreach ($this->mappedPrices[$type] as $price) {
+            if ($price->getCalculatedTaxes()->count() > 0) {
+                $taxedPrices[] = $price;
+
+                continue;
+            }
+
+            $amounts[self::ZERO_TAX_RATE_KEY] = ($amounts[self::ZERO_TAX_RATE_KEY] ?? 0.0) + $price->getTotalPrice();
+        }
+
         $calculatedTaxes = $calculator->calculateTaxes(
-            new PriceCollection($this->mappedPrices[$type]),
-            $order->getTaxCalculationType() ?? SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            new PriceCollection($taxedPrices),
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
             $order->getTaxStatus() ?? CartPrice::TAX_STATE_NET,
             $order->getItemRounding() ?? new CashRoundingConfig(2, 0.01, true)
         );
 
-        $netTotal = 0.0;
         foreach ($calculatedTaxes as $tax) {
-            $netTotal += $this->getPriceWithFallback($tax);
+            $rate = (string) $tax->getTaxRate();
+            $amounts[$rate] = ($amounts[$rate] ?? 0.0) + $this->getPriceWithFallback($tax);
         }
 
-        if ($calculatedTaxes->count() === 0) {
-            foreach ($this->mappedPrices[$type] as $price) {
-                $netTotal += $this->getPriceWithFallback(null, $price);
-            }
-        }
-
-        return $netTotal;
+        return $amounts;
     }
 }

@@ -1657,6 +1657,22 @@ The `$operator` parameter of `\Shopware\Core\Framework\DataAbstractionLayer\Sear
 
 The unused property was removed.
 
+## Cart deliveries and transactions require an identifier
+
+The `identifier` constructor argument of `Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` became required, and `getIdentifier()` returns a `string`.
+Pass an identifier that is unique within the cart and stays the same for the same delivery or transaction in the next calculation:
+
+```php
+new Delivery($positions, $deliveryDate, $shippingMethod, $location, $shippingCosts, $warehouseId);
+new Transaction($amount, $paymentMethodId, $giftCardId);
+```
+
+Subclasses that override `getIdentifier()` declare the `string` return type.
+
+Converting a cart to an order throws `OrderException::duplicateDeliveryIdentifier()` or `OrderException::duplicateTransactionIdentifier()` when two of its deliveries or two of its transactions share an identifier.
+A cloned delivery or transaction keeps the identifier of the original, so build the new part with its own identifier instead.
+Orders already saved with such duplicates can still be recalculated, converting them to a cart names every repeated delivery or transaction by its id.
+
 ## `ImitateCustomerTokenGenerator::HMAC_HASH_ALGORITHM` removed
 
 The constant was unused.
@@ -2856,6 +2872,12 @@ The old options map to the new ones like this: `-p`/`--plugin-name` becomes `--o
 The computed property `gridPreSelection` and the method `selectInGrid()` of the Administration component `sw-cms-layout-modal` were deprecated and are removed.
 The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
 Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
+
+## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
+The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
 # Storefront
 

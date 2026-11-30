@@ -23,7 +23,7 @@ class ProductConfiguratorLoader implements ResetInterface
     /**
      * @var \WeakMap<SalesChannelContext, array<string, PropertyGroupCollection>>|null
      */
-    private ?\WeakMap $loaded = null;
+    private ?\WeakMap $loadedByContext = null;
 
     /**
      * @internal
@@ -48,7 +48,7 @@ class ProductConfiguratorLoader implements ResetInterface
             return new PropertyGroupCollection();
         }
 
-        $loadedByContext = $this->loaded ??= new \WeakMap();
+        $loadedByContext = $this->loadedByContext ??= new \WeakMap();
         $loaded = $loadedByContext[$context] ?? [];
 
         $key = Hasher::hash([
@@ -75,7 +75,7 @@ class ProductConfiguratorLoader implements ResetInterface
 
     public function reset(): void
     {
-        $this->loaded = null;
+        $this->loadedByContext = null;
     }
 
     /**

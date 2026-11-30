@@ -38,4 +38,9 @@ class ProductPageConfiguratorLoader extends ProductConfiguratorLoader
     ): PropertyGroupCollection {
         return $this->loader->loadFromCombinations($product, $combinations, $context);
     }
+
+    public function reset(): void
+    {
+        $this->loader->reset();
+    }
 }

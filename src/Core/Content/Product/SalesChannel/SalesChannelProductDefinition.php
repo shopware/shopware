@@ -10,6 +10,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiCriteriaAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\LegacyStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Since;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -98,10 +99,13 @@ class SalesChannelProductDefinition extends ProductDefinition implements SalesCh
         $fields->add(
             (new OneToOneAssociationField('seoCategory', 'seoCategory', 'id', CategoryDefinition::class))->addFlags(new ApiAware(), new Runtime())->setDescription('Main category used for SEO URL generation in the current sales channel')
         );
-        $fields->add(
-            // @deprecated tag:v6.8.0 - Read the blob column after the upgrade reconciliation.
-            (new CheapestPriceField(Feature::isActive('v6.8.0.0') ? 'cheapest_price_blob' : 'cheapest_price', 'cheapestPrice'))->addFlags(new WriteProtected(), new Inherited(), new ApiCriteriaAware())
-        );
+        $blobOnly = Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0');
+        $cheapestPrice = new CheapestPriceField(Feature::isActive('v6.8.0.0') || $blobOnly ? 'cheapest_price_blob' : 'cheapest_price', 'cheapestPrice');
+        // @deprecated tag:v6.9.0 - A non-null legacy value remains authoritative until a 6.8 indexing write clears it.
+        if (Feature::isActive('v6.8.0.0') && !$blobOnly) {
+            $cheapestPrice->addFlags(new LegacyStorage('cheapest_price'));
+        }
+        $fields->add($cheapestPrice->addFlags(new WriteProtected(), new Inherited(), new ApiCriteriaAware()));
         $fields->add(
             (new ObjectField('cheapest_price_container', 'cheapestPriceContainer'))->addFlags(new Runtime())
         );

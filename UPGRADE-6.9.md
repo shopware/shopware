@@ -2,6 +2,21 @@
 
 # Core
 
+## Legacy cheapest-price storage removed
+
+The legacy `product.cheapest_price` column and its read fallback were removed.
+Update extensions that read serialized cheapest prices directly to use `product.cheapest_price_blob`; prefer product APIs and indexing for reads and writes.
+The JSON `cheapest_price_accessor` column was unchanged.
+
+The normal 6.9 migration copies remaining non-null legacy values into the blob column in bounded batches and clears the copied legacy values atomically.
+It preserves blob-only prices already migrated by 6.8 indexing and does not recalculate prices.
+Run product price indexing during 6.8 to reduce the work remaining at upgrade time; untouched products still require copying during the 6.9 upgrade.
+Keep storefront traffic stopped until `system:update:finish` completes and the remaining data is available in the blob column.
+
+The destructive migration completes any pending normal copy before dropping the legacy column, so a failed copy retains its source for retry.
+When the normal migration was already recorded as complete, the destructive step only removes the unused legacy column and preserves newer blob values.
+The default safe migration mode retains the unused legacy column for later removal.
+
 ## Document generation v1 removed
 
 The legacy document generation implementation was removed together with the `DOCUMENT_GENERATION_REWORK` feature flag. Document generation v2 is now the only implementation. The full strategy is described in the [migration ADR](adr/2026-08-05-document-generation-v1-to-v2-migration-strategy.md).

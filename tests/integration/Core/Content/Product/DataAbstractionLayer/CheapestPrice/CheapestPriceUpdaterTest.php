@@ -27,23 +27,29 @@ class CheapestPriceUpdaterTest extends TestCase
 
     public function testLegacyWritesStopOnlyAtTheMajorCutover(): void
     {
+        $blobOnly = Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0');
         $ids = new IdsCollection();
         $product = (new ProductBuilder($ids, 'cutover'))->price(100)->build();
         $context = Context::createDefaultContext();
         $connection = static::getContainer()->get(Connection::class);
         static::getContainer()->get('product.repository')->create([$product], $context);
-        $connection->executeStatement('UPDATE product SET cheapest_price = :legacy WHERE id = :id', [
-            'legacy' => 'old-writer',
-            'id' => $ids->getBytes('cutover'),
-        ]);
+        if (!$blobOnly) {
+            $connection->executeStatement('UPDATE product SET cheapest_price = :legacy WHERE id = :id', [
+                'legacy' => 'old-writer',
+                'id' => $ids->getBytes('cutover'),
+            ]);
+        }
 
         static::getContainer()->get(CheapestPriceUpdater::class)->update([$product['id']], $context);
 
-        $row = $connection->fetchAssociative('SELECT cheapest_price, cheapest_price_blob FROM product WHERE id = :id', ['id' => $ids->getBytes('cutover')]);
+        $columns = $blobOnly ? 'cheapest_price_blob' : 'cheapest_price, cheapest_price_blob';
+        $row = $connection->fetchAssociative('SELECT ' . $columns . ' FROM product WHERE id = :id', ['id' => $ids->getBytes('cutover')]);
         static::assertIsArray($row);
         static::assertIsString($row['cheapest_price_blob']);
         Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, $row['cheapest_price_blob']);
-        static::assertSame(Feature::isActive('v6.8.0.0') ? 'old-writer' : $row['cheapest_price_blob'], $row['cheapest_price']);
+        if (!$blobOnly) {
+            static::assertSame(Feature::isActive('v6.8.0.0') ? null : $row['cheapest_price_blob'], $row['cheapest_price']);
+        }
     }
 
     public function testCheapestPriceFilteredBySalesChannelId(): void

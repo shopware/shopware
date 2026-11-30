@@ -460,16 +460,19 @@ Previously, these routes could return unrelated records or fail because the unde
 
 ## Cheapest-price blob storage
 
-Serialized cheapest prices moved from `product.cheapest_price` to `product.cheapest_price_blob`.
-Update extensions that read the column directly; writes should use the product APIs and indexing instead of modifying the serialized payload.
+Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.
+Each indexing write stores the blob and clears the legacy value atomically.
+Reads prefer a non-null legacy value, which can be newer than the blob after an older application instance wrote it, and otherwise use the blob.
+This fallback remains available throughout 6.8, including for inherited product prices.
+There is no full-table cheapest-price backfill during the 6.8 upgrade.
+
+Update extensions that read these SQL columns directly to handle both storage states; prefer the product APIs instead.
+Writes should use the product APIs and indexing instead of modifying the serialized payload.
 The JSON data in `cheapest_price_accessor` is unchanged.
 
-The normal migration copies serialized values byte for byte into the blob column in bounded batches, without recalculating prices.
-Drain older application instances and workers and stop writes before applying the 6.8 migrations.
-Keep storefront traffic stopped until `system:update:finish` completes.
-The destructive migration completes any pending copy before dropping the legacy column, so a failed copy retains its source for retry.
-It does not copy again after 6.8 writers have begun updating only the blob column.
-The default safe migration mode retains the unused legacy column for later removal.
+Stop all 6.7 instances and workers before starting 6.8 indexing writes: 6.7 readers cannot use products whose legacy values have been cleared.
+Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
+The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 
 ## Recovery entity accessors
 

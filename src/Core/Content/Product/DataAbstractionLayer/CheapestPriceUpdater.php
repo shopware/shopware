@@ -43,10 +43,11 @@ class CheapestPriceUpdater
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
-        // @deprecated tag:v6.8.0 - Stop writing the legacy text column after the blob cutover.
-        $priceAssignment = Feature::isActive('v6.8.0.0')
-            ? 'cheapest_price_blob = :price'
-            : 'cheapest_price_blob = :price, cheapest_price = :price';
+        $priceAssignment = 'cheapest_price_blob = :price';
+        // @deprecated tag:v6.9.0 - Remove the legacy column assignment after the remaining data is migrated.
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+            $priceAssignment .= Feature::isActive('v6.8.0.0') ? ', cheapest_price = NULL' : ', cheapest_price = :price';
+        }
 
         $cheapestPrice = new RetryableQuery(
             $this->connection,

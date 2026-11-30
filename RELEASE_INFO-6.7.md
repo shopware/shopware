@@ -8,6 +8,8 @@ Product indexing now also writes serialized cheapest prices to `product.cheapest
 The legacy `cheapest_price` column remains authoritative throughout 6.7 so old and new application instances can share the database during deployment.
 The migration adds the nullable blob column with `ALGORITHM=INSTANT` and fails rather than falling back to a table rebuild when instant DDL is unavailable.
 Operators with customized schemas must arrange the column addition before retrying that migration if their database cannot add it instantly.
+In 6.8, indexing writes the blob and clears the legacy value atomically; reads keep using a non-null legacy value until that product is indexed.
+The remaining data migration and removal of the legacy column are scheduled for 6.9.
 
 ### Faster DAL writes
 

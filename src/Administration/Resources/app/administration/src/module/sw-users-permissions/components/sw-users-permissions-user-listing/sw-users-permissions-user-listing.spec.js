@@ -357,10 +357,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(deleteUser).toHaveBeenCalledTimes(disabled ? 0 : 1);
     });
 
-    /**
-     * @behavior
-     * @see https://github.com/shopware/shopware/pull/23576
-     */
+    /** @characterization */
     it('rejects a delete confirmation after administrator permissions are revoked', async () => {
         const deleteUser = jest.fn().mockResolvedValue(undefined);
         wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);

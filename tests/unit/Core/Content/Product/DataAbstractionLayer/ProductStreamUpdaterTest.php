@@ -444,6 +444,76 @@ class ProductStreamUpdaterTest extends TestCase
         $updater->updateProducts([Uuid::randomHex()], $context);
     }
 
+    public function testUpdateProductsDiffsAgainstTheMappingsReadAfterLockingTheProducts(): void
+    {
+        $productId = Uuid::randomHex();
+        $matchingStreamId = Uuid::randomBytes();
+        $otherStreamId = Uuid::randomBytes();
+
+        $apiFilter = json_encode([[
+            'type' => 'equals',
+            'field' => 'active',
+            'value' => '1',
+        ]]);
+
+        /** @var list<array{sql: string, params: array<mixed>}> $statements */
+        $statements = [];
+
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$statements): int {
+                $statements[] = ['sql' => $sql, 'params' => $params];
+
+                return 1;
+            }
+        );
+        $connection
+            ->expects($this->exactly(3))
+            ->method('fetchAllAssociative')
+            ->willReturnOnConsecutiveCalls(
+                [
+                    ['id' => $matchingStreamId, 'api_filter' => $apiFilter],
+                    ['id' => $otherStreamId, 'api_filter' => $apiFilter],
+                ],
+                [
+                    ['product_stream_id' => $matchingStreamId, 'product_id' => $productId],
+                    ['product_stream_id' => $otherStreamId, 'product_id' => $productId],
+                ],
+                [
+                    ['product_stream_id' => $otherStreamId, 'product_id' => $productId],
+                ],
+            );
+
+        $definition = new ProductDefinition();
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
+            static fn (): array => [$productId],
+            static fn (): array => [],
+        ], $definition);
+
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            $repository,
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            true,
+        );
+
+        $updater->updateProducts([$productId], Context::createDefaultContext());
+
+        $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INSERT IGNORE INTO product_stream_mapping')));
+        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM product_stream_mapping')));
+
+        static::assertCount(1, $inserts);
+        static::assertSame($matchingStreamId, $inserts[0]['params']['streamId']);
+
+        static::assertCount(1, $deletes);
+        static::assertSame($otherStreamId, $deletes[0]['params']['streamId']);
+    }
+
     /**
      * Filters on non-translated fields match the same products in every language, so only
      * one language context has to be searched for them.

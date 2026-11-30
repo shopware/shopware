@@ -190,27 +190,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $streams = $this->connection->fetchAllAssociative('SELECT id, api_filter FROM product_stream WHERE invalid = 0 AND api_filter IS NOT NULL');
 
-        // Every existing mapping of these products, across all streams: mappings of streams that are
-        // not evaluated below (invalid, deleted, unparsable filter) have to be removed as well.
-        /** @var list<array<string, string>> $result */
-        $result = $this->connection->fetchAllAssociative(
-            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds)',
-            ['productIds' => Uuid::fromHexToBytesList($ids)],
-            ['productIds' => ArrayParameterType::BINARY]
-        );
-
-        $oldMatches = FetchModeHelper::group(
-            $result,
-            static fn (array $row): string => (string) $row['product_id']
-        );
-
         $languageContexts = $streams === [] ? [] : $this->getLanguageContexts($context);
 
-        $evaluatedStreamIds = [];
-        /** @var list<array{streamId: string, productIds: list<string>}> $matches */
-        $matches = [];
-        /** @var array<string, list<string>> $deletesByStream */
-        $deletesByStream = [];
+        /** @var array<string, list<string>> $matchesByStream */
+        $matchesByStream = [];
 
         foreach ($streams as $stream) {
             $filter = json_decode((string) $stream['api_filter'], true, 512, \JSON_THROW_ON_ERROR);
@@ -218,7 +201,6 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
-            $oldMatchesOfStream = $oldMatches[$stream['id']] ?? [];
             $criteria = $this->getCriteria($filter, $ids);
 
             if ($criteria === null) {
@@ -233,49 +215,33 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
-            $evaluatedStreamIds[] = $stream['id'];
-
-            $toBeDeleted = array_values(array_diff($oldMatchesOfStream, $matchedIds));
-            $toBeAdded = array_values(array_diff($matchedIds, $oldMatchesOfStream));
-
-            if ($toBeAdded !== []) {
-                $matches[] = ['streamId' => (string) $stream['id'], 'productIds' => $toBeAdded];
-            }
-
-            if ($toBeDeleted !== []) {
-                $deletesByStream[$stream['id']] = Uuid::fromHexToBytesList($toBeDeleted);
-            }
+            $matchesByStream[(string) $stream['id']] = $matchedIds;
         }
 
-        // mappings of streams that were not evaluated above no longer apply to any of the products
-        foreach (array_diff(array_keys($oldMatches), $evaluatedStreamIds) as $obsoleteStreamId) {
-            $deletesByStream[$obsoleteStreamId] = Uuid::fromHexToBytesList($ids);
-        }
-
-        if ($deletesByStream === [] && $matches === []) {
+        if ($this->diffMappings($ids, $matchesByStream) === ['inserts' => [], 'deletes' => []]) {
             return;
         }
 
         // deleting and inserting in one transaction keeps readers from seeing a product that is
         // temporarily missing from a stream it still belongs to
-        RetryableTransaction::retryable($this->connection, function () use ($ids, $matches, $deletesByStream): void {
-            if ($matches !== []) {
-                $this->lockProducts($ids);
-            }
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $matchesByStream): void {
+            $this->lockProducts($ids);
 
-            foreach ($deletesByStream as $streamId => $productIds) {
+            ['inserts' => $inserts, 'deletes' => $deletes] = $this->diffMappings($ids, $matchesByStream);
+
+            foreach ($deletes as $streamId => $productIds) {
                 $this->connection->executeStatement(
                     'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
                     [
                         'ids' => $productIds,
-                        'streamId' => $streamId,
+                        'streamId' => (string) $streamId,
                     ],
                     ['ids' => ArrayParameterType::BINARY],
                 );
             }
 
-            foreach ($matches as $match) {
-                $this->insertMappings($match['productIds'], $match['streamId']);
+            foreach ($inserts as $streamId => $productIds) {
+                $this->insertMappings($productIds, (string) $streamId);
             }
         });
     }
@@ -289,6 +255,54 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
     public function getDecorated(): EntityIndexer
     {
         throw new DecorationPatternException(static::class);
+    }
+
+    /**
+     * @param string[] $ids
+     * @param array<string, list<string>> $matchesByStream
+     *
+     * @return array{inserts: array<string, list<string>>, deletes: array<string, array<string>>}
+     */
+    private function diffMappings(array $ids, array $matchesByStream): array
+    {
+        // Every existing mapping of these products, across all streams: mappings of streams that were
+        // not evaluated (invalid, deleted, unparsable filter) have to be removed as well.
+        /** @var list<array<string, string>> $result */
+        $result = $this->connection->fetchAllAssociative(
+            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds)',
+            ['productIds' => Uuid::fromHexToBytesList($ids)],
+            ['productIds' => ArrayParameterType::BINARY]
+        );
+
+        $oldMatches = FetchModeHelper::group(
+            $result,
+            static fn (array $row): string => (string) $row['product_id']
+        );
+
+        $inserts = [];
+        $deletes = [];
+
+        foreach ($matchesByStream as $streamId => $matchedIds) {
+            $oldMatchesOfStream = $oldMatches[$streamId] ?? [];
+
+            $toBeAdded = array_values(array_diff($matchedIds, $oldMatchesOfStream));
+            $toBeDeleted = array_values(array_diff($oldMatchesOfStream, $matchedIds));
+
+            if ($toBeAdded !== []) {
+                $inserts[$streamId] = $toBeAdded;
+            }
+
+            if ($toBeDeleted !== []) {
+                $deletes[$streamId] = Uuid::fromHexToBytesList($toBeDeleted);
+            }
+        }
+
+        // mappings of streams that were not evaluated no longer apply to any of the products
+        foreach (array_keys(array_diff_key($oldMatches, $matchesByStream)) as $obsoleteStreamId) {
+            $deletes[$obsoleteStreamId] = Uuid::fromHexToBytesList($ids);
+        }
+
+        return ['inserts' => $inserts, 'deletes' => $deletes];
     }
 
     /**

@@ -118,7 +118,7 @@ async function changeFilterCriteria(wrapper, criteria) {
     return wrapper.vm.filterCriteria;
 }
 
-describe('src/module/sw-order/page/sw-order-list delivery and payment columns', () => {
+describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
     afterEach(() => {
         Shopware.Component.getOverrideRegistry().delete('sw-order-list');
     });
@@ -143,11 +143,9 @@ describe('src/module/sw-order/page/sw-order-list delivery and payment columns', 
     it.activeFeatureFlags(['v6.8.0.0'])('shows only the primary delivery and transaction', async () => {
         const wrapper = await createWrapper();
         await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
-        const filter = Criteria.equals('orderNumber', '10000');
 
         expect(wrapper.text()).toContain('10000');
         expect(wrapper.text()).not.toContain('Fallback');
-        expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
     });
 
     describe('core use of the deprecated members', () => {

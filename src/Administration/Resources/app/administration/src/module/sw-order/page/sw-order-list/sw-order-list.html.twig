@@ -193,7 +193,7 @@
 
                 {% block sw_order_list_grid_columns_delivery_address %}
                 <template #column-primaryOrderDelivery.shippingOrderAddress.street="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else` branch will be removed, every order has a primaryOrderDelivery in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <template v-if="item.primaryOrderDelivery?.shippingOrderAddress">
                             <span v-if="item.primaryOrderDelivery.shippingOrderAddress.company">{{ item.primaryOrderDelivery.shippingOrderAddress.company }}<span v-if="item.primaryOrderDelivery.shippingOrderAddress.department"> - {{ item.primaryOrderDelivery.shippingOrderAddress.department }}</span>,</span>
@@ -235,7 +235,7 @@
 
                 {% block sw_order_list_grid_columns_transaction_state %}
                 <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else` branch will be removed, every order has a primaryOrderTransaction in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <div
                             v-if="item.primaryOrderTransaction?.stateMachineState"
@@ -265,7 +265,7 @@
 
                 {% block sw_order_list_grid_columns_delivery_state %}
                 <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
-                    {# @deprecated tag:v6.8.0 - The `v-else` branch will be removed, every order has a primaryOrderDelivery in 6.8 #}
+                    {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                     <template v-if="feature.isActive('v6.8.0.0')">
                         <div
                             v-if="item.primaryOrderDelivery?.stateMachineState"
@@ -475,7 +475,7 @@
 
                         {% block sw_order_list_bulk_edit_grid_columns_transaction_state %}
                         <template #column-primaryOrderTransaction.stateMachineState.name="{ item }">
-                            {# @deprecated tag:v6.8.0 - The `v-else` branch will be removed, every order has a primaryOrderTransaction in 6.8 #}
+                            {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderTransaction in 6.8 #}
                             <template v-if="feature.isActive('v6.8.0.0')">
                                 <sw-label
                                     v-if="item.primaryOrderTransaction?.stateMachineState"
@@ -497,7 +497,7 @@
 
                         {% block sw_order_list_bulk_edit_grid_columns_delivery_state %}
                         <template #column-primaryOrderDelivery.stateMachineState.name="{ item }">
-                            {# @deprecated tag:v6.8.0 - The `v-else` branch will be removed, every order has a primaryOrderDelivery in 6.8 #}
+                            {# @deprecated tag:v6.8.0 - The `v-else-if` branch will be removed and only the content of the `v-if` template stays, every order has a primaryOrderDelivery in 6.8 #}
                             <template v-if="feature.isActive('v6.8.0.0')">
                                 <sw-label
                                     v-if="item.primaryOrderDelivery?.stateMachineState"

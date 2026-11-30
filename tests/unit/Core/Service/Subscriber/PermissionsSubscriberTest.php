@@ -3,11 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Service\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Event\PermissionsGrantedEvent;
 use Shopware\Core\Service\Event\PermissionsRevokedEvent;
@@ -29,9 +27,7 @@ class PermissionsSubscriberTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestWith([false, 1])]
-    #[TestWith([true, 0])]
-    public function testReevaluatesServicesAndSchedulesInstallOnGrantUnlessTheFirstRunWizardIsPending(bool $frwPending, int $scheduled): void
+    public function testReevaluatesServicesAndSchedulesInstallOnGrant(): void
     {
         $consent = new PermissionsConsent(
             identifier: 'test-identifier',
@@ -48,12 +44,9 @@ class PermissionsSubscriberTest extends TestCase
             ->with($this->context);
 
         $serviceInstaller = $this->createMock(AllServiceInstaller::class);
-        $serviceInstaller->expects($this->exactly($scheduled))->method('scheduleInstall');
+        $serviceInstaller->expects($this->once())->method('scheduleInstall');
 
-        $firstRunWizardService = static::createStub(FirstRunWizardService::class);
-        $firstRunWizardService->method('frwShouldRun')->willReturn($frwPending);
-
-        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller, $firstRunWizardService))->onGranted($event);
+        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller))->onGranted($event);
     }
 
     public function testReevaluatesServicesOnRevoke(): void
@@ -75,7 +68,7 @@ class PermissionsSubscriberTest extends TestCase
         $serviceInstaller = $this->createMock(AllServiceInstaller::class);
         $serviceInstaller->expects($this->never())->method('scheduleInstall');
 
-        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller, static::createStub(FirstRunWizardService::class)))->reevaluateServices($event);
+        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller))->reevaluateServices($event);
     }
 
     public function testSubscribedEvents(): void

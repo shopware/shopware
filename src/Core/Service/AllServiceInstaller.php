@@ -7,7 +7,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\DTO\Service;
 use Shopware\Core\Service\Event\NewServicesInstalledEvent;
-use Shopware\Core\Service\Message\InstallServicesMessage;
+use Shopware\Core\Service\ScheduledTask\InstallServicesTask;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -60,7 +60,7 @@ class AllServiceInstaller
 
     public function scheduleInstall(): void
     {
-        $this->messageBus->dispatch(new InstallServicesMessage());
+        $this->messageBus->dispatch(new InstallServicesTask());
     }
 
     /**

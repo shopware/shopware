@@ -648,8 +648,8 @@ class ProductConfiguratorLoaderTest extends TestCase
     {
         return new StaticEntityRepository(array_map(
             fn () => new PropertyGroupOptionCollection([
-                $this->buildOption(self::RED_ID, 'Red', self::COLOR_GROUP_ID, 'Color', 1, settingPosition: 1),
-                $this->buildOption(self::BLUE_ID, 'Blue', self::COLOR_GROUP_ID, 'Color', 1, settingPosition: 2),
+                $this->buildOption(self::RED_ID, 'Red', self::COLOR_GROUP_ID, 'Color', groupPosition: 1, settingPosition: 1),
+                $this->buildOption(self::BLUE_ID, 'Blue', self::COLOR_GROUP_ID, 'Color', groupPosition: 1, settingPosition: 2),
             ]),
             range(1, $searches)
         ));

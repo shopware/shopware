@@ -167,8 +167,12 @@ class WriteContext
 
         $mapping = [];
         $languages = $this->getLanguages();
-        // Child languages may share the locale of their parent. Later entries win, so the system language is mapped last.
-        uasort($languages, static fn (array $a, array $b): int => self::localeMappingPriority($a) <=> self::localeMappingPriority($b));
+        // Several languages may share a locale. Later entries win, so the system language is mapped last,
+        // root languages before it and child languages first. Languages of equal priority are ordered by ID.
+        uasort(
+            $languages,
+            static fn (array $a, array $b): int => [self::localeMappingPriority($a), $b['id']] <=> [self::localeMappingPriority($b), $a['id']],
+        );
         foreach ($languages as $language) {
             if (!$language['code']) {
                 continue;
@@ -180,7 +184,7 @@ class WriteContext
     }
 
     /**
-     * @param array{id: string, code: string, parentId?: ?string, parentCode?: ?string} $language
+     * @param value-of<LanguageData> $language
      */
     private static function localeMappingPriority(array $language): int
     {

@@ -40,7 +40,6 @@ methods
   onAddChannel(id: any): any
   onOpenDetail(id: any): any
   showAgenticCommerceType(): any  [deprecated tag:v6.8.0]
-  showAgenticCommerceTypeDeprecated(): any  [deprecated tag:v6.8.0] [private]
 
 blocks
   sw_sales_channel_modal_grid

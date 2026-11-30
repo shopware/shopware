@@ -6,6 +6,7 @@
 
 import { mount } from '@vue/test-utils';
 import SystemConfigApiService from 'src/core/service/api/system-config.api.service';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const mockSave = jest.fn(() => Promise.resolve());
 const mockGet = jest.fn();
@@ -718,7 +719,8 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
         expect(wrapper.vm.productComparison.showTemplateModal).toBe(false);
     });
 
-    it('should return true when required agentic commerce fields have values', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
+    it.deprecated('v6.8.0.0')('should return true when required agentic commerce fields have values', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
 
@@ -740,7 +742,10 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
             ],
         });
 
-        expect(wrapper.vm.validateAgenticCommerceExportConfigDeprecated()).toBe(true);
+        expect(wrapper.vm.validateAgenticCommerceExportConfig()).toBe(true);
+        expect(deprecations).toHaveTriggered(
+            'sw-sales-channel-detail.validateAgenticCommerceExportConfig() is deprecated. Will be removed.',
+        );
         expect(wrapper.vm.agenticCommerceExportConfig[0].errors).toEqual({});
     });
 
@@ -769,7 +774,10 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
                 ],
             });
 
-            const result = wrapper.vm.validateAgenticCommerceExportConfigDeprecated();
+            const result = wrapper.vm.validateAgenticCommerceExportConfig();
+            expect(deprecations).toHaveTriggered(
+                'sw-sales-channel-detail.validateAgenticCommerceExportConfig() is deprecated. Will be removed.',
+            );
 
             expect(result).toBe(false);
             expect(
@@ -933,45 +941,52 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
         });
     });
 
-    it('should ignore required fields of inactive providers when validating agentic commerce config', async () => {
-        const wrapper = await createWrapper({
-            salesChannelResponse: {
-                typeId: Shopware.Defaults.agenticCommerceTypeId,
-                productExports: {
-                    first: () => ({ provider: 'google' }),
+    // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
+    it.deprecated('v6.8.0.0')(
+        'should ignore required fields of inactive providers when validating agentic commerce config',
+        async () => {
+            const wrapper = await createWrapper({
+                salesChannelResponse: {
+                    typeId: Shopware.Defaults.agenticCommerceTypeId,
+                    productExports: {
+                        first: () => ({ provider: 'google' }),
+                    },
                 },
-            },
-        });
-        await flushPromises();
+            });
+            await flushPromises();
 
-        await wrapper.setData({
-            agenticCommerceExportConfig: [
-                {
-                    provider: 'open-ai',
-                    elements: [
-                        {
-                            name: 'core.openAiProductExport.returnPolicyUrl',
-                            config: { required: true },
-                        },
-                    ],
-                    values: {},
-                    errors: {},
-                    isLoaded: true,
-                    isLoading: false,
-                },
-                {
-                    provider: 'google',
-                    elements: [],
-                    values: {},
-                    errors: {},
-                    isLoaded: true,
-                    isLoading: false,
-                },
-            ],
-        });
+            await wrapper.setData({
+                agenticCommerceExportConfig: [
+                    {
+                        provider: 'open-ai',
+                        elements: [
+                            {
+                                name: 'core.openAiProductExport.returnPolicyUrl',
+                                config: { required: true },
+                            },
+                        ],
+                        values: {},
+                        errors: {},
+                        isLoaded: true,
+                        isLoading: false,
+                    },
+                    {
+                        provider: 'google',
+                        elements: [],
+                        values: {},
+                        errors: {},
+                        isLoaded: true,
+                        isLoading: false,
+                    },
+                ],
+            });
 
-        expect(wrapper.vm.productExport.provider).toBe('google');
-        expect(wrapper.vm.validateAgenticCommerceExportConfigDeprecated()).toBe(true);
-        expect(wrapper.vm.agenticCommerceExportConfig[0].errors).toEqual({});
-    });
+            expect(wrapper.vm.productExport.provider).toBe('google');
+            expect(wrapper.vm.validateAgenticCommerceExportConfig()).toBe(true);
+            expect(deprecations).toHaveTriggered(
+                'sw-sales-channel-detail.validateAgenticCommerceExportConfig() is deprecated. Will be removed.',
+            );
+            expect(wrapper.vm.agenticCommerceExportConfig[0].errors).toEqual({});
+        },
+    );
 });

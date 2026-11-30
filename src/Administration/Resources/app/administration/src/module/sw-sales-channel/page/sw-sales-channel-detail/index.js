@@ -155,7 +155,7 @@ export default {
                 'sw-sales-channel-detail.showAgenticCommerceDeprecationBanner is deprecated. Will be removed.',
             );
 
-            return this.isAgenticCommerceDeprecated && !this.hasSwagAgenticCommercePluginDeprecated;
+            return this.isAgenticCommerceDeprecated && !readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin');
         },
 
         /**
@@ -176,22 +176,6 @@ export default {
 
         /**
          * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `hasSwagAgenticCommercePlugin`
-         *
-         * Reads `hasSwagAgenticCommercePlugin` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Returns `false` with the 6.8 flag, as if the member were removed.
-         */
-        hasSwagAgenticCommercePluginDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return false;
-            }
-
-            return readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin');
-        },
-
-        /**
-         * @private
          * @deprecated tag:v6.8.0 - Will be removed with `showAgenticCommerceDeprecationBanner`
          *
          * Reads `showAgenticCommerceDeprecationBanner` for core with its deprecation silenced,
@@ -207,12 +191,12 @@ export default {
         },
 
         isProductExportChannel() {
-            // @deprecated tag:v6.8.0 - The Agentic Commerce check will be removed
-            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated) {
-                return true;
+            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.isProductComparison;
             }
 
-            return this.isProductComparison;
+            return this.isProductComparison || this.isAgenticCommerceDeprecated;
         },
 
         salesChannelDetailTabs() {
@@ -234,14 +218,16 @@ export default {
 
             const tabs = [createRouteTab('sw-sales-channel.detail.tabBase', 'sw.sales.channel.detail.base')];
 
-            // @deprecated tag:v6.8.0 - The Agentic Commerce tab will be removed
-            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated && !this.isLoading) {
-                tabs.push(
-                    createRouteTab(
-                        'sw-sales-channel.detail.productExport.tabInsights',
-                        'sw.sales.channel.detail.productExportInsights',
-                    ),
-                );
+            // @deprecated tag:v6.8.0 - Will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+                    tabs.push(
+                        createRouteTab(
+                            'sw-sales-channel.detail.productExport.tabInsights',
+                            'sw.sales.channel.detail.productExportInsights',
+                        ),
+                    );
+                }
             }
 
             if (this.isHeadless || this.isStorefront) {
@@ -256,14 +242,16 @@ export default {
                 );
             }
 
-            // @deprecated tag:v6.8.0 - The Agentic Commerce tab will be removed
-            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated && !this.isLoading) {
-                tabs.push(
-                    createRouteTab(
-                        'sw-sales-channel.detail.agenticCommerce.tabIntegration',
-                        'sw.sales.channel.detail.agenticCommerceIntegration',
-                    ),
-                );
+            // @deprecated tag:v6.8.0 - Will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+                    tabs.push(
+                        createRouteTab(
+                            'sw-sales-channel.detail.agenticCommerce.tabIntegration',
+                            'sw.sales.channel.detail.agenticCommerceIntegration',
+                        ),
+                    );
+                }
             }
 
             if (this.isProductExportChannel && !this.isLoading) {
@@ -362,22 +350,6 @@ export default {
                 },
             ];
         },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `defaultAgenticCommerceExportConfig`
-         *
-         * Reads `defaultAgenticCommerceExportConfig` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Returns no entries with the 6.8 flag, as if the member were removed.
-         */
-        defaultAgenticCommerceExportConfigDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return [];
-            }
-
-            return readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig');
-        },
     },
 
     watch: {
@@ -443,12 +415,15 @@ export default {
             const hasRouteId = Boolean(this.$route.params.id);
             const hasRouteTypeId = Boolean(this.$route.params.typeId);
 
-            if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
-                // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
-                if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                    this.loadAgenticCommerceExportConfigDeprecated();
+            // @deprecated tag:v6.8.0 - Will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
+                    // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        void this.loadAgenticCommerceExportConfig();
+                    });
+                    return;
                 }
-                return;
             }
 
             if (!hasRouteId) {
@@ -456,10 +431,14 @@ export default {
             }
 
             if (hasRouteTypeId) {
-                // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
+                // @deprecated tag:v6.8.0 - Will be removed
                 if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                    this.loadAgenticCommerceExportConfigDeprecated();
+                    // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        void this.loadAgenticCommerceExportConfig();
+                    });
                 }
+
                 return;
             }
 
@@ -483,10 +462,14 @@ export default {
                     }
 
                     this.generateAccessUrl();
-                    // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
+                    // @deprecated tag:v6.8.0 - Will be removed
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                        this.loadAgenticCommerceExportConfigDeprecated();
+                        // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                        Shopware.Feature.silence('V6_8_0_0', () => {
+                            void this.loadAgenticCommerceExportConfig();
+                        });
                     }
+
                     this.detectCurrentTemplate();
 
                     this.isLoading = false;
@@ -663,10 +646,12 @@ export default {
                 return;
             }
 
-            // @deprecated tag:v6.8.0 - The Agentic Commerce config validation will be removed
-            if (!Shopware.Feature.isActive('V6_8_0_0') && !this.validateAgenticCommerceExportConfigDeprecated()) {
-                this.isLoading = false;
-                return;
+            // @deprecated tag:v6.8.0 - Will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (!Shopware.Feature.silence('V6_8_0_0', () => this.validateAgenticCommerceExportConfig())) {
+                    this.isLoading = false;
+                    return;
+                }
             }
 
             const saveSuccessful = await this.saveSalesChannel();
@@ -675,72 +660,20 @@ export default {
                 return;
             }
 
-            // @deprecated tag:v6.8.0 - The Agentic Commerce config save will be removed
-            if (!Shopware.Feature.isActive('V6_8_0_0') && !(await this.saveAgenticCommerceExportConfigDeprecated())) {
-                return;
+            // @deprecated tag:v6.8.0 - Will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                let configSaving;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    configSaving = this.saveAgenticCommerceExportConfig();
+                });
+
+                if (!(await configSaving)) {
+                    return;
+                }
             }
 
             this.loadEntityData();
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `validateAgenticCommerceExportConfig`
-         *
-         * Calls `validateAgenticCommerceExportConfig` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Reports a valid config with the 6.8 flag, as if the member were removed.
-         */
-        validateAgenticCommerceExportConfigDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return true;
-            }
-
-            return Shopware.Feature.silence('V6_8_0_0', () => this.validateAgenticCommerceExportConfig());
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `loadAgenticCommerceExportConfig`
-         *
-         * Calls `loadAgenticCommerceExportConfig` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Does nothing with the 6.8 flag, as if the member were removed.
-         */
-        loadAgenticCommerceExportConfigDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return Promise.resolve();
-            }
-
-            // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
-            let loading;
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                loading = this.loadAgenticCommerceExportConfig();
-            });
-
-            return loading;
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `saveAgenticCommerceExportConfig`
-         *
-         * Calls `saveAgenticCommerceExportConfig` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Reports a successful save with the 6.8 flag, as if the member were removed.
-         */
-        saveAgenticCommerceExportConfigDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return Promise.resolve(true);
-            }
-
-            // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
-            let saving;
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                saving = this.saveAgenticCommerceExportConfig();
-            });
-
-            return saving;
         },
 
         /** @deprecated tag:v6.8.0 - Will be removed */
@@ -752,7 +685,8 @@ export default {
 
             const requiredError = new ShopwareError({ code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3' });
             const activeProvider =
-                this.productExport?.provider ?? this.defaultAgenticCommerceExportConfigDeprecated[0]?.provider;
+                this.productExport?.provider ??
+                readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig')[0]?.provider;
             let isValid = true;
 
             const activeEntries = this.agenticCommerceExportConfig.filter((entry) => {
@@ -779,7 +713,8 @@ export default {
             // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
             await Promise.resolve();
 
-            this.agenticCommerceExportConfig = this.defaultAgenticCommerceExportConfigDeprecated.map((configEntry) => {
+            const defaultConfig = readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig');
+            this.agenticCommerceExportConfig = defaultConfig.map((configEntry) => {
                 return {
                     ...configEntry,
                     elements: [],

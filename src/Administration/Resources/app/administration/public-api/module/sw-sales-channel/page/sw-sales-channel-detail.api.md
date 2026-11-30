@@ -45,9 +45,7 @@ computed
   allowSaving: any
   customFieldRepository: any  [deprecated tag:v6.8.0]
   defaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0]
-  defaultAgenticCommerceExportConfigDeprecated: any  [deprecated tag:v6.8.0] [private]
   hasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0]
-  hasSwagAgenticCommercePluginDeprecated: any  [deprecated tag:v6.8.0] [private]
   identifier: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]
   isAgenticCommerceDeprecated: any  [deprecated tag:v6.8.0] [private]
@@ -81,7 +79,6 @@ methods
   getSalesChannelEntityName(): any
   isRequiredFieldEmpty(value: any): any
   loadAgenticCommerceExportConfig(): Promise<any>  [deprecated tag:v6.8.0]
-  loadAgenticCommerceExportConfigDeprecated(): any  [deprecated tag:v6.8.0] [private]
   loadCustomFieldSets(): any
   loadEntityData(): any
   loadProductExportTemplates(): any
@@ -95,14 +92,12 @@ methods
   onTemplateSelected(templateName: any): any
   prepareSaveData(): any
   saveAgenticCommerceExportConfig(): Promise<any>  [deprecated tag:v6.8.0]
-  saveAgenticCommerceExportConfigDeprecated(): any  [deprecated tag:v6.8.0] [private]
   saveFinish(): any
   saveOnLanguageChange(): Promise<any>
   saveSalesChannel(): Promise<any>
   setInvalidFileName(invalidFileName: any): any
   updateAnalytics(): any
   validateAgenticCommerceExportConfig(): any  [deprecated tag:v6.8.0]
-  validateAgenticCommerceExportConfigDeprecated(): any  [deprecated tag:v6.8.0] [private]
   validateRequiredSalesChannelFields(): any
 
 blocks

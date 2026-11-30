@@ -104,31 +104,22 @@ export default {
             return Shopware.Feature.silence('V6_8_0_0', () => this.isAgenticCommerceSalesChannelType(salesChannelTypeId));
         },
 
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `showAgenticCommerceType`
-         *
-         * Calls `showAgenticCommerceType` for core with its deprecation silenced,
-         * so an override of it keeps working.
-         * Returns `false` with the 6.8 flag, as if the member were removed.
-         */
-        showAgenticCommerceTypeDeprecated() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                return false;
-            }
-
-            return Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType());
-        },
-
         isProductComparisonSalesChannelType(salesChannelTypeId) {
             return salesChannelTypeId === Defaults.productComparisonTypeId;
         },
 
         getTooltip(item) {
-            // @deprecated tag:v6.8.0 - The Agentic Commerce message will be removed
+            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return {
+                    message: this.$t('sw-sales-channel.modal.messageNoProductStreams'),
+                    showOnDisabledElements: true,
+                    disabled: !this.isDisabled(item),
+                };
+            }
+
             const isDisabledAgenticCommerceType =
-                !Shopware.Feature.isActive('V6_8_0_0') &&
-                !this.showAgenticCommerceTypeDeprecated() &&
+                !Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
                 this.isAgenticCommerceSalesChannelTypeDeprecated(item.id);
             const messageKey = isDisabledAgenticCommerceType
                 ? 'sw-sales-channel.modal.messageAgenticCommerce'
@@ -142,15 +133,15 @@ export default {
         },
 
         isDisabled(item) {
-            if (this.addChannelAction.disabled(item.id)) {
-                return true;
+            // @deprecated tag:v6.8.0 - Only the body of this `if` stays, the code after it will be removed
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.addChannelAction.disabled(item.id);
             }
 
-            // @deprecated tag:v6.8.0 - The Agentic Commerce check will be removed
             return (
-                !Shopware.Feature.isActive('V6_8_0_0') &&
-                !this.showAgenticCommerceTypeDeprecated() &&
-                this.isAgenticCommerceSalesChannelTypeDeprecated(item.id)
+                this.addChannelAction.disabled(item.id) ||
+                (!Shopware.Feature.silence('V6_8_0_0', () => this.showAgenticCommerceType()) &&
+                    this.isAgenticCommerceSalesChannelTypeDeprecated(item.id))
             );
         },
 

@@ -27,6 +27,7 @@ computed
   categoryDescription: string  [private]
   categoryName: string  [private]
   checkedAt: string | null  [private]
+  checkedAtLabel: string  [private]
   hasDetails: boolean  [private]
   hasPanel: boolean  [private]
   label: string  [private]

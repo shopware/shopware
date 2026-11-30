@@ -3,7 +3,32 @@ import Plugin from 'src/plugin-system/plugin.class';
 // @ts-ignore
 import type NativeEventEmitter from 'src/helper/emitter.helper';
 import type { QuickView } from '@shopware-ag/dive/quickview';
+import type { StateData } from '@shopware-ag/dive/state';
 import { loadDIVE } from './utils/spatial-dive-load-util';
+
+/**
+ * Fetches the scene state behind the URL, or null when it cannot be loaded.
+ */
+async function loadSceneState(sceneStateUrl: string): Promise<StateData | null> {
+    try {
+        const response = await fetch(sceneStateUrl, { headers: { Accept: 'application/json' } });
+
+        if (!response.ok) {
+            return null;
+        }
+
+        const state: unknown = await response.json();
+
+        // A string would be loaded as a model URI, so only a plain object counts as scene state.
+        if (typeof state !== 'object' || state === null || Array.isArray(state)) {
+            return null;
+        }
+
+        return state as StateData;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * @package innovation
@@ -23,6 +48,7 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     public options!: {
         modelUrl: string;
         sliderPosition: number;
+        sceneStateUrl?: string | null;
     };
 
     protected dive: QuickView | undefined;
@@ -141,9 +167,20 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     }
 
     /**
-     * Builds the viewer for this canvas. Returning null leaves the canvas empty.
+     * Builds the viewer for this canvas: from the scene state behind `sceneStateUrl` when the option is set,
+     * from the model URL otherwise. Returning null leaves the canvas empty.
      */
     protected async createQuickView(modelUrl: string): Promise<QuickView | null> {
+        if (this.options.sceneStateUrl) {
+            const state = await loadSceneState(this.options.sceneStateUrl);
+
+            if (state === null) {
+                return null;
+            }
+
+            return window.DIVEQuickViewPlugin.QuickView(state, { autoStart: false, canvas: this.canvas });
+        }
+
         return window.DIVEQuickViewPlugin.QuickView(modelUrl, { autoStart: false, canvas: this.canvas });
     }
 

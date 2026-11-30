@@ -68,6 +68,7 @@ class DocumentUploaderTest extends TestCase
         $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
             static function (Criteria $criteria, Context $context) use ($orderId, $orderVersionId): OrderCollection {
                 static::assertSame([$orderId], $criteria->getIds());
+                static::assertSame(['versionId', 'salesChannelId'], $criteria->getFields());
                 static::assertSame($orderVersionId, $context->getVersionId());
 
                 $order = new OrderEntity();

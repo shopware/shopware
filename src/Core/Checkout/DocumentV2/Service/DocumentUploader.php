@@ -73,20 +73,25 @@ final readonly class DocumentUploader
     private function loadDisplayInCustomerAccount(DocumentUploadRequest $uploadRequest, Context $context): bool
     {
         $order = $this->orderRepository
-            ->search(new Criteria([$uploadRequest->orderId]), $context->createWithVersionId($uploadRequest->orderVersionId))
+            ->search(
+                (new Criteria([$uploadRequest->orderId]))->addFields(['versionId', 'salesChannelId']),
+                $context->createWithVersionId($uploadRequest->orderVersionId),
+            )
             ->getEntities()
             ->first();
 
-        if ($order === null || $order->getVersionId() !== $uploadRequest->orderVersionId) {
+        if ($order === null || $order->get('versionId') !== $uploadRequest->orderVersionId) {
             throw DocumentV2Exception::orderNotFound($uploadRequest->orderId);
         }
+
+        $salesChannelId = $order->get('salesChannelId');
 
         $configCriteria = (new Criteria())
             ->addFilter(
                 new EqualsFilter('typeName', $uploadRequest->documentType),
                 new OrFilter([
                     new EqualsFilter('global', true),
-                    new EqualsFilter('salesChannels.salesChannelId', $order->getSalesChannelId()),
+                    new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
                 ]),
             );
 

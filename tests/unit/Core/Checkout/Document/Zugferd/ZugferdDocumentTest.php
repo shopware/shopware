@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -117,7 +118,7 @@ class ZugferdDocumentTest extends TestCase
      * @param string[] $expected
      */
     #[DataProvider('dataProviderDifferentType')]
-    public function testDifferentTaxCalculationType(string $calculationType, bool $isGross, array $expected): void
+    public function testDifferentTaxCalculationType(string $calculationType, bool $isGross, float $orderAmount, array $expected): void
     {
         $position = 0;
         $order = new OrderEntity();
@@ -169,9 +170,9 @@ class ZugferdDocumentTest extends TestCase
 
         if ($isGross) {
             $order->setAmountTotal(round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2));
-            $order->setAmountNet((float) $expected[3]);
+            $order->setAmountNet($orderAmount);
         } else {
-            $order->setAmountTotal((float) $expected[5]);
+            $order->setAmountTotal($orderAmount);
             $order->setAmountNet(round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2));
         }
 
@@ -187,32 +188,150 @@ class ZugferdDocumentTest extends TestCase
     }
 
     /**
-     * @return array<array{0: string, 1: bool, 2: string[]}>
+     * The expected amounts are: line total, charge total, allowance total, tax basis total, tax total,
+     * grand total, prepaid amount, due payable amount and rounding amount.
+     *
+     * @return \Generator<string, array{calculationType: string, isGross: bool, orderAmount: float, expected: string[]}>
      */
-    public static function dataProviderDifferentType(): array
+    public static function dataProviderDifferentType(): \Generator
     {
-        return [
-            'Gross horizontal' => [
-                SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
-                true,
-                ['28.70', '49.75', '3.09', '75.36', '12.62', '87.98', '45.26', '42.72'],
-            ],
-            'Gross vertical' => [
-                SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
-                true,
-                ['28.71', '49.75', '3.08', '75.38', '12.60', '87.98', '45.26', '42.72'],
-            ],
-            'Net horizontal' => [
-                SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
-                false,
-                ['32.97', '58.65', '3.64', '87.98', '14.87', '102.85', '45.26', '57.59'],
-            ],
-            'Net vertical' => [
-                SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
-                false,
-                ['32.97', '58.65', '3.64', '87.98', '14.87', '102.85', '45.26', '57.59'],
-            ],
+        yield 'gross prices with horizontal tax calculation reconcile without rounding' => [
+            'calculationType' => SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            'isGross' => true,
+            'orderAmount' => 75.36,
+            'expected' => ['28.70', '49.75', '3.09', '75.36', '12.62', '87.98', '45.26', '42.72', '0.00'],
         ];
+
+        yield 'gross prices with vertical tax calculation keep the per item net amounts and book the difference to the order total as rounding' => [
+            'calculationType' => SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            'isGross' => true,
+            'orderAmount' => 75.38,
+            'expected' => ['28.70', '49.75', '3.09', '75.36', '12.60', '87.96', '45.26', '42.72', '0.02'],
+        ];
+
+        yield 'net prices with horizontal tax calculation reconcile without rounding' => [
+            'calculationType' => SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            'isGross' => false,
+            'orderAmount' => 102.85,
+            'expected' => ['32.97', '58.65', '3.64', '87.98', '14.87', '102.85', '45.26', '57.59', '0.00'],
+        ];
+
+        yield 'net prices with vertical tax calculation reconcile without rounding' => [
+            'calculationType' => SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            'isGross' => false,
+            'orderAmount' => 102.85,
+            'expected' => ['32.97', '58.65', '3.64', '87.98', '14.87', '102.85', '45.26', '57.59', '0.00'],
+        ];
+    }
+
+    public function testGrossPricesWithVerticalTaxCalculationKeepTheLineAmountsAndTheTotalsConsistent(): void
+    {
+        $itemRounding = new CashRoundingConfig(2, .01, true);
+
+        // 19.99 gross at 19% is 3.19 tax per line, but 9.58 instead of 3 * 3.19 on the total of 59.97
+        $prices = array_map(
+            static fn () => new CalculatedPrice(19.99, 19.99, new CalculatedTaxCollection([new CalculatedTax(3.19, 19.0, 19.99)]), new TaxRuleCollection()),
+            range(1, 3)
+        );
+
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $orderTaxes = $calculator->calculateTaxes(
+            new PriceCollection($prices),
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            CartPrice::TAX_STATE_GROSS,
+            $itemRounding
+        );
+        static::assertSame(9.58, $orderTaxes->getAmount());
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType(SalesChannelDefinition::CALCULATION_TYPE_VERTICAL);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setAmountTotal(59.97);
+        $order->setAmountNet(50.39);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding($itemRounding);
+
+        $document = $this->createDocument(isGross: true);
+        foreach ($prices as $index => $price) {
+            $lineItem = new OrderLineItemEntity();
+            $lineItem->setId(Uuid::randomHex());
+            $lineItem->setLabel('Product ' . $index);
+            $lineItem->setQuantity(1);
+            $lineItem->setPosition($index + 1);
+            $lineItem->setPrice($price);
+
+            $document->withProductLineItem($lineItem, '');
+        }
+        $document->withTaxes(new CartPrice(50.39, 59.97, 59.97, $orderTaxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+
+        $dom = $document->getDomContent($order, $calculator);
+
+        $lineAmounts = [];
+        foreach ($dom->getElementsByTagName('IncludedSupplyChainTradeLineItem') as $line) {
+            $lineAmounts[] = self::nodeValue($line, 'LineTotalAmount');
+        }
+        static::assertSame(['16.80', '16.80', '16.80'], $lineAmounts);
+
+        $settlement = $dom->getElementsByTagName('ApplicableHeaderTradeSettlement')->item(0);
+        static::assertNotNull($settlement);
+
+        // BR-S-08: the basis is the sum of the line amounts, the tax is the one the customer paid
+        $breakdown = $settlement->getElementsByTagName('ApplicableTradeTax');
+        static::assertSame(1, $breakdown->length);
+        static::assertSame('50.40', self::nodeValue($breakdown->item(0), 'BasisAmount'));
+        static::assertSame('9.58', self::nodeValue($breakdown->item(0), 'CalculatedAmount'));
+
+        $summary = $settlement->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame('50.40', self::nodeValue($summary, 'LineTotalAmount'));
+        static::assertSame('50.40', self::nodeValue($summary, 'TaxBasisTotalAmount'));
+        static::assertSame('9.58', self::nodeValue($summary, 'TaxTotalAmount'));
+        static::assertSame('59.98', self::nodeValue($summary, 'GrandTotalAmount'));
+        static::assertSame('-0.01', self::nodeValue($summary, 'RoundingAmount'));
+        static::assertSame('59.97', self::nodeValue($summary, 'DuePayableAmount'));
+    }
+
+    public function testAmountsWithoutTaxesAreAddedToTheTotalsAndAZeroRatedBreakdown(): void
+    {
+        $order = new OrderEntity();
+        $order->setTaxCalculationType(SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL);
+        $order->setTaxStatus(CartPrice::TAX_STATE_NET);
+        $order->setAmountTotal(129.0);
+        $order->setAmountNet(110.0);
+        $order->setItemRounding(new CashRoundingConfig(2, .01, true));
+        $order->setTotalRounding(new CashRoundingConfig(2, .01, true));
+
+        $taxed = new OrderLineItemEntity();
+        $taxed->setId(Uuid::randomHex());
+        $taxed->setLabel('Taxed product');
+        $taxed->setQuantity(1);
+        $taxed->setPosition(1);
+        $taxed->setPrice(new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection([new CalculatedTax(19.0, 19.0, 100.0)]), new TaxRuleCollection()));
+
+        $untaxed = new OrderLineItemEntity();
+        $untaxed->setId(Uuid::randomHex());
+        $untaxed->setLabel('Custom item without taxes');
+        $untaxed->setQuantity(1);
+        $untaxed->setPosition(2);
+        $untaxed->setPrice(new CalculatedPrice(10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $document = $this->createDocument();
+        $document->withProductLineItem($taxed, '')->withProductLineItem($untaxed, '');
+        $document->withTaxes(new CartPrice(110.0, 129.0, 110.0, new CalculatedTaxCollection([new CalculatedTax(19.0, 19.0, 100.0)]), new TaxRuleCollection(), CartPrice::TAX_STATE_NET));
+
+        $settlement = $this->getDomFor($document, $order)->getElementsByTagName('ApplicableHeaderTradeSettlement')->item(0);
+        static::assertNotNull($settlement);
+
+        $breakdowns = [];
+        foreach ($settlement->getElementsByTagName('ApplicableTradeTax') as $tax) {
+            $breakdowns[] = [self::nodeValue($tax, 'CategoryCode'), self::nodeValue($tax, 'BasisAmount'), self::nodeValue($tax, 'CalculatedAmount')];
+        }
+        static::assertSame([['S', '100.00', '19.00'], ['Z', '10.00', '0.00']], $breakdowns);
+
+        $summary = $settlement->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame('110.00', self::nodeValue($summary, 'LineTotalAmount'));
+        static::assertSame('110.00', self::nodeValue($summary, 'TaxBasisTotalAmount'));
+        static::assertSame('129.00', self::nodeValue($summary, 'GrandTotalAmount'));
+        static::assertSame('0.00', self::nodeValue($summary, 'RoundingAmount'));
     }
 
     public function testWithDocumentInformation(): void
@@ -506,7 +625,7 @@ class ZugferdDocumentTest extends TestCase
             new TaxCalculator()
         );
 
-        $this->validateDocument($document->getDomContent($order, $calculator), ['100.00', '0.00', '0.00', '100.00', '0.00', '100.00', '100.00', '0.00']);
+        $this->validateDocument($document->getDomContent($order, $calculator), ['100.00', '0.00', '0.00', '100.00', '0.00', '100.00', '100.00', '0.00', '0.00']);
     }
 
     #[DataProvider('basisQuantityProvider')]
@@ -805,6 +924,11 @@ class ZugferdDocumentTest extends TestCase
     /**
      * Renders the document for an empty order; the mock skips the schema validation so partial documents can be inspected.
      */
+    private function getDomFor(ZugferdDocumentMock $document, OrderEntity $order): \DOMDocument
+    {
+        return $document->getDomContent($order, new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()));
+    }
+
     private function getDom(ZugferdDocumentMock $document): \DOMDocument
     {
         $order = new OrderEntity();
@@ -911,18 +1035,26 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame($expected[2], $allowanceTotalAmount->item(0)?->nodeValue);
         static::assertSame($expected[3], $taxBasisTotalAmount->item(0)?->nodeValue);
         static::assertSame($expected[4], $taxTotalAmount->item(0)?->nodeValue);
-        static::assertSame('0.00', $roundingAmount->item(0)?->nodeValue);
+        static::assertSame($expected[8], $roundingAmount->item(0)?->nodeValue);
         static::assertSame($expected[5], $grandTotalAmount->item(0)?->nodeValue);
         static::assertSame($expected[6], $totalPrepaidAmount->item(0)?->nodeValue);
         static::assertSame($expected[7], $duePayableAmount->item(0)?->nodeValue);
 
         $totalNet = (float) $lineTotalAmount->item(0)->nodeValue + (float) $chargeTotalAmount->item(0)->nodeValue - (float) $allowanceTotalAmount->item(0)->nodeValue;
         $totalGross = (float) $taxBasisTotalAmount->item(0)->nodeValue + (float) $taxTotalAmount->item(0)->nodeValue;
-        $paidWithDuePayableAmount = (float) $totalPrepaidAmount->item(0)->nodeValue + (float) $duePayableAmount->item(0)->nodeValue;
+        $duePayable = (float) $grandTotalAmount->item(0)->nodeValue - (float) $totalPrepaidAmount->item(0)->nodeValue + (float) $roundingAmount->item(0)->nodeValue;
 
+        // BR-CO-13, BR-CO-15, BR-CO-16
         static::assertSame((float) $taxBasisTotalAmount->item(0)->nodeValue, round($totalNet, 2));
         static::assertSame((float) $grandTotalAmount->item(0)->nodeValue, round($totalGross, 2));
-        static::assertSame((float) $grandTotalAmount->item(0)->nodeValue, round($paidWithDuePayableAmount, 2));
+        static::assertSame((float) $duePayableAmount->item(0)->nodeValue, round($duePayable, 2));
+
+        // BR-CO-10: the line total is the sum of the written line net amounts
+        $lineSum = 0.0;
+        foreach ($document->getElementsByTagName('IncludedSupplyChainTradeLineItem') as $line) {
+            $lineSum += (float) self::nodeValue($line, 'LineTotalAmount');
+        }
+        static::assertSame((float) $lineTotalAmount->item(0)->nodeValue, round($lineSum, 2));
 
         $invoiceReference = $document->getElementsByTagName('InvoiceReferencedDocument')->item(0);
         static::assertNotNull($invoiceReference);

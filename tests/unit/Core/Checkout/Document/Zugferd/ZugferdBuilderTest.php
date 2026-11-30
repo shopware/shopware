@@ -282,14 +282,15 @@ class ZugferdBuilderTest extends TestCase
         $order->setBillingAddressId($address->getId());
         $order->setAddresses(new OrderAddressCollection([$address]));
         $order->setSalesChannelId(Uuid::randomHex());
-        $order->setAmountTotal(1213.8);
-        $order->setAmountNet(1020);
+        // net: 100 + 2 * 500 + 600 for the products, plus 20 shipping costs, minus 20 allowance
+        $order->setAmountTotal(2023.0);
+        $order->setAmountNet(1700.0);
         $order->setCurrency($currency);
         $order->setPrice(new CartPrice(
-            1000,
-            1190,
-            1190,
-            new CalculatedTaxCollection([new CalculatedTax(119, 19, 1190)]),
+            1700.0,
+            2023.0,
+            2023.0,
+            new CalculatedTaxCollection([new CalculatedTax(323.0, 19, 2023.0)]),
             new TaxRuleCollection(),
             'gross'
         ));

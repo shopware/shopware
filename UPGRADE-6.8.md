@@ -1790,6 +1790,11 @@ The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` d
 The `syncProducts()` and `indexProducts()` methods and the `productRepository` computed property were removed from `sw-category-tree` without replacement.
 The server re-indexes the products of a moved category itself, so extensions should stop calling or overriding these members.
 
+## Index request members removed from the variant generator
+
+The `indexProducts()` method and the `productIds` and `cacheService` properties were removed from the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` without replacement.
+Its sync requests queue the indexing of the products they write, so extensions should stop calling these members.
+
 ## Deprecated `sw-media-upload-v2.getUploadFailureMessage()`
 
 The `getUploadFailureMessage()` method on `sw-media-upload-v2` is deprecated and will be removed without replacement. Upload failure notifications are handled centrally by `sw-upload-status`; extensions should stop calling or overriding this method.
@@ -2851,6 +2856,12 @@ The old options map to the new ones like this: `-p`/`--plugin-name` becomes `--o
 The computed property `gridPreSelection` and the method `selectInGrid()` of the Administration component `sw-cms-layout-modal` were deprecated and are removed.
 The modal selects layouts with a Meteor radio group in both views and no longer uses the data grid's selection column.
 Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` instead.
+
+## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
+The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
 # Storefront
 

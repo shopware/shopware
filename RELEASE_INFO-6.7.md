@@ -81,6 +81,10 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 
 ## API
 
+### Newsletter unsubscribe accepts internationalized domains
+
+`POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
+
 ### Store API media schema allows `null` where responses send it
 
 The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for the fields that the responses already send as `null`: `alt`, `title`, `config`, `customFields` and `updatedAt`, and for media without an uploaded file also `mimeType`, `fileExtension`, `fileName`, `path`, `uploadedAt`, `fileSize` and `metaData`.
@@ -106,25 +110,11 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
 
-### Selects open from the keyboard instead of on focus
+### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 
-Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
-They open on ArrowDown, ArrowUp, Enter, Space or a typed character, and TAB moves on to the next field.
-Backspace and Delete remove the last value of a closed multi select without opening it.
-Closing a select with the keyboard returns the focus to it.
-While a closed select has the focus, ESC no longer triggers the ESC shortcut of the page, like in a text field.
-Automated tests that open a select by focusing it must click it or press one of these keys instead.
-
-Extensions that replace the search input of a select bind the new `searchInputAttrs` prop of the `sw-select-selection` slot to it:
-
-```twig
-<template #sw-select-selection="{ searchInputAttrs }">
-    <input v-bind="searchInputAttrs">
-</template>
-```
-
-It keeps the search out of the tab order and lets a typed character reach it.
-Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
+`Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
+Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
@@ -164,6 +154,31 @@ Shopware.Module.register('swag-example', {
 The Product module now lists `product_document` as a child entity.
 If two modules list the same child entity, the first registered module wins.
 The warning about it is only logged in development builds.
+
+### Deprecated index request of the variant generator
+
+The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
+The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
+### Selects open from the keyboard instead of on focus
+
+Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
+They open on ArrowDown, ArrowUp, Enter, Space or a typed character, and TAB moves on to the next field.
+Backspace and Delete remove the last value of a closed multi select without opening it.
+Closing a select with the keyboard returns the focus to it.
+While a closed select has the focus, ESC no longer triggers the ESC shortcut of the page, like in a text field.
+Automated tests that open a select by focusing it must click it or press one of these keys instead.
+
+Extensions that replace the search input of a select bind the new `searchInputAttrs` prop of the `sw-select-selection` slot to it:
+
+```twig
+<template #sw-select-selection="{ searchInputAttrs }">
+    <input v-bind="searchInputAttrs">
+</template>
+```
+
+It keeps the search out of the tab order and lets a typed character reach it.
+Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
 
 ## Storefront
 

@@ -125,8 +125,11 @@ export default {
         },
 
         getTooltip(item) {
+            // @deprecated tag:v6.8.0 - The Agentic Commerce message will be removed
             const isDisabledAgenticCommerceType =
-                !this.showAgenticCommerceTypeDeprecated() && this.isAgenticCommerceSalesChannelTypeDeprecated(item.id);
+                !Shopware.Feature.isActive('V6_8_0_0') &&
+                !this.showAgenticCommerceTypeDeprecated() &&
+                this.isAgenticCommerceSalesChannelTypeDeprecated(item.id);
             const messageKey = isDisabledAgenticCommerceType
                 ? 'sw-sales-channel.modal.messageAgenticCommerce'
                 : 'sw-sales-channel.modal.messageNoProductStreams';
@@ -139,9 +142,15 @@ export default {
         },
 
         isDisabled(item) {
+            if (this.addChannelAction.disabled(item.id)) {
+                return true;
+            }
+
+            // @deprecated tag:v6.8.0 - The Agentic Commerce check will be removed
             return (
-                this.addChannelAction.disabled(item.id) ||
-                (!this.showAgenticCommerceTypeDeprecated() && this.isAgenticCommerceSalesChannelTypeDeprecated(item.id))
+                !Shopware.Feature.isActive('V6_8_0_0') &&
+                !this.showAgenticCommerceTypeDeprecated() &&
+                this.isAgenticCommerceSalesChannelTypeDeprecated(item.id)
             );
         },
 

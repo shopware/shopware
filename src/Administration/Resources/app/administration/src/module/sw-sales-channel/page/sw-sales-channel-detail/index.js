@@ -207,7 +207,12 @@ export default {
         },
 
         isProductExportChannel() {
-            return this.isProductComparison || this.isAgenticCommerceDeprecated;
+            // @deprecated tag:v6.8.0 - The Agentic Commerce check will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated) {
+                return true;
+            }
+
+            return this.isProductComparison;
         },
 
         salesChannelDetailTabs() {
@@ -229,7 +234,8 @@ export default {
 
             const tabs = [createRouteTab('sw-sales-channel.detail.tabBase', 'sw.sales.channel.detail.base')];
 
-            if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+            // @deprecated tag:v6.8.0 - The Agentic Commerce tab will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated && !this.isLoading) {
                 tabs.push(
                     createRouteTab(
                         'sw-sales-channel.detail.productExport.tabInsights',
@@ -250,7 +256,8 @@ export default {
                 );
             }
 
-            if (this.isAgenticCommerceDeprecated && !this.isLoading) {
+            // @deprecated tag:v6.8.0 - The Agentic Commerce tab will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated && !this.isLoading) {
                 tabs.push(
                     createRouteTab(
                         'sw-sales-channel.detail.agenticCommerce.tabIntegration',
@@ -437,7 +444,10 @@ export default {
             const hasRouteTypeId = Boolean(this.$route.params.typeId);
 
             if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
-                this.loadAgenticCommerceExportConfigDeprecated();
+                // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    this.loadAgenticCommerceExportConfigDeprecated();
+                }
                 return;
             }
 
@@ -446,7 +456,10 @@ export default {
             }
 
             if (hasRouteTypeId) {
-                this.loadAgenticCommerceExportConfigDeprecated();
+                // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    this.loadAgenticCommerceExportConfigDeprecated();
+                }
                 return;
             }
 
@@ -470,7 +483,10 @@ export default {
                     }
 
                     this.generateAccessUrl();
-                    this.loadAgenticCommerceExportConfigDeprecated();
+                    // @deprecated tag:v6.8.0 - The Agentic Commerce config load will be removed
+                    if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                        this.loadAgenticCommerceExportConfigDeprecated();
+                    }
                     this.detectCurrentTemplate();
 
                     this.isLoading = false;
@@ -647,7 +663,8 @@ export default {
                 return;
             }
 
-            if (!this.validateAgenticCommerceExportConfigDeprecated()) {
+            // @deprecated tag:v6.8.0 - The Agentic Commerce config validation will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && !this.validateAgenticCommerceExportConfigDeprecated()) {
                 this.isLoading = false;
                 return;
             }
@@ -658,9 +675,8 @@ export default {
                 return;
             }
 
-            const configSaveSuccessful = await this.saveAgenticCommerceExportConfigDeprecated();
-
-            if (!configSaveSuccessful) {
+            // @deprecated tag:v6.8.0 - The Agentic Commerce config save will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && !(await this.saveAgenticCommerceExportConfigDeprecated())) {
                 return;
             }
 

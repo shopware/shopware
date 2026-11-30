@@ -24,10 +24,12 @@ export default {
     methods: {
         createdComponent() {
             this.onGenerateKeys();
-            if (this.isProductComparison || this.isAgenticCommerceDeprecated) {
+            if (this.isProductExportChannel) {
                 this.onGenerateProductExportKey(false);
             }
-            if (this.isAgenticCommerceDeprecated) {
+
+            // @deprecated tag:v6.8.0 - The Agentic Commerce defaults will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated) {
                 this.prefillAgenticCommerceDefaultsDeprecated();
             }
         },

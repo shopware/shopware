@@ -169,7 +169,12 @@ export default {
         },
 
         isProductExportChannel() {
-            return this.isProductComparison || this.isAgenticCommerceDeprecated;
+            // @deprecated tag:v6.8.0 - The Agentic Commerce check will be removed
+            if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated) {
+                return true;
+            }
+
+            return this.isProductComparison;
         },
 
         isGoogleProductSearchTemplate() {
@@ -627,7 +632,8 @@ export default {
         templateSelectOptions() {
             return this.templateOptions
                 .filter((exportTemplate) => {
-                    if (this.isAgenticCommerceDeprecated) {
+                    // @deprecated tag:v6.8.0 - The Agentic Commerce templates will be removed
+                    if (!Shopware.Feature.isActive('V6_8_0_0') && this.isAgenticCommerceDeprecated) {
                         return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
                     }
 

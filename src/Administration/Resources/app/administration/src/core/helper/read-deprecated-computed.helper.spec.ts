@@ -20,7 +20,7 @@ describe('src/core/helper/read-deprecated-computed.helper', () => {
             },
         };
 
-        expect(readDeprecatedComputed(vm, 'title')).toBe('Deprecated label');
+        expect(readDeprecatedComputed('V6_8_0_0', vm, 'title')).toBe('Deprecated label');
     });
 
     it('runs the getter of a computed with a getter and a setter', () => {
@@ -37,10 +37,10 @@ describe('src/core/helper/read-deprecated-computed.helper', () => {
             },
         };
 
-        expect(readDeprecatedComputed(vm, 'title')).toBe('Deprecated label');
+        expect(readDeprecatedComputed('V6_8_0_0', vm, 'title')).toBe('Deprecated label');
     });
 
-    it('runs the getter with the deprecations of 6.8 silenced', () => {
+    it('runs the getter with the deprecations of the given major silenced', () => {
         const silence = jest
             .spyOn(Shopware.Feature, 'silence')
             .mockImplementation((_majorFlag, callback) => `silenced ${String(callback())}`);
@@ -52,7 +52,7 @@ describe('src/core/helper/read-deprecated-computed.helper', () => {
             },
         };
 
-        expect(readDeprecatedComputed(vm, 'title')).toBe('silenced Deprecated label');
-        expect(silence).toHaveBeenCalledWith('V6_8_0_0', expect.any(Function));
+        expect(readDeprecatedComputed('V6_9_0_0', vm, 'title')).toBe('silenced Deprecated label');
+        expect(silence).toHaveBeenCalledWith('V6_9_0_0', expect.any(Function));
     });
 });

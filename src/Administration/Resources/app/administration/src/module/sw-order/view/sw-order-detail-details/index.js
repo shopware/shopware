@@ -246,7 +246,7 @@ export default {
          */
         deprecatedShippingCosts: {
             get() {
-                return readDeprecatedComputed(this, 'shippingCosts');
+                return readDeprecatedComputed('V6_8_0_0', this, 'shippingCosts');
             },
             set(value) {
                 Shopware.Feature.silence('V6_8_0_0', () => {

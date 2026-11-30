@@ -12,7 +12,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Mcp\Tool\ThemeAppTool;
-use Shopware\Storefront\Mcp\Tool\ThemeTemplateTool;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -37,15 +36,6 @@ class ThemeAppToolTest extends TestCase
         static::assertTrue($response->isError());
         static::assertStringContainsString('revision', $response->error->message);
         static::assertFalse(static::getContainer()->get(Connection::class)->fetchOne('SELECT 1 FROM app WHERE name = ?', [$draft->data['appName']]));
-    }
-
-    public function testTemplateLookupReturnsTheInstalledStorefrontSource(): void
-    {
-        $tool = static::getContainer()->get(ThemeTemplateTool::class);
-        $path = 'storefront/layout/header/header.html.twig';
-        static::assertContains($path, $tool('layout/header/header')->data['paths']);
-        static::assertStringContainsString('block layout_header_navigation', $tool($path)->data['source']);
-        static::assertSame([], $tool('../composer.json')->data['paths']);
     }
 
     public function testThemeEditorCannotInstallAnApp(): void

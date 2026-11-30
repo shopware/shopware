@@ -18,10 +18,13 @@
         opacity: 1;
         transition: all 0.2s ease-in-out;
 
-        &.is--layout-transition {
-            opacity: 0;
-            transform: translateY(10px);
-        }
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: end;
+        gap: var(--spacer-sm);
+        margin-bottom: var(--spacer-sm);
     }
 }
 

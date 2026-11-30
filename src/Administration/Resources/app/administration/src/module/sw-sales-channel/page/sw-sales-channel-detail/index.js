@@ -155,17 +155,14 @@ export default {
                 'sw-sales-channel-detail.showAgenticCommerceDeprecationBanner is deprecated. Will be removed.',
             );
 
-            return (
-                readDeprecatedComputed(this, 'isAgenticCommerce') &&
-                !readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin')
-            );
+            return this.deprecatedIsAgenticCommerce && !this.deprecatedHasSwagAgenticCommercePlugin;
         },
 
         /**
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
          *
-         * Reads `isAgenticCommerce` for the template with its deprecation silenced,
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {
@@ -174,9 +171,20 @@ export default {
 
         /**
          * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `hasSwagAgenticCommercePlugin`
+         *
+         * Reads `hasSwagAgenticCommercePlugin` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedHasSwagAgenticCommercePlugin() {
+            return readDeprecatedComputed(this, 'hasSwagAgenticCommercePlugin');
+        },
+
+        /**
+         * @private
          * @deprecated tag:v6.8.0 - Will be removed with `showAgenticCommerceDeprecationBanner`
          *
-         * Reads `showAgenticCommerceDeprecationBanner` for the template with its deprecation silenced,
+         * Reads `showAgenticCommerceDeprecationBanner` for core with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedShowAgenticCommerceDeprecationBanner() {
@@ -189,7 +197,7 @@ export default {
                 return this.isProductComparison;
             }
 
-            return this.isProductComparison || readDeprecatedComputed(this, 'isAgenticCommerce');
+            return this.isProductComparison || this.deprecatedIsAgenticCommerce;
         },
 
         salesChannelDetailTabs() {
@@ -213,7 +221,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
+                if (this.deprecatedIsAgenticCommerce && !this.isLoading) {
                     tabs.push(
                         createRouteTab(
                             'sw-sales-channel.detail.productExport.tabInsights',
@@ -237,7 +245,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (readDeprecatedComputed(this, 'isAgenticCommerce') && !this.isLoading) {
+                if (this.deprecatedIsAgenticCommerce && !this.isLoading) {
                     tabs.push(
                         createRouteTab(
                             'sw-sales-channel.detail.agenticCommerce.tabIntegration',
@@ -342,6 +350,17 @@ export default {
                     positionIdentifier: 'sw-sales-channel-detail-base-agentic-commerce-export-config-provider',
                 },
             ];
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `defaultAgenticCommerceExportConfig`
+         *
+         * Reads `defaultAgenticCommerceExportConfig` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedDefaultAgenticCommerceExportConfig() {
+            return readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig');
         },
     },
 
@@ -673,8 +692,7 @@ export default {
 
             const requiredError = new ShopwareError({ code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3' });
             const activeProvider =
-                this.productExport?.provider ??
-                readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig')[0]?.provider;
+                this.productExport?.provider ?? this.deprecatedDefaultAgenticCommerceExportConfig[0]?.provider;
             let isValid = true;
 
             const activeEntries = this.agenticCommerceExportConfig.filter((entry) => {
@@ -701,8 +719,7 @@ export default {
             // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
             await Promise.resolve();
 
-            const defaultConfig = readDeprecatedComputed(this, 'defaultAgenticCommerceExportConfig');
-            this.agenticCommerceExportConfig = defaultConfig.map((configEntry) => {
+            this.agenticCommerceExportConfig = this.deprecatedDefaultAgenticCommerceExportConfig.map((configEntry) => {
                 return {
                     ...configEntry,
                     elements: [],
@@ -713,7 +730,7 @@ export default {
                 };
             });
 
-            if (!readDeprecatedComputed(this, 'isAgenticCommerce') || !this.salesChannel?.id) {
+            if (!this.deprecatedIsAgenticCommerce || !this.salesChannel?.id) {
                 return;
             }
 
@@ -751,7 +768,7 @@ export default {
             // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
             await Promise.resolve();
 
-            if (!readDeprecatedComputed(this, 'isAgenticCommerce') || !this.salesChannel?.id) {
+            if (!this.deprecatedIsAgenticCommerce || !this.salesChannel?.id) {
                 return true;
             }
 

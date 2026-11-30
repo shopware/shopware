@@ -2,7 +2,6 @@
  * @sw-package discovery
  */
 
-import readDeprecatedComputed from '../../helper/read-deprecated-computed';
 import template from './sw-sales-channel-create-base.html.twig';
 
 const utils = Shopware.Utils;
@@ -31,7 +30,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
+                if (this.deprecatedIsAgenticCommerce) {
                     Shopware.Feature.silence('V6_8_0_0', () => this.prefillAgenticCommerceDefaults());
                 }
             }

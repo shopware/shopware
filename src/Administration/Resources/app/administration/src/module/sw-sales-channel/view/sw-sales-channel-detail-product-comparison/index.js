@@ -71,7 +71,7 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
          *
-         * Reads `isAgenticCommerce` for the template with its deprecation silenced,
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {

@@ -157,7 +157,7 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
          *
-         * Reads `isAgenticCommerce` for the template with its deprecation silenced,
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedIsAgenticCommerce() {
@@ -170,7 +170,7 @@ export default {
                 return this.isProductComparison;
             }
 
-            return this.isProductComparison || readDeprecatedComputed(this, 'isAgenticCommerce');
+            return this.isProductComparison || this.deprecatedIsAgenticCommerce;
         },
 
         /**
@@ -184,7 +184,7 @@ export default {
                 return Boolean(this.salesChannel);
             }
 
-            return Boolean(this.salesChannel) && !readDeprecatedComputed(this, 'isAgenticCommerce');
+            return Boolean(this.salesChannel) && !this.deprecatedIsAgenticCommerce;
         },
 
         isGoogleProductSearchTemplate() {
@@ -220,7 +220,7 @@ export default {
          * @private
          * @deprecated tag:v6.8.0 - Will be removed with `resolvedAgenticCommerceExportConfig`
          *
-         * Reads `resolvedAgenticCommerceExportConfig` for the template with its deprecation silenced,
+         * Reads `resolvedAgenticCommerceExportConfig` for core with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedResolvedAgenticCommerceExportConfig() {
@@ -639,7 +639,7 @@ export default {
                 .filter((exportTemplate) => {
                     // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                        if (readDeprecatedComputed(this, 'isAgenticCommerce')) {
+                        if (this.deprecatedIsAgenticCommerce) {
                             return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
                         }
                     }

@@ -140,7 +140,7 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
         expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
     });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('shows only the primary delivery and transaction', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('does not fall back to other deliveries and transactions', async () => {
         const wrapper = await createWrapper();
         await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
 

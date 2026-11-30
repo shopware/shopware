@@ -27,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -140,7 +141,7 @@ class SearchKeywordUpdater implements ResetInterface
 
             foreach ($analyzed as $keyword) {
                 $keywords[] = [
-                    'id' => Uuid::randomBytes(),
+                    'id' => Hasher::hashBinary($productId . $versionId . $languageId . $keyword->getKeyword(), 'md5'),
                     'version_id' => $versionId,
                     'product_version_id' => $versionId,
                     'language_id' => $languageId,

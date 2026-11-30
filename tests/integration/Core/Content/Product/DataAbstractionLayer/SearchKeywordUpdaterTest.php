@@ -117,6 +117,32 @@ class SearchKeywordUpdaterTest extends TestCase
         $this->assertLanguageHasNoDictionary($this->getDeDeLanguageId());
     }
 
+    public function testRebuildingSharedKeywordPreservesEachProductsKeywordId(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'first'))->name('shared')->price(10)->build(),
+            (new ProductBuilder($ids, 'second'))->name('shared')->price(10)->build(),
+        ], $context);
+
+        $productIds = $ids->getList(['first', 'second']);
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $context = Context::createDefaultContext();
+        $updater->update($productIds, $context);
+
+        $sql = 'SELECT product_id, id FROM product_search_keyword WHERE language_id = :language AND keyword = :keyword ORDER BY product_id';
+        $params = ['language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM), 'keyword' => 'shared'];
+        $before = $this->connection->fetchAllKeyValue($sql, $params);
+        static::assertCount(2, array_unique($before));
+
+        $this->connection->executeStatement('DELETE FROM product_search_keyword');
+        $updater->update($productIds, $context);
+
+        static::assertSame($before, $this->connection->fetchAllKeyValue($sql, $params));
+    }
+
     public function testCustomFields(): void
     {
         $ids = new IdsCollection();

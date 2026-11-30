@@ -1111,9 +1111,9 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
-            Shopware.Feature.silence('V6_8_0_0', () =>
-                this.onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value),
-            );
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value);
+            });
         },
 
         onTrackingConfigChange(config) {

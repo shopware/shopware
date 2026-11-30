@@ -103,6 +103,7 @@
                     {% endblock %}
 
                     {% block sw_sales_channel_detail_content_tab_product_export_insights %}
+                    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <sw-tabs-item
                         v-if="deprecatedIsAgenticCommerce && !isLoading"
                         :route="{ name: 'sw.sales.channel.detail.productExportInsights', params: { id: $route.params.id } }"
@@ -125,6 +126,7 @@
                     {% block sw_sales_channel_detail_content_tab_theme %}{% endblock %}
 
                     {% block sw_sales_channel_detail_content_tab_agentic_commerce_integration %}
+                    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <sw-tabs-item
                         v-if="deprecatedIsAgenticCommerce && !isLoading"
                         :route="{ name: 'sw.sales.channel.detail.agenticCommerceIntegration', params: { id: $route.params.id } }"
@@ -179,6 +181,7 @@
                     :key="$route.params.id"
                     v-slot="{ Component }"
                 >
+                    {# @deprecated tag:v6.8.0 - The `agentic-commerce-export-config` binding will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <component
                         :is="Component"
                         :sales-channel="salesChannel"

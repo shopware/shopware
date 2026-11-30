@@ -2,7 +2,7 @@
  * @sw-package discovery
  */
 
-type ComputedOption = (() => unknown) | { get: () => unknown };
+type ComputedOption = ((vm: unknown) => unknown) | { get: (vm: unknown) => unknown };
 
 /**
  * Reads the deprecated computed `name` of `vm` for core, with the deprecations of 6.8 silenced, so an
@@ -30,5 +30,5 @@ export default function readDeprecatedComputed<TValue>(
     const computed = vm.$options.computed[name];
     const getter = typeof computed === 'function' ? computed : computed.get;
 
-    return Shopware.Feature.silence('V6_8_0_0', () => getter.call(vm) as TValue);
+    return Shopware.Feature.silence('V6_8_0_0', () => getter.call(vm, vm) as TValue);
 }

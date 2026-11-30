@@ -405,7 +405,9 @@ export default {
          * so an override of it keeps working.
          */
         deprecatedOnClickInstallAgenticCommercePlugin() {
-            Shopware.Feature.silence('V6_8_0_0', () => this.onClickInstallAgenticCommercePlugin());
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onClickInstallAgenticCommercePlugin();
+            });
         },
 
         createdComponent() {
@@ -425,7 +427,7 @@ export default {
             // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
-                    // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                    // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
                     Shopware.Feature.silence('V6_8_0_0', () => {
                         void this.loadAgenticCommerceExportConfig();
                     });
@@ -440,7 +442,7 @@ export default {
             if (hasRouteTypeId) {
                 // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                 if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                    // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                    // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
                     Shopware.Feature.silence('V6_8_0_0', () => {
                         void this.loadAgenticCommerceExportConfig();
                     });
@@ -471,7 +473,7 @@ export default {
                     this.generateAccessUrl();
                     // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
                     if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                        // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
                         Shopware.Feature.silence('V6_8_0_0', () => {
                             void this.loadAgenticCommerceExportConfig();
                         });
@@ -669,7 +671,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                // `silence()` rejects a returned promise, and only the synchronous guard needs the silence.
+                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
                 let configSaving;
                 Shopware.Feature.silence('V6_8_0_0', () => {
                     configSaving = this.saveAgenticCommerceExportConfig();

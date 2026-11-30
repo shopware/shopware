@@ -3,13 +3,11 @@
 namespace Shopware\Tests\Migration\Core\V6_8;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceBlobPostUpdater;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
-use Shopware\Core\Framework\Util\Database\TableHelper;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_8\Migration1794234846RemoveLegacyCheapestPrice;
 
@@ -27,9 +25,13 @@ class Migration1794234846RemoveLegacyCheapestPriceTest extends TestCase
         $this->connection = KernelLifecycleManager::getConnection();
         $this->connection->executeStatement('CREATE TEMPORARY TABLE product_migration_test LIKE product');
         $this->connection->executeStatement('ALTER TABLE product_migration_test RENAME TO product');
-        $this->connection->executeStatement('CREATE TEMPORARY TABLE system_config_migration_test LIKE system_config');
-        $this->connection->executeStatement('ALTER TABLE system_config_migration_test RENAME TO system_config');
-        if (!TableHelper::columnExists($this->connection, 'product', 'cheapest_price')) {
+        $this->connection->executeStatement('CREATE TEMPORARY TABLE migration_copy_test LIKE migration');
+        $this->connection->executeStatement('ALTER TABLE migration_copy_test RENAME TO migration');
+        $this->connection->insert('migration', [
+            'class' => Migration1794234846RemoveLegacyCheapestPrice::class,
+            'creation_timestamp' => 1794234846,
+        ]);
+        if (!$this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\'')) {
             $this->connection->executeStatement('ALTER TABLE product ADD COLUMN cheapest_price LONGTEXT NULL');
         }
     }
@@ -37,29 +39,111 @@ class Migration1794234846RemoveLegacyCheapestPriceTest extends TestCase
     protected function tearDown(): void
     {
         $this->connection->executeStatement('DROP TEMPORARY TABLE product');
-        $this->connection->executeStatement('DROP TEMPORARY TABLE system_config');
+        $this->connection->executeStatement('DROP TEMPORARY TABLE migration');
     }
 
-    public function testSchedulesTheRepairIdempotently(): void
+    public function testCopiesLegacyBytesAndNullsForEveryVersionWithoutRepricing(): void
     {
+        $id = Uuid::randomBytes();
+        $legacy = serialize(['text' => "NUL\0 quotes'\" slash\\\r\n\x1a ü", 'custom' => true]);
+        $draft = serialize(['draft' => 'different serialized data']);
+        $accessor = '{"keep":"existing accessor"}';
+        foreach ([[$id, $legacy, null], [$id, $draft, 'stale'], [Uuid::randomBytes(), null, 'stale']] as [$productId, $price, $blob]) {
+            $this->connection->insert('product', [
+                'id' => $productId,
+                'version_id' => Uuid::randomBytes(),
+                'product_number' => Uuid::randomHex(),
+                'stock' => 0,
+                'created_at' => '2026-11-30 00:00:00.000',
+                'cheapest_price' => $price,
+                'cheapest_price_blob' => $blob,
+                'cheapest_price_accessor' => $accessor,
+            ]);
+        }
+
+        $storedAccessor = $this->connection->fetchOne('SELECT cheapest_price_accessor FROM product LIMIT 1');
         $migration = new Migration1794234846RemoveLegacyCheapestPrice();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
-        static::assertArrayHasKey(CheapestPriceBlobPostUpdater::NAME, (new IndexerQueuer($this->connection))->getIndexers());
+        static::assertSame('cheapest_price', $this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\''));
+        $rows = $this->connection->fetchAllAssociative('SELECT cheapest_price, cheapest_price_blob, cheapest_price_accessor FROM product ORDER BY auto_increment');
+        static::assertSame([$legacy, $draft, null], array_column($rows, 'cheapest_price_blob'));
+        foreach ($rows as $row) {
+            static::assertSame($row['cheapest_price'], $row['cheapest_price_blob']);
+            static::assertSame($storedAccessor, $row['cheapest_price_accessor']);
+        }
     }
 
-    public function testDropsLegacyColumnWithoutRequiringReconciliation(): void
+    public function testPreservesNewBlobWritesWhenDestructiveMigrationRunsLater(): void
     {
-        $this->connection->executeStatement(
-            'INSERT INTO product (id, version_id, product_number, stock, created_at) VALUES (:id, :version, \'migration-test\', 0, NOW())',
-            ['id' => Uuid::randomBytes(), 'version' => Uuid::randomBytes()]
-        );
+        $id = Uuid::randomBytes();
+        $this->connection->insert('product', [
+            'id' => $id,
+            'version_id' => Uuid::randomBytes(),
+            'product_number' => 'late-write',
+            'stock' => 0,
+            'created_at' => '2026-11-30 00:00:00.000',
+            'cheapest_price' => serialize('initial'),
+        ]);
         $migration = new Migration1794234846RemoveLegacyCheapestPrice();
+        $migration->update($this->connection);
+        // MigrationRuntime records completion only after update() returns successfully.
+        $this->connection->update('migration', ['`update`' => '2026-11-30 00:00:00.000'], ['class' => $migration::class]);
+        $latest = serialize("new 6.8 blob price\0");
+        $this->connection->update('product', ['cheapest_price_blob' => $latest], ['id' => $id]);
+
         $migration->updateDestructive($this->connection);
+        $migration->updateDestructive($this->connection);
+        $migration->update($this->connection);
+
+        static::assertFalse($this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\''));
+        static::assertSame($latest, $this->connection->fetchOne('SELECT cheapest_price_blob FROM product'));
+    }
+
+    public function testCommitsBoundedBatchesAndRetainsSourceOnFailureBeforeRetry(): void
+    {
+        $this->connection->executeStatement('ALTER TABLE product MODIFY COLUMN cheapest_price_blob VARBINARY(32) NULL');
+        $sharedId = Uuid::randomBytes();
+        $small = serialize('x');
+        $large = serialize(str_repeat('x', 64));
+        for ($i = 1; $i <= 51; ++$i) {
+            $this->connection->insert('product', [
+                'id' => $i === 1 || $i === 51 ? $sharedId : Uuid::randomBytes(),
+                'version_id' => Uuid::randomBytes(),
+                'auto_increment' => $i,
+                'product_number' => 'batch-' . $i,
+                'stock' => 0,
+                'created_at' => '2026-11-30 00:00:00.000',
+                'cheapest_price' => $i <= 50 ? $small : $large,
+            ]);
+        }
+        $migration = new Migration1794234846RemoveLegacyCheapestPrice();
+
+        try {
+            $migration->update($this->connection);
+            static::fail('The oversized blob must fail before the source column is dropped.');
+        } catch (DriverException $exception) {
+            static::assertSame('22001', $exception->getSQLState());
+        }
+
+        static::assertSame('cheapest_price', $this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\''));
+        static::assertSame(50, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE cheapest_price_blob = :small', ['small' => $small]));
+        static::assertNull($this->connection->fetchOne('SELECT cheapest_price_blob FROM product WHERE auto_increment = 51'));
+
+        try {
+            $migration->updateDestructive($this->connection);
+            static::fail('The destructive step must complete the pending copy before dropping the source.');
+        } catch (DriverException $exception) {
+            static::assertSame('22001', $exception->getSQLState());
+        }
+        static::assertSame('cheapest_price', $this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\''));
+
+        $this->connection->executeStatement('ALTER TABLE product MODIFY COLUMN cheapest_price_blob LONGBLOB NULL');
         $migration->updateDestructive($this->connection);
 
         static::assertFalse($this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price\''));
-        static::assertSame('cheapest_price_blob', $this->connection->fetchOne('SHOW COLUMNS FROM product WHERE Field = \'cheapest_price_blob\''));
+        static::assertSame($large, $this->connection->fetchOne('SELECT cheapest_price_blob FROM product WHERE auto_increment = 51'));
+        static::assertSame(51, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE cheapest_price_blob IS NOT NULL'));
     }
 }

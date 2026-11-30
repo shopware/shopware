@@ -464,12 +464,11 @@ Serialized cheapest prices moved from `product.cheapest_price` to `product.cheap
 Update extensions that read the column directly; writes should use the product APIs and indexing instead of modifying the serialized payload.
 The JSON data in `cheapest_price_accessor` is unchanged.
 
-The update schedules a synchronous, batched reconciliation that rebuilds cheapest prices when the legacy and blob payloads differ, including missing blob values.
-Drain older application instances and workers before running `system:update:finish`, and keep storefront traffic stopped until it completes.
-The reconciliation scans all product versions and only recalculates mismatches while the legacy column exists.
-
-Destructive migrations can remove the legacy column before reconciliation runs.
-In that case, reconciliation rebuilds only NULL blob values; it cannot detect stale non-NULL values after the comparison source has been removed.
+The normal migration copies serialized values byte for byte into the blob column in bounded batches, without recalculating prices.
+Drain older application instances and workers and stop writes before applying the 6.8 migrations.
+Keep storefront traffic stopped until `system:update:finish` completes.
+The destructive migration completes any pending copy before dropping the legacy column, so a failed copy retains its source for retry.
+It does not copy again after 6.8 writers have begun updating only the blob column.
 The default safe migration mode retains the unused legacy column for later removal.
 
 ## Recovery entity accessors

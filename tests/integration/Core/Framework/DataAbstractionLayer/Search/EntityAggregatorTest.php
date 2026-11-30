@@ -37,6 +37,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
@@ -873,9 +874,27 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(1, $count->getCount());
     }
 
-    public function testCriteriaCopiesDoNotGrowWithTheNumberOfAggregations(): void
+    public function testExtensionCopiesDoNotGrowWithTheNumberOfAggregations(): void
     {
-        static::assertSame($this->countCriteriaCopies(1), $this->countCriteriaCopies(5));
+        static::assertSame($this->countExtensionCopies(1), $this->countExtensionCopies(5));
+    }
+
+    public function testEveryAggregationCountsWithANegatedToManyFilter(): void
+    {
+        $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
+        $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [
+            new EqualsFilter('product.categories.id', $this->ids->get('c-1')),
+        ]));
+        $criteria->addAggregation(new CountAggregation('first-count', 'product.manufacturerId'));
+        $criteria->addAggregation(new CountAggregation('second-count', 'product.manufacturerId'));
+
+        $result = $this->aggregator->aggregate($this->definition, $criteria, Context::createDefaultContext());
+
+        foreach (['first-count', 'second-count'] as $name) {
+            $count = $result->get($name);
+            static::assertInstanceOf(CountResult::class, $count);
+            static::assertSame(2, $count->getCount());
+        }
     }
 
     public function testStatsAggregation(): void
@@ -1403,7 +1422,7 @@ class EntityAggregatorTest extends TestCase
         $this->aggregator->aggregate(static::getContainer()->get(TaxDefinition::class), $criteria, $context);
     }
 
-    private function countCriteriaCopies(int $aggregationCount): int
+    private function countExtensionCopies(int $aggregationCount): int
     {
         $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
         $criteria->addExtension('copies', new CopyCountingStruct());

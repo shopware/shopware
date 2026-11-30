@@ -92,26 +92,29 @@ class EntityAggregator implements EntityAggregatorInterface
             return $aggregations;
         }
 
-        // Prepared once: a clone per aggregation also copies every other aggregation and all extensions
-        $clone = clone $criteria;
-        $clone->resetAggregations();
-        $clone->resetSorting();
-        $clone->resetPostFilters();
-        $clone->resetGroupFields();
+        // Prepared once without the parts no aggregation query reads; copying those for every aggregation is costly
+        $filterCriteria = clone $criteria;
+        $filterCriteria->resetAggregations();
+        $filterCriteria->resetAssociations();
+        $filterCriteria->setExtensions([]);
+        $filterCriteria->resetSorting();
+        $filterCriteria->resetPostFilters();
+        $filterCriteria->resetGroupFields();
 
         // Early resolve terms to extract score queries
-        if ($clone->getTerm()) {
+        if ($filterCriteria->getTerm()) {
             $pattern = $this->interpreter->interpret((string) $criteria->getTerm());
             $queries = $this->scoreBuilder->buildScoreQueries($pattern, $definition, $definition->getEntityName(), $context);
-            $clone->addQuery(...$queries);
-            $clone->setTerm(null);
+            $filterCriteria->addQuery(...$queries);
+            $filterCriteria->setTerm(null);
         }
 
-        $scoreCriteria = clone $clone;
-        $clone->resetQueries();
+        $scoreCriteria = clone $filterCriteria;
+        $filterCriteria->resetQueries();
 
         foreach ($criteria->getAggregations() as $aggregation) {
-            $result = $this->fetchAggregation($aggregation, $definition, $criteria, $clone, $scoreCriteria, $context);
+            // Building a query writes join state into the filters, so every aggregation gets its own copies
+            $result = $this->fetchAggregation($aggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context);
             $aggregations->add($result);
         }
 
@@ -160,7 +163,7 @@ class EntityAggregator implements EntityAggregatorInterface
         Aggregation $aggregation,
         EntityDefinition $definition,
         Criteria $criteria,
-        Criteria $clone,
+        Criteria $filterCriteria,
         Criteria $scoreCriteria,
         Context $context
     ): AggregationResult {
@@ -174,7 +177,7 @@ class EntityAggregator implements EntityAggregatorInterface
         // In this case we add the aggregation field as path to the criteria builder and the join group builder will consider this path for the sub-join logic
         $paths = array_filter([$this->findToManyPath($aggregation, $definition)]);
 
-        $query = $this->criteriaQueryBuilder->build($query, $definition, $clone, $context, $paths);
+        $query = $this->criteriaQueryBuilder->build($query, $definition, $filterCriteria, $context, $paths);
         $query->resetOrderBy();
 
         if ($criteria->getTitle()) {

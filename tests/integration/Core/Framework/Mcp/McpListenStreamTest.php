@@ -285,10 +285,10 @@ class McpListenStreamTest extends TestCase
         )];
 
         $queries = [
-            'innodb transactions' => 'SELECT trx_mysql_thread_id, trx_state, trx_started, trx_wait_started, trx_rows_locked, trx_tables_locked, trx_query FROM information_schema.INNODB_TRX',
-            'innodb lock waits' => 'SELECT * FROM performance_schema.data_lock_waits',
+            'innodb transactions' => 'SELECT trx_id, trx_mysql_thread_id, trx_state, trx_started, trx_wait_started, trx_rows_locked, trx_tables_locked, trx_query FROM information_schema.INNODB_TRX',
+            'innodb lock waits' => 'SELECT rt.PROCESSLIST_ID AS REQUESTING_PROCESSLIST_ID, bt.PROCESSLIST_ID AS BLOCKING_PROCESSLIST_ID, w.* FROM performance_schema.data_lock_waits w LEFT JOIN performance_schema.threads rt ON rt.THREAD_ID = w.REQUESTING_THREAD_ID LEFT JOIN performance_schema.threads bt ON bt.THREAD_ID = w.BLOCKING_THREAD_ID',
             'metadata locks on mcp_list_version' => 'SELECT ml.OBJECT_TYPE, ml.LOCK_TYPE, ml.LOCK_DURATION, ml.LOCK_STATUS, t.PROCESSLIST_ID FROM performance_schema.metadata_locks ml LEFT JOIN performance_schema.threads t ON t.THREAD_ID = ml.OWNER_THREAD_ID WHERE ml.OBJECT_NAME = \'mcp_list_version\'',
-            'process list' => 'SELECT ID, COMMAND, TIME, STATE, INFO FROM information_schema.PROCESSLIST WHERE COMMAND <> \'Sleep\' OR ID = CONNECTION_ID()',
+            'process list' => 'SELECT ID, COMMAND, TIME, STATE, INFO FROM information_schema.PROCESSLIST WHERE COMMAND <> \'Sleep\' OR ID = CONNECTION_ID() OR ID IN (SELECT trx_mysql_thread_id FROM information_schema.INNODB_TRX)',
         ];
 
         foreach ($queries as $label => $sql) {

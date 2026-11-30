@@ -408,7 +408,6 @@ class UpsertAddressRouteTest extends TestCase
 
         $systemConfigService = new StaticSystemConfigService([
             TestDefaults::SALES_CHANNEL => [
-                CompanyAccountNameFields::CONFIG_SHOW => true,
                 CompanyAccountNameFields::CONFIG_REQUIRED => false,
             ],
         ]);
@@ -528,7 +527,6 @@ class UpsertAddressRouteTest extends TestCase
     {
         $systemConfigService = new StaticSystemConfigService([
             TestDefaults::SALES_CHANNEL => [
-                CompanyAccountNameFields::CONFIG_SHOW => true,
                 CompanyAccountNameFields::CONFIG_REQUIRED => false,
             ],
         ]);

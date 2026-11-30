@@ -19,11 +19,10 @@ use Symfony\Component\HttpFoundation\Request;
 class CompanyAccountNameFieldsControllerTest extends TestCase
 {
     #[DataProvider('requirementProvider')]
-    public function testItAnswersForTheSalesChannel(?bool $show, ?bool $required, bool $expected): void
+    public function testItAnswersForTheSalesChannel(?bool $required, bool $expected): void
     {
         $controller = new CompanyAccountNameFieldsController(new CompanyAccountNameFields(new StaticSystemConfigService([
             'sales-channel-id' => [
-                CompanyAccountNameFields::CONFIG_SHOW => $show,
                 CompanyAccountNameFields::CONFIG_REQUIRED => $required,
             ],
         ])));
@@ -36,7 +35,6 @@ class CompanyAccountNameFieldsControllerTest extends TestCase
     public function testItAnswersForTheShopWithoutASalesChannel(): void
     {
         $controller = new CompanyAccountNameFieldsController(new CompanyAccountNameFields(new StaticSystemConfigService([
-            CompanyAccountNameFields::CONFIG_SHOW => true,
             CompanyAccountNameFields::CONFIG_REQUIRED => false,
         ])));
 
@@ -46,13 +44,12 @@ class CompanyAccountNameFieldsControllerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool|null, bool|null, bool}>
+     * @return iterable<string, array{bool|null, bool}>
      */
     public static function requirementProvider(): iterable
     {
-        yield 'both on' => [true, true, true];
-        yield 'hidden' => [false, true, false];
-        yield 'optional' => [true, false, false];
-        yield 'never saved' => [null, null, true];
+        yield 'required' => [true, true];
+        yield 'optional' => [false, false];
+        yield 'never saved' => [null, true];
     }
 }

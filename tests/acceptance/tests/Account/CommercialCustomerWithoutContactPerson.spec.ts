@@ -1,12 +1,11 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
 
 const SELECTION = 'core.loginRegistration.showAccountTypeSelection';
-const SHOW = 'core.loginRegistration.showNameFieldsForCompanyAccounts';
 const REQUIRED = 'core.loginRegistration.nameFieldsRequiredForCompanyAccounts';
 
 test.describe('Commercial accounts without a contact person', () => {
     test(
-        'A commercial customer registers with a company name only when the shop hides the name fields.',
+        'A commercial customer registers with a company name only when the shop makes the name fields optional.',
         {
             tag: [
                 '@Registration',
@@ -28,16 +27,17 @@ test.describe('Commercial accounts without a contact person', () => {
             };
             await TestDataService.setSystemConfig({
                 [SELECTION]: true,
-                [SHOW]: false,
                 [REQUIRED]: false,
             });
 
-            await test.step('The name fields disappear once the company account type is selected', async () => {
+            await test.step('The name fields stay visible but optional once the company account type is selected', async () => {
                 await ShopCustomer.goesTo(StorefrontAccountLogin.url());
-                await ShopCustomer.expects(StorefrontAccountLogin.firstNameInput).toBeVisible();
+                await ShopCustomer.expects(StorefrontAccountLogin.firstNameInput).toHaveAttribute('aria-required', 'true');
                 await StorefrontAccountLogin.accountTypeSelect.selectOption('Commercial');
-                await ShopCustomer.expects(StorefrontAccountLogin.firstNameInput).toBeHidden();
-                await ShopCustomer.expects(StorefrontAccountLogin.lastNameInput).toBeHidden();
+                await ShopCustomer.expects(StorefrontAccountLogin.firstNameInput).toBeVisible();
+                await ShopCustomer.expects(StorefrontAccountLogin.lastNameInput).toBeVisible();
+                await ShopCustomer.expects(StorefrontAccountLogin.firstNameInput).not.toHaveAttribute('aria-required');
+                await ShopCustomer.expects(StorefrontAccountLogin.lastNameInput).not.toHaveAttribute('aria-required');
                 await ShopCustomer.expects(StorefrontAccountLogin.companyInput).toBeVisible();
             });
 
@@ -79,7 +79,6 @@ test.describe('Commercial accounts without a contact person', () => {
             const uuid = IdProvider.getIdPair().uuid;
             await TestDataService.setSystemConfig({
                 [SELECTION]: true,
-                [SHOW]: true,
                 [REQUIRED]: true,
             });
 
@@ -131,7 +130,6 @@ test.describe('Commercial accounts without a contact person', () => {
             };
             await TestDataService.setSystemConfig({
                 [SELECTION]: true,
-                [SHOW]: true,
                 [REQUIRED]: false,
             });
 
@@ -177,7 +175,6 @@ test.describe('Commercial accounts without a contact person', () => {
             };
             await TestDataService.setSystemConfig({
                 [SELECTION]: true,
-                [SHOW]: false,
                 [REQUIRED]: false,
             });
 
@@ -240,7 +237,6 @@ test.describe('Commercial accounts without a contact person', () => {
             await test.step('The shop keeps the names required, the sales channel makes them optional', async () => {
                 await TestDataService.setSystemConfig({
                     [SELECTION]: true,
-                    [SHOW]: true,
                     [REQUIRED]: false,
                 });
 

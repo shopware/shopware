@@ -1034,7 +1034,7 @@ class RegisterRouteTest extends TestCase
         $systemConfigService = new StaticSystemConfigService([
             TestDefaults::SALES_CHANNEL => [
                 'core.loginRegistration.showAccountTypeSelection' => true,
-                'core.loginRegistration.showNameFieldsForCompanyAccounts' => false,
+                'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => false,
                 'core.loginRegistration.passwordMinLength' => '8',
             ],
             'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,

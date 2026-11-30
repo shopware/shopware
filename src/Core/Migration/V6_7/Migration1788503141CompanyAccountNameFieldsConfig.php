@@ -22,23 +22,21 @@ class Migration1788503141CompanyAccountNameFieldsConfig extends MigrationStep
 
     public function update(Connection $connection): void
     {
-        foreach ([CompanyAccountNameFields::CONFIG_SHOW, CompanyAccountNameFields::CONFIG_REQUIRED] as $key) {
-            $existing = $connection->fetchOne(
-                'SELECT `configuration_value` FROM `system_config` WHERE `configuration_key` = ? AND `sales_channel_id` IS NULL',
-                [$key]
-            );
+        $existing = $connection->fetchOne(
+            'SELECT `configuration_value` FROM `system_config` WHERE `configuration_key` = ? AND `sales_channel_id` IS NULL',
+            [CompanyAccountNameFields::CONFIG_REQUIRED]
+        );
 
-            if ($existing !== false) {
-                continue;
-            }
-
-            $connection->insert('system_config', [
-                'id' => Uuid::randomBytes(),
-                'configuration_key' => $key,
-                'configuration_value' => json_encode(['_value' => true], \JSON_THROW_ON_ERROR),
-                'sales_channel_id' => null,
-                'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-            ]);
+        if ($existing !== false) {
+            return;
         }
+
+        $connection->insert('system_config', [
+            'id' => Uuid::randomBytes(),
+            'configuration_key' => CompanyAccountNameFields::CONFIG_REQUIRED,
+            'configuration_value' => json_encode(['_value' => true], \JSON_THROW_ON_ERROR),
+            'sales_channel_id' => null,
+            'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
     }
 }

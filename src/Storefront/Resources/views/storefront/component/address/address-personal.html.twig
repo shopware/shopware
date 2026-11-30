@@ -161,10 +161,8 @@
     {% block component_address_personal_fields_name %}
         {% set ACCOUNT_TYPE_BUSINESS = constant('Shopware\\Core\\Checkout\\Customer\\CustomerEntity::ACCOUNT_TYPE_BUSINESS') %}
 
-        {% set showSetting = config('core.loginRegistration.showNameFieldsForCompanyAccounts') %}
         {% set requiredSetting = config('core.loginRegistration.nameFieldsRequiredForCompanyAccounts') %}
-        {% set companyNameFieldsShown = showSetting is null ? true : showSetting %}
-        {% set companyNameFieldsRequired = companyNameFieldsShown and (requiredSetting is null ? true : requiredSetting) %}
+        {% set companyNameFieldsRequired = requiredSetting is null ? true : requiredSetting %}
 
         {% set accountTypeSelectable = config('core.loginRegistration.showAccountTypeSelection') %}
         {% set loggedInCustomerIsCompany = context.customer is defined and context.customer and context.customer.accountType == ACCOUNT_TYPE_BUSINESS %}
@@ -178,7 +176,6 @@
                 or (not accountTypeSelectable and customerIsCompany)) %}
 
         {% set personNameRequired = companyOnlyForm ? companyNameFieldsRequired : true %}
-        {% set personNameShown = companyNameFieldsShown or not companyOnlyForm %}
 
         {% set accountTypeSwitchable = (prefix|default('') == '' or (prefix|default('') == 'address' and loggedInCustomerIsCompany))
             and accountTypeSelectable
@@ -189,10 +186,8 @@
         <div class="row g-2"{% if accountTypeSwitchable %} data-company-name-fields="true" data-company-name-fields-options="{{ {
             accountTypeSelector: '#' ~ idPrefix ~ prefix ~ '-accountType',
             businessValue: constant('Shopware\\Core\\Checkout\\Customer\\CustomerEntity::ACCOUNT_TYPE_BUSINESS'),
-            shown: companyNameFieldsShown,
             required: companyNameFieldsRequired,
         }|json_encode }}"{% endif %}>
-            {% if personNameShown %}
             {% block component_address_personal_fields_first_name %}
                 {% if prefix !== '' and prefix != 'address' %}
                     {% set prefix = prefix != 'shippingAddress' ? 'billingAddress' : 'shippingAddress' %}
@@ -243,7 +238,6 @@
                     } %}
                 {% endblock %}
             {% endblock %}
-            {% endif %}
         </div>
     {% endblock %}
 

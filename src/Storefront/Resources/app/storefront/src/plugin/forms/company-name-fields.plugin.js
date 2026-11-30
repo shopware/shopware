@@ -11,11 +11,7 @@ export default class CompanyNameFieldsPlugin extends Plugin {
 
         businessValue: 'business',
 
-        shown: true,
-
         required: true,
-
-        hiddenCls: 'd-none',
 
         fieldSelector: 'input',
     };
@@ -49,19 +45,9 @@ export default class CompanyNameFieldsPlugin extends Plugin {
     }
 
     _onChange() {
-        const isCompany = this._select.value === this.options.businessValue;
-        const shown = !isCompany || this.options.shown;
-        const required = !isCompany || (this.options.shown && this.options.required);
-
-        this.el.classList.toggle(this.options.hiddenCls, !shown);
+        const required = this._select.value !== this.options.businessValue || this.options.required;
 
         this._fields.forEach(field => {
-            if (shown) {
-                field.removeAttribute('disabled');
-            } else {
-                field.setAttribute('disabled', 'disabled');
-            }
-
             if (required) {
                 window.formValidation.setFieldRequired(field);
             } else {
@@ -69,6 +55,6 @@ export default class CompanyNameFieldsPlugin extends Plugin {
             }
         });
 
-        this.$emitter.publish('onChange', { shown, required });
+        this.$emitter.publish('onChange', { required });
     }
 }

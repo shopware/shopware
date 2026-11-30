@@ -15,7 +15,6 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 #[Package('checkout')]
 final class CompanyAccountNameFields
 {
-    public const CONFIG_SHOW = 'core.loginRegistration.showNameFieldsForCompanyAccounts';
     public const CONFIG_REQUIRED = 'core.loginRegistration.nameFieldsRequiredForCompanyAccounts';
 
     private const NAME_FIELDS = ['firstName', 'lastName'];
@@ -27,14 +26,11 @@ final class CompanyAccountNameFields
     {
     }
 
-    public function areVisible(?string $salesChannelId): bool
-    {
-        return $this->isEnabled(self::CONFIG_SHOW, $salesChannelId);
-    }
-
     public function areRequired(?string $salesChannelId): bool
     {
-        return $this->areVisible($salesChannelId) && $this->isEnabled(self::CONFIG_REQUIRED, $salesChannelId);
+        $value = $this->systemConfigService->get(self::CONFIG_REQUIRED, $salesChannelId);
+
+        return $value === null || (bool) $value;
     }
 
     public function areOptional(DataBag $data, ?CustomerEntity $customer, ?string $salesChannelId): bool
@@ -89,12 +85,5 @@ final class CompanyAccountNameFields
     public static function trimString(mixed $value): mixed
     {
         return \is_string($value) ? trim($value) : $value;
-    }
-
-    private function isEnabled(string $key, ?string $salesChannelId): bool
-    {
-        $value = $this->systemConfigService->get($key, $salesChannelId);
-
-        return $value === null || (bool) $value;
     }
 }

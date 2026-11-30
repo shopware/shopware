@@ -62,7 +62,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testCompanyAccountRegistersWithoutAContactPerson(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
 
         $this->register($this->companyRegistrationData());
 
@@ -80,24 +80,9 @@ class CompanyAccountNameTest extends TestCase
         static::assertSame('Acme GmbH', $customer->getDisplayName());
     }
 
-    public function testCompanyAccountRegistersWithTheNameFieldsHidden(): void
-    {
-        $this->setNameFields(show: false, required: true);
-
-        $this->register($this->companyRegistrationData());
-
-        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode(), (string) $this->browser->getResponse()->getContent());
-
-        $customer = $this->loadCustomer('company-no-contact@example.com');
-
-        static::assertSame('', $customer->getFirstName());
-        static::assertSame('', $customer->getLastName());
-        static::assertSame('Acme GmbH', $customer->getCompany());
-    }
-
     public function testCompanyAddressStaysEditableWithoutAContactPerson(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
         $this->register($this->companyRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -155,7 +140,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testProfileKeepsTheCompanyWhenTheFormDoesNotPostIt(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
         $this->register($this->companyRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -172,7 +157,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testProfileStaysRelaxedWithoutTheAccountTypeSelection(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
         $this->register($this->companyRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -189,7 +174,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testTheDataLayerRefusesToLeaveACompanyAccountWithoutAName(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
         $this->register($this->companyRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -244,7 +229,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testSwitchingToACompanyAccountStillNeedsACompanyName(): void
     {
-        $this->setNameFields(show: true, required: true);
+        $this->setNameFields(required: true);
         $this->register($this->privateRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -271,7 +256,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testACompanyNamedZeroSurvivesRegistration(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
 
         $data = $this->companyRegistrationData();
         $data['billingAddress']['company'] = '0';
@@ -288,7 +273,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testAShippingAddressKeepsItsOwnRules(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
 
         $data = $this->companyRegistrationData();
         $data['shippingAddress'] = [
@@ -316,7 +301,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testCompanyAccountStillNeedsACompanyName(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
 
         $data = $this->companyRegistrationData();
         unset($data['billingAddress']['company']);
@@ -328,7 +313,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testContactPersonStaysRequiredByDefault(): void
     {
-        $this->setNameFields(show: true, required: true);
+        $this->setNameFields(required: true);
 
         $this->register($this->companyRegistrationData());
 
@@ -341,7 +326,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testPrivateAccountAlwaysNeedsAContactPerson(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
 
         $data = $this->companyRegistrationData();
         $data['accountType'] = CustomerEntity::ACCOUNT_TYPE_PRIVATE;
@@ -357,7 +342,7 @@ class CompanyAccountNameTest extends TestCase
 
     public function testProfileTakesANullNameAndLeavesAnAbsentOneAlone(): void
     {
-        $this->setNameFields(show: true, required: false);
+        $this->setNameFields(required: false);
         $this->register($this->companyRegistrationData());
         static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
 
@@ -461,9 +446,8 @@ class CompanyAccountNameTest extends TestCase
         return $data;
     }
 
-    private function setNameFields(bool $show, bool $required): void
+    private function setNameFields(bool $required): void
     {
-        $this->systemConfigService->set(CompanyAccountNameFields::CONFIG_SHOW, $show);
         $this->systemConfigService->set(CompanyAccountNameFields::CONFIG_REQUIRED, $required);
         $this->systemConfigService->set('core.loginRegistration.showAccountTypeSelection', true);
     }

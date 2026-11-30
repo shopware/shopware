@@ -26,16 +26,9 @@ use Symfony\Component\Validator\Validation;
 class CompanyAccountNameFieldsTest extends TestCase
 {
     #[DataProvider('configProvider')]
-    public function testAreRequired(?bool $show, ?bool $required, bool $expected): void
+    public function testAreRequired(?bool $required, bool $expected): void
     {
-        static::assertSame($expected, $this->fields($show, $required)->areRequired(TestDefaults::SALES_CHANNEL));
-    }
-
-    public function testAreVisibleOnlyFollowsTheShowFlag(): void
-    {
-        static::assertTrue($this->fields(true, false)->areVisible(TestDefaults::SALES_CHANNEL));
-        static::assertFalse($this->fields(false, true)->areVisible(TestDefaults::SALES_CHANNEL));
-        static::assertTrue($this->fields(null, null)->areVisible(TestDefaults::SALES_CHANNEL));
+        static::assertSame($expected, $this->fields($required)->areRequired(TestDefaults::SALES_CHANNEL));
     }
 
     #[DataProvider('accountTypeProvider')]
@@ -49,21 +42,21 @@ class CompanyAccountNameFieldsTest extends TestCase
             $customer->setAccountType($customerType);
         }
 
-        static::assertSame($expected, $this->fields(true, false)->areOptional($data, $customer, TestDefaults::SALES_CHANNEL));
+        static::assertSame($expected, $this->fields(false)->areOptional($data, $customer, TestDefaults::SALES_CHANNEL));
     }
 
     public function testAreOptionalIsFalseWhileTheNamesAreRequired(): void
     {
         $data = new DataBag(['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS]);
 
-        static::assertFalse($this->fields(true, true)->areOptional($data, null, TestDefaults::SALES_CHANNEL));
+        static::assertFalse($this->fields(true)->areOptional($data, null, TestDefaults::SALES_CHANNEL));
     }
 
     public function testNormalizeFillsMissingNames(): void
     {
         $data = new DataBag(['company' => 'Acme GmbH', 'lastName' => null]);
 
-        $this->fields(true, false)->normalize($data);
+        $this->fields(false)->normalize($data);
 
         static::assertSame('', $data->get('firstName'));
         static::assertSame('', $data->get('lastName'));
@@ -73,7 +66,7 @@ class CompanyAccountNameFieldsTest extends TestCase
     {
         $data = new DataBag(['firstName' => null]);
 
-        $this->fields(true, false)->normalize($data, submittedOnly: true);
+        $this->fields(false)->normalize($data, submittedOnly: true);
 
         static::assertSame('', $data->get('firstName'));
         static::assertFalse($data->has('lastName'));
@@ -88,7 +81,7 @@ class CompanyAccountNameFieldsTest extends TestCase
         $validation->add('firstName', new NotBlank(), $length, $regex);
         $validation->add('lastName', new NotBlank(), $length);
 
-        $this->fields(true, false)->makeNamesOptional($validation, requireCompany: true);
+        $this->fields(false)->makeNamesOptional($validation, requireCompany: true);
 
         static::assertSame([$length, $regex], $validation->getProperty('firstName'));
         static::assertSame([$length], $validation->getProperty('lastName'));
@@ -101,7 +94,7 @@ class CompanyAccountNameFieldsTest extends TestCase
         $validation = new DataValidationDefinition('test');
         $validation->add('firstName', new NotBlank());
 
-        $this->fields(true, false)->makeNamesOptional($validation, requireCompany: false);
+        $this->fields(false)->makeNamesOptional($validation, requireCompany: false);
 
         static::assertSame([], $validation->getProperty('firstName'));
         static::assertSame([], $validation->getProperty('company'));
@@ -111,7 +104,7 @@ class CompanyAccountNameFieldsTest extends TestCase
     {
         $validation = new DataValidationDefinition('test');
 
-        $this->fields(true, false)->makeNamesOptional($validation, requireCompany: false);
+        $this->fields(false)->makeNamesOptional($validation, requireCompany: false);
 
         static::assertSame([], $validation->getProperties());
     }
@@ -134,17 +127,13 @@ class CompanyAccountNameFieldsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool|null, bool|null, bool}>
+     * @return iterable<string, array{bool|null, bool}>
      */
     public static function configProvider(): iterable
     {
-        yield 'shown and required' => [true, true, true];
-        yield 'shown but optional' => [true, false, false];
-        yield 'hidden cannot be required' => [false, true, false];
-        yield 'hidden and optional' => [false, false, false];
-        yield 'never saved keeps the names required' => [null, null, true];
-        yield 'only the required flag saved' => [null, false, false];
-        yield 'only the show flag saved' => [false, null, false];
+        yield 'required' => [true, true];
+        yield 'optional' => [false, false];
+        yield 'never saved keeps the names required' => [null, true];
     }
 
     /**
@@ -162,11 +151,10 @@ class CompanyAccountNameFieldsTest extends TestCase
         yield 'nothing at all' => [null, null, false];
     }
 
-    private function fields(?bool $show, ?bool $required): CompanyAccountNameFields
+    private function fields(?bool $required): CompanyAccountNameFields
     {
         return new CompanyAccountNameFields(new StaticSystemConfigService([
             TestDefaults::SALES_CHANNEL => [
-                CompanyAccountNameFields::CONFIG_SHOW => $show,
                 CompanyAccountNameFields::CONFIG_REQUIRED => $required,
             ],
         ]));

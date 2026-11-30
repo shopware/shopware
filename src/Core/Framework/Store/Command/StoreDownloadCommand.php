@@ -61,12 +61,10 @@ class StoreDownloadCommand extends Command
         $pluginName = (string) $input->getOption('pluginName');
         $user = $input->getOption('user');
 
-        $context = $this->getUserContextFromInput($user, $context);
-
         $this->validatePluginIsNotManagedByComposer($pluginName, $context);
 
         try {
-            $data = $this->storeClient->getDownloadDataForPlugin($pluginName, $context);
+            $data = $this->storeClient->getDownloadDataForPlugin($pluginName, $this->getUserContextFromInput($user, $context));
         } catch (ClientException $exception) {
             throw StoreException::storeError($exception);
         }
@@ -96,12 +94,12 @@ class StoreDownloadCommand extends Command
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('user.username', $userName));
 
-        $userEntity = $this->userRepository->search($criteria, $context)->getEntities()->first();
-        if ($userEntity === null) {
+        $userId = $this->userRepository->searchIds($criteria, $context)->firstId();
+        if ($userId === null) {
             return $context;
         }
 
-        return Context::createCLIContext(new AdminApiSource($userEntity->getId()));
+        return Context::createCLIContext(new AdminApiSource($userId));
     }
 
     private function validatePluginIsNotManagedByComposer(string $pluginName, Context $context): void

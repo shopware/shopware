@@ -363,7 +363,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         });
 
         wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'prices');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('prices');
         expect(wrapper.findComponent({ name: 'sw-product-variants-configurator-prices' }).exists()).toBe(true);
@@ -765,6 +765,39 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeDefined();
     });
 
+    it('generates a digital variant without a file when external download management is on', async () => {
+        const wrapper = await createWrapper();
+        const saveVariants = jest.fn().mockResolvedValue();
+
+        await wrapper.setData({
+            variantGenerationQueue: {
+                createQueue: [{ id: 'variant-id', type: 'digital', downloads: [], options: [] }],
+                deleteQueue: [],
+            },
+            allowDigitalVariantsWithoutDownloads: true,
+            isLoading: false,
+            showUploadModal: true,
+            variantsGenerator: {
+                ...wrapper.vm.variantsGenerator,
+                saveVariants,
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
+                saveConfiguratorSettings: () => Promise.resolve(),
+            },
+        });
+
+        expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeUndefined();
+
+        wrapper.vm.generateVariants();
+        await flushPromises();
+
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [expect.objectContaining({ type: 'digital', downloads: [] })],
+            }),
+        );
+    });
+
     it('should generate digital variants', async () => {
         const wrapper = await createWrapper();
 
@@ -798,6 +831,8 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             },
         });
 
+        const saveVariants = jest.spyOn(wrapper.vm.variantsGenerator, 'saveVariants');
+
         await wrapper.vm.generateVariants();
         await flushPromises();
 
@@ -805,7 +840,16 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
 
         // should generate digital variants with max purchase 1
-        expect(wrapper.vm.variantGenerationQueue.createQueue[0].maxPurchase).toBe(1);
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [
+                    expect.objectContaining({
+                        maxPurchase: 1,
+                        downloads: [{ id: expect.any(String), mediaId: 'random-id' }],
+                    }),
+                ],
+            }),
+        );
     });
 
     it('should generate variants', async () => {
@@ -840,7 +884,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.vm.generateVariants();
         await flushPromises();
@@ -1240,6 +1284,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 deleteQueue: [],
             },
             variantsGenerator: {
+                saveConfiguratorSettings: () => Promise.resolve(),
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveVariants: () => Promise.reject(new Error('Save failed')),
             },
         });

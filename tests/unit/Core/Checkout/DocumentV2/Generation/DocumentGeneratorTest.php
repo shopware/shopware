@@ -324,8 +324,7 @@ class DocumentGeneratorTest extends TestCase
     {
         $referencedDocumentId = Uuid::randomHex();
 
-        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository([], new OrderDefinition());
+        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [], new OrderDefinition());
 
         [$generator] = $this->createGenerator(
             $orderRepository,
@@ -673,6 +672,8 @@ class DocumentGeneratorTest extends TestCase
                 $documentTypeRegistry,
                 $fileNameProvider,
                 static::createStub(EventDispatcherInterface::class),
+                $orderRepository,
+                DocumentConfigLoaderFactory::create($documentTypeRegistry, static::createStub(SystemConfigService::class)),
             ),
             new DocumentDependencyResolver($rendererRegistry),
             new ReferencedDocumentResolver(new ReferenceInvoiceLoader($connection), $connection),

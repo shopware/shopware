@@ -142,13 +142,17 @@ class ProductDetailRoute extends AbstractProductDetailRoute
                 $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
             }
 
-            if (!$product instanceof SalesChannelProductEntity) {
+            if (!$product instanceof SalesChannelProductEntity || $this->isParentWithoutResolvedVariant($product, $resolveVariantIdEvent)) {
                 throw ProductException::productNotFound($productId);
             }
 
             $parent = $product->getParentId() ?? $product->getId();
 
             $this->cacheTagCollector->addTag(EntityCacheKeyGenerator::buildProductTag($parent));
+
+            if ($product->getManufacturerId() !== null) {
+                $this->cacheTagCollector->addTag(EntityCacheKeyGenerator::buildManufacturerTag($product->getManufacturerId()));
+            }
 
             $product->setSeoCategory(
                 $this->getBreadcrumbCategory($request, $product, $context)
@@ -304,6 +308,14 @@ class ProductDetailRoute extends AbstractProductDetailRoute
         $variantId = $this->productRepository->searchIds($criteria, $context);
 
         return $variantId->firstId() ?? $productId;
+    }
+
+    // the parent itself is only loaded when none of its variants could be resolved
+    private function isParentWithoutResolvedVariant(SalesChannelProductEntity $product, ResolveVariantIdEvent $event): bool
+    {
+        return $product->getParentId() === null
+            && $product->getChildCount() > 0
+            && $product->getId() !== $event->getResolvedVariantId();
     }
 
     private function findBestVariantByTerm(string $term, string $productId, SalesChannelContext $context): ?string

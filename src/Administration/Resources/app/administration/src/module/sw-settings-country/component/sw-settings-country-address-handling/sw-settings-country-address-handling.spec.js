@@ -67,7 +67,8 @@ async function createWrapper(privileges = [], customPropsData = {}) {
                     </div>`,
         },
         'mt-floating-ui': {
-            template: '<div><slot /></div>',
+            props: ['isOpened'],
+            template: '<div><slot v-if="isOpened"></slot></div>',
         },
         'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
         'sw-select-result': await wrapTestComponent('sw-select-result'),
@@ -1060,7 +1061,7 @@ describe('module/sw-settings-country/component/sw-settings-country-address-handl
 
         await buttonReset.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         swMultiSnippet = wrapper.findAll('.sw-multi-snippet-drag-and-drop');
 

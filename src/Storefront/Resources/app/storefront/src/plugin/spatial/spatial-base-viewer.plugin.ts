@@ -7,26 +7,6 @@ import type { StateData } from '@shopware-ag/dive/state';
 import { loadDIVE } from './utils/spatial-dive-load-util';
 
 /**
- * Fetches the scene state behind the URL. Rejects when it cannot be loaded or is not a JSON object.
- */
-async function loadSceneState(sceneStateUrl: string): Promise<StateData> {
-    const response = await fetch(sceneStateUrl, { headers: { Accept: 'application/json' } });
-
-    if (!response.ok) {
-        throw new Error(`The scene state at ${sceneStateUrl} could not be loaded: HTTP ${response.status}`);
-    }
-
-    const state: unknown = await response.json();
-
-    // A string would be loaded as a model URI, so only a plain object counts as scene state.
-    if (typeof state !== 'object' || state === null || Array.isArray(state)) {
-        throw new Error(`The scene state at ${sceneStateUrl} is not a JSON object`);
-    }
-
-    return state as StateData;
-}
-
-/**
  * @package innovation
  *
  * @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES
@@ -169,12 +149,34 @@ export default class SpatialBaseViewerPlugin extends Plugin {
      */
     protected async createQuickView(modelUrl: string): Promise<QuickView | null> {
         if (this.options.sceneStateUrl) {
-            const state = await loadSceneState(this.options.sceneStateUrl);
+            const state = await this.loadSceneState(this.options.sceneStateUrl);
 
             return window.DIVEQuickViewPlugin.QuickView(state, { autoStart: false, canvas: this.canvas });
         }
 
         return window.DIVEQuickViewPlugin.QuickView(modelUrl, { autoStart: false, canvas: this.canvas });
+    }
+
+    /**
+     * Fetches the scene state for the viewer. Override it to change how the state is fetched.
+     * Rejects when the state cannot be loaded or is not a JSON object, which puts the viewer into its error state.
+     * @param sceneStateUrl - The URL of the DIVE scene state JSON, from the `sceneStateUrl` option.
+     */
+    protected async loadSceneState(sceneStateUrl: string): Promise<StateData> {
+        const response = await fetch(sceneStateUrl, { headers: { Accept: 'application/json' } });
+
+        if (!response.ok) {
+            throw new Error(`The scene state at ${sceneStateUrl} could not be loaded: HTTP ${response.status}`);
+        }
+
+        const state: unknown = await response.json();
+
+        // A string would be loaded as a model URI, so only a plain object counts as scene state.
+        if (typeof state !== 'object' || state === null || Array.isArray(state)) {
+            throw new Error(`The scene state at ${sceneStateUrl} is not a JSON object`);
+        }
+
+        return state as StateData;
     }
 
     /**

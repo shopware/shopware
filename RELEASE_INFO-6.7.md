@@ -257,6 +257,7 @@ A state that cannot be fetched or is not a JSON object disables the slide, as a 
 
 A state URL on another host needs CORS headers that allow the shop's origin.
 The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins that override it to load a state themselves keep working unchanged.
+To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
 

@@ -757,6 +757,24 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
             expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledTimes(1);
         });
 
+        test('builds the viewer from the scene state an extension fetches its own way', async () => {
+            respondWith(stateResponse(sceneState));
+            const ownState = { name: 'Showroom', objects: [] };
+            class OwnStateLoaderPlugin extends SpatialBaseViewerPlugin {
+                async loadSceneState(url) {
+                    expect(url).toBe(sceneStateUrl);
+
+                    return ownState;
+                }
+            }
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 }, OwnStateLoaderPlugin);
+
+            await plugin.initViewer();
+
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledWith(ownState, { autoStart: false, canvas });
+        });
+
         test.each([
             ['the state url cannot be reached', async () => {
                 throw new TypeError('Failed to fetch');

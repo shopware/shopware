@@ -65,8 +65,9 @@ async function createWrapper({ slots = {} } = {}) {
                 'sw-select-result-list': await wrapTestComponent('sw-select-result-list', { sync: true }),
                 'sw-select-result': await wrapTestComponent('sw-select-result', { sync: true }),
                 'sw-highlight-text': await wrapTestComponent('sw-highlight-text', { sync: true }),
-                'sw-popover': {
-                    template: '<div class="sw-popover"><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-product-variant-info': true,
                 'sw-field-error': true,

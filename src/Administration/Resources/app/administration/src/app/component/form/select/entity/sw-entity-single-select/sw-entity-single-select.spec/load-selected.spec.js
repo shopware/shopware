@@ -74,7 +74,6 @@ async function createWrapper(criteria, repository) {
                 'sw-ai-copilot-badge': true,
                 'sw-help-text': true,
                 'mt-loader': true,
-                'sw-popover': true,
             },
             provide: {
                 repositoryFactory: {

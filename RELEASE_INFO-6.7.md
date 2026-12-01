@@ -186,6 +186,11 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
 
+### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.
+Without the flag, the card keeps its current order and labels.
+
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.

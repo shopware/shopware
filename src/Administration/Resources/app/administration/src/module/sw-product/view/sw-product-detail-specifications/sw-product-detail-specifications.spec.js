@@ -380,10 +380,15 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
 
         /**
          * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with `showProductCard()`.
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
          */
-        it.deprecated('v6.8.0.0')('hides the cards that an override of `showProductCard()` hides', async () => {
+        it.deprecated('v6.8.0.0')('hides what overrides of `showModeSetting` and `showProductCard()` hide', async () => {
             Shopware.Component.override('sw-product-detail-specifications', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
                 methods: {
                     showProductCard(key) {
                         return !['measurement', 'properties', 'custom_fields'].includes(key);
@@ -402,6 +407,7 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
             expect(
                 wrapper.get('.sw-product-detail-specification__essential-characteristics').attributes().style,
             ).toBeFalsy();
+            expect(wrapper.get('.sw-product-packaging-form .sw-inherit-wrapper').attributes().style).toBe('display: none;');
         });
     });
 

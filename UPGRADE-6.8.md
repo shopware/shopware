@@ -2904,7 +2904,7 @@ The advanced mode, which could hide some of them per user, was removed without r
 - the component `sw-product-settings-mode`
 - `sw-product-detail-base` and `sw-product-detail-specifications`: the computed property `showModeSetting` and the method `showProductCard()`
 - `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: the computed property `showModeSetting`
-- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
+- the `swProductDetail` store: the state properties `advancedModeSetting` and `modeSettings`, the getters `showModeSetting` and `advanceModeEnabled`, and the action `showProductCard()`
 
 Remove these conditions from your overrides, for example `v-if="showModeSetting"` or `v-show="showProductCard('media')"`, because the content they guarded always shows.
 

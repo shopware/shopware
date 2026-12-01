@@ -182,7 +182,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         return new Filter(
             'properties',
             true,
-            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds),
+            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->fetchUnusedGroups(array_keys($groupOrFilters))),
             $postFilter,
             $ids,
             true
@@ -274,10 +274,11 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *
      * @param array<string, OrFilter> $groupOrFilters keyed by property-group-id
      * @param array<string>|null $groupIdWhitelist optional whitelist applied to every aggregation
+     * @param array{properties: array<string, true>, options: array<string, true>} $unusedGroups
      *
      * @return list<Aggregation>
      */
-    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist = null): array
+    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist, array $unusedGroups): array
     {
         $allGroupFilters = array_values($groupOrFilters);
 
@@ -287,6 +288,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         $optionWhitelist = $groupIdWhitelist
             ? [new EqualsAnyFilter('product.options.groupId', $groupIdWhitelist)]
             : [];
+        $whitelistedGroups = $groupIdWhitelist ? array_flip(array_map(strtolower(...), $groupIdWhitelist)) : null;
 
         $aggregations = [
             new FilterAggregation(
@@ -302,32 +304,82 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         ];
 
         foreach ($groupOrFilters as $propertyGroupId => $_) {
+            if ($whitelistedGroups !== null && !isset($whitelistedGroups[$propertyGroupId])) {
+                continue;
+            }
+
             $otherGroupFilters = $groupOrFilters;
             unset($otherGroupFilters[$propertyGroupId]);
             $otherGroupFilters = array_values($otherGroupFilters);
 
-            $aggregations[] = new FilterAggregation(
-                'properties-group-' . $propertyGroupId,
-                new TermsAggregation('properties.' . $propertyGroupId, 'product.properties.id'),
-                [
-                    ...$propertyWhitelist,
-                    new EqualsFilter('product.properties.groupId', $propertyGroupId),
-                    ...$otherGroupFilters,
-                ]
-            );
+            if (!isset($unusedGroups['properties'][$propertyGroupId])) {
+                $aggregations[] = new FilterAggregation(
+                    'properties-group-' . $propertyGroupId,
+                    new TermsAggregation('properties.' . $propertyGroupId, 'product.properties.id'),
+                    [
+                        ...$propertyWhitelist,
+                        new EqualsFilter('product.properties.groupId', $propertyGroupId),
+                        ...$otherGroupFilters,
+                    ]
+                );
+            }
 
-            $aggregations[] = new FilterAggregation(
-                'options-group-' . $propertyGroupId,
-                new TermsAggregation('options.' . $propertyGroupId, 'product.options.id'),
-                [
-                    ...$optionWhitelist,
-                    new EqualsFilter('product.options.groupId', $propertyGroupId),
-                    ...$otherGroupFilters,
-                ]
-            );
+            if (!isset($unusedGroups['options'][$propertyGroupId])) {
+                $aggregations[] = new FilterAggregation(
+                    'options-group-' . $propertyGroupId,
+                    new TermsAggregation('options.' . $propertyGroupId, 'product.options.id'),
+                    [
+                        ...$optionWhitelist,
+                        new EqualsFilter('product.options.groupId', $propertyGroupId),
+                        ...$otherGroupFilters,
+                    ]
+                );
+            }
         }
 
         return $aggregations;
+    }
+
+    /**
+     * @param list<string> $groupIds
+     *
+     * @return array{properties: array<string, true>, options: array<string, true>}
+     */
+    private function fetchUnusedGroups(array $groupIds): array
+    {
+        $rows = $this->connection->fetchAllAssociativeIndexed(
+            'SELECT LOWER(HEX(property_group.id)) AS id,
+                property_group.filterable,
+                NOT EXISTS (
+                    SELECT 1 FROM property_group_option
+                    INNER JOIN product_property ON product_property.property_group_option_id = property_group_option.id
+                    WHERE property_group_option.property_group_id = property_group.id
+                ) AS without_properties,
+                NOT EXISTS (
+                    SELECT 1 FROM property_group_option
+                    INNER JOIN product_option ON product_option.property_group_option_id = property_group_option.id
+                    WHERE property_group_option.property_group_id = property_group.id
+                ) AS without_options
+             FROM property_group
+             WHERE property_group.id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($groupIds)],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $unused = ['properties' => [], 'options' => []];
+        foreach ($rows as $groupId => $row) {
+            $filterable = (bool) $row['filterable'];
+
+            if (!$filterable || (bool) $row['without_properties']) {
+                $unused['properties'][(string) $groupId] = true;
+            }
+
+            if (!$filterable || (bool) $row['without_options']) {
+                $unused['options'][(string) $groupId] = true;
+            }
+        }
+
+        return $unused;
     }
 
     /**

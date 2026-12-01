@@ -1,4 +1,4 @@
-{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},
+{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.displayName|default(order.orderCustomer.firstName ~ ' ' ~ order.orderCustomer.lastName) }},
 
 Attached to this email you will find the cancellation invoice for your order with the number: {{ order.orderNumber }}
 

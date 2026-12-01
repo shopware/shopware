@@ -65,6 +65,15 @@ class AssetServiceTest extends TestCase
         $this->assetService->validateAppAssetDirectory($this->createManifest('TestApp'), []);
     }
 
+    public function testValidateAppAssetDirectoryChecksFilesThatAreNeverPublished(): void
+    {
+        $this->filesystem->dumpFile($this->appDirectory . '/Resources/public/..\\..\\index.php', 'escaped');
+
+        $this->expectExceptionObject(AdapterException::invalidAssetPath('bundles/testapp', '..\\..\\index.php'));
+
+        $this->assetService->validateAppAssetDirectory($this->createManifest('TestApp'), []);
+    }
+
     #[DataProvider('assetFilesOutsideTheAssetDirectoryProvider')]
     public function testCopyAssetsFromAppRejectsAnAssetFileOutsideItsDirectory(string $file): void
     {

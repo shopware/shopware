@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowMailVariables;
+use Shopware\Core\Content\Flow\Dispatching\Aware\MessageAware;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
 use Shopware\Core\Content\Flow\Dispatching\Storer\CustomAppStorer;
 use Shopware\Core\Content\Test\Flow\TestFlowBusinessEvent;
@@ -86,6 +87,25 @@ class CustomAppStorerTest extends TestCase
         $stored = $this->customAppStorer->store($event, $stored);
 
         static::assertEquals($expected, $stored);
+    }
+
+    public function testStoreKeepsReservedKeysOutOfTopLevel(): void
+    {
+        $customerId = Uuid::randomHex();
+
+        $data = [
+            MessageAware::MESSAGE => 'hello',
+            CustomerAware::CUSTOMER_ID => $customerId,
+        ];
+
+        $event = new CustomAppEvent('custom_app_event', $data, $this->context);
+
+        $stored = $this->customAppStorer->store($event, []);
+
+        static::assertSame([
+            ScalarValuesAware::STORE_VALUES => $data,
+            CustomerAware::CUSTOMER_ID => $customerId,
+        ], $stored);
     }
 
     public function testStoreWithNotAware(): void

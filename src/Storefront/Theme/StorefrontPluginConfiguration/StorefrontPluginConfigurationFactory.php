@@ -59,11 +59,13 @@ class StorefrontPluginConfigurationFactory extends AbstractStorefrontPluginConfi
     {
         $fs = $this->sourceResolver->filesystemForAppName($appName);
 
-        if ($fs->has('Resources/theme.json')) {
-            return $this->createThemeConfig($appName, $fs->path());
-        }
+        $config = $fs->has('Resources/theme.json')
+            ? $this->createThemeConfig($appName, $fs->path())
+            : $this->createPluginConfig($appName, $fs->path());
 
-        return $this->createPluginConfig($appName, $fs->path());
+        $config->setIsApp(true);
+
+        return $config;
     }
 
     /**

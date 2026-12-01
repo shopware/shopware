@@ -17,6 +17,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 #[Package('framework')]
 class ErrorResponseFactory
 {
+    /**
+     * @internal
+     */
+    public function __construct(private readonly bool $redactInputValues = false)
+    {
+    }
+
     public function getResponseFromException(\Throwable $exception, bool $debug = false): Response
     {
         $response = new JsonResponse(
@@ -39,6 +46,10 @@ class ErrorResponseFactory
         if ($exception instanceof ShopwareHttpException) {
             $errors = [];
             foreach ($exception->getErrors($debug) as $error) {
+                if ($this->redactInputValues) {
+                    unset($error['meta']['parameters']['{{ value }}']);
+                }
+
                 $errors[] = $error;
             }
 

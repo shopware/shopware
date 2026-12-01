@@ -4,11 +4,14 @@ namespace Shopware\Core\Framework\Plugin\Util;
 
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\Visibility;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Log\Package;
@@ -38,7 +41,9 @@ class AssetService
         private readonly KernelPluginLoader $pluginLoader,
         private readonly CacheInvalidator $cacheInvalidator,
         private readonly SourceResolver $sourceResolver,
-        private readonly ParameterBagInterface $parameterBag
+        private readonly ParameterBagInterface $parameterBag,
+        private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly AppAssetFileFilter $appAssetFileFilter = new AppAssetFileFilter(),
     ) {
     }
 
@@ -75,17 +80,20 @@ class AssetService
         $this->getAppAssetDirectory($appName);
 
         $fs = $this->sourceResolver->filesystemForAppName($appName);
+        $publicDirectory = $fs->path('Resources/public');
 
-        if (!$fs->has('Resources/public')) {
+        if (!$fs->has('Resources/public') || !\is_dir($publicDirectory)) {
+            // Files published by a previous version may include unsafe ones, which must not stay public.
+            $this->removeObsoleteAppAssets($appName);
+
             return;
         }
-
-        $publicDirectory = $fs->path('Resources/public');
 
         $this->copyAssetsFromBundleOrApp(
             $publicDirectory,
             $appName,
-            $force
+            $force,
+            isApp: true
         );
     }
 
@@ -169,14 +177,29 @@ class AssetService
             return;
         }
 
-        foreach ($this->getBundleFiles($publicDirectory) as $file) {
+        foreach ($this->getBundleFiles($publicDirectory, isApp: false) as $file) {
             if (!$this->isInsideAssetDirectory($file->getRelativePathname())) {
                 throw AdapterException::invalidAssetPath($this->getTargetDirectory($appName), $file->getRelativePathname()); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
             }
         }
     }
 
-    private function copyAssetsFromBundleOrApp(string $originDirectory, string $bundleOrAppName, bool $force): void
+    private function removeObsoleteAppAssets(string $appName): void
+    {
+        $appName = mb_strtolower($appName);
+
+        if (!isset($this->getManifest()[$appName]) && !$this->filesystem->directoryExists($this->getTargetDirectory($appName))) {
+            return;
+        }
+
+        $this->removeAssetsOfApp($appName, []);
+
+        if (!EnvironmentHelper::getVariable('SHOPWARE_SKIP_ASSET_INSTALL_CACHE_INVALIDATION', false)) {
+            $this->cacheInvalidator->invalidate(['asset-metaData'], true);
+        }
+    }
+
+    private function copyAssetsFromBundleOrApp(string $originDirectory, string $bundleOrAppName, bool $force, bool $isApp = false): void
     {
         $bundleOrAppName = mb_strtolower($bundleOrAppName);
 
@@ -203,7 +226,7 @@ class AssetService
 
         $remoteBundleManifest = $manifest[$bundleOrAppName] ?? [];
         $localBundleManifest = $this->buildBundleManifest(
-            $this->getBundleFiles($originDirectory)
+            $this->getBundleFiles($originDirectory, $isApp)
         );
 
         if ($remoteBundleManifest === $localBundleManifest) {
@@ -223,12 +246,21 @@ class AssetService
     /**
      * @return array<SplFileInfo>
      */
-    private function getBundleFiles(string $directory): array
+    private function getBundleFiles(string $directory, bool $isApp): array
     {
         $files = Finder::create()
             ->ignoreDotFiles(false)
             ->files()
             ->in($directory)
+            ->filter(function (SplFileInfo $file) use ($isApp): bool {
+                if (!$isApp || $this->appAssetFileFilter->isPublishable($file->getRelativePathname())) {
+                    return true;
+                }
+
+                $this->logger->warning('Skipped unsafe public app asset.', ['path' => $file->getPathname()]);
+
+                return false;
+            })
             ->getIterator();
 
         return array_values(iterator_to_array($files));

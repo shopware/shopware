@@ -175,6 +175,7 @@ test.describe('Commercial accounts without a contact person', () => {
             TestDataService,
             StoreApiContext,
             MailpitApiContext,
+            InstanceMeta,
             AddProductToCart,
             ProceedFromProductToCheckout,
             ConfirmTermsAndConditions,
@@ -224,6 +225,11 @@ test.describe('Commercial accounts without a contact person', () => {
             });
 
             await test.step('The order confirmation mail addresses the company', async () => {
+                // Mailpit is only available on local/CI instances, not on SaaS or PaaS.
+                if (InstanceMeta.isSaaS || InstanceMeta.isPaaS) {
+                    return;
+                }
+
                 await expect(async () => {
                     const headers = await MailpitApiContext.getEmailHeaders(account.email);
                     expect(headers.toName).toBe(account.company);

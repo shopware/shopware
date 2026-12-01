@@ -179,7 +179,7 @@ class IntraCommunityTaxResolverTest extends TestCase
     }
 
     #[DataProvider('billingCountryProvider')]
-    public function testDigitalProductsReadTheBillingCountryOnlyWithinTheOptIn(?CustomerEntity $customer, string $billingCountryId, bool $companyTaxFree, string $sellerCountryId, bool $expected): void
+    public function testDigitalProductsReadTheBillingCountryOfABusinessCustomerOfAnEuSeller(?CustomerEntity $customer, string $billingCountryId, bool $companyTaxFree, string $sellerCountryId, bool $expected): void
     {
         $this->systemConfig->set('core.basicInformation.sellerCountryId', $sellerCountryId);
         $country = $this->country($billingCountryId);
@@ -199,8 +199,8 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'business customer billed in another member state with Tax-free (B2B)' => [self::business(null), self::FR_ID, true, self::DE_ID, true];
         yield 'business customer billed in the seller country with Tax-free (B2B)' => [self::business(null), self::DE_ID, true, self::DE_ID, true];
         yield 'business customer billed in the seller country without Tax-free (B2B)' => [self::business(null), self::DE_ID, false, self::DE_ID, true];
-        yield 'billing country without Tax-free (B2B)' => [self::business(null), self::FR_ID, false, self::DE_ID, false];
-        yield 'billing country outside the EU' => [self::business(null), self::CH_ID, true, self::DE_ID, false];
+        yield 'billing country without Tax-free (B2B)' => [self::business(null), self::FR_ID, false, self::DE_ID, true];
+        yield 'billing country outside the EU' => [self::business(null), self::CH_ID, true, self::DE_ID, true];
         yield 'seller outside the EU' => [self::business(null), self::FR_ID, true, self::CH_ID, false];
         yield 'private customer' => [$private, self::FR_ID, true, self::DE_ID, false];
         yield 'missing customer, for example of an order whose customer was deleted' => [null, self::FR_ID, true, self::DE_ID, false];

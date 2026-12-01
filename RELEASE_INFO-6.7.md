@@ -133,8 +133,9 @@ For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
 *Tax-free (B2C)* is unaffected.
 
 Digital products are not physically shipped.
-For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address instead of the shipping address, if the shop owner's country is in the EU and a business customer's billing country is the shop owner's country or an EU member state with *Tax-free (B2B)* enabled.
-Such a cart is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country.
+For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address of a business customer instead of the shipping address, if the shop owner's country is in the EU.
+Such a cart is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+A tax-free shipping address never exempts it, nor a document could state, because the order has no shipping address.
 All other carts keep the shipping address, also those of private customers.
 The order recalculation in the Administration decides such orders by the order's billing address.
 
@@ -176,7 +177,7 @@ For extension developers:
 
   Both carry the sales channel id, the `taxCountry`, the customer and, for documents, the order.
   The `taxCountry` is the delivery country.
-  When a business customer's billing address is not the shipping address and lies in an EU member state with *Tax-free (B2B)* enabled, both events are dispatched once more with the billing country as `taxCountry`.
+  When a business customer's billing address is not the shipping address, both events are dispatched once more with the billing country as `taxCountry`.
   Only a cart whose products are all digital uses that result.
   The tax rules are fixed when the sales channel context is built, before there is a cart, so the cart content cannot decide the dispatch country.
 - `AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` are deprecated and will be removed in 6.8.0.
@@ -2960,7 +2961,7 @@ The product detail page links the terms below the GARAN label, in the new block 
 - Default metrics prefix was changed from `io.opentelemetry.contrib.php.shopware` to `shopware.platform`.
 - `http.server.request.duration` now shows client-facing latency without post-response processing.
 - `cart.calculation.duration` records failed calculations (added `result=success|failed` label).
-- `Telemetry::instrument()` now collects duration metrics also for failed callbacks. 
+- `Telemetry::instrument()` now collects duration metrics also for failed callbacks.
 - Added support for lazy labels calculation in `DurationMetric` and `ConfiguredMetric` (see instrumentors for usage examples).
 - New methods `Telemetry::isMetricEnabled()` / `Meter::isEnabled()` saying if a metric would be emitted, so expensive calculations may be skipped for disabled metrics.
 - Metrics are flushed after all other terminate tasks.

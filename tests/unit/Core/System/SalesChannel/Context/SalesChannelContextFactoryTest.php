@@ -685,7 +685,7 @@ class SalesChannelContextFactoryTest extends TestCase
     public static function billingTaxRulesProvider(): iterable
     {
         yield 'billing address is not the shipping address' => [[], true, true, true];
-        yield 'billing country outside the intra-EU rules' => [[], true, false, false];
+        yield 'customer whose digital-only carts keep the shipping address' => [[], true, false, false];
         yield 'billing address is the shipping address' => [[SalesChannelContextService::SHIPPING_ADDRESS_ID => self::CUSTOMER_BILLING_ADDRESS_ID], true, true, false];
         yield 'no customer' => [[], false, true, false];
     }

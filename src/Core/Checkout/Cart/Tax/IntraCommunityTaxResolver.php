@@ -90,23 +90,18 @@ class IntraCommunityTaxResolver implements ResetInterface
     /**
      * @internal
      *
-     * Digital products are not shipped, so a cart of only digital products reads the billing country instead
-     * opt-in like the intra EU exemption: a seller in the EU and a business customer billed in a member state
-     * with Tax-free (B2B) enabled, or billed in the seller's own country, which is never exempt.
+     * A cart with only digital products has nothing to ship, so it is taxed by the billing country.
+     * This applies to business customers when the seller is in the EU.
      */
     public function isTaxedByBillingCountry(?CustomerEntity $customer, CountryEntity $billingCountry, string $salesChannelId): bool
     {
-        if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS || !$billingCountry->getIsEu()) {
+        if ($customer?->getAccountType() !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
             return false;
         }
 
         $dispatchCountryId = $this->resolveDispatchCountryId($salesChannelId, $billingCountry, $customer, null);
-        if ($this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId) === null) {
-            return false;
-        }
 
-        // Tax-free (B2B) is usually off for the seller's own country, and a domestic supply must not follow an exempt shipping address
-        return $billingCountry->getCompanyTax()->getEnabled() || $billingCountry->getId() === $dispatchCountryId;
+        return $this->vatIdPatternProvider->getMemberStateOfCountry($dispatchCountryId) !== null;
     }
 
     public function isIntraCommunityDelivery(OrderEntity $order): bool

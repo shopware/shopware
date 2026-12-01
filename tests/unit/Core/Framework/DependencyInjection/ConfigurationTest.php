@@ -33,6 +33,26 @@ class ConfigurationTest extends TestCase
         static::assertSame('shopware', $tree->buildTree()->getName());
     }
 
+    public function testProjectSystemConfigDefaultsAreMergedWithTheCoreDefaults(): void
+    {
+        $coreConfig = ['system_config' => ['default' => [
+            'core.store.apiUri' => 'https://api.shopware.com',
+            'core.listing.allowBuyInListing' => true,
+        ]]];
+        $projectConfig = ['system_config' => ['default' => [
+            'core.store.apiUri' => 'https://store.example.com',
+            'core.basicInformation.email' => 'shop@example.com',
+        ]]];
+
+        $config = (new Processor())->processConfiguration(new Configuration(), [$coreConfig, $projectConfig]);
+
+        static::assertSame([
+            'core.store.apiUri' => 'https://store.example.com',
+            'core.listing.allowBuyInListing' => true,
+            'core.basicInformation.email' => 'shop@example.com',
+        ], $config['system_config']['default']);
+    }
+
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [['api' => []]]);

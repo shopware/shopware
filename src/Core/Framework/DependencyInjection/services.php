@@ -77,6 +77,7 @@ use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ErrorCodeLogLevelHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeExceptionHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
+use Shopware\Core\Framework\Log\Monolog\SensitiveRequestProcessor;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTask;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTaskHandler;
 use Shopware\Core\Framework\Log\SystemActivitySubscriber;
@@ -938,6 +939,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(HtmlSanitizer::class),
         ])
         ->tag('validator.constraint_validator');
+
+    $services->set(SensitiveRequestProcessor::class)
+        ->tag('monolog.processor', ['channel' => 'request']);
 
     $services->set(ExcludeExceptionHandler::class)
         ->decorate('monolog.handler.main', null, 0, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)

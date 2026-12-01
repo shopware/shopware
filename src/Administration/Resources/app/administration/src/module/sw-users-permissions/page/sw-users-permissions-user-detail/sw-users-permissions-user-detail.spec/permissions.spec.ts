@@ -18,14 +18,14 @@ describe('user detail permissions', () => {
     });
 
     it.each([
-        { admin: false, self: false, existing: true, editor: true, credentials: false, keys: false },
-        { admin: false, self: true, existing: true, editor: true, credentials: true, keys: true },
-        { admin: true, self: false, existing: true, editor: true, credentials: true, keys: true },
-        { admin: false, self: false, existing: false, editor: true, credentials: true, keys: false },
-        { admin: true, self: false, existing: false, editor: true, credentials: true, keys: false },
-        { admin: false, self: true, existing: true, editor: false, credentials: false, keys: false },
-        { admin: true, self: false, existing: true, editor: false, credentials: false, keys: false },
-        { admin: false, self: false, existing: true, editor: false, credentials: false, keys: false },
+        { admin: false, self: false, existing: true, editor: true, credentials: false, keys: false, mcp: false },
+        { admin: false, self: true, existing: true, editor: true, credentials: true, keys: true, mcp: true },
+        { admin: true, self: false, existing: true, editor: true, credentials: true, keys: true, mcp: true },
+        { admin: false, self: false, existing: false, editor: true, credentials: true, keys: false, mcp: false },
+        { admin: true, self: false, existing: false, editor: true, credentials: true, keys: false, mcp: true },
+        { admin: false, self: true, existing: true, editor: false, credentials: false, keys: false, mcp: true },
+        { admin: true, self: false, existing: true, editor: false, credentials: false, keys: false, mcp: true },
+        { admin: false, self: false, existing: true, editor: false, credentials: false, keys: false, mcp: false },
     ])('enforces credentials=$credentials and keys=$keys for $admin/$self/$existing/$editor', async (scenario) => {
         Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: scenario.admin } as Entity<'user'>);
         const newKey = { id: 'new-key' };
@@ -47,8 +47,13 @@ describe('user detail permissions', () => {
                 renderStubDefaultSlot: true,
                 provide: {
                     acl: {
-                        can: (privilege: string) =>
-                            privilege === 'user.update_profile' ? !scenario.editor : scenario.editor,
+                        can: (privilege: string) => {
+                            if (privilege === 'integration_mcp.editor') {
+                                return scenario.mcp;
+                            }
+
+                            return privilege === 'user.update_profile' ? !scenario.editor : scenario.editor;
+                        },
                         isAdmin: () => scenario.admin,
                     },
                     repositoryFactory: { create: () => ({}) },
@@ -71,6 +76,7 @@ describe('user detail permissions', () => {
                     'mt-text-field': field,
                     'mt-password-field': field,
                     'sw-single-select': field,
+                    'sw-integration-mcp-allowlist': true,
                     'sw-button-process': { props: ['disabled'], template: '<button :disabled="disabled" />' },
                     'mt-button': {
                         name: 'mt-button',
@@ -96,6 +102,10 @@ describe('user detail permissions', () => {
             keyRepository: { create: () => newKey },
         });
 
+        expect(wrapper.find('[position-identifier="sw-users-permissions-user-detail-mcp-allowlist"]').exists()).toBe(
+            scenario.mcp,
+        );
+        expect(wrapper.find('sw-integration-mcp-allowlist-stub').exists()).toBe(scenario.mcp);
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-eMail').element.disabled).toBe(
             !scenario.credentials,
         );

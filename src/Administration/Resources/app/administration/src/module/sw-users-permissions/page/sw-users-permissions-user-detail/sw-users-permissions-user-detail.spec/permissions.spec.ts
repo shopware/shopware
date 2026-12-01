@@ -44,8 +44,8 @@ describe('user detail permissions', () => {
         };
         const generateKey = jest.fn().mockResolvedValue({ accessKey: 'access-key', secretAccessKey: 'secret-key' });
         const field = {
-            props: ['disabled', 'helpText'],
-            template: '<input :disabled="disabled" :data-help-text="helpText" />',
+            props: ['disabled', 'helpText', 'value'],
+            template: '<input :disabled="disabled" :data-help-text="helpText" :value="value" />',
         };
 
         wrapper = shallowMount(await wrapTestComponent('sw-users-permissions-user-detail', { sync: true }), {
@@ -138,6 +138,8 @@ describe('user detail permissions', () => {
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-timezone').element.disabled).toBe(
             !scenario.editor,
         );
+        expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-timezone').element.required).toBe(false);
+        expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-timezone').element.value).toBe('UTC');
         expect(wrapper.get<HTMLButtonElement>('.sw-settings-user-detail__save-action').element.disabled).toBe(
             !scenario.editor,
         );
@@ -185,5 +187,14 @@ describe('user detail permissions', () => {
         expect(accessKeys.get).toHaveBeenCalledTimes(scenario.keys ? 1 : 0);
         expect(accessKeys.add.mock.calls).toEqual(scenario.keys ? [[newKey]] : []);
         expect(accessKeys.remove.mock.calls).toEqual(scenario.keys ? [[existingKey.id]] : []);
+
+        const timezone = wrapper.getComponent<ComponentPublicInstance>('.sw-settings-user-detail__grid-timezone');
+        timezone.vm.$emit('update:value', 'Europe/Berlin');
+        await flushPromises();
+        expect(timezone.get<HTMLInputElement>('input').element.value).toBe('Europe/Berlin');
+
+        timezone.vm.$emit('update:value', null);
+        await flushPromises();
+        expect(timezone.get<HTMLInputElement>('input').element.value).toBe('UTC');
     });
 });

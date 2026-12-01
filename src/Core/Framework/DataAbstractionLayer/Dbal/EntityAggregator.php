@@ -92,7 +92,6 @@ class EntityAggregator implements EntityAggregatorInterface
             return $aggregations;
         }
 
-        // Prepared once without the parts no aggregation query reads; copying those for every aggregation is costly
         $filterCriteria = clone $criteria;
         $filterCriteria->resetAggregations();
         $filterCriteria->resetAssociations();
@@ -113,7 +112,6 @@ class EntityAggregator implements EntityAggregatorInterface
         $filterCriteria->resetQueries();
 
         foreach ($criteria->getAggregations() as $aggregation) {
-            // Building a query writes join state into the filters, so every aggregation gets its own copies
             $result = $this->fetchAggregation($aggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context);
             $aggregations->add($result);
         }

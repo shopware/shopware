@@ -21,7 +21,7 @@ A spec also imports from `testing/` and from the step it observes the result thr
 | `read/` | Turns the sources into the model, with `template/` for Twig and Vue templates, `options/` for the options object of a component, `services/` for the registered services, `stores/` for the registered stores and `globals/` for the `Shopware` object |
 | `snapshot/` | Prints the model into the files of `public-api/` |
 | `break-check/` | Compares two models, with `facts/` for what the rules compare about a unit and `rules/` for the rules |
-| `compare-page/` | A static page that runs the break check in the browser, on two commits it loads from GitHub. See "Compare page" |
+| `compare-page/` | The page that shows the stored reports of the pipeline, or runs the break check in the browser, and its Worker. See "Compare page" |
 | `testing/` | The fixture cases, their runner, and the example components, services, stores and `Shopware` objects the specs share |
 
 `generate.ts` and `check.ts` are the two commands, and `compare-page/build.ts` builds the page.
@@ -165,10 +165,42 @@ Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/uni
 
 ## Compare page
 
-The break check is a function of two source trees, so it also runs in a browser.
-`compare-page/` is a static page that takes a pull request, or two branches, tags or commits, and shows the findings with a filter.
-It loads the file lists of both commits from the GitHub REST API and the files from raw.githubusercontent.com, without a login.
+The page shows the report of the break check for a pull request, or for two branches, tags or commits, with a filter.
+It runs at https://public-admin-api-compare.shopware-team.workers.dev.
+
+`?pr=23448` shows the latest report that the pipeline stored for the pull request.
+`?pr=23448&base=<hash>&head=<hash>` shows the report of one push, which is the link of the commit status.
+`?base=v6.7.0.0&head=trunk` shows a stored report of the two commits if there is one, and compares in the browser otherwise.
+
+### Reports of the pipeline
+
+`.github/workflows/public-api-report.yml` runs on every push to a pull request into trunk that changes the Administration or `feature.yaml`:
+
+1. It sets the commit status "Public API" to pending and stores a pointer with the state `building`.
+2. It fetches the merge base and the head of the pull request as git objects and runs `check-public-api --report-only --json` with the checker of trunk.
+3. It stores the report, sets the pointer to `ready` and the status to success with the counts, linking the report.
+   A failed run sets the pointer to `failed` and the status to error, linking the run.
+
+The workflow uses `pull_request_target`, so it also runs for forks and a pull request can't change its own report.
+It never installs, builds or runs anything of the pull request: the checker only parses the files of the two commits.
+`.github/bin/public-api-report.bash` stores the pointer and the report and sets the status.
+
+The bucket holds two kinds of objects, which expire after 30 days:
+
+| Key | Content |
+|---|---|
+| `pulls/<number>.json` | The latest run: `state` (`building`, `ready` or `failed`), `base`, `head`, `runUrl`, `updatedAt` |
+| `reports/<base>..<head>.json` | The report: `version`, `checker`, `base`, `head`, `majorFlags`, `generatedAt`, `findings` |
+
+`break-check/report.ts` defines the report.
+The page refuses a version it doesn't know and offers to compare in the browser instead.
+
+### Comparing in the browser
+
+Without a stored report, the page loads the file lists of both commits from the GitHub REST API and the files from raw.githubusercontent.com, without a login.
 That also works for the commits of a fork.
+GitHub allows 60 API requests per hour and address without a login, and a comparison takes two to four.
+The page reads the major flags from `feature.yaml` of the head, as the command does.
 
 Build it in the Administration folder:
 
@@ -177,21 +209,27 @@ npm run build-public-api-page
 ```
 
 The result is `compare-page/dist/`, with `index.html` and one script.
-It can be opened as a file or served from any static host.
-`?pr=23448` or `?base=v6.7.0.0&head=trunk` in the address starts a comparison.
+Opened as a file, the page has no stored reports and always compares in the browser.
+
+### Deployment
+
+`.github/workflows/public-api-page.yml` deploys the page and its Worker from trunk whenever the checker or the page changes, so the browser uses the same checker as the pipeline.
+It also sets the lifecycle rules of the bucket from `compare-page/worker/lifecycle.json`.
+`compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
+
+The workflows need these repository secrets: `CLOUDFLARE_WORKERS_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment `public-api-page`, and `PUBLIC_API_R2_ENDPOINT`, `PUBLIC_API_R2_ACCESS_KEY_ID` and `PUBLIC_API_R2_SECRET_ACCESS_KEY` for the report workflow.
 
 | File | What it does |
 |---|---|
+| `compare-request.ts` | Decides what the page shows for an address: a stored report, a notice, or a comparison in the browser |
+| `report-store.ts` | Reads pointers and reports from the Worker. Without a Worker, the page compares in the browser |
+| `worker/worker.ts` | The Worker: answers `api/pulls/<number>` and `api/reports/<base>..<head>` from the bucket. Cloudflare serves `dist/` itself |
 | `remote-source-tree.ts` | Loads the source trees of commits from a remote, as `source/git-source-tree.ts` reads them from git. A file that two commits share is loaded once |
 | `github.ts` | The remote: resolves a pull request to its head and the commit it branched off, lists the files of a commit and reads them |
 | `content-cache.ts` | Keeps loaded files in the Cache Storage of the browser by their git hash, so the next comparison only loads what changed |
 | `report-view.ts` | Renders the findings: the verdict, a switch per group, a text filter, and the summary as the command prints it |
-| `page.ts`, `main.ts`, `index.html` | The form, the progress and the wiring: `page.ts` loads both trees and hands them to `compareSourceTrees` of the break check. `main.ts` is the entry of the bundle |
+| `page.ts`, `main.ts`, `index.html` | The form, the status and the wiring. `main.ts` is the entry of the bundle |
 | `build.ts`, `browser-stubs/` | Builds the bundle with Vite. The stubs stand in for `node:fs` and `node:path`, which the generator modules import for reading a checkout |
-
-The bundle holds the generator and the major flags of the checkout it was built from, as the command uses those of its checkout.
-The page is a prototype: it reports what the command reports for the same two commits, but the check in the pipeline decides.
-GitHub allows 60 API requests per hour and address without a login, and a comparison takes two to four.
 
 ## Rules the code follows
 
@@ -224,9 +262,11 @@ GitHub allows 60 API requests per hour and address without a login, and a compar
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |
 | `break-check/break-check.spec/store-rules.spec.ts` | What the break check reports for a store that is gone, new or private, and for a change to its state, getters and actions |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
-| `break-check/commit-check.spec.ts` | The break check on the commits of a repository that the spec creates |
+| `break-check/commit-check.spec.ts`, `break-check/check-command.spec.ts` | The break check and the command on the commits of a repository that `testing/example-repository.ts` creates |
+| `break-check/report.spec.ts` | Which stored reports the page reads |
 | `compare-page/remote-source-tree.spec.ts`, `compare-page/github.spec.ts` | The break check on two commits that a stand-in for GitHub serves from a fixture case, and what the page asks GitHub for |
-| `compare-page/page.spec.ts`, `compare-page/report-view.spec.ts`, `compare-page/content-cache.spec.ts` | The page from the address or the form to the report, the filter and the switches of the report, and the cache |
+| `compare-page/page.spec.ts`, `compare-page/report-view.spec.ts`, `compare-page/content-cache.spec.ts` | The page from the address or the form to the stored or computed report, the filter and the switches of the report, and the cache |
+| `compare-page/worker/worker.spec.ts` | What the Worker answers, and that it reads nothing else from the bucket |
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |
 

@@ -9,6 +9,12 @@ const { chunk } = Shopware.Utils.array;
 const { cloneDeep } = Shopware.Utils.object;
 const { convert } = Shopware.Utils.unitConversion;
 
+const inheritedManyToManyFields = [
+    'properties',
+    'categories',
+    'tags',
+];
+
 /**
  * @sw-package inventory
  */
@@ -1314,23 +1320,11 @@ export default {
                     change.mappingReferenceField = 'ruleId';
                 }
 
-                // Variants inherit the parent's visibilities all-or-nothing: they own no
-                // `product_visibility` rows until they override. A plain ADD/REMOVE bulk
-                // edit therefore either persists nothing (REMOVE finds no own rows) or
-                // drops the whole inherited set (ADD materializes only the added channel).
-                // We instead route the change through a dedicated handler path that rebuilds
-                // each variant's effective set (its own rows when it overrides, otherwise the
-                // inherited parent set) with the removed channels dropped and the added ones
-                // merged in.
-                if (this.isChild && key === 'visibilities' && ['add', 'remove'].includes(bulkEditField.type)) {
-                    this.transformVariantVisibilityChange(change);
-                }
-
-                // Variants inherit the parent's properties all-or-nothing, like visibilities above.
-                // A plain ADD drops the inherited set and a plain REMOVE finds no own rows, so the
-                // change goes through the per-variant handler path instead.
-                if (this.isChild && key === 'properties' && ['add', 'remove'].includes(bulkEditField.type)) {
-                    this.transformVariantPropertyChange(change);
+                // Variants inherit the parent's visibilities, properties, categories and tags all-or-nothing:
+                // they own no rows until they override. A plain ADD drops the whole inherited set and a plain
+                // REMOVE finds no own rows, so these changes go through the per-variant handler path instead.
+                if (this.isChild && ['add', 'remove'].includes(bulkEditField.type)) {
+                    this.transformVariantInheritedChange(change);
                 }
 
                 if (this.isChild && change.value !== null && types.isArray(change.value)) {
@@ -1362,22 +1356,28 @@ export default {
         /**
          * @private
          */
-        transformVariantPropertyChange(change) {
-            // The selected options are the ones to add or to remove, depending on the change type.
-            // When the field is left inherited the value is null and there is nothing to do.
-            const selectedIds = Array.isArray(change.value) ? change.value.map((option) => option?.id).filter(Boolean) : [];
+        transformVariantInheritedChange(change) {
+            if (change.field === 'visibilities') {
+                this.transformVariantVisibilityChange(change);
 
-            change.addedPropertyIds = change.type === 'add' ? selectedIds : [];
-            change.removedPropertyIds = change.type === 'remove' ? selectedIds : [];
-            change.inheritedPropertyIds = [];
-
-            if (this.parentProductFrozen) {
-                const parentProperties = JSON.parse(this.parentProductFrozen)?.properties;
-
-                change.inheritedPropertyIds = Array.isArray(parentProperties)
-                    ? parentProperties.map((option) => option.id)
-                    : [];
+                return;
             }
+
+            if (inheritedManyToManyFields.includes(change.field)) {
+                this.transformVariantManyToManyChange(change);
+            }
+        },
+
+        /**
+         * @private
+         */
+        transformVariantManyToManyChange(change) {
+            // When the field is left inherited the value is null and there is nothing to do.
+            const selectedIds = Array.isArray(change.value) ? change.value.map((item) => item?.id).filter(Boolean) : [];
+
+            change.addedIds = change.type === 'add' ? selectedIds : [];
+            change.removedIds = change.type === 'remove' ? selectedIds : [];
+            change.parentId = this.$route.params.parentId;
         },
 
         transformVariantVisibilityChange(change) {

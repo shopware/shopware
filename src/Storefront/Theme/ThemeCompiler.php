@@ -578,10 +578,12 @@ class ThemeCompiler implements ThemeCompilerInterface
             return [];
         }
 
-        $fs = $this->themeFilesystemResolver->getFilesystemForStorefrontConfig($configuration);
         // A legacy theme dump can lack the app marker; prefer current app provenance.
         $currentConfiguration = $configurationCollection->getByTechnicalName($configuration->getTechnicalName());
         $isApp = $this->themeFilesystemResolver->isApp($configuration) || ($currentConfiguration?->isApp() ?? false);
+        $fs = $this->themeFilesystemResolver->getFilesystemForStorefrontConfig(
+            ($currentConfiguration !== null && $currentConfiguration->isApp()) ? $currentConfiguration : $configuration
+        );
 
         foreach ($configuration->getAssetPaths() as $asset) {
             if (str_starts_with($asset, '@')) {

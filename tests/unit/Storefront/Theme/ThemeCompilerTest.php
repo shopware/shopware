@@ -603,7 +603,7 @@ PHP_EOL,
     {
         $source = __DIR__ . '/../../Core/Framework/Plugin/Util/_fixtures/AppWithExecutableFiles';
         $bundle = static::createStub(BundleInterface::class);
-        $bundle->method('getPath')->willReturn($source);
+        $bundle->method('getPath')->willReturn(__DIR__);
         $kernel = static::createStub(Kernel::class);
         $kernel->method('getBundles')->willReturn(['AssetDemo' => $bundle]);
         $kernel->method('getBundle')->willReturn($bundle);

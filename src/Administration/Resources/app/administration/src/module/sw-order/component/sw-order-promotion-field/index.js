@@ -250,15 +250,17 @@ export default {
         },
     },
 
-    watch: {
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement
-         *
-         * Validate if switch can be toggled
-         */
-        disabledAutoPromotions(newState, oldState) {
-            // @deprecated tag:v6.8.0 - Will be removed, automatic promotions without a code are no longer removable
-            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    created() {
+        // @deprecated tag:v6.8.0 - Will be removed together with this hook, automatic promotions without a code are no longer removable
+        if (!Shopware.Feature.isActive('V6_8_0_0')) {
+            // Watched here instead of in `watch`, so the major registers no watcher on deprecated state.
+            this.$watch('deprecatedAutomaticPromotions', () => {
+                // Sync value with database
+                this.disabledAutoPromotions = !this.deprecatedHasAutomaticPromotions;
+            });
+
+            // Validate if switch can be toggled
+            this.$watch('disabledAutoPromotions', (newState, oldState) => {
                 // To prevent recursion when value is set in next tick
                 if (oldState === this.deprecatedHasAutomaticPromotions) {
                     return;
@@ -267,17 +269,6 @@ export default {
                 Shopware.Feature.silence('V6_8_0_0', () => {
                     this.toggleAutomaticPromotions(newState);
                 });
-            }
-        },
-    },
-
-    created() {
-        // @deprecated tag:v6.8.0 - Will be removed together with this hook, automatic promotions without a code are no longer removable
-        if (!Shopware.Feature.isActive('V6_8_0_0')) {
-            // Watched inside the guard, so the major never reads the deprecated computed.
-            this.$watch('deprecatedAutomaticPromotions', () => {
-                // Sync value with database
-                this.disabledAutoPromotions = !this.deprecatedHasAutomaticPromotions;
             });
 
             Shopware.Feature.silence('V6_8_0_0', () => {
@@ -443,13 +434,13 @@ export default {
         },
 
         async onSubmitCode(code) {
-            // @deprecated tag:v6.8.0 - `emitLoadingChange` will be removed without replacement, only the body of this `if` stays
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                Store.get('swOrderDetail').setLoading(['recalculation', true]);
-            } else {
+            // @deprecated tag:v6.8.0 - The `if` branch will be removed and only the content of the `else` branch stays, `emitLoadingChange` is removed without replacement
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
                 Shopware.Feature.silence('V6_8_0_0', () => {
                     this.emitLoadingChange(true);
                 });
+            } else {
+                Store.get('swOrderDetail').setLoading(['recalculation', true]);
             }
 
             return this.saveAndReload(() =>

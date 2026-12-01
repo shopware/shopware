@@ -107,6 +107,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-order-send-document-modal.dateFilter is deprecated and will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
     },
@@ -223,7 +228,7 @@ export default {
                 await this.mailService.getDataAndSendMailTemplate(
                     {
                         recipients: {
-                            [this.recipient]: `${this.order.orderCustomer.firstName} ${this.order.orderCustomer.lastName}`,
+                            [this.recipient]: this.order.orderCustomer.displayName,
                         },
                         salesChannelId: this.order.salesChannelId,
                         mediaIds: Array.from(mediaCollection.getIds()),

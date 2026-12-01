@@ -53,6 +53,7 @@ describe('mediaPresignedUploadService', () => {
             mimeType: 'image/jpeg',
             mediaFolderId: 'folder-123',
             isPrivate: false,
+            fileSize: 2048,
         });
 
         expect(postSpy).toHaveBeenCalledWith(
@@ -64,6 +65,7 @@ describe('mediaPresignedUploadService', () => {
                 mediaFolderId: 'folder-123',
                 private: false,
                 mediaId: null,
+                fileSize: 2048,
             }),
             expect.objectContaining({ headers: expect.any(Object) }),
         );
@@ -88,6 +90,10 @@ describe('mediaPresignedUploadService', () => {
         );
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17827
+     */
     it('uploadToPresignedUrl appends charset=utf-8 for text-based mime types', async () => {
         const s3Client = Axios.create();
         const service = getMediaPresignedUploadApiService();

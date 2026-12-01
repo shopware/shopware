@@ -49,6 +49,47 @@ export default Shopware.Component.wrapComponentConfig({
             return Object.keys(this.running).length > 0;
         },
 
+        // one line on the overall state, the worst that applies: problems, then checks that never ran, then all passed
+        summary(): { variant: string; message: string } | null {
+            const [attention, passed, notRun] = this.groups.map((group) => group.checks);
+            const total = attention.length + passed.length + notRun.length;
+
+            if (total === 0) {
+                return null;
+            }
+
+            if (attention.length > 0) {
+                const failed = attention.some((check) => ['ERROR', 'FAILURE'].includes(check.result?.status ?? ''));
+
+                return {
+                    variant: failed ? 'critical' : 'attention',
+                    message: this.$t(
+                        'sw-settings-system-health.summary.attention',
+                        { count: attention.length },
+                        attention.length,
+                    ),
+                };
+            }
+
+            if (notRun.length > 0) {
+                return {
+                    variant: 'neutral',
+                    message: this.$t('sw-settings-system-health.summary.not-run', { count: notRun.length }, notRun.length),
+                };
+            }
+
+            const outdated = passed.filter((check) => check.result?.stale).length;
+            const message = this.$t('sw-settings-system-health.summary.passed', { count: total }, total);
+
+            return {
+                variant: 'positive',
+                message:
+                    outdated > 0
+                        ? `${message} ${this.$t('sw-settings-system-health.summary.outdated', { count: outdated }, outdated)}`
+                        : message,
+            };
+        },
+
         // the checks by state: problems first and open, passed and not run folded away
         groups(): Array<{ key: string; checks: SystemHealthCheck[] }> {
             const groupOf = (check: SystemHealthCheck): string => {

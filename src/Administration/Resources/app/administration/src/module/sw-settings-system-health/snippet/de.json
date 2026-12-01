@@ -43,6 +43,12 @@
             "checked-at": "Zuletzt {date}",
             "checked-at-outdated": "Zuletzt {date}, veraltet"
         },
+        "summary": {
+            "passed": "Die Prüfung war erfolgreich. | Alle {count} Prüfungen waren erfolgreich.",
+            "attention": "{count} Prüfung braucht Aufmerksamkeit. | {count} Prüfungen brauchen Aufmerksamkeit.",
+            "not-run": "{count} Prüfung lief noch nicht. | {count} Prüfungen liefen noch nicht.",
+            "outdated": "{count} Ergebnis ist veraltet. | {count} Ergebnisse sind veraltet."
+        },
         "resolution": {
             "resolve": "Klären"
         },

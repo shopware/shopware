@@ -15428,7 +15428,8 @@
                 "sw_settings_system_health_index",
                 "sw_settings_system_health_index_checks",
                 "sw_settings_system_health_index_content",
-                "sw_settings_system_health_index_smart_bar_header"
+                "sw_settings_system_health_index_smart_bar_header",
+                "sw_settings_system_health_index_summary"
             ]
         },
         "sw-settings-system-health-section": {

@@ -1,4 +1,8 @@
 .sw-settings-system-health-index {
+    &__summary {
+        margin-bottom: var(--scale-size-24);
+    }
+
     &__group + &__group {
         margin-top: var(--scale-size-32);
     }

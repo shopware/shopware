@@ -36,6 +36,16 @@
                     </mt-button>
                 </template>
 
+                {% block sw_settings_system_health_index_summary %}
+                <mt-banner
+                    v-if="summary"
+                    class="sw-settings-system-health-index__summary"
+                    :variant="summary.variant"
+                >
+                    {{ summary.message }}
+                </mt-banner>
+                {% endblock %}
+
                 <section
                     v-for="group in groups"
                     :key="group.key"

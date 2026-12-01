@@ -43,6 +43,12 @@
             "checked-at": "Last run {date}",
             "checked-at-outdated": "Last run {date}, outdated"
         },
+        "summary": {
+            "passed": "The check passed. | All {count} checks passed.",
+            "attention": "{count} check needs attention. | {count} checks need attention.",
+            "not-run": "{count} check has not run yet. | {count} checks have not run yet.",
+            "outdated": "{count} result is outdated. | {count} results are outdated."
+        },
         "resolution": {
             "resolve": "Resolve"
         },

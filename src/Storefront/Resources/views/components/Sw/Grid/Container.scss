@@ -205,7 +205,7 @@
 /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
 .sw-grid-container__item {
     display: grid;
-    // WHY: Without a fixed column, the wrapper grows as wide as its content.
+    // Without a fixed column, the wrapper grows as wide as its content.
     // A wide element, such as a product slider, would then stick out of the grid.
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;

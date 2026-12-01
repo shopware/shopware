@@ -117,6 +117,8 @@ methods
   setProductPrice(price: any): any
   setProductSearchKeywords(): any
   setRouteMetaModule(): any
+  transformVariantInheritedChange(change: any): any  [private]
+  transformVariantManyToManyChange(change: any): any  [private]
   transformVariantVisibilityChange(change: any): any
 
 blocks

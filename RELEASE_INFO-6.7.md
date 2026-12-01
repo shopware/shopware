@@ -142,6 +142,7 @@ Converting a cart that holds two deliveries or two transactions with the same id
 The Google body templates now export the price of the first quantity tier in `<g:price>`, the price of the minimum purchase quantity, instead of the last tier.
 A migration updates stored Google templates that are unmodified shipped versions.
 If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
+
 ### `AbstractProductStreamBuilder` can be autowired
 
 `Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder` is now a service alias for `ProductStreamBuilder`.

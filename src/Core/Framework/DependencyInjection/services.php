@@ -594,6 +594,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(NamespaceHierarchyBuilder::class),
             service(TemplateScopeDetector::class),
         ])
+        ->call('bindTemplateClassSuffix')
         ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(NamespaceHierarchyBuilder::class)

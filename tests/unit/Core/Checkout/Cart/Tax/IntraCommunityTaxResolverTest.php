@@ -522,34 +522,24 @@ class IntraCommunityTaxResolverTest extends TestCase
         static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery($order)?->buyerVatId);
     }
 
-    public function testADigitalOnlyOrderDecidedByTheBillingAddressIsNoIntraCommunityDelivery(): void
-    {
-        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
-        $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT]);
-
-        static::assertFalse($this->resolver->isIntraCommunityDelivery($order));
-        static::assertNull($this->resolver->getIntraCommunityDelivery($order));
-    }
-
-    #[DataProvider('shippingDecidedDigitalOrderProvider')]
-    public function testADigitalOnlyOrderOutsideTheBillingOptInStatesTheIntraCommunityDelivery(string $billingCountryId, bool $billingCompanyTaxFree): void
+    #[DataProvider('digitalOrderBillingCountryProvider')]
+    public function testADigitalOnlyOrderIsNoIntraCommunityDelivery(string $billingCountryId, bool $billingCompanyTaxFree): void
     {
         $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
         $billingCountry = $this->country($billingCountryId);
         $billingCountry->setCompanyTax(new TaxFreeConfig($billingCompanyTaxFree));
         $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT], billingCountry: $billingCountry);
 
-        static::assertFalse($this->resolver->isReverseCharge($order));
-        static::assertNull($this->resolver->getReverseChargeVatId($order));
-        static::assertTrue($this->resolver->isIntraCommunityDelivery($order));
-        static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery($order)?->buyerVatId);
+        static::assertFalse($this->resolver->isIntraCommunityDelivery($order));
+        static::assertNull($this->resolver->getIntraCommunityDelivery($order));
     }
 
     /**
      * @return iterable<string, array{string, bool}>
      */
-    public static function shippingDecidedDigitalOrderProvider(): iterable
+    public static function digitalOrderBillingCountryProvider(): iterable
     {
+        yield 'billed in the shipping country' => [self::FR_ID, true];
         yield 'billed outside the EU' => [self::CH_ID, true];
         yield 'billing country without Tax-free (B2B)' => [self::NL_ID, false];
     }

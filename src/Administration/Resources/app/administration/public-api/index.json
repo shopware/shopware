@@ -16845,6 +16845,10 @@
             "file": "module/sw-cms/service/cms.service",
             "visibility": "public"
         },
+        "companyAccountNameFieldsService": {
+            "file": "core/service/api/company-account-name-fields.api.service",
+            "visibility": "public"
+        },
         "configService": {
             "file": "core/service/api/config.api.service",
             "visibility": "public"

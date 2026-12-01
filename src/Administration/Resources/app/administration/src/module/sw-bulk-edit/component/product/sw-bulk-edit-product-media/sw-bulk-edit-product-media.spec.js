@@ -19,7 +19,7 @@ async function createWrapper() {
                     create: () => {
                         return {
                             create: () => {
-                                return Promise.resolve();
+                                return {};
                             },
                             search: () => {
                                 return Promise.resolve({
@@ -57,12 +57,19 @@ describe('sw-bulk-edit-product-media', () => {
     it('should set sequential positions when adding media', async () => {
         const media = [];
         media.add = (item) => media.push(item);
-        Shopware.Store.get('swProductDetail').product = { media };
+        Shopware.Store.get('swProductDetail').product = {
+            media,
+            getEntityName: () => 'product',
+        };
 
-        wrapper.vm.productMediaRepository.create = () => ({});
+        await wrapper.find('sw-bulk-edit-product-media-form-stub').vm.$emit('media-open');
+        await flushPromises();
 
-        await wrapper.vm.addMedia({ id: 'media-1', url: 'url-1' });
-        await wrapper.vm.addMedia({ id: 'media-2', url: 'url-2' });
+        await wrapper.findComponent('sw-media-modal-v2-stub').vm.$emit('media-modal-selection-change', [
+            { id: 'media-1', url: 'url-1' },
+            { id: 'media-2', url: 'url-2' },
+        ]);
+        await flushPromises();
 
         expect(media.map(({ position }) => position)).toEqual([
             0,

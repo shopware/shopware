@@ -53,4 +53,20 @@ describe('sw-bulk-edit-product-media', () => {
         await wrapper.setProps({ disabled: false });
         expect(wrapper.find('sw-bulk-edit-product-media-form-stub').attributes().disabled).toBeUndefined();
     });
+
+    it('should set sequential positions when adding media', async () => {
+        const media = [];
+        media.add = (item) => media.push(item);
+        Shopware.Store.get('swProductDetail').product = { media };
+
+        wrapper.vm.productMediaRepository.create = () => ({});
+
+        await wrapper.vm.addMedia({ id: 'media-1', url: 'url-1' });
+        await wrapper.vm.addMedia({ id: 'media-2', url: 'url-2' });
+
+        expect(media.map(({ position }) => position)).toEqual([
+            0,
+            1,
+        ]);
+    });
 });

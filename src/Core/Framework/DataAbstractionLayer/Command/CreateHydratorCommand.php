@@ -13,7 +13,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
@@ -275,7 +274,7 @@ EOF;
             if ($field instanceof JsonField && $field->getPropertyName() === 'translated') {
                 continue;
             }
-            if ($field->is(Runtime::class) || $field->is(Projected::class)) {
+            if ($field->is(Runtime::class)) {
                 continue;
             }
             if ($field instanceof CustomFields) {

@@ -6,7 +6,6 @@ use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailDefinitio
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
-use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -17,7 +16,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -61,27 +59,5 @@ class ThumbnailReadProjection implements Projection
             COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT({$projection}))
                 FROM media_thumbnail t WHERE t.media_id = {$parent}.id), JSON_ARRAY()) AS {$alias}
             SQL);
-    }
-
-    public function hydrate(Entity $entity, EntityDefinition $definition, Field $field, string $root, array $row): void
-    {
-        /** @var list<array<string, mixed>>|null $rows */
-        $rows = $definition->decode($field->getPropertyName(), $row[$root . '.' . $field->getPropertyName()]);
-        $decodedRows = [];
-        foreach ($rows ?? [] as $values) {
-            $decoded = [];
-            foreach ($values as $property => $value) {
-                $thumbnailField = $this->thumbnailDefinition->getField($property);
-                \assert($thumbnailField !== null);
-                if ($value !== null && ($thumbnailField instanceof IdField || $thumbnailField instanceof FkField)) {
-                    $value = Uuid::fromHexToBytes($value);
-                }
-                $decoded[$property] = $thumbnailField->getSerializer()->decode($thumbnailField, $value);
-            }
-
-            $decodedRows[] = $decoded;
-        }
-
-        $entity->assign([$field->getPropertyName() => $decodedRows]);
     }
 }

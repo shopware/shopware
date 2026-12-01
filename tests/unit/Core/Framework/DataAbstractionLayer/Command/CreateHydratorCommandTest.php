@@ -98,7 +98,7 @@ EOF;
         $hydrator = file_get_contents($this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestHydrator.php');
         static::assertIsString($hydrator);
         static::assertStringContainsString('.name', $hydrator);
-        static::assertStringNotContainsString('.projected', $hydrator);
+        static::assertStringContainsString('.projected', $hydrator);
     }
 }
 

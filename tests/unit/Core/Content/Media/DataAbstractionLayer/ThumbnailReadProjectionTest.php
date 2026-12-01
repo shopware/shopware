@@ -8,7 +8,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailDefinition;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\MediaDefinition;
-use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
@@ -16,7 +15,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -96,50 +94,5 @@ class ThumbnailReadProjectionTest extends TestCase
         static::assertStringNotContainsString('t.`derived`', $select);
         static::assertStringNotContainsString('t.`media`', $select);
         static::assertContains('caption', $query->getParameters());
-    }
-
-    public function testHydratesWithTheThumbnailFieldSerializers(): void
-    {
-        $id = Uuid::randomHex();
-        $this->thumbnailDefinition->getFields()->addNewField(new StringField('caption', 'caption'));
-        $media = new MediaEntity();
-        $values = [[
-            'id' => $id,
-            'mediaId' => Uuid::randomHex(),
-            'mediaThumbnailSizeId' => null,
-            'width' => 200,
-            'height' => 100,
-            'path' => 'thumbnail/cover.jpg',
-            'createdAt' => '2026-01-02 03:04:05.000',
-            'updatedAt' => null,
-            'customFields' => '{"caption":"Café"}',
-            'caption' => 'Front view',
-        ]];
-
-        $this->projection->hydrate($media, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'product.cover.media', [
-            'product.cover.media.thumbnailsRo' => json_encode($values, \JSON_THROW_ON_ERROR),
-        ]);
-
-        $rows = $media->getThumbnailsRo();
-        static::assertNotNull($rows);
-        static::assertCount(1, $rows);
-        static::assertSame($id, $rows[0]['id']);
-        static::assertSame($values[0]['mediaId'], $rows[0]['mediaId']);
-        static::assertSame(200, $rows[0]['width']);
-        static::assertInstanceOf(\DateTimeImmutable::class, $rows[0]['createdAt']);
-        static::assertSame('2026-01-02 03:04:05', $rows[0]['createdAt']->format('Y-m-d H:i:s'));
-        static::assertNull($rows[0]['updatedAt']);
-        static::assertNull($rows[0]['mediaThumbnailSizeId']);
-        static::assertSame(['caption' => 'Café'], $rows[0]['customFields']);
-        static::assertSame('Front view', $rows[0]['caption']);
-    }
-
-    public function testHydratesEmptyProjection(): void
-    {
-        $media = new MediaEntity();
-
-        $this->projection->hydrate($media, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'media', ['media.thumbnailsRo' => '[]']);
-
-        static::assertSame([], $media->getThumbnailsRo());
     }
 }

@@ -233,7 +233,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service('service_container'),
-            tagged_locator('shopware.dal.projection'),
         ]);
 
     $services->set(DefinitionValidator::class)

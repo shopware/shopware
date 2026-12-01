@@ -31,10 +31,8 @@ class TemplateFinderTemplateClassTest extends TestCase
         $hierarchyBuilder->method('buildHierarchy')->willReturnOnConsecutiveCalls(...$hierarchies);
         $scopeDetector = static::createStub(TemplateScopeDetector::class);
         $scopeDetector->method('getScopes')->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
-        // WHY: Twig derives the class of an ArrayLoader template from its source, so the data set name keeps
-        // classes declared by other data sets of this test out of the process-wide class table.
         $loader = new ArrayLoader([
-            '@Storefront/page.html.twig' => '{# ' . $this->dataName() . ' #}{% sw_include \'@Storefront/include.html.twig\' %}',
+            '@Storefront/page.html.twig' => '{% sw_include \'@Storefront/include.html.twig\' %}',
             '@Storefront/include.html.twig' => 'core',
             '@Theme/include.html.twig' => 'theme',
         ]);

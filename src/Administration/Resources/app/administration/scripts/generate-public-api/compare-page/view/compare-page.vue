@@ -276,6 +276,7 @@ onMounted(() => {
 .page__intro ul {
     margin: 0;
     padding-left: 20px;
+    list-style: disc;
 }
 
 .page__intro code {

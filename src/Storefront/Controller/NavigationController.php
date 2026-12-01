@@ -69,7 +69,6 @@ class NavigationController extends StorefrontController
                 [
                     'page' => $page,
                     'contentPage' => $contentPage,
-                    'isNewContentStructure' => true,
                 ]
             );
         }
@@ -112,7 +111,6 @@ class NavigationController extends StorefrontController
                 [
                     'page' => $page,
                     'contentPage' => $contentPage,
-                    'isNewContentStructure' => true,
                 ]
             );
         }
@@ -138,7 +136,6 @@ class NavigationController extends StorefrontController
             [
                 'page' => $page,
                 'contentPage' => $contentPage,
-                'isNewContentStructure' => true,
             ]
         );
     }

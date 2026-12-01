@@ -31,8 +31,10 @@ function createEditor(params: Record<string, string> = {}) {
 }
 
 describe('Experience Studio workspace entry', () => {
+    let collapseSidebar: jest.SpyInstance;
+
     beforeEach(() => {
-        jest.spyOn(Shopware.Store.get('adminMenu'), 'collapseSidebar').mockImplementation(() => {});
+        collapseSidebar = jest.spyOn(Shopware.Store.get('adminMenu'), 'collapseSidebar').mockImplementation(() => {});
     });
 
     afterEach(() => {
@@ -46,6 +48,12 @@ describe('Experience Studio workspace entry', () => {
         expect(editor.workspaceStore.activate).toHaveBeenCalledWith(null);
         expect(editor.isWorkspacePickerOpen).toBe(true);
         expect(editor.openWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('collapses the Administration menu when the studio is entered', () => {
+        component.created.call(createEditor());
+
+        expect(collapseSidebar).toHaveBeenCalledTimes(1);
     });
 
     it('loads the entity types when the studio is entered', async () => {

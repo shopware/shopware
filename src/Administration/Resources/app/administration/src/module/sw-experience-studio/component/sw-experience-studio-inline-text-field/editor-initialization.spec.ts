@@ -105,6 +105,27 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
         expect(wrapper.find('.sw-experience-studio-mapping-token').exists()).toBe(false);
     });
 
+    it('keeps a token as text when the parse response of a reloaded external value omits it', async () => {
+        const parseInlineMappingTokens = jest.fn((_text: string, revision: number) =>
+            Promise.resolve({ revision, tokens: [] }),
+        );
+        jest.spyOn(Shopware, 'Service').mockReturnValue({ parseInlineMappingTokens } as never);
+        wrapper = mount(
+            inlineTextFieldComponent as never,
+            {
+                props: { value: '<p>Initial text</p>' },
+                global: { stubs: { 'sw-text-editor-toolbar-button-link': true } },
+            } as never,
+        );
+        await flushPromises();
+
+        await wrapper.setProps({ value: '<p>{{map:product.name}} restored</p>' });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-experience-studio-mapping-token').exists()).toBe(false);
+        expect(wrapper.find('.mt-text-editor__content-editor').text()).toBe('{{map:product.name}} restored');
+    });
+
     it.each([
         [
             'dotless',

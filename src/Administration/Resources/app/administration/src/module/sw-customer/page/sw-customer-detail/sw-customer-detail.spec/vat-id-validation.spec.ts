@@ -59,6 +59,7 @@ async function createWrapper(customer: Customer) {
                     repositoryFactory as unknown as ConstructorParameters<typeof CustomerVatIdService>[0],
                 ),
                 acl: { can: () => true },
+                companyAccountNameFieldsService: { isContactPersonRequired: () => Promise.resolve(true) },
                 customerGroupRegistrationService: {},
                 customerValidationService: {},
                 feature: { isActive: () => false },
@@ -66,7 +67,10 @@ async function createWrapper(customer: Customer) {
         },
     });
     await flushPromises();
-    await wrapper.setData({ editMode: true, customer: { id: '1', company: 'Shopware AG', ...customer } });
+    await wrapper.setData({
+        editMode: true,
+        customer: { id: '1', company: 'Shopware AG', firstName: 'Ada', lastName: 'Lovelace', ...customer },
+    });
 
     return wrapper;
 }

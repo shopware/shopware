@@ -89,7 +89,12 @@ async function createWrapper({
                 },
                 'sw-customer-base-form': {
                     name: 'sw-customer-base-form',
-                    props: ['customer', 'isLoading', 'companyNamesRequired', 'isVatIdRequired'],
+                    props: [
+                        'customer',
+                        'isLoading',
+                        'companyNamesRequired',
+                        'isVatIdRequired',
+                    ],
                     emits: ['sales-channel-change'],
                     template: `
                         <select aria-label="Account type" v-model="customer.accountType">
@@ -153,7 +158,7 @@ async function createBusinessCustomer({ vatIds, country, countryId = 'countryId'
     await flushPromises();
 
     await wrapper.setData({
-        customer: { id: '1', accountType: 'business', vatIds },
+        customer: { id: '1', accountType: 'business', vatIds, ...contactPerson },
         address: { id: '2', countryId, company: 'Shopware AG' },
     });
 

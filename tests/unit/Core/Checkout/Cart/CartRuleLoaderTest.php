@@ -380,6 +380,12 @@ class CartRuleLoaderTest extends TestCase
                 self::createProduct('e-book', ProductDefinition::TYPE_DIGITAL),
             ])),
         ];
+        yield 'a digital product with a digital custom line item' => [
+            (new LineItem('container', LineItem::CONTAINER_LINE_ITEM))->setChildren(new LineItemCollection([
+                self::createProduct('e-book', ProductDefinition::TYPE_DIGITAL),
+                (new LineItem('custom', LineItem::CUSTOM_LINE_ITEM_TYPE))->setPayloadValue(LineItem::PAYLOAD_PRODUCT_TYPE, ProductDefinition::TYPE_DIGITAL),
+            ])),
+        ];
     }
 
     #[DataProvider('cartThatIsNotDigitalOnlyProvider')]
@@ -403,6 +409,12 @@ class CartRuleLoaderTest extends TestCase
         ];
         yield '18: a product without a product type counts as physical' => [new LineItem('product', LineItem::PRODUCT_LINE_ITEM_TYPE)];
         yield 'a product type of an extension counts as physical' => [self::createProduct('product', 'subscription')];
+        yield 'a digital product with a shipped custom line item' => [
+            (new LineItem('container', LineItem::CONTAINER_LINE_ITEM))->setChildren(new LineItemCollection([
+                self::createProduct('e-book', ProductDefinition::TYPE_DIGITAL),
+                new LineItem('custom', LineItem::CUSTOM_LINE_ITEM_TYPE),
+            ])),
+        ];
         yield 'a nested physical product' => [
             (new LineItem('container', LineItem::CONTAINER_LINE_ITEM))->setChildren(new LineItemCollection([
                 self::createProduct('e-book', ProductDefinition::TYPE_DIGITAL),

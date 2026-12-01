@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Cart\Extension\CheckoutCartRuleLoaderExtension;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\AbstractTaxDetector;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Rule\RuleCollection;
@@ -165,7 +166,7 @@ class CartRuleLoader implements ResetInterface
     }
 
     /**
-     * A cart whose products are all digital is taxed by the billing address, any other cart by the shipping address.
+     * A cart whose products and custom line items are all digital is taxed by the billing address, any other cart by the shipping address.
      * Afterwards the context gets the shipping taxes back, also when the calculation fails, so product prices outside the cart keep them.
      */
     private function calculateWithBillingTaxesIfDigitalOnly(SalesChannelContext $salesChannelContext, Cart $originalCart, CartBehavior $cartBehavior, RuleCollection $rules, RuleCollection $all): RuleLoaderResult
@@ -268,9 +269,14 @@ class CartRuleLoader implements ResetInterface
 
     private function isDigitalOnly(Cart $cart): bool
     {
-        $products = $cart->getLineItems()->filterFlatByType(LineItem::PRODUCT_LINE_ITEM_TYPE);
+        // a custom line item is shipped like a product unless it is digital
+        $goods = array_filter(
+            $cart->getLineItems()->getFlat(),
+            static fn (LineItem $item): bool => \in_array($item->getType(), IntraCommunityTaxResolver::GOODS_LINE_ITEM_TYPES, true)
+        );
 
-        return $products !== [] && array_all($products, static fn (LineItem $product): bool => $product->isProductType(ProductDefinition::TYPE_DIGITAL));
+        return array_any($goods, static fn (LineItem $item): bool => $item->getType() === LineItem::PRODUCT_LINE_ITEM_TYPE)
+            && array_all($goods, static fn (LineItem $item): bool => $item->isProductType(ProductDefinition::TYPE_DIGITAL));
     }
 
     private function useTaxes(SalesChannelContext $context, TaxCollection $taxRules, string $taxState): void

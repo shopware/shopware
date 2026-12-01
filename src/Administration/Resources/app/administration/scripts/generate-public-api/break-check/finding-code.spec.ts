@@ -317,6 +317,54 @@ describe('scripts/generate-public-api/compare-page/finding-code', () => {
         });
 
         /** @regression */
+        it('brings a moved block back whole after the block it followed, also when its new place is wrapped and indented', () => {
+            const { fix } = codeOf(
+                'block_moved_parent',
+                template(
+                    '{% block sw_example_card_state %}',
+                    '    {% block sw_example_card_state_select %}',
+                    '    <sw-select />',
+                    '    {% endblock %}',
+                    '',
+                    '    {% block sw_example_card_history %}',
+                    '    <p>history</p>',
+                    '    {% endblock %}',
+                    '{% endblock %}',
+                ),
+                template(
+                    '{% block sw_example_card_state %}',
+                    '    {% block sw_example_card_state_select %}',
+                    '    <sw-select>',
+                    '        <template #hint>',
+                    '            {% block sw_example_card_history %}',
+                    '            <p>history</p>',
+                    '            {% endblock %}',
+                    '        </template>',
+                    '    </sw-select>',
+                    '    {% endblock %}',
+                    '{% endblock %}',
+                ),
+            );
+
+            expect(fixed(fix)).toEqual([
+                '      <sw-select>',
+                '          <template #hint>',
+                '-             {% block sw_example_card_history %}',
+                '-             <p>history</p>',
+                '-             {% endblock %}',
+                '          </template>',
+                '      </sw-select>',
+                '      {% endblock %}',
+                '+     {# @bc-change BlockMoved version:v6.8.0 parent:sw_example_card_state_select #}',
+                '+     {% block sw_example_card_history %}',
+                '+     <p>history</p>',
+                '+     {% endblock %}',
+                '  {% endblock %}',
+                '  {% endblock %}',
+            ]);
+        });
+
+        /** @regression */
         it('brings back an element that is gone, with the comment above it', () => {
             const { finding, fix } = codeOf(
                 'method_missing',

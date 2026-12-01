@@ -431,13 +431,142 @@ function withComment(fix: readonly FixLine[], above: number, comment: string): C
     ];
 }
 
+/** The lines of a fix and the index of the comment in them. */
+interface Fix {
+    lines: CodeLine[];
+    comment: number;
+}
+
+/**
+ * The fix that undoes the changes of the element and the closest changes that name it, with the comment above the
+ * element as it comes back.
+ */
+function undoingFix(
+    finding: ExplainedFinding,
+    place: SourceLine,
+    { base, head }: { base: SourceTree; head: SourceTree },
+    comment: string,
+): Fix | undefined {
+    const { lines, own } = comparisonOf(finding, place.file, base, head);
+    const names = mentions(ownName(finding));
+    const isKept = (index: number): boolean => own.includes(index) || (lines[index].type === '-' && names(lines[index]));
+    const fix = fixedFile(lines, changesToUndo(finding, lines, own), isKept);
+    const above = elementInFix(fix, lines, place, finding.detail.atBase, isKept);
+
+    return above === -1 ? undefined : { lines: withComment(fix, above, comment), comment: above };
+}
+
+/** A Twig block of a file by the indexes of its first and last line, and the name of the block around it. */
+interface TwigBlock {
+    name: string;
+    start: number;
+    end: number;
+    parent: string | undefined;
+}
+
+const BLOCK_TAG = /\{%-?\s*(?:block\s+([\w.-]+)|endblock)\b[^%]*%\}/g;
+
+function twigBlocks(texts: readonly string[]): Map<string, TwigBlock> {
+    const blocks = new Map<string, TwigBlock>();
+    const open: Array<{ name: string; start: number }> = [];
+
+    texts.forEach((text, index) => {
+        for (const [, name] of text.matchAll(BLOCK_TAG)) {
+            const closed = name === undefined ? open.pop() : undefined;
+
+            if (name !== undefined) {
+                open.push({ name, start: index });
+            } else if (closed !== undefined) {
+                blocks.set(closed.name, { ...closed, end: index, parent: open.at(-1)?.name });
+            }
+        }
+    });
+
+    return blocks;
+}
+
+/** The Twig blocks and the lines of a file in one commit. */
+interface Template {
+    blocks: Map<string, TwigBlock>;
+    texts: readonly string[];
+}
+
+function templateOf(texts: readonly string[]): Template {
+    return { blocks: twigBlocks(texts), texts };
+}
+
+/**
+ * The line of the head commit that a block which moved away goes back after: the end of the block it followed
+ * under its old parent, or the start of that parent, and then the lines that followed there and still do.
+ */
+function oldPlaceOf(was: TwigBlock, base: Template, head: Template): number | undefined {
+    const sibling = [...base.blocks.values()]
+        .filter(({ parent, end, name }) => parent === was.parent && end < was.start && head.blocks.has(name))
+        .sort((one, other) => other.end - one.end)[0];
+    const parent = was.parent === undefined ? undefined : base.blocks.get(was.parent);
+    const anchor = sibling ?? parent;
+    const anchorInHead = sibling ? head.blocks.get(sibling.name)?.end : parent && head.blocks.get(parent.name)?.start;
+
+    if (anchor === undefined || anchorInHead === undefined) {
+        return undefined;
+    }
+
+    let after = anchorInHead;
+
+    for (
+        let line = (sibling?.end ?? anchor.start) + 1;
+        line < was.start && base.texts[line] === head.texts[after + 1];
+        line += 1
+    ) {
+        after += 1;
+    }
+
+    return after;
+}
+
+/**
+ * The fix of a block that moved under another parent: it stays where it was until the major, so it goes back
+ * there as a whole with the comment above it and leaves its new place. A line diff can't say this, because the
+ * markup around both places changes with the move. `undefined` when the element is no block that moved.
+ */
+function movedBlockFix(name: string, base: Template, head: Template, comment: string): Fix | undefined {
+    const was = base.blocks.get(name);
+    const now = head.blocks.get(name);
+    const back = was && now && was.parent !== now.parent ? oldPlaceOf(was, base, head) : undefined;
+
+    if (was === undefined || now === undefined || back === undefined || (back >= now.start && back <= now.end)) {
+        return undefined;
+    }
+
+    const isMoved = (index: number): boolean => index >= now.start && index <= now.end;
+    const indentation = /^\s*/.exec(base.texts[was.start])?.[0] ?? '';
+    const returned: CodeLine[] = [
+        { type: '+', text: `${indentation}${comment}` },
+        ...base.texts.slice(was.start, was.end + 1).map((text): CodeLine => ({ type: '+', text })),
+    ];
+    const lines = head.texts.flatMap((text, index): CodeLine[] => [
+        { type: isMoved(index) ? '-' : ' ', text },
+        ...(index === back ? returned : []),
+    ]);
+
+    return { lines, comment: lines.indexOf(returned[0]) };
+}
+
+/** The lines of a fix around its changes, with the comment in view when a change is cut down. */
+function shownFix({ lines, comment }: Fix): CodeLine[] {
+    return blockOf(
+        runsOf(lines).map((run) => shown({ ...run, pivot: Math.min(Math.max(comment, run.first), run.last) }, lines)),
+        lines,
+    );
+}
+
 /**
  * @private
  *
  * The code as the fix leaves it: what the change took away from the element comes back, and the comment goes
  * above the line of the element, with its indentation. The change takes away the element or its own lines, or
  * the lines nearby that name it, as a template variable goes away in the line of its slot. So the fix looks at
- * the changes of the element and at the closest changes that name it.
+ * the changes of the element and at the closest changes that name it. A block that moved goes back as a whole.
  */
 export function fixCode(finding: ExplainedFinding, base: SourceTree, head: SourceTree): CodeBlock | undefined {
     const { atBase, isGone, marker } = finding.detail;
@@ -447,23 +576,10 @@ export function fixCode(finding: ExplainedFinding, base: SourceTree, head: Sourc
         return undefined;
     }
 
-    const { lines, own } = comparisonOf(finding, place.file, base, head);
-    const names = mentions(ownName(finding));
-    const isKept = (index: number): boolean => own.includes(index) || (lines[index].type === '-' && names(lines[index]));
-    const fix = fixedFile(lines, changesToUndo(finding, lines, own), isKept);
-    const above = elementInFix(fix, lines, place, atBase, isKept);
+    const templates = [base, head].map((tree) => templateOf(linesOf(tree, place.file)));
+    const fix =
+        movedBlockFix(ownName(finding), templates[0], templates[1], marker) ??
+        undoingFix(finding, place, { base, head }, marker);
 
-    if (above === -1) {
-        return undefined;
-    }
-
-    const fixed = withComment(fix, above, marker);
-
-    return {
-        file: place.file,
-        lines: blockOf(
-            runsOf(fixed).map((run) => shown({ ...run, pivot: Math.min(Math.max(above, run.first), run.last) }, fixed)),
-            fixed,
-        ),
-    };
+    return fix && { file: place.file, lines: shownFix(fix) };
 }

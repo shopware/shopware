@@ -33,6 +33,19 @@ class ProductDescriptionTeaserBuilderTest extends TestCase
         );
     }
 
+    public function testStrippedTeaserIsStableWhenStrippedAgain(): void
+    {
+        $builder = new ProductDescriptionTeaserBuilder(new HtmlSanitizer(enabled: false));
+
+        foreach (['<<b></b>br>', 'Enter <<em>name</em>> here'] as $description) {
+            $teaser = $builder->build($description);
+
+            static::assertNotNull($teaser);
+            static::assertNotSame('', $teaser);
+            static::assertSame($teaser, (new HtmlSanitizer(enabled: false))->stripTags($teaser));
+        }
+    }
+
     public function testTruncatesToMaxLength(): void
     {
         $teaser = $this->builder()->build(str_repeat('a', 1000));

@@ -65,7 +65,8 @@ class CategoryIndexerTest extends TestCase
             self::getContainer()->get(CategoryBreadcrumbUpdater::class),
             self::getContainer()->get('event_dispatcher'),
             $this->messageBus,
-            self::getContainer()->get(ProductIndexer::class)
+            self::getContainer()->get(ProductIndexer::class),
+            indexingBatchSize: 50
         );
     }
 

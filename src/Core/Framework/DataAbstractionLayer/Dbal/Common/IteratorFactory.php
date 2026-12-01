@@ -22,17 +22,20 @@ class IteratorFactory
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
-        private readonly DefinitionInstanceRegistry $registry
+        private readonly DefinitionInstanceRegistry $registry,
+        private readonly int $indexingBatchSize = 500
     ) {
     }
 
     /**
      * @param array{offset: int|null}|null $lastId
      */
-    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, int $limit = 50, ?string $versionId = null): IterableQuery
+    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, ?int $limit = null, ?string $versionId = null): IterableQuery
     {
         if (\is_string($definition)) {
             $definition = $this->registry->getByEntityName($definition);
@@ -43,7 +46,7 @@ class IteratorFactory
         $escaped = EntityDefinitionQueryHelper::escape($entity);
         $query = new QueryBuilder($this->connection);
         $query->from($escaped);
-        $query->setMaxResults($limit);
+        $query->setMaxResults($limit ?? $this->indexingBatchSize);
 
         if ($definition->isVersionAware() && $versionId !== null) {
             $versionColumn = 'version_id';

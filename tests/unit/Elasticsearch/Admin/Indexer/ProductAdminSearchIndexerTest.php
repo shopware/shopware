@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use OpenSearchDSL\Search;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Defaults;
@@ -272,7 +271,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     {
         $productId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 49));
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn($variantIds);

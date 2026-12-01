@@ -41,6 +41,7 @@ use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -130,6 +131,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service('messenger.default_bus'),
             service(ProductIndexer::class),
+            param('shopware.dal.indexing_batch_size'),
         ])
         // Must run before ProductIndexer so ProductCategoryDenormalizer can include parent category paths.
         ->tag('shopware.entity_indexer', ['priority' => 105]);

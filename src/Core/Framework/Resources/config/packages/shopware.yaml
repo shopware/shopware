@@ -500,6 +500,7 @@ shopware:
 
     dal:
         batch_size: 125
+        indexing_batch_size: 500
         max_rule_prices: 100
         versioning:
             expire_days: 30

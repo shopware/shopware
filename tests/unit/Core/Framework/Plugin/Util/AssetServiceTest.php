@@ -9,15 +9,20 @@ use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Visibility;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Administration\Administration as ShopwareAdministration;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\WriteBatchInterface;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Event\AssetUploadEvent;
 use Shopware\Core\Framework\Plugin\Exception\PluginNotFoundException;
@@ -35,6 +40,7 @@ use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Path;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
@@ -305,6 +311,167 @@ class AssetServiceTest extends TestCase
         static::assertTrue($filesystem->has('bundles/example'));
         static::assertTrue($filesystem->has('bundles/example/test.txt'));
         static::assertSame('TEST', trim($filesystem->read('bundles/example/test.txt')));
+    }
+
+    #[DataProvider('unsafeAssetManifestProvider')]
+    public function testAppAssetsExcludeUnsafeFilesAndRemovePreviousCopies(bool $hasManifest, bool $force): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+        $unsafeFiles = ['app_code.php', 'image.PHP.jpg', '.htaccess', '.user.ini', 'web.config', 'untracked.php'];
+        $manifest = [];
+        foreach ($unsafeFiles as $file) {
+            $filesystem->write('bundles/assetdemo/' . $file, 'previously published');
+            if ($file !== 'untracked.php') {
+                $manifest[$file] = 'old hash';
+            }
+        }
+        if ($hasManifest) {
+            $privateFilesystem->write('asset-manifest.json', json_encode(['assetdemo' => $manifest], \JSON_THROW_ON_ERROR));
+        }
+
+        $log = new TestHandler();
+        $service = $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithExecutableFiles'),
+            ]),
+            logger: new Logger('app-assets', [$log]),
+        );
+
+        $service->copyAssetsFromApp('AssetDemo', '', $force);
+        $service->copyAssetsFromApp('AssetDemo', '', $force);
+
+        foreach ($unsafeFiles as $file) {
+            if ($file === 'untracked.php') {
+                static::assertSame($hasManifest && !$force, $filesystem->fileExists('bundles/assetdemo/' . $file), $file);
+
+                continue;
+            }
+
+            static::assertFalse($filesystem->fileExists('bundles/assetdemo/' . $file), $file);
+        }
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.html'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.php.html'));
+        static::assertTrue($filesystem->fileExists('bundles/assetdemo/styles.css'));
+        static::assertTrue($filesystem->fileExists('bundles/assetdemo/.vite/build-meta.json'));
+        $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['.vite/build-meta.json', 'styles.css'], array_keys($publishedManifest['assetdemo']));
+        static::assertTrue($log->hasWarningThatContains('Skipped unsafe public app asset.'));
+    }
+
+    #[DataProvider('appWithoutPublicDirectoryProvider')]
+    public function testAppWithoutPublicDirectoryRemovesPreviouslyPublishedAssets(string $fixture, bool $hasManifest, bool $force): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+        $filesystem->write('bundles/assetdemo/app_code.php', 'previously published');
+        $filesystem->write('bundles/assetdemo/styles.css', 'previously published');
+        $filesystem->write('bundles/other/styles.css', 'other app');
+        $manifest = ['other' => ['styles.css' => 'hash']];
+        if ($hasManifest) {
+            $manifest['assetdemo'] = ['app_code.php' => 'old hash', 'styles.css' => 'old hash'];
+        }
+        $privateFilesystem->write('asset-manifest.json', json_encode($manifest, \JSON_THROW_ON_ERROR));
+
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())->method('invalidate')->with(['asset-metaData'], true);
+
+        $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            cacheInvalidator: $cacheInvalidator,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/' . $fixture),
+            ]),
+        )->copyAssetsFromApp('AssetDemo', '', $force);
+
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/app_code.php'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/styles.css'));
+        static::assertTrue($filesystem->fileExists('bundles/other/styles.css'));
+        $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['other'], array_keys($publishedManifest));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function appWithoutPublicDirectoryProvider(): iterable
+    {
+        yield 'missing public directory with existing manifest' => ['AppWithoutPublicFiles', true, false];
+        yield 'missing public directory without manifest' => ['AppWithoutPublicFiles', false, false];
+        yield 'missing public directory with forced publication' => ['AppWithoutPublicFiles', true, true];
+        yield 'regular file instead of public directory with existing manifest' => ['AppWithRegularFileAsPublic', true, false];
+        yield 'regular file instead of public directory without manifest' => ['AppWithRegularFileAsPublic', false, false];
+        yield 'regular file instead of public directory with forced publication' => ['AppWithRegularFileAsPublic', true, true];
+    }
+
+    public function testAppWithoutPublicDirectoryAndPublishedAssetsWritesNothing(): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            cacheInvalidator: $cacheInvalidator,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles'),
+            ]),
+        )->copyAssetsFromApp('AssetDemo', '');
+
+        static::assertFalse($privateFilesystem->fileExists('asset-manifest.json'));
+        static::assertSame([], $filesystem->listContents('', true)->toArray());
+    }
+
+    public function testAppAssetsIncludeExtensionsAllowedByTheShop(): void
+    {
+        $filesystem = $this->createFilesystem();
+        $privateFilesystem = $this->createFilesystem();
+        $service = $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            staticSourceResolver: new StaticSourceResolver([
+                'AssetDemo' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithExecutableFiles'),
+            ]),
+            appAssetFileFilter: new AppAssetFileFilter(['html', 'jpg']),
+        );
+
+        $service->copyAssetsFromApp('AssetDemo', '');
+
+        $publishedManifest = json_decode($privateFilesystem->read('asset-manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['.vite/build-meta.json', 'page.html', 'styles.css'], array_keys($publishedManifest['assetdemo']));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/page.php.html'));
+        static::assertFalse($filesystem->fileExists('bundles/assetdemo/image.PHP.jpg'));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function unsafeAssetManifestProvider(): iterable
+    {
+        yield 'existing manifest' => [true, false];
+        yield 'missing manifest' => [false, false];
+        yield 'forced publication' => [true, true];
+    }
+
+    public function testTrustedBundleAssetsAreNotFiltered(): void
+    {
+        $filesystem = $this->createFilesystem();
+        $kernel = static::createStub(KernelInterface::class);
+        $extension = static::createStub(BundleInterface::class);
+        $extension->method('getName')->willReturn('TrustedBundle');
+        $extension->method('getPath')->willReturn(__DIR__ . '/_fixtures/AppWithExecutableFiles');
+        $kernel->method('getBundle')->willReturn($extension);
+
+        $this->createAssetService($filesystem, kernel: $kernel)->copyAssetsFromBundle('TrustedBundle');
+
+        static::assertTrue($filesystem->fileExists('bundles/trusted/app_code.php'));
+        static::assertTrue($filesystem->fileExists('bundles/trusted/.htaccess'));
     }
 
     /**
@@ -661,6 +828,25 @@ class AssetServiceTest extends TestCase
         $assetService->copyAssetsFromApp('Framework', '');
     }
 
+    public function testCopyAssetsFromAppWithoutPublicDirectoryKeepsTheAssetDirectoryOfAKernelBundle(): void
+    {
+        $kernel = static::createStub(KernelInterface::class);
+        $kernel->method('getBundles')->willReturn(['FrameworkBundle' => new FrameworkBundle()]);
+        $filesystem = $this->createMock(FilesystemOperator::class);
+        $filesystem->method('directoryExists')->willReturn(true);
+        $filesystem->expects($this->never())->method('deleteDirectory');
+        $assetService = $this->createAssetService(
+            $filesystem,
+            $this->createFilesystem(),
+            kernel: $kernel,
+            staticSourceResolver: new StaticSourceResolver(['Framework' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles')]),
+        );
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('Framework', 'FrameworkBundle'));
+
+        $assetService->copyAssetsFromApp('Framework', '');
+    }
+
     public function testCopyAssetsFromAppRejectsTheAssetDirectoryOfAnInactivePlugin(): void
     {
         $assetService = $this->createAssetService(
@@ -825,6 +1011,8 @@ class AssetServiceTest extends TestCase
         ?StaticSourceResolver $staticSourceResolver = null,
         ?ParameterBag $parameterBag = null,
         ?EventDispatcher $eventDispatcher = null,
+        ?LoggerInterface $logger = null,
+        ?AppAssetFileFilter $appAssetFileFilter = null,
     ): AssetService {
         if ($kernel === null) {
             $kernel = static::createStub(KernelInterface::class);
@@ -845,6 +1033,8 @@ class AssetServiceTest extends TestCase
                 'shopware.filesystem.asset.config' => [],
             ]),
             $eventDispatcher ?? new EventDispatcher(),
+            $logger ?? new NullLogger(),
+            $appAssetFileFilter ?? new AppAssetFileFilter(['txt']),
         );
     }
 

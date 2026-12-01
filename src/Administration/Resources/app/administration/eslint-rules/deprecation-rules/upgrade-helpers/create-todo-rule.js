@@ -9,7 +9,9 @@
  *   extensions of `component` (a name or a list), and free identifiers in templates that override it, `{{ … }}` of
  *   `.html.twig` included. `unique: true` matches the name anywhere, `kinds` limits the declared keys to option
  *   kinds like `['methods']`. References have no kind and always match, so list only names that the component
- *   no longer has in 6.8, also not through a mixin.
+ *   no longer has in 6.8, also not through a mixin. A name the override declares in `data` itself is its own
+ *   state: neither the script declarations nor `this.<name>` of that override are marked, unless `kinds` lists
+ *   `data`.
  * - `calls: [{ service, method }]`: `this.<service>.<method>()`, `Shopware.Service('<service>').<method>()` and
  *   `<service>.<method>()`.
  * - `globals: [{ path }]`: member chains that start with `path`, also through `const { X } = Shopware`.
@@ -131,6 +133,27 @@ function createTodoRule(spec) {
                 serviceCall: (node) => serviceCall(node, aliases),
                 targetAt: (node) => targetAt(context, node),
             };
+            const ownData = new Map();
+            const ownsData = (node, name) =>
+                findOverrides(context).some(({ options }) => {
+                    if (!options || node.range[0] < options.range[0] || node.range[1] > options.range[1]) {
+                        return false;
+                    }
+
+                    if (!ownData.has(options)) {
+                        const names = declaredMembers(options).filter((member) => member.kind === 'data').map((member) => member.name);
+
+                        ownData.set(options, new Set(names));
+                    }
+
+                    return ownData.get(options).has(name);
+                });
+            // State the override declares in `data` itself keeps working in 6.8, unless the entry lists `data` in `kinds`.
+            const memberTodo = (node, name, entry) => {
+                if (entry && (entry.kinds?.includes('data') || !ownsData(node, name))) {
+                    todo(node, entry.message);
+                }
+            };
             const literalVisitors = (scope) => ({
                 Literal(node) {
                     const entry = typeof node.value === 'string' && node.parent?.type !== 'ImportDeclaration' && literalEntry(node.value);
@@ -162,11 +185,7 @@ function createTodoRule(spec) {
                         }
 
                         for (const member of declaredMembers(override.options)) {
-                            const entry = memberEntry([override.target], member.name, member.kind, true);
-
-                            if (entry) {
-                                todo(member.node, entry.message);
-                            }
+                            memberTodo(member.node, member.name, memberEntry([override.target], member.name, member.kind, true));
                         }
                     }
                 },
@@ -207,11 +226,8 @@ function createTodoRule(spec) {
 
                     if (name && members.length > 0) {
                         const target = targetAt(context, node);
-                        const entry = memberEntry(target ? [target] : [], name);
 
-                        if (entry) {
-                            todo(node, entry.message);
-                        }
+                        memberTodo(node, name, memberEntry(target ? [target] : [], name));
                     }
 
                     if (globals.length > 0 && !(node.parent.type === 'MemberExpression' && node.parent.object === node)) {
@@ -230,11 +246,8 @@ function createTodoRule(spec) {
 
                     for (const member of destructuredThisMembers(node)) {
                         const target = targetAt(context, node);
-                        const entry = memberEntry(target ? [target] : [], member.name);
 
-                        if (entry) {
-                            todo(member.node, entry.message);
-                        }
+                        memberTodo(member.node, member.name, memberEntry(target ? [target] : [], member.name));
                     }
                 },
                 ...literalVisitors('script'),

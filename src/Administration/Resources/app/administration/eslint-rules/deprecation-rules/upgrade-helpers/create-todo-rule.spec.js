@@ -11,6 +11,7 @@ const rule = createTodoRule({
     members: [
         { component: 'sw-order-detail', name: 'isLoading', message: 'isLoading is removed. Use loading.order.' },
         { component: ['sw-a', 'sw-b'], name: 'onSave', kinds: ['methods'], message: 'onSave is removed.' },
+        { component: 'sw-a', name: 'repository', kinds: ['data'], message: 'repository is removed.' },
         { component: 'sw-order-detail', name: 'swOrderDetailOnLoadingChange', unique: true, message: 'The provide is removed.' },
     ],
     calls: [{ service: 'orderService', method: 'toggleAutomaticPromotions', message: 'Use applyAutomaticPromotions().' }],
@@ -31,6 +32,10 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
     valid: [
         { name: 'ignores generic members outside the target', code: "Component.override('sw-other', { computed: { isLoading() { return this.isLoading; } } });" },
         { name: 'ignores kinds that do not match', code: "Component.override('sw-a', { computed: { onSave() {} } });" },
+        {
+            name: 'ignores state the override declares in data itself',
+            code: "Component.override('sw-order-detail', { data() { return { isLoading: false }; }, methods: { load() { this.isLoading = true; const { isLoading } = this; } } });",
+        },
         { name: 'ignores other services', code: 'this.cartService.toggleAutomaticPromotions();' },
         { name: 'ignores Shopware.Store', code: "Shopware.Store.get('swOrderDetail').isLoading;" },
         {
@@ -63,6 +68,49 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
                 '});',
             ].join('\n'),
             errors: [{ message: 'isLoading is removed. Use loading.order.' }, { message: 'isLoading is removed. Use loading.order.' }],
+        },
+        {
+            name: 'marks a member that only another override of the file declares in data',
+            code: [
+                "Component.override('sw-order-detail', { data() { return { isLoading: false }; } });",
+                "Component.extend('acme-order-detail', 'sw-order-detail', { computed: { busy() { return this.isLoading; } } });",
+            ].join('\n'),
+            output: [
+                "Component.override('sw-order-detail', { data() { return { isLoading: false }; } });",
+                todo('isLoading is removed. Use loading.order.'),
+                "Component.extend('acme-order-detail', 'sw-order-detail', { computed: { busy() { return this.isLoading; } } });",
+            ].join('\n'),
+            errors: [{ message: 'isLoading is removed. Use loading.order.' }],
+        },
+        {
+            name: 'marks own data when the entry lists data in kinds',
+            code: [
+                "Component.override('sw-a', {",
+                '    data() {',
+                '        return { repository: null };',
+                '    },',
+                '    methods: {',
+                '        save() {',
+                '            return this.repository.save();',
+                '        },',
+                '    },',
+                '});',
+            ].join('\n'),
+            output: [
+                "Component.override('sw-a', {",
+                '    data() {',
+                `        ${todo('repository is removed.')}`,
+                '        return { repository: null };',
+                '    },',
+                '    methods: {',
+                '        save() {',
+                `            ${todo('repository is removed.')}`,
+                '            return this.repository.save();',
+                '        },',
+                '    },',
+                '});',
+            ].join('\n'),
+            errors: [{ message: 'repository is removed.' }, { message: 'repository is removed.' }],
         },
         {
             name: 'marks references to a member with kinds, which have no kind',

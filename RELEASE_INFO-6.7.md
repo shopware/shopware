@@ -93,6 +93,12 @@ Integrations that called `POST /api/_action/index-products` after moving a categ
 The Administration category tree no longer sends these requests after a drag and drop.
 Its `syncProducts()` and `indexProducts()` methods and its `productRepository` computed property are deprecated and will be removed in 6.8.
 
+### Memoized product search configuration
+
+Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
+The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
+The PHP class is deprecated and will be removed in 6.8.
+
 ### Environment-specific bundle and plugin configuration
 
 Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.
@@ -150,6 +156,11 @@ When your extension raises this error for specific deliveries, build it with `Sh
 
 ## API
 
+### Guest order lookup and document downloads accept internationalized email domains
+
+Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
+This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
+
 ### Newsletter unsubscribe accepts internationalized domains
 
 `POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
@@ -185,6 +196,11 @@ A top-level manifest section the shop's Shopware version doesn't know is now ski
 Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
+
+### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.
+Without the flag, the card keeps its current order and labels.
 
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 
@@ -255,6 +271,17 @@ Extensions that replace the search input of a select bind the new `searchInputAt
 
 It keeps the search out of the tab order and lets a typed character reach it.
 Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
+
+### Variants lead back to their main product
+
+The back button of the variant detail page now leads to its main product and reads "Main product".
+The back link above its content is removed.
+The block `sw_product_detail_content_top` stays and only holds an empty `v-if` template, so overrides that continue its `v-if` chain keep working.
+
+### Settings smart bar titles drop the "Settings ›" prefix
+
+Settings pages no longer start their smart bar title with "Settings ›", since the back button names the settings.
+Settings pages of extensions can drop that prefix as well.
 
 ### Extension points for media usages in the delete dialog and the "Used in" list
 

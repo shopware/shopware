@@ -32,6 +32,125 @@ function paginate(data, criteria) {
     return data.slice((criteria.page - 1) * criteria.limit, criteria.page * criteria.limit);
 }
 
+function filterRows(data, criteria) {
+    return data.filter((row) => {
+        return criteria.filters.every((filter) => {
+            return filter.type !== 'equalsAny' || filter.value.split('|').includes(row[filter.field]);
+        });
+    });
+}
+
+function inheritedManyToManyCases(field, mapping, reference) {
+    const row = (productId, referenceId) => ({ productId, [reference]: referenceId });
+    const change = (type, ids) => ({
+        type,
+        field,
+        value: ids ? ids.map((id) => ({ id })) : null,
+        addedIds: type === 'add' ? (ids ?? []) : [],
+        removedIds: type === 'remove' ? (ids ?? []) : [],
+        parentId: 'parent_id',
+    });
+
+    return [
+        [
+            `add ${field} to variants keeps the inherited parent ${field}`,
+            [change('add', ['item_new'])],
+            {
+                [`upsert-${mapping}`]: {
+                    action: 'upsert',
+                    entity: mapping,
+                    payload: [
+                        // product_1 inherits → the parent's items are materialized next to the added one.
+                        row('product_1', 'item_parent'),
+                        row('product_1', 'item_new'),
+                        // product_2 overrides with item_own, which stays untouched.
+                        row('product_2', 'item_new'),
+                    ],
+                },
+            },
+            {
+                [mapping]: [
+                    row('parent_id', 'item_parent'),
+                    row('product_2', 'item_own'),
+                    row('other_product', 'item_other'),
+                ],
+            },
+        ],
+        [
+            `add already inherited ${field} leaves inheriting variants untouched`,
+            [change('add', ['item_parent'])],
+            {},
+            {
+                [mapping]: [
+                    row('parent_id', 'item_parent'),
+                    row('parent_id', 'item_parent_2'),
+                ],
+            },
+        ],
+        [
+            `remove ${field} from variants drops them from the inherited and the own set`,
+            [change('remove', ['item_parent'])],
+            {
+                // product_1 inherits → the inherited set minus the removed item is materialized.
+                [`upsert-${mapping}`]: {
+                    action: 'upsert',
+                    entity: mapping,
+                    payload: [row('product_1', 'item_parent_2')],
+                },
+                // product_2 overrides → only its own item_parent row is dropped, item_own stays.
+                [`delete-${mapping}`]: {
+                    action: 'delete',
+                    entity: mapping,
+                    payload: [row('product_2', 'item_parent')],
+                },
+            },
+            {
+                [mapping]: [
+                    row('parent_id', 'item_parent'),
+                    row('parent_id', 'item_parent_2'),
+                    row('product_2', 'item_parent'),
+                    row('product_2', 'item_own'),
+                ],
+            },
+        ],
+        [
+            `remove ${field} leaves a variant that overrides without them untouched`,
+            [change('remove', ['item_parent'])],
+            {
+                // Only product_1 inherits; product_2 owns item_own alone and gets nothing.
+                [`upsert-${mapping}`]: {
+                    action: 'upsert',
+                    entity: mapping,
+                    payload: [row('product_1', 'item_parent_2')],
+                },
+            },
+            {
+                [mapping]: [
+                    row('parent_id', 'item_parent'),
+                    row('parent_id', 'item_parent_2'),
+                    row('product_2', 'item_own'),
+                ],
+            },
+        ],
+        [
+            `remove ${field} the variants do not have leaves them untouched`,
+            [change('remove', ['item_other'])],
+            {},
+            {
+                [mapping]: [row('parent_id', 'item_parent')],
+            },
+        ],
+        [
+            `change no ${field} of variants leaves them untouched`,
+            [change('add', null)],
+            {},
+            {
+                [mapping]: [row('parent_id', 'item_parent')],
+            },
+        ],
+    ];
+}
+
 describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => {
     it('is registered correctly', async () => {
         const factory = getBulkEditApiFactory();
@@ -1413,119 +1532,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                     ],
                 },
             ],
-            [
-                'add properties to variants keeps the inherited parent properties',
-                [
-                    {
-                        type: 'add',
-                        field: 'properties',
-                        value: [{ id: 'option_new' }],
-                        addedPropertyIds: ['option_new'],
-                        removedPropertyIds: [],
-                        inheritedPropertyIds: ['option_parent'],
-                    },
-                ],
-                {
-                    'upsert-product_property': {
-                        action: 'upsert',
-                        entity: 'product_property',
-                        payload: [
-                            // product_1 inherits → the parent's options are materialized next to the added one.
-                            { productId: 'product_1', optionId: 'option_parent' },
-                            { productId: 'product_1', optionId: 'option_new' },
-                            // product_2 overrides with option_own, which stays untouched.
-                            { productId: 'product_2', optionId: 'option_new' },
-                        ],
-                    },
-                },
-                {
-                    product_property: [{ productId: 'product_2', optionId: 'option_own' }],
-                },
-            ],
-            [
-                'add an already inherited property leaves inheriting variants untouched',
-                [
-                    {
-                        type: 'add',
-                        field: 'properties',
-                        value: [{ id: 'option_parent' }],
-                        addedPropertyIds: ['option_parent'],
-                        removedPropertyIds: [],
-                        inheritedPropertyIds: ['option_parent', 'option_parent_2'],
-                    },
-                ],
-                {},
-                {
-                    product_property: [],
-                },
-            ],
-            [
-                'remove a property from variants drops it from the inherited and the own set',
-                [
-                    {
-                        type: 'remove',
-                        field: 'properties',
-                        value: [{ id: 'option_parent' }],
-                        addedPropertyIds: [],
-                        removedPropertyIds: ['option_parent'],
-                        inheritedPropertyIds: ['option_parent', 'option_parent_2'],
-                    },
-                ],
-                {
-                    // product_1 inherits → the inherited set minus the removed option is materialized.
-                    'upsert-product_property': {
-                        action: 'upsert',
-                        entity: 'product_property',
-                        payload: [{ productId: 'product_1', optionId: 'option_parent_2' }],
-                    },
-                    // product_2 overrides → only its own option_parent row is dropped, option_own stays.
-                    'delete-product_property': {
-                        action: 'delete',
-                        entity: 'product_property',
-                        payload: [{ productId: 'product_2', optionId: 'option_parent' }],
-                    },
-                },
-                {
-                    product_property: [
-                        { productId: 'product_2', optionId: 'option_parent' },
-                        { productId: 'product_2', optionId: 'option_own' },
-                    ],
-                },
-            ],
-            [
-                'remove a property the variants do not have leaves them untouched',
-                [
-                    {
-                        type: 'remove',
-                        field: 'properties',
-                        value: [{ id: 'option_other' }],
-                        addedPropertyIds: [],
-                        removedPropertyIds: ['option_other'],
-                        inheritedPropertyIds: ['option_parent'],
-                    },
-                ],
-                {},
-                {
-                    product_property: [],
-                },
-            ],
-            [
-                'change no properties of variants leaves them untouched',
-                [
-                    {
-                        type: 'add',
-                        field: 'properties',
-                        value: null,
-                        addedPropertyIds: [],
-                        removedPropertyIds: [],
-                        inheritedPropertyIds: ['option_parent'],
-                    },
-                ],
-                {},
-                {
-                    product_property: [],
-                },
-            ],
+            ...inheritedManyToManyCases('properties', 'product_property', 'optionId'),
+            ...inheritedManyToManyCases('categories', 'product_category', 'categoryId'),
+            ...inheritedManyToManyCases('tags', 'product_tag', 'tagId'),
         ];
 
         it.each(cases)('%s', async (testName, input, output, existAssociations = {}) => {
@@ -1596,6 +1605,17 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                             local: 'productId',
                             reference: 'optionId',
                         },
+                        tags: {
+                            type: 'association',
+                            relation: 'many_to_many',
+                            entity: 'tag',
+                            flags: {},
+                            localField: 'id',
+                            referenceField: 'id',
+                            mapping: 'product_tag',
+                            local: 'productId',
+                            reference: 'tagId',
+                        },
                         visibilities: {
                             type: 'association',
                             relation: 'one_to_many',
@@ -1625,6 +1645,10 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                 },
                 product_property: {
                     entity: 'product_property',
+                    relation: 'many_to_many',
+                },
+                product_tag: {
+                    entity: 'product_tag',
                     relation: 'many_to_many',
                 },
                 product_visibility: {
@@ -1736,15 +1760,17 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
             const spyRepository = jest.spyOn(handler.repositoryFactory, 'create').mockImplementation((entity) => {
                 return {
                     search: async (criteria) => {
-                        const response = paginate(existAssociations[entity], criteria);
-                        response.total = existAssociations[entity].length;
+                        const rows = filterRows(existAssociations[entity], criteria);
+                        const response = paginate(rows, criteria);
+                        response.total = rows.length;
 
                         return Promise.resolve(response);
                     },
                     searchIds: async (criteria) => {
+                        const rows = filterRows(existAssociations[entity], criteria);
                         const response = {
-                            data: paginate(existAssociations[entity], criteria),
-                            total: existAssociations[entity].length,
+                            data: paginate(rows, criteria),
+                            total: rows.length,
                         };
 
                         return Promise.resolve(response);

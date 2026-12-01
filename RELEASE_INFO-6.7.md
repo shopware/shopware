@@ -197,6 +197,14 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
 
+### Nexus entry points on the product, order, newsletter recipient and promotion lists
+
+When the Nexus service is active, the lists of products, orders, newsletter recipients and promotions show entry points that open a Nexus wizard in a modal.
+They show only for users with the new `sw-nexus.editor` privilege and the privilege of the list, for example `product.editor`.
+The Nexus app renders each wizard under its own location, for example `nexus-wizard-low-stock-alert`.
+It reads the page that opened it and the selected ids from the data sets `sw-nexus-entry-point__lowStockAlert`, `sw-nexus-entry-point__pimSync`, `sw-nexus-entry-point__orderSync` and `sw-nexus-entry-point__marketingSync`.
+The newsletter recipient list gains the block `sw_newsletter_recipient_list_smart_bar_actions`.
+
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
 With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.

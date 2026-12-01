@@ -32,6 +32,18 @@
     </template>
     {% endblock %}
 
+    {% block sw_newsletter_recipient_list_smart_bar_actions %}
+    <template #smart-bar-actions>
+        {% block sw_newsletter_recipient_list_smart_bar_actions_nexus_marketing_sync %}
+        <sw-nexus-entry-point
+            entry-point="marketing-sync"
+            source="newsletter-recipient"
+            required-privilege="newsletter_recipient.viewer"
+        />
+        {% endblock %}
+    </template>
+    {% endblock %}
+
     {% block sw_newsletter_recipientlist_list_content %}
     <template #content>
         <div class="sw-newsletter-recipient-list__content">

@@ -40,6 +40,14 @@
     {% block sw_promotion_v2_list_smart_bar_actions %}
     <template #smart-bar-actions>
 
+        {% block sw_promotion_v2_list_smart_bar_actions_nexus_marketing_sync %}
+        <sw-nexus-entry-point
+            entry-point="marketing-sync"
+            source="promotion"
+            required-privilege="promotion.viewer"
+        />
+        {% endblock %}
+
         {% block sw_promotion_v2_list_smart_bar_actions_add %}
         <mt-button
             v-tooltip="addButtonTooltip"

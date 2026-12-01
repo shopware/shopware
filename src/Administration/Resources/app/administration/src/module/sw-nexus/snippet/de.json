@@ -1,0 +1,27 @@
+{
+    "sw-nexus": {
+        "entryPoint": {
+            "lowStockAlert": {
+                "label": "Warnung bei niedrigem Bestand erstellen"
+            },
+            "pimSync": {
+                "label": "Produkte mit deinem PIM synchronisieren",
+                "description": "Akeneo, Pimcore und mehr"
+            },
+            "orderSync": {
+                "label": "Bestellungen an deine Geschäftssysteme senden",
+                "description": "ERP, PIM, Buchhaltung oder CRM"
+            },
+            "marketingSync": {
+                "label": "Mit deinem Marketing-Tool synchronisieren"
+            }
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "sw-nexus": {
+                "label": "Nexus"
+            }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+{
+    "sw-nexus": {
+        "entryPoint": {
+            "lowStockAlert": {
+                "label": "Create a low-stock alert"
+            },
+            "pimSync": {
+                "label": "Sync products with your PIM",
+                "description": "Akeneo, Pimcore and more"
+            },
+            "orderSync": {
+                "label": "Send orders to your business systems",
+                "description": "ERP, PIM, accounting or CRM"
+            },
+            "marketingSync": {
+                "label": "Sync with your marketing tool"
+            }
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "sw-nexus": {
+                "label": "Nexus"
+            }
+        }
+    }
+}

@@ -19,6 +19,18 @@ const renamedStores = {
 /** Vuex modules of the core without a Pinia store. */
 const removedStores = ['usageData'];
 
+/**
+ * Vuex getters that the Pinia stores of 6.7 renamed or dropped (`null`), by `<module>/<getter>`. Taken from the
+ * "migrate … store to Pinia" changelogs of 6.7.0.0.
+ */
+const renamedGetters = {
+    'notification/getNotificationsObject': 'notifications',
+    'notification/getGrowlNotificationsObject': 'growlNotifications',
+    'ruleConditionsConfig/getConfig': 'config',
+    'swSeoUrl/getNewOrModifiedUrls': 'newOrModifiedUrls',
+    'swSeoUrl/isLoading': null,
+};
+
 const ANY_STORE = 'Shopware.Store.get(id)';
 
 /**
@@ -53,9 +65,16 @@ function stateMessage(label, { kind, module = null, name = null, rest = '' }) {
                 ? `The Vuex module ${module} has no Pinia store; remove this access.`
                 : `Use ${store}${rest}${note}.`;
             break;
-        case 'getter':
-            advice = `Pinia getters are store properties: use ${store}.${name ?? '<getter>'}${note}.`;
+        case 'getter': {
+            const renamed = Object.hasOwn(renamedGetters, `${module}/${name}`);
+            const getter = renamed ? renamedGetters[`${module}/${name}`] : (name ?? '<getter>');
+
+            advice =
+                getter === null
+                    ? `The Pinia store ${module} has no ${name} getter; remove this access.`
+                    : `Pinia getters are store properties: use ${store}.${getter}${note}${renamed ? ` (the Vuex getter was ${name})` : ''}.`;
             break;
+        }
         case 'commit':
             advice = `Pinia has no mutations: call an action or assign the state on ${store}${note}.`;
             break;

@@ -16,6 +16,24 @@ describe('no-vuex-state data', () => {
             "Shopware.State (Vuex) is removed. Use Shopware.Store.get('swFlow').flow (Pinia id, the Vuex id was swFlowState).",
         );
     });
+
+    it('names the Pinia property of getters that Pinia renamed or dropped', () => {
+        expect(state({ kind: 'getter', module: 'swSeoUrl', name: 'getNewOrModifiedUrls' })).toBe(
+            "Shopware.State (Vuex) is removed. Pinia getters are store properties: use Shopware.Store.get('swSeoUrl').newOrModifiedUrls (the Vuex getter was getNewOrModifiedUrls).",
+        );
+        expect(state({ kind: 'getter', module: 'notification', name: 'getGrowlNotificationsObject' })).toBe(
+            "Shopware.State (Vuex) is removed. Pinia getters are store properties: use Shopware.Store.get('notification').growlNotifications (the Vuex getter was getGrowlNotificationsObject).",
+        );
+        expect(state({ kind: 'getter', module: 'swSeoUrl', name: 'isLoading' })).toBe(
+            'Shopware.State (Vuex) is removed. The Pinia store swSeoUrl has no isLoading getter; remove this access.',
+        );
+        expect(state({ kind: 'getter', module: 'cmsPageState', name: 'isSystemDefaultLanguage' })).toBe(
+            "Shopware.State (Vuex) is removed. Pinia getters are store properties: use Shopware.Store.get('cmsPage').isSystemDefaultLanguage (Pinia id, the Vuex id was cmsPageState).",
+        );
+        expect(state({ kind: 'getter' })).toBe(
+            'Shopware.State (Vuex) is removed. Pinia getters are store properties: use Shopware.Store.get(id).<getter>.',
+        );
+    });
 });
 
 new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } }).run('no-vuex-state (script)', rule, {

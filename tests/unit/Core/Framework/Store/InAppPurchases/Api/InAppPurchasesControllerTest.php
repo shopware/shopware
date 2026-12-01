@@ -9,12 +9,10 @@ use Shopware\Core\Framework\Api\Context\ShopApiSource;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\InAppPurchase\Api\InAppPurchasesController;
 use Shopware\Core\Framework\Store\StoreException;
 use Shopware\Core\Framework\Test\Store\StaticInAppPurchaseFactory;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +26,8 @@ class InAppPurchasesControllerTest extends TestCase
 {
     private const INTEGRATION_ID = '0198d6b1e43c7a2f8c5d9e6f1a2b3c4d';
 
+    private const APP_ID = '0198d6b1e43c7a2f8c5d9e6f1a2b3c4e';
+
     private Context $context;
 
     /**
@@ -37,10 +37,12 @@ class InAppPurchasesControllerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->context = Context::createDefaultContext(new AdminApiSource('test-user', self::INTEGRATION_ID));
+        $source = new AdminApiSource('test-user', self::INTEGRATION_ID);
+        $source->setAppId(self::APP_ID);
+        $this->context = Context::createDefaultContext($source);
     }
 
-    public function testAppIsLookedUpByIntegrationId(): void
+    public function testAppIsLookedUpByTheAppIdOfTheSource(): void
     {
         $request = new RequestDataBag();
         $request->set('identifier', 'purchase1');
@@ -51,9 +53,17 @@ class InAppPurchasesControllerTest extends TestCase
 
         static::assertCount(3, $this->appRepository->searchedCriteria);
         foreach ($this->appRepository->searchedCriteria as $criteria) {
-            static::assertSame([], $criteria->getIds());
-            static::assertEquals([new EqualsFilter('integrationId', self::INTEGRATION_ID)], $criteria->getFilters());
+            static::assertSame([self::APP_ID], $criteria->getIds());
         }
+    }
+
+    public function testIntegrationWithoutAppThrowsExtensionNotFound(): void
+    {
+        $this->expectExceptionObject(StoreException::extensionNotFoundFromId(self::INTEGRATION_ID));
+
+        $this->createController()->activeExtensionInAppPurchases(
+            Context::createDefaultContext(new AdminApiSource('test-user', self::INTEGRATION_ID))
+        );
     }
 
     public function testActiveInAppPurchasesWithIncorrectContext(): void
@@ -174,9 +184,8 @@ class InAppPurchasesControllerTest extends TestCase
     private function createController(array $purchases = []): InAppPurchasesController
     {
         $app = new AppEntity();
-        $app->setId(Uuid::randomHex());
+        $app->setId(self::APP_ID);
         $app->setName('test-extension');
-        $app->setIntegrationId(self::INTEGRATION_ID);
         $this->appRepository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app]), new AppCollection([$app])]);
 
         return new InAppPurchasesController(

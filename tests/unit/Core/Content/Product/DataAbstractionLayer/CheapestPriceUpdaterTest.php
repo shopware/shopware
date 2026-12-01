@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Assert\Serialization;
 
@@ -211,6 +212,40 @@ class CheapestPriceUpdaterTest extends TestCase
             ['parent' => [$parentSalesChannelId], 'variants' => [$ownVariantId => [$variantSalesChannelId]]],
             $container->getVars()['salesChannelIds']
         );
+    }
+
+    #[TestDox('A container whose stored hash is unchanged is not written again')]
+    public function testUnchangedContainerIsNotWrittenAgain(): void
+    {
+        $parentId = Uuid::randomHex();
+        $priceRows = [
+            $this->createPriceRow($parentId, Uuid::randomHex(), 'default', '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca":{"net":16.806722689076,"gross":20,"linked":true,"currencyId":"b7d2554b0ce847cd82f3ac9bd1c0dfca"}}'),
+        ];
+
+        $prices = static::createStub(Result::class);
+        $prices->method('fetchAllAssociative')->willReturn($priceRows);
+        $parents = static::createStub(Result::class);
+        $parents->method('fetchAllAssociative')->willReturn([]);
+        $this->queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls($prices, $parents, $prices, $parents);
+
+        $this->connection->method('fetchAllAssociative')->willReturn([]);
+        $storedHashes = [];
+        $this->connection->method('fetchAllKeyValue')->willReturnCallback(
+            static function (string $sql) use (&$storedHashes): array {
+                return str_contains($sql, 'SHA2(cheapest_price, 256)') ? $storedHashes : [];
+            }
+        );
+        $capturedPrices = $this->captureWrittenCheapestPrices();
+
+        $updater = new CheapestPriceUpdater($this->connection, $this->quantitySelector, static::createStub(EventDispatcherInterface::class));
+
+        $updater->update([$parentId], Context::createDefaultContext());
+        static::assertCount(1, $capturedPrices);
+
+        $storedHashes = [Uuid::fromHexToBytes($parentId) => Hasher::hash($capturedPrices->offsetGet(0), 'sha256')];
+        $updater->update([$parentId], Context::createDefaultContext());
+
+        static::assertCount(1, $capturedPrices);
     }
 
     public static function salesChannelVisibilityProvider(): \Generator

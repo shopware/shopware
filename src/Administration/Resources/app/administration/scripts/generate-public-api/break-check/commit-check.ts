@@ -3,25 +3,30 @@
  *
  * Runs the break check on two commits of a repository.
  */
-import { readSourceTreeAt, resolveCommit } from '../source/git-source-tree';
+import { FEATURE_REGISTRY_IN_REPOSITORY } from '../../feature-flags';
+import { readRepositoryFileAt, readSourceTreeAt, resolveCommit } from '../source/git-source-tree';
 import type { GitRepository } from '../source/git-source-tree';
-import type { SourceTree } from '../source/source-tree';
-import { compareSourceTrees } from './break-check';
-import type { Finding } from './finding';
+import { compareCommitTrees } from './comparison';
+import type { CommitComparison } from './comparison';
 
 /**
  * @private
  *
- * Both commits are read with the generator and the major flags of this checkout. The check prints no snapshot,
- * so a template that no component uses does not stop it.
+ * Both commits are read with the generator of this checkout and the major flags of the head. The check prints no
+ * snapshot, so a template that no component uses does not stop it.
  */
-export function compareCommits(
-    repository: GitRepository,
-    majorFlags: readonly string[],
-    base: string,
-    head: string,
-): Finding[] {
-    const treeAt = (revision: string): SourceTree => readSourceTreeAt(repository, resolveCommit(repository, revision));
+export function compareCommits(repository: GitRepository, base: string, head: string): CommitComparison {
+    const commits = {
+        base: resolveCommit(repository, base),
+        head: resolveCommit(repository, head),
+    };
 
-    return compareSourceTrees(treeAt(base), treeAt(head), majorFlags);
+    return compareCommitTrees(
+        commits,
+        {
+            baseTree: readSourceTreeAt(repository, commits.base),
+            headTree: readSourceTreeAt(repository, commits.head),
+        },
+        readRepositoryFileAt(repository, commits.head, FEATURE_REGISTRY_IN_REPOSITORY),
+    );
 }

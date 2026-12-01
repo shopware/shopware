@@ -540,13 +540,15 @@ Nothing reports a marker on an element its kind does not fit, or a marker whose 
 ## Break check
 
 The break check compares the snapshot of a base commit with that of a head commit and reports what changed for plugins.
-It generates both snapshots with the generator and the major flags of the checkout, and it ignores the committed files.
+It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- <base> <head>
+composer admin:check-public-api -- [--report-only] [--json <file>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
+`--report-only` keeps the exit code at 0 with breaks, and `--json` also writes the report that the compare page reads.
+On pull requests into trunk, the pipeline stores that report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
 A commit can hold templates that no component uses.
 The generator rejects those for the committed snapshot, and the check leaves them out, because it prints no snapshot.
 

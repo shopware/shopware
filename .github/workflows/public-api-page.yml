@@ -67,12 +67,12 @@ jobs:
       # Fails the deploy when the page is not the one of this commit or the Worker can't read the bucket.
       - name: Smoke-check the deployment
         run: |
-          commit=$(git rev-parse --short=12 HEAD)
+          commit=$(git rev-parse HEAD)
           for _ in $(seq 1 12); do
-            curl -sf "${PAGE}/" | grep -q "$commit" && break
+            curl -sf "${PAGE}/compare-page.js" | grep -q "$commit" && break
             sleep 5
           done
-          if ! curl -sf "${PAGE}/" | grep -q "$commit"; then
+          if ! curl -sf "${PAGE}/compare-page.js" | grep -q "$commit"; then
             echo "::error::${PAGE} does not serve the page of ${commit}."
             exit 1
           fi

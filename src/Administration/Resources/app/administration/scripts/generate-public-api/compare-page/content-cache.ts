@@ -14,6 +14,11 @@ function keyOf(hash: string): string {
     return `https://public-api-sources.invalid/${hash}`;
 }
 
+/** A cache that the browser refuses to open, to read or to fill is a cache without the content. */
+function quietly<Value>(work: () => Promise<Value>): Promise<Value | undefined> {
+    return work().catch(() => /* The cache only speeds the check up, which then loads the file from GitHub. */ undefined);
+}
+
 /**
  * @private
  *
@@ -25,17 +30,20 @@ export function browserContentCache(storage: CacheStorage | undefined): ContentC
         return undefined;
     }
 
-    const opened = storage.open(CACHE_NAME).catch(() => /* The check then runs without a cache. */ undefined);
+    const opened = quietly(() => storage.open(CACHE_NAME));
 
     return {
-        async get(hash) {
-            const response = await (await opened)?.match(keyOf(hash));
+        get: (hash) =>
+            quietly(async () => {
+                const response = await (await opened)?.match(keyOf(hash));
 
-            return response === undefined ? undefined : textOf(response);
-        },
+                return response === undefined ? undefined : textOf(response);
+            }),
 
         async set(hash, content) {
-            await (await opened)?.put(keyOf(hash), new Response(content));
+            await quietly(async () => {
+                await (await opened)?.put(keyOf(hash), new Response(content));
+            });
         },
     };
 }

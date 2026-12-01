@@ -58,4 +58,23 @@ describe('browserContentCache', () => {
 
         await expect(cache?.get('abc')).resolves.toBeUndefined();
     });
+
+    /**
+     * A refused write failed the whole comparison, although the check runs without a cache too.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('stays without the content when the browser refuses to read or store it', async () => {
+        const cache = browserContentCache(
+            storageWith(() =>
+                Promise.resolve({
+                    match: () => Promise.reject(new Error('The storage was evicted.')),
+                    put: () => Promise.reject(new Error('QuotaExceededError')),
+                } as unknown as Cache),
+            ),
+        );
+
+        await expect(cache?.set('abc', 'export default {};')).resolves.toBeUndefined();
+        await expect(cache?.get('abc')).resolves.toBeUndefined();
+    });
 });

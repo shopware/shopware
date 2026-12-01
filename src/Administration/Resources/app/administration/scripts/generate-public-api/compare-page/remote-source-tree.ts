@@ -78,6 +78,9 @@ async function loadContents(
 ): Promise<Map<string, string>> {
     const contents = new Map<string, string>();
     let next = 0;
+    // The first failure ends the load. The other workers start no download after it and report no progress, so
+    // the progress cannot cover the failure that the caller shows.
+    let failed = false;
 
     const loadOne = async ({ hash, commit, file }: Download): Promise<void> => {
         const cached = await cache?.get(hash);
@@ -88,16 +91,23 @@ async function loadContents(
         }
 
         contents.set(hash, content);
-        onProgress?.(contents.size, downloads.length);
+
+        if (!failed) {
+            onProgress?.(contents.size, downloads.length);
+        }
     };
 
     const worker = async (): Promise<void> => {
-        while (next < downloads.length) {
+        while (!failed && next < downloads.length) {
             const download = downloads[next];
 
             next += 1;
 
-            await loadOne(download);
+            await loadOne(download).catch((error: unknown) => {
+                failed = true;
+
+                throw error;
+            });
         }
     };
 

@@ -33,18 +33,33 @@ function one<Node extends HTMLElement = HTMLElement>(selector: string): Node {
 describe('the compare page', () => {
     const blockMoved = fixtureCase('block-moved');
 
-    function open(search: string, overrides?: (url: string) => HttpResponse | undefined) {
+    interface OpenOptions {
+        /** Answers an address before the fixture does. */
+        overrides?: (url: string) => HttpResponse | undefined;
+        /** These addresses get their answer only once the test calls `releaseHeldBack`. */
+        holdBack?: (url: string) => boolean;
+    }
+
+    function open(search: string, { overrides, holdBack = () => false }: OpenOptions = {}) {
         const github = fixtureGitHub(blockMoved, overrides);
         const addresses: string[] = [];
         const authorizations: Array<string | undefined> = [];
+        let releaseHeldBack = (): void => {};
+        const heldBack = new Promise<void>((resolve) => {
+            releaseHeldBack = resolve;
+        });
 
         document.documentElement.innerHTML = MARKUP;
         startPage({
             document,
             location: { search },
             history: { replaceState: (_state, _unused, url) => addresses.push(String(url)) },
-            fetch: (url, init) => {
+            fetch: async (url, init) => {
                 authorizations.push(init?.headers.Authorization);
+
+                if (holdBack(url)) {
+                    await heldBack;
+                }
 
                 return github.fetch(url, init);
             },
@@ -57,6 +72,7 @@ describe('the compare page', () => {
             requests: github.requests,
             addresses,
             authorizations,
+            releaseHeldBack,
             field: (name: string) => one<HTMLInputElement>(`[name="${name}"]`),
             status: () => one('#compare-status'),
             report: () => one('#compare-report'),
@@ -85,12 +101,14 @@ describe('the compare page', () => {
     });
 
     it('compares the two revisions of the form and puts them into the address', async () => {
-        const page = open('', (url) => {
-            if (url === `${API}/commits/v6.7.0.0`) {
-                return respond(BASE_COMMIT);
-            }
+        const page = open('', {
+            overrides: (url) => {
+                if (url === `${API}/commits/v6.7.0.0`) {
+                    return respond(BASE_COMMIT);
+                }
 
-            return url === `${API}/commits/trunk` ? respond(HEAD_COMMIT) : undefined;
+                return url === `${API}/commits/trunk` ? respond(HEAD_COMMIT) : undefined;
+            },
         });
 
         page.field('base').value = 'v6.7.0.0';
@@ -127,6 +145,29 @@ describe('the compare page', () => {
         expect(page.status().textContent).toBe('GitHub does not know pull request #404.');
         expect(page.status().classList.contains('is-error')).toBe(true);
         expect(page.report().childElementCount).toBe(0);
+    });
+
+    /**
+     * The downloads that were still running after a file failed reported their progress over the error.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('keeps the error of a file that does not arrive while other files still load', async () => {
+        const template = 'sw-example-state-card.html.twig';
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            overrides: (url) => (url.endsWith(template) ? respond('', 502) : undefined),
+            holdBack: (url) => url.startsWith('https://raw.githubusercontent.com/') && !url.endsWith(template),
+        });
+
+        await page.finished();
+        page.releaseHeldBack();
+        await new Promise((resolve) => {
+            setTimeout(resolve);
+        });
+
+        expect(page.status().textContent).toMatch(/^GitHub did not deliver .*sw-example-state-card\.html\.twig/);
+        expect(page.status().classList.contains('is-error')).toBe(true);
+        expect(one<HTMLProgressElement>('#compare-progress').hidden).toBe(true);
     });
 
     it('sends the token of the form to GitHub', async () => {

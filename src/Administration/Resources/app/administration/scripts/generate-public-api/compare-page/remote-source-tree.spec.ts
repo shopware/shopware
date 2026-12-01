@@ -100,4 +100,47 @@ describe('the break check on commits of a remote', () => {
         expect(progress.at(-1)).toEqual([total, total]);
         expect(progress).toHaveLength(total);
     });
+
+    /**
+     * The other downloads went on after a file failed, and their progress covered the error on the page.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('stops loading and reporting progress after the first file fails', async () => {
+        const files = new Map(
+            Array.from({ length: 200 }, (_, index): [string, string] => [`src/app/file-${index}.js`, `hash-${index}`]),
+        );
+        const reads: string[] = [];
+        const progress: number[] = [];
+        let release = (): void => {};
+        const othersArrive = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const remote: RemoteSource = {
+            listFiles: () => Promise.resolve(files),
+            async readFile(_commit, file) {
+                reads.push(file);
+
+                if (file === 'src/app/file-0.js') {
+                    throw new Error('GitHub did not deliver src/app/file-0.js.');
+                }
+
+                await othersArrive;
+
+                return 'export default {};';
+            },
+        };
+
+        await expect(
+            loadSourceTrees(remote, [BASE_COMMIT], { onProgress: (loaded) => progress.push(loaded) }),
+        ).rejects.toThrow('GitHub did not deliver src/app/file-0.js.');
+
+        release();
+        await new Promise((resolve) => {
+            setTimeout(resolve);
+        });
+
+        expect(progress).toEqual([]);
+        expect(reads.length).toBeLessThan(files.size);
+    });
 });

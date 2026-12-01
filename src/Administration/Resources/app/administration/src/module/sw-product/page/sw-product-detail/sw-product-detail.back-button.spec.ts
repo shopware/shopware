@@ -9,7 +9,7 @@ const swPageStub = {
     template: '<div><slot name="content"></slot></div>',
 };
 
-async function createWrapper({ parentId = 'parent-id' as string | null, advancedMode = true } = {}) {
+async function createWrapper({ parentId = 'parent-id' as string | null } = {}) {
     const wrapper = shallowMount(await wrapTestComponent('sw-product-detail', { sync: true }), {
         props: { productId: 'variant-id' },
         global: {
@@ -34,7 +34,6 @@ async function createWrapper({ parentId = 'parent-id' as string | null, advanced
 
     Object.assign(Shopware.Store.get('swProductDetail'), {
         product: { id: 'variant-id', parentId, translated: { name: 'Variant' } },
-        advancedModeSetting: { value: { advancedMode: { enabled: advancedMode } } },
     });
     await flushPromises();
 
@@ -73,14 +72,25 @@ describe('module/sw-product/page/sw-product-detail back button', () => {
         });
     });
 
-    it('leads a variant back to the general tab of its main product when the advanced mode is off', async () => {
-        wrapper = await createWrapper({ advancedMode: false });
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not change the back button.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+    it.deprecated('v6.8.0.0')(
+        'leads a variant back to the variant overview although the stored advanced mode is off',
+        async () => {
+            wrapper = await createWrapper();
+            Shopware.Store.get('swProductDetail').advancedModeSetting = { value: { advancedMode: { enabled: false } } };
+            await flushPromises();
 
-        expect(backButton(wrapper)).toEqual({
-            route: { name: 'sw.product.detail.base', params: { id: 'parent-id' } },
-            label: 'sw-product.general.backToMainProduct',
-        });
-    });
+            expect(backButton(wrapper)).toEqual({
+                route: { name: 'sw.product.detail.variants', params: { id: 'parent-id' } },
+                label: 'sw-product.general.backToMainProduct',
+            });
+        },
+    );
 
     it('keeps the default back button for a main product', async () => {
         wrapper = await createWrapper({ parentId: null });

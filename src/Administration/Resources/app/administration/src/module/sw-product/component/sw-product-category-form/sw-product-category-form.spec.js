@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import 'src/module/sw-product/page/sw-product-detail/store';
 import { nextTick } from 'vue';
 
@@ -25,22 +26,6 @@ describe('module/sw-product/component/sw-product-category-form', () => {
         store.$reset();
         store.product = productEntity;
         store.parentProduct = parentProduct;
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'visibility_structure',
-                        label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
 
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
@@ -104,7 +89,7 @@ describe('module/sw-product/component/sw-product-category-form', () => {
 
     let wrapper;
 
-    it('should show Visibility Structure item fields when advanced mode is on', async () => {
+    it('should show Visibility Structure item fields', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -118,30 +103,42 @@ describe('module/sw-product/component/sw-product-category-form', () => {
         });
     });
 
-    it('should hide Visibility Structure item fields when advanced mode is off', async () => {
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+    it.deprecated('v6.8.0.0')(
+        'shows Visibility Structure item fields although the stored advanced mode setting is off',
+        async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            Shopware.Store.get('swProductDetail').advancedModeSetting = {
+                value: { advancedMode: { enabled: false } },
+            };
+            await nextTick();
+
+            [
+                '.sw-product-category-form__tag-field-wrapper',
+                '.sw-product-category-form__search-keyword-field',
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(true);
+            });
+        },
+    );
+
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
         wrapper = await createWrapper();
         await flushPromises();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-
-        const structureFieldsClassName = [
-            '.sw-product-category-form__tag-field-wrapper',
-            '.sw-product-category-form__search-keyword-field',
-        ];
-
-        await nextTick();
-
-        structureFieldsClassName.forEach((item) => {
-            expect(wrapper.find(item).exists()).toBe(false);
-        });
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-category-form.showModeSetting is deprecated. Will be removed without replacement.',
+        );
     });
 });

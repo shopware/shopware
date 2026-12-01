@@ -7,7 +7,7 @@
 <div v-else>
     {% block sw_product_detail_specifications_measurement %}
     <mt-card
-        v-if="showProductCard('measurement') && !isDigitalProduct"
+        v-if="!isDigitalProduct"
         class="sw-product-detail-specification__measurement"
         position-identifier="sw-product-detail-specifications-measurement"
         :title="$t('sw-product.specifications.cardTitleMeasurement')"
@@ -22,14 +22,14 @@
 
     {% block sw_product_detail_specifications_measures_packaging %}
     <mt-card
-        v-if="showProductCard('selling_packaging') && !isDigitalProduct"
+        v-if="!isDigitalProduct"
         class="sw-product-detail-specification__selling-packaging"
         position-identifier="sw-product-detail-specifications-measures-packaging"
         :title="$t('sw-product.specifications.cardTitleSellingPackaging')"
     >
         {% block sw_product_detail_specifications_measures_packaging_content %}
         <sw-product-packaging-form
-            :show-setting-packaging="showModeSetting"
+            :show-setting-packaging="true"
             :allow-edit="acl.can('product.editor')"
         />
         {% endblock %}
@@ -37,14 +37,11 @@
     {% endblock %}
 
     {% block sw_product_detail_specifications_property %}
-    <sw-product-properties
-        v-show="showProductCard('properties')"
-    />
+    <sw-product-properties />
     {% endblock %}
 
     {% block sw_product_detail_specifications_essential_characteristics %}
     <mt-card
-        v-show="showProductCard('essential_characteristics')"
         class="sw-product-detail-specification__essential-characteristics"
         position-identifier="sw-product-detail-specifications-essential-characteristics"
         :title="$t('sw-product.specifications.cardTitleEssentialCharacteristics')"

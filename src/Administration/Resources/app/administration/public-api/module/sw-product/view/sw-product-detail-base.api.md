@@ -39,7 +39,7 @@ computed
   productMediaRepository: any
   productStates: any  [deprecated tag:v6.8.0]
   productType: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
   addMedia(media: any): Promise<any>
@@ -56,7 +56,7 @@ methods
   onOpenDownloadMediaModal(): any
   onOpenMediaModal(): any
   setMediaAsCover(media: any): any
-  showProductCard(key: any): any
+  showProductCard(key: any): any  [deprecated tag:v6.8.0]
   showRequiredDownloadsError(): any
 
 blocks

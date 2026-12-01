@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import { nextTick } from 'vue';
 
 /**
@@ -25,22 +26,6 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         store.$reset();
         store.product = productEntity;
         store.parentProduct = parentProduct;
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'deliverability',
-                        label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
 
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
@@ -116,7 +101,7 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         });
     }
 
-    it('should show Deliverability item fields when advanced mode is on', async () => {
+    it('should show Deliverability item fields', async () => {
         wrapper = await createWrapper({ maxPurchase: 5 });
         await flushPromises();
 
@@ -129,29 +114,44 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         });
     });
 
-    it('should hide Deliverability item fields when advanced mode is off', async () => {
-        wrapper = await createWrapper({ maxPurchase: 5 });
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+    it.deprecated('v6.8.0.0')(
+        'shows Deliverability item fields although the stored advanced mode setting is off',
+        async () => {
+            wrapper = await createWrapper({ maxPurchase: 5 });
+            await flushPromises();
+
+            Shopware.Store.get('swProductDetail').advancedModeSetting = {
+                value: { advancedMode: { enabled: false } },
+            };
+            await nextTick();
+
+            [
+                '.product-deliverability-downloadable-form__delivery-time',
+                '.product-deliverability-downloadable-form__order-quantity-switch',
+                ...orderQuantityFieldsClassName,
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(true);
+            });
+        },
+    );
+
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
+        wrapper = await createWrapper();
         await flushPromises();
 
-        const store = Shopware.Store.get('swProductDetail');
-        store.advancedModeSetting = {
-            value: {
-                ...store.advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-        await nextTick();
-
-        [
-            '.product-deliverability-downloadable-form__delivery-time',
-            '.product-deliverability-downloadable-form__order-quantity-switch',
-            ...orderQuantityFieldsClassName,
-        ].forEach((item) => {
-            expect(wrapper.find(item).exists()).toBe(false);
-        });
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-deliverability-downloadable-form.showModeSetting is deprecated. Will be removed without replacement.',
+        );
     });
 
     it('should hide the order quantities of a product limited to one unit per order', async () => {

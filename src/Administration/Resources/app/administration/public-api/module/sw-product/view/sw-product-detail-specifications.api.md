@@ -29,10 +29,10 @@ computed
   productStates: any  [deprecated tag:v6.8.0]
   productType: any
   showCustomFieldsCard: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
-  showProductCard(key: any): any
+  showProductCard(key: any): any  [deprecated tag:v6.8.0]
 
 blocks
   sw_product_detail_specifications

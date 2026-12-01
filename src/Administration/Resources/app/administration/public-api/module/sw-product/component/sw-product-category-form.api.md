@@ -37,7 +37,7 @@ computed
   productTagsError: any
   productVisibilityRepository: any
   salesChannelRepository: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
   closeAdvancedVisibility(): any
@@ -50,7 +50,7 @@ blocks
     sw_product_category_form_category_field  [after v-if]
       sw_product_category_form_categories_body
       sw_product_category_form_categories_title
-    sw_product_category_form_search_keyword_field  [after v-if]
+    sw_product_category_form_search_keyword_field
     sw_product_category_form_tags_field
     sw_product_category_form_visibility_body
     sw_product_category_form_visibility_field

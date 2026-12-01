@@ -8,7 +8,6 @@
     <template v-else>
         {% block sw_product_detail_base_basic_info_card %}
         <mt-card
-            v-show="showProductCard('general_information')"
             class="sw-product-detail-base__info"
             position-identifier="sw-product-detail-base-info"
             :title="$t('sw-product.detailBase.cardTitleProductInfo')"
@@ -16,7 +15,6 @@
 
             {% block sw_product_detail_base_basic_info_form %}
             <sw-product-basic-form
-                :show-settings-information="showModeSetting"
                 :allow-edit="acl.can('product.editor')"
             />
             {% endblock %}
@@ -54,7 +52,6 @@
 
         {% block sw_product_detail_base_price_card %}
         <mt-card
-            v-show="showProductCard('prices')"
             class="sw-product-detail-base__prices"
             position-identifier="sw-product-detail-base-prices"
             :title="$t('sw-product.detailBase.cardTitlePrices')"
@@ -91,7 +88,6 @@
         <template v-if="isDownloadCardVisible">
             {% block sw_product_detail_deliverability_downloadable_info_card %}
             <mt-card
-                v-show="showProductCard('deliverability')"
                 class="sw-product-detail-base__deliverability-downloadable"
                 position-identifier="sw-product-detail-base-deliverability-downloadable"
                 :title="$t('sw-product.detailBase.cardTitleDeliverabilityInfo')"
@@ -106,7 +102,6 @@
         <template v-else>
             {% block sw_product_detail_deliverability_info_card %}
             <mt-card
-                v-show="showProductCard('deliverability')"
                 class="sw-product-detail-base__deliverability"
                 position-identifier="sw-product-detail-base-deliverability"
                 :title="$t('sw-product.detailBase.cardTitleDeliverabilityInfo')"
@@ -120,7 +115,6 @@
 
         {% block sw_product_detail_base_category_card %}
         <mt-card
-            v-show="showProductCard('visibility_structure')"
             class="sw-product-detail-base__visibility-structure"
             position-identifier="sw-product-detail-base-visibility-structure"
             :title="$t('sw-product.detailBase.cardTitleAssignment')"
@@ -136,7 +130,6 @@
 
         {% block sw_product_detail_base_media %}
         <sw-inherit-wrapper
-            v-show="showProductCard('media')"
             ref="productMediaInheritance"
             v-model:value="product.media"
             class="sw-product-detail-base__media"
@@ -217,7 +210,6 @@
 
         {% block sw_product_detail_base_settings_card %}
         <mt-card
-            v-show="showProductCard('labelling')"
             class="sw-product-detail-base__labelling-card"
             position-identifier="sw-product-detail-base-labelling"
             :title="$t('sw-product.detailBase.cardTitleSettings')"
@@ -233,7 +225,6 @@
 
         {% block sw_product_detail_base_guarantee_card %}
         <mt-card
-            v-show="showProductCard('labelling')"
             class="sw-product-detail-base__guarantee-card"
             position-identifier="sw-product-detail-base-guarantee"
             :title="$t('sw-product.detailBase.cardTitleGuarantee')"

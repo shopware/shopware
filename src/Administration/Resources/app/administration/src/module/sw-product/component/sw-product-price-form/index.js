@@ -45,7 +45,15 @@ export default {
             return Shopware.Store.get('swProductDetail').productTaxRate;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-price-form.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').showModeSetting;
         },
 

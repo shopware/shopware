@@ -70,7 +70,7 @@
         </sw-inherit-wrapper>
         {% endblock %}
         <a
-            v-if="hasSelectedVisibilities && showModeSetting"
+            v-if="hasSelectedVisibilities"
             class="sw-card__quick-link advanced-visibility sw-product-category-form__visibility-link"
             role="button"
             tabindex="0"
@@ -148,7 +148,6 @@
 
     {% block sw_product_category_form_tags_field %}
     <sw-inherit-wrapper
-        v-if="showModeSetting"
         v-model:value="product.tags"
         class="sw-product-category-form__tag-field-wrapper"
         :inherited-value="parentProduct.tags"
@@ -175,7 +174,6 @@
 
     {% block sw_product_category_form_search_keyword_field %}
     <sw-inherit-wrapper
-        v-if="showModeSetting"
         v-model:value="product.customSearchKeywords"
         :help-text="$t('sw-product.categoryForm.helpTextSearchKeyword')"
         :inherited-value="parentProduct.customSearchKeywords"

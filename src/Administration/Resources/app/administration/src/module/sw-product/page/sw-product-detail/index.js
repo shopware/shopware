@@ -143,7 +143,15 @@ export default {
             return Shopware.Store.get('swProductDetail').advancedModeSetting;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         modeSettings() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').modeSettings;
         },
 
@@ -163,11 +171,27 @@ export default {
             return Shopware.Store.get('swProductDetail').getDefaultFeatureSet;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').showModeSetting;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         advanceModeEnabled() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').advanceModeEnabled;
         },
 
@@ -193,26 +217,21 @@ export default {
                     hasError: this.swProductDetailBaseError,
                 }),
                 createRouteTab('sw-product.detail.tabSpecifications', 'sw.product.detail.specifications'),
+                createRouteTab('sw-product.detail.tabAdvancedPrices', 'sw.product.detail.prices'),
             ];
 
-            if (this.showModeSetting) {
-                tabs.push(createRouteTab('sw-product.detail.tabAdvancedPrices', 'sw.product.detail.prices'));
-            }
-
-            if (!this.isChild && this.showModeSetting) {
+            if (!this.isChild) {
                 tabs.push(createRouteTab('sw-product.detail.tabVariation', 'sw.product.detail.variants'));
             }
 
-            if (this.showModeSetting) {
-                tabs.push(
-                    createRouteTab('sw-product.detail.tabLayout', 'sw.product.detail.layout'),
-                    createRouteTab('sw-product.detail.tabSeo', 'sw.product.detail.seo'),
-                    createRouteTab('sw-product.detail.tabCrossSelling', 'sw.product.detail.crossSelling', {
-                        hasError: this.swProductDetailCrossSellingError,
-                    }),
-                    createRouteTab('sw-product.detail.tabReviews', 'sw.product.detail.reviews'),
-                );
-            }
+            tabs.push(
+                createRouteTab('sw-product.detail.tabLayout', 'sw.product.detail.layout'),
+                createRouteTab('sw-product.detail.tabSeo', 'sw.product.detail.seo'),
+                createRouteTab('sw-product.detail.tabCrossSelling', 'sw.product.detail.crossSelling', {
+                    hasError: this.swProductDetailCrossSellingError,
+                }),
+                createRouteTab('sw-product.detail.tabReviews', 'sw.product.detail.reviews'),
+            );
 
             return tabs;
         },
@@ -263,7 +282,7 @@ export default {
             }
 
             return {
-                name: this.advanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                name: 'sw.product.detail.variants',
                 params: { id: this.product.parentId },
             };
         },

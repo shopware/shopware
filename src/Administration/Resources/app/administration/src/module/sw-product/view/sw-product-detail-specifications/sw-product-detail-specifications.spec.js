@@ -4,6 +4,7 @@
  * @sw-package inventory
  */
 import { flushPromises, mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import { nextTick } from 'vue';
 import { MtTextField } from '@shopware-ag/meteor-component-library';
 
@@ -279,57 +280,10 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         store.product = {
             isNew: () => false,
         };
-        store.modeSettings = [
-            'measurement',
-            'selling_packaging',
-            'properties',
-            'essential_characteristics',
-            'custom_fields',
-        ];
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
         }
         store.creationType = 'physical';
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'measurement',
-                        label: 'sw-product.specifications.cardTitleMeasurement',
-                        enabled: true,
-                        name: 'specifications',
-                    },
-                    {
-                        key: 'selling_packaging',
-                        label: 'sw-product.specifications.cardTitleSellingPackaging',
-                        enabled: true,
-                        name: 'specifications',
-                    },
-                    {
-                        key: 'properties',
-                        label: 'sw-product.specifications.cardTitleProperties',
-                        enabled: true,
-                        name: 'specifications',
-                    },
-                    {
-                        key: 'essential_characteristics',
-                        label: 'sw-product.specifications.cardTitleEssentialCharacteristics',
-                        enabled: true,
-                        name: 'specifications',
-                    },
-                    {
-                        key: 'custom_fields',
-                        label: 'sw-product.specifications.cardTitleCustomFields',
-                        enabled: true,
-                        name: 'specifications',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
         Shopware.Store.get('swProductDetail').customFieldSets = [];
     });
 
@@ -348,144 +302,19 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         });
     });
 
-    it('should hide item fields in Selling Packaging card when advanced mode is off', async () => {
+    it('should show Properties card', async () => {
         const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-
-        await nextTick();
-
-        // expect the some item fields in Selling Packaging hidden by css display none
-        packagingItemClassName.forEach((item) => {
-            const inheritedField = wrapper.find('.sw-inherit-wrapper');
-
-            if (!inheritedField.find(item).exists()) {
-                return;
-            }
-
-            expect(inheritedField.attributes().style).toBe('display: none;');
-        });
-    });
-
-    it('should hide Measurement card when measurement mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'measurement')];
-
-        await nextTick();
-
-        expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBeFalsy();
-    });
-
-    it('should hide Selling Packaging card when selling_packaging mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [
-            ...modeSettings.filter((item) => item !== 'selling_packaging'),
-        ];
-
-        await nextTick();
-
-        expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBeFalsy();
-    });
-
-    it('should show Properties card even advanced mode is off', async () => {
-        const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
 
         expect(wrapper.find('sw-product-properties-stub').attributes().style).toBeFalsy();
     });
 
-    it('should hide Properties card when properties mode is unchecked', async () => {
+    it('should show Essential Characteristics card', async () => {
         const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'properties')];
-        await nextTick();
-
-        expect(wrapper.find('sw-product-properties-stub').attributes().style).toBe('display: none;');
-    });
-
-    it('should show Essential Characteristics card when advanced mode is on', async () => {
-        const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
 
         expect(wrapper.find('.sw-product-detail-specification__essential-characteristics').attributes().style).toBeFalsy();
     });
 
-    it('should hide Essential Characteristics card when advanced mode is off', async () => {
-        const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-        await nextTick();
-
-        expect(wrapper.find('.sw-product-detail-specification__essential-characteristics').attributes().style).toBe(
-            'display: none;',
-        );
-    });
-
-    it('should hide Essential Characteristics card when essential_characteristics mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'properties')];
-        await nextTick();
-
-        expect(wrapper.find('sw-product-properties-stub').attributes().style).toBe('display: none;');
-    });
-
-    it('should show Custom Fields card advanced mode is on and custom fields set length is greater than 0', async () => {
+    it('should show Custom Fields card when custom fields set length is greater than 0', async () => {
         const wrapper = await createWrapper();
 
         Shopware.Store.get('swProductDetail').customFieldSets = [
@@ -493,57 +322,53 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
                 customFields: [1, 2],
             },
         ];
-
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
         await nextTick();
 
         expect(wrapper.find('.sw-product-detail-specification__custom-fields').attributes().style).toBeFalsy();
     });
 
-    it('should hide Custom Fields card when advanced mode is off', async () => {
+    /**
+     * The advanced mode switch is gone, so stored advanced mode settings must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` and `modeSettings` store state.
+    it.deprecated('v6.8.0.0')('shows all cards although the stored advanced mode settings hide them', async () => {
         const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
+        const store = Shopware.Store.get('swProductDetail');
+        store.customFieldSets = [{ customFields: [1, 2] }];
+        store.advancedModeSetting = { value: { advancedMode: { enabled: false } } };
+        store.modeSettings = [];
+        await nextTick();
 
-        expect(wrapper.find('.sw-product-detail-specification__custom-fields').attributes().style).toBe('display: none;');
+        expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(true);
+        expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(true);
+        [
+            'sw-product-properties-stub',
+            '.sw-product-detail-specification__essential-characteristics',
+            '.sw-product-detail-specification__custom-fields',
+        ].forEach((selector) => {
+            expect(wrapper.get(selector).attributes().style).toBeFalsy();
+        });
     });
 
-    it('should hide Custom Fields card when custom_fields mode is unchecked', async () => {
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` and `showProductCard()` as deprecated', async () => {
         const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(false);
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
+        expect(wrapper.vm.showProductCard('measurement')).toBe(true);
 
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'custom_fields')];
-
-        expect(wrapper.find('.sw-product-detail-specification__custom-fields').attributes().style).toBe('display: none;');
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail-specifications.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail-specifications.showProductCard() is deprecated. Will be removed without replacement.',
+        );
     });
 
     it('should not show Custom Fields card when custom fields length is smaller than 1', async () => {

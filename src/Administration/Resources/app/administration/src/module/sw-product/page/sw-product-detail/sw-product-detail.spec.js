@@ -9,47 +9,6 @@ import { nextTick } from 'vue';
 import { deprecations } from 'test/_helper_/deprecations';
 import 'src/module/sw-settings-seo/component/sw-seo-url/store';
 
-const advancedModeSettings = {
-    value: {
-        advancedMode: {
-            label: 'sw-product.general.textAdvancedMode',
-            enabled: true,
-        },
-        settings: [
-            {
-                key: 'general_information',
-                label: 'sw-product.detailBase.cardTitleProductInfo',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'prices',
-                label: 'sw-product.detailBase.cardTitlePrices',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'deliverability',
-                label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'visibility_structure',
-                label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'labelling',
-                label: 'sw-product.detailBase.cardTitleSettings',
-                enabled: true,
-                name: 'general',
-            },
-        ],
-    },
-};
-
 const defaultSalesChannelData = {
     'core.defaultSalesChannel.active': false,
     'core.defaultSalesChannel.salesChannel': ['98432def39fc4624b33213a56b8c944d'],
@@ -487,7 +446,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await flushPromises();
 
             Shopware.Store.get('swProductDetail').product = { parentId: null };
-            Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
             await nextTick();
 
@@ -539,7 +497,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         Shopware.Store.get('swProductDetail').product = { parentId: 'parent-id' };
-        Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
         await nextTick();
 
@@ -562,7 +519,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         Shopware.Store.get('swProductDetail').product = { parentId: null };
-        Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
         await nextTick();
 
@@ -579,34 +535,53 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
-    it.deprecated('v6.8.0.0')('should show item tabs when advanced mode deactivate', async () => {
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+    it.deprecated('v6.8.0.0')('shows all tabs although the stored advanced mode setting is off', async () => {
         Shopware.Store.get('swProductDetail').product = { parentId: '' };
         await wrapper.setProps({
             productId: '1234',
         });
 
         Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSettings.value,
-                advancedMode: {
-                    enabled: false,
-                },
-            },
+            value: { advancedMode: { enabled: false } },
         };
+        await nextTick();
 
-        const tabItemClassName = [
+        [
+            '.sw-product-detail__tab-advanced-prices',
             '.sw-product-detail__tab-variants',
             '.sw-product-detail__tab-layout',
             '.sw-product-detail__tab-seo',
             '.sw-product-detail__tab-cross-selling',
             '.sw-product-detail__tab-reviews',
-        ];
-
-        await nextTick();
-
-        tabItemClassName.forEach((item) => {
-            expect(wrapper.find(item).attributes().style).toBe('display: none;');
+        ].forEach((item) => {
+            expect(wrapper.get(item).attributes().style).toBeFalsy();
         });
+    });
+
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
+    it.deprecated('v6.8.0.0')('reports `modeSettings`, `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
+        /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
+        expect(wrapper.vm.modeSettings).toEqual(Shopware.Store.get('swProductDetail').modeSettings);
+        expect(wrapper.vm.showModeSetting).toBe(Shopware.Store.get('swProductDetail').showModeSetting);
+        expect(wrapper.vm.advanceModeEnabled).toBe(Shopware.Store.get('swProductDetail').advanceModeEnabled);
+        /* eslint-enable sw-test-rules/no-vm-access */
+
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+        );
     });
 
     it.deprecated('v6.8.0.0')('should show Advance mode setting on the variant product page', async () => {
@@ -1856,7 +1831,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         await flushPromises();
 
-        expect(wrapper.vm.modeSettings).toEqual([
+        expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
             'general_information',
             'prices',
             'deliverability',
@@ -1911,7 +1886,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         // 'prices' should be missing from modeSettings
-        expect(wrapper.vm.modeSettings).toEqual([
+        expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
             'general_information',
             'deliverability',
             'visibility_structure',

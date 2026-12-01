@@ -61,7 +61,6 @@
     >
         {% block sw_product_deliverability_form_delivery_time_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.deliveryTimeId"
             :inherited-value="parentProduct.deliveryTimeId"
             :has-parent="!!parentProduct.id"
@@ -87,7 +86,6 @@
 
         {% block sw_product_deliverability_form_restock_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.restockTime"
             class="sw-product-deliverability__restock-field"
             :has-parent="!!parentProduct.id"
@@ -118,7 +116,6 @@
 
         {% block sw_product_deliverability_form_shipping_free_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.shippingFree"
             class="sw-product-deliverability__shipping-free"
             :has-parent="!!parentProduct.id"
@@ -151,7 +148,6 @@
     >
         {% block sw_product_deliverability_form_min_purchase_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.minPurchase"
             class="sw-product-deliverability__min-purchase"
             :has-parent="!!parentProduct.id"
@@ -180,7 +176,6 @@
 
         {% block sw_product_deliverability_form_purchase_steps_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.purchaseSteps"
             class="sw-product-deliverability__purchase-step"
             :has-parent="!!parentProduct.id"
@@ -208,7 +203,6 @@
 
         {% block sw_product_deliverability_form_max_purchase_field %}
         <sw-inherit-wrapper
-            v-if="showModeSetting"
             v-model:value="product.maxPurchase"
             class="sw-product-deliverability__max-purchase"
             :has-parent="!!parentProduct.id"

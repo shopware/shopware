@@ -203,7 +203,6 @@
 
                 {% block sw_product_detail_content_tabs_advanced_prices %}
                     <sw-tabs-item
-                        v-show="showModeSetting"
                         class="sw-product-detail__tab-advanced-prices"
                         :route="{ name: 'sw.product.detail.prices', params: { id: $route.params.id } }"
                         :title="$t('sw-product.detail.tabAdvancedPrices')"
@@ -214,7 +213,7 @@
 
                 {% block sw_product_detail_content_tabs_advanced_variants %}
                     <sw-tabs-item
-                        v-show="!isChild && showModeSetting"
+                        v-show="!isChild"
                         class="sw-product-detail__tab-variants"
                         :route="{ name: 'sw.product.detail.variants', params: { id: $route.params.id } }"
                         :title="$t('sw-product.detail.tabVariation')"
@@ -225,7 +224,6 @@
 
                 {% block sw_product_detail_content_tabs_layout %}
                     <sw-tabs-item
-                        v-show="showModeSetting"
                         class="sw-product-detail__tab-layout"
                         :route="{ name: 'sw.product.detail.layout', params: { id: $route.params.id } }"
                         :title="$t('sw-product.detail.tabLayout')"
@@ -236,7 +234,6 @@
 
                 {% block sw_product_detail_content_tabs_seo %}
                     <sw-tabs-item
-                        v-show="showModeSetting"
                         class="sw-product-detail__tab-seo"
                         :route="{ name: 'sw.product.detail.seo', params: { id: $route.params.id } }"
                         :title="$t('sw-product.detail.tabSeo')"
@@ -247,7 +244,6 @@
 
                 {% block sw_product_detail_content_tabs_cross_selling %}
                     <sw-tabs-item
-                        v-show="showModeSetting"
                         class="sw-product-detail__tab-cross-selling"
                         :route="{ name: 'sw.product.detail.crossSelling', params: { id: $route.params.id } }"
                         :has-error="swProductDetailCrossSellingError"
@@ -259,7 +255,6 @@
 
                 {% block sw_product_detail_content_tabs_reviews %}
                     <sw-tabs-item
-                        v-show="showModeSetting"
                         class="sw-product-detail__tab-reviews"
                         :route="{ name: 'sw.product.detail.reviews', params: { id: $route.params.id } }"
                         :title="$t('sw-product.detail.tabReviews')"

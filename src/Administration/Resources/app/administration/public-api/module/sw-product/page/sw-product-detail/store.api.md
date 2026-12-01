@@ -23,7 +23,7 @@ state
   lengthUnit: any  [private]
   loading: any  [private]
   localMode: any  [private]
-  modeSettings: any  [private]
+  modeSettings: any  [deprecated tag:v6.8.0] [private]
   parentProduct: Entity<'product'>  [private]
   product: ProductDetailProduct  [private]
   taxes: Entity<'tax'>[]  [private]
@@ -50,5 +50,5 @@ actions
   setLoading(value: [LoadingProperties, boolean]): any  [private]
   setTaxes(newTaxes: Entity<'tax'>[]): any  [private]
   setWeightUnit(unit: string): any  [private]
-  showProductCard(key: string): any  [private]
+  showProductCard(key: string): any  [deprecated tag:v6.8.0] [private]
 ```

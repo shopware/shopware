@@ -32,7 +32,7 @@ computed
   productPurchasePricesError: any
   productTaxIdError: any
   productTaxRate: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
   taxRateHelpText: any
   taxRateOptions: any
   taxes: any

@@ -3,7 +3,6 @@
 
     {% block sw_product_deliverability_downloadable_form_delivery_time_field %}
     <sw-inherit-wrapper
-        v-if="showModeSetting"
         v-model:value="product.deliveryTimeId"
         :inherited-value="parentProduct.deliveryTimeId"
         :has-parent="!!parentProduct.id"
@@ -86,7 +85,6 @@
 
     {% block sw_product_deliverability_downloadable_form_order_quantity_switch %}
     <mt-switch
-        v-if="showModeSetting"
         class="product-deliverability-downloadable-form__order-quantity-switch"
         name="sw-field--product-allow-multiple-units"
         :label="$t('sw-product.settingsForm.labelAllowMultipleUnits')"
@@ -98,7 +96,7 @@
     {% endblock %}
 
     <sw-container
-        v-if="showModeSetting && showOrderQuantitySetting"
+        v-if="showOrderQuantitySetting"
         columns="1fr 1fr 1fr"
         gap="0 var(--scale-size-30)"
     >

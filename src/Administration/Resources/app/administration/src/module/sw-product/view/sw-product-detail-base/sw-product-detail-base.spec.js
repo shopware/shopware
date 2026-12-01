@@ -5,6 +5,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { nextTick } from 'vue';
 
@@ -163,54 +164,6 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
                     net: 84.034,
                 },
             ],
-        };
-        store.modeSettings = [
-            'general_information',
-            'prices',
-            'deliverability',
-            'visibility_structure',
-            'media',
-            'labelling',
-        ];
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'general_information',
-                        label: 'sw-product.detailBase.cardTitleProductInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'prices',
-                        label: 'sw-product.detailBase.cardTitlePrices',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'deliverability',
-                        label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'visibility_structure',
-                        label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'labelling',
-                        label: 'sw-product.detailBase.cardTitleSettings',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
         };
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
@@ -529,129 +482,80 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         expect(wrapper.vm.product.coverId).toBe(media.id);
     });
 
-    it('should show Promotion Switch of General card when advanced mode is on', async () => {
+    it('should show Promotion Switch of General card', async () => {
         const wrapper = await createWrapper();
 
         const promotionSwitch = wrapper.find('.sw-product-basic-form__promotion-switch');
         expect(promotionSwitch.attributes().style).toBeFalsy();
     });
 
-    it('should show Labelling card when advanced mode is on', async () => {
+    it('should show Labelling card', async () => {
         const wrapper = await createWrapper();
 
         const labellingCardElement = wrapper.find('.sw-product-detail-base__labelling-card');
         expect(labellingCardElement.attributes().style).toBeFalsy();
     });
 
-    it('should show Media card when media mode is checked', async () => {
+    it('should show Media card', async () => {
         const wrapper = await createWrapper();
 
         const mediaCardElement = wrapper.find('.sw-product-detail-base__media');
         expect(mediaCardElement.attributes().style).toBeFalsy();
     });
 
-    it('should hide Promotion Switch when advanced mode is off', async () => {
+    /**
+     * The advanced mode switch is gone, so stored advanced mode settings must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` and `modeSettings` store state.
+    it.deprecated('v6.8.0.0')('shows all cards although the stored advanced mode settings hide them', async () => {
         const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
-
+        const store = Shopware.Store.get('swProductDetail');
+        store.advancedModeSetting = { value: { advancedMode: { enabled: false } } };
+        store.modeSettings = [];
         await flushPromises();
 
-        const promotionSwitch = wrapper.find('.sw-product-basic-form__promotion-switch');
-        expect(promotionSwitch.attributes().style).toBe('display: none;');
+        [
+            '.sw-product-basic-form__promotion-switch',
+            '.sw-product-detail-base__info',
+            '.sw-product-detail-base__prices',
+            '.sw-product-detail-base__deliverability',
+            '.sw-product-detail-base__visibility-structure',
+            '.sw-product-detail-base__media',
+            '.sw-product-detail-base__labelling-card',
+        ].forEach((selector) => {
+            expect(wrapper.get(selector).attributes().style).toBeFalsy();
+        });
     });
 
-    it('should hide Labelling card when commit when advanced mode is off', async () => {
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` and `showProductCard()` as deprecated', async () => {
         const wrapper = await createWrapper();
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
 
-        Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(false);
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
+        expect(wrapper.vm.showProductCard('media')).toBe(true);
 
-        await flushPromises();
-
-        const labellingCardElement = wrapper.find('.sw-product-detail-base__labelling-card');
-        expect(labellingCardElement.attributes().style).toBe('display: none;');
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail-base.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail-base.showProductCard() is deprecated. Will be removed without replacement.',
+        );
     });
 
-    it('should hide Media card when media mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
+    /** @characterization */
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `showProductCard()` store action.
+    it.deprecated('v6.8.0.0')('reports the `showProductCard()` store action as deprecated', () => {
+        expect(Shopware.Store.get('swProductDetail').showProductCard('media')).toBe(true);
 
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'media')];
-
-        await flushPromises();
-
-        const mediaCardElement = wrapper.find('.sw-product-detail-base__media');
-        expect(mediaCardElement.attributes().style).toBe('display: none;');
-    });
-
-    it('should hide General card when general_information mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [
-            ...modeSettings.filter((item) => item !== 'general_information'),
-        ];
-
-        await flushPromises();
-
-        const infoCardElement = wrapper.find('.sw-product-detail-base__info');
-        expect(infoCardElement.attributes().style).toBe('display: none;');
-    });
-
-    it('should hide Prices card when prices mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'prices')];
-
-        await flushPromises();
-
-        const infoCardElement = wrapper.find('.sw-product-detail-base__prices');
-        expect(infoCardElement.attributes().style).toBe('display: none;');
-    });
-
-    it('should hide Deliverability card when deliverability mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [...modeSettings.filter((item) => item !== 'deliverability')];
-
-        await flushPromises();
-
-        const infoCardElement = wrapper.find('.sw-product-detail-base__deliverability');
-        expect(infoCardElement.attributes().style).toBe('display: none;');
-    });
-
-    it('should hide Visibility Structure card when prices mode is unchecked', async () => {
-        const wrapper = await createWrapper();
-        const modeSettings = Shopware.Store.get('swProductDetail').modeSettings;
-
-        Shopware.Store.get('swProductDetail').modeSettings = [
-            ...modeSettings.filter((item) => item !== 'visibility_structure'),
-        ];
-
-        await flushPromises();
-
-        const infoCardElement = wrapper.find('.sw-product-detail-base__visibility-structure');
-        expect(infoCardElement.attributes().style).toBe('display: none;');
+        expect(deprecations).toHaveTriggered(
+            'swProductDetail.showProductCard() is deprecated. Will be removed without replacement.',
+        );
     });
 
     it('should not set media cover when adding new glb file', async () => {

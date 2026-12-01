@@ -61,7 +61,15 @@ export default {
             return Shopware.Store.get('swProductDetail').isLoading;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail-base.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').showModeSetting;
         },
 
@@ -166,8 +174,16 @@ export default {
             });
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showProductCard(key) {
-            return Shopware.Store.get('swProductDetail').showProductCard(key);
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail-base.showProductCard() is deprecated. Will be removed without replacement.',
+            );
+
+            return Shopware.Feature.silence('V6_8_0_0', () => Shopware.Store.get('swProductDetail').showProductCard(key));
         },
 
         getMediaDefaultFolderId() {

@@ -9621,7 +9621,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 152
+      "count": 150
     }
   },
   "src/module/sw-product/page/sw-product-list/index.js": {

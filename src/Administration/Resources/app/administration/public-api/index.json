@@ -4402,6 +4402,7 @@
                 "sw_customer_base_form",
                 "sw_customer_base_form_account_type_field",
                 "sw_customer_base_form_birthday_field",
+                "sw_customer_base_form_company_field",
                 "sw_customer_base_form_customer_group_field",
                 "sw_customer_base_form_customer_number_field",
                 "sw_customer_base_form_email_field",
@@ -9028,7 +9029,8 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_order_create_document_modal"
+                "sw_order_create_document_modal",
+                "sw_order_create_document_modal_type_specific_fields_additional"
             ]
         },
         "sw-order-create-general": {
@@ -15590,12 +15592,21 @@
                 "sw_settings_webhook_list_empty_state",
                 "sw_settings_webhook_list_grid",
                 "sw_settings_webhook_list_load_error",
+                "sw_settings_webhook_list_roles_modal",
                 "sw_settings_webhook_list_search_bar",
                 "sw_settings_webhook_list_secret_modal",
                 "sw_settings_webhook_list_sidebar",
                 "sw_settings_webhook_list_sidebar_filter",
                 "sw_settings_webhook_list_sidebar_filter_owner",
                 "sw_settings_webhook_list_smart_bar_header"
+            ]
+        },
+        "sw-settings-webhook-roles-modal": {
+            "file": "module/sw-settings-webhook/component/sw-settings-webhook-roles-modal",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_webhook_roles_modal"
             ]
         },
         "sw-settings-webhook-secret-modal": {
@@ -16832,6 +16843,10 @@
         },
         "cmsService": {
             "file": "module/sw-cms/service/cms.service",
+            "visibility": "public"
+        },
+        "companyAccountNameFieldsService": {
+            "file": "core/service/api/company-account-name-fields.api.service",
             "visibility": "public"
         },
         "configService": {

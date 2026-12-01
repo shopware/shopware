@@ -59,6 +59,13 @@
         {% endblock %}
     </ul>
     {% endblock %}
+
+    {% block sw_media_quickinfo_usage_extension %}
+    <sw-extension-component-section
+        v-if="showExtensionPoint"
+        position-identifier="sw-media-quickinfo-usage"
+    />
+    {% endblock %}
 </div>
 {% endblock %}
 

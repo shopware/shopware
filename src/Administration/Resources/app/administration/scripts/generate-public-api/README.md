@@ -188,12 +188,14 @@ It runs at https://public-admin-api-compare.shopware-team.workers.dev.
 `.github/workflows/public-api-report.yml` runs on every push to a pull request into trunk that changes the Administration or `feature.yaml`:
 
 1. It sets the commit status "Public API" to pending and stores a pointer with the state `building`.
-2. It fetches the merge base and the head of the pull request as git objects and runs `check-public-api --report-only --json` with the checker of trunk.
+2. It fetches the merge base and the head of the pull request as git objects and runs `check-public-api --report-only --json`.
 3. It stores the report, sets the pointer to `ready` and the status to success with the counts, linking the report.
    A failed run sets the pointer to `failed` and the status to error, linking the run.
 
-The workflow uses `pull_request_target`, so it also runs for forks and a pull request can't change its own report.
-It never installs, builds or runs anything of the pull request: the checker only parses the files of the two commits.
+A pull request of this repository runs on `pull_request`, with the workflow and the checker of its head.
+A pull request from a fork gets no secrets there, so it runs on `pull_request_target` with the workflow, the checker and the dependencies of trunk.
+For a fork, the workflow never installs, builds or runs anything of the pull request: the checker only parses the files of the two commits.
+The job fails when it can't build or store the report, also while the R2 secrets are missing.
 `.github/bin/public-api-report.bash` stores the pointer and the report and sets the status.
 
 The bucket holds two kinds of objects, which expire after 30 days:
@@ -229,7 +231,7 @@ It also sets the lifecycle rules of the bucket from `compare-page/worker/lifecyc
 `compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
 
 The workflows need these repository secrets: `CLOUDFLARE_WORKERS_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment `public-api-page`, and `PUBLIC_API_R2_ENDPOINT`, `PUBLIC_API_R2_ACCESS_KEY_ID` and `PUBLIC_API_R2_SECRET_ACCESS_KEY` for the report workflow.
-Both workflows only run when the repository variable `PUBLIC_API_REPORTS` is `on`.
+Both workflows fail while their secrets are missing.
 
 | File | What it does |
 |---|---|

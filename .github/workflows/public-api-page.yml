@@ -2,8 +2,8 @@ name: Public API compare page
 
 # Deploys the compare page and its Worker from trunk. The page bundles the checker, so it deploys whenever the
 # checker changes, and a comparison in the browser uses the same checker as public-api-report.yml. Every deploy also
-# sets the lifecycle rules of the bucket: stored reports and pointers expire after 30 days. The repository variable
-# PUBLIC_API_REPORTS turns it on once the Worker, the bucket and the secrets exist.
+# sets the lifecycle rules of the bucket: stored reports and pointers expire after 30 days. The deploy fails
+# while the Worker, the bucket or the secrets are missing.
 on:
   push:
     branches: [trunk]
@@ -29,7 +29,6 @@ env:
 
 jobs:
   deploy:
-    if: vars.PUBLIC_API_REPORTS == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: public-api-page

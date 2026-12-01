@@ -1,14 +1,23 @@
 name: Public API report
 
 # Checks the Administration public API of every push to a pull request into trunk, stores the report for the compare
-# page and links it from the commit status "Public API". Report only: the status is a success with the counts.
+# page and links it from the commit status "Public API". Report only: the status is a success with the counts. The job
+# fails when it can't build or store the report, for example without the R2 secrets.
 #
-# pull_request_target, because a pull request from a fork has no secrets. The workflow, the checker and its
-# dependencies come from trunk, so a pull request can't change its own report. Never install, build or run anything
-# of the pull request here: its commits are only fetched as git objects, and the checker only parses their files.
-# The R2 credentials are only in the steps that upload. The repository variable PUBLIC_API_REPORTS turns it on once
-# the bucket and the secrets exist.
+# A pull request of this repository runs on pull_request, with its own workflow and checker. A pull request from a
+# fork has no secrets there, so it runs on pull_request_target instead: the workflow, the checker and its dependencies
+# come from trunk, and its commits are only fetched as git objects. Never install, build or run anything of a fork
+# here, the checker only parses its files. Each event skips the pull requests of the other one. The R2 credentials are
+# only in the steps that upload.
 on:
+  pull_request:
+    branches: [trunk]
+    types: [opened, synchronize, reopened]
+    paths:
+      - src/Administration/Resources/app/administration/**
+      - src/Core/Framework/Resources/config/packages/feature.yaml
+      - .github/workflows/public-api-report.yml
+      - .github/bin/public-api-report.bash
   pull_request_target:
     branches: [trunk]
     types: [opened, synchronize, reopened]
@@ -17,7 +26,7 @@ on:
       - src/Core/Framework/Resources/config/packages/feature.yaml
 
 concurrency:
-  group: public-api-report-${{ github.event.pull_request.number }}
+  group: public-api-report-${{ github.event_name }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -39,14 +48,15 @@ env:
 
 jobs:
   report:
-    if: vars.PUBLIC_API_REPORTS == 'on'
+    if: >-
+      (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Checkout trunk
+      - name: Checkout the checker
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.pull_request.base.ref }}
           persist-credentials: false
 
       - name: Find the merge base
@@ -82,7 +92,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/Administration/Resources/app/administration/package-lock.json
 
-      - name: Install the dependencies of trunk
+      - name: Install the dependencies of the checker
         run: npm --prefix "$ADMINISTRATION" ci
 
       - name: Check the public API

@@ -197,6 +197,22 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
 
+### Meteor Component Library updated to 5.12.0
+
+The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+
+Check your Administration extensions for these changes:
+
+- Components set the style of the icons passed to them, with or without a style in the icon name.
+  `mt-banner`, `mt-badge` and field hints show solid icons.
+  `mt-empty-state` and `mt-action-menu-item` show regular icons, also when a `solid-` icon is passed.
+  The rows of `mt-nav` show regular icons that turn solid while active.
+- `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
+- The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
+- The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
+- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
 With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.

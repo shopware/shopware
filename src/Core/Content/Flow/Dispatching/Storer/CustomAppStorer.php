@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Flow\Dispatching\Storer;
 
 use Shopware\Core\Content\Flow\Dispatching\Aware\CustomAppAware;
+use Shopware\Core\Content\Flow\Dispatching\Aware\MessageAware;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
 use Shopware\Core\Framework\Event\FlowEventAware;
@@ -11,6 +12,10 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('after-sales')]
 class CustomAppStorer extends FlowStorer
 {
+    private const RESERVED_KEYS = [
+        MessageAware::MESSAGE,
+    ];
+
     /**
      * @param array<string, mixed> $stored
      *
@@ -29,6 +34,11 @@ class CustomAppStorer extends FlowStorer
 
         foreach ($customAppData as $key => $data) {
             $stored[ScalarValuesAware::STORE_VALUES][$key] = $data;
+
+            if (\in_array($key, self::RESERVED_KEYS, true)) {
+                continue;
+            }
+
             $stored[$key] = $data;
         }
 

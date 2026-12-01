@@ -1,4 +1,4 @@
-# 6.7.17.1
+# 6.7.17.1 (upcoming)
 
 ## Security Fixes
 
@@ -13,6 +13,138 @@ Installing or updating an App fails with status code `400` in these cases:
 - `FRAMEWORK__INVALID_ASSET_PATH`: a file in `Resources/public` resolves to a path outside that directory.
 
 `bin/console assets:install` skips an App in these cases and prints a warning.
+
+### Store API base URL and domain verification are hardened
+
+The system config key `core.store.apiUri` is now part of the static configuration in `shopware.system_config.default`, with the value `https://api.shopware.com`.
+The system config endpoints `POST /api/_action/system-config` and `POST /api/_action/system-config/batch` reject a different value with `400 SYSTEM__MANAGED_SYSTEM_CONFIG_CANNOT_BE_CHANGED`, and a value stored in the database is ignored.
+To use a different Store API host, set it in the `shopware.yaml` of your project:
+
+```yaml
+shopware:
+    system_config:
+        default:
+            core.store.apiUri: 'https://store-api.example.com'
+```
+
+The license domain verification of the First Run Wizard now only writes a verification file with a plain `.html` or `.txt` file name and short alphanumeric content; other files fail the verification.
+### Twig restricts unsafe object methods
+
+Twig templates can no longer call magic methods starting with `__`, or `unserialize()`, on objects.
+Move object initialization into PHP and pass the initialized objects to templates.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
+Pass arrow functions directly to supported Twig filters or collection methods instead of calling `__invoke()`.
+Direct `uasort()` and `uksort()` calls on `ArrayIterator` and `ArrayObject` are restricted.
+Use the result of the Twig `sort` filter with an arrow function to sort values.
+Sort by key in PHP before passing data to templates.
+Direct `replaceMatches()` calls on Symfony string objects are restricted.
+Move regular-expression replacements into PHP and pass the result to templates.
+
+### Administration password recovery tokens are no longer stored
+
+Shopware stored the raw Administration password reset token in `user_recovery.hash`, so any read of that
+table — a backup, a replica, a support dump — exposed a usable credential for every administrator with a
+reset in progress. Only a SHA-256 verifier of the token is stored now, and the token itself exists only in
+the emailed link.
+
+Two consequences for integrations:
+
+- `UserRecoveryEntity::getHash()` returns an opaque random value unrelated to the reset token. Nothing can
+  reconstruct a reset link from the database any more. The field was never readable through the Admin API or
+  the Sync API, so only PHP code with user or system scope is affected.
+- Recovery links issued before the update stop working, because a verifier cannot be derived from a stored
+  token. Affected administrators request a new link. Every such link was already within two hours of
+  expiring.
+
+An outstanding recovery link is now invalidated when the account's password or email address changes, or
+when the account is deactivated; a deactivated account cannot complete a reset. Reactivation needs a fresh
+request.
+
+If your integration needs to know that a recovery was issued, subscribe to `user.recovery.request` and read
+`UserRecoveryRequestEvent::getRecoveryData()`.
+
+A reset link is valid for 30 minutes instead of two hours. A migration rewrites the shipped
+`user.recovery.request` mail template, which announced two hours, in English and German. Templates that were
+edited in the Administration are left untouched, so adjust their wording yourself.
+
+### Administration password recovery records are protected
+
+The Administration recovery entity permits DAL reads and writes in user and system scope.
+Integrations that initiate recovery should use `POST /api/_action/user/user-recovery`.
+Generic Admin API and Sync API operations denied by the entity protection return HTTP 403 with error code `0`.
+
+### Administration password recovery link validation
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's `email`.
+
+Check a token with `POST /api/_action/user/user-recovery/token/check`, sending it in the JSON body under
+the `token` key, so that it is not recorded in access logs, proxies or browser history.
+`GET /api/_action/user/user-recovery/hash` still works with its `hash` query parameter but is deprecated and
+is removed in 6.8.
+
+Complete the reset with `PATCH /api/_action/user/user-recovery/password`. Send the token under `token`;
+the `hash` field is still accepted but deprecated.
+
+A rejected reset no longer echoes the submitted value back in the error response, and token check responses
+are sent with `Cache-Control: private, no-store`.
+
+### Recipient details for Administration recovery emails
+
+`UserRecoveryRequestEvent` now carries a `Shopware\Core\System\User\Recovery\UserRecoveryStruct` instead of
+the `user_recovery` DAL entity. Listeners read it with `getRecoveryData()`:
+
+```php
+public function onRecoveryRequested(UserRecoveryRequestEvent $event): void
+{
+    $recovery = $event->getRecoveryData();
+
+    $recovery->getRecoveryId();
+    $recovery->getUserId();
+    $recovery->getUser()->getEmail();
+    $recovery->getUser()->getFirstName();
+    $recovery->getUser()->getLastName();
+}
+```
+
+`getUserRecovery()` is deprecated and removed in 6.8. It keeps working in 6.7 and rebuilds the entity in
+memory, so `getHash()` on it returns an empty string.
+
+Flow mail templates are unaffected: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving.
+
+### Renamed recovery methods
+
+The reset value is a bearer token, not a hash. These replacements exist now; the old names are deprecated
+and removed in 6.8.
+
+| Deprecated | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | same method, parameter renamed to `$token` in 6.8 |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+| `userRecoveryService.updateUserPassword($hash, …)` (Administration) | same method, first parameter is now the token |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct, which carries
+the account's username and recipient details without loading the entity.
+
+### Administration recovery records are owned by SQL
+
+`Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition`, `UserRecoveryEntity` and
+`UserRecoveryCollection` are deprecated and are removed in 6.8, together with the `user_recovery.repository`
+service and the DAL events of that entity. The table itself stays and is written only by the recovery
+actions. Move repository reads and writes for the reset workflow to those actions, and listeners that
+detected issuance through DAL write events to `user.recovery.request`.
+
+An expired token, or one whose account was deactivated, now resolves to nothing rather than still
+identifying the account.
+
+Checking and redeeming a recovery token are limited per client network through the new
+`shopware.api.rate_limiter.user_recovery_token` limit, so a token cannot be guessed. Setups behind a proxy
+or a headless frontend must configure trusted proxies to keep the real client IP.
+
+For a rolling deployment, apply the 6.7 database migrations before routing recovery requests to upgraded
+application processes or starting upgraded workers.
 
 # 6.7.17.0 (upcoming)
 

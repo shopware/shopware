@@ -66,7 +66,11 @@ class InAppPurchasesController
             throw StoreException::missingIntegrationInContextSource($source::class);
         }
 
-        $appId = $source->getIntegrationId();
+        $appId = $source->getAppId();
+        if ($appId === null) {
+            throw StoreException::extensionNotFoundFromId($source->getIntegrationId());
+        }
+
         $app = $this->appRepository->search(new Criteria([$appId]), $context)->getEntities()->first();
         if (!$app) {
             throw StoreException::extensionNotFoundFromId($appId);

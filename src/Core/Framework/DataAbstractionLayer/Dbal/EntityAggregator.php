@@ -57,6 +57,10 @@ use Shopware\Core\Framework\Log\Package;
  * Allows to execute aggregated queries for all entities in the system
  *
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorTest
  */
 #[Package('framework')]
 class EntityAggregator implements EntityAggregatorInterface

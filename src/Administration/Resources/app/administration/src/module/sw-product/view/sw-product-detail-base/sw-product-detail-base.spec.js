@@ -568,8 +568,7 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         });
 
         /**
-         * @behavior
-         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @characterization
          * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
          */
         it.deprecated('v6.8.0.0')(

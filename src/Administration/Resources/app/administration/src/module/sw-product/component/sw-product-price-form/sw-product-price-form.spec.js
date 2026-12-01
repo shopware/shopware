@@ -306,8 +306,7 @@ describe('module/sw-product/component/sw-product-price-form', () => {
         });
 
         /**
-         * @behavior
-         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @characterization
          * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {

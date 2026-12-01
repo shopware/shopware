@@ -3,6 +3,7 @@
  */
 
 import template from './sw-product-price-form.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-product-price-form.scss';
 
 const { Mixin } = Shopware;
@@ -11,6 +12,8 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
+
+    inject: ['feature'],
 
     mixins: [Mixin.getByName('placeholder')],
 
@@ -55,6 +58,17 @@ export default {
             );
 
             return Shopware.Store.get('swProductDetail').showModeSetting;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
         },
 
         product() {

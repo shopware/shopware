@@ -3,6 +3,7 @@
  */
 
 import template from './sw-product-detail-specifications.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -50,6 +51,17 @@ export default {
         },
 
         /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
+        },
+
+        /**
          * @deprecated tag:v6.8.0 - Will be removed, use `productType` instead.
          */
         productStates() {
@@ -74,6 +86,15 @@ export default {
         },
 
         showCustomFieldsCard() {
+            // @deprecated tag:v6.8.0 - Will be removed, the product detail page always shows all cards since the advanced mode was removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                return (
+                    Shopware.Feature.silence('V6_8_0_0', () => this.showProductCard('custom_fields')) &&
+                    !this.isLoading &&
+                    this.customFieldsExists
+                );
+            }
+
             return !this.isLoading && this.customFieldsExists;
         },
     },
@@ -89,6 +110,17 @@ export default {
             );
 
             return Shopware.Feature.silence('V6_8_0_0', () => Shopware.Store.get('swProductDetail').showProductCard(key));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showProductCard()`
+         *
+         * Calls `showProductCard()` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowProductCard(key) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.showProductCard(key));
         },
     },
 };

@@ -21,6 +21,7 @@ data
 computed
   customFieldSets: any
   customFieldsExists: any
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   isDigitalProduct: any
   isLoading: any
   loading: any
@@ -32,6 +33,7 @@ computed
   showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
+  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.8.0] [private]
   showProductCard(key: any): any  [deprecated tag:v6.8.0]
 
 blocks

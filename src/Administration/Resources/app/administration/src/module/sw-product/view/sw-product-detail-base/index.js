@@ -4,6 +4,7 @@
 
 import Criteria from 'src/core/data/criteria.data';
 import template from './sw-product-detail-base.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-product-detail-base.scss';
 
 const { Context, Utils, Mixin } = Shopware;
@@ -14,6 +15,7 @@ export default {
     template,
 
     inject: [
+        'feature',
         'repositoryFactory',
         'acl',
         'mediaDefaultFolderService',
@@ -71,6 +73,17 @@ export default {
             );
 
             return Shopware.Store.get('swProductDetail').showModeSetting;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
         },
 
         /**
@@ -184,6 +197,17 @@ export default {
             );
 
             return Shopware.Feature.silence('V6_8_0_0', () => Shopware.Store.get('swProductDetail').showProductCard(key));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showProductCard()`
+         *
+         * Calls `showProductCard()` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowProductCard(key) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.showProductCard(key));
         },
 
         getMediaDefaultFolderId() {

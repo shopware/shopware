@@ -7,16 +7,27 @@
 
     <template v-else>
         {% block sw_product_detail_base_basic_info_card %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <mt-card
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('general_information')"
             class="sw-product-detail-base__info"
             position-identifier="sw-product-detail-base-info"
             :title="$t('sw-product.detailBase.cardTitleProductInfo')"
         >
 
             {% block sw_product_detail_base_basic_info_form %}
-            <sw-product-basic-form
-                :allow-edit="acl.can('product.editor')"
-            />
+            {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
+            <template v-if="!feature.isActive('v6.8.0.0')">
+                <sw-product-basic-form
+                    :show-settings-information="deprecatedShowModeSetting"
+                    :allow-edit="acl.can('product.editor')"
+                />
+            </template>
+            <template v-else>
+                <sw-product-basic-form
+                    :allow-edit="acl.can('product.editor')"
+                />
+            </template>
             {% endblock %}
 
         </mt-card>
@@ -51,7 +62,9 @@
         </mt-card>
 
         {% block sw_product_detail_base_price_card %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <mt-card
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('prices')"
             class="sw-product-detail-base__prices"
             position-identifier="sw-product-detail-base-prices"
             :title="$t('sw-product.detailBase.cardTitlePrices')"
@@ -87,7 +100,9 @@
 
         <template v-if="isDownloadCardVisible">
             {% block sw_product_detail_deliverability_downloadable_info_card %}
+            {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
             <mt-card
+                v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('deliverability')"
                 class="sw-product-detail-base__deliverability-downloadable"
                 position-identifier="sw-product-detail-base-deliverability-downloadable"
                 :title="$t('sw-product.detailBase.cardTitleDeliverabilityInfo')"
@@ -101,7 +116,9 @@
 
         <template v-else>
             {% block sw_product_detail_deliverability_info_card %}
+            {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
             <mt-card
+                v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('deliverability')"
                 class="sw-product-detail-base__deliverability"
                 position-identifier="sw-product-detail-base-deliverability"
                 :title="$t('sw-product.detailBase.cardTitleDeliverabilityInfo')"
@@ -114,7 +131,9 @@
         </template>
 
         {% block sw_product_detail_base_category_card %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <mt-card
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('visibility_structure')"
             class="sw-product-detail-base__visibility-structure"
             position-identifier="sw-product-detail-base-visibility-structure"
             :title="$t('sw-product.detailBase.cardTitleAssignment')"
@@ -129,7 +148,9 @@
         {% endblock %}
 
         {% block sw_product_detail_base_media %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <sw-inherit-wrapper
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('media')"
             ref="productMediaInheritance"
             v-model:value="product.media"
             class="sw-product-detail-base__media"
@@ -209,7 +230,9 @@
         {% endblock %}
 
         {% block sw_product_detail_base_settings_card %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <mt-card
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('labelling')"
             class="sw-product-detail-base__labelling-card"
             position-identifier="sw-product-detail-base-labelling"
             :title="$t('sw-product.detailBase.cardTitleSettings')"
@@ -224,7 +247,9 @@
         {% endblock %}
 
         {% block sw_product_detail_base_guarantee_card %}
+        {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
         <mt-card
+            v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('labelling')"
             class="sw-product-detail-base__guarantee-card"
             position-identifier="sw-product-detail-base-guarantee"
             :title="$t('sw-product.detailBase.cardTitleGuarantee')"

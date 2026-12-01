@@ -13,6 +13,9 @@ component sw-product-price-form  public  js
 mixins
   placeholder
 
+inject
+  feature
+
 props
   allowEdit?: boolean  default=true
 
@@ -23,6 +26,7 @@ computed
   currencies: any
   defaultCurrency: any
   defaultPrice: any
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   isLoading: any
   parentPrices: any
   parentProduct: any

@@ -361,7 +361,7 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         const wrapper = await createWrapper();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
-        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(wrapper.vm.showModeSetting).toBe(true);
         // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
         expect(wrapper.vm.showProductCard('measurement')).toBe(true);
 
@@ -371,6 +371,39 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         expect(deprecations).toHaveTriggered(
             'sw-product-detail-specifications.showProductCard() is deprecated. Will be removed without replacement.',
         );
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail-specifications');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showProductCard()`.
+         */
+        it.deprecated('v6.8.0.0')('hides the cards that an override of `showProductCard()` hides', async () => {
+            Shopware.Component.override('sw-product-detail-specifications', {
+                methods: {
+                    showProductCard(key) {
+                        return !['measurement', 'properties', 'custom_fields'].includes(key);
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper();
+            Shopware.Store.get('swProductDetail').customFieldSets = [{ customFields: [1, 2] }];
+            await flushPromises();
+
+            expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(false);
+            expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(true);
+            expect(wrapper.get('sw-product-properties-stub').attributes().style).toBe('display: none;');
+            expect(wrapper.get('.sw-product-detail-specification__custom-fields').attributes().style).toBe('display: none;');
+            expect(
+                wrapper.get('.sw-product-detail-specification__essential-characteristics').attributes().style,
+            ).toBeFalsy();
+        });
     });
 
     it('should not show Custom Fields card when custom fields length is smaller than 1', async () => {

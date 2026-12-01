@@ -586,6 +586,43 @@ describe('module/sw-product/page/sw-product-detail', () => {
         );
     });
 
+    describe('core use of the deprecated tab members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {
+            Shopware.Component.override('sw-product-detail', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
+            });
+
+            wrapper.unmount();
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            [
+                '.sw-product-detail__tab-advanced-prices',
+                '.sw-product-detail__tab-variants',
+                '.sw-product-detail__tab-layout',
+                '.sw-product-detail__tab-seo',
+                '.sw-product-detail__tab-cross-selling',
+                '.sw-product-detail__tab-reviews',
+            ].forEach((item) => {
+                expect(wrapper.get(item).attributes().style).toBe('display: none;');
+            });
+            expect(wrapper.get('.sw-product-detail__tab-general').attributes().style).toBeFalsy();
+        });
+    });
+
     it.deprecated('v6.8.0.0')('should show Advance mode setting on the variant product page', async () => {
         await flushPromises();
         Shopware.Store.get('swProductDetail').product = {

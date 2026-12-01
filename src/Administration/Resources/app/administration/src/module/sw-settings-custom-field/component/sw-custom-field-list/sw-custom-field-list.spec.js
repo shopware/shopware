@@ -324,12 +324,6 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
         expect(wrapper.find('.sw-custom-field-detail-unique-check').attributes('data-unique')).toBe('false');
     });
 
-    /**
-     * The search used a term, which matches only the technical name and the type of a custom field,
-     * while the grid shows its label.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/23585
-     */
     describe('search', () => {
         const session = Shopware.Store.get('session');
         let previousLocale;
@@ -376,7 +370,6 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
             return repoMock.search.mock.calls[0][0];
         }
 
-        /** @regression */
         it('should search the name, the type and the label of the current and the fallback locale', async () => {
             const criteria = await searchFor('  Special field  ');
 
@@ -399,7 +392,6 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
             ]);
         });
 
-        /** @regression */
         it('should add no search filter for a blank term', async () => {
             const criteria = await searchFor('   ');
 
@@ -407,7 +399,6 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
             expect(criteria.filters).toEqual([{ type: 'equals', field: 'customFieldSetId', value: set.id }]);
         });
 
-        /** @regression */
         it('should start a new search on the first page', async () => {
             const criteria = await searchFor('Special field', { page: 3 });
 

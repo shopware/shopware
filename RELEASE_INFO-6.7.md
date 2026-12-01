@@ -158,6 +158,12 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+### Subscription IDs on `RecurringDataStruct`
+
+`RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
+It replaces the deprecated `getSubscriptionId()` and `getNextSchedule()`, which only describe a single subscription.
+Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
+
 ## API
 
 ### Guest order lookup and document downloads accept internationalized email domains
@@ -198,6 +204,11 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Subscription IDs in the payment payload
+
+The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
+It replaces the deprecated `subscriptionId` and `nextSchedule` fields.
 
 ## Administration
 

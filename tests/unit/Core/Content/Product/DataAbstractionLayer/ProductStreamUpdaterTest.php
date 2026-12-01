@@ -617,6 +617,63 @@ class ProductStreamUpdaterTest extends TestCase
         static::assertSame($otherStreamId, $deletes[0]['params']['streamId']);
     }
 
+    public function testUpdateProductsMapsTheLiveProductWhenOnlyADraftVersionIsMapped(): void
+    {
+        $productId = Uuid::randomHex();
+        $streamId = Uuid::randomBytes();
+        $liveVersion = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        $apiFilter = json_encode([[
+            'type' => 'equals',
+            'field' => 'active',
+            'value' => '1',
+        ]]);
+
+        /** @var list<array{sql: string, params: array<mixed>}> $statements */
+        $statements = [];
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$statements): int {
+                $statements[] = ['sql' => $sql, 'params' => $params];
+
+                return 1;
+            }
+        );
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static function (string $sql, array $params = []) use ($streamId, $apiFilter, $productId, $liveVersion): array {
+                if (str_starts_with($sql, 'SELECT id, api_filter FROM product_stream')) {
+                    return [['id' => $streamId, 'api_filter' => $apiFilter]];
+                }
+
+                if (($params['version'] ?? null) === $liveVersion) {
+                    return [];
+                }
+
+                return [['product_stream_id' => $streamId, 'product_id' => $productId]];
+            }
+        );
+
+        $definition = new ProductDefinition();
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            StaticEntityRepository::of(ProductCollection::class, [static fn (): array => [$productId]], $definition),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            true,
+        );
+
+        $updater->updateProducts([$productId], Context::createDefaultContext());
+
+        $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INSERT IGNORE INTO product_stream_mapping')));
+
+        static::assertCount(1, $inserts);
+        static::assertSame($streamId, $inserts[0]['params']['streamId']);
+    }
+
     /**
      * Filters on non-translated fields match the same products in every language, so only
      * one language context has to be searched for them.

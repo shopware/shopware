@@ -287,8 +287,8 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         // not evaluated (invalid, deleted, unparsable filter) have to be removed as well.
         /** @var list<array<string, string>> $result */
         $result = $this->connection->fetchAllAssociative(
-            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds)',
-            ['productIds' => Uuid::fromHexToBytesList($ids)],
+            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds) AND product_version_id = :version',
+            ['productIds' => Uuid::fromHexToBytesList($ids), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['productIds' => ArrayParameterType::BINARY]
         );
 

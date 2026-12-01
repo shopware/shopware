@@ -15,18 +15,35 @@ inject
   acl  [private]
 
 data
+  availableServices: any  [private]
   grantPermissionsCardBackground: any  [private]
+  installationPollTimeout: any  [private]
+  installationPollingSince: any  [private]
+  installationStalled: any  [private]
   loadingError: any  [private]
   services: any  [private]
   suspended: any  [private]
 
 computed
+  appEnv: string  [private]
   config: any  [private]
   consentGiven: any  [private]
   currentRevision: any  [private]
+  installedServicesCount: number  [private]
+  installing: boolean  [private]
+  pendingServices: AvailableService[]  [private]
+  servicesAutoEnabled: boolean  [private]
+  servicesEnabled: boolean  [private]
+  servicesSetting: string  [private]
   servicesWithAccountRequirement: ServiceWithShopwareAccountRequirement[]  [private]
 
 methods
   activateServices(): Promise<any>  [private]
+  checkInstallationProgress(): Promise<any>  [private]
+  loadAvailableServices(): Promise<any>  [private]
+  refreshInstallationProgress(): Promise<any>  [private]
   reloadServices(): Promise<any>  [private]
+  scheduleInstallationPoll(): any  [private]
+  startInstallationPolling(): any  [private]
+  stopInstallationPolling(): any  [private]
 ```

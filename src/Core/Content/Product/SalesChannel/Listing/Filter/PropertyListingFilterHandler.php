@@ -182,7 +182,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         return new Filter(
             'properties',
             true,
-            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->fetchUnusedGroups(array_keys($groupOrFilters))),
+            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->fetchGroupsToSkip(array_keys($groupOrFilters))),
             $postFilter,
             $ids,
             true
@@ -262,7 +262,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *   (cross-group AND, OR-within-group). This is the only aggregation that enumerates
      *   options in groups WITHOUT a current selection, and ensures the legacy `properties` /
      *   `options` result names stay populated for backward compatibility.
-     * - **`properties-group-<id>` / `options-group-<id>`** — one pair per selected group, scoped
+     * - **`properties-group-<id>` / `options-group-<id>`** — up to one pair per selected group, scoped
      *   by `properties.groupId` to that group, carrying every *other* selected group's filter
      *   but lifting its own. This preserves OR-within-group semantics: sibling options stay
      *   selectable because adding them would extend the OR within their group and yield results.
@@ -274,11 +274,11 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *
      * @param array<string, OrFilter> $groupOrFilters keyed by property-group-id
      * @param array<string>|null $groupIdWhitelist optional whitelist applied to every aggregation
-     * @param array{properties: array<string, true>, options: array<string, true>} $unusedGroups
+     * @param array{properties: array<string, true>, options: array<string, true>} $groupsToSkip
      *
      * @return list<Aggregation>
      */
-    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist, array $unusedGroups): array
+    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist, array $groupsToSkip): array
     {
         $allGroupFilters = array_values($groupOrFilters);
 
@@ -312,7 +312,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             unset($otherGroupFilters[$propertyGroupId]);
             $otherGroupFilters = array_values($otherGroupFilters);
 
-            if (!isset($unusedGroups['properties'][$propertyGroupId])) {
+            if (!isset($groupsToSkip['properties'][$propertyGroupId])) {
                 $aggregations[] = new FilterAggregation(
                     'properties-group-' . $propertyGroupId,
                     new TermsAggregation('properties.' . $propertyGroupId, 'product.properties.id'),
@@ -324,7 +324,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
                 );
             }
 
-            if (!isset($unusedGroups['options'][$propertyGroupId])) {
+            if (!isset($groupsToSkip['options'][$propertyGroupId])) {
                 $aggregations[] = new FilterAggregation(
                     'options-group-' . $propertyGroupId,
                     new TermsAggregation('options.' . $propertyGroupId, 'product.options.id'),
@@ -345,7 +345,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *
      * @return array{properties: array<string, true>, options: array<string, true>}
      */
-    private function fetchUnusedGroups(array $groupIds): array
+    private function fetchGroupsToSkip(array $groupIds): array
     {
         $rows = $this->connection->fetchAllAssociativeIndexed(
             'SELECT LOWER(HEX(property_group.id)) AS id,
@@ -366,20 +366,20 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             ['ids' => ArrayParameterType::BINARY]
         );
 
-        $unused = ['properties' => [], 'options' => []];
+        $skip = ['properties' => [], 'options' => []];
         foreach ($rows as $groupId => $row) {
             $filterable = (bool) $row['filterable'];
 
             if (!$filterable || (bool) $row['without_properties']) {
-                $unused['properties'][(string) $groupId] = true;
+                $skip['properties'][(string) $groupId] = true;
             }
 
             if (!$filterable || (bool) $row['without_options']) {
-                $unused['options'][(string) $groupId] = true;
+                $skip['options'][(string) $groupId] = true;
             }
         }
 
-        return $unused;
+        return $skip;
     }
 
     /**

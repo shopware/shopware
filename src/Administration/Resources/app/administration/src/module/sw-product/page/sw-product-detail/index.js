@@ -661,7 +661,12 @@ export default {
             // initialize default state
             this.initState();
 
-            this.initAdvancedModeSettings();
+            // @deprecated tag:v6.8.0 - Will be removed, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.initAdvancedModeSettings();
+                });
+            }
         },
 
         initState() {
@@ -691,14 +696,20 @@ export default {
                 'sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.',
             );
 
-            Shopware.Store.get('swProductDetail').advancedModeSetting = this.getAdvancedModeDefaultSetting();
+            Shopware.Store.get('swProductDetail').advancedModeSetting = Shopware.Feature.silence('V6_8_0_0', () =>
+                this.getAdvancedModeDefaultSetting(),
+            );
 
             // Only load settings when editing existing product
             if (this.productId) {
-                this.getAdvancedModeSetting();
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.getAdvancedModeSetting();
+                });
             } else {
                 // Reset modeSettings to default when creating a new product
-                Shopware.Store.get('swProductDetail').modeSettings = this.changeModeSettings();
+                Shopware.Store.get('swProductDetail').modeSettings = Shopware.Feature.silence('V6_8_0_0', () =>
+                    this.changeModeSettings(),
+                );
             }
         },
 
@@ -726,13 +737,16 @@ export default {
                 'sw-product-detail.getAdvancedModeDefaultSetting() is deprecated. Will be removed without replacement.',
             );
 
-            const defaultSettings = this.createUserModeSetting();
+            const defaultSettings = Shopware.Feature.silence('V6_8_0_0', () => this.createUserModeSetting());
             defaultSettings.value = {
                 advancedMode: {
                     label: 'sw-product.general.textAdvancedMode',
                     enabled: true,
                 },
-                settings: [...this.getModeSettingGeneralTab, ...this.getModeSettingSpecificationsTab],
+                settings: Shopware.Feature.silence('V6_8_0_0', () => [
+                    ...this.getModeSettingGeneralTab,
+                    ...this.getModeSettingSpecificationsTab,
+                ]),
             };
             return defaultSettings;
         },
@@ -754,10 +768,11 @@ export default {
             }
 
             const modeSettings = {
-                ...this.createUserModeSetting(),
+                ...Shopware.Feature.silence('V6_8_0_0', () => this.createUserModeSetting()),
                 value: cloneDeep(modeSettingsValue),
             };
-            const defaultSettings = this.getAdvancedModeDefaultSetting().value.settings;
+            const defaultSetting = Shopware.Feature.silence('V6_8_0_0', () => this.getAdvancedModeDefaultSetting());
+            const defaultSettings = defaultSetting.value.settings;
 
             modeSettings.value.settings = defaultSettings.reduce((accumulator, defaultEntry) => {
                 const foundEntry = modeSettings.value.settings.find((dbEntry) => dbEntry.key === defaultEntry.key);
@@ -767,7 +782,9 @@ export default {
             }, []);
 
             Shopware.Store.get('swProductDetail').advancedModeSetting = modeSettings;
-            Shopware.Store.get('swProductDetail').modeSettings = this.changeModeSettings();
+            Shopware.Store.get('swProductDetail').modeSettings = Shopware.Feature.silence('V6_8_0_0', () =>
+                this.changeModeSettings(),
+            );
 
             await this.$nextTick();
         },
@@ -820,7 +837,8 @@ export default {
                 'sw-product-detail.changeModeSettings() is deprecated. Will be removed without replacement.',
             );
 
-            const enabledModeItems = this.advancedModeSetting.value.settings.filter((item) => item.enabled);
+            const advancedModeSetting = Shopware.Feature.silence('V6_8_0_0', () => this.advancedModeSetting);
+            const enabledModeItems = advancedModeSetting.value.settings.filter((item) => item.enabled);
             if (!enabledModeItems.length) {
                 return [];
             }

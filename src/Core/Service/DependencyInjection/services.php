@@ -191,6 +191,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Client::class),
             service(ServiceLifecycle::class),
+            service(LifecycleManager::class),
         ])
         ->tag('kernel.event_subscriber');
 

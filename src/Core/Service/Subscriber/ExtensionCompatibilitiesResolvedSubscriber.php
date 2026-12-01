@@ -5,6 +5,7 @@ namespace Shopware\Core\Service\Subscriber;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Update\Event\ExtensionCompatibilitiesResolvedEvent;
 use Shopware\Core\Framework\Update\Services\ExtensionCompatibility;
+use Shopware\Core\Service\LifecycleManager;
 use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -18,6 +19,7 @@ class ExtensionCompatibilitiesResolvedSubscriber implements EventSubscriberInter
     public function __construct(
         private readonly Client $serviceRegistryClient,
         private readonly ServiceLifecycle $serviceLifecycle,
+        private readonly LifecycleManager $lifecycleManager,
     ) {
     }
 
@@ -30,6 +32,10 @@ class ExtensionCompatibilitiesResolvedSubscriber implements EventSubscriberInter
 
     public function markAppsWithServiceAsCompatible(ExtensionCompatibilitiesResolvedEvent $event): void
     {
+        if (!$this->lifecycleManager->enabled()) {
+            return;
+        }
+
         $services = [];
         foreach ($this->serviceRegistryClient->getActive() as $entry) {
             $services[$entry->name] = $entry;

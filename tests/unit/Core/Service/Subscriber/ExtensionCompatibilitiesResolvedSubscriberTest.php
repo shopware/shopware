@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Service\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -11,6 +12,7 @@ use Shopware\Core\Framework\Store\Struct\ExtensionCollection;
 use Shopware\Core\Framework\Update\Event\ExtensionCompatibilitiesResolvedEvent;
 use Shopware\Core\Framework\Update\Services\ExtensionCompatibility;
 use Shopware\Core\Framework\Update\Struct\Version;
+use Shopware\Core\Service\LifecycleManager;
 use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client as ServiceRegistryClient;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
@@ -28,6 +30,8 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
 
     private ServiceLifecycle&MockObject $serviceLifecycle;
 
+    private LifecycleManager&Stub $lifecycleManager;
+
     private Version $update;
 
     protected function setUp(): void
@@ -41,6 +45,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
 
         $this->serviceRegistryClient = $this->createMock(ServiceRegistryClient::class);
         $this->serviceLifecycle = $this->createMock(ServiceLifecycle::class);
+        $this->lifecycleManager = $this->createConfiguredStub(LifecycleManager::class, ['enabled' => true]);
     }
 
     public function testAppConvertedIntoServiceIsMarkedAsUpdatableFuture(): void
@@ -75,6 +80,15 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
         $this->assertCompatibilityUnchanged($this->dispatch());
     }
 
+    public function testNothingIsMarkedWhenServicesAreDisabled(): void
+    {
+        $this->lifecycleManager = $this->createConfiguredStub(LifecycleManager::class, ['enabled' => false]);
+        $this->serviceRegistryClient->expects($this->never())->method('getActive');
+        $this->serviceLifecycle->expects($this->never())->method('convertsAppOnInstall');
+
+        $this->assertCompatibilityUnchanged($this->dispatch());
+    }
+
     private function dispatch(): ExtensionCompatibilitiesResolvedEvent
     {
         $event = new ExtensionCompatibilitiesResolvedEvent(
@@ -94,7 +108,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
             Context::createDefaultContext(),
         );
 
-        (new ExtensionCompatibilitiesResolvedSubscriber($this->serviceRegistryClient, $this->serviceLifecycle))->markAppsWithServiceAsCompatible($event);
+        (new ExtensionCompatibilitiesResolvedSubscriber($this->serviceRegistryClient, $this->serviceLifecycle, $this->lifecycleManager))->markAppsWithServiceAsCompatible($event);
 
         return $event;
     }

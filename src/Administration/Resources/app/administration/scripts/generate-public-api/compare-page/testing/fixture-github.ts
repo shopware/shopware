@@ -6,10 +6,12 @@
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { FEATURE_REGISTRY_IN_REPOSITORY, versionOfFlag } from '../../../feature-flags';
 import type { HttpFetch, HttpResponse } from '../http';
 import { readSourceTree } from '../../source/source-tree';
 import type { SourceTree } from '../../source/source-tree';
 import { loadFixtureCases } from '../../testing/fixture-runner';
+import { featureRegistryYaml } from '../../testing/feature-registry';
 import type { LoadedFixtureCase } from '../../testing/fixture-runner';
 import { respond } from './http-response';
 
@@ -98,14 +100,24 @@ const ROUTES: readonly Route[] = [
     },
 ];
 
+/** `feature.yaml` whose major flags are the ones of the case: its version flag, and the others belong to it. */
+function featureRegistryOf(majorFlags: readonly string[]): string {
+    const next = majorFlags.find((flag) => versionOfFlag(flag) !== null) ?? 'v6.8.0.0';
+
+    return featureRegistryYaml([
+        { name: next },
+        ...majorFlags.filter((flag) => flag !== next).map((name) => ({ name, major: next })),
+    ]);
+}
+
 /**
  * @private
  *
  * GitHub with one pull request, `PULL_REQUEST`, from `BASE_COMMIT` to `HEAD_COMMIT`. `overrides` answers an
- * address before the fixture does.
+ * address before the fixture does. The head has the major flags of the case in its `feature.yaml`.
  */
 export function fixtureGitHub(
-    { beforeRoot, afterRoot }: LoadedFixtureCase,
+    { beforeRoot, afterRoot, majorFlags }: LoadedFixtureCase,
     overrides: Route = () => undefined,
 ): FixtureGitHub {
     const commits: Commits = {
@@ -113,8 +125,13 @@ export function fixtureGitHub(
         [HEAD_COMMIT]: readSourceTree(afterRoot),
     };
     const requests: string[] = [];
+    const registry: Route = (url) =>
+        url === `${RAW}/${HEAD_COMMIT}/${FEATURE_REGISTRY_IN_REPOSITORY}`
+            ? respond(featureRegistryOf(majorFlags))
+            : undefined;
     const routes = [
         overrides,
+        registry,
         ...ROUTES,
     ];
 

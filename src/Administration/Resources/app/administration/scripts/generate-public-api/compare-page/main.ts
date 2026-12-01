@@ -5,16 +5,15 @@
  */
 import { startPage } from './page';
 
-/** Set by `build.ts`. */
-declare const PUBLIC_API_MAJOR_FLAGS: readonly string[];
-
 startPage({
     document,
     location: window.location,
     history: window.history,
     fetch: window.fetch.bind(window),
     caches: typeof caches === 'undefined' ? undefined : caches,
+    later: (callback, delay) => {
+        window.setTimeout(callback, delay);
+    },
     repository: 'shopware/shopware',
     administration: 'src/Administration/Resources/app/administration',
-    majorFlags: PUBLIC_API_MAJOR_FLAGS,
 });

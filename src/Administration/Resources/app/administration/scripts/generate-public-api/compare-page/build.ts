@@ -5,13 +5,14 @@
  *
  *     npm run build-public-api-page
  *
- * The bundle holds the generator and the break check of this checkout with its major flags. The page loads the
- * sources it compares from GitHub itself, so the folder can be opened as files or served from any static host.
+ * The bundle holds the generator and the break check of this checkout. The page reads stored reports from the
+ * Worker in `worker/`, and compares in the browser without one, so the folder can also be opened as files.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'vite';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../source/checkout';
+import { ADMINISTRATION_ROOT } from '../source/checkout';
+import { shortCommit } from '../source/commit-hash';
 import { repositoryOf, resolveCommit } from '../source/git-source-tree';
 
 const PAGE_ROOT = __dirname;
@@ -23,7 +24,6 @@ async function buildPage(): Promise<void> {
         root: PAGE_ROOT,
         logLevel: 'warn',
         define: {
-            PUBLIC_API_MAJOR_FLAGS: JSON.stringify(currentMajorFlags()),
             // A library build keeps both, and the browser has neither.
             'process.env.NODE_ENV': JSON.stringify('production'),
             __dirname: JSON.stringify('/'),
@@ -47,12 +47,13 @@ async function buildPage(): Promise<void> {
         },
     });
 
-    const generator = resolveCommit(repositoryOf(ADMINISTRATION_ROOT), 'HEAD').slice(0, 12);
+    const generator = shortCommit(resolveCommit(repositoryOf(ADMINISTRATION_ROOT), 'HEAD'));
 
     fs.writeFileSync(
         path.join(OUTPUT, 'index.html'),
         fs.readFileSync(path.join(PAGE_ROOT, 'index.html'), 'utf8').replace('%GENERATOR%', generator),
     );
+    fs.copyFileSync(path.join(PAGE_ROOT, 'worker/_headers'), path.join(OUTPUT, '_headers'));
 }
 
 buildPage().catch((error: unknown) => {

@@ -6,7 +6,8 @@
         "extension-tooling/*.mjs",
         "lighthouse-auth.js",
         "**/scripts/runNpmAudit.ts",
-        "scripts/generate-public-api/compare-page/main.ts"
+        "scripts/generate-public-api/compare-page/main.ts",
+        "scripts/generate-public-api/compare-page/worker/worker.ts"
     ],
     "dynamicallyLoaded": [
         "build/plugins.vite.ts",

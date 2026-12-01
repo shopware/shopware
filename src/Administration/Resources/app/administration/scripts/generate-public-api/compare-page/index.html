@@ -53,8 +53,13 @@
         #compare-submit:disabled { opacity: 0.5; cursor: progress; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+        .compare-line { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
         #compare-status { min-height: 1.5em; }
         #compare-status.is-error { color: var(--break); }
+        #compare-here { padding: 3px 12px; font-size: 0.9rem; }
+        .compare-note {
+            background: var(--allowed-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+        }
         #compare-progress { width: 100%; accent-color: var(--accent); }
 
         #compare-report { display: flex; flex-direction: column; gap: 14px; }
@@ -84,7 +89,8 @@
     <h1>Administration public API check</h1>
     <p class="lead">
         Compares two states of the Administration and lists what changed for plugins: breaks, new public API,
-        announced changes. The check runs in your browser on sources it loads from GitHub.
+        announced changes. For a pull request it shows the report of the pipeline. For anything else the check runs
+        in your browser on sources it loads from GitHub.
     </p>
 
     <form id="compare-form">
@@ -103,13 +109,16 @@
         </details>
     </form>
 
-    <p id="compare-status" role="status" aria-live="polite"></p>
+    <div class="compare-line">
+        <p id="compare-status" role="status" aria-live="polite"></p>
+        <button id="compare-here" type="button" hidden>Compare here</button>
+    </div>
     <progress id="compare-progress" hidden></progress>
     <section id="compare-report" aria-label="Report"></section>
 
     <footer>
-        Computed with the generator of commit <code>%GENERATOR%</code>. A pull request is compared with the commit
-        it branched off its base branch. The check in the pipeline decides whether a pull request may merge.
+        A pull request is compared with the commit it branched off its base branch, judged by the major flags of its
+        head. A comparison in this browser uses the checker of commit <code>%GENERATOR%</code>.
     </footer>
 </main>
 <script src="compare-page.js"></script>

@@ -5,6 +5,7 @@
  * files, raw.githubusercontent.com serves the contents, and both answer requests from any origin. A commit of a
  * fork is readable through the repository its pull request targets.
  */
+import { isCommitHash } from '../source/commit-hash';
 import { textOf } from './http';
 import type { HttpFetch, HttpResponse } from './http';
 import type { FileList, RemoteSource } from './remote-source-tree';
@@ -41,6 +42,10 @@ export class GitHubError extends Error {}
 export interface GitHub extends RemoteSource {
     /** The head of the pull request against the commit it branched off its base branch. */
     comparisonOfPullRequest(number: number): Promise<Comparison>;
+    /** The commit the pull request points at now. */
+    headOfPullRequest(number: number): Promise<string>;
+    /** A file of the commit by its path in the repository, not below the Administration folder. */
+    readRepositoryFile(commit: string, file: string): Promise<string>;
     /** The commit a branch, a tag or a hash names. */
     commitOf(revision: string): Promise<string>;
     /** The page of the line that a finding names as `<file>:<line>`. */
@@ -57,7 +62,6 @@ interface Tree {
     tree: Array<{ path: string; type: string; sha: string }>;
 }
 
-const COMMIT_HASH = /^[0-9a-f]{40}$/;
 const READ_ATTEMPTS = 3;
 
 const RATE_LIMITED = [
@@ -81,7 +85,7 @@ function encodeRevision(revision: string): string {
 
 /** Every commit goes into addresses unencoded, so only a hash is taken from an answer of GitHub. */
 function commitNamed(value: unknown, subject: string): string {
-    if (typeof value !== 'string' || !COMMIT_HASH.test(value)) {
+    if (!isCommitHash(value)) {
         throw new GitHubError(`GitHub named no commit for ${subject}.`);
     }
 
@@ -112,7 +116,7 @@ function apiFailure(response: HttpResponse, subject: string, hasToken: boolean):
 /** @private */
 export function createGitHub({ repository, administration, fetch: request, token }: GitHubOptions): GitHub {
     const prefix = `${administration}/`;
-    const filePath = (commit: string, file: string): string => `${commit}/${encodePath(`${prefix}${file}`)}`;
+    const repositoryPath = (commit: string, file: string): string => `${commit}/${encodePath(file)}`;
 
     const api = async (path: string, subject: string, accept: string): Promise<HttpResponse> => {
         const response = await request(`https://api.github.com/repos/${repository}/${path}`, {
@@ -129,10 +133,11 @@ export function createGitHub({ repository, administration, fetch: request, token
     const json = async <Body>(path: string, subject: string): Promise<Body> =>
         (await (await api(path, subject, 'application/vnd.github+json')).json()) as Body;
 
-    const readFile = async (commit: string, file: string, attempt = 1): Promise<string> => {
-        const response = await request(`https://raw.githubusercontent.com/${repository}/${filePath(commit, file)}`).catch(
-            () => /* A request without an answer is asked again like one with a bad answer. */ null,
-        );
+    /** `name` is how a failure names the file. */
+    const readFile = async (commit: string, file: string, name: string, attempt = 1): Promise<string> => {
+        const response = await request(
+            `https://raw.githubusercontent.com/${repository}/${repositoryPath(commit, file)}`,
+        ).catch(() => /* A request without an answer is asked again like one with a bad answer. */ null);
 
         if (response?.ok) {
             return textOf(response);
@@ -143,20 +148,25 @@ export function createGitHub({ repository, administration, fetch: request, token
         }
 
         if (attempt < READ_ATTEMPTS) {
-            return readFile(commit, file, attempt + 1);
+            return readFile(commit, file, name, attempt + 1);
         }
 
-        throw new GitHubError(`GitHub did not deliver ${file} of commit ${commit}.`);
+        throw new GitHubError(`GitHub did not deliver ${name} of commit ${commit}.`);
+    };
+
+    const pullRequestOf = async (number: number): Promise<{ subject: string; head: string; baseBranch: string }> => {
+        const subject = `pull request #${number}`;
+        const { head, base } = await json<PullRequest>(`pulls/${number}`, subject);
+
+        return { subject, head: commitNamed(head.sha, `the head of ${subject}`), baseBranch: base.ref };
     };
 
     return {
         async comparisonOfPullRequest(number) {
-            const subject = `pull request #${number}`;
-            const pullRequest = await json<PullRequest>(`pulls/${number}`, subject);
-            const head = commitNamed(pullRequest.head.sha, `the head of ${subject}`);
+            const { subject, head, baseBranch } = await pullRequestOf(number);
             // The changed files are only on the first page, and the merge base is on every page.
             const comparison = await json<{ merge_base_commit: { sha: string } }>(
-                `compare/${encodeRevision(pullRequest.base.ref)}...${head}?per_page=1&page=2`,
+                `compare/${encodeRevision(baseBranch)}...${head}?per_page=1&page=2`,
                 subject,
             );
             const base = commitNamed(comparison.merge_base_commit.sha, `the merge base of ${subject}`);
@@ -164,15 +174,19 @@ export function createGitHub({ repository, administration, fetch: request, token
             // After a merge with a merge commit, the base branch holds the head, so the head is its own merge base.
             if (base === head) {
                 throw new GitHubError(
-                    `The head of ${subject} is already part of ${pullRequest.base.ref}. Compare two revisions instead.`,
+                    `The head of ${subject} is already part of ${baseBranch}. Compare two revisions instead.`,
                 );
             }
 
             return { base, head };
         },
 
+        async headOfPullRequest(number) {
+            return (await pullRequestOf(number)).head;
+        },
+
         async commitOf(revision) {
-            if (COMMIT_HASH.test(revision)) {
+            if (isCommitHash(revision)) {
                 return revision;
             }
 
@@ -198,12 +212,14 @@ export function createGitHub({ repository, administration, fetch: request, token
             );
         },
 
-        readFile: (commit, file) => readFile(commit, file),
+        readFile: (commit, file) => readFile(commit, `${prefix}${file}`, file),
+
+        readRepositoryFile: (commit, file) => readFile(commit, file, file),
 
         sourceUrl(commit, at) {
             const separator = at.lastIndexOf(':');
 
-            return `https://github.com/${repository}/blob/${filePath(commit, at.slice(0, separator))}#L${at.slice(separator + 1)}`;
+            return `https://github.com/${repository}/blob/${repositoryPath(commit, `${prefix}${at.slice(0, separator)}`)}#L${at.slice(separator + 1)}`;
         },
     };
 }

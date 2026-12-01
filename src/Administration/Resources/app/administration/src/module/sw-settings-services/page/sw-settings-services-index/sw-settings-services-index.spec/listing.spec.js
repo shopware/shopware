@@ -45,6 +45,27 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index listin
         ]);
     });
 
+    it('renders the page without the registry links when the registry cannot be reached', async () => {
+        Shopware.Service('serviceRegistryClient').getCurrentRevision.mockImplementationOnce(async () => {
+            throw new TypeError('Failed to fetch');
+        });
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+
+        const page = await mountPage();
+        await flushPromises();
+
+        const hero = page.getComponent(SwSettingsServicesHero);
+        expect(hero.props('documentationLink')).toBe('');
+        expect(hero.props('feedbackLink')).toBe('');
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(2);
+        expect(page.findComponent(SwSettingsServicesGrantPermissionsCard).exists()).toBe(false);
+        expect(page.findAll('.sw-settings-services__footer a')).toHaveLength(0);
+        expect(page.getComponent(SwSettingsServicesDeactivateModal).props('feedbackLink')).toBeUndefined();
+        expect(createNotification).not.toHaveBeenCalled();
+
+        createNotification.mockRestore();
+    });
+
     it('shows correct links in the footer', async () => {
         const page = await mountPage();
         await flushPromises();

@@ -130,16 +130,20 @@ export default Shopware.Component.wrapComponentConfig({
         const shopwareServicesStore = useShopwareServicesStore();
         const sessionStore = useSession();
 
+        void serviceRegistryClient
+            .getCurrentRevision(sessionStore.currentLocale.value ?? 'en-GB')
+            .then((serviceRevisions) => {
+                shopwareServicesStore.revisions = serviceRevisions;
+            })
+            .catch(() => {
+                // without the registry's revision the page only leaves out its links and the grant permissions card
+            });
+
         Promise.all([
             this.reloadServices(),
             shopwareServicesService.getServicesContext().then((servicesConsent) => {
                 shopwareServicesStore.config = servicesConsent;
             }),
-            serviceRegistryClient
-                .getCurrentRevision(sessionStore.currentLocale.value ?? 'en-GB')
-                .then((serviceRevisions) => {
-                    shopwareServicesStore.revisions = serviceRevisions;
-                }),
         ])
             .then(() => {
                 this.suspended = false;

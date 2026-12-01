@@ -17,4 +17,10 @@ describe('src/module/sw-settings-services/component/sw-settings-services-hero', 
             'https://docs.shopware.com/en/shopware-6-en/shopware-services',
         );
     });
+
+    it('leaves out the links it has no address for', async () => {
+        const hero = await mount(SwSettingsServicesHero);
+
+        expect(hero.find('.sw-settings-services-hero__actions').exists()).toBe(false);
+    });
 });

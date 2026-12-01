@@ -19,8 +19,8 @@
         />
 
         <sw-settings-services-hero
-            :documentation-link="currentRevision.links['docs-url']"
-            :feedback-link="currentRevision.links['feedback-url']"
+            :documentation-link="currentRevision?.links['docs-url']"
+            :feedback-link="currentRevision?.links['feedback-url']"
         />
 
         <sw-extension-component-section
@@ -104,7 +104,7 @@
             </mt-banner>
 
             <sw-settings-services-grant-permissions-card
-                v-if="!consentGiven && !config.disabled && services.length > 0"
+                v-if="currentRevision && !consentGiven && !config.disabled && services.length > 0"
                 :docs-link="currentRevision.links['docs-url']"
             />
 
@@ -206,21 +206,23 @@
             </div>
 
             <div class="sw-settings-services__footer">
-                <a
-                    class="mt-link--external"
-                    :href="currentRevision.links['docs-url']"
-                    target="_blank"
-                >
-                    {{ $t('sw-settings-services.index.label-documentation-link') }}
-                </a>
+                <template v-if="currentRevision">
+                    <a
+                        class="mt-link--external"
+                        :href="currentRevision.links['docs-url']"
+                        target="_blank"
+                    >
+                        {{ $t('sw-settings-services.index.label-documentation-link') }}
+                    </a>
 
-                <a
-                    class="mt-link--external"
-                    :href="currentRevision.links['tos-url']"
-                    target="_blank"
-                >
-                    {{ $t('sw-settings-services.index.label-tos-link') }}
-                </a>
+                    <a
+                        class="mt-link--external"
+                        :href="currentRevision.links['tos-url']"
+                        target="_blank"
+                    >
+                        {{ $t('sw-settings-services.index.label-tos-link') }}
+                    </a>
+                </template>
 
                 <sw-settings-services-revoke-permissions-modal
                     v-if="!config.disabled && config.permissionsConsent"
@@ -230,7 +232,7 @@
                 <sw-settings-services-deactivate-modal
                     v-if="!config.disabled && (servicesEnabled || services.length > 0)"
                     :services-with-account-requirement="servicesWithAccountRequirement"
-                    :feedback-link="currentRevision.links['feedback-url']"
+                    :feedback-link="currentRevision?.links['feedback-url']"
                 />
             </div>
         </div>

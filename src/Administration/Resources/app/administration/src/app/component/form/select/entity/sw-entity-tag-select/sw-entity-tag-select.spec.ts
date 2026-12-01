@@ -68,17 +68,20 @@ describe('src/app/component/form/select/entity/sw-entity-tag-select', () => {
         const { search } = swEntityTagSelect.methods as {
             search: (this: Record<string, unknown>) => void;
         };
-        const repository = { create: jest.fn() };
+        const repository = { create: jest.fn(() => ({ id: -1, name: '' })) };
         const context: Record<string, unknown> = {
             searchTerm: 'Sum',
             tagExists: false,
             resultCollection: [],
+            entityCollection: { context: {} },
             filterSearchGeneratedTags: jest.fn(),
             checkTagExists: jest.fn(() => Promise.resolve()),
             $super: jest.fn(() => {
                 context.searchTerm = 'Sal';
                 return Promise.resolve();
             }),
+            $t: jest.fn(() => 'Add'),
+            $nextTick: jest.fn(),
             repository,
         };
 

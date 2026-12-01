@@ -592,8 +592,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
 
         /**
-         * @behavior
-         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @characterization
          * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {

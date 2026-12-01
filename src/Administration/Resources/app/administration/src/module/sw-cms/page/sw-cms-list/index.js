@@ -6,6 +6,7 @@ import './sw-cms-list.scss';
 
 const { Mixin, Context } = Shopware;
 const { Criteria } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -361,11 +362,11 @@ export default {
                 return false;
             }
 
-            if (cmsPage.type === 'product_list') {
+            if (cmsPage.type === CMS.PAGE_TYPES.LISTING) {
                 return this.defaultCategoryId !== cmsPage.id;
             }
 
-            if (cmsPage.type === 'product_detail') {
+            if (cmsPage.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return this.defaultProductId !== cmsPage.id;
             }
 
@@ -393,7 +394,7 @@ export default {
             let configKey = 'category_cms_page';
 
             const { id, type } = this.newDefaultLayout;
-            if (type === 'product_detail') {
+            if (type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 this.defaultProductId = id;
                 configKey = 'product_cms_page';
             } else {
@@ -645,10 +646,10 @@ export default {
             let snippetKey;
 
             switch (page.type) {
-                case 'product_detail':
+                case CMS.PAGE_TYPES.PRODUCT_DETAIL:
                     snippetKey = 'sw-cms.general.deleteDisabledProductToolTip';
                     break;
-                case 'landingpage':
+                case CMS.PAGE_TYPES.LANDING:
                     snippetKey = 'sw-cms.general.deleteDisabledLandingPageToolTip';
                     break;
                 default:

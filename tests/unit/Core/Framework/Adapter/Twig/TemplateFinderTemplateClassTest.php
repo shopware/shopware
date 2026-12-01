@@ -20,8 +20,6 @@ use Twig\Loader\ArrayLoader;
  */
 #[Package('framework')]
 #[CoversClass(TemplateFinder::class)]
-#[CoversClass(HierarchyAwareLoader::class)]
-#[CoversClass(CurrentNamespaceHierarchy::class)]
 class TemplateFinderTemplateClassTest extends TestCase
 {
     /**

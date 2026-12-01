@@ -5,12 +5,14 @@
         "eslint-rules/**/index.js",
         "extension-tooling/*.mjs",
         "lighthouse-auth.js",
-        "**/scripts/runNpmAudit.ts"
+        "**/scripts/runNpmAudit.ts",
+        "scripts/generate-public-api/compare-page/main.ts"
     ],
     "dynamicallyLoaded": [
         "build/plugins.vite.ts",
         "build/vue-setup-transform/index.js",
         "scripts/extensionTooling/jest-results-processor.js",
+        "scripts/generate-public-api/compare-page/browser-stubs/*.ts",
         "src/app/assets/scss/mixins.scss",
         "src/app/assets/scss/variables.scss",
         "src/core/factory/state-deprecated.factory.js",
@@ -79,7 +81,8 @@
         "~scss/**",
         "**/_mocks_/entity-schema.json",
         "**/entity-schema-definition",
-        "**/component-imports"
+        "**/component-imports",
+        "**/compare-page.js"
     ],
     "ignoreExports": [
         { "file": "src/**/*.store.ts", "exports": ["default"] },

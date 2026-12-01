@@ -7,7 +7,15 @@ tags: [dal, media, thumbnails, indexing, opensearch]
 
 ## Context
 
-Storefront cover reads need thumbnail dimensions and URLs alongside the media entity.
+### Benchmark setup
+
+The benchmark used a generated Shopware 6.7.16.0 catalog with about 19 million products including variants, 51 million media records and 205 million thumbnail rows.
+It ran on AWS with a 16-vCPU, 128-GiB application server hosting PHP, OpenSearch and Redis, and a separate 8-vCPU, 64-GiB RDS MySQL instance.
+We compared stock and patched indexing on the same infrastructure, using one producer and 20 concurrent Messenger workers for admin OpenSearch, measuring through queue drain, and a separate synchronous CLI run for the media DAL indexer.
+
+### Media indexing costs
+
+Storefront pages use thumbnail dimensions and URLs alongside media entities to display product cover images.
 Shopware 6.7 stores the thumbnail records in `media_thumbnail` and a PHP-serialized copy of the collection in `media.thumbnails_ro`.
 The copy saves an association query on reads, but the media DAL indexer must fetch the thumbnail entities and update every media row during a full rebuild, including media with no thumbnails.
 
@@ -15,7 +23,7 @@ Admin OpenSearch indexing has a separate cost even though its producer only need
 For entities without an auto-increment field, the stock DAL iterator uses offset pagination, so later pages revisit all earlier entries.
 Changing the pagination fixes that repeated work, but scanning the clustered primary index still means traversing pages that store media rows.
 
-On a 51.3-million-media fixture, the media tablespace occupied 624 GiB and InnoDB attributed 598 GiB to its clustered primary index, including 522 GiB of leaf pages.
+In our benchmark, the media tablespace occupied 624 GiB and InnoDB attributed 598 GiB to its clustered primary index, including 522 GiB of leaf pages.
 The serialized thumbnail collections alone accounted for 242 GiB of row payload.
 Stock admin indexing examined 62.59 billion entries to produce its first 11.19 million documents in two hours.
 The DAL media indexer processed 1.13 million media in one hour.
@@ -29,7 +37,7 @@ For the full catalog, two models estimate total runtime from the start of each s
 
 The constant-rate estimate assumes the producer can sustain 798 documents/s for admin indexing and the DAL indexer can sustain 234 media/s.
 The quadratic estimate accounts for the increasing number of entries skipped on each page and assumes a constant cost per examined entry.
-The DAL projection is especially uncertain because its one-hour sample covered only 2.2% of the catalog. [XL measurements and estimation method](https://github.com/shopware/shopware/issues/23422)
+The DAL projection is especially uncertain because its one-hour sample covered only 2.2% of the catalog. [Benchmark measurements and estimation method](https://github.com/shopware/shopware/issues/23422)
 
 ## Decision
 
@@ -63,7 +71,7 @@ Other UUID-keyed definitions gain cursor pagination without having to add an ind
 
 Once the projection serves reads and old workers have stopped writing serialized collections, set existing `thumbnails_ro` values to NULL in batches of 1,000 in the regular 6.7 migration.
 Waiting for the destructive column drop would leave shops paying the scan cost of the old rows in the meantime.
-On XL, an instant drop took 0.6 seconds and left the 522 GiB primary leaf footprint unchanged.
+In our benchmark, an instant drop took 0.6 seconds and left the 522 GiB primary leaf footprint unchanged.
 After explicitly clearing the restored blobs and allowing InnoDB purge to catch up, the reported primary leaf footprint was 39.3 GiB.
 The tablespace file remained about 624 GiB, so the improved scan speed did not depend on returning disk space to the filesystem.
 
@@ -72,7 +80,7 @@ With the blobs still populated, an earlier run using the covering index finished
 Even with smaller clustered rows, the 1.20 GiB secondary index gives the count and UUID page queries a much narrower tree to scan.
 Both cleared-table runs below indexed all 51,300,522 documents with 20 workers and zero failed messages or shards.
 
-| Cleared XL table | Admin OpenSearch producer | Start through queue drain |
+| Benchmark with cleared thumbnail blobs | Admin OpenSearch producer | Start through queue drain |
 | --- | ---: | ---: |
 | UUID cursor, no dedicated index | 18m 24s | 18m 39s |
 | UUID cursor using the covering index | 3m 55s | 6m 10s |
@@ -82,7 +90,7 @@ The cleanup makes existing rows cheaper to traverse, and the covering index lets
 
 Shopware 6.7.2.0 used the same split between regular and destructive migrations when it introduced `media_thumbnail.media_thumbnail_size_id`.
 The regular migration backfilled existing thumbnails in batches of 10,000, and the destructive phase repeated the backfill before enforcing `NOT NULL`. [6.7.2.0 thumbnail-size migration](https://github.com/shopware/shopware/blob/v6.7.2.0/src/Core/Migration/V6_7/Migration1753191228AddMediaThumbnailSizeIdToMediaThumbnail.php)
-For the larger serialized values cleared here, the XL trials found comparable throughput with 1,000-row batches and shorter individual writes.
+For the larger serialized values cleared here, the benchmark found comparable throughput with 1,000-row batches and shorter individual writes.
 
 Earlier regular migrations also built secondary indexes directly on populated `media` tables.
 Shopware 6.6 indexed the file extension, name and hash, and 6.7 added composite indexes for upload-time and folder queries. [File indexes](https://github.com/shopware/shopware/blob/v6.7.16.0/src/Core/Migration/V6_6/Migration1738661307AddMediaIndices.php) · [Upload-time index](https://github.com/shopware/shopware/blob/v6.7.16.0/src/Core/Migration/V6_7/Migration1771342632AddCorruptedMediaHandlerIndices.php) · [Folder index](https://github.com/shopware/shopware/blob/v6.7.16.0/src/Core/Migration/V6_7/Migration1780325388AddMediaFolderCreatedAtIndex.php)
@@ -100,10 +108,10 @@ Using the existing key solves pagination once across eligible definitions and le
 ## Consequences
 
 - **Storefront reads.** Implicit cover reads keep one DAL query and perform aggregation and hydration at read time.
-  On the XL fixture, warm 24-product listing responses had medians of 538 ms with the BLOB and 543 ms with the projection.
+  In our benchmark, warm 24-product listing responses had medians of 538 ms with the BLOB and 543 ms with the projection.
   First visits measured 893 ms and 923 ms respectively.
   The projection and explicit association produced matching thumbnail URLs.
-- **Upgrade cost.** Clearing the XL fixture took 6h 20m including batch-size experiments, so large shops should budget a maintenance window for the 6.7 migration.
+- **Upgrade cost.** Clearing the thumbnail blobs in our benchmark took 6h 20m including batch-size experiments, so large shops should budget a maintenance window for the 6.7 migration.
   Building the secondary index took 89m 37s with populated blobs, 92m 40s after an instant drop with physically unchanged rows, and 2m 00s after clearing and purge.
   Although cleanup made the index build about 45 times faster, cleanup plus build took about 6h 22m.
   The return on that one-time cost is cheaper recurring scans and retirement of the DAL thumbnail rewrite.

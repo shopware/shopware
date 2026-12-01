@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -452,6 +453,35 @@ class ServiceLifecycleTest extends TestCase
         $this->logger->expects($this->once())->method('debug')->with('Installed service "MyCoolService"');
 
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
+    }
+
+    /**
+     * @param list<Gate> $satisfiedGates
+     */
+    #[TestWith([[Gate::INSTALLATION, Gate::PRIVILEGES], true])]
+    #[TestWith([[Gate::INSTALLATION], false])]
+    #[TestWith([[Gate::PRIVILEGES], false])]
+    #[TestWith([[], false])]
+    public function testConvertsAppOnInstallOnlyWhenInstallationAndPrivilegeRequirementsAreMet(array $satisfiedGates, bool $converts): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsValidator
+            ->method('isSatisfied')
+            ->willReturnCallback(static fn (array $requirements, Gate $gate): bool => \in_array($gate, $satisfiedGates, true));
+
+        static::assertSame($converts, $this->createLifecycle($this->buildAppRepository())->convertsAppOnInstall($this->entry));
+    }
+
+    public function testConvertsAppOnInstallIsFalseWhenAppInfoCannotBeFetched(): void
+    {
+        $client = static::createStub(ServiceClient::class);
+        $client->method('latestAppInfo')->willThrowException(ServiceException::missingAppVersionInformation('app-version'));
+        $factory = static::createStub(ServiceClientFactory::class);
+        $factory->method('newFor')->willReturn($client);
+
+        $this->requirementsValidator->expects($this->never())->method('isSatisfied');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry));
     }
 
     public function testInstallDoesNotActivateIfRegistryEntrySpecifiesNotTo(): void

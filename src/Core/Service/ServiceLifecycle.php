@@ -81,6 +81,21 @@ class ServiceLifecycle
     }
 
     /**
+     * Whether {@see install()} would convert an installed app of the same name into this service.
+     */
+    public function convertsAppOnInstall(ServiceEntry $entry): bool
+    {
+        try {
+            $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo();
+        } catch (ServiceException) {
+            return false;
+        }
+
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::INSTALLATION)
+            && $this->privilegeRequirementsMet($appInfo);
+    }
+
+    /**
      * A new version of an installed service was published: update it in place if the new version's
      * installation-gating requirements are met, otherwise uninstall it (the new version may no longer
      * be allowed to exist here).
@@ -226,7 +241,7 @@ class ServiceLifecycle
         if ($appId) {
             // Converting without the privilege requirements met revokes all privileges and breaks a working app;
             // keep the app until a later install run finds them met.
-            if (!$this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::PRIVILEGES)) {
+            if (!$this->privilegeRequirementsMet($appInfo)) {
                 $this->logger->debug(\sprintf('Not converting app "%s" into a service: its privilege requirements are not met', $entry->name));
 
                 return false;
@@ -345,6 +360,11 @@ class ServiceLifecycle
         $manifest->getMetadata()->setSelfManaged(true);
 
         return $manifest;
+    }
+
+    private function privilegeRequirementsMet(AppInfo $appInfo): bool
+    {
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::PRIVILEGES);
     }
 
     private function upgradeAppToService(string $appId, ServiceEntry $entry, AppInfo $appInfo, Context $context): bool

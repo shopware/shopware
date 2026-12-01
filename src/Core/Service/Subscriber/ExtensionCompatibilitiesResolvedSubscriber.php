@@ -5,8 +5,8 @@ namespace Shopware\Core\Service\Subscriber;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Update\Event\ExtensionCompatibilitiesResolvedEvent;
 use Shopware\Core\Framework\Update\Services\ExtensionCompatibility;
+use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client;
-use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -15,8 +15,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 #[Package('framework')]
 class ExtensionCompatibilitiesResolvedSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly Client $serviceRegistryClient)
-    {
+    public function __construct(
+        private readonly Client $serviceRegistryClient,
+        private readonly ServiceLifecycle $serviceLifecycle,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -28,12 +30,17 @@ class ExtensionCompatibilitiesResolvedSubscriber implements EventSubscriberInter
 
     public function markAppsWithServiceAsCompatible(ExtensionCompatibilitiesResolvedEvent $event): void
     {
-        $serviceNames = array_map(static fn (ServiceEntry $entry) => $entry->name, $this->serviceRegistryClient->getActive());
+        $services = [];
+        foreach ($this->serviceRegistryClient->getActive() as $entry) {
+            $services[$entry->name] = $entry;
+        }
 
         $compatibilities = [];
         foreach ($event->compatibilities as $compatibility) {
-            if (\in_array($compatibility['name'], $serviceNames, true)) {
-                // this app is a service
+            $service = $services[$compatibility['name']] ?? null;
+
+            // The update wizard deactivates the app; only the conversion into the service activates it again.
+            if ($service !== null && $this->serviceLifecycle->convertsAppOnInstall($service)) {
                 $compatibility['statusName'] = ExtensionCompatibility::PLUGIN_COMPATIBILITY_UPDATABLE_FUTURE;
                 $compatibility['statusMessage'] = 'With new Shopware version';
                 $compatibility['statusColor'] = 'yellow';

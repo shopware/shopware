@@ -15,7 +15,6 @@ use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Notification\NotificationService;
-use Shopware\Core\Framework\Store\Services\AbstractExtensionDataProvider;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Api\PermissionController;
@@ -191,7 +190,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ExtensionCompatibilitiesResolvedSubscriber::class)
         ->args([
             service(Client::class),
-            service(AbstractExtensionDataProvider::class),
+            service(ServiceLifecycle::class),
         ])
         ->tag('kernel.event_subscriber');
 

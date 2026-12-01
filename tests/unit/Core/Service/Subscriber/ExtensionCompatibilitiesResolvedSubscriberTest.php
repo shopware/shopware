@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Store\Struct\ExtensionCollection;
 use Shopware\Core\Framework\Update\Event\ExtensionCompatibilitiesResolvedEvent;
 use Shopware\Core\Framework\Update\Services\ExtensionCompatibility;
 use Shopware\Core\Framework\Update\Struct\Version;
+use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client as ServiceRegistryClient;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
@@ -25,6 +26,8 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
 {
     private ServiceRegistryClient&MockObject $serviceRegistryClient;
 
+    private ServiceLifecycle&MockObject $serviceLifecycle;
+
     private Version $update;
 
     protected function setUp(): void
@@ -37,40 +40,16 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
         ]);
 
         $this->serviceRegistryClient = $this->createMock(ServiceRegistryClient::class);
+        $this->serviceLifecycle = $this->createMock(ServiceLifecycle::class);
     }
 
-    public function testAppWithSameNameAsServiceIsMarkedAsUpdatableFuture(): void
+    public function testAppConvertedIntoServiceIsMarkedAsUpdatableFuture(): void
     {
-        $compatibilities = [
-            [
-                'name' => 'TestApp',
-                'managedByComposer' => false,
-                'installedVersion' => '1.0.0',
-                'statusVariant' => 'error',
-                'statusColor' => null,
-                'statusMessage' => '',
-                'statusName' => ExtensionCompatibility::PLUGIN_COMPATIBILITY_NOT_IN_STORE,
-            ],
-        ];
+        $entry = new ServiceEntry('TestApp', 'TestApp', 'https://www.testapp.com', '/', true, ServiceStatus::ACTIVE);
+        $this->serviceRegistryClient->expects($this->once())->method('getActive')->willReturn([$entry]);
+        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry)->willReturn(true);
 
-        $this->serviceRegistryClient->expects($this->once())
-            ->method('getActive')
-            ->willReturn([
-                new ServiceEntry('TestApp', 'TestApp', 'https://www.testapp.com', '/', true, ServiceStatus::ACTIVE),
-            ]);
-
-        $subscriber = new ExtensionCompatibilitiesResolvedSubscriber(
-            $this->serviceRegistryClient,
-        );
-
-        $event = new ExtensionCompatibilitiesResolvedEvent(
-            $this->update,
-            new ExtensionCollection([]),
-            $compatibilities,
-            Context::createDefaultContext(),
-        );
-
-        $subscriber->markAppsWithServiceAsCompatible($event);
+        $event = $this->dispatch();
 
         static::assertCount(1, $event->compatibilities);
         static::assertSame('updatableFuture', $event->compatibilities[0]['statusName']);
@@ -79,37 +58,49 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
         static::assertNull($event->compatibilities[0]['statusVariant']);
     }
 
-    public function testIncompatibleAppWithNoServiceIsMarkedAsNotInStore(): void
+    public function testAppNotConvertedIntoServiceKeepsItsCompatibility(): void
     {
-        $compatibilities = [
-            [
-                'name' => 'TestApp',
-                'managedByComposer' => false,
-                'installedVersion' => '1.0.0',
-                'statusVariant' => 'error',
-                'statusColor' => null,
-                'statusMessage' => '',
-                'statusName' => ExtensionCompatibility::PLUGIN_COMPATIBILITY_NOT_IN_STORE,
-            ],
-        ];
+        $entry = new ServiceEntry('TestApp', 'TestApp', 'https://www.testapp.com', '/', true, ServiceStatus::ACTIVE);
+        $this->serviceRegistryClient->expects($this->once())->method('getActive')->willReturn([$entry]);
+        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry)->willReturn(false);
 
-        $this->serviceRegistryClient->expects($this->once())
-            ->method('getActive')
-            ->willReturn([]);
+        $this->assertCompatibilityUnchanged($this->dispatch());
+    }
 
-        $subscriber = new ExtensionCompatibilitiesResolvedSubscriber(
-            $this->serviceRegistryClient,
-        );
+    public function testAppWithoutServiceKeepsItsCompatibility(): void
+    {
+        $this->serviceRegistryClient->expects($this->once())->method('getActive')->willReturn([]);
+        $this->serviceLifecycle->expects($this->never())->method('convertsAppOnInstall');
 
+        $this->assertCompatibilityUnchanged($this->dispatch());
+    }
+
+    private function dispatch(): ExtensionCompatibilitiesResolvedEvent
+    {
         $event = new ExtensionCompatibilitiesResolvedEvent(
             $this->update,
             new ExtensionCollection([]),
-            $compatibilities,
+            [
+                [
+                    'name' => 'TestApp',
+                    'managedByComposer' => false,
+                    'installedVersion' => '1.0.0',
+                    'statusVariant' => 'error',
+                    'statusColor' => null,
+                    'statusMessage' => '',
+                    'statusName' => ExtensionCompatibility::PLUGIN_COMPATIBILITY_NOT_IN_STORE,
+                ],
+            ],
             Context::createDefaultContext(),
         );
 
-        $subscriber->markAppsWithServiceAsCompatible($event);
+        (new ExtensionCompatibilitiesResolvedSubscriber($this->serviceRegistryClient, $this->serviceLifecycle))->markAppsWithServiceAsCompatible($event);
 
+        return $event;
+    }
+
+    private function assertCompatibilityUnchanged(ExtensionCompatibilitiesResolvedEvent $event): void
+    {
         static::assertCount(1, $event->compatibilities);
         static::assertSame('notInStore', $event->compatibilities[0]['statusName']);
         static::assertSame('', $event->compatibilities[0]['statusMessage']);

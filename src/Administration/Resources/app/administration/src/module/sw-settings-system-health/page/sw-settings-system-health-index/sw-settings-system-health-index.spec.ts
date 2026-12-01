@@ -33,6 +33,10 @@ async function createWrapper(getChecks: jest.Mock, run = jest.fn(() => Promise.r
                 'mt-card': {
                     template: '<div><div class="card-header"><slot name="headerRight"></slot></div><slot></slot></div>',
                 },
+                'mt-banner': {
+                    props: ['variant'],
+                    template: '<div class="summary" :data-variant="variant"><slot></slot></div>',
+                },
                 'sw-settings-system-health-check-row': {
                     props: ['check', 'isRunning'],
                     emits: ['run'],
@@ -73,6 +77,47 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
             'sw-settings-system-health.group.not-run 1',
         ]);
         expect(wrapper.findAll('.check-row').map((row) => row.attributes('data-name'))).toEqual(['AppUrlVerification']);
+    });
+
+    it.each([
+        {
+            state: 'every check passed',
+            results: [{}, {}],
+            variant: 'positive',
+            message: 'sw-settings-system-health.summary.passed',
+        },
+        {
+            state: 'every check passed, one with an outdated result',
+            results: [{}, { stale: true }],
+            variant: 'positive',
+            message: 'sw-settings-system-health.summary.passed sw-settings-system-health.summary.outdated',
+        },
+        {
+            state: 'a check failed',
+            results: [{ status: 'ERROR' as const }, { status: 'WARNING' as const }],
+            variant: 'critical',
+            message: 'sw-settings-system-health.summary.attention',
+        },
+        {
+            state: 'a check warns',
+            results: [{ status: 'WARNING' as const }, null],
+            variant: 'attention',
+            message: 'sw-settings-system-health.summary.attention',
+        },
+        {
+            state: 'a check never ran',
+            results: [{}, null],
+            variant: 'neutral',
+            message: 'sw-settings-system-health.summary.not-run',
+        },
+    ])('should sum up the checks when $state', async ({ results, variant, message }) => {
+        const { wrapper } = await createWrapper(
+            jest.fn(() => Promise.resolve(results.map((result, index) => check(`Check${index}`, 'FEATURE', result)))),
+        );
+
+        const summary = wrapper.find('.summary');
+        expect(summary.attributes('data-variant')).toBe(variant);
+        expect(summary.text()).toBe(message);
     });
 
     it('should show a check as running until its result is newer', async () => {

@@ -26,6 +26,35 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[CoversClass(ElasticsearchEntityAggregator::class)]
 class ElasticsearchEntityAggregatorTest extends TestCase
 {
+    public function testSearchFailureCanPreventSqlFacetFallback(): void
+    {
+        $criteria = (new Criteria())->setTerm('shoe');
+        $criteria->addAggregation(new TermsAggregation('manufacturer', 'manufacturerId'));
+        $definition = new ProductDefinition();
+        $context = Context::createDefaultContext();
+        $error = new \RuntimeException('OpenSearch unavailable');
+        $client = static::createStub(Client::class);
+        $client->method('search')->willThrowException($error);
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowSearch')->willReturn(true);
+        $helper->expects($this->once())->method('handleSearchException')
+            ->with($error, $definition, $context, $criteria)->willThrowException($error);
+        $sql = $this->createMock(EntityAggregatorInterface::class);
+        $sql->expects($this->never())->method('aggregate');
+        $aggregator = new ElasticsearchEntityAggregator(
+            $helper,
+            $client,
+            $sql,
+            static::createStub(AbstractElasticsearchAggregationHydrator::class),
+            new EventDispatcher(),
+            '5s',
+            'dfs_query_then_fetch',
+        );
+
+        static::expectExceptionObject($error);
+        $aggregator->aggregate($definition, $criteria, $context);
+    }
+
     public function testNoAggregations(): void
     {
         $criteria = new Criteria();

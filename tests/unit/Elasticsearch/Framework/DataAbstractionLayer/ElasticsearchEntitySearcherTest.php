@@ -334,7 +334,7 @@ class ElasticsearchEntitySearcherTest extends TestCase
             ->willThrowException(new RuntimeException());
 
         $helper = $this->createMock(ElasticsearchHelper::class);
-        $helper->expects($this->once())->method('logAndThrowException');
+        $helper->expects($this->once())->method('handleSearchException');
         $helper->method('allowSearch')->willReturn(true);
 
         $searcher = new ElasticsearchEntitySearcher(

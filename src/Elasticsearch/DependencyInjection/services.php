@@ -157,6 +157,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             param('elasticsearch.search.term_max_words'),
             service(ElasticsearchTokenizer::class),
+            param('shopware.product.search_keyword.indexing'),
         ]);
 
     $services->set(ElasticsearchIndexingUtils::class)
@@ -326,7 +327,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->decorate(SearchKeywordUpdater::class, null, -50000)
         ->args([
             service(SearchKeywordReplacement::class . '.inner'),
-            service(ElasticsearchHelper::class),
         ])
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 

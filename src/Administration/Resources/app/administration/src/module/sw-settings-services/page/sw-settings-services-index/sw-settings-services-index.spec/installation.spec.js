@@ -1,4 +1,4 @@
-import { MtButton, MtBanner } from '@shopware-ag/meteor-component-library';
+import { MtButton } from '@shopware-ag/meteor-component-library';
 import SwSettingsServicesSyncModal from '../../../component/sw-settings-services-sync-modal';
 import { mountPage, registerServiceMocks, resetServicesConfig } from './create-wrapper';
 
@@ -233,19 +233,63 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         expect(page.find('.sw-settings-services-index__installing-card-progress').exists()).toBe(false);
     });
 
-    it('leaves out the progress when the available services cannot be loaded', async () => {
+    it('offers a retry instead of the spinner when the available services cannot be loaded', async () => {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
         shopwareServicesService.getInstalledServices.mockImplementation(async () => []);
         shopwareServicesService.getAvailableServices.mockImplementation(async () => {
             throw new Error('registry unavailable');
         });
 
+        const page = await mountPage(progressMocks);
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        const registryBanner = page.get('.sw-settings-services-index__registry-error-banner');
+
+        let finishLoading;
+        shopwareServicesService.getAvailableServices.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    finishLoading = resolve;
+                }),
+        );
+
+        const retryButton = registryBanner.getComponent(MtButton);
+        await retryButton.trigger('click');
+
+        expect(retryButton.props('isLoading')).toBe(true);
+        expect(page.find('.sw-settings-services-index__registry-error-banner').exists()).toBe(true);
+
+        finishLoading([{ name: 'first-service-name' }]);
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__registry-error-banner').exists()).toBe(false);
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('0 of 1 services installed');
+    });
+
+    it('stops polling for good when the page is left while the available services are loading', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        let finishLoading;
+        shopwareServicesService.getInstalledServices.mockImplementation(async () => []);
+        shopwareServicesService.getAvailableServices.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    finishLoading = resolve;
+                }),
+        );
+
         const page = await mountPage();
         await flushPromises();
 
-        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(true);
-        expect(page.find('.sw-settings-services-index__installing-card-progress').exists()).toBe(false);
-        expect(page.findComponent(MtBanner).exists()).toBe(false);
+        page.unmount();
+        finishLoading([{ name: 'first-service-name' }]);
+        await flushPromises();
+
+        const callsAfterLeaving = shopwareServicesService.getInstalledServices.mock.calls.length;
+        jest.advanceTimersByTime(60_000);
+        await flushPromises();
+
+        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsAfterLeaving);
     });
 
     it('stops refreshing and offers to sync when the installation takes long', async () => {

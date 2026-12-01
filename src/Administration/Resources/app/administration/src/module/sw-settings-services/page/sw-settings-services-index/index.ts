@@ -27,6 +27,9 @@ type SwSettingsPageData = {
     installationPollTimeout: number | undefined;
     installationStalled: boolean;
     isActivatingServices: boolean;
+    registryError: boolean;
+    isRetryingRegistry: boolean;
+    isUnmounted: boolean;
 };
 
 const INSTALLATION_POLL_INTERVAL = 10_000;
@@ -68,6 +71,9 @@ export default Shopware.Component.wrapComponentConfig({
             installationPollTimeout: undefined,
             installationStalled: false,
             isActivatingServices: false,
+            registryError: false,
+            isRetryingRegistry: false,
+            isUnmounted: false,
         };
     },
 
@@ -109,7 +115,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             if (this.availableServices === null) {
-                return this.services.length === 0;
+                return this.services.length === 0 && !this.registryError;
             }
 
             return this.pendingServices.length > 0;
@@ -126,18 +132,9 @@ export default Shopware.Component.wrapComponentConfig({
 
     created() {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
-        const serviceRegistryClient = Shopware.Service('serviceRegistryClient');
         const shopwareServicesStore = useShopwareServicesStore();
-        const sessionStore = useSession();
 
-        void serviceRegistryClient
-            .getCurrentRevision(sessionStore.currentLocale.value ?? 'en-GB')
-            .then((serviceRevisions) => {
-                shopwareServicesStore.revisions = serviceRevisions;
-            })
-            .catch(() => {
-                // without the registry's revision the page only leaves out its links and the grant permissions card
-            });
+        void this.loadRevisions();
 
         Promise.all([
             this.reloadServices(),
@@ -162,6 +159,7 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     beforeUnmount() {
+        this.isUnmounted = true;
         this.stopInstallationPolling();
     },
 
@@ -225,7 +223,7 @@ export default Shopware.Component.wrapComponentConfig({
         scheduleInstallationPoll() {
             window.clearTimeout(this.installationPollTimeout);
 
-            if (this.installationPollingSince === null) {
+            if (this.isUnmounted || this.installationPollingSince === null) {
                 return;
             }
 
@@ -247,18 +245,50 @@ export default Shopware.Component.wrapComponentConfig({
             }, INSTALLATION_POLL_INTERVAL);
         },
 
-        async loadAvailableServices() {
-            if (!this.servicesEnabled || this.config?.disabled) {
-                return;
+        async loadRevisions(): Promise<boolean> {
+            try {
+                useShopwareServicesStore().revisions = await Shopware.Service('serviceRegistryClient').getCurrentRevision(
+                    useSession().currentLocale.value ?? 'en-GB',
+                );
+
+                return true;
+            } catch {
+                this.registryError = true;
+
+                return false;
             }
+        },
+
+        async loadAvailableServices(): Promise<boolean> {
+            if (!this.servicesEnabled || this.config?.disabled) {
+                return true;
+            }
+
+            let loaded = true;
 
             try {
                 this.availableServices = await Shopware.Service('shopwareServicesService').getAvailableServices();
             } catch {
                 this.availableServices = null;
+                this.registryError = true;
+                loaded = false;
             }
 
             this.startInstallationPolling();
+
+            return loaded;
+        },
+
+        async retryRegistry() {
+            this.isRetryingRegistry = true;
+
+            const loaded = await Promise.all([
+                this.loadRevisions(),
+                this.loadAvailableServices(),
+            ]);
+
+            this.registryError = loaded.includes(false);
+            this.isRetryingRegistry = false;
         },
 
         async refreshInstallationProgress() {

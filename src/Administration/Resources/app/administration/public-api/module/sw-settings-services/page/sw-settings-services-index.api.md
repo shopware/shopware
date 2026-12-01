@@ -21,7 +21,10 @@ data
   installationPollingSince: any  [private]
   installationStalled: any  [private]
   isActivatingServices: any  [private]
+  isRetryingRegistry: any  [private]
+  isUnmounted: any  [private]
   loadingError: any  [private]
+  registryError: any  [private]
   services: any  [private]
   suspended: any  [private]
 
@@ -42,9 +45,11 @@ computed
 methods
   activateServices(): Promise<any>  [private]
   checkInstallationProgress(): Promise<any>  [private]
-  loadAvailableServices(): Promise<any>  [private]
+  loadAvailableServices(): Promise<boolean>  [private]
+  loadRevisions(): Promise<boolean>  [private]
   refreshInstallationProgress(): Promise<any>  [private]
   reloadServices(): Promise<any>  [private]
+  retryRegistry(): Promise<any>  [private]
   scheduleInstallationPoll(): any  [private]
   startInstallationPolling(): any  [private]
   stopInstallationPolling(): any  [private]

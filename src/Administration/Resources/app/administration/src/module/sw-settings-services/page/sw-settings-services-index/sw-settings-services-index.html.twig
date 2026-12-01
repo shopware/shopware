@@ -123,6 +123,23 @@
                 </mt-banner>
 
                 <mt-banner
+                    v-if="registryError"
+                    class="sw-settings-services-index__registry-error-banner"
+                    variant="attention"
+                >
+                    <p>{{ $t('sw-settings-services.exception.service-registry') }}</p>
+
+                    <mt-button
+                        variant="secondary"
+                        size="small"
+                        :is-loading="isRetryingRegistry"
+                        @click="retryRegistry"
+                    >
+                        {{ $t('sw-settings-services.exception.retry') }}
+                    </mt-button>
+                </mt-banner>
+
+                <mt-banner
                     v-if="servicesEnabled && config.disabled"
                     class="sw-settings-services-index__services-deactivated-banner"
                     variant="attention"

@@ -8,7 +8,9 @@
       "sync": "Sync"
     },
     "exception": {
-      "service-list": "Error loading services"
+      "service-list": "Error loading services",
+      "service-registry": "Some Shopware Services information could not be loaded. You can continue managing your installed services.",
+      "retry": "Retry"
     },
     "sw-settings-services-hero": {
       "title": "Future proof your store with Shopware Services",
@@ -36,7 +38,7 @@
         "title": "Shopware Services are turned off for this installation",
         "reason-auto": "Services are configured with {enableServices}, which only turns them on when the shop runs with {requiredAppEnv}. This shop runs with {appEnv}.",
         "reason-disabled": "Services are turned off with {enableServices}.",
-        "installed-keep-running": "Services that are already installed keep running, but they aren't updated and no new ones are installed.",
+        "installed-keep-running": "Services that are already installed keep running, but no new ones are installed.",
         "options-intro": "To use Shopware Services, change the environment on your server, for example in your .env.local file:",
         "option-enable": "Set {enableServices} to specifically enable them",
         "option-prod": "Or run the shop with {requiredAppEnv}",

@@ -1,4 +1,4 @@
-import { MtBanner } from '@shopware-ag/meteor-component-library';
+import { MtBanner, MtButton } from '@shopware-ag/meteor-component-library';
 import SwSettingsServicesHero from '../../../component/sw-settings-services-hero';
 import SwSettingsServicesGrantPermissionsCard from '../../../component/sw-settings-services-grant-permissions-card';
 import SwSettingsServicesRevokePermissionsModal from '../../../component/sw-settings-services-revoke-permissions-modal';
@@ -64,6 +64,15 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index listin
         expect(page.findAll('.sw-settings-services__footer a')).toHaveLength(0);
         expect(page.getComponent(SwSettingsServicesDeactivateModal).props('feedbackLink')).toBeUndefined();
         expect(createNotification).not.toHaveBeenCalled();
+
+        await page.get('.sw-settings-services-index__registry-error-banner').getComponent(MtButton).trigger('click');
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__registry-error-banner').exists()).toBe(false);
+        expect(page.getComponent(SwSettingsServicesHero).props('documentationLink')).toBe(
+            'https://docs.shopware.com/services',
+        );
+        expect(page.findAll('.sw-settings-services__footer a')).toHaveLength(2);
 
         createNotification.mockRestore();
     });

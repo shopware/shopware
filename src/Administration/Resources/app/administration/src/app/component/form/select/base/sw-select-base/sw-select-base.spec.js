@@ -205,6 +205,12 @@ describe('components/sw-select-base', () => {
             expect(wrapper.find('.sw-select').classes()).toContain('has--focus');
         });
 
+        it('should not show the focus on a disabled select that got the focus by a click', async () => {
+            await createFocusedSelection({}, { disabled: true });
+
+            expect(wrapper.find('.sw-select').classes()).not.toContain('has--focus');
+        });
+
         it('should show the focus while the select is open and drop it once the focus left the closed select', async () => {
             const selection = await createFocusedSelection();
             dispatchKeydown(selection.element, { key: 'ArrowDown' });

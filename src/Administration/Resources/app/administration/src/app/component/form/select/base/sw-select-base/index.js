@@ -88,7 +88,7 @@ export default {
 
     computed: {
         swFieldClasses() {
-            return { 'has--focus': this.expanded || this.wrapperFocused };
+            return { 'has--focus': this.expanded || (this.wrapperFocused && !this.disabled) };
         },
 
         searchInputAttrs() {

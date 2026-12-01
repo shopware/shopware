@@ -69,6 +69,7 @@ describe('sw-bulk-edit-product-media', () => {
         ]);
         await flushPromises();
 
-        expect(Array.from(Shopware.Store.get('swProductDetail').product.media, ({ position }) => position)).toEqual([0, 1, 2]);
+        const { media } = Shopware.Store.get('swProductDetail').product;
+        expect(Array.from(media, ({ position }) => position)).toEqual([0, 1, 2]);
     });
 });

@@ -67,7 +67,8 @@ export interface Announcement {
  * `block:sw_card_title/scope:item`. Two flag states with the same `element` and `variant` are one finding,
  * so `variant` holds everything the texts are made of. `isPrivate` says that the element itself is `@private`
  * inside a public unit. `atBase` is the line of the element at the base commit, and `isGone` says that it has
- * none at the head commit. The texts of a break come with the plugin code that it breaks.
+ * none at the head commit. The texts come with the plugin code that uses the element, and `comparison.ts` decides
+ * which findings keep it.
  */
 export interface Detection {
     element: string;
@@ -145,7 +146,7 @@ export function rule<Change, Group extends FindingGroup>({
                     variant: JSON.stringify(detail),
                     texts: (context) => ({
                         ...texts(change, context),
-                        example: group === 'Break' ? example?.(context.use) : undefined,
+                        example: example?.(context.use),
                     }),
                     announcement: announcement && {
                         rule: announcement.rule,

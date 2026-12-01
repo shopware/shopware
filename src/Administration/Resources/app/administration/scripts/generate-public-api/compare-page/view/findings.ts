@@ -84,30 +84,38 @@ export function stateNote(finding: Finding): string | null {
 /**
  * @private
  *
- * The fix without the name of its change pattern, split into prose and markers to copy.
+ * The fix without the name of its change pattern, split into prose and the marker of the fix.
  */
 export type FixText = Array<{ text: string; code: boolean }>;
 
-const MARKER = /\{#.*?#\}|\/\*\*.*?\*\/|@bc-change \w+(?: \w+:\S+)*/g;
+/** `{# @bc-change ... #}` and `/** @bc-change ... *\/` hold the tag that a fix text may name on its own. */
+function tagOf(marker: string): string {
+    return marker.replace(/^(?:\{#|\/\*\*)\s*/, '').replace(/\s*(?:#\}|\*\/)$/, '');
+}
 
-/** @private */
-export function fixTextOf(fix: string): FixText {
+/**
+ * @private
+ *
+ * `marker` is the comment that the fix adds. The text names it as a whole or only by its tag, and a fix that
+ * offers several markers has none.
+ */
+export function fixTextOf(fix: string, marker: string | undefined): FixText {
     const named = /^pattern "[^"]+"\. /.exec(fix);
     const rest = named === null ? fix : fix.slice(named[0].length);
     const text = rest.charAt(0).toUpperCase() + rest.slice(1);
-    const pieces: FixText = [];
-    let index = 0;
+    const shown = marker === undefined ? undefined : [marker, tagOf(marker)].find((form) => text.includes(form));
 
-    for (const match of text.matchAll(MARKER)) {
-        const code = match[0].replace(/[.,]$/, '');
-
-        pieces.push({ text: text.slice(index, match.index), code: false }, { text: code, code: true });
-        index = match.index + code.length;
+    if (shown === undefined) {
+        return [{ text, code: false }];
     }
 
-    pieces.push({ text: text.slice(index), code: false });
+    const at = text.indexOf(shown);
 
-    return pieces.filter((piece) => piece.text !== '');
+    return [
+        { text: text.slice(0, at), code: false },
+        { text: shown, code: true },
+        { text: text.slice(at + shown.length), code: false },
+    ].filter((piece) => piece.text !== '');
 }
 
 /** @private */

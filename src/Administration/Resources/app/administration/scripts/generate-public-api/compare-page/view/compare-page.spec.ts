@@ -309,6 +309,30 @@ describe('scripts/generate-public-api/compare-page/view/compare-page', () => {
         });
 
         /** @characterization */
+        it('shows the fix of a break without tabs when it has neither code nor a plugin example', async () => {
+            const [first, ...others] = STORED_REPORT.findings.filter(({ group }) => group === 'Break');
+            const bare = {
+                ...first,
+                fix: 'keep the block.',
+                code: undefined,
+                detail: { ...first.detail, example: undefined, marker: undefined },
+            };
+            const page = open(`?pr=${PULL_REQUEST}`, {
+                store: {
+                    [`pulls/${PULL_REQUEST}`]: pointer('ready'),
+                    [REPORT_PATH]: stored({ ...STORED_REPORT, findings: [bare, ...others] }),
+                },
+            });
+
+            await page.finished();
+            await page.wrapper.find('.tree__row.is--unit').trigger('click');
+            await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
+
+            expect(page.wrapper.find('.detail__tabs').exists()).toBe(false);
+            expect(page.wrapper.find('.detail__section').text()).toBe('Fix: Keep the block.');
+        });
+
+        /** @characterization */
         it('says that a newer push has no report yet', async () => {
             const page = open(`?pr=${PULL_REQUEST}`, {
                 store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },

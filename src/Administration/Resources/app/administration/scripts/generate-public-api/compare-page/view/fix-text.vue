@@ -1,5 +1,8 @@
 <template>
-    <span class="fix-text">
+    <span
+        class="fix-text"
+        :class="{ 'is--copyable': copyable }"
+    >
         <template
             v-for="(piece, index) in pieces"
             :key="index"
@@ -16,11 +19,11 @@
                     variant="secondary"
                     square
                     ghost
-                    :aria-label="copied === index ? 'Copied' : 'Copy the marker'"
-                    @click="copy(piece.text, index)"
+                    :aria-label="copied ? 'Copied' : 'Copy the marker'"
+                    @click="copy"
                 >
                     <mt-icon
-                        :name="copied === index ? 'regular-checkmark-xs' : 'regular-copy-s'"
+                        :name="copied ? 'regular-checkmark-xs' : 'regular-copy-s'"
                         size="12px"
                     />
                 </mt-button>
@@ -35,36 +38,50 @@
 /**
  * @sw-package framework
  *
- * The text of a fix with its markers set as code, each with a button that copies it.
+ * The text of a fix with its marker set as code, with a button that copies the whole comment of the marker.
  */
 import { MtButton, MtIcon } from '@shopware-ag/meteor-component-library';
 import { computed, ref } from 'vue';
 import { fixTextOf } from './findings';
 
-const props = withDefaults(defineProps<{ fix: string; copyable?: boolean }>(), { copyable: true });
+const props = withDefaults(defineProps<{ fix: string; marker?: string; copyable?: boolean }>(), {
+    marker: undefined,
+    copyable: true,
+});
 
 /** A full stop after a marker would wrap to a line of its own, and the marker ends the sentence well enough. */
 const pieces = computed(() =>
-    fixTextOf(props.fix).filter(({ text }, index, all) => !(text.trim() === '.' && all[index - 1]?.code)),
+    fixTextOf(props.fix, props.marker).filter(({ text }, index, all) => !(text.trim() === '.' && all[index - 1]?.code)),
 );
-const copied = ref<number | null>(null);
+const copied = ref(false);
 
-function copy(text: string, index: number): void {
-    void navigator.clipboard?.writeText(text).catch(() => {
+/** The text may name only the tag of the marker, and the source needs the whole comment. */
+function copy(): void {
+    void navigator.clipboard?.writeText(props.marker ?? '').catch(() => {
         // A page opened as a file may not get the clipboard; the marker stays selectable in the text.
     });
-    copied.value = index;
+    copied.value = true;
     setTimeout(() => {
-        copied.value = null;
+        copied.value = false;
     }, 1500);
 }
 </script>
 
 <style>
-/* A marker stays in one piece with its button and never reaches beyond its column. */
+/* With the code of the fix below it, a marker is a part of its sentence and wraps with it. */
 .fix-text__marker {
-    display: inline-block;
+    display: inline;
     max-width: 100%;
+}
+
+/* Without code below it, the marker stands below its sentence with its button and breaks between its words. */
+.fix-text.is--copyable .fix-text__marker {
+    display: block;
+    margin-top: 4px;
+}
+
+.fix-text.is--copyable .fix-text__marker code {
+    overflow-wrap: break-word;
 }
 
 .fix-text__marker code {

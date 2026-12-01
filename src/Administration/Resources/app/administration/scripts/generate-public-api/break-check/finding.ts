@@ -122,6 +122,7 @@ function detailOf(detail: FindingDetail): FindingDetail {
  * @private
  *
  * The finding for a judged change. A change to private API is listed as `Private`, whatever it would count as.
+ * Only a break shows plugin code, because only a break makes plugin code fail.
  */
 export function findingFor(
     { headline, marker, example, ...judged }: Judgement,
@@ -135,13 +136,14 @@ export function findingFor(
     },
 ): ExplainedFinding {
     const { element, states, isPrivate, at, atBase, isGone } = place;
+    const group = isPrivate ? 'Private' : judged.group;
 
     return {
         ...judged,
-        group: isPrivate ? 'Private' : judged.group,
+        group,
         element,
         states,
         ...(at === undefined ? {} : { at: `${at.file}:${at.line}` }),
-        detail: detailOf({ headline, atBase, isGone, marker, example }),
+        detail: detailOf({ headline, atBase, isGone, marker, example: group === 'Break' ? example : undefined }),
     };
 }

@@ -57,14 +57,6 @@
             />
         </template>
 
-        <!-- The break check has neither code nor a plugin example for this entry, so its texts stand alone. -->
-        <fix-detail
-            v-else-if="parts.length === 1"
-            :line="line"
-            :head="head"
-            :base="base"
-        />
-
         <template v-else-if="first">
             <p>
                 <template v-if="line.places.length > 1">
@@ -75,7 +67,9 @@
                     Holds {{ stateNote(first) }}.
                 </template>
             </p>
+            <!-- Without code or a plugin example, the fix stands alone and needs no tabs. -->
             <mt-tabs
+                v-if="parts.length > 1"
                 class="detail__tabs"
                 small
                 :items="tabs"
@@ -100,8 +94,12 @@
                     class="detail__section"
                 >
                     <p v-if="first.fix">
+                        <template v-if="parts.length === 1">
+                            <strong>Fix:</strong>{{ ' ' }}
+                        </template>
                         <fix-text
                             :fix="first.fix"
+                            :marker="first.detail.marker"
                             :copyable="!first.code?.fix"
                         />
                     </p>
@@ -116,7 +114,7 @@
                     v-if="hasPlaces"
                     class="detail__section"
                 >
-                    <h4 v-if="first.fix">
+                    <h4 v-if="first.fix && parts.length > 1">
                         Where
                     </h4>
                     <fix-places
@@ -143,7 +141,6 @@ import { computed, ref } from 'vue';
 import type { Cluster, ClusterLine } from './clusters';
 import CodeDiff from './code-diff.vue';
 import CodeName from './code-name.vue';
-import FixDetail from './fix-detail.vue';
 import FixPlaces from './fix-places.vue';
 import FixText from './fix-text.vue';
 import KindNames from './kind-names.vue';
@@ -258,27 +255,13 @@ const shown = computed(() => tab.value ?? parts.value[0]);
     padding-left: 0;
 }
 
-/* Without code below it, a marker of the break check stands below its sentence and breaks between its words. */
-.detail .fix-detail .fix-text__marker {
-    display: block;
-    margin-top: 4px;
-}
-
-.detail .fix-detail .fix-text__marker code {
-    overflow-wrap: break-word;
-}
-
 .detail__section {
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
-/* With the code of the fix below it, a marker is a part of its sentence and wraps with it. */
-.detail__section .fix-text__marker {
-    display: inline;
-}
-
+.detail__section strong,
 .detail__section h4 {
     margin: 0;
     font-size: var(--font-size-xs);

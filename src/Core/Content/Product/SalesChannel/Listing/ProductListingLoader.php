@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\SalesChannel\Search\ResolvedCriteriaProductSea
 use Shopware\Core\Content\Product\SalesChannel\Suggest\ProductSuggestRoute;
 use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesMarker;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
@@ -169,7 +170,7 @@ class ProductListingLoader
             function: $this->resolveIds(...)
         );
 
-        $aggregations = $this->productRepository->aggregate($this->getAggregationCriteria($clone), $context);
+        $aggregations = $this->aggregate($clone, $context);
 
         $ids = $idResult->getIds();
         // no products found, no need to continue
@@ -495,7 +496,21 @@ class ProductListingLoader
         ));
     }
 
-    private function getAggregationCriteria(Criteria $criteria): Criteria
+    private function aggregate(Criteria $criteria, SalesChannelContext $context): AggregationResultCollection
+    {
+        if (!$this->filtersSelectScoredMatches($criteria)) {
+            return $this->productRepository->aggregate($criteria, $context);
+        }
+
+        $queries = $criteria->getQueries();
+        $criteria->resetQueries();
+        $aggregations = $this->productRepository->aggregate($criteria, $context);
+        $criteria->addQuery(...$queries);
+
+        return $aggregations;
+    }
+
+    private function filtersSelectScoredMatches(Criteria $criteria): bool
     {
         $marker = null;
         foreach ($criteria->getFilters() as $filter) {
@@ -503,13 +518,13 @@ class ProductListingLoader
         }
 
         if ($marker === null) {
-            return $criteria;
+            return false;
         }
 
         $markedQueries = 0;
         foreach ($criteria->getQueries() as $query) {
             if ($query->getScore() <= 0) {
-                return $criteria;
+                return false;
             }
 
             if ($query->hasExtension(ScoredMatchesMarker::EXTENSION_NAME)) {
@@ -517,14 +532,7 @@ class ProductListingLoader
             }
         }
 
-        if ($markedQueries !== $marker->queryCount) {
-            return $criteria;
-        }
-
-        $aggregationCriteria = clone $criteria;
-        $aggregationCriteria->resetQueries();
-
-        return $aggregationCriteria;
+        return $markedQueries === $marker->queryCount;
     }
 
     private function shouldSkipGrouping(Criteria $criteria): bool

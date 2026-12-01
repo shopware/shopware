@@ -2,7 +2,11 @@
 
 namespace Shopware\Core\System\User\Aggregate\UserRecovery;
 
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityProtection\EntityProtectionCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityProtection\ReadProtection;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityProtection\WriteProtection;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
@@ -43,6 +47,15 @@ class UserRecoveryDefinition extends EntityDefinition
     protected function getParentDefinitionClass(): ?string
     {
         return UserDefinition::class;
+    }
+
+    protected function defineProtections(): EntityProtectionCollection
+    {
+        $protections = new EntityProtectionCollection();
+        $protections->add(new ReadProtection(Context::USER_SCOPE, Context::SYSTEM_SCOPE));
+        $protections->add(new WriteProtection(Context::USER_SCOPE, Context::SYSTEM_SCOPE));
+
+        return $protections;
     }
 
     protected function defineFields(): FieldCollection

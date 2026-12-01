@@ -62,6 +62,26 @@ interface Sources {
     github: GitHub;
 }
 
+/**
+ * @private
+ *
+ * The entry of the report that an address opens: the id of its unit, the key of the entry and the tab it shows.
+ */
+export interface OpenedEntry {
+    unit: string;
+    line: string;
+    tab?: string;
+}
+
+/** @private */
+export function openedEntryOf(values: URLSearchParams): OpenedEntry | null {
+    const unit = values.get('unit');
+    const line = values.get('entry');
+    const tab = values.get('tab');
+
+    return unit && line ? { unit, line, ...(tab ? { tab } : {}) } : null;
+}
+
 /** @private */
 export function requestOf(values: URLSearchParams): CompareRequest | null {
     const pullRequest = Number(values.get('pr'));
@@ -102,8 +122,12 @@ export function requestText(request: CompareRequest): string {
     return 'pullRequest' in request ? `#${request.pullRequest}` : `${request.base}...${request.head}`;
 }
 
-/** @private */
-export function addressOf(request: CompareRequest): string {
+/**
+ * @private
+ *
+ * The address of a request, and of the entry of its report that is open, so a link opens the same entry.
+ */
+export function addressOf(request: CompareRequest, opened: OpenedEntry | null = null): string {
     const values =
         'pullRequest' in request
             ? {
@@ -111,8 +135,9 @@ export function addressOf(request: CompareRequest): string {
                   ...(request.base && request.head ? { base: request.base, head: request.head } : {}),
               }
             : { base: request.base, head: request.head };
+    const entry = opened && { unit: opened.unit, entry: opened.line, ...(opened.tab ? { tab: opened.tab } : {}) };
 
-    return `?${new URLSearchParams(values).toString()}`;
+    return `?${new URLSearchParams({ ...values, ...entry }).toString()}`;
 }
 
 function offer(text: string): Outcome {

@@ -42,6 +42,8 @@
                 :line="selected.line"
                 :base="base"
                 :head="head"
+                :tab="picked?.tab"
+                @update:tab="showTab"
                 @close="picked = null"
             />
             <split-summary
@@ -65,6 +67,7 @@
  */
 import { MtSearch } from '@shopware-ag/meteor-component-library';
 import { computed, nextTick, ref, shallowRef } from 'vue';
+import type { OpenedEntry } from '../compare-request';
 import { clustersOf } from './clusters';
 import type { Cluster, ClusterLine } from './clusters';
 import { matches } from './findings';
@@ -104,7 +107,8 @@ const tree = computed(() => {
 });
 const isSmall = computed(() => unitCount(tree.value) <= FOLDERS_OPEN_UNTIL);
 
-const picked = shallowRef<{ unit: string; line: string } | null>(null);
+/** The entry the reader picked and its tab, which the page keeps in its address. */
+const picked = defineModel<OpenedEntry | null>('opened', { default: null });
 
 /** What the reader opened or closed by hand, by the id of the folder or unit. */
 const toggled = shallowRef(new Map<string, boolean>());
@@ -138,6 +142,12 @@ const selected = computed((): { cluster: Cluster; line: ClusterLine } | null => 
 });
 
 const detailPane = ref<HTMLElement | null>(null);
+
+function showTab(tab: string): void {
+    if (picked.value !== null) {
+        picked.value = { ...picked.value, tab };
+    }
+}
 
 /** Picking the entry again closes it. A new entry starts at its head, also when the last one was scrolled down. */
 function select(cluster: Cluster, line: ClusterLine): void {

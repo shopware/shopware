@@ -72,6 +72,53 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
     });
 
     /** @characterization */
+    it('puts the opened break and its tab into the address, so a link opens them again', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+        await page.wrapper.find('.tree__row.is--unit').trigger('click');
+        await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
+
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Fix');
+
+        expect(fixTab).toBeDefined();
+        await fixTab!.trigger('click');
+
+        const address = new URLSearchParams(page.addresses.at(-1));
+
+        expect(Object.fromEntries(address)).toEqual({
+            pr: String(PULL_REQUEST),
+            unit: 'component:sw-example-state-card',
+            entry: 'Break|block_moved_parent',
+            tab: 'fix',
+        });
+
+        const again = open(`?${address.toString()}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await again.finished();
+
+        expect(again.wrapper.find('.detail__title').text()).toBe(page.wrapper.find('.detail__title').text());
+        expect(again.wrapper.find('.fix-text').exists()).toBe(true);
+    });
+
+    /** @characterization */
+    it('shows the first tab of an entry when the address names a tab it does not have', async () => {
+        const page = open(
+            `?pr=${PULL_REQUEST}&unit=component:sw-example-state-card&entry=Break|block_moved_parent&tab=nothing`,
+            { store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) } },
+        );
+
+        await page.finished();
+
+        expect(page.wrapper.find('.detail .code-diff').exists()).toBe(true);
+        expect(page.wrapper.find('.fix-text').exists()).toBe(false);
+    });
+
+    /** @characterization */
     it('shows the fix of a break without tabs when it has neither code nor a plugin example', async () => {
         const [first, ...others] = STORED_REPORT.findings.filter(({ group }) => group === 'Break');
         const bare = {

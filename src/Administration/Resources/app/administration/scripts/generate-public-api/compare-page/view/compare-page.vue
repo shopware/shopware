@@ -19,29 +19,26 @@
             >
                 Compare
             </mt-button>
-            <mt-text
+            <div
                 v-if="state.kind === 'start'"
-                class="page__wide"
-                size="xs"
-                color="color-text-secondary-default"
+                class="page__wide page__intro"
             >
-                Lists what changes for plugins between two states of the Administration. For example
-                <mt-link
-                    as="button"
-                    @click.prevent="text = '20959'"
-                >
-                    20959
-                </mt-link>,
-                a pull request link, or
-                <mt-link
-                    as="button"
-                    @click.prevent="text = 'v6.7.0.0...trunk'"
-                >
-                    v6.7.0.0...trunk
-                </mt-link>.
-                A pull request is compared with the commit it branched off its base branch, judged by the major flags
-                of its head.
-            </mt-text>
+                <p>Lists what changes for plugins between two states of the Administration.</p>
+                <p>Usage:</p>
+                <ul>
+                    <li
+                        v-for="example in EXAMPLES"
+                        :key="example.text"
+                    >
+                        <mt-link
+                            as="button"
+                            @click.prevent="text = example.text"
+                        >
+                            <code>{{ example.text }}</code>
+                        </mt-link>: {{ example.meaning }}
+                    </li>
+                </ul>
+            </div>
             <template v-if="state.kind === 'notice' && state.rateLimited">
                 <mt-password-field
                     v-model="token"
@@ -109,6 +106,7 @@
                 </mt-link>
             </p>
             <report-split
+                v-model:opened="opened"
                 :findings="listed"
                 :base="state.comparison.base"
                 :head="state.comparison.head"
@@ -125,7 +123,8 @@
  * @sw-package framework
  *
  * The compare page: one field for a pull request or two revisions, and the report of the comparison. The address
- * holds what the field compares, so a link opens the same report.
+ * holds what the field compares and the entry of the report that is open, so a link opens the same report and
+ * entry.
  */
 import {
     MtButton,
@@ -135,9 +134,9 @@ import {
     MtText,
     MtTextField,
 } from '@shopware-ag/meteor-component-library';
-import { computed, onMounted, ref } from 'vue';
-import { addressOf, requestFromText, requestOf, requestText } from '../compare-request';
-import type { CompareRequest } from '../compare-request';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { addressOf, openedEntryOf, requestFromText, requestOf, requestText } from '../compare-request';
+import type { CompareRequest, OpenedEntry } from '../compare-request';
 import { createComparisonSession } from '../compare-session';
 import type { SessionEnvironment } from '../compare-session';
 import ReportSplit from './report-split.vue';
@@ -151,10 +150,17 @@ const props = defineProps<{
 
 const { state, compare } = createComparisonSession(props.environment);
 
+const EXAMPLES = [
+    { text: '12345', meaning: 'the PR number' },
+    { text: 'https://github.com/shopware/shopware/pull/12345', meaning: 'the PR link' },
+    { text: 'v6.7.0.0...trunk', meaning: 'comparison of two branches' },
+];
+
 const text = ref('');
 const token = ref('');
 const invalid = ref(false);
 let lastRequest: CompareRequest | null = null;
+const opened = shallowRef<OpenedEntry | null>(openedEntryOf(new URLSearchParams(props.environment.location.search)));
 
 const notice = computed(() => (state.value.kind === 'notice' ? state.value.notice : null));
 
@@ -166,6 +172,20 @@ const fieldError = computed(() =>
 const listed = computed(() =>
     state.value.kind === 'report' ? state.value.comparison.findings.filter(({ group }) => group !== 'Private') : [],
 );
+
+function showAddress(): void {
+    if (lastRequest === null) {
+        return;
+    }
+
+    try {
+        props.environment.history.replaceState(null, '', addressOf(lastRequest, opened.value));
+    } catch {
+        // A page that is opened as a file may not change its address.
+    }
+}
+
+watch(opened, showAddress);
 
 function start(request: CompareRequest, live = false): void {
     lastRequest = request;
@@ -181,13 +201,9 @@ function submit(): void {
         return;
     }
 
-    try {
-        props.environment.history.replaceState(null, '', addressOf(request));
-    } catch {
-        // A page that is opened as a file may not change its address.
-    }
-
+    opened.value = null;
     start(request);
+    showAddress();
 }
 
 function compareHere(): void {
@@ -246,6 +262,26 @@ onMounted(() => {
 
 .page__wide {
     grid-column: 1 / -1;
+}
+
+.page__intro {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--font-size-xs);
+    line-height: var(--font-line-height-xs);
+    color: var(--color-text-secondary-default);
+}
+
+.page__intro ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.page__intro code {
+    padding: 0.1em 0.35em;
+    border-radius: var(--border-radius-xs);
+    background: var(--color-background-tertiary-default);
 }
 
 .page__token {

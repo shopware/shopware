@@ -75,7 +75,7 @@
                 class="detail__tabs"
                 small
                 :items="tabs"
-                :default-item="parts[0]"
+                :default-item="shown"
                 @new-item-active="tab = $event"
             />
 
@@ -195,8 +195,9 @@ const hasPlaces = computed(
         props.line.places.some(({ name, finding }) => name || finding.at || finding.detail.atBase || finding.possibleRename),
 );
 
-const tab = ref<Part | null>(null);
-const shown = computed(() => tab.value ?? parts.value[0]);
+/** The tab the reader picked, or the one an address names. A tab this entry doesn't have shows the first one. */
+const tab = defineModel<string | undefined>('tab');
+const shown = computed((): Part => parts.value.find((part) => part === tab.value) ?? parts.value[0]);
 </script>
 
 <style>

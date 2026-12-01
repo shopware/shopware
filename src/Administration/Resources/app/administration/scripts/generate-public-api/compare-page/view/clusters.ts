@@ -177,7 +177,28 @@ function placeName(parts: readonly Part[], places: readonly Part[][]): string | 
     return own.length === 0 ? null : own.map(partText).join(' › ');
 }
 
+/**
+ * The key of a line goes into the address of the page, so it is short: the group and the rule, and a number for
+ * the second and further lines of the same rule.
+ */
+function withShortKeys(lines: readonly FixLine[]): FixLine[] {
+    const counts = new Map<string, number>();
+
+    return lines.map((line) => {
+        const key = `${line.group}|${line.rule}`;
+        const count = (counts.get(key) ?? 0) + 1;
+
+        counts.set(key, count);
+
+        return { ...line, key: count === 1 ? key : `${key}|${count}` };
+    });
+}
+
 function fixLines(findings: readonly Finding[], unit: Unit): FixLine[] {
+    return withShortKeys(fixLinesOf(findings, unit));
+}
+
+function fixLinesOf(findings: readonly Finding[], unit: Unit): FixLine[] {
     return [...groupBy(findings, fixKeyOf)]
         .map(([key, places]): FixLine => {
             const parts = places.map(membersOf);

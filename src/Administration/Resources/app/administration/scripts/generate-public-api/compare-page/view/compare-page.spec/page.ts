@@ -11,6 +11,7 @@ import { compareCommitTrees } from '../../../break-check/comparison';
 import { reportOf } from '../../../break-check/report';
 import type { Report } from '../../../break-check/report';
 import { readSourceTree } from '../../../source/source-tree';
+import type { BrowserCaches } from '../../browser-caches';
 import type { HttpResponse } from '../../http';
 import {
     BASE_COMMIT,
@@ -83,10 +84,12 @@ interface OpenOptions {
     holdBack?: (url: string) => boolean;
     /** What the Worker answers, by the address below `api/`. Without it, the page has no Worker. */
     store?: Record<string, HttpResponse>;
+    /** The Cache Storage of the browser. Without it, the page keeps nothing between visits. */
+    caches?: BrowserCaches;
 }
 
 /** @private */
-export function open(search: string, { overrides, holdBack = () => false, store }: OpenOptions = {}) {
+export function open(search: string, { overrides, holdBack = () => false, store, caches }: OpenOptions = {}) {
     // Like the Worker: a pull request without a pointer has none, and a missing report is a 404.
     const fromStore = (address: string): HttpResponse =>
         store?.[address] ?? (address.startsWith('pulls/') ? stored({ state: 'none' }) : stored({}, 404));
@@ -110,6 +113,7 @@ export function open(search: string, { overrides, holdBack = () => false, store 
                 history: { replaceState: (_state: unknown, _unused: string, url: string) => addresses.push(url) },
                 later: (callback: () => void, delay: number) => scheduled.push({ callback, delay }),
                 checker: CHECKER,
+                caches,
                 fetch: async (url: string, init?: { headers: Record<string, string> }) => {
                     authorizations.push(init?.headers.Authorization);
 

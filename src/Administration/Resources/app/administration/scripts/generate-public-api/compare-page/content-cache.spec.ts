@@ -2,33 +2,7 @@
  * @sw-package framework
  */
 import { browserContentCache } from './content-cache';
-import { respond } from './testing/http-response';
-
-// The jsdom of the specs has no Response, and every browser has one.
-Object.assign(globalThis, {
-    Response: function Response(body: string) {
-        return respond(body);
-    },
-});
-
-function storageWith(open: () => Promise<Cache>): CacheStorage {
-    return { open } as unknown as CacheStorage;
-}
-
-function memoryStorage(): CacheStorage {
-    const responses = new Map<string, Response>();
-
-    return storageWith(() =>
-        Promise.resolve({
-            match: (key: string) => Promise.resolve(responses.get(key)),
-            put: (key: string, response: Response) => {
-                responses.set(key, response);
-
-                return Promise.resolve();
-            },
-        } as unknown as Cache),
-    );
-}
+import { memoryCacheStorage, storageWith } from './testing/memory-cache-storage';
 
 describe('browserContentCache', () => {
     it('is missing where the browser has no Cache Storage', () => {
@@ -36,7 +10,7 @@ describe('browserContentCache', () => {
     });
 
     it('gives back the content of a hash with its byte order mark', async () => {
-        const cache = browserContentCache(memoryStorage());
+        const cache = browserContentCache(memoryCacheStorage());
 
         await cache?.set('abc', '﻿export default {};');
 
@@ -44,7 +18,7 @@ describe('browserContentCache', () => {
     });
 
     it('knows no content for a hash it was not given', async () => {
-        const cache = browserContentCache(memoryStorage());
+        const cache = browserContentCache(memoryCacheStorage());
 
         await cache?.set('abc', 'export default {};');
 
@@ -70,7 +44,7 @@ describe('browserContentCache', () => {
                 Promise.resolve({
                     match: () => Promise.reject(new Error('The storage was evicted.')),
                     put: () => Promise.reject(new Error('QuotaExceededError')),
-                } as unknown as Cache),
+                }),
             ),
         );
 

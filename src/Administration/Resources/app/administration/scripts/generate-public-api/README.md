@@ -261,6 +261,8 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `remote-source-tree.ts` | Loads the source trees of commits from a remote, as `source/git-source-tree.ts` reads them from git. A file that two commits share is loaded once |
 | `github.ts`, `repository.ts` | The remote: resolves a pull request to its head and the commit it branched off, lists the files of a commit and reads them. `repository.ts` builds the links to source lines |
 | `content-cache.ts` | Keeps loaded files in the Cache Storage of the browser by their git hash, so the next comparison only loads what changed |
+| `browser-report-store.ts` | Keeps the report of a comparison in the browser, by the checker and both commits, so the next visit shows it without asking to compare again |
+| `browser-caches.ts` | What both caches share: the parts of the Cache Storage they use, and staying quiet when the browser refuses it |
 | `build.ts`, `browser-stubs/` | Builds one script and one stylesheet with Vite. The stubs stand in for `node:fs` and `node:path`, which the generator modules import for reading a checkout |
 
 ## Rules the code follows
@@ -299,7 +301,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/commit-check.spec.ts`, `break-check/check-command.spec.ts` | The break check and the command on the commits of a repository that `testing/example-repository.ts` creates |
 | `break-check/report.spec.ts` | Which stored reports the page reads |
 | `compare-page/remote-source-tree.spec.ts`, `compare-page/github.spec.ts`, `compare-page/repository.spec.ts` | The break check on two commits that a stand-in for GitHub serves from a fixture case, what the page asks GitHub for, and the links to source lines |
-| `compare-page/view/compare-page.spec/`, `compare-page/content-cache.spec.ts` | The page from the address or the field to the stored or computed report and the detail of a break, and the cache. `page.ts` mounts the page for the specs there |
+| `compare-page/view/compare-page.spec/`, `compare-page/content-cache.spec.ts`, `compare-page/browser-report-store.spec.ts` | The page from the address or the field to the stored, computed or kept report and the detail of a break, and the caches. `page.ts` mounts the page for the specs there |
 | `compare-page/worker/worker.spec.ts` | What the Worker answers, and that it reads nothing else from the bucket |
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |

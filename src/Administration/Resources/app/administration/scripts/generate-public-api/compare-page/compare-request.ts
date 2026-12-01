@@ -7,6 +7,7 @@
 import { ReportError } from '../break-check/report';
 import type { PullRequestPointer, Report } from '../break-check/report';
 import { isCommitHash, shortCommit } from '../source/commit-hash';
+import type { BrowserReportStore } from './browser-report-store';
 import type { Comparison, GitHub } from './github';
 import type { ReportStore } from './report-store';
 
@@ -18,6 +19,9 @@ import type { ReportStore } from './report-store';
 export type CompareRequest = { pullRequest: number; base?: string; head?: string } | { base: string; head: string };
 
 type PullRequestRequest = Extract<CompareRequest, { pullRequest: number }>;
+
+/** The reports of the comparisons in this browser. */
+type KeptReports = Pick<BrowserReportStore, 'reportOf'>;
 
 /** @private */
 export interface Link {
@@ -50,10 +54,17 @@ export interface Note {
 /**
  * @private
  *
+ * Where a report comes from: the pipeline stored it, or this browser compared it.
+ */
+export type ReportSource = 'pipeline' | 'browser';
+
+/**
+ * @private
+ *
  * `askAgain` means that the pipeline is still building the report.
  */
 export type Outcome =
-    | { show: 'report'; report: Report; note?: Note }
+    | { show: 'report'; report: Report; from: ReportSource; note?: Note }
     | { show: 'notice'; notice: Notice; askAgain?: boolean }
     | { show: 'live'; comparison: Comparison };
 
@@ -149,11 +160,22 @@ function commitsOf({ base, head }: PullRequestRequest): Comparison | null {
     return isCommitHash(base) && isCommitHash(head) ? { base, head } : null;
 }
 
-async function liveOutcome(request: PullRequestRequest, github: GitHub): Promise<Outcome> {
-    return {
-        show: 'live',
-        comparison: commitsOf(request) ?? (await github.comparisonOfPullRequest(request.pullRequest)),
-    };
+/** The commits that a comparison in the browser compares. */
+async function commitsToCompare(request: CompareRequest, github: GitHub): Promise<Comparison> {
+    if ('pullRequest' in request) {
+        return commitsOf(request) ?? github.comparisonOfPullRequest(request.pullRequest);
+    }
+
+    const [base, head] = await Promise.all([
+        github.commitOf(request.base),
+        github.commitOf(request.head),
+    ]);
+
+    return { base, head };
+}
+
+async function liveOutcome(request: CompareRequest, github: GitHub): Promise<Outcome> {
+    return { show: 'live', comparison: await commitsToCompare(request, github) };
 }
 
 async function newerPushNote(pullRequest: number, shownHead: string, github: GitHub): Promise<Note | undefined> {
@@ -177,10 +199,11 @@ async function linkedReport(
     }
 
     return pointer.state === 'none' || pointer.head === commits.head
-        ? { show: 'report', report }
+        ? { show: 'report', report, from: 'pipeline' }
         : {
               show: 'report',
               report,
+              from: 'pipeline',
               note: {
                   text: 'This report is of an older push.',
                   link: { text: 'Show the latest report', href: addressOf({ pullRequest }) },
@@ -218,7 +241,12 @@ async function latestReport(pullRequest: number, pointer: PullRequestPointer, { 
 
             return report === null
                 ? offer('The report of the pipeline expired after 30 days.')
-                : { show: 'report', report, note: await newerPushNote(pullRequest, report.head, github) };
+                : {
+                      show: 'report',
+                      report,
+                      from: 'pipeline',
+                      note: await newerPushNote(pullRequest, report.head, github),
+                  };
         }
     }
 }
@@ -236,40 +264,22 @@ async function pullRequestOutcome(request: PullRequestRequest, sources: Sources)
         : linkedReport(request.pullRequest, commits, pointer, sources.store);
 }
 
-async function revisionsOutcome(
-    request: { base: string; head: string },
-    { store, github }: Sources,
-    live: boolean,
-): Promise<Outcome> {
-    const [base, head] = await Promise.all([
-        github.commitOf(request.base),
-        github.commitOf(request.head),
-    ]);
-    const report = live ? null : await store.reportOf(base, head);
+async function revisionsOutcome(request: { base: string; head: string }, sources: Sources): Promise<Outcome> {
+    const comparison = await commitsToCompare(request, sources.github);
+    const report = await sources.store.reportOf(comparison.base, comparison.head);
 
-    return report === null ? { show: 'live', comparison: { base, head } } : { show: 'report', report };
+    return report === null ? { show: 'live', comparison } : { show: 'report', report, from: 'pipeline' };
 }
 
-function outcomeByKind(request: CompareRequest, sources: Sources, live: boolean): Promise<Outcome> {
-    if (!('pullRequest' in request)) {
-        return revisionsOutcome(request, sources, live);
-    }
-
-    return live ? liveOutcome(request, sources.github) : pullRequestOutcome(request, sources);
-}
-
-/**
- * @private
- *
- * With `live`, the page compares in the browser and asks the store nothing. A stored report or pointer that the
- * page can't read becomes the offer to compare in the browser.
- */
-export async function outcomeOf(
-    request: CompareRequest,
-    { live, ...sources }: Sources & { live: boolean },
-): Promise<Outcome> {
+async function storedOutcome(request: CompareRequest, sources: Sources, live: boolean): Promise<Outcome> {
     try {
-        return await outcomeByKind(request, sources, live);
+        if (live) {
+            return await liveOutcome(request, sources.github);
+        }
+
+        return await ('pullRequest' in request
+            ? pullRequestOutcome(request, sources)
+            : revisionsOutcome(request, sources));
     } catch (error) {
         if (error instanceof ReportError) {
             return { show: 'notice', notice: { text: error.message, failed: true, compareHere: true } };
@@ -277,4 +287,39 @@ export async function outcomeOf(
 
         throw error;
     }
+}
+
+/** A comparison of the same commits with the same checker finds the same, so a kept report spares the work. */
+async function keptReportOr(otherwise: Outcome, comparison: Comparison, kept: KeptReports): Promise<Outcome> {
+    const report = await kept.reportOf(comparison.base, comparison.head);
+
+    return report === null ? otherwise : { show: 'report', report, from: 'browser' };
+}
+
+/**
+ * @private
+ *
+ * With `live`, the page compares in the browser and asks the store nothing. A stored report or pointer that the
+ * page can't read becomes the offer to compare in the browser. Where `kept` holds a report of the commits that
+ * the page would compare or offer to compare, the page shows it instead.
+ */
+export async function outcomeOf(
+    request: CompareRequest,
+    { live, kept, ...sources }: Sources & { live: boolean; kept: KeptReports },
+): Promise<Outcome> {
+    const outcome = await storedOutcome(request, sources, live);
+
+    if (outcome.show === 'live') {
+        return keptReportOr(outcome, outcome.comparison, kept);
+    }
+
+    if (outcome.show !== 'notice' || outcome.notice.compareHere !== true) {
+        return outcome;
+    }
+
+    const comparison = await commitsToCompare(request, sources.github).catch(
+        () => /* Without the commits, the reader can still compare here. */ null,
+    );
+
+    return comparison === null ? outcome : keptReportOr(outcome, comparison, kept);
 }

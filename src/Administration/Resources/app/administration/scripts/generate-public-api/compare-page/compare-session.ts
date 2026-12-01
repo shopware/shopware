@@ -9,10 +9,14 @@ import type { ShallowRef } from 'vue';
 import { FEATURE_REGISTRY_IN_REPOSITORY } from '../../feature-flags';
 import { compareCommitTrees } from '../break-check/comparison';
 import type { CommitComparison } from '../break-check/comparison';
+import { reportOf } from '../break-check/report';
+import type { Report } from '../break-check/report';
 import { shortCommit } from '../source/commit-hash';
+import { browserReportStore } from './browser-report-store';
 import { outcomeOf } from './compare-request';
-import type { CompareRequest, Note, Notice, Outcome } from './compare-request';
+import type { CompareRequest, Note, Notice, Outcome, ReportSource } from './compare-request';
 import { browserContentCache } from './content-cache';
+import type { BrowserCaches } from './browser-caches';
 import { RateLimitError, createGitHub } from './github';
 import type { Comparison, GitHub } from './github';
 import type { HttpFetch } from './http';
@@ -27,7 +31,7 @@ import { ADMINISTRATION, REPOSITORY } from './repository';
  */
 export interface SessionEnvironment {
     fetch: HttpFetch;
-    caches?: CacheStorage;
+    caches?: BrowserCaches;
     /** Runs `callback` after `delay` milliseconds, for asking again while the pipeline builds a report. */
     later: (callback: () => void, delay: number) => void;
     /** The commit of the checker that the page bundles, for comparisons in the browser. */
@@ -61,11 +65,28 @@ export interface ComparisonSession {
 /** How long the page waits before it asks again whether the pipeline finished a report. */
 const ASK_AGAIN_AFTER = 15_000;
 
+const ORIGINS: Record<ReportSource, (report: Report, at: string) => string> = {
+    pipeline: ({ base, head, checker }, at) =>
+        `Report of the pipeline from ${at}: compared ${shortCommit(base)} with ${shortCommit(head)}, checked with ${shortCommit(checker)}.`,
+    browser: ({ base, head, checker }, at) =>
+        `Compared ${shortCommit(base)} with ${shortCommit(head)} in this browser on ${at}, with the checker of ${shortCommit(checker)}.`,
+};
+
+function reportState(report: Report, from: ReportSource, note?: Note): PageState {
+    return {
+        kind: 'report',
+        comparison: report,
+        note,
+        origin: ORIGINS[from](report, new Date(report.generatedAt).toUTCString()),
+    };
+}
+
 /** @private */
 export function createComparisonSession(environment: SessionEnvironment): ComparisonSession {
     const state = shallowRef<PageState>({ kind: 'start' });
     const cache = browserContentCache(environment.caches);
     const store = createReportStore(environment.fetch);
+    const kept = browserReportStore(environment.caches, environment.checker);
     // Each run gets a number, so a run that was replaced neither shows its result nor asks again.
     let currentRun = 0;
 
@@ -97,11 +118,15 @@ export function createComparisonSession(environment: SessionEnvironment): Compar
             setTimeout(resolve);
         });
 
-        return {
-            kind: 'report',
-            comparison: compareCommitTrees({ base, head }, { baseTree, headTree }, headFeatureRegistry),
-            origin: `Compared ${shortCommit(base)} with ${shortCommit(head)} in this browser, with the checker of ${shortCommit(environment.checker)}.`,
-        };
+        const report = reportOf(
+            compareCommitTrees({ base, head }, { baseTree, headTree }, headFeatureRegistry),
+            environment.checker,
+            new Date(),
+        );
+
+        await kept.keep(report);
+
+        return reportState(report, 'browser');
     };
 
     const stateOf = (outcome: Outcome, github: GitHub, isCurrent: () => boolean): Promise<PageState> | PageState => {
@@ -110,18 +135,8 @@ export function createComparisonSession(environment: SessionEnvironment): Compar
                 return compareLive(outcome.comparison, github, isCurrent);
             case 'notice':
                 return { kind: 'notice', notice: outcome.notice };
-            default: {
-                const { report, note } = outcome;
-
-                return {
-                    kind: 'report',
-                    comparison: report,
-                    note,
-                    origin:
-                        `Report of the pipeline from ${new Date(report.generatedAt).toUTCString()}: compared ` +
-                        `${shortCommit(report.base)} with ${shortCommit(report.head)}, checked with ${shortCommit(report.checker)}.`,
-                };
-            }
+            default:
+                return reportState(outcome.report, outcome.from, outcome.note);
         }
     };
 
@@ -144,7 +159,7 @@ export function createComparisonSession(environment: SessionEnvironment): Compar
             total: 0,
         };
 
-        outcomeOf(request, { store, github, live })
+        outcomeOf(request, { store, kept, github, live })
             .then(async (outcome) => {
                 const next = await stateOf(outcome, github, isCurrent);
 

@@ -20,8 +20,10 @@ describe('scripts/generate-public-api/compare-page/view/compare-page in the brow
         await page.finished();
 
         expect(page.summary()).toMatch(/^2 breaks in \d+ units?$/);
-        expect(page.origin()).toBe(
-            `Compared ${BASE_COMMIT.slice(0, 12)} with ${HEAD_COMMIT.slice(0, 12)} in this browser, with the checker of ${CHECKER.slice(0, 12)}.`,
+        expect(page.origin()).toMatch(
+            new RegExp(
+                `^Compared ${BASE_COMMIT.slice(0, 12)} with ${HEAD_COMMIT.slice(0, 12)} in this browser on .+ GMT, with the checker of ${CHECKER.slice(0, 12)}\\.$`,
+            ),
         );
         expect(page.wrapper.find<HTMLInputElement>('.page__compare input[type="text"]').element.value).toBe(
             `#${PULL_REQUEST}`,

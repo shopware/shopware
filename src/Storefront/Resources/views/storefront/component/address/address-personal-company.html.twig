@@ -32,7 +32,7 @@
                                 value: address.get('company'),
                                 autocomplete: 'section-personal organization',
                                 violationPath: violationPath,
-                                validationRules: (prefix == 'shippingAddress' and not accountTypeRequired) ? '' : 'required',
+                                validationRules: (prefix == 'shippingAddress' and not accountTypeRequired and not hasSelectedBusiness) ? '' : 'required',
                                 additionalClass: 'col-12',
                             } %}
                         {% endblock %}

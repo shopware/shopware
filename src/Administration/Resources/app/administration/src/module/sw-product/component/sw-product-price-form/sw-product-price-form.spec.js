@@ -269,8 +269,8 @@ describe('module/sw-product/component/sw-product-price-form', () => {
      * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
      */
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
     it.deprecated('v6.8.0.0')('shows price item fields although the stored advanced mode setting is off', async () => {
         wrapper = await createWrapper();
         await flushPromises();
@@ -285,8 +285,10 @@ describe('module/sw-product/component/sw-product-price-form', () => {
         });
     });
 
-    /** @characterization */
-    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+     */
     it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
         wrapper = await createWrapper();
         await flushPromises();

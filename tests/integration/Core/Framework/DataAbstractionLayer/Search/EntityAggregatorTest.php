@@ -876,7 +876,7 @@ class EntityAggregatorTest extends TestCase
 
     public function testExtensionCopiesDoNotGrowWithTheNumberOfAggregations(): void
     {
-        static::assertSame($this->countExtensionCopies(1), $this->countExtensionCopies(5));
+        static::assertSame($this->countExtensionCopies(aggregationCount: 1), $this->countExtensionCopies(aggregationCount: 5));
     }
 
     public function testEveryAggregationCountsWithANegatedToManyFilter(): void
@@ -1426,6 +1426,7 @@ class EntityAggregatorTest extends TestCase
     {
         $criteria = new Criteria($this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5']));
         $criteria->addExtension('copies', new CopyCountingStruct());
+        $criteria->getAssociation('manufacturer')->addExtension('copies', new CopyCountingStruct());
 
         for ($i = 1; $i <= $aggregationCount; ++$i) {
             $criteria->addAggregation(new CountAggregation('count-' . $i, 'product.manufacturerId'));

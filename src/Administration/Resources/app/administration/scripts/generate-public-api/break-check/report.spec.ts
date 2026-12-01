@@ -19,6 +19,13 @@ const REPORT: Report = {
             states: ['current'],
             explanation: 'The block was removed.',
             at: 'src/app/sw-card.html.twig:3',
+            detail: { headline: 'The block sw_card_title is gone', marker: '{# @bc-change BlockRemoved #}' },
+            code: {
+                changed: {
+                    file: 'src/app/sw-card.html.twig',
+                    lines: [{ type: '-', before: 3, text: '{% block sw_card_title %}{% endblock %}' }],
+                },
+            },
         },
     ],
 };
@@ -47,6 +54,22 @@ describe('scripts/generate-public-api/break-check/report', () => {
         ['a finding with markup as an object', { findings: [{ ...REPORT.findings[0], explanation: { html: '<b>' } }] }],
         ['a head that is no commit hash', { head: 'trunk' }],
         ['findings that are no list', { findings: {} }],
+        ['a finding without its detail', { findings: [{ ...REPORT.findings[0], detail: undefined }] }],
+        [
+            'a line of code with markup as an object',
+            {
+                findings: [
+                    {
+                        ...REPORT.findings[0],
+                        code: { changed: { file: 'a.twig', lines: [{ type: '-', text: { html: '<b>' } }] } },
+                    },
+                ],
+            },
+        ],
+        [
+            'a plugin example in an unknown language',
+            { findings: [{ ...REPORT.findings[0], detail: { example: { language: 'php', lines: [], broken: 0 } } }] },
+        ],
     ])('refuses %s', (_case, change) => {
         expect(() => parseReport({ ...REPORT, ...change })).toThrow(new ReportError('The stored report is damaged.'));
     });

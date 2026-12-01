@@ -7,9 +7,8 @@
  */
 import { FLAG_STATES } from '../model/flag-states';
 import { isCommitHash } from '../source/commit-hash';
-import type { CommitComparison } from './comparison';
+import type { CommitComparison, DetailedFinding } from './comparison';
 import { FINDING_GROUPS } from './finding';
-import type { Finding } from './finding';
 
 /** @private */
 export const REPORT_VERSION = 1;
@@ -57,6 +56,18 @@ const POINTER_STATES = [
     'failed',
 ] as const;
 
+const PLUGIN_LANGUAGES = [
+    'twig',
+    'javascript',
+] as const;
+
+const CODE_LINE_TYPES = [
+    ' ',
+    '-',
+    '+',
+    '…',
+] as const;
+
 /** The page puts the address of the run into a link, so it must be a page of GitHub. */
 const RUN_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(\/[\w/]*)?$/;
 
@@ -76,9 +87,56 @@ function isOneOf<Value extends string>(options: readonly Value[], value: unknown
     return options.some((option) => option === value);
 }
 
-function isFinding(value: unknown): value is Finding {
+function isNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isOptional(value: unknown, guard: (value: unknown) => boolean): boolean {
+    return value === undefined || guard(value);
+}
+
+function isSourceLine(value: unknown): boolean {
+    return isFields(value) && isText(value.file) && isNumber(value.line);
+}
+
+function isPluginExample(value: unknown): boolean {
+    return isFields(value) && isOneOf(PLUGIN_LANGUAGES, value.language) && isTextList(value.lines) && isNumber(value.broken);
+}
+
+function isDetail(value: unknown): boolean {
     return (
         isFields(value) &&
+        isOptional(value.headline, isText) &&
+        isOptional(value.atBase, isSourceLine) &&
+        isOptional(value.isGone, (isGone) => isGone === true) &&
+        isOptional(value.marker, isText) &&
+        isOptional(value.example, isPluginExample)
+    );
+}
+
+function isCodeLine(value: unknown): boolean {
+    return (
+        isFields(value) &&
+        isOneOf(CODE_LINE_TYPES, value.type) &&
+        isOptional(value.before, isNumber) &&
+        isOptional(value.after, isNumber) &&
+        isText(value.text)
+    );
+}
+
+function isCodeBlock(value: unknown): boolean {
+    return isFields(value) && isText(value.file) && Array.isArray(value.lines) && value.lines.every(isCodeLine);
+}
+
+function isCode(value: unknown): boolean {
+    return isFields(value) && isOptional(value.changed, isCodeBlock) && isOptional(value.fix, isCodeBlock);
+}
+
+function isFinding(value: unknown): value is DetailedFinding {
+    return (
+        isFields(value) &&
+        isDetail(value.detail) &&
+        isOptional(value.code, isCode) &&
         isOneOf(FINDING_GROUPS, value.group) &&
         [
             value.rule,

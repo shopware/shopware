@@ -2,7 +2,8 @@
  * @sw-package framework
  */
 import { createGitHub } from './github';
-import { compareSourceTrees } from '../break-check/break-check';
+import { explainSourceTrees } from '../break-check/break-check';
+import { summaryOf } from '../break-check/finding';
 import type { Finding } from '../break-check/finding';
 import { loadSourceTrees } from './remote-source-tree';
 import type { ContentCache, LoadOptions, RemoteSource } from './remote-source-tree';
@@ -34,7 +35,7 @@ describe('the break check on commits of a remote', () => {
             options,
         );
 
-        return compareSourceTrees(base, head, blockMoved.majorFlags);
+        return explainSourceTrees(base, head, blockMoved.majorFlags).map(summaryOf);
     }
 
     function remoteOf(github = fixtureGitHub(blockMoved)) {

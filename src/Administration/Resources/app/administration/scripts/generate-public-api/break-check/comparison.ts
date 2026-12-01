@@ -6,8 +6,18 @@
  */
 import { majorFlagsOf, parseFeatureConfig } from '../../feature-flags';
 import type { SourceTree } from '../source/source-tree';
-import { compareSourceTrees } from './break-check';
-import type { Finding } from './finding';
+import { explainSourceTrees } from './break-check';
+import type { ExplainedFinding, FindingGroup } from './finding';
+import { changedCode, fixCode } from './finding-code';
+import type { CodeBlock } from './finding-code';
+
+/**
+ * @private
+ *
+ * A finding with what the page shows about it in full: the detail of the break check, and the code that changed
+ * and the one the fix goes to, cut out of both commits.
+ */
+export type DetailedFinding = ExplainedFinding & { code?: { changed?: CodeBlock; fix?: CodeBlock } };
 
 /**
  * @private
@@ -18,8 +28,14 @@ export interface CommitComparison {
     base: string;
     head: string;
     majorFlags: string[];
-    findings: Finding[];
+    findings: DetailedFinding[];
 }
+
+/** The groups whose findings the page shows one at a time. The others keep their summary, so a report stays small. */
+const WITH_DETAIL: readonly FindingGroup[] = [
+    'Break',
+    'Allowed',
+];
 
 /**
  * @private
@@ -33,6 +49,15 @@ export function compareCommitTrees(
     headFeatureRegistry: string,
 ): CommitComparison {
     const majorFlags = majorFlagsOf(parseFeatureConfig(headFeatureRegistry));
+    const findings = explainSourceTrees(baseTree, headTree, majorFlags).map(
+        (finding): DetailedFinding =>
+            WITH_DETAIL.includes(finding.group)
+                ? {
+                      ...finding,
+                      code: { changed: changedCode(finding, baseTree, headTree), fix: fixCode(finding, baseTree, headTree) },
+                  }
+                : { ...finding, detail: {} },
+    );
 
-    return { base, head, majorFlags, findings: compareSourceTrees(baseTree, headTree, majorFlags) };
+    return { base, head, majorFlags, findings };
 }

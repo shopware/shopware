@@ -19,12 +19,8 @@ function verdict(findings: Finding[]): string {
         : 'Public API check passed: no breaks.';
 }
 
-/**
- * @private
- *
- * What a finding says beside its rule, element and location, each detail only when the finding has it.
- */
-export function findingDetails(finding: Finding): string[] {
+/** What a finding says beside its rule, element and location, each detail only when the finding has it. */
+function findingDetails(finding: Finding): string[] {
     return [
         finding.explanation,
         finding.fix === undefined ? undefined : `Fix: ${finding.fix}`,

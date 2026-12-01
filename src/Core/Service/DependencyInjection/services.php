@@ -23,6 +23,7 @@ use Shopware\Core\Service\Api\ServiceController;
 use Shopware\Core\Service\Command\Install;
 use Shopware\Core\Service\Command\UninstallAppCommandDecorator;
 use Shopware\Core\Service\LifecycleManager;
+use Shopware\Core\Service\MessageHandler\InstallServicesHandler;
 use Shopware\Core\Service\MessageHandler\LogConsentToRegistryHandler;
 use Shopware\Core\Service\MessageHandler\UpdateServiceHandler;
 use Shopware\Core\Service\Notification;
@@ -171,6 +172,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('messenger.message_handler');
 
+    $services->set(InstallServicesHandler::class)
+        ->args([
+            service(LifecycleManager::class),
+        ])
+        ->tag('messenger.message_handler');
+
     $services->set(ServiceSourceResolver::class)
         ->args([
             service(Client::class),
@@ -270,7 +277,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(PermissionsSubscriber::class)
         ->args([
             service(ServiceLifecycle::class),
-            service(AllServiceInstaller::class),
         ])
         ->tag('kernel.event_subscriber');
 

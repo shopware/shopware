@@ -224,9 +224,8 @@ class ServiceLifecycle
         $appId = $this->getAppIdForAppWithSameNameAsService($entry, $context);
 
         if ($appId) {
-            // A converted app is subject to the service's privilege requirements: without them (e.g. no services
-            // consent) its privileges are revoked and a working app turns into a service that cannot run.
-            // Keep the app until they are met; a later reconcile converts it (the consent grant schedules one).
+            // Converting without the privilege requirements met revokes all privileges and breaks a working app;
+            // keep the app until a later install run finds them met.
             if (!$this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::PRIVILEGES)) {
                 $this->logger->debug(\sprintf('Not converting app "%s" into a service: its privilege requirements are not met', $entry->name));
 

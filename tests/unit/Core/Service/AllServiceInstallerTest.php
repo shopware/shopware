@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Event\NewServicesInstalledEvent;
-use Shopware\Core\Service\ScheduledTask\InstallServicesTask;
+use Shopware\Core\Service\Message\InstallServicesMessage;
 use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client as ServiceRegistryClient;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
@@ -254,7 +254,7 @@ class AllServiceInstallerTest extends TestCase
         $installer->uninstallRetired(Context::createDefaultContext());
     }
 
-    public function testScheduleInstallDispatchesTheInstallTaskWithoutTaskId(): void
+    public function testScheduleInstallDispatchesMessage(): void
     {
         $installer = $this->installer($this->buildAppRepository());
 
@@ -263,9 +263,7 @@ class AllServiceInstallerTest extends TestCase
 
         $messages = $this->messageBus->getMessages();
         static::assertCount(1, $messages);
-        $task = $messages[0]->getMessage();
-        static::assertInstanceOf(InstallServicesTask::class, $task);
-        static::assertNull($task->getTaskId());
+        static::assertInstanceOf(InstallServicesMessage::class, $messages[0]->getMessage());
         static::assertSame([], $this->eventDispatcher->getEvents());
         static::assertSame([], $this->logs->getRecords());
     }

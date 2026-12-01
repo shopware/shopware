@@ -6,7 +6,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Event\PermissionsGrantedEvent;
 use Shopware\Core\Service\Event\PermissionsRevokedEvent;
 use Shopware\Core\Service\Permission\PermissionsConsent;
@@ -27,7 +26,7 @@ class PermissionsSubscriberTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    public function testReevaluatesServicesAndSchedulesInstallOnGrant(): void
+    public function testReevaluatesServicesOnGrant(): void
     {
         $consent = new PermissionsConsent(
             identifier: 'test-identifier',
@@ -43,10 +42,7 @@ class PermissionsSubscriberTest extends TestCase
             ->method('reevaluateInstalled')
             ->with($this->context);
 
-        $serviceInstaller = $this->createMock(AllServiceInstaller::class);
-        $serviceInstaller->expects($this->once())->method('scheduleInstall');
-
-        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller))->onGranted($event);
+        (new PermissionsSubscriber($serviceLifecycle))->reevaluateServices($event);
     }
 
     public function testReevaluatesServicesOnRevoke(): void
@@ -65,10 +61,7 @@ class PermissionsSubscriberTest extends TestCase
             ->method('reevaluateInstalled')
             ->with($this->context);
 
-        $serviceInstaller = $this->createMock(AllServiceInstaller::class);
-        $serviceInstaller->expects($this->never())->method('scheduleInstall');
-
-        (new PermissionsSubscriber($serviceLifecycle, $serviceInstaller))->reevaluateServices($event);
+        (new PermissionsSubscriber($serviceLifecycle))->reevaluateServices($event);
     }
 
     public function testSubscribedEvents(): void
@@ -77,7 +70,7 @@ class PermissionsSubscriberTest extends TestCase
 
         static::assertArrayHasKey(PermissionsGrantedEvent::class, $events);
         static::assertArrayHasKey(PermissionsRevokedEvent::class, $events);
-        static::assertSame('onGranted', $events[PermissionsGrantedEvent::class]);
+        static::assertSame('reevaluateServices', $events[PermissionsGrantedEvent::class]);
         static::assertSame('reevaluateServices', $events[PermissionsRevokedEvent::class]);
     }
 }

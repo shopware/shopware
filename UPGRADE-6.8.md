@@ -66,7 +66,8 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 - `page_account_order_item_context_menu_reorder_form_line_items_input`
 - `page_account_order_item_context_menu_reorder_form_line_item_input`
 
-From 6.7 on an override still rendered but no longer changed what a reorder adds. To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
+In 6.7 the reorder still added the non-product line items an override posted.
+To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
 
 ```php
 public static function getSubscribedEvents(): array
@@ -353,6 +354,14 @@ Price-based shipping method price matrix ranges are now compared in the default 
 Enable the `SHIPPING_PRICE_RANGE_CURRENCY_CONVERSION` feature flag in 6.7 to preview the behavior before updating to 6.8.
 
 </details>
+
+## `HtmlSanitizer` no longer repairs double-encoded entities
+
+Since 6.7.6.0, `\Shopware\Core\Framework\Util\HtmlSanitizer::sanitize()` repaired double-encoded entities, for example `&amp;ouml;` to `ö`.
+This repair is removed. Double-encoded input is kept as text and shown as `&ouml;`.
+It affects fields with `AllowHtml` on write, and CMS text elements, the `sw_sanitize` Twig filter and product description teasers on render.
+Make sure the sender of your data, for example an import or an API integration, sends single-encoded HTML.
+Fix CMS text elements that still contain double-encoded entities, because they are sanitized again on every render.
 
 ## Storefront session continues on the token returned by the logout route
 
@@ -1656,6 +1665,22 @@ The `$operator` parameter of `\Shopware\Core\Framework\DataAbstractionLayer\Sear
 ## Removed `PluginZipImportCommand::$cacheClearer`
 
 The unused property was removed.
+
+## Cart deliveries and transactions require an identifier
+
+The `identifier` constructor argument of `Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` became required, and `getIdentifier()` returns a `string`.
+Pass an identifier that is unique within the cart and stays the same for the same delivery or transaction in the next calculation:
+
+```php
+new Delivery($positions, $deliveryDate, $shippingMethod, $location, $shippingCosts, $warehouseId);
+new Transaction($amount, $paymentMethodId, $giftCardId);
+```
+
+Subclasses that override `getIdentifier()` declare the `string` return type.
+
+Converting a cart to an order throws `OrderException::duplicateDeliveryIdentifier()` or `OrderException::duplicateTransactionIdentifier()` when two of its deliveries or two of its transactions share an identifier.
+A cloned delivery or transaction keeps the identifier of the original, so build the new part with its own identifier instead.
+Orders already saved with such duplicates can still be recalculated, converting them to a cart names every repeated delivery or transaction by its id.
 
 ## `ImitateCustomerTokenGenerator::HMAC_HASH_ALGORITHM` removed
 

@@ -65,6 +65,7 @@ async function createWrapper() {
                 customerVatIdService: new CustomerVatIdService(
                     repositoryFactory as unknown as ConstructorParameters<typeof CustomerVatIdService>[0],
                 ),
+                companyAccountNameFieldsService: { isContactPersonRequired: () => Promise.resolve(true) },
                 numberRangeService: {},
                 systemConfigApiService: { getValues: () => Promise.resolve({}) },
                 customerValidationService: {},
@@ -77,7 +78,9 @@ async function createWrapper() {
 async function createBusinessCustomer(vatIds: string[]) {
     const wrapper = await createWrapper();
     await flushPromises();
-    await wrapper.setData({ customer: { accountType: 'business', vatIds, company: 'Shopware AG' } });
+    await wrapper.setData({
+        customer: { accountType: 'business', vatIds, company: 'Shopware AG', firstName: 'Ada', lastName: 'Lovelace' },
+    });
 
     return wrapper;
 }

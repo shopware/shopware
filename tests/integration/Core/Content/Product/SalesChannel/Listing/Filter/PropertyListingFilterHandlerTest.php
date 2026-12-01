@@ -23,22 +23,25 @@ class PropertyListingFilterHandlerTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    public function testReduceAggregationsBuildGroupBucketsOnlyForTheWayProductsUseTheGroup(): void
+    public function testReduceAggregationsBuildGroupBucketsOnlyForTheWayProductsUseFilterableGroups(): void
     {
         $ids = new IdsCollection();
 
         (new ProductBuilder($ids, 'shirt'))
             ->price(10)
             ->property('cotton', 'material')
+            ->property('linen', 'fabric')
             ->variant((new ProductBuilder($ids, 'shirt-xl'))->option('xl', 'size')->build())
             ->write(static::getContainer());
 
-        static::getContainer()->get('property_group.repository')->create([
+        $groupRepository = static::getContainer()->get('property_group.repository');
+        $groupRepository->update([['id' => $ids->get('fabric'), 'filterable' => false]], Context::createDefaultContext());
+        $groupRepository->create([
             ['id' => $ids->get('pattern'), 'name' => 'pattern', 'options' => [['id' => $ids->get('striped'), 'name' => 'striped']]],
         ], Context::createDefaultContext());
 
         $request = new Request([], [
-            'properties' => $ids->get('cotton') . '|' . $ids->get('xl') . '|' . $ids->get('striped'),
+            'properties' => $ids->get('cotton') . '|' . $ids->get('linen') . '|' . $ids->get('xl') . '|' . $ids->get('striped'),
             'reduce-aggregations' => '1',
         ]);
         $request->setMethod(Request::METHOD_POST);

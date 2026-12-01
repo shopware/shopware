@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Output;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\Log\Package;
 
@@ -30,11 +31,14 @@ class ElementTreePruner
      *
      * A target that is not in this root is not an error: the forest has other roots to try, and the
      * caller decides what an exhausted forest means. `null` is that answer.
+     *
+     * @param InlineMappingMetadata $inlineMappings the authored token spans, which tell whether the target reads the current item
      */
     public function pruneToPathAndDescendants(
         StoredElement $root,
         string $targetId,
-        ContextDependencyAnalyzer $dependencyAnalyzer
+        ContextDependencyAnalyzer $dependencyAnalyzer,
+        InlineMappingMetadata $inlineMappings,
     ): ?StoredElement {
         $resolved = $this->resolvePath($root, $targetId);
 
@@ -45,7 +49,7 @@ class ElementTreePruner
         [$pathElements, $slotNames] = $resolved;
         $targetIndex = \count($pathElements) - 1;
         $dataRootIndex = $dependencyAnalyzer->findDataRootIndex($pathElements);
-        $ownerIndex = $this->itemOwnerIndex($pathElements, $slotNames);
+        $ownerIndex = $this->itemOwnerIndex($pathElements, $slotNames, $inlineMappings);
 
         if ($ownerIndex !== null) {
             $dataRootIndex = min($dataRootIndex, $dependencyAnalyzer->findDataRootIndex(\array_slice($pathElements, 0, $ownerIndex + 1)));
@@ -64,9 +68,9 @@ class ElementTreePruner
      *
      * @return int|null the owner's index on the path, or null when the target's subtree reads no item
      */
-    private function itemOwnerIndex(array $pathElements, array $slotNames): ?int
+    private function itemOwnerIndex(array $pathElements, array $slotNames, InlineMappingMetadata $inlineMappings): ?int
     {
-        if (!(new MappingConsumers())->containItemMapping([$pathElements[\count($pathElements) - 1]])) {
+        if (!(new MappingConsumers())->containItemMapping([$pathElements[\count($pathElements) - 1]], $inlineMappings)) {
             return null;
         }
 

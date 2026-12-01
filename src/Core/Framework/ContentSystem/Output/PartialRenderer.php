@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Output;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\Log\Package;
 
@@ -38,10 +39,11 @@ class PartialRenderer
      * turns into the `elementNotFound` the caller sees.
      *
      * @param list<StoredElement> $elements
+     * @param InlineMappingMetadata $inlineMappings the authored token spans captured during preparation
      *
      * @return list<StoredElement> Pruned elements containing target
      */
-    public function pruneToTarget(array $elements, string $targetElementId): array
+    public function pruneToTarget(array $elements, string $targetElementId, InlineMappingMetadata $inlineMappings): array
     {
         $prunedElements = [];
 
@@ -50,7 +52,8 @@ class PartialRenderer
             $pruned = $this->treePruner->pruneToPathAndDescendants(
                 $element,
                 $targetElementId,
-                $this->dependencyAnalyzer
+                $this->dependencyAnalyzer,
+                $inlineMappings,
             );
 
             if ($pruned === null) {

@@ -17,6 +17,7 @@ describe('src/module/sw-experience-studio/store/experience-studio-mapping-candid
         compatibleTypes: ['string'],
         inlineMappable: true,
         canonicalToken: '{{map:category.name}}',
+        canonicalItemToken: '{{map:item@category.name}}',
         contextType: 'single',
     };
 

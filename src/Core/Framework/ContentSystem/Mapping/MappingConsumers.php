@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Mapping;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -42,13 +43,18 @@ final class MappingConsumers
     }
 
     /**
-     * Whether any of the elements, or any element below them, carries an item-scoped mapping.
+     * Whether any of the elements, or any element below them, reads the current item: through an item-scoped mapping
+     * or through an authored item token in its inline text.
      *
      * @param list<StoredElement> $elements
      */
-    public function containItemMapping(array $elements): bool
+    public function containItemMapping(array $elements, InlineMappingMetadata $inlineMappings): bool
     {
         foreach ($elements as $element) {
+            if ($inlineMappings->hasItemTokens($element->id)) {
+                return true;
+            }
+
             foreach ($element->contextDefinitions->getAllConsumers() as $consumer) {
                 if ($this->isItemMapping($consumer)) {
                     return true;
@@ -56,7 +62,7 @@ final class MappingConsumers
             }
 
             foreach ($element->slots as $children) {
-                if ($this->containItemMapping($children)) {
+                if ($this->containItemMapping($children, $inlineMappings)) {
                     return true;
                 }
             }

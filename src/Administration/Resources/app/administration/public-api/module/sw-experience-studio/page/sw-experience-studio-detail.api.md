@@ -123,6 +123,7 @@ computed
   settingsPanelTitle: string  [private]
   styleOptionStore: any  [private]
   translationFields: LayoutTranslationField[]  [private]
+  translationItemMappingCandidates: Record<string, ContentSystemMappingCandidate[]>  [private]
   translationPanelHasRichText: boolean  [private]
   workspaceStore: ExperienceStudioWorkspaceStore  [private]
 

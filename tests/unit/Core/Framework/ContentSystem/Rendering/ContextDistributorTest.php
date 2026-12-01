@@ -411,6 +411,30 @@ class ContextDistributorTest extends TestCase
     }
 
     /**
+     * A text expanded per item has no item-independent value, so it selects nothing, even though the stored
+     * template text matches the key.
+     */
+    #[TestDox('does not select on a property the child expands per item, but still on that of its sibling')]
+    public function testKeyedDistributionDoesNotSelectOnAPropertyExpandedPerItem(): void
+    {
+        $children = [
+            $this->keyedConsumerOf('child-1', 'items', 'present'),
+            $this->keyedConsumerOf('child-2', 'items', 'present'),
+        ];
+        $parent = $this->providerOf('items', KeyedDistributionConfig::simple());
+
+        $deliveries = $this->distributor()->distribute(
+            $parent,
+            ['items' => ['present' => 'present-item']],
+            $children,
+            [0 => ['data_key']],
+        );
+
+        static::assertSame(['items' => null], $deliveries[0]->context);
+        static::assertSame(['items' => 'present-item'], $deliveries[1]->context);
+    }
+
+    /**
      * The gate that makes every other null in this class mean something. `BroadcastDistributionConfig`
      * carries no null check, so without it a null provider value would be written into every consumer key.
      */

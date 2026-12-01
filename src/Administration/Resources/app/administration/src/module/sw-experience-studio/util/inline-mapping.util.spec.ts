@@ -1,4 +1,4 @@
-import { editorHtmlToTokens, tokensToEditorHtml } from './inline-mapping.util';
+import { editorHtmlToTokens, getMappingTokenKey, tokensToEditorHtml } from './inline-mapping.util';
 import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 
 const CANONICAL_TOKENS = new Map([
@@ -32,6 +32,15 @@ const CANONICAL_TOKENS = new Map([
     ],
 ]);
 
+const KNOWN_TOKEN_TEXTS = new Map(
+    Array.from(CANONICAL_TOKENS, ([path, canonicalToken]) => [getMappingTokenKey('root', path), canonicalToken]),
+);
+
+const WITH_ITEM_TOKEN_TEXT = new Map(KNOWN_TOKEN_TEXTS).set(
+    getMappingTokenKey('item', 'product.name'),
+    '{{map:item@product.name}}',
+);
+
 function utf8ByteLength(text: string): number {
     let bytes = 0;
 
@@ -55,7 +64,15 @@ function parsedTokens(text: string): ContentSystemInlineMappingToken[] {
 
         while (offset !== -1) {
             const byteOffset = utf8ByteLength(text.slice(0, offset));
-            tokens.push({ path, match, canonicalToken, offset: byteOffset, insideMarkup: false, malformed: false });
+            tokens.push({
+                path,
+                scope: 'root',
+                match,
+                canonicalToken,
+                offset: byteOffset,
+                insideMarkup: false,
+                malformed: false,
+            });
             offset = text.indexOf(match, offset + match.length);
         }
     }
@@ -84,6 +101,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         const tokens: ContentSystemInlineMappingToken[] = [
             {
                 path: 'product.name',
+                scope: 'root',
                 match: '{{map:product.name}}',
                 canonicalToken: '{{map:product.name}}',
                 offset: 10,
@@ -97,9 +115,10 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
 
     it('uses UTF-8 byte spans correctly when text before a token contains an astral character', () => {
         const text = '🙂 {{map:product.name}}';
-        const spans = [
+        const spans: ContentSystemInlineMappingToken[] = [
             {
                 path: 'product.name',
+                scope: 'root',
                 match: '{{map:product.name}}',
                 canonicalToken: '{{map:product.name}}',
                 offset: 5,
@@ -113,9 +132,10 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
 
     it('normalises whitespace inside a token when converting to a node', () => {
         const text = '{{  map:product.name  }}';
-        const spans = [
+        const spans: ContentSystemInlineMappingToken[] = [
             {
                 path: 'product.name',
+                scope: 'root',
                 match: text,
                 canonicalToken: '{{map:product.name}}',
                 offset: 0,
@@ -150,6 +170,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         const tokens: ContentSystemInlineMappingToken[] = [
             {
                 path,
+                scope: 'root',
                 match: text,
                 canonicalToken: null,
                 offset: 0,
@@ -170,6 +191,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         const tokens: ContentSystemInlineMappingToken[] = [
             {
                 path,
+                scope: 'root',
                 match: text,
                 canonicalToken: text,
                 offset: 0,
@@ -248,7 +270,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
     it('turns nodes back into tokens, discarding the rendered label', () => {
         const stored = editorHtmlToTokens(
             '<p>Buy the <span data-sw-map="product.name" class="chip">Product name</span> today.</p>',
-            CANONICAL_TOKENS,
+            KNOWN_TOKEN_TEXTS,
         );
 
         expect(stored).toBe('<p>Buy the {{map:product.name}} today.</p>');
@@ -257,7 +279,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
     it('reads the path regardless of attribute order', () => {
         const stored = editorHtmlToTokens(
             '<span class="chip" contenteditable="false" data-sw-map="product.price">9</span>',
-            CANONICAL_TOKENS,
+            KNOWN_TOKEN_TEXTS,
         );
 
         expect(stored).toBe('{{map:product.price}}');
@@ -267,13 +289,13 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         'nonsense',
         'product.other',
     ])('unwraps a chip whose path %s is absent from the canonical token map', (path) => {
-        expect(editorHtmlToTokens(`<p>a <span data-sw-map="${path}">kept words</span> b</p>`, CANONICAL_TOKENS)).toBe(
+        expect(editorHtmlToTokens(`<p>a <span data-sw-map="${path}">kept words</span> b</p>`, KNOWN_TOKEN_TEXTS)).toBe(
             '<p>a kept words b</p>',
         );
     });
 
     it('keeps a token the author typed as text, so typing one by hand works', () => {
-        expect(editorHtmlToTokens('<p>Buy the {{map:product.name}} today.</p>', CANONICAL_TOKENS)).toBe(
+        expect(editorHtmlToTokens('<p>Buy the {{map:product.name}} today.</p>', KNOWN_TOKEN_TEXTS)).toBe(
             '<p>Buy the {{map:product.name}} today.</p>',
         );
     });
@@ -283,7 +305,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
 
         const editorValue = tokensToEditorHtml(stored, parsedTokens(stored));
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe(stored);
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe(stored);
     });
 
     it('round-trips a Unicode custom field path through the editor representation', () => {
@@ -291,7 +313,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
 
         const editorValue = tokensToEditorHtml(stored, parsedTokens(stored));
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe(stored);
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe(stored);
     });
 
     it('round-trips a server-recognized token whose source is unavailable', () => {
@@ -299,7 +321,7 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
 
         const editorValue = tokensToEditorHtml(stored, parsedTokens(stored));
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe(stored);
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe(stored);
     });
 
     /**
@@ -311,25 +333,25 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         const stored = '{{map:product.name}}';
         const editorValue = tokensToEditorHtml(stored, parsedTokens(stored));
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe(stored);
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe(stored);
     });
 
     it('preserves a token-only paragraph that was already stored', () => {
         const stored = '<p>{{map:product.name}}</p>';
         const editorValue = tokensToEditorHtml(stored, parsedTokens(stored));
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe(stored);
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe(stored);
     });
 
     it('preserves a token-only paragraph when its ownership is unknown', () => {
-        expect(editorHtmlToTokens('<p><span data-sw-map="product.name">Product name</span></p>', CANONICAL_TOKENS)).toBe(
+        expect(editorHtmlToTokens('<p><span data-sw-map="product.name">Product name</span></p>', KNOWN_TOKEN_TEXTS)).toBe(
             '<p>{{map:product.name}}</p>',
         );
     });
 
     it('takes off a known editor-added paragraph that holds nothing but a token', () => {
         expect(
-            editorHtmlToTokens('<p><span data-sw-map="product.name">Product name</span></p>', CANONICAL_TOKENS, true),
+            editorHtmlToTokens('<p><span data-sw-map="product.name">Product name</span></p>', KNOWN_TOKEN_TEXTS, true),
         ).toBe('{{map:product.name}}');
     });
 
@@ -356,17 +378,17 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
             '',
         ],
     ])('stores %s as an empty value', (_name, editorHtml) => {
-        expect(editorHtmlToTokens(editorHtml, CANONICAL_TOKENS)).toBe('');
+        expect(editorHtmlToTokens(editorHtml, KNOWN_TOKEN_TEXTS)).toBe('');
     });
 
     it('round-trips an empty value', () => {
         const editorValue = tokensToEditorHtml('', []);
 
-        expect(editorHtmlToTokens(editorValue.html, CANONICAL_TOKENS, editorValue.addedParagraph)).toBe('');
+        expect(editorHtmlToTokens(editorValue.html, KNOWN_TOKEN_TEXTS, editorValue.addedParagraph)).toBe('');
     });
 
     it('keeps empty paragraphs the author typed as spacing', () => {
-        expect(editorHtmlToTokens('<p></p><p></p>', CANONICAL_TOKENS)).toBe('<p></p><p></p>');
+        expect(editorHtmlToTokens('<p></p><p></p>', KNOWN_TOKEN_TEXTS)).toBe('<p></p><p></p>');
     });
 
     it.each([
@@ -391,14 +413,14 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
             '<p style="text-align: center">{{map:product.name}}</p>',
         ],
     ])('keeps the paragraph when the author put %s there', (_name, editorHtml, expected) => {
-        expect(editorHtmlToTokens(editorHtml, CANONICAL_TOKENS, true)).toBe(expected);
+        expect(editorHtmlToTokens(editorHtml, KNOWN_TOKEN_TEXTS, true)).toBe(expected);
     });
 
     it('serializes the exact canonical token text returned by the server', () => {
         const serverCanonicalToken = 'SERVER-CANONICAL-TOKEN';
         const canonicalTokens = new Map([
             [
-                'product.name',
+                getMappingTokenKey('root', 'product.name'),
                 serverCanonicalToken,
             ],
         ]);
@@ -406,5 +428,61 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
         expect(
             editorHtmlToTokens('<p><span data-sw-map="product.name">Product name</span></p>', canonicalTokens, true),
         ).toBe(serverCanonicalToken);
+    });
+
+    it('turns a server-parsed item token into a node that carries the item scope', () => {
+        const text = '<p>{{map:category.name}}: {{map:item@product.name}}</p>';
+        const tokens: ContentSystemInlineMappingToken[] = [
+            {
+                path: 'category.name',
+                scope: 'root',
+                match: '{{map:category.name}}',
+                canonicalToken: '{{map:category.name}}',
+                offset: 3,
+                insideMarkup: false,
+                malformed: false,
+            },
+            {
+                path: 'product.name',
+                scope: 'item',
+                match: '{{map:item@product.name}}',
+                canonicalToken: '{{map:item@product.name}}',
+                offset: 26,
+                insideMarkup: false,
+                malformed: false,
+            },
+        ];
+
+        expect(tokensToEditorHtml(text, tokens).html).toBe(
+            '<p><span data-sw-map="category.name"></span>: <span data-sw-map="product.name" data-sw-map-scope="item"></span></p>',
+        );
+    });
+
+    it('serializes a root and an item node of the same path to their own tokens', () => {
+        expect(
+            editorHtmlToTokens(
+                '<p><span data-sw-map="product.name">Name</span> / <span data-sw-map-scope="item" data-sw-map="product.name">Current item: Name</span></p>',
+                WITH_ITEM_TOKEN_TEXT,
+            ),
+        ).toBe('<p>{{map:product.name}} / {{map:item@product.name}}</p>');
+    });
+
+    it('unwraps an item node to its text when no item token is known for it', () => {
+        expect(
+            editorHtmlToTokens(
+                '<p><span data-sw-map="product.name" data-sw-map-scope="item">Current item: Name</span></p>',
+                KNOWN_TOKEN_TEXTS,
+            ),
+        ).toBe('<p>Current item: Name</p>');
+    });
+
+    it('takes off a known editor-added paragraph around a lone item token', () => {
+        expect(
+            editorHtmlToTokens(
+                '<p><span data-sw-map="product.name" data-sw-map-scope="item">Current item: Name</span></p>',
+                WITH_ITEM_TOKEN_TEXT,
+                true,
+            ),
+        ).toBe('{{map:item@product.name}}');
     });
 });

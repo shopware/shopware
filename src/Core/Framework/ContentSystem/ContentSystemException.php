@@ -1264,6 +1264,18 @@ class ContentSystemException extends HttpException
         );
     }
 
+    // The inline item token's path is not in the mapping catalogue of the item source of the enclosing repeated slot.
+    // WHY: the parameter keeps the key `rootSource` of unknownInlineMappingPath(), so a client reads both rejections alike.
+    public static function unknownInlineItemMappingPath(string $path, string $itemSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::UNKNOWN_INLINE_MAPPING_PATH,
+            'Inline mapping path "{{ path }}" is not offered for item source "{{ rootSource }}".',
+            ['path' => $path, 'rootSource' => $itemSource]
+        );
+    }
+
     public static function malformedInlineMappingToken(string $path, string $propertyKey): self
     {
         return new self(

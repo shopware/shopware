@@ -13,12 +13,33 @@ Unknown attributes are rejected.
 
 ```json
 {
-    "text": "Hello {{map:product.name}}",
+    "text": "Hello {{ map:item@product.name }}",
     "revision": 1
 }
 ```
 
 The response contains the echoed `revision` and a `tokens` list.
+Each token carries its `scope`: `root` for `{{map:path}}`, `item` for `{{map:item@path}}`, which resolves against the current item of the enclosing repeated slot.
+`path` never carries the `item@` marker, and `canonicalToken` is the canonical spelling in the token's scope.
+The editor renders a chip per token from these fields and does not parse the text itself.
+
+```json
+{
+    "revision": 1,
+    "tokens": [
+        {
+            "path": "product.name",
+            "scope": "item",
+            "match": "{{ map:item@product.name }}",
+            "canonicalToken": "{{map:item@product.name}}",
+            "offset": 6,
+            "insideMarkup": false,
+            "malformed": false
+        }
+    ]
+}
+```
+
 See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths/content-system-inline-mapping-parse.json) for each token's fields.
 
 ## Errors

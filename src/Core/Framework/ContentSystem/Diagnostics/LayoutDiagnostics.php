@@ -44,8 +44,8 @@ use Shopware\Core\System\Language\LanguageLoaderInterface;
  * The root SOURCE is a third, separate input, and it is not derivable from the other two. Data-mapping
  * admissibility is decided against the bound source's candidate catalogue, and a resolved root context
  * cannot be turned back into a source id, so a caller that has the id passes it and a caller that does not
- * gets the item-scoped mappings judged against their item source and, when the root context is also null, the
- * inline-token check; root-scoped whole-field mappings stay unjudged.
+ * gets the item-scoped mappings and item tokens judged against their item source and, when the root context is also
+ * null, the root inline-token check; root-scoped whole-field mappings stay unjudged.
  * The diagnose route, both mutation routes and the persisted mutator all have the source;
  * `Validation/LayoutGate` passes it for mapped provider backing but disables mapping-problem reporting:
  * the write path uses `Validation/StoredMappingValidator` and its per-rule error codes for those findings.
@@ -189,15 +189,13 @@ class LayoutDiagnostics
                 $violations[] = $violation;
             }
         } elseif ($reportMappingProblems) {
-            // WHY: An item-scoped mapping is judged against its repeated slot's item source, which needs no root source.
+            // WHY: An item-scoped mapping or item token is judged against its repeated slot's item source, which needs no root source.
             foreach ($this->mappingViolations($this->mappingInspector->inspectWholeField($tree, null)) as $violation) {
                 $violations[] = $violation;
             }
 
-            if ($rootContext === null) {
-                foreach ($this->mappingViolations($this->mappingInspector->inspectInlineWithoutRootSource($tree)) as $violation) {
-                    $violations[] = $violation;
-                }
+            foreach ($this->mappingViolations($this->mappingInspector->inspectInlineWithoutRootSource($tree, reportUnboundRootTokens: $rootContext === null)) as $violation) {
+                $violations[] = $violation;
             }
         }
 
@@ -225,7 +223,8 @@ class LayoutDiagnostics
      * Mapping problems as diagnostics. The same {@see StoredMappingInspector} findings the write gate
      * refuses a save over, reported here in a 200 body so the Experience Studio can mark the offending
      * control while the author is still editing rather than at save time. Without a bound source the inspector
-     * judges the item-scoped mappings and the explicit inline tokens, whose missing prerequisite it reports.
+     * judges the item-scoped mappings and item tokens, and the explicit root inline tokens, whose missing prerequisite
+     * it reports.
      *
      * Keyed on the mapped PROPERTY, not the mapped path, so the entry lands on the control the author acted
      * on — the same choice {@see StoredMappingValidator} makes for its constraint violations.

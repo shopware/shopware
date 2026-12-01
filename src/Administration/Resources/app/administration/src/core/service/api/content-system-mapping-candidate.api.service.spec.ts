@@ -105,6 +105,7 @@ describe('contentSystemMappingCandidateService', () => {
             tokens: [
                 {
                     path: 'product.name',
+                    scope: 'root',
                     match: '{{  map:product.name  }}',
                     canonicalToken: '{{map:product.name}}',
                     offset: 3,
@@ -113,6 +114,7 @@ describe('contentSystemMappingCandidateService', () => {
                 },
                 {
                     path: 'product',
+                    scope: 'root',
                     match: '{{map:product}}',
                     canonicalToken: null,
                     offset: 28,

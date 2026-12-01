@@ -24,6 +24,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecific
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingProblem;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
@@ -571,6 +572,78 @@ class StoredMappingInspectorTest extends TestCase
         static::assertEquals(ContentSystemException::itemMappingOutsideRepeatedSlot('text', self::CATEGORY_NAME_PATH), $decision);
     }
 
+    #[TestDox('judges an item token against the catalogue of its repeated slot\'s item source, not the root source\'s')]
+    public function testAdmitsAnItemTokenAgainstTheItemSourceOfItsRepeatedSlot(): void
+    {
+        $listing = $this->listing('card', [$this->elementWithCaption('Buy {{map:item@category.name}}')]);
+
+        static::assertSame([], $this->itemInspector()->inspect([$listing], 'landing_page'));
+    }
+
+    #[TestDox('keeps judging a root token inside a repeated slot against the root source')]
+    public function testJudgesARootTokenInsideARepeatedSlotAgainstTheRootSource(): void
+    {
+        $listing = $this->listing('card', [$this->elementWithCaption('{{map:category.name}}')]);
+
+        $problems = $this->itemInspector()->inspect([$listing], 'landing_page');
+
+        static::assertCount(1, $problems);
+        static::assertEquals(ContentSystemException::unknownInlineMappingPath(self::CATEGORY_NAME_PATH, 'landing_page'), $problems[0]->exception);
+    }
+
+    public function testRejectsAnItemTokenOutsideARepeatedSlot(): void
+    {
+        $listing = $this->listing('header', [$this->elementWithCaption('{{map:item@category.name}}')]);
+
+        $problems = $this->itemInspector()->inspect([$listing], 'category');
+
+        static::assertCount(1, $problems);
+        static::assertEquals(ContentSystemException::itemMappingOutsideRepeatedSlot('caption', self::CATEGORY_NAME_PATH), $problems[0]->exception);
+        static::assertSame('caption', $problems[0]->propertyKey);
+    }
+
+    public function testRejectsAnItemTokenTheItemSourceDoesNotOffer(): void
+    {
+        $listing = $this->listing('card', [$this->elementWithCaption('{{map:item@category.missing}}')]);
+
+        $problems = $this->itemInspector()->inspect([$listing], 'category');
+
+        static::assertCount(1, $problems);
+        static::assertEquals(ContentSystemException::unknownInlineItemMappingPath('category.missing', 'category'), $problems[0]->exception);
+    }
+
+    /**
+     * @param list<string> $expectedCodes
+     */
+    #[DataProvider('itemTokensWithoutRootSource')]
+    #[TestDox('judges item tokens without a root source and reports root tokens only when asked')]
+    public function testJudgesItemTokensWithoutARootSource(string $text, bool $reportUnboundRootTokens, array $expectedCodes): void
+    {
+        $listing = $this->listing('card', [$this->elementWithCaption($text)]);
+
+        $problems = $this->itemInspector()->inspectInlineWithoutRootSource([$listing], $reportUnboundRootTokens);
+
+        static::assertSame($expectedCodes, array_map(static fn (MappingProblem $problem): string => $problem->exception->getErrorCode(), $problems));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, list<string>}>
+     */
+    public static function itemTokensWithoutRootSource(): iterable
+    {
+        $mixed = '{{map:category.name}} {{map:item@category.missing}} {{map:item@category.name}}';
+
+        yield 'only the item token is judged when root tokens are not reported' => [$mixed, false, [ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH]];
+        yield 'the root token reports its missing source when asked' => [
+            $mixed,
+            true,
+            [ContentSystemException::INLINE_MAPPING_REQUIRES_ROOT_SOURCE, ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH],
+        ];
+        yield 'a malformed item token is reported' => ['{{map:item@category}}', false, [ContentSystemException::MALFORMED_INLINE_MAPPING_TOKEN]];
+        yield 'an item token inside markup is reported' => ['<a title="{{map:item@category.name}}">x</a>', false, [ContentSystemException::INLINE_MAPPING_TOKEN_IN_MARKUP]];
+        yield 'a malformed root token is reported only when asked' => ['{{map:category}}', false, []];
+    }
+
     /**
      * @param list<StoredElement> $children
      */
@@ -585,6 +658,7 @@ class StoredMappingInspectorTest extends TestCase
             'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
                 ->primitive('text', 'string', mappable: true)
                 ->primitive('title', 'string', mappable: true)
+                ->primitive('caption', 'string', inlineMappable: true)
                 ->build(),
             'Sw:Listing' => new ContentSystemElementTypeSpecification(
                 'Sw:Listing',
@@ -609,6 +683,15 @@ class StoredMappingInspectorTest extends TestCase
             new MappingConsumers(),
             new InlineMappingTokenParser(),
             new RepeatedSlotResolver($types),
+        );
+    }
+
+    private function elementWithCaption(string $caption): StoredElement
+    {
+        return new StoredElement(
+            id: 'element-1',
+            component: 'Sw:Content:Text',
+            properties: ['caption' => StoredValue::ofString($caption)],
         );
     }
 

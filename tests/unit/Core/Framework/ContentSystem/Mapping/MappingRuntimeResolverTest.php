@@ -135,6 +135,23 @@ class MappingRuntimeResolverTest extends TestCase
         static::assertSame(['provider-metadata'], $this->cacheContext->getTags());
     }
 
+    public function testAdmitsAnInlinePathWithoutResolvingIt(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([$this->candidate->path => $this->candidate]);
+        $this->registry->expects($this->never())->method('resolveAdmittedSource');
+
+        static::assertSame($this->candidate, $this->resolver->admitInline('product', 'product.name', $this->cacheContext));
+    }
+
+    public function testInlineAdmissionRejectionRecordsMetadataDependencies(): void
+    {
+        $this->registry->method('forRootSource')->willReturn([]);
+        $this->registry->expects($this->once())->method('cacheTagsForMapping')->with('product', 'product.name')->willReturn(['provider-metadata']);
+
+        static::assertSame(MappingRejection::Unavailable, $this->resolver->admitInline('product', 'product.name', $this->cacheContext));
+        static::assertSame(['provider-metadata'], $this->cacheContext->getTags());
+    }
+
     #[DataProvider('mappingKinds')]
     public function testMissingDataRemainsEligibleForMediumSpecificFallback(bool $inline): void
     {

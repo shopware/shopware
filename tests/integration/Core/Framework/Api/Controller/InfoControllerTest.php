@@ -767,6 +767,7 @@ class InfoControllerTest extends TestCase
         $nameCandidate = $candidatesByPath['category.name'] ?? null;
         static::assertIsArray($nameCandidate);
         static::assertSame('{{map:category.name}}', $nameCandidate['canonicalToken']);
+        static::assertSame('{{map:item@category.name}}', $nameCandidate['canonicalItemToken']);
 
         foreach ($paths as $path) {
             static::assertStringStartsWith('category.', (string) $path);
@@ -942,7 +943,7 @@ class InfoControllerTest extends TestCase
 
         static::assertArrayHasKey('Sw:Product:Listing', $typesByName);
         static::assertSame(
-            [['product-grid', null], ['product-card', ['over' => 'listing', 'as' => 'product']], ['pagination', null]],
+            [['filters-panel', null], ['product-grid', null], ['product-card', ['over' => 'listing', 'as' => 'product']], ['pagination', null]],
             array_map(static fn (array $slot): array => [$slot['name'], $slot['repeat']], $typesByName['Sw:Product:Listing']['slots']),
         );
 

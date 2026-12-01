@@ -238,6 +238,52 @@ class InlineMappingInterpolatorTest extends TestCase
         static::assertNull($this->interpolator()->interpolate('product.media', $ambient, 'product', $this->element(), cacheContext: new RenderingCacheContext(), loaderValues: [], budget: new InlineMappingExpansionBudget()));
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string|null}>
+     */
+    public static function admittedProvider(): iterable
+    {
+        yield 'a resolved value is escaped' => [self::NAME_PATH, ['product' => new StubPathStruct(name: 'Bob & Co')], 'Bob &amp; Co'];
+        yield 'an empty string stays empty text' => [self::NAME_PATH, ['product' => new StubPathStruct(name: '')], ''];
+        yield 'a missing value answers null' => [self::NAME_PATH, [], null];
+        yield 'a value outside the effective type answers null' => ['product.customFields.material', ['product' => new StubPathStruct(customFields: ['material' => 42])], null];
+    }
+
+    /**
+     * @param array<string, mixed> $ambient
+     */
+    #[DataProvider('admittedProvider')]
+    #[TestDox('interpolates an already admitted candidate with the outcomes of an ordinary token')]
+    public function testInterpolatesAnAdmittedCandidate(string $path, array $ambient, ?string $expected): void
+    {
+        $runtime = $this->runtime();
+        $candidate = $runtime->admitInline('product', $path, new RenderingCacheContext());
+        static::assertInstanceOf(MappingCandidate::class, $candidate);
+
+        static::assertSame($expected, (new InlineMappingInterpolator($runtime))->interpolateAdmitted(
+            $candidate,
+            $ambient,
+            'product',
+            $this->element(),
+            new RenderingCacheContext(),
+            [],
+            new InlineMappingExpansionBudget(),
+        ));
+    }
+
+    public function testInterpolatingAnAdmittedCandidateUsesTheCallersBudget(): void
+    {
+        $runtime = $this->runtime();
+        $candidate = $runtime->admitInline('product', self::NAME_PATH, new RenderingCacheContext());
+        static::assertInstanceOf(MappingCandidate::class, $candidate);
+        $budget = new InlineMappingExpansionBudget();
+        $budget->consume(InlineMappingExpansionBudget::MAX_PROPERTY_BYTES - 4);
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(InlineMappingExpansionBudget::MAX_PROPERTY_BYTES, 'property'));
+
+        (new InlineMappingInterpolator($runtime))->interpolateAdmitted($candidate, ['product' => new StubPathStruct(name: 'Shirt')], 'product', $this->element(), new RenderingCacheContext(), [], $budget);
+    }
+
     #[TestDox('reads a path through nested Structs')]
     public function testResolvesANestedPath(): void
     {
@@ -324,12 +370,17 @@ class InlineMappingInterpolatorTest extends TestCase
             ),
         ])], new NullLogger());
 
-        return new InlineMappingInterpolator(
-            new MappingRuntimeResolver(
-                $candidates,
-                $this->mappingInspector($candidates),
-            ),
-        );
+        return new InlineMappingInterpolator($this->runtime($candidates));
+    }
+
+    private function runtime(?AbstractContentSystemMappingCandidateRegistry $candidates = null): MappingRuntimeResolver
+    {
+        $candidates ??= new ContentSystemMappingCandidateRegistry([new InlineTestRootProvider([
+            self::NAME_PATH => new MappingCandidate(path: self::NAME_PATH, label: 'a label', description: 'a description', group: 'basic', valueType: 'string'),
+            'product.customFields.material' => new MappingCandidate(path: 'product.customFields.material', label: 'material', description: '', group: 'basic', valueType: 'string'),
+        ])], new NullLogger());
+
+        return new MappingRuntimeResolver($candidates, $this->mappingInspector($candidates));
     }
 
     private function mappingInspector(AbstractContentSystemMappingCandidateRegistry $candidates): StoredMappingInspector

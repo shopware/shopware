@@ -219,6 +219,7 @@
                             :help-text="getPropertyHelpText(field.property)"
                             :value="String(getPropertyValue(field.key, field.property) ?? '')"
                             :candidates="inlineMappingCandidates"
+                            :item-candidates="inlineItemMappingCandidates"
                             :disabled="!allowEdit"
                             @update:value="onUpdateField(field.key, $event)"
                         />

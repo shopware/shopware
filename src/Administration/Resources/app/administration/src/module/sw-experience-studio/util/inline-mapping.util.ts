@@ -4,7 +4,9 @@
  * Storage holds tokens — `<p>Buy the {{map:product.name}} today.</p>` — because the server expands them at render
  * time and a token is the only form that survives a round trip through the layout JSON. The editor holds nodes —
  * `<p>Buy the <span data-sw-map="product.name">Product name</span> today.</p>` — because a token typed as text is
- * editable one character at a time, which lets an author break it into something that silently stops resolving.
+ * editable one character at a time, which lets an author break it into something that silently stops resolving. A
+ * token for the current item of a repeated slot, `{{map:item@product.name}}`, becomes a node that additionally carries
+ * `data-sw-map-scope="item"`; the scope comes from the server's parse result, never from the token text.
  *
  * Both directions live here rather than in the component so the round-trip property is testable on its own. That
  * property is the thing most likely to break without anyone noticing: a conversion that loses a token turns a mapped
@@ -15,6 +17,7 @@
  */
 
 import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
+import type { MappingScope } from './element-mapping.util';
 
 type InlineMappingEditorValue = {
     html: string;
@@ -27,9 +30,25 @@ type InlineMappingEditorValue = {
 export const MAPPING_TOKEN_ATTRIBUTE = 'data-sw-map';
 
 /**
+ * Present on a chip for the current item only, so the markup of a root chip stays what it always was.
+ *
+ * @private
+ */
+export const MAPPING_TOKEN_SCOPE_ATTRIBUTE = 'data-sw-map-scope';
+
+/**
  * @private
  */
 export const MAPPING_TOKEN_NODE_NAME = 'mappingToken';
+
+/**
+ * The key a chip's canonical token text is known under. A root and an item chip may name the same path.
+ *
+ * @private
+ */
+export function getMappingTokenKey(scope: MappingScope, path: string): string {
+    return `${scope}:${path}`;
+}
 
 /**
  * The elements tiptap's schema treats as blocks. Only used to decide whether a value already has a block structure,
@@ -102,6 +121,9 @@ export function tokensToEditorHtml(text: string, tokens: ContentSystemInlineMapp
         } else {
             const chip = document.createElement('span');
             chip.setAttribute(MAPPING_TOKEN_ATTRIBUTE, token.path);
+            if (token.scope === 'item') {
+                chip.setAttribute(MAPPING_TOKEN_SCOPE_ATTRIBUTE, token.scope);
+            }
             substituted += chip.outerHTML;
         }
         cursor = offset + token.match.length;
@@ -173,8 +195,8 @@ function ensureBlockLevel(html: string): InlineMappingEditorValue {
  * The walk goes through `DOMParser` rather than a regex over the string. The input is browser-produced markup with
  * arbitrary attribute order and nesting, and a regex over it works right up until an author pastes from Word.
  *
- * A node whose path is absent from `canonicalTokens` is unwrapped to its text rather than dropped, because losing
- * the author's words is a worse outcome than losing the mapping.
+ * `canonicalTokens` is keyed by `getMappingTokenKey()`. A node whose key is absent is unwrapped to its text rather
+ * than dropped, because losing the author's words is a worse outcome than losing the mapping.
  *
  * @private
  */
@@ -188,7 +210,8 @@ export function editorHtmlToTokens(
 
     for (const node of nodes) {
         const path = node.getAttribute(MAPPING_TOKEN_ATTRIBUTE) ?? '';
-        const replacement = canonicalTokens.get(path) ?? node.textContent ?? '';
+        const scope = node.getAttribute(MAPPING_TOKEN_SCOPE_ATTRIBUTE) === 'item' ? 'item' : 'root';
+        const replacement = canonicalTokens.get(getMappingTokenKey(scope, path)) ?? node.textContent ?? '';
 
         node.replaceWith(document.createTextNode(replacement));
     }

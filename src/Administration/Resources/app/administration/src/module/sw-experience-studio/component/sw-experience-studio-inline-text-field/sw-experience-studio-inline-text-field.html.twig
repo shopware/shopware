@@ -46,6 +46,7 @@
     <sw-experience-studio-mapping-modal
         v-if="isMappingModalOpen"
         :candidates="candidates"
+        :item-candidates="itemCandidates"
         :property-title="label"
         @select="onSelectMapping"
         @close="onCloseMappingModal"

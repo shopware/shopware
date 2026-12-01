@@ -40,7 +40,8 @@ use Shopware\Core\Framework\Log\Package;
  * CONSUMER carrying a typed source, so it is declared and can be enumerated. An INLINE mapping is a `{{map:path}}`
  * token inside an `inlineMappable` string PROPERTY: nothing declares it, so {@see inspectElementInline()} scans the
  * text for it, in each language entry of a translatable property. Mapping-like text in other properties is
- * literal and is not inspected.
+ * literal and is not inspected. An item token, `{{map:item@path}}`, is judged like an item-scoped mapping: against
+ * the item source of the repeated slot enclosing its element, with or without a root source.
  *
  * The write gate and diagnose route share {@see inspect()}, so mappings in opted-in properties are judged by the
  * same rules. Preview reports mapping faults through diagnostics without blocking rendering.
@@ -71,11 +72,13 @@ final class StoredMappingInspector
         $itemSources = $this->repeatedSlots->itemSources($roots);
 
         foreach ($this->flatten($roots) as $element) {
-            foreach ($this->inspectElement($element, $rootSource, $itemSources[$element->id] ?? null) as $problem) {
+            $itemSource = $itemSources[$element->id] ?? null;
+
+            foreach ($this->inspectElement($element, $rootSource, $itemSource) as $problem) {
                 $problems[] = $problem;
             }
 
-            foreach ($this->inspectElementInline($element, $rootSource) as $problem) {
+            foreach ($this->inspectElementInline($element, $rootSource, $itemSource, reportUnboundRootTokens: true) as $problem) {
                 $problems[] = $problem;
             }
         }
@@ -109,40 +112,23 @@ final class StoredMappingInspector
     }
 
     /**
-     * Inline tokens are explicit mapping intent even when no root source is bound. Report that missing
-     * prerequisite without consulting a source-specific candidate catalogue. Whole-field mappings remain
-     * unjudged here because their admissibility cannot be determined without that catalogue.
+     * Inline tokens are explicit mapping intent even when no root source is bound. A root token reports that missing
+     * prerequisite without consulting a source-specific candidate catalogue, when `$reportUnboundRootTokens` asks for
+     * it. An item token is judged against its repeated slot's item source, which needs no root source. Whole-field
+     * mappings remain unjudged here.
      *
      * @param list<StoredElement> $roots
      *
      * @return list<MappingProblem>
      */
-    public function inspectInlineWithoutRootSource(array $roots): array
+    public function inspectInlineWithoutRootSource(array $roots, bool $reportUnboundRootTokens = true): array
     {
         $problems = [];
+        $itemSources = $this->repeatedSlots->itemSources($roots);
 
         foreach ($this->flatten($roots) as $element) {
-            if (!$this->typeRegistry->has($element->component)) {
-                continue;
-            }
-
-            $declared = $this->typeRegistry->get($element->component)->properties();
-
-            foreach ($element->properties() as $key => $value) {
-                $propertyKey = (string) $key;
-                $property = $declared[$propertyKey] ?? null;
-                if ($property === null || !$property->inlineMappable()) {
-                    continue;
-                }
-
-                foreach ($property->type()->texts($value) as ['languageId' => $languageId, 'text' => $text]) {
-                    foreach ($this->tokenParser->parse($text) as $token) {
-                        $exception = $token->malformed
-                            ? ContentSystemException::malformedInlineMappingToken($token->path, $propertyKey)
-                            : ContentSystemException::inlineMappingRequiresRootSource($token->path, $propertyKey);
-                        $problems[] = $this->inlineProblem($element, $propertyKey, $token, $exception, $languageId);
-                    }
-                }
+            foreach ($this->inspectElementInline($element, null, $itemSources[$element->id] ?? null, $reportUnboundRootTokens) as $problem) {
+                $problems[] = $problem;
             }
         }
 
@@ -225,12 +211,17 @@ final class StoredMappingInspector
     /**
      * The shared candidate and text-type decision for an inline token. The caller separately owns token placement
      * and the property's `inlineMappable` declaration, since both depend on the parsed token and target property.
+     *
+     * @param string $rootSource the source whose catalogue is asked: the layout's root source, or the item source for an item token
+     * @param ConsumerScope::Root|ConsumerScope::Item $scope names the kind of source in a rejection
      */
-    public function admitInlinePath(string $path, string $rootSource): MappingCandidate|ContentSystemException
+    public function admitInlinePath(string $path, string $rootSource, ConsumerScope $scope = ConsumerScope::Root): MappingCandidate|ContentSystemException
     {
         $candidate = $this->candidateRegistry->forRootSource($rootSource)[$path] ?? null;
         if ($candidate === null || $candidate->path !== $path) {
-            return ContentSystemException::unknownInlineMappingPath($path, $rootSource);
+            return $scope === ConsumerScope::Item
+                ? ContentSystemException::unknownInlineItemMappingPath($path, $rootSource)
+                : ContentSystemException::unknownInlineMappingPath($path, $rootSource);
         }
 
         if (!\in_array($candidate->valueType, InlineMappingInterpolator::STRINGIFIABLE_TYPES, true)) {
@@ -336,9 +327,12 @@ final class StoredMappingInspector
      * `Mapping\Inline\InlineMappingExpander` for why that boundary is where it is. A translatable property is
      * judged in every language entry, because language reduction runs before expansion and may select any of them.
      *
+     * @param string|null $rootSource null leaves root tokens unjudged, or reports their missing source with `$reportUnboundRootTokens`
+     * @param string|null $itemSource the item source of the repeated slot enclosing the element, if any
+     *
      * @return list<MappingProblem>
      */
-    private function inspectElementInline(StoredElement $element, string $rootSource): array
+    private function inspectElementInline(StoredElement $element, ?string $rootSource, ?string $itemSource, bool $reportUnboundRootTokens): array
     {
         if (!$this->typeRegistry->has($element->component)) {
             return [];
@@ -360,7 +354,9 @@ final class StoredMappingInspector
                     $exception = $this->inlineFault(
                         $propertyKey,
                         $token,
-                        $rootSource
+                        $rootSource,
+                        $itemSource,
+                        $reportUnboundRootTokens,
                     );
 
                     if ($exception === null) {
@@ -394,13 +390,29 @@ final class StoredMappingInspector
     }
 
     /**
-     * The inline rules for opted-in text: placement, catalogue membership, then the value's shape.
+     * The inline rules for opted-in text: placement, catalogue membership, then the value's shape. A root token
+     * without a root source is judged only for its missing prerequisite. An item token is judged against the
+     * enclosing repeated slot's item source like an item-scoped mapping, and outside every repeated slot it has none.
      */
     private function inlineFault(
         string $propertyKey,
         InlineMappingToken $token,
-        string $rootSource,
+        ?string $rootSource,
+        ?string $itemSource,
+        bool $reportUnboundRootTokens,
     ): ?ContentSystemException {
+        $catalogueSource = $token->scope === ConsumerScope::Item ? $itemSource : $rootSource;
+
+        if ($catalogueSource === null && $token->scope === ConsumerScope::Root) {
+            if (!$reportUnboundRootTokens) {
+                return null;
+            }
+
+            return $token->malformed
+                ? ContentSystemException::malformedInlineMappingToken($token->path, $propertyKey)
+                : ContentSystemException::inlineMappingRequiresRootSource($token->path, $propertyKey);
+        }
+
         if ($token->malformed) {
             return ContentSystemException::malformedInlineMappingToken($token->path, $propertyKey);
         }
@@ -409,7 +421,11 @@ final class StoredMappingInspector
             return ContentSystemException::inlineMappingTokenInMarkup($token->path, $propertyKey);
         }
 
-        $decision = $this->admitInlinePath($token->path, $rootSource);
+        if ($catalogueSource === null) {
+            return ContentSystemException::itemMappingOutsideRepeatedSlot($propertyKey, $token->path);
+        }
+
+        $decision = $this->admitInlinePath($token->path, $catalogueSource, $token->scope);
 
         return $decision instanceof ContentSystemException ? $decision : null;
     }

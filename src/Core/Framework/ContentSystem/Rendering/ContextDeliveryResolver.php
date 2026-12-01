@@ -10,6 +10,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRejection;
@@ -42,8 +45,10 @@ use Shopware\Core\Framework\Struct\Struct;
  * depth inside it. The items are the entries of the slot owner's working value under the slot's `over` property,
  * in the order the component template loops in: the entities of an `EntitySearchResult`, the values of an
  * array, the iteration of any other `\Traversable`. The per-item values land in
- * {@see ContextDelivery::$itemDeliveries}, never in the working map, so no provider hands them on. A repeated
- * slot whose content carries no item mapping gets no items at all.
+ * {@see ContextDelivery::$itemDeliveries}, never in the working map, so no provider hands them on. A text holding an
+ * admitted item token is expanded once per item into the same deliveries, against the render's one expansion budget,
+ * and leaves the working map as well. A repeated slot whose content carries neither an item mapping nor an item token
+ * gets no items at all.
  *
  * @internal
  */
@@ -55,6 +60,7 @@ final readonly class ContextDeliveryResolver
         private ContextPathResolver $pathResolver,
         private MappingRuntimeResolver $mappingResolver,
         private RepeatedSlotResolver $repeatedSlots,
+        private InlineMappingExpander $inlineMappingExpander,
     ) {
     }
 
@@ -70,6 +76,9 @@ final readonly class ContextDeliveryResolver
      * and passed in so root delivery never depends on tree shape. An empty map (SKELETON, no wrapper) delivers
      * nothing and is never a signal to fall back to a tree lookup.
      *
+     * `$inlineMappings` are the authored token spans of the forest, whose item tokens are expanded per item here,
+     * against `$expansionBudget`, the budget the forest's inline expansion already consumed from.
+     *
      * @param list<StoredElement> $forest roots in order
      * @param array<string, array<string, mixed>> $loaderValues element id => requirement key => resolved value
      * @param array<string, mixed> $ambientContext root-ambient values, keyed by page-level requirement key
@@ -82,6 +91,8 @@ final readonly class ContextDeliveryResolver
         array $ambientContext,
         RenderingCacheContext $cacheContext,
         ?string $rootSource,
+        InlineMappingMetadata $inlineMappings,
+        InlineMappingExpansionBudget $expansionBudget,
     ): ContextDeliveryIndex {
         $deliveries = [];
 
@@ -95,6 +106,9 @@ final readonly class ContextDeliveryResolver
                 $cacheContext,
                 $rootSource,
                 null,
+                [],
+                $inlineMappings,
+                $expansionBudget,
             );
         }
 
@@ -111,6 +125,7 @@ final readonly class ContextDeliveryResolver
      * @param array<string, mixed> $ambientContext
      * @param array<string, ContextDelivery> $deliveries
      * @param RepeatedSlotItems|null $items the items of the closest repeated slot enclosing the element, if any
+     * @param array<string, array<int, MappingCandidate>> $admittedItemTokens the element's admitted item tokens, by property and offset
      */
     private function walk(
         StoredElement $element,
@@ -121,6 +136,9 @@ final readonly class ContextDeliveryResolver
         RenderingCacheContext $cacheContext,
         ?string $rootSource,
         ?RepeatedSlotItems $items,
+        array $admittedItemTokens,
+        InlineMappingMetadata $inlineMappings,
+        InlineMappingExpansionBudget $expansionBudget,
     ): void {
         $delivery = $this->overlayRootContext(
             $element,
@@ -131,7 +149,18 @@ final readonly class ContextDeliveryResolver
             $rootSource,
         );
 
-        $delivery = $this->overlayItemContext($element, $loaderValues, $delivery, $cacheContext, $items);
+        $delivery = $this->overlayItemContext(
+            $element,
+            $loaderValues,
+            $ambientContext,
+            $delivery,
+            $cacheContext,
+            $rootSource,
+            $items,
+            $admittedItemTokens,
+            $inlineMappings,
+            $expansionBudget,
+        );
 
         $deliveries[$element->id] = $delivery;
 
@@ -142,8 +171,20 @@ final readonly class ContextDeliveryResolver
         }
 
         $workingValues = $this->workingValues($element, $loaderValues, $delivery);
-        $childDeliveries = $this->distributor->distribute($element, $workingValues, $children);
-        $childItems = $this->childItemsInDeliveryOrder($element, $workingValues, $items);
+        $childItems = $this->childItemsInDeliveryOrder($element, $workingValues, $items, $inlineMappings);
+        $childAdmittedItemTokens = [];
+        foreach ($children as $index => $child) {
+            $childAdmittedItemTokens[$index] = $childItems[$index] === null
+                ? []
+                : $this->inlineMappingExpander->admittedItemTokens($child, $childItems[$index]->itemSource, $inlineMappings, $cacheContext);
+        }
+
+        $childDeliveries = $this->distributor->distribute(
+            $element,
+            $workingValues,
+            $children,
+            array_map(array_keys(...), $childAdmittedItemTokens),
+        );
 
         foreach ($children as $index => $child) {
             $this->walk(
@@ -155,6 +196,9 @@ final readonly class ContextDeliveryResolver
                 $cacheContext,
                 $rootSource,
                 $childItems[$index],
+                $childAdmittedItemTokens[$index],
+                $inlineMappings,
+                $expansionBudget,
             );
         }
     }
@@ -166,14 +210,24 @@ final readonly class ContextDeliveryResolver
      * for that item, and a resolved null is delivered. Outside a repeated slot an item-scoped mapping has no item
      * and resolves nothing.
      *
+     * A text holding an admitted item token is expanded once per item in the same pass. Context delivered to the same
+     * property outranks authored text, so such a property keeps its delivered value and is not expanded.
+     *
      * @param array<string, array<string, mixed>> $loaderValues
+     * @param array<string, mixed> $ambientContext
+     * @param array<string, array<int, MappingCandidate>> $admittedItemTokens
      */
     private function overlayItemContext(
         StoredElement $element,
         array $loaderValues,
+        array $ambientContext,
         ContextDelivery $delivery,
         RenderingCacheContext $cacheContext,
+        ?string $rootSource,
         ?RepeatedSlotItems $items,
+        array $admittedItemTokens,
+        InlineMappingMetadata $inlineMappings,
+        InlineMappingExpansionBudget $expansionBudget,
     ): ContextDelivery {
         if ($items === null) {
             return $delivery;
@@ -200,12 +254,27 @@ final readonly class ContextDeliveryResolver
             }
         }
 
-        if ($admitted === []) {
+        $admittedItemTokens = array_diff_key($admittedItemTokens, $delivery->context);
+
+        if ($admitted === [] && $admittedItemTokens === []) {
             return $delivery;
         }
 
+        $expandedProperties = $this->inlineMappingExpander->expandForItems(
+            $element,
+            $admittedItemTokens,
+            $items->itemSource,
+            $items->items,
+            $ambientContext,
+            $rootSource,
+            $cacheContext,
+            $loaderValues[$element->id] ?? [],
+            $inlineMappings,
+            $expansionBudget,
+        );
+
         $itemDeliveries = [];
-        foreach ($items->items as $item) {
+        foreach ($items->items as $itemIndex => $item) {
             $context = [];
             $mappingFallbackKeys = [];
             $resolutionContext = new MappingSourceResolutionContext(
@@ -236,7 +305,7 @@ final readonly class ContextDeliveryResolver
                 $context[$destinationKey] = $resolved->value;
             }
 
-            $itemDeliveries[] = new ItemDelivery($context, $mappingFallbackKeys);
+            $itemDeliveries[] = new ItemDelivery($context, $mappingFallbackKeys, $expandedProperties[$itemIndex]);
         }
 
         return new ContextDelivery(
@@ -245,19 +314,20 @@ final readonly class ContextDeliveryResolver
             $delivery->distributionReferencedKeys,
             $delivery->mappingFallbackKeys,
             $itemDeliveries,
+            array_map('strval', array_keys($admittedItemTokens)),
         );
     }
 
     /**
      * Pairs each child of {@see childrenInDeliveryOrder()} with the items it renders for: a repeated slot of this
      * element starts its own items, every other slot hands on the items this element sits in. A repeated slot
-     * whose content no item mapping reads starts none, so its collection is never walked.
+     * whose content neither an item mapping nor an item token reads starts none, so its collection is never walked.
      *
      * @param array<string, mixed> $workingValues
      *
      * @return list<RepeatedSlotItems|null>
      */
-    private function childItemsInDeliveryOrder(StoredElement $element, array $workingValues, ?RepeatedSlotItems $items): array
+    private function childItemsInDeliveryOrder(StoredElement $element, array $workingValues, ?RepeatedSlotItems $items, InlineMappingMetadata $inlineMappings): array
     {
         $childItems = [];
 
@@ -268,7 +338,7 @@ final readonly class ContextDeliveryResolver
             $slotItems = $items;
 
             if ($repeat !== null) {
-                $slotItems = $mappingConsumers->containItemMapping($children)
+                $slotItems = $mappingConsumers->containItemMapping($children, $inlineMappings)
                     ? new RepeatedSlotItems($repeat->as(), $this->itemSequence($workingValues[$repeat->over()] ?? null))
                     : null;
             }
@@ -410,6 +480,7 @@ final readonly class ContextDeliveryResolver
             $delivery->distributionReferencedKeys,
             array_values(array_unique($mappingFallbackKeys)),
             $delivery->itemDeliveries,
+            $delivery->itemExpandedKeys,
         );
     }
 
@@ -472,6 +543,7 @@ final readonly class ContextDeliveryResolver
      * Later writes win, which is what puts delivered context over loader-resolved over declared. Each tier
      * is written key by key rather than merged wholesale. A null loader value preserves authored content
      * only for a mapping in fallback mode; ordinary loader nulls and delivered nulls remain present values.
+     * A property expanded per item has no item-independent value, so it is left out like an omitted mapping.
      *
      * @param array<string, array<string, mixed>> $loaderValues
      *
@@ -506,6 +578,10 @@ final readonly class ContextDeliveryResolver
             if (!\array_key_exists($key, $delivery->context) && !\in_array($key, $delivery->mappingFallbackKeys, true)) {
                 unset($values[$key]);
             }
+        }
+
+        foreach ($delivery->itemExpandedKeys as $key) {
+            unset($values[$key]);
         }
 
         return $values;

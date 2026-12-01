@@ -54,14 +54,18 @@ final readonly class ContextDistributor
      * rather than in the strategies: {@see BroadcastDistributionConfig}
      * has no null check of its own and would hand the null to every consumer at once.
      *
+     * `$itemExpandedKeys` names, per child, the properties whose text is expanded per item. They have no
+     * item-independent value, so keyed selection does not see them.
+     *
      * @param array<string, mixed> $parentValues the parent's merged working values, keyed by property
      * @param list<StoredElement> $children the parent's direct children, in delivery order
+     * @param array<int, list<string>> $itemExpandedKeys child index => properties expanded per item
      *
      * @throws ContentSystemException when a required consumer's path cannot be resolved
      *
      * @return list<ContextDelivery> one per child, positionally aligned with `$children`
      */
-    public function distribute(StoredElement $parent, array $parentValues, array $children): array
+    public function distribute(StoredElement $parent, array $parentValues, array $children, array $itemExpandedKeys = []): array
     {
         $childCount = \count($children);
         $context = array_fill(0, $childCount, []);
@@ -82,7 +86,7 @@ final readonly class ContextDistributor
                 continue;
             }
 
-            $distributed = $config->distribute($data, $this->consumerData($children, $matched));
+            $distributed = $config->distribute($data, $this->consumerData($children, $matched, $itemExpandedKeys));
 
             foreach (array_values($matched) as $position => $childIndex) {
                 if (!\array_key_exists($position, $distributed)) {
@@ -165,14 +169,16 @@ final readonly class ContextDistributor
      * The shape the strategies inspect. Property values are the child's STORED values, unwrapped — not its
      * working map. A keyed distribution's `keyProperty` therefore selects on an authored value, which is the
      * same value the distribution-referenced tier renders, so selection key and rendered key cannot diverge.
-     * A `keyProperty` naming something only a loader produces selects nothing.
+     * A `keyProperty` naming something only a loader produces selects nothing, and so does one naming a property
+     * expanded per item, which the distribution-referenced tier does not render either.
      *
      * @param list<StoredElement> $children
      * @param list<int> $matched
+     * @param array<int, list<string>> $itemExpandedKeys
      *
      * @return list<array{component: string, properties: array<string, mixed>}>
      */
-    private function consumerData(array $children, array $matched): array
+    private function consumerData(array $children, array $matched, array $itemExpandedKeys): array
     {
         $data = [];
 
@@ -183,7 +189,7 @@ final readonly class ContextDistributor
                 'component' => $child->component,
                 'properties' => array_map(
                     static fn (StoredValue $value): mixed => $value->jsonSerialize(),
-                    $child->properties()
+                    array_diff_key($child->properties(), array_flip($itemExpandedKeys[$childIndex] ?? [])),
                 ),
             ];
         }

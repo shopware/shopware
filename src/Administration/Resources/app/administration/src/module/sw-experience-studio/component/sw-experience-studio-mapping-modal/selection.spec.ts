@@ -23,6 +23,7 @@ describe('Experience Studio mapping picker selection', () => {
                 compatibleTypes: ['string'],
                 inlineMappable: true,
                 canonicalToken: '{{map:product.name}}',
+                canonicalItemToken: '{{map:item@product.name}}',
                 contextType: 'single',
             },
             {
@@ -35,6 +36,7 @@ describe('Experience Studio mapping picker selection', () => {
                 compatibleTypes: ['string'],
                 inlineMappable: true,
                 canonicalToken: '{{map:product.description}}',
+                canonicalItemToken: '{{map:item@product.description}}',
                 contextType: 'single',
             },
         ];
@@ -74,6 +76,7 @@ describe('Experience Studio mapping picker selection', () => {
             compatibleTypes: ['Shopware\\Core\\Content\\Media\\MediaEntity'],
             inlineMappable: false,
             canonicalToken: '{{map:product.cover}}',
+            canonicalItemToken: '{{map:item@product.cover}}',
             contextType: 'single',
         };
         const categoryMedia: ContentSystemMappingCandidate = {

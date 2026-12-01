@@ -16,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ProviderDeliver
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\PartialRenderer;
@@ -93,7 +94,7 @@ class WiringPlannerTest extends TestCase
         ];
 
         $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
-            ->pruneToTarget($forest, 'target-id');
+            ->pruneToTarget($forest, 'target-id', new InlineMappingMetadata());
 
         // Fixture guard: the real pruner keeps only the target. The target has no consumers, so it is
         // its own data root and the root wrapper is pruned away with the discarded sibling.

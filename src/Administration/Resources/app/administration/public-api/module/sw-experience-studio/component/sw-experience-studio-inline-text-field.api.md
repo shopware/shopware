@@ -15,6 +15,7 @@ props
   candidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   disabled?: boolean  default=false  [private]
   helpText?: string  default=null  [private]
+  itemCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   label?: string  default=null  [private]
   value?: string  default=''  [private]
 
@@ -42,11 +43,11 @@ computed
 
 methods
   createEditorConfig(): void  [private]
-  getCandidateLabel(path: string): string  [private]
+  getCandidateLabel(path: string, scope?: MappingScope = 'root'): string  [private]
   onCloseMappingModal(): void  [private]
   onOpenMappingModal(editor: MinimalEditor): void  [private]
   onRetryParse(): void  [private]
-  onSelectMapping(candidate: ContentSystemMappingCandidate): void  [private]
+  onSelectMapping(candidate: ContentSystemMappingCandidate, scope?: MappingScope = 'root'): void  [private]
   onUpdateEditorHtml(html: string): void  [private]
   refreshEditorValue(value: string, updateEditorMarkup?: any = true, requestRevision?: number): Promise<void>  [private]
   scheduleEditorValueParse(value: string): void  [private]

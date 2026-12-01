@@ -345,6 +345,46 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         ).toEqual([]);
     });
 
+    it('offers each translated element the catalogue of the item source enclosing it, once per element', () => {
+        const coverCandidate = { path: 'product.cover' };
+        const getBySource = jest.fn((source: string | null) => (source === 'product' ? [coverCandidate] : []));
+        const computedProperties = (
+            detailComponent as unknown as { computed: Record<string, (...args: unknown[]) => unknown> }
+        ).computed;
+        const cardText = { id: 'card-text', component: 'Sw:Content:Text' };
+        const pageText = { id: 'page-text', component: 'Sw:Content:Text' };
+        const context = {
+            layout: {
+                layout: [
+                    { id: 'listing', component: 'Sw:Product:Listing', slots: { 'product-card': [cardText] } },
+                    pageText,
+                ],
+            },
+            translationFields: [
+                { element: cardText },
+                { element: cardText },
+                { element: pageText },
+            ],
+            elementTypeStore: {
+                getByName: (component: string) =>
+                    component === 'Sw:Product:Listing'
+                        ? { slots: [{ name: 'product-card', repeat: { over: 'listing', as: 'product' } }] }
+                        : null,
+            },
+            mappingCandidateStore: { getBySource },
+        };
+
+        expect(computedProperties.translationItemMappingCandidates.call(context)).toEqual({
+            'card-text': [coverCandidate],
+            'page-text': [],
+        });
+        expect(getBySource.mock.calls).toEqual([['product'], [null]]);
+        expect(computedProperties.translationItemMappingCandidates.call({ ...context, layout: null })).toEqual({
+            'card-text': [],
+            'page-text': [],
+        });
+    });
+
     it('calls move mutation endpoint for move operations', async () => {
         const moveElement = jest.fn().mockResolvedValue(mutationResponse([]));
         const vm = {

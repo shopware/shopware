@@ -283,6 +283,59 @@ class ContentRouteRenderingTest extends TestCase
         );
     }
 
+    #[TestDox('expands a text with item tokens per item only, escaped, in every data format, and keeps the skeleton the full format minus data')]
+    public function testItemTokenTextRendersPerItemInEveryFormat(): void
+    {
+        $this->createListingLayoutWithItemTokenText(2);
+        $textId = $this->ids->get('item-text');
+
+        $full = $this->rootElements($this->requestJson($this->uri('content')));
+        $skeleton = $this->rootElements($this->requestJson($this->uri('content-skeleton')));
+        $decomposed = $this->requestJson($this->uri('content-decomposed'));
+        $data = $this->requestJson($this->uri('content-data'));
+
+        $text = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $textId))[0];
+        static::assertArrayNotHasKey('text', $text['properties'] ?? []);
+        static::assertIsArray($text['itemProperties'] ?? null);
+        static::assertEqualsCanonicalizing(
+            [$this->itemTokenText(0), $this->itemTokenText(1)],
+            array_column($text['itemProperties'], 'text'),
+        );
+
+        static::assertSame(
+            array_map($this->structuralProjection(...), $full),
+            array_map($this->structuralProjection(...), $skeleton),
+        );
+        foreach ($this->flatten($skeleton) as $element) {
+            static::assertArrayNotHasKey('properties', $element);
+            static::assertArrayNotHasKey('itemProperties', $element);
+        }
+
+        foreach ([$decomposed, $data] as $body) {
+            static::assertArrayNotHasKey('text', $body['assignments'][$textId] ?? []);
+            static::assertIsArray($body['itemAssignments'][$textId] ?? null);
+            static::assertCount(2, $body['itemAssignments'][$textId]);
+            foreach ($body['itemAssignments'][$textId] as $index => $refs) {
+                static::assertSame($text['itemProperties'][$index]['text'], $body['data'][$refs['text']]);
+            }
+        }
+    }
+
+    #[TestDox('extracts a text with item tokens inside a repeated slot with the per-item texts its full render carries')]
+    public function testPartialRenderOfATextWithItemTokensKeepsItsItemValues(): void
+    {
+        $this->createListingLayoutWithItemTokenText(2);
+        $textId = $this->ids->get('item-text');
+
+        $full = $this->rootElements($this->requestJson($this->uri('content')));
+        $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $textId));
+
+        static::assertCount(1, $partialRoots);
+        static::assertSame($textId, $partialRoots[0]['id']);
+        $fullText = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $textId))[0];
+        static::assertSame($fullText['itemProperties'], $partialRoots[0]['itemProperties'] ?? null);
+    }
+
     #[TestDox('delivers the page-level context of the root source to a root-scoped layout root')]
     public function testPageLevelContextReachesTheConsumingRoot(): void
     {
@@ -1754,6 +1807,63 @@ class ContentRouteRenderingTest extends TestCase
                 ]],
             ],
         ]]);
+    }
+
+    /**
+     * A category layout whose listing renders a text per product of the category, authored with two tokens for
+     * the current product, a root token and an ordinary placeholder. The product names carry characters HTML escapes,
+     * so the expected texts show the escaping.
+     */
+    private function createListingLayoutWithItemTokenText(int $productCount): void
+    {
+        $salesChannelIds = static::getContainer()->get(Connection::class)->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM sales_channel');
+        $products = [];
+        for ($index = 0; $index < $productCount; ++$index) {
+            $id = $this->ids->create('item-product-' . $index);
+            $products[] = [
+                'id' => $id,
+                'productNumber' => 'ITEM-' . $index,
+                'name' => 'Item & "product" ' . $index,
+                'active' => true,
+                'stock' => 10,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 15 + $index, 'net' => 10, 'linked' => false]],
+                'tax' => ['id' => $this->ids->create('item-tax-' . $index), 'name' => 'item-tax', 'taxRate' => 19],
+                'visibilities' => array_map(
+                    static fn (string $salesChannelId): array => ['salesChannelId' => $salesChannelId, 'visibility' => 30],
+                    $salesChannelIds,
+                ),
+            ];
+        }
+
+        $this->repository('category.repository')->create([[
+            'id' => $this->ids->create('category'),
+            'name' => 'Content route item category',
+            'active' => true,
+            'products' => $products,
+        ]], Context::createDefaultContext());
+
+        $this->persistLayout([[
+            'id' => $this->ids->get('listing'),
+            'component' => 'Sw:Product:Listing',
+            'properties' => ['navigationId' => $this->ids->get('category')],
+            'dataRequirements' => [
+                'listing' => ['source' => 'product_listing', 'config' => ['property' => 'navigationId']],
+            ],
+            'slots' => [
+                'product-card' => [[
+                    'id' => $this->ids->create('item-text'),
+                    'component' => 'Sw:Content:Text',
+                    'properties' => ['text' => [
+                        Defaults::LANGUAGE_SYSTEM => '<p>{{map:item@product.name}} – {{ map:item@product.productNumber }} in {{map:category.name}} ({{categoryId}})</p>',
+                    ]],
+                ]],
+            ],
+        ]]);
+    }
+
+    private function itemTokenText(int $index): string
+    {
+        return '<p>Item &amp; &quot;product&quot; ' . $index . ' – ITEM-' . $index . ' in Content route item category (' . $this->ids->get('category') . ')</p>';
     }
 
     private function createCategory(): void

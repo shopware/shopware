@@ -78,14 +78,28 @@ final readonly class MappingRuntimeResolver
         string $path,
         MappingSourceResolutionContext $context,
     ): MappingSourceResolution|MappingRejection {
+        $candidate = $this->admitInline($rootSource, $path, $context->cacheContext);
+        if ($candidate instanceof MappingRejection) {
+            return $candidate;
+        }
+
+        return $this->resolveCandidate($rootSource, $candidate, $candidate->source, $context);
+    }
+
+    /**
+     * The admission half of {@see resolveInline()}, for a caller that decides from it whether a text depends on the
+     * current item. A rejection adds the attempted mapping's metadata dependencies to `$cacheContext`.
+     */
+    public function admitInline(string $rootSource, string $path, RenderingCacheContext $cacheContext): MappingCandidate|MappingRejection
+    {
         $candidate = $this->mappingInspector->admitInlinePath($path, $rootSource);
         if ($candidate instanceof ContentSystemException) {
-            $context->cacheContext->addTags($this->candidateRegistry->cacheTagsForMapping($rootSource, $path));
+            $cacheContext->addTags($this->candidateRegistry->cacheTagsForMapping($rootSource, $path));
 
             return MappingRejection::Unavailable;
         }
 
-        return $this->resolveCandidate($rootSource, $candidate, $candidate->source, $context);
+        return $candidate;
     }
 
     private function resolveCandidate(

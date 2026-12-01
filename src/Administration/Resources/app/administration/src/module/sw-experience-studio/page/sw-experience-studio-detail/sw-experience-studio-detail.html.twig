@@ -282,6 +282,7 @@
                             :is-loading-types="elementTypeStore.isLoading"
                             :type-load-error="elementTypeStore.loadError"
                             :mapping-candidates="mappingCandidates"
+                            :item-mapping-candidates="translationItemMappingCandidates"
                             :violations="showDiagnostics ? diagnostics : []"
                             @focus-element="scrollActivePreviewToElement"
                             @update-properties="onElementSettingsChange"

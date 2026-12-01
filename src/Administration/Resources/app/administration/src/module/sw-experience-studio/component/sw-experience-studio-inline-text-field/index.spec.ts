@@ -1,4 +1,5 @@
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
+import { getMappingTokenKey } from '../../util/inline-mapping.util';
 import inlineTextFieldComponent from './index';
 
 type ComponentInternals = {
@@ -25,6 +26,7 @@ const candidate = (path: string, valueType = 'string'): ContentSystemMappingCand
             'boolean',
         ].includes(valueType),
         canonicalToken: `{{map:${path}}}`,
+        canonicalItemToken: `{{map:item@${path}}}`,
         contextType: 'single',
     }) as ContentSystemMappingCandidate;
 
@@ -32,6 +34,7 @@ const createVm = (value: string, candidates = [candidate('product.name')]) => {
     const vm = {
         value,
         candidates,
+        itemCandidates: [] as ContentSystemMappingCandidate[],
         disabled: false,
         isEditorReady: true,
         editorHtml: '',
@@ -41,6 +44,7 @@ const createVm = (value: string, candidates = [candidate('product.name')]) => {
         parseTimeoutId: null as number | null,
         parsedTokens: [] as {
             path: string;
+            scope: 'root' | 'item';
             match: string;
             canonicalToken: string | null;
             offset: number;
@@ -86,6 +90,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
         vm.parsedTokens = [
             {
                 path: 'product',
+                scope: 'root',
                 match: '{{map:product}}',
                 canonicalToken: null,
                 offset: 0,
@@ -94,7 +99,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             },
         ];
 
-        expect((computed.knownTokenTexts.call(vm) as Map<string, string>).has('product')).toBe(false);
+        expect((computed.knownTokenTexts.call(vm) as Map<string, string>).has(getMappingTokenKey('root', 'product'))).toBe(
+            false,
+        );
         expect(vm.toEditorHtml(vm.value)).toBe('<p>{{map:product}}</p>');
     });
 
@@ -105,10 +112,15 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             source: { type: 'context', id: 'example' },
             inlineMappable: false,
             canonicalToken: null,
+            canonicalItemToken: null,
         };
         const vm = createVm('{{map:context:example}}', [pathlessCandidate]);
 
-        expect((computed.knownTokenTexts.call(vm) as Map<string, string>).has(pathlessCandidate.path)).toBe(false);
+        expect(
+            (computed.knownTokenTexts.call(vm) as Map<string, string>).has(
+                getMappingTokenKey('root', pathlessCandidate.path),
+            ),
+        ).toBe(false);
         expect(vm.editorHtml).toBe('<p>{{map:context:example}}</p>');
     });
 
@@ -139,6 +151,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
     it('refreshes spans after a local edit without replacing the editor markup', async () => {
         const parsedToken = {
             path: 'customFields.privateLabel',
+            scope: 'root' as const,
             match: '{{map:customFields.privateLabel}}',
             canonicalToken: '{{map:customFields.privateLabel}}',
             offset: 0,
@@ -159,7 +172,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             candidates: [],
             knownTokenTexts: new Map([
                 [
-                    parsedToken.path,
+                    getMappingTokenKey('root', parsedToken.path),
                     parsedToken.canonicalToken,
                 ],
             ]),
@@ -232,7 +245,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
 
         expect(insertContent).toHaveBeenCalledWith({
             type: 'mappingToken',
-            attrs: { path: 'product.name' },
+            attrs: { path: 'product.name', scope: 'root' },
         });
         expect(run).toHaveBeenCalledTimes(1);
         expect(vm.isMappingModalOpen).toBe(false);
@@ -270,5 +283,47 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
         expect(vm.emitted).toEqual([]);
         expect(vm.isMappingModalOpen).toBe(false);
         expect(insertContent).not.toHaveBeenCalled();
+    });
+
+    it('knows the canonical texts of root candidates, item candidates and parsed tokens under their scope', () => {
+        const vm = createVm('<p></p>', [candidate('category.name')]);
+        vm.itemCandidates = [candidate('product.name')];
+        vm.parsedTokens = [
+            {
+                path: 'product.productNumber',
+                scope: 'item',
+                match: '{{ map:item@product.productNumber }}',
+                canonicalToken: '{{map:item@product.productNumber}}',
+                offset: 0,
+                insideMarkup: false,
+                malformed: false,
+            },
+        ];
+
+        expect(Object.fromEntries(computed.knownTokenTexts.call(vm) as Map<string, string>)).toEqual({
+            'root:category.name': '{{map:category.name}}',
+            'item:product.name': '{{map:item@product.name}}',
+            'item:product.productNumber': '{{map:item@product.productNumber}}',
+        });
+    });
+
+    it('leaves an item candidate without a canonical item token out of the known texts', () => {
+        const vm = createVm('<p></p>', []);
+        vm.itemCandidates = [{ ...candidate('product.name'), canonicalItemToken: null }];
+
+        expect((computed.knownTokenTexts.call(vm) as Map<string, string>).size).toBe(0);
+    });
+
+    it('inserts a candidate picked from the current item group as an item node', () => {
+        const vm = createVm('<p></p>');
+        const insertContent = jest.fn(() => ({ run: jest.fn() }));
+
+        methods.onOpenMappingModal.call(vm, { chain: () => ({ focus: () => ({ insertContent }) }) });
+        methods.onSelectMapping.call(vm, candidate('product.name'), 'item');
+
+        expect(insertContent).toHaveBeenCalledWith({
+            type: 'mappingToken',
+            attrs: { path: 'product.name', scope: 'item' },
+        });
     });
 });

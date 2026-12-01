@@ -171,6 +171,17 @@ describe('data mapping', () => {
         expect(candidates.map((candidate) => candidate.path)).toEqual(['category.name']);
     });
 
+    it('offers only the stringifiable candidates of the current item for inline item tokens', () => {
+        const candidates = computed.inlineItemMappingCandidates.call({
+            itemMappingCandidates: [
+                categoryNameCandidate,
+                mediaCandidate,
+            ],
+        }) as Array<{ path: string }>;
+
+        expect(candidates.map((candidate) => candidate.path)).toEqual(['category.name']);
+    });
+
     it('hides the map action once the property is mapped', () => {
         const context = {
             allowMapping: true,

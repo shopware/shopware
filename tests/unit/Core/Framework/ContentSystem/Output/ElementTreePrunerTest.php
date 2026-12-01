@@ -15,6 +15,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\Log\Package;
@@ -53,7 +55,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$child])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         // Since target has no context consumers, it is the data root — pruned tree starts at target
@@ -82,7 +84,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$provider])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         // Provider is the data root (doesn't consume), so pruned tree starts there
@@ -117,7 +119,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$provider])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame($providerId, $pruned->id);
@@ -161,7 +163,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$grandparent])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         // Grandparent is data root (provides context but doesn't consume); it is rebuilt through
@@ -197,7 +199,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$provider])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, 'target-id', $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, 'target-id', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame(['product' => 'product:default'], $pruned->attributedSpecifications);
@@ -230,7 +232,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$provider])
             ->build();
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, $targetId, $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         // Provider is data root — pruned tree starts there
@@ -267,9 +269,9 @@ class ElementTreePrunerTest extends TestCase
         // one that does not hold the target — the pair a search by id alone cannot tell apart.
         static::assertSame($decoyMiddle->id, $realMiddle->id);
         static::assertSame(['first', 'second'], array_keys($root->slots));
-        static::assertNull($this->pruner->pruneToPathAndDescendants($decoyMiddle, 'target-id', $this->dependencyAnalyzer));
+        static::assertNull($this->pruner->pruneToPathAndDescendants($decoyMiddle, 'target-id', $this->dependencyAnalyzer, new InlineMappingMetadata()));
 
-        $pruned = $this->pruner->pruneToPathAndDescendants($root, 'target-id', $this->dependencyAnalyzer);
+        $pruned = $this->pruner->pruneToPathAndDescendants($root, 'target-id', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         // The target consumes nothing, so it is its own data root and the prune stops there.
@@ -282,7 +284,7 @@ class ElementTreePrunerTest extends TestCase
         $root = StoredElementBuilder::create('root-component', 'root-id')->build();
 
         static::assertNull(
-            $this->pruner->pruneToPathAndDescendants($root, 'non-existent-id', $this->dependencyAnalyzer)
+            $this->pruner->pruneToPathAndDescendants($root, 'non-existent-id', $this->dependencyAnalyzer, new InlineMappingMetadata())
         );
     }
 
@@ -298,7 +300,7 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('default', [$target, $sibling])
             ->build();
 
-        $this->pruner->pruneToPathAndDescendants($provider, 'target-id', $this->dependencyAnalyzer);
+        $this->pruner->pruneToPathAndDescendants($provider, 'target-id', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertCount(2, $provider->slots['default']);
     }
@@ -315,7 +317,7 @@ class ElementTreePrunerTest extends TestCase
         $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', [$container])->build();
         $root = StoredElementBuilder::create('Sw:Section', 'root')->withSlot('content', [$listing])->build();
 
-        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($root, 'price', $this->dependencyAnalyzer);
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($root, 'price', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame('listing', $pruned->id);
@@ -344,11 +346,27 @@ class ElementTreePrunerTest extends TestCase
             ->withSlot('content', [$listing])
             ->build();
 
-        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($provider, 'container', $this->dependencyAnalyzer);
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($provider, 'container', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame('provider', $pruned->id);
         static::assertSame('listing', $pruned->slots['content'][0]->id);
+    }
+
+    #[TestDox('keeps the owner of the repeated slot when the target reads the current item through an item token')]
+    public function testPruneKeepsTheOwnerOfARepeatedSlotForATargetWithAnItemToken(): void
+    {
+        $target = StoredElementBuilder::create('Sw:Text', 'text')->build();
+        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', [$target])->build();
+        $inlineMappings = new InlineMappingMetadata(['text' => ['text' => [
+            new InlineMappingToken('product.name', '{{map:item@product.name}}', 0, scope: ConsumerScope::Item),
+        ]]]);
+
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'text', $this->dependencyAnalyzer, $inlineMappings);
+
+        static::assertNotNull($pruned);
+        static::assertSame('listing', $pruned->id);
+        static::assertSame('text', $pruned->slots['card'][0]->id);
     }
 
     #[TestDox('starts at the target inside a repeated slot when its subtree reads no item')]
@@ -357,7 +375,7 @@ class ElementTreePrunerTest extends TestCase
         $target = StoredElementBuilder::create('Sw:Text', 'text')->build();
         $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('card', [$target])->build();
 
-        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'text', $this->dependencyAnalyzer);
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'text', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame('text', $pruned->id);
@@ -375,7 +393,7 @@ class ElementTreePrunerTest extends TestCase
             ->build();
         $listing = StoredElementBuilder::create('Sw:Listing', 'listing')->withSlot('pagination', [$target])->build();
 
-        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'pager', $this->dependencyAnalyzer);
+        $pruned = $this->repeatingPruner()->pruneToPathAndDescendants($listing, 'pager', $this->dependencyAnalyzer, new InlineMappingMetadata());
 
         static::assertNotNull($pruned);
         static::assertSame('pager', $pruned->id);

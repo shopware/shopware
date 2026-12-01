@@ -128,6 +128,7 @@ final readonly class RenderedTreeFactory
             $slots,
             $delivery->mappingFallbackKeys,
             $delivery->itemDeliveries,
+            $delivery->itemExpandedKeys,
         );
     }
 }

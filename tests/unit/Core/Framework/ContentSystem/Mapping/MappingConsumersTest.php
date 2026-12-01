@@ -10,6 +10,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDefinitions;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\Log\Package;
@@ -79,10 +81,22 @@ class MappingConsumersTest extends TestCase
         $rootMapped = new StoredElement('text', 'Sw:Text', contextDefinitions: new ContextDefinitions([], ['text' => $this->mapping('category.name')]));
         $container = new StoredElement('container', 'Sw:Container', slots: ['content' => [$rootMapped, $itemMapped]]);
 
-        static::assertTrue($consumers->containItemMapping([$itemMapped]));
-        static::assertTrue($consumers->containItemMapping([$rootMapped, $container]));
-        static::assertFalse($consumers->containItemMapping([$rootMapped, new StoredElement('empty', 'Sw:Container', slots: ['content' => [$rootMapped]])]));
-        static::assertFalse($consumers->containItemMapping([]));
+        static::assertTrue($consumers->containItemMapping([$itemMapped], new InlineMappingMetadata()));
+        static::assertTrue($consumers->containItemMapping([$rootMapped, $container], new InlineMappingMetadata()));
+        static::assertFalse($consumers->containItemMapping([$rootMapped, new StoredElement('empty', 'Sw:Container', slots: ['content' => [$rootMapped]])], new InlineMappingMetadata()));
+        static::assertFalse($consumers->containItemMapping([], new InlineMappingMetadata()));
+    }
+
+    #[TestDox('counts an authored item token in a subtree as reading the current item')]
+    public function testFindsAnItemTokenInASubtree(): void
+    {
+        $consumers = new MappingConsumers();
+        $text = new StoredElement('text', 'Sw:Text');
+        $container = new StoredElement('container', 'Sw:Container', slots: ['content' => [$text]]);
+        $itemToken = new InlineMappingToken('product.name', '{{map:item@product.name}}', 0, scope: ConsumerScope::Item);
+
+        static::assertTrue($consumers->containItemMapping([$container], new InlineMappingMetadata(['text' => ['text' => [$itemToken]]])));
+        static::assertFalse($consumers->containItemMapping([$container], new InlineMappingMetadata(['other' => ['text' => [$itemToken]]])));
     }
 
     #[TestDox('collects only the properties a mapping fills, against their paths, ignoring mirrored wiring onto another property')]

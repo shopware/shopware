@@ -416,6 +416,47 @@ class LayoutDiagnosticsTest extends TestCase
 
     /**
      * @param list<ProvidedContext>|null $rootContext
+     * @param list<string> $expectedMessages
+     */
+    #[DataProvider('itemTokensWithoutRootSourceProvider')]
+    #[TestDox('judges item tokens against their item source without a bound root source, and root tokens only without a root context')]
+    public function testJudgesItemTokensWithoutARootSource(?array $rootContext, array $expectedMessages): void
+    {
+        $text = StoredElementBuilder::create('Sw:Content:Text', 'el-1')
+            ->withProperties(['text' => '{{map:product.name}} {{map:item@item.name}} {{map:item@item.missing}}'])
+            ->build();
+        $loop = StoredElementBuilder::create('Sw:Loop', 'loop')->withSlot('card', [$text])->build();
+
+        $report = $this->diagnostics(
+            [
+                'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+                    ->primitive('text', 'string', inlineMappable: true)
+                    ->build(),
+                'Sw:Loop' => new ContentSystemElementTypeSpecification('Sw:Loop', 'Loop', '', null, null, new CopilotSpecification('', []), [], [
+                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', 'item')),
+                ]),
+            ],
+            candidates: ['item.name' => new MappingCandidate('item.name', 'Name', '', 'basic', 'string')],
+        )->analyze([$loop], $rootContext)->report;
+
+        $violations = array_values(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::InvalidMapping));
+        static::assertSame($expectedMessages, array_map(static fn (Violation $v): string => $v->message, $violations));
+        static::assertSame(['el-1'], array_values(array_unique(array_map(static fn (Violation $v): string => $v->elementId, $violations))));
+    }
+
+    /**
+     * @return iterable<string, array{list<ProvidedContext>|null, list<string>}>
+     */
+    public static function itemTokensWithoutRootSourceProvider(): iterable
+    {
+        $unknownItemPath = ContentSystemException::unknownInlineItemMappingPath('item.missing', 'item')->getMessage();
+
+        yield 'no root context either' => [null, [ContentSystemException::inlineMappingRequiresRootSource('product.name', 'text')->getMessage(), $unknownItemPath]];
+        yield 'a root context without its source id' => [[], [$unknownItemPath]];
+    }
+
+    /**
+     * @param list<ProvidedContext>|null $rootContext
      */
     #[DataProvider('rootContextWithoutRootSourceProvider')]
     #[TestDox('leaves every root-scoped mapping unjudged without a bound root source, one onto an undeclared property included')]

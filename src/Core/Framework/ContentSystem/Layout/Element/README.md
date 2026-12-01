@@ -24,7 +24,7 @@ Stored elements and `RenderedTreeEditor`, which edits a rendered forest. Element
 - the keys context was actually delivered under
 - stored keys that a parent's `KeyedDistributionConfig` names, excluding a declared reference property
 
-The rendered property map draws no distinction between a static, a loaded and a context-provided value; the origin of each value is recorded separately in `Rendering/ElementMintResult`, collected by `LoweringResult`. An element with item-scoped mappings inside a repeated slot carries the item-mapped destinations in `itemProperties`, one overlay per item, instead of in `properties`; `RenderedElement::forItem()` merges one overlay back in. A rendered element's slots are `array<string, list<RenderedElement>>`. A `RenderedTreeFinalizationEvent` listener may hand back elements changed through `withProperty()` / `withProperties()`, and `ContentPipeline` carries that replacement forward rather than the tree it dispatched.
+The rendered property map draws no distinction between a static, a loaded and a context-provided value; the origin of each value is recorded separately in `Rendering/ElementMintResult`, collected by `LoweringResult`. An element with item-scoped mappings or item tokens inside a repeated slot carries the item-mapped destinations and the texts expanded per item in `itemProperties`, one overlay per item, instead of in `properties`; `RenderedElement::forItem()` merges one overlay back in. A rendered element's slots are `array<string, list<RenderedElement>>`. A `RenderedTreeFinalizationEvent` listener may hand back elements changed through `withProperty()` / `withProperties()`, and `ContentPipeline` carries that replacement forward rather than the tree it dispatched.
 
 ## Translatable Properties
 

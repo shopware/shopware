@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataReq
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\RenderingMode;
@@ -31,7 +32,8 @@ use Symfony\Component\HttpFoundation\Request;
  * there yet. That is why {@see ContextDeliveryResolver::resolve()} takes the loader values as an argument
  * rather than resolving them itself, and this class is what fills that argument.
  * Inline text is expanded after loading and before distribution, so providers and keyed selection read the
- * same expanded authored values that the rendered tree receives.
+ * same expanded authored values that the rendered tree receives. A text holding an item token differs per item, so
+ * it is expanded during context delivery once the items of its repeated slot are known, against the same budget.
  *
  * THE PAGE-LEVEL DATA IS RESOLVED HERE TOO, and separately. It belongs to the rendering specification rather
  * than to any element, so it arrives as an argument beside the forest and is run against the
@@ -127,6 +129,9 @@ final readonly class ElementLowering
 
         $plainLoaderValues = $this->plainValues($loaderValues);
 
+        // INVARIANT: One budget covers the whole render; the forest's expansion and every per-item expansion consume it.
+        $expansionBudget = new InlineMappingExpansionBudget();
+
         // Expand captured authored spans after loading, before providers and keyed distribution read properties.
         // The original stored forest stays unchanged; only this render uses the expanded values.
         $forest = $this->inlineMappingExpander->expand(
@@ -136,6 +141,7 @@ final readonly class ElementLowering
             $cacheContext,
             $plainLoaderValues,
             $inlineMappings,
+            $expansionBudget,
         );
 
         // Distribution sees plain values: a provider hands a child what it renders, without loader identity.
@@ -145,6 +151,8 @@ final readonly class ElementLowering
             $plainAmbient,
             $cacheContext,
             $rootSource,
+            $inlineMappings,
+            $expansionBudget,
         );
 
         return $this->treeFactory->create($forest, $deliveries, $loaderValues, $mode);

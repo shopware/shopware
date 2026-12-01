@@ -134,7 +134,7 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 
 ### `inlineMappable`
 
-`inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
+`inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text, and inside a [repeated slot](#repeated-slots) `{{map:item@candidate.path}}` tokens for the current item. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
 
 **`slots`** (optional): Each slot has a `name`.
 Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)).
@@ -182,11 +182,18 @@ Each top-level element of the slot carries the item index in `data-element-item`
 A descendant of a top-level element carries no index and is told apart by its closest marked ancestor.
 
 An element inside the slot reads the current item through an item-scoped [mapping](../../Element/Context/docs/consumers.md#item-mappings).
+An `inlineMappable` text inside the slot names the current item with [item tokens](../../../Mapping/README.md#item-tokens) such as `{{map:item@product.name}}`, and is expanded once per item.
 Inserting an element whose property declares a `defaultMapping` the item source offers seeds that mapping item-scoped, so a `Sw:Product:PriceDisplay` in `product-card` shows the price of each card's product without configuration.
 An author maps any other mappable property to a candidate of the item source through `map-property` with `scope: item`, for example the `media` of a `Sw:Media:Image` to `product.cover`.
 The rendered element carries one overlay of per-item values in `itemProperties`.
 `Slot.html.twig` renders `element.forItem(itemIndex)` when `itemIndex` is set, which merges the overlay of that item into `properties` for the element and every descendant, so a component template reads one plain property map.
 A nested slot therefore receives already specialized elements and needs no `itemIndex` of its own.
+
+An item carries only what the element's collection loaded; neither an item mapping nor an element inside the slot loads more.
+The category page loads the listing's products with the associations of the default product card: the cover with its media and thumbnails, and the manufacturer.
+Inside a listing item, `product.media` therefore resolves to no value, a `Sw:Product:Manufacturer` shows no logo, and a `Sw:Product:Properties` shows no properties.
+With `core.listing.partialDataLoading` on, the category listing loads no description and no keywords, so `product.description` and `product.keywords` resolve to null inside a listing item.
+A property mapped to either then renders empty instead of its authored value, and an item token for either is removed.
 
 `Sw:Product:VariantSelection` inside a repeated slot renders without configurator options, because the variant options are loaded for the product of the shared properties only.
 

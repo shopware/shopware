@@ -39,6 +39,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
+use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -1555,7 +1556,7 @@ class ContentPipelineTest extends TestCase
         // extract", and no more: a check reading the post-prune tree still passes it. What pins the check to
         // the PRE-prune forest is testLoadRejectsARepeatedStoredIdWhoseTwinThePruneDiscards below.
         $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
-            ->pruneToTarget($layout->elements, 'twin-id');
+            ->pruneToTarget($layout->elements, 'twin-id', new InlineMappingMetadata());
         static::assertSame(['twin-id', 'twin-id'], $this->collectStoredIds($pruned));
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1593,7 +1594,7 @@ class ContentPipelineTest extends TestCase
         // reading `$preparation->tree` — or running anywhere after the prune — sees a well-formed forest and
         // serves one of two ambiguous elements. Only a check on the pre-prune forest fails this render.
         $pruned = (new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()))
-            ->pruneToTarget($layout->elements, 'target-id');
+            ->pruneToTarget($layout->elements, 'target-id', new InlineMappingMetadata());
         static::assertSame(['target-id', 'twin-id'], $this->collectStoredIds($pruned));
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1888,7 +1889,8 @@ class ContentPipelineTest extends TestCase
                     $candidates,
                     $mappingInspector,
                 ),
-                new RepeatedSlotResolver(TestElementTypeRegistry::of([])),
+                new RepeatedSlotResolver($types),
+                $this->inlineMappingExpander($candidates),
             ),
             new RenderedTreeFactory(new RenderedElementFactory($types)),
             $this->inlineMappingExpander($candidates),
@@ -1910,15 +1912,14 @@ class ContentPipelineTest extends TestCase
         $parser = new InlineMappingTokenParser();
         $mappingInspector = MappingTestFactory::inspector($types, $candidates, $parser);
 
+        $runtime = new MappingRuntimeResolver($candidates, $mappingInspector);
+
         return new InlineMappingExpander(
             $mappingInspector,
             $parser,
-            new InlineMappingInterpolator(
-                new MappingRuntimeResolver(
-                    $candidates,
-                    $mappingInspector,
-                ),
-            ),
+            new InlineMappingInterpolator($runtime),
+            $runtime,
+            new RepeatedSlotResolver($this->typeRegistry()),
         );
     }
 

@@ -196,6 +196,26 @@ class RenderedTreeFactoryTest extends TestCase
         static::assertSame(ValueOrigin::DeliveredContext, $result->itemProvenance['child-1'][0]['headline']->origin);
     }
 
+    #[TestDox('forwards the keys of an element\'s texts expanded per item, so they leave the shared properties')]
+    public function testItemExpandedKeysReachTheirElement(): void
+    {
+        $root = StoredElementBuilder::create('Sw:Text', 'root-1')->withProperty('headline', '{{map:item@product.name}}')->build();
+
+        $result = $this->mintResult(
+            [$root],
+            $this->indexFor(['root-1' => new ContextDelivery(
+                'root-1',
+                itemDeliveries: [new ItemDelivery(expandedProperties: ['headline' => 'First'])],
+                itemExpandedKeys: ['headline'],
+            )]),
+            [],
+            RenderingMode::FULL
+        );
+
+        static::assertSame([], $result->tree[0]->properties);
+        static::assertSame([['headline' => 'First']], $result->tree[0]->itemProperties);
+    }
+
     /**
      * A stored key a keyed distribution named survives onto the rendered element only because the index's
      * referenced-key list is passed through. `data_key` is declared by no type, so the declared tier cannot

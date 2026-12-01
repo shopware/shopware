@@ -25,6 +25,7 @@ describe('Experience Studio inline text paragraph preservation', () => {
                 : [
                       {
                           path: 'product.name',
+                          scope: 'root',
                           match: token,
                           canonicalToken: token,
                           offset,

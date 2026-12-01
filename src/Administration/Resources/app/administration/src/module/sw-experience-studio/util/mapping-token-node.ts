@@ -1,6 +1,7 @@
 import { watchEffect } from 'vue';
 import { Node, mergeAttributes } from 'src/app/component/meteor-wrapper/mt-text-editor/tiptap';
-import { MAPPING_TOKEN_ATTRIBUTE, MAPPING_TOKEN_NODE_NAME } from './inline-mapping.util';
+import type { MappingScope } from './element-mapping.util';
+import { MAPPING_TOKEN_ATTRIBUTE, MAPPING_TOKEN_NODE_NAME, MAPPING_TOKEN_SCOPE_ATTRIBUTE } from './inline-mapping.util';
 
 /**
  * @private
@@ -17,13 +18,13 @@ export const MAPPING_TOKEN_CLASS = 'sw-experience-studio-mapping-token';
  * unnecessary rather than something to port.
  *
  * The chip is drawn by a plain-DOM node view (`addNodeView`) and styled by CSS. `renderHTML` only serializes the
- * marker attribute. See `mt-text-editor/tiptap.ts`: Meteor bundles its own copy of ProseMirror, and a Vue node view
+ * marker attributes. See `mt-text-editor/tiptap.ts`: Meteor bundles its own copy of ProseMirror, and a Vue node view
  * would construct ProseMirror objects from our copy and mix the two.
  *
  * @private
  * @sw-package discovery
  */
-export function createMappingTokenNode(options: { resolveLabel: (path: string) => string }) {
+export function createMappingTokenNode(options: { resolveLabel: (path: string, scope: MappingScope) => string }) {
     return Node.create({
         name: MAPPING_TOKEN_NODE_NAME,
         group: 'inline',
@@ -44,6 +45,13 @@ export function createMappingTokenNode(options: { resolveLabel: (path: string) =
                     renderHTML: (attributes: { path?: string | null }) =>
                         attributes.path ? { [MAPPING_TOKEN_ATTRIBUTE]: attributes.path } : {},
                 },
+                scope: {
+                    default: 'root',
+                    parseHTML: (element: HTMLElement): MappingScope =>
+                        element.getAttribute(MAPPING_TOKEN_SCOPE_ATTRIBUTE) === 'item' ? 'item' : 'root',
+                    renderHTML: (attributes: { scope?: MappingScope }) =>
+                        attributes.scope === 'item' ? { [MAPPING_TOKEN_SCOPE_ATTRIBUTE]: 'item' } : {},
+                },
             };
         },
 
@@ -56,7 +64,7 @@ export function createMappingTokenNode(options: { resolveLabel: (path: string) =
          * mount, serializes the result, and locks the editor behind a "review these changes" gate if the two differ.
          * That gate exists to catch tiptap silently dropping markup it does not understand, so it cannot simply be
          * suppressed. The output here therefore has to match what `tokensToEditorHtml()` writes exactly — no class,
-         * no label text, nothing but the marker attribute. Anything cosmetic added here locks the editor on every
+         * no label text, nothing but the marker attributes. Anything cosmetic added here locks the editor on every
          * single mount of a text that contains a chip.
          */
         renderHTML({ HTMLAttributes }: { HTMLAttributes: object }) {
@@ -79,16 +87,19 @@ export function createMappingTokenNode(options: { resolveLabel: (path: string) =
          * fall back to their path. Destroying the node view stops its watcher, including after deleting a chip.
          */
         addNodeView() {
-            const { resolveLabel } = (this as unknown as { options: { resolveLabel: (path: string) => string } }).options;
+            const { resolveLabel } = (
+                this as unknown as { options: { resolveLabel: (path: string, scope: MappingScope) => string } }
+            ).options;
 
             return ({ node }: { node: { attrs: Record<string, unknown> } }) => {
                 const path = typeof node.attrs.path === 'string' ? node.attrs.path : '';
+                const scope: MappingScope = node.attrs.scope === 'item' ? 'item' : 'root';
                 const dom = document.createElement('span');
 
                 dom.className = MAPPING_TOKEN_CLASS;
                 dom.setAttribute(MAPPING_TOKEN_ATTRIBUTE, path);
                 const stopLabelWatch = watchEffect(() => {
-                    dom.textContent = resolveLabel(path);
+                    dom.textContent = resolveLabel(path, scope);
                 });
 
                 return { dom, destroy: stopLabelWatch };

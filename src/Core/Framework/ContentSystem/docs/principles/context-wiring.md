@@ -25,7 +25,9 @@ In code:
 
 ## Preparation and resolution run in one fixed order
 
-In FULL mode, [language reduction](translation.md#language-reduction-happens-on-the-server-and-nothing-downstream-receives-a-language-map) runs first, then `StoredTreePreparer` captures authored mapping-token spans in the reduced strings, then placeholder substitution runs. Wiring validation and redistribution follow. Data resolution over the whole [forest](README.md#glossary) runs next, followed by consumed page-level requirements. Inline expansion then runs before context delivery and keyed selection. Item-scoped mappings resolve during context delivery, after the slot owner's working value is known. Page requirements include ordinary root consumers, root-scoped whole-field mapping sources, and recognized inline paths. An item-scoped mapping consumes no page requirement. A loader therefore never receives delivered context or the page entity. The preparation event fires before this order starts, as [rendering.md](rendering.md#the-two-tree-replacement-events-fire-at-fixed-points) states.
+In FULL mode, [language reduction](translation.md#language-reduction-happens-on-the-server-and-nothing-downstream-receives-a-language-map) runs first, then `StoredTreePreparer` captures authored mapping-token spans in the reduced strings, then placeholder substitution runs. Wiring validation and redistribution follow. Data resolution over the whole [forest](README.md#glossary) runs next, followed by consumed page-level requirements. Inline expansion then runs before context delivery and keyed selection. Item-scoped mappings resolve during context delivery, after the slot owner's working value is known.
+A text holding an item token is expanded there too, once per item, instead of in the inline expansion before delivery.
+Page requirements include ordinary root consumers, root-scoped whole-field mapping sources, and recognized root inline-token paths. An item-scoped mapping or item token consumes no page requirement. A loader therefore never receives delivered context or the page entity. The preparation event fires before this order starts, as [rendering.md](rendering.md#the-two-tree-replacement-events-fire-at-fixed-points) states.
 
 Why: A provider may hand a loaded value to a child, so delivery before data resolution would find that value not yet loaded. The token parser and placeholder substitution read strings only, and a translatable value is a [language map](README.md#glossary) until reduction selects its chain entry.
 
@@ -33,6 +35,7 @@ In code:
 
 - `StoredTreePreparer::prepare()` runs reduction, span capture and substitution inside one FULL mode guard.
 - `ElementLowering::lower()` completes data loading and inline expansion before delivery and keyed selection.
+- `ContextDeliveryResolver` expands a text holding an item token once per item, after the slot owner's working value is known.
 - See [pipeline-steps.md](../pipeline-steps.md).
 
 ## The write gate computes each delivery rule it checks exactly as serving computes it

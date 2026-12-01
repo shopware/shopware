@@ -27,6 +27,7 @@ describe('Experience Studio inline text parse feedback', () => {
     const tokens: ContentSystemInlineMappingToken[] = [
         {
             path: 'category.description',
+            scope: 'root',
             match: '{{map:category.description}}',
             canonicalToken: '{{map:category.description}}',
             offset: 3,

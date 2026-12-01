@@ -3,10 +3,13 @@
 namespace Shopware\Core\Framework\ContentSystem\Mapping\Inline;
 
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRejection;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolution;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolutionContext;
 use Shopware\Core\Framework\Log\Package;
 
@@ -65,21 +68,70 @@ final class InlineMappingInterpolator
         array $loaderValues,
         InlineMappingExpansionBudget $budget,
     ): ?string {
-        $resolved = $this->mappingResolver->resolveInline(
+        $text = $this->resolveText($path, $ambient, $rootSource, $element, $cacheContext, $loaderValues);
+
+        return $text === null ? null : $this->escape($text, $budget);
+    }
+
+    /**
+     * The value of a token as unescaped text, without consuming any budget. A caller that writes the same value
+     * more than once resolves it here once and passes it through {@see escape()} for every write.
+     *
+     * @param array<string, mixed> $ambient root-ambient values keyed by page-level data requirement key
+     * @param array<string, mixed> $loaderValues resolved values for this element
+     *
+     * @return string|null the unescaped text, or null when the value is unavailable
+     */
+    public function resolveText(
+        string $path,
+        array $ambient,
+        string $rootSource,
+        StoredElement $element,
+        RenderingCacheContext $cacheContext,
+        array $loaderValues,
+    ): ?string {
+        return $this->stringifyResolution($this->mappingResolver->resolveInline(
             $rootSource,
             $path,
             new MappingSourceResolutionContext($element, $ambient, $loaderValues, $cacheContext),
-        );
-        if ($resolved instanceof MappingRejection || $resolved->isNoValue()) {
-            return null;
-        }
+        ));
+    }
 
-        $text = $this->stringify($resolved->value);
+    /**
+     * Like {@see interpolate()}, for a candidate {@see MappingRuntimeResolver::admitInline()} already admitted, so a
+     * caller resolving one token against many values admits it once.
+     *
+     * @param array<string, mixed> $ambient the values the candidate's source resolves against
+     * @param array<string, mixed> $loaderValues resolved values for this element
+     *
+     * @return string|null the replacement text, or null when the value is unavailable
+     */
+    public function interpolateAdmitted(
+        MappingCandidate $candidate,
+        array $ambient,
+        string $rootSource,
+        StoredElement $element,
+        RenderingCacheContext $cacheContext,
+        array $loaderValues,
+        InlineMappingExpansionBudget $budget,
+    ): ?string {
+        $text = $this->stringifyResolution($this->mappingResolver->resolveAdmittedProperty(
+            $rootSource,
+            $candidate,
+            $candidate->source,
+            new MappingSourceResolutionContext($element, $ambient, $loaderValues, $cacheContext),
+        ));
 
-        if ($text === null) {
-            return null;
-        }
+        return $text === null ? null : $this->escape($text, $budget);
+    }
 
+    /**
+     * Escapes a resolved text for writing, checking it against the current allowances first.
+     *
+     * @throws ContentSystemException when the text or its escaped form exceeds an allowance
+     */
+    public function escape(string $text, InlineMappingExpansionBudget $budget): string
+    {
         // Reject a large source before escaping can allocate up to six times its size. The escaped result
         // is checked too, so entity expansion cannot bypass either output allowance.
         $budget->assertFits(\strlen($text));
@@ -87,6 +139,15 @@ final class InlineMappingInterpolator
         $budget->assertFits(\strlen($escaped));
 
         return $escaped;
+    }
+
+    private function stringifyResolution(MappingSourceResolution|MappingRejection $resolved): ?string
+    {
+        if ($resolved instanceof MappingRejection || $resolved->isNoValue()) {
+            return null;
+        }
+
+        return $this->stringify($resolved->value);
     }
 
     /**

@@ -25,6 +25,7 @@ function mediaCandidate(path: string, label: string): ContentSystemMappingCandid
         compatibleTypes: [MEDIA_ENTITY],
         inlineMappable: false,
         canonicalToken: `{{map:${path}}}`,
+        canonicalItemToken: `{{map:item@${path}}}`,
         contextType: 'single',
     };
 }

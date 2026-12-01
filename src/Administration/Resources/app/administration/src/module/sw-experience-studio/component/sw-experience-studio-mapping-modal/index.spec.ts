@@ -12,6 +12,7 @@ function candidate(overrides: Partial<ContentSystemMappingCandidate> = {}): Cont
         compatibleTypes: ['string'],
         inlineMappable: true,
         canonicalToken: `{{map:${overrides.path ?? 'category.name'}}}`,
+        canonicalItemToken: `{{map:item@${overrides.path ?? 'category.name'}}}`,
         contextType: 'single',
         ...overrides,
     };

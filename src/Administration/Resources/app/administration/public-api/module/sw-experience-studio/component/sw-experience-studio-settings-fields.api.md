@@ -44,6 +44,7 @@ data
 
 computed
   fieldPanels: SettingsFieldPanel[]  [private]
+  inlineItemMappingCandidates: ContentSystemMappingCandidate[]  [private]
   inlineMappingCandidates: ContentSystemMappingCandidate[]  [private]
   mappingModalCandidates: ContentSystemMappingCandidate[]  [private]
   mappingModalField: SettingsFieldDefinition | null  [private]

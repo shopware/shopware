@@ -43,6 +43,28 @@ class ContentSystemExceptionTest extends TestCase
         static::assertSame(['path' => 'category.media', 'rootSource' => 'product'], $exception->getParameters());
     }
 
+    #[TestDox('rejects an inline root token naming an uncatalogued path under the inline unknown-path code, naming the root source')]
+    public function testUnknownInlineMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownInlineMappingPath('category.internalNote', 'category');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Inline mapping path "category.internalNote" is not offered for root source "category".', $exception->getMessage());
+        static::assertSame(['path' => 'category.internalNote', 'rootSource' => 'category'], $exception->getParameters());
+    }
+
+    #[TestDox('rejects an inline item token naming an uncatalogued path under the inline unknown-path code, naming the item source')]
+    public function testUnknownInlineItemMappingPath(): void
+    {
+        $exception = ContentSystemException::unknownInlineItemMappingPath('product.secret', 'product');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(ContentSystemException::UNKNOWN_INLINE_MAPPING_PATH, $exception->getErrorCode());
+        static::assertSame('Inline mapping path "product.secret" is not offered for item source "product".', $exception->getMessage());
+        static::assertSame(['path' => 'product.secret', 'rootSource' => 'product'], $exception->getParameters());
+    }
+
     #[TestDox('rejects an item mapping outside a repeated slot as a 400 naming the property and the path')]
     public function testItemMappingOutsideRepeatedSlot(): void
     {

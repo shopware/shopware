@@ -673,6 +673,58 @@ class RenderedElementFactoryTest extends TestCase
         static::assertSame([['items' => 'Item']], $result->element->itemProperties);
     }
 
+    #[TestDox('serves a text expanded per item as each overlay\'s authored value and leaves it out of the shared properties')]
+    public function testItemExpandedTextRendersOnlyInTheItemOverlays(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->withProperty('items', 'Shared')
+            ->withConsumer('items', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product', 'name'))
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], ['headline'], [], itemDeliveries: [
+            new ItemDelivery(['items' => 'First'], [], ['headline' => 'First text']),
+            new ItemDelivery([], ['items'], ['headline' => '']),
+        ], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame(
+            [['headline' => 'First text', 'items' => 'First'], ['headline' => '', 'items' => 'Shared']],
+            $result->element->itemProperties,
+        );
+        static::assertSame(ValueOrigin::DeclaredAuthored, $result->itemProvenance[0]['headline']->origin);
+        static::assertSame(ValueOrigin::DeliveredContext, $result->itemProvenance[0]['items']->origin);
+    }
+
+    #[TestDox('keeps a loader value for a text expanded per item out of the shared properties too')]
+    public function testItemExpandedTextKeepsItsLoaderValueOutOfTheSharedProperties(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->withDataRequirement('headline', 'headline', new StubLoaderConfig())
+            ->build();
+
+        $result = $this->mintResult($stored, ['headline' => 'Loaded'], [], [], [], itemDeliveries: [
+            new ItemDelivery([], [], ['headline' => 'Expanded']),
+        ], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame([['headline' => 'Loaded']], $result->element->itemProperties);
+    }
+
+    #[TestDox('leaves a text expanded per item out of the shared properties when the slot has no items')]
+    public function testItemExpandedTextWithoutItemsRendersNowhere(): void
+    {
+        $stored = StoredElementBuilder::create('Sw:Text', 'element-1')
+            ->withProperty('headline', '{{map:item@product.name}}')
+            ->build();
+
+        $result = $this->mintResult($stored, [], [], [], [], itemExpandedKeys: ['headline']);
+
+        static::assertSame([], $result->element->properties);
+        static::assertSame([], $result->element->itemProperties);
+    }
+
     /**
      * The rendered element alone, for every test about which keys survive. Raw loader values are wrapped in
      * their identity here so those tests keep saying what they are about.
@@ -702,6 +754,7 @@ class RenderedElementFactoryTest extends TestCase
      * @param string|list<string>|null $subjectType
      * @param list<string> $mappingFallbackKeys
      * @param list<ItemDelivery> $itemDeliveries
+     * @param list<string> $itemExpandedKeys
      */
     private function mintResult(
         StoredElement $stored,
@@ -712,6 +765,7 @@ class RenderedElementFactoryTest extends TestCase
         string|array|null $subjectType = null,
         array $mappingFallbackKeys = [],
         array $itemDeliveries = [],
+        array $itemExpandedKeys = [],
     ): ElementMintResult {
         $fingerprinter = new ValueFingerprinter();
 
@@ -725,7 +779,7 @@ class RenderedElementFactoryTest extends TestCase
             $loaderValues
         );
 
-        return $this->factory($subjectType)->create($stored, $resolved, $delivered, $distributionKeys, $slots, $mappingFallbackKeys, $itemDeliveries);
+        return $this->factory($subjectType)->create($stored, $resolved, $delivered, $distributionKeys, $slots, $mappingFallbackKeys, $itemDeliveries, $itemExpandedKeys);
     }
 
     /**

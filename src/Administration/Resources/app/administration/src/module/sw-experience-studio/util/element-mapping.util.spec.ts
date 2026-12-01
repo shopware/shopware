@@ -109,6 +109,7 @@ function candidate(overrides: Partial<ContentSystemMappingCandidate> = {}): Cont
                 'boolean',
             ].includes(valueType),
         canonicalToken: `{{map:${overrides.path ?? 'category.name'}}}`,
+        canonicalItemToken: `{{map:item@${overrides.path ?? 'category.name'}}}`,
         contextType: 'single',
         ...overrides,
     };

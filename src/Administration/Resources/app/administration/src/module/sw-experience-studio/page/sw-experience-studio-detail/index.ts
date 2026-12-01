@@ -590,6 +590,23 @@ export default Shopware.Component.wrapComponentConfig({
             return this.mappingCandidateStore.getBySource(itemSource);
         },
 
+        translationItemMappingCandidates(): Record<string, ContentSystemMappingCandidate[]> {
+            const candidatesByElement: Record<string, ContentSystemMappingCandidate[]> = {};
+
+            for (const { element } of this.translationFields) {
+                if (element.id in candidatesByElement) {
+                    continue;
+                }
+
+                const itemSource = findEnclosingItemSource(this.layout?.layout ?? [], element.id, (component) =>
+                    this.elementTypeStore.getByName(component),
+                );
+                candidatesByElement[element.id] = this.mappingCandidateStore.getBySource(itemSource);
+            }
+
+            return candidatesByElement;
+        },
+
         canUndo(): boolean {
             return this.editorStore.canUndo;
         },

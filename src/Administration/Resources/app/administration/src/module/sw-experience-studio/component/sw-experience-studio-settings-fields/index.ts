@@ -245,6 +245,10 @@ export default Shopware.Component.wrapComponentConfig({
         inlineMappingCandidates(): ContentSystemMappingCandidate[] {
             return getInlineMappingCandidates(this.mappingCandidates);
         },
+
+        inlineItemMappingCandidates(): ContentSystemMappingCandidate[] {
+            return getInlineMappingCandidates(this.itemMappingCandidates);
+        },
     },
 
     methods: {

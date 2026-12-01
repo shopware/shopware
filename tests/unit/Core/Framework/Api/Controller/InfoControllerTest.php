@@ -329,6 +329,7 @@ class InfoControllerTest extends TestCase
                     'labelTranslations' => [],
                     'descriptionTranslations' => [],
                     'canonicalToken' => '{{map:category.name}}',
+                    'canonicalItemToken' => '{{map:item@category.name}}',
                 ]],
                 // Present but empty, so a client never has to tell "offers nothing" apart from "unknown".
                 'none' => [],
@@ -415,6 +416,8 @@ class InfoControllerTest extends TestCase
         static::assertFalse($catalogueCandidate['inlineMappable']);
         static::assertArrayHasKey('canonicalToken', $catalogueCandidate);
         static::assertNull($catalogueCandidate['canonicalToken']);
+        static::assertArrayHasKey('canonicalItemToken', $catalogueCandidate);
+        static::assertNull($catalogueCandidate['canonicalItemToken']);
     }
 
     #[TestDox('returns one root-source entry per known root source, in order, with its kind and provided context')]

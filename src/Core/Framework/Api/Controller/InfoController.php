@@ -23,6 +23,7 @@ use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Binding\DefaultBindingRootSources;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Breakpoint;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
@@ -234,10 +235,13 @@ class InfoController extends AbstractController
         foreach ($this->mappingCatalogueSources() as $source) {
             $candidates[$source] = array_map(
                 function (MappingCandidate $candidate): array {
+                    $isValidPath = InlineMappingTokenParser::isValidPath($candidate->path);
+
                     return [
                         ...$candidate->toSchema(),
-                        'canonicalToken' => InlineMappingTokenParser::isValidPath($candidate->path)
-                            ? $this->inlineMappingTokenParser->canonicalToken($candidate->path)
+                        'canonicalToken' => $isValidPath ? $this->inlineMappingTokenParser->canonicalToken($candidate->path) : null,
+                        'canonicalItemToken' => $isValidPath
+                            ? $this->inlineMappingTokenParser->canonicalToken($candidate->path, ConsumerScope::Item)
                             : null,
                     ];
                 },

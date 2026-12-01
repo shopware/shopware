@@ -385,6 +385,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContextPathResolver::class),
             service(MappingRuntimeResolver::class),
             service(RepeatedSlotResolver::class),
+            service(InlineMappingExpander::class),
         ]);
 
     $services->set(RenderedTreeFactory::class)
@@ -833,9 +834,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(AbstractContentSystemMappingCandidateRegistry::class, ContentSystemMappingCandidateRegistry::class)->public();
 
-    // Inline mapping: the `{{map:path}}` tokens an author embeds in an inlineMappable string property. The parser
-    // is the single source of truth for the syntax and is shared by the render path and the write gate, so the
-    // text one admits and the other resolves cannot drift.
+    // Inline mapping: the `{{map:path}}` and `{{map:item@path}}` tokens an author embeds in an inlineMappable string
+    // property. The parser is the single source of truth for the syntax and is shared by the render path and the
+    // write gate, so the text one admits and the other resolves cannot drift.
     $services->set(InlineMappingTokenParser::class);
 
     $services->set(ContentInlineMappingParseController::class)
@@ -860,6 +861,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(StoredMappingInspector::class),
             service(InlineMappingTokenParser::class),
             service(InlineMappingInterpolator::class),
+            service(MappingRuntimeResolver::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     // The mapping admissibility rules themselves, shared by the two surfaces that report them: the write

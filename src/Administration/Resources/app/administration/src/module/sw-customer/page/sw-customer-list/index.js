@@ -215,6 +215,22 @@ export default {
     },
 
     methods: {
+        avatarName(customer) {
+            return Shopware.Utils.string.avatarName(customer);
+        },
+
+        customerName(customer) {
+            const personName = [
+                customer.lastName,
+                customer.firstName,
+            ]
+                .map((part) => (part ?? '').trim())
+                .filter((part) => part)
+                .join(', ');
+
+            return personName || customer.displayName;
+        },
+
         createdComponent() {
             return Promise.resolve();
         },
@@ -319,7 +335,7 @@ export default {
             const columns = [
                 {
                     property: 'firstName',
-                    dataIndex: 'lastName,firstName',
+                    dataIndex: 'lastName,firstName,company',
                     inlineEdit: 'string',
                     label: 'sw-customer.list.columnName',
                     routerLink: 'sw.customer.detail',

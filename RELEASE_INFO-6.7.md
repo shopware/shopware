@@ -158,6 +158,11 @@ or a headless frontend must configure trusted proxies to keep the real client IP
 For a rolling deployment, apply the 6.7 database migrations before routing recovery requests to upgraded
 application processes or starting upgraded workers.
 
+### Apps can't change the user in `sw-app-user-id`
+
+An app that sends the `sw-app-user-id` header can't change the user in that header or its access keys.
+These writes are rejected with `403` and `USER__USER_CHANGE_NOT_ALLOWED`, like for any other non-admin caller.
+
 # 6.7.17.0 (upcoming)
 
 ## Critical Fixes

@@ -199,7 +199,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheInvalidator::class),
             service(Connection::class),
             param('shopware.product_stream.indexing'),
-            service('messenger.default_bus'),
         ])
         ->tag('kernel.event_listener', ['event' => CategoryIndexerEvent::class, 'method' => 'invalidateCategoryRouteByCategoryIds', 'priority' => 2000])
         ->tag('kernel.event_listener', ['event' => LandingPageIndexerEvent::class, 'method' => 'invalidateIndexedLandingPages', 'priority' => 2000])
@@ -235,8 +234,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_listener', ['event' => PluginPostDeactivateEvent::class, 'method' => 'invalidateConfig', 'priority' => 2001])
         ->tag('kernel.event_listener', ['event' => SystemConfigChangedHook::class, 'method' => 'invalidateConfigKey', 'priority' => 2000])
         ->tag('kernel.event_listener', ['event' => SitemapGeneratedEvent::class, 'method' => 'invalidateSitemap', 'priority' => 2000])
-        ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'onMediaWritten', 'priority' => 2000])
-        ->tag('messenger.message_handler', ['method' => 'invalidateMedia']);
+        ->tag('kernel.event_listener', ['event' => EntityWrittenContainerEvent::class, 'method' => 'onMediaWritten', 'priority' => 2000]);
 
     $services->set(CacheTagCollector::class)
         ->args([

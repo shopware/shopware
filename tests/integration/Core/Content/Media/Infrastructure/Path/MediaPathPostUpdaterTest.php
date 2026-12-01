@@ -10,6 +10,7 @@ use Shopware\Core\Content\Media\Core\Application\MediaPathStorage;
 use Shopware\Core\Content\Media\Core\Application\MediaPathUpdater;
 use Shopware\Core\Content\Media\Core\Strategy\PlainPathStrategy;
 use Shopware\Core\Content\Media\Infrastructure\Path\MediaPathPostUpdater;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
@@ -33,7 +34,7 @@ class MediaPathPostUpdaterTest extends TestCase
             static::getContainer()->get(IteratorFactory::class),
             static::getContainer()->get(MediaPathUpdater::class),
             static::getContainer()->get(Connection::class),
-            static::getContainer()->get('messenger.default_bus'),
+            static::getContainer()->get(CacheInvalidationSubscriber::class),
         );
 
         $ids = new IdsCollection();
@@ -69,11 +70,14 @@ class MediaPathPostUpdaterTest extends TestCase
         $ids = new IdsCollection();
         $message = new EntityIndexingMessage([$ids->get('media-1'), $ids->get('media-2'), $ids->get('media-3')]);
 
+        $cacheInvalidationSubscriber = $this->createMock(CacheInvalidationSubscriber::class);
+        $cacheInvalidationSubscriber->expects($this->once())->method('invalidateMediaIds')->with($message->getData());
+
         $updater = new MediaPathPostUpdater(
             static::getContainer()->get(IteratorFactory::class),
             $internal,
             static::getContainer()->get(Connection::class),
-            static::getContainer()->get('messenger.default_bus')
+            $cacheInvalidationSubscriber,
         );
 
         $queue = new MultiInsertQueryQueue(static::getContainer()->get(Connection::class), 250);

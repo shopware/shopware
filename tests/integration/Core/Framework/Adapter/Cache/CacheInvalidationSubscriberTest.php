@@ -13,7 +13,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\InvalidatorStorage\RedisInvalidatorStorage;
-use Shopware\Core\Framework\Adapter\Cache\Message\InvalidateMediaCache;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -70,7 +69,6 @@ class CacheInvalidationSubscriberTest extends TestCase
             $cacheInvalidator,
             static::getContainer()->get(Connection::class),
             true,
-            static::getContainer()->get('messenger.default_bus'),
         );
     }
 
@@ -182,8 +180,8 @@ class CacheInvalidationSubscriberTest extends TestCase
             $tags = array_merge($tags, $invalidated);
         });
 
-        $subscriber = new CacheInvalidationSubscriber($cacheInvalidator, static::getContainer()->get(Connection::class), true, static::getContainer()->get('messenger.default_bus'));
-        $subscriber->invalidateMedia(new InvalidateMediaCache([$this->ids->get($file)]));
+        $subscriber = new CacheInvalidationSubscriber($cacheInvalidator, static::getContainer()->get(Connection::class), productStreamIndexerEnabled: true);
+        $subscriber->invalidateMediaIds([$this->ids->get($file)]);
 
         return array_values(array_filter($tags, static fn (string $tag): bool => str_starts_with($tag, 'product-')));
     }

@@ -5,7 +5,7 @@ namespace Shopware\Core\Content\Media\Infrastructure\Path;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Media\Core\Application\MediaPathUpdater;
-use Shopware\Core\Framework\Adapter\Cache\Message\InvalidateMediaCache;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
@@ -13,7 +13,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\SynchronousPostUpdateI
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 #[Package('discovery')]
 class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
@@ -25,7 +24,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
         private readonly IteratorFactory $iteratorFactory,
         private readonly MediaPathUpdater $updater,
         private readonly Connection $connection,
-        private readonly MessageBusInterface $bus
+        private readonly CacheInvalidationSubscriber $cacheInvalidationSubscriber
     ) {
     }
 
@@ -69,7 +68,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
 
         $this->updater->updateThumbnails($thumbnailsWithMissingPaths);
 
-        InvalidateMediaCache::dispatch($this->bus, $ids, $message->getContext());
+        $this->cacheInvalidationSubscriber->invalidateMediaIds($ids);
     }
 
     public function getTotal(): int

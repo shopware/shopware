@@ -102,6 +102,7 @@ use Shopware\Core\Content\Media\Upload\PresignedUploadUrlGenerator;
 use Shopware\Core\Content\Media\Upload\PresignedUrlGeneratorInterface;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\Cms\ManufacturerLogoCmsElementResolver;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
@@ -444,7 +445,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.private'),
             service('media_folder.repository'),
             service('event_dispatcher'),
-            service('messenger.default_bus'),
+            service(CacheInvalidationSubscriber::class),
             service(ThumbnailSizeCalculator::class),
             service(Connection::class),
             service(ThumbnailProcessorInterface::class),

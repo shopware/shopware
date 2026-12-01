@@ -21,7 +21,7 @@ use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Media\Subscriber\MediaDeletionSubscriber;
 use Shopware\Core\Content\Media\Thumbnail\Processor\ThumbnailProcessorInterface;
 use Shopware\Core\Content\Media\Upload\MediaUploadService;
-use Shopware\Core\Framework\Adapter\Cache\Message\InvalidateMediaCache;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -30,7 +30,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Deprecation\BCChange\NewOptionalParameter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -51,7 +50,7 @@ class ThumbnailService
         private readonly FilesystemOperator $filesystemPrivate,
         private readonly EntityRepository $mediaFolderRepository,
         private readonly EventDispatcherInterface $dispatcher,
-        private readonly MessageBusInterface $bus,
+        private readonly CacheInvalidationSubscriber $cacheInvalidationSubscriber,
         private readonly ThumbnailSizeCalculator $thumbnailSizeCalculator,
         private readonly Connection $connection,
         private readonly ThumbnailProcessorInterface $thumbnailProcessor,
@@ -135,7 +134,7 @@ class ThumbnailService
             }
         }
 
-        InvalidateMediaCache::dispatch($this->bus, $collection->getIds(), $context);
+        $this->cacheInvalidationSubscriber->invalidateMediaIds($collection->getIds());
 
         return \count($updates);
     }
@@ -224,7 +223,7 @@ class ThumbnailService
             }, EntityIndexerRegistry::DISABLE_INDEXING, MediaDeletionSubscriber::SKIP_FILE_DELETE);
         });
 
-        InvalidateMediaCache::dispatch($this->bus, [$media->getId()], $context);
+        $this->cacheInvalidationSubscriber->invalidateMediaIds([$media->getId()]);
 
         /** @var list<array{id:string, mediaId:string, mediaThumbnailSizeId:string, width:int, height:int}> $update */
         $this->deleteStaleThumbnailFiles($media, $toBeDeletedPaths, $update);

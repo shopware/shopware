@@ -623,6 +623,7 @@ properties
   upperFirst: any
 
 methods
+  avatarName(entity: { firstName?: string | null; lastName?: string | null; displayName?: string | null }): { firstName: string; lastName: string; }  [private]
   isEmptyOrSpaces(value: string): boolean
   isUrl(value: string): boolean
   isValidCidr(cidr: string): boolean

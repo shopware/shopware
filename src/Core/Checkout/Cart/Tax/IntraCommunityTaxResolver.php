@@ -59,11 +59,6 @@ class IntraCommunityTaxResolver implements ResetInterface
     private array $digitalOnlyOrders = [];
 
     /**
-     * @var \WeakMap<CustomerEntity|OrderEntity, \WeakMap<CountryEntity, array<string, mixed>>> what the extensions resolved for a customer or an order and a tax country
-     */
-    private \WeakMap $resolved;
-
-    /**
      * @internal
      *
      * @param EntityRepository<CountryCollection> $countryRepository
@@ -76,7 +71,6 @@ class IntraCommunityTaxResolver implements ResetInterface
         private readonly ExtensionDispatcher $extensions,
         private readonly EntityRepository $orderLineItemRepository,
     ) {
-        $this->resolved = new \WeakMap();
     }
 
     /**
@@ -198,7 +192,6 @@ class IntraCommunityTaxResolver implements ResetInterface
     {
         $this->salesChannelCountryIds = [];
         $this->digitalOnlyOrders = [];
-        $this->resolved = new \WeakMap();
     }
 
     private function getShippingAddress(OrderEntity $order): ?OrderAddressEntity
@@ -368,41 +361,11 @@ class IntraCommunityTaxResolver implements ResetInterface
      */
     private function resolveVatIds(string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): array
     {
-        return $this->resolveOnce(ResolveVatIdsExtension::NAME, $salesChannelId, $taxCountry, $customer, $order, fn (): array => $this->extensions->publish(
+        return $this->extensions->publish(
             name: ResolveVatIdsExtension::NAME,
             extension: new ResolveVatIdsExtension($salesChannelId, $taxCountry, $customer, $order),
             function: fn (string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): array => $this->getVatIds($customer, $order),
-        ));
-    }
-
-    /**
-     * The public methods ask for the same customer or order several times per request and per document, the extensions
-     * answer once. The VAT IDs and the seller's country are part of the key, so a changed customer or setting is resolved again.
-     *
-     * @template TResult
-     *
-     * @param \Closure(): TResult $resolve
-     *
-     * @return TResult
-     */
-    private function resolveOnce(string $name, string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order, \Closure $resolve): mixed
-    {
-        $subject = $order ?? $customer;
-        if ($subject === null) {
-            return $resolve();
-        }
-
-        $key = implode('|', [$name, $salesChannelId, $this->getSellerCountryId($salesChannelId), ...$this->getVatIds($customer, $order)]);
-        /** @var \WeakMap<CountryEntity, array<string, mixed>> $countries */
-        $countries = $this->resolved[$subject] ?? new \WeakMap();
-        $this->resolved[$subject] = $countries;
-        $resolved = $countries[$taxCountry] ?? [];
-        if (!\array_key_exists($key, $resolved)) {
-            $resolved[$key] = $resolve();
-            $countries[$taxCountry] = $resolved;
-        }
-
-        return $resolved[$key];
+        );
     }
 
     /**
@@ -419,11 +382,11 @@ class IntraCommunityTaxResolver implements ResetInterface
 
     private function resolveDispatchCountryId(string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): string
     {
-        return $this->resolveOnce(ResolveDispatchCountryExtension::NAME, $salesChannelId, $taxCountry, $customer, $order, fn (): string => strtolower($this->extensions->publish(
+        return strtolower($this->extensions->publish(
             name: ResolveDispatchCountryExtension::NAME,
             extension: new ResolveDispatchCountryExtension($salesChannelId, $taxCountry, $customer, $order),
             function: fn (string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): string => $this->getSellerCountryId($salesChannelId),
-        )));
+        ));
     }
 
     private function getSellerCountryId(string $salesChannelId): string

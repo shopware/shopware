@@ -184,6 +184,22 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Caption files can be linked to videos
+
+`POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
+Each entry of `captions` takes the `mediaId` of a `.vtt` media file, its `language` as a language tag, an optional `label` and whether it is the `default`.
+An empty list removes all captions.
+A caption file belongs to one video, and a video has one caption file per language.
+
+The captions are stored under `metaData.video.captions` of the video.
+Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `language`, `label`, `default` and the caption file as `media` with its `url`.
+Deleting a caption file removes it from its video.
+
+`POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
+The SubRip file stays unchanged.
+
+`GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -196,6 +212,15 @@ A top-level manifest section the shop's Shopware version doesn't know is now ski
 Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
+
+### Captions for videos in the Media module
+
+A video in `Content > Media` has a new `Captions` section in its sidebar, where caption files (WebVTT) from the media library are linked with a language, an optional label and a default.
+A caption file shows its text as preview and the video it is linked to.
+The video player of the sidebar preview offers the linked captions.
+`sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
+SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
+`mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
 
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
@@ -291,6 +316,14 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 ```
 
 ## Storefront
+
+### Videos render their caption tracks
+
+Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.
+The track of the default caption carries the `default` attribute, so browsers show it when the video starts.
+The tracks come from the new template `utilities/video-captions.html.twig`, with the new blocks `video_utility_captions` and `element_video_media_captions` around it.
+If you overwrite `video_utility_video` or `element_video_media`, include the template to keep the captions.
+Browsers only load caption files from another origin when the `<video>` has a `crossorigin` attribute and the files are served with CORS headers, the templates do not set the attribute.
 
 ### Production Vite builds generate JavaScript SBOMs
 

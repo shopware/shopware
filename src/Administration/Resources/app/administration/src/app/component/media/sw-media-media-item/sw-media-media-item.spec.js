@@ -227,6 +227,40 @@ describe('components/media/sw-media-media-item', () => {
         expect(wrapper.vm.rejectRenaming).toHaveBeenCalled();
     });
 
+    /** @characterization */
+    it('should mark videos with captions and name their languages, the default first', async () => {
+        Shopware.Store.get('session').currentLocale = 'en-GB';
+
+        const wrapper = await createWrapper(
+            {},
+            {
+                item: {
+                    mimeType: 'video/mp4',
+                    metaData: {
+                        video: {
+                            captions: [
+                                { mediaId: 'en-file', language: 'en', label: null, default: false },
+                                { mediaId: 'de-file', language: 'de', label: 'Deutsch', default: true },
+                            ],
+                        },
+                    },
+                },
+            },
+        );
+
+        const mark = wrapper.find('.sw-media-media-item__caption-mark');
+
+        expect(mark.text()).toBe('CC');
+        expect(mark.attributes('aria-label')).toBe('global.sw-media-media-item.tooltipCaptions');
+    });
+
+    /** @characterization */
+    it('should not mark media without captions', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-media-media-item__caption-mark').exists()).toBe(false);
+    });
+
     it('should show action button from apps', async () => {
         Shopware.Store.get('actionButtons').add({
             name: 'media-button',

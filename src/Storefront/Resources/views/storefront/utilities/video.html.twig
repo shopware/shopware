@@ -44,6 +44,10 @@
     {% block video_utility_video %}
         <video {{ videoAttributes|join(' ')|raw }}>
             <source src="{{ media|sw_encode_media_url }}#t=0.001" type="{{ media.mimeType }}">
+
+            {% block video_utility_captions %}
+                {% sw_include '@Storefront/storefront/utilities/video-captions.html.twig' with { media: media } %}
+            {% endblock %}
         </video>
     {% endblock %}
 {% endblock %}

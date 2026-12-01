@@ -80,6 +80,10 @@
                                         >
                                     {% endblock %}
 
+                                    {% block element_video_media_captions %}
+                                        {% sw_include '@Storefront/storefront/utilities/video-captions.html.twig' with { media: element.data.media } %}
+                                    {% endblock %}
+
                                     {{ 'component.cms.video.notSupported'|trans }}
                                 </video>
                             {% endblock %}

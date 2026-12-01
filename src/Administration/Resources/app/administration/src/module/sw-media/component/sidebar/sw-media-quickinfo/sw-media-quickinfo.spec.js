@@ -118,6 +118,12 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         </div>`,
                 },
                 'sw-media-quickinfo-metadata-item': true,
+                'sw-media-quickinfo-captions': true,
+                'sw-media-quickinfo-caption-link': {
+                    emits: ['link-change'],
+                    template: '<div class="sw-media-quickinfo-caption-link"></div>',
+                },
+                'sw-media-caption-preview': true,
                 'sw-media-preview-v2': true,
                 'sw-modal': true,
                 'sw-model-viewer': true,
@@ -489,6 +495,72 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         await flushPromises();
 
         expect(unsupportedWrapper.find('.quickaction--set-cover').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows the captions section only for videos', async () => {
+        const videoWrapper = await createWrapper({
+            hasFile: true,
+            mimeType: 'video/mp4',
+            mediaType: { name: 'VIDEO' },
+        });
+        await flushPromises();
+
+        expect(videoWrapper.find('sw-media-quickinfo-captions-stub').exists()).toBe(true);
+        expect(videoWrapper.find('.sw-media-quickinfo-caption-link').exists()).toBe(false);
+
+        const imageWrapper = await createWrapper({ hasFile: true });
+        await flushPromises();
+
+        expect(imageWrapper.find('sw-media-quickinfo-captions-stub').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows the text and the linked video of a caption file instead of the media preview', async () => {
+        const wrapper = await createWrapper({
+            hasFile: true,
+            mimeType: 'text/vtt',
+            fileExtension: 'vtt',
+            mediaType: { name: 'BINARY' },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('sw-media-caption-preview-stub').attributes('media-id')).toBe('4a12jd3kki9yyy765gkn5hdb');
+        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
+        expect(wrapper.find('.sw-media-quickinfo-caption-link').exists()).toBe(true);
+        expect(wrapper.find('sw-media-quickinfo-captions-stub').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('offers to link a SubRip file to a video without a text preview', async () => {
+        const wrapper = await createWrapper({
+            hasFile: true,
+            mimeType: 'application/x-subrip',
+            fileExtension: 'srt',
+            mediaType: { name: 'BINARY' },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-quickinfo-caption-link').exists()).toBe(true);
+        expect(wrapper.find('sw-media-caption-preview-stub').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('hides the usage of a caption file that is linked to a video', async () => {
+        const wrapper = await createWrapper({
+            hasFile: true,
+            mimeType: 'text/vtt',
+            fileExtension: 'vtt',
+            mediaType: { name: 'BINARY' },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('sw-media-quickinfo-usage-stub').exists()).toBe(true);
+
+        wrapper.findComponent('.sw-media-quickinfo-caption-link').vm.$emit('link-change', true);
+        await flushPromises();
+
+        expect(wrapper.find('sw-media-quickinfo-usage-stub').exists()).toBe(false);
     });
 
     it('should build augmented reality tooltip', async () => {

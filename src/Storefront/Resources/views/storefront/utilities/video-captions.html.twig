@@ -1,0 +1,19 @@
+{#
+    Renders the caption tracks of a video.
+    Expects `media`, the video media entity, whose `videoCaptions` extension holds the linked caption files.
+#}
+{% block utilities_video_captions %}
+    {% for caption in media.extensions.videoCaptions ?? [] %}
+        {% if caption.media %}
+            {% block utilities_video_captions_track %}
+                <track
+                    kind="captions"
+                    src="{{ caption.media|sw_encode_media_url }}"
+                    srclang="{{ caption.language }}"
+                    label="{{ caption.displayLabel(app.request.locale) }}"
+                    {% if caption.default %}default{% endif %}
+                >
+            {% endblock %}
+        {% endif %}
+    {% endfor %}
+{% endblock %}

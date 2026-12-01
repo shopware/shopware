@@ -37,6 +37,7 @@ data
   showModalReplace: any
 
 computed
+  captionMarkLabel: any
   dateFilter: any  [deprecated tag:v6.8.0]
   defaultContextMenuClass: any
   extensionSdkButtons: any
@@ -82,6 +83,7 @@ blocks
     sw_media_media_item_move_modal  [after v-if] [scope: allowDelete, allowEdit, item]
     sw_media_media_item_name_container
     sw_media_media_item_preview
+      sw_media_media_item_caption_mark  [scope: item]
 
 refs
   itemName  -> div  block=sw_media_media_item_name_container

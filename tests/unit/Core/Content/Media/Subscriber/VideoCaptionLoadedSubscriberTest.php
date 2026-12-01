@@ -1,0 +1,180 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Content\Media\Subscriber;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Content\Media\MediaEvents;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
+use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
+use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+
+/**
+ * @internal
+ */
+#[Package('discovery')]
+#[CoversClass(VideoCaptionLoadedSubscriber::class)]
+class VideoCaptionLoadedSubscriberTest extends TestCase
+{
+    public function testSubscribesToMediaLoaded(): void
+    {
+        static::assertSame(
+            [MediaEvents::MEDIA_LOADED_EVENT => 'addVideoCaptionsExtension'],
+            VideoCaptionLoadedSubscriber::getSubscribedEvents()
+        );
+    }
+
+    public function testAddsCaptionsWithTheirFilesToTheVideo(): void
+    {
+        $video = $this->media('video', [
+            'video' => [
+                'captions' => [
+                    ['mediaId' => 'en-file', 'language' => 'en', 'label' => null, 'default' => true],
+                    ['mediaId' => 'de-file', 'language' => 'de', 'label' => 'Deutsch', 'default' => false],
+                ],
+            ],
+        ]);
+        $image = $this->media('image', ['width' => 100]);
+        $englishFile = $this->media('en-file');
+        $germanFile = $this->media('de-file');
+
+        $repository = new StaticEntityRepository([new MediaCollection([$germanFile, $englishFile])]);
+
+        (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
+            new EntityLoadedEvent(new MediaDefinition(), [$video, $image], Context::createDefaultContext())
+        );
+
+        $captions = $video->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
+        static::assertInstanceOf(VideoCaptionCollection::class, $captions);
+        static::assertSame(['en-file', 'de-file'], $captions->getMediaIds());
+
+        $english = $captions->first();
+        static::assertInstanceOf(VideoCaption::class, $english);
+        static::assertSame($englishFile, $english->media);
+        static::assertTrue($english->default);
+
+        $german = $captions->last();
+        static::assertInstanceOf(VideoCaption::class, $german);
+        static::assertSame($germanFile, $german->media);
+        static::assertSame('Deutsch', $german->label);
+
+        static::assertFalse($image->hasExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME));
+        static::assertSame(['en-file', 'de-file'], $repository->searchedCriteria[0]->getIds());
+    }
+
+    public function testLeavesOutCaptionsWhoseFileIsGone(): void
+    {
+        $video = $this->media('video', [
+            'video' => [
+                'captions' => [
+                    ['mediaId' => 'en-file', 'language' => 'en', 'default' => true],
+                    ['mediaId' => 'gone-file', 'language' => 'de'],
+                ],
+            ],
+        ]);
+
+        $repository = new StaticEntityRepository([new MediaCollection([$this->media('en-file')])]);
+
+        (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
+            new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext())
+        );
+
+        $captions = $video->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
+        static::assertInstanceOf(VideoCaptionCollection::class, $captions);
+        static::assertSame(['en-file'], $captions->getMediaIds());
+    }
+
+    public function testDoesNotRecurseWhenStoredCaptionsLinkAVideoToItself(): void
+    {
+        $video = $this->media('video', [
+            'video' => ['captions' => [['mediaId' => 'video', 'language' => 'en', 'default' => true]]],
+        ]);
+
+        $holder = new \stdClass();
+        $nestedCalls = 0;
+
+        // Like the real repository, the stub dispatches the loaded event for what it found
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            static function () use ($holder, &$nestedCalls, $video): MediaCollection {
+                ++$nestedCalls;
+                $subscriber = $holder->subscriber;
+                static::assertInstanceOf(VideoCaptionLoadedSubscriber::class, $subscriber);
+                $subscriber->addVideoCaptionsExtension(
+                    new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext())
+                );
+
+                return new MediaCollection([$video]);
+            },
+        ]);
+
+        $holder->subscriber = new VideoCaptionLoadedSubscriber($repository);
+        $holder->subscriber->addVideoCaptionsExtension(
+            new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext())
+        );
+
+        static::assertSame(1, $nestedCalls);
+        static::assertCount(1, $repository->searchedCriteria);
+        static::assertTrue($video->hasExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME));
+    }
+
+    public function testResolvesCaptionsAgainAfterAFailedSearch(): void
+    {
+        $video = $this->media('video', [
+            'video' => ['captions' => [['mediaId' => 'en-file', 'language' => 'en', 'default' => true]]],
+        ]);
+
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            static fn () => throw new \RuntimeException('database is gone'),
+            new MediaCollection([$this->media('en-file')]),
+        ]);
+
+        $subscriber = new VideoCaptionLoadedSubscriber($repository);
+        $event = new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext());
+
+        try {
+            $subscriber->addVideoCaptionsExtension($event);
+            static::fail('Expected the search to fail');
+        } catch (\RuntimeException) {
+        }
+
+        $subscriber->addVideoCaptionsExtension($event);
+
+        static::assertTrue($video->hasExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME));
+    }
+
+    public function testDoesNotSearchWithoutCaptions(): void
+    {
+        $video = $this->media('video', ['video' => ['coverMediaId' => 'cover']]);
+
+        $repository = StaticEntityRepository::of(MediaCollection::class, []);
+
+        (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
+            new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext())
+        );
+
+        static::assertSame([], $repository->searchedCriteria);
+        static::assertFalse($video->hasExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME));
+    }
+
+    /**
+     * @param array<string, mixed>|null $metaData
+     */
+    private function media(string $id, ?array $metaData = null): MediaEntity
+    {
+        $media = new MediaEntity();
+        $media->setId($id);
+
+        if ($metaData !== null) {
+            $media->setMetaData($metaData);
+        }
+
+        return $media;
+    }
+}

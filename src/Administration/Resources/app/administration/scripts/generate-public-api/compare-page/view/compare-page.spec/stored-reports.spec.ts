@@ -3,6 +3,7 @@
  *
  * The page with the pointers and reports that the pipeline stored, and the detail of a break.
  */
+import type { HttpResponse } from '../../http';
 import { BASE_COMMIT, HEAD_COMMIT, PULL_REQUEST } from '../../testing/fixture-github';
 import { respond } from '../../testing/http-response';
 import { API, RUN_URL, OLDER_HEAD, CHECKER, REPORT_PATH, STORED_REPORT, stored, pointer, open } from './page';

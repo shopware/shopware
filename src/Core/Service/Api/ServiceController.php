@@ -175,9 +175,14 @@ class ServiceController
     )]
     public function available(): JsonResponse
     {
+        $installableServices = array_filter(
+            $this->serviceRegistryClient->getActive(),
+            fn (ServiceEntry $entry) => $this->serviceLifecycle->fetchInstallableAppInfo($entry) !== null,
+        );
+
         return new JsonResponse(array_map(static fn (ServiceEntry $entry) => [
             'name' => $entry->name,
-        ], $this->serviceRegistryClient->getActive()));
+        ], array_values($installableServices)));
     }
 
     #[Route(

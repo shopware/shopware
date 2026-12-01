@@ -10,12 +10,12 @@
         "tags": [
           "App System"
         ],
-        "summary": "List the Shopware Services offered by the service registry",
-        "description": "Returns the services the service registry offers to this shop, whether they are installed or not. Requires the `system.plugin_maintain` permission.",
+        "summary": "List the Shopware Services that can be installed in this shop",
+        "description": "Returns the active services of the service registry that have a version for this shop and whose installation requirements are met, whether they are installed or not. Requires the `system.plugin_maintain` permission.",
         "operationId": "getAvailableServices",
         "responses": {
           "200": {
-            "description": "The services offered by the service registry.",
+            "description": "The services that can be installed in this shop.",
             "content": {
               "application/json": {
                 "schema": {

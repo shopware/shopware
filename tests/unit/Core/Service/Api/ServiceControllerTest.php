@@ -14,12 +14,14 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Service\Api\ServiceController;
+use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\LifecycleManager;
 use Shopware\Core\Service\Message\UpdateServiceMessage;
 use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client;
+use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Shopware\Core\Service\ServiceStorage;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
@@ -376,7 +378,7 @@ class ServiceControllerTest extends TestCase
         $controller->enableServices();
     }
 
-    public function testAvailableListsOnlyActiveServicesFromTheRegistry(): void
+    public function testAvailableListsOnlyActiveServicesThatCanBeInstalled(): void
     {
         $registryResponse = new JsonMockResponse([
             'services' => [
@@ -384,6 +386,14 @@ class ServiceControllerTest extends TestCase
                     'name' => 'SwagCopilot',
                     'label' => 'Copilot',
                     'host' => 'https://copilot.example.com',
+                    'app-endpoint' => '/app-endpoint',
+                    'activate-on-install' => true,
+                    'status' => 'active',
+                ],
+                [
+                    'name' => 'IncompatibleService',
+                    'label' => 'Incompatible Service',
+                    'host' => 'https://incompatible.example.com',
                     'app-endpoint' => '/app-endpoint',
                     'activate-on-install' => true,
                     'status' => 'active',
@@ -400,7 +410,14 @@ class ServiceControllerTest extends TestCase
         ]);
         $registryClient = new Client('https://registry.example.com', 'https://shop.example.com', new MockHttpClient($registryResponse));
 
-        $response = $this->createController(serviceRegistryClient: $registryClient)->available();
+        $serviceLifecycle = static::createStub(ServiceLifecycle::class);
+        $serviceLifecycle->method('fetchInstallableAppInfo')->willReturnCallback(
+            static fn (ServiceEntry $entry) => $entry->name === 'SwagCopilot'
+                ? new AppInfo('SwagCopilot', '1.0.0', 'hash', '1.0.0-hash', 'https://example.com/app.zip', ['service_consent'])
+                : null
+        );
+
+        $response = $this->createController(serviceLifecycle: $serviceLifecycle, serviceRegistryClient: $registryClient)->available();
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame([

@@ -83,6 +83,9 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         const availableServicesCalls = shopwareServicesService.getAvailableServices.mock.calls.length;
 
         const page = await mountDeactivatedPage();
+
+        expect(shopwareServicesService.getAvailableServices).toHaveBeenCalledTimes(availableServicesCalls);
+
         await activateServices(page);
 
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
@@ -102,7 +105,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         expect(shopwareServicesService.getAvailableServices).toHaveBeenCalledTimes(availableServicesCalls + 1);
     });
 
-    it('treats services that do not install within the waiting time as unavailable', async () => {
+    it('keeps the progress and offers to check again when activated services take long', async () => {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
         shopwareServicesService.getInstalledServices
             .mockImplementationOnce(async () => [])
@@ -122,12 +125,12 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
             await flushPromises();
         }
 
-        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
-        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(false);
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(true);
+        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(true);
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
     });
 
-    it('lists installed services without a spinner for services the registry offers on top', async () => {
+    it('shows the progress on load while installable services are missing', async () => {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
         shopwareServicesService.getInstalledServices.mockImplementation(async () => [firstService]);
         shopwareServicesService.getAvailableServices.mockImplementation(async () => [
@@ -135,25 +138,24 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
             { name: 'second-service-name' },
         ]);
 
-        const page = await mountPage();
+        const page = await mountPage(progressMocks);
         await flushPromises();
 
-        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('1 of 2 services installed');
 
         for (let elapsed = 0; elapsed < 120_000; elapsed += 10_000) {
             jest.advanceTimersByTime(10_000);
             await flushPromises();
-
-            expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
         }
 
-        const callsAfterWaiting = shopwareServicesService.getInstalledServices.mock.calls.length;
+        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(true);
+
+        const callsWhenStalled = shopwareServicesService.getInstalledServices.mock.calls.length;
         jest.advanceTimersByTime(60_000);
         await flushPromises();
 
-        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsAfterWaiting);
-        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(false);
+        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsWhenStalled);
     });
 
     it('keeps showing the progress when the first service arrives while the page is open', async () => {
@@ -188,32 +190,6 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
     });
 
-    it('shows the progress when a missing service arrives after opening a partly installed page', async () => {
-        const shopwareServicesService = Shopware.Service('shopwareServicesService');
-        shopwareServicesService.getInstalledServices
-            .mockImplementationOnce(async () => [firstService])
-            .mockImplementation(async () => [
-                firstService,
-                secondService,
-            ]);
-        shopwareServicesService.getAvailableServices.mockImplementation(async () => [
-            { name: 'first-service-name' },
-            { name: 'second-service-name' },
-            { name: 'third-service-name' },
-        ]);
-
-        const page = await mountPage(progressMocks);
-        await flushPromises();
-
-        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
-
-        jest.advanceTimersByTime(10_000);
-        await flushPromises();
-
-        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(2);
-        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('2 of 3 services installed');
-    });
-
     it('counts the waiting time from the last service that arrived', async () => {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
         let installedCalls = 0;
@@ -236,12 +212,12 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         }
 
         expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('1 of 2 services installed');
+        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(false);
 
         jest.advanceTimersByTime(20_000);
         await flushPromises();
 
-        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
-        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
+        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(true);
     });
 
     it('renders the page while the available services are still loading', async () => {

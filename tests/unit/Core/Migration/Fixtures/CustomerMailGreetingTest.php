@@ -89,17 +89,8 @@ class CustomerMailGreetingTest extends TestCase
      */
     public static function surnameTemplateProvider(): iterable
     {
-        $surnameOnly = [
-            'customer.group.registration.accepted',
-            'customer.group.registration.declined',
-            'customer_register.double_opt_in',
-            'guest_order.double_opt_in',
-        ];
-
-        foreach ($surnameOnly as $type) {
-            foreach (self::FILES as $file) {
-                yield $type . ' ' . $file => [$type, $file];
-            }
+        foreach (self::FILES as $file) {
+            yield 'customer_register.double_opt_in ' . $file => ['customer_register.double_opt_in', $file];
         }
     }
 

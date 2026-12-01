@@ -94,6 +94,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
         ]);
         expect(page.find('.sw-settings-services__listing-section h3').exists()).toBe(false);
         expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        expect(page.findComponent(SwSettingsServicesDeactivateModal).exists()).toBe(false);
         expect(Shopware.Service('shopwareServicesService').getAvailableServices).toHaveBeenCalledTimes(
             availableServicesCalls,
         );

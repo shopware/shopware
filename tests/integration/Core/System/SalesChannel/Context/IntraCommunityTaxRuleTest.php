@@ -146,12 +146,12 @@ class IntraCommunityTaxRuleTest extends TestCase
             ],
         ]], $context);
 
-        $container->get(SystemConfigService::class)->set('core.basicInformation.sellerCountryId', $this->countryIds['DE']);
+        $container->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $this->countryIds['DE']);
     }
 
     public function testConfiguredSellerOverridesSalesChannelDefaultCountryAndDefaultTaxRate(): void
     {
-        static::getContainer()->get(SystemConfigService::class)->set('core.basicInformation.sellerCountryId', $this->countryIds['NL']);
+        static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $this->countryIds['NL']);
         $this->customerRepository->update([[
             'id' => $this->customerId,
             'vatIds' => ['NL123456789B01'],
@@ -167,7 +167,7 @@ class IntraCommunityTaxRuleTest extends TestCase
 
     public function testMissingSellerCountryFallsBackToSalesChannelDefaultCountry(): void
     {
-        static::getContainer()->get(SystemConfigService::class)->set('core.basicInformation.sellerCountryId', null);
+        static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, null);
         $this->customerRepository->update([[
             'id' => $this->customerId,
             'vatIds' => ['DE123456789'],

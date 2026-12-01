@@ -106,7 +106,7 @@ export default {
         },
 
         isVatIdRequired() {
-            return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS && !!this.billingCountry?.vatIdRequired;
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
         },
 
         isSameBilling: {
@@ -162,10 +162,6 @@ export default {
             return Boolean(this.customer?.firstName?.trim().length && this.customer?.lastName?.trim().length);
         },
 
-        countryRepository() {
-            return this.repositoryFactory.create('country');
-        },
-
         languageRepository() {
             return this.repositoryFactory.create('language');
         },
@@ -200,7 +196,7 @@ export default {
 
     watch: {
         async 'billingAddress.countryId'(countryId) {
-            this.billingCountry = countryId ? await this.countryRepository.get(countryId) : null;
+            this.billingCountry = await this.customerVatIdService.loadCountry(countryId);
         },
 
         'customer.salesChannelId'(salesChannelId) {
@@ -354,10 +350,7 @@ export default {
         },
 
         async validVatIdField() {
-            const countryId = this.billingAddress?.countryId;
-            const country = countryId ? await this.countryRepository.get(countryId) : null;
-
-            return this.customerVatIdService.validateVatIds(this.customer, country);
+            return this.customerVatIdService.validateVatIdsByCountryId(this.customer, this.billingAddress?.countryId);
         },
 
         onChangeSalesChannel(salesChannelId) {

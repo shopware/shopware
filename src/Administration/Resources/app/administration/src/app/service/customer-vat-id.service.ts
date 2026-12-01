@@ -93,6 +93,17 @@ export default class CustomerVatIdService {
         return customer?.accountType === Shopware.Constants.CUSTOMER.ACCOUNT_TYPE_BUSINESS;
     }
 
+    isVatIdRequired(
+        customer: Pick<VatIdCustomer, 'accountType'> | null | undefined,
+        country: VatIdCountry | null | undefined,
+    ): boolean {
+        return this.isBusinessAccount(customer) && !!country?.vatIdRequired;
+    }
+
+    async loadCountry(countryId: string | null | undefined): Promise<VatIdCountry | null> {
+        return countryId ? this.repositoryFactory.create('country').get(countryId as EntityKey<'country'>) : null;
+    }
+
     getBillingCountry(customer: BillingCountryCustomer | null | undefined): VatIdCountry | null {
         if (!customer) {
             return null;
@@ -210,5 +221,12 @@ export default class CustomerVatIdService {
         });
 
         return false;
+    }
+
+    /**
+     * For a billing address that is still edited: its country is loaded by the id, not read from the customer.
+     */
+    async validateVatIdsByCountryId(customer: VatIdCustomer, countryId: string | null | undefined): Promise<boolean> {
+        return this.validateVatIds(customer, await this.loadCountry(countryId));
     }
 }

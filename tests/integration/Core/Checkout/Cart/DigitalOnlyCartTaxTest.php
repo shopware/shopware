@@ -103,7 +103,7 @@ class DigitalOnlyCartTaxTest extends TestCase
             'priceBasis' => CustomerGroupEntity::PRICE_BASIS_NET,
         ]], $context);
 
-        $container->get(SystemConfigService::class)->set('core.basicInformation.sellerCountryId', $this->ids->get('DE'));
+        $container->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $this->ids->get('DE'));
         $container->get(VatIdPatternProvider::class)->reset();
         $container->get(IntraCommunityTaxResolver::class)->reset();
     }
@@ -156,7 +156,7 @@ class DigitalOnlyCartTaxTest extends TestCase
 
     public function testSellerOutsideTheEuKeepsTheShippingAddress(): void
     {
-        static::getContainer()->get(SystemConfigService::class)->set('core.basicInformation.sellerCountryId', $this->ids->get('CH'));
+        static::getContainer()->get(SystemConfigService::class)->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $this->ids->get('CH'));
         $this->loginCustomer([], 'FR', 'DE');
 
         $price = $this->addToCart('e-book')['price'];

@@ -35,7 +35,6 @@ data
 computed
   addressCompanyError: any
   contactPersonRequired: any
-  countryRepository: any
   customerRepository: any
   isVatIdRequired: any
   languageCriteria: any

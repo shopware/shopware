@@ -104,14 +104,7 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             ->getDocumentType($generationRequest->documentType)
             ->allowsNegativeLineItems();
 
-        $taxExemption = TaxExemptionView::fromIntraCommunitySupply(
-            $delivery?->buyerVatId,
-            $delivery?->shippingAddress,
-            $bundle->company->vatId,
-        ) ?? TaxExemptionView::fromReverseCharge(
-            $this->intraCommunityTaxResolver->getReverseChargeVatId($order),
-            $bundle->company->vatId,
-        );
+        $taxExemption = TaxExemptionView::fromOrder($order, $delivery, $this->intraCommunityTaxResolver, $bundle->company->vatId);
 
         $lineItems = LineItemView::listFromOrder($order, $allowNegative, $taxExemption);
         $allowanceCharges = AllowanceChargeView::listFromOrder($order, $taxExemption);

@@ -5,9 +5,12 @@ namespace Shopware\Tests\Unit\Core\Checkout\DocumentV2\Template\View;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -67,6 +70,23 @@ class TaxExemptionViewTest extends TestCase
         yield 'no reverse charge, so no buyer VAT ID' => [null, 'DE123456789'];
         yield 'no seller VAT ID in the document settings' => ['NL123456789B01', null];
         yield 'an empty seller VAT ID in the document settings' => ['NL123456789B01', ''];
+    }
+
+    public function testAnOrderStatesItsIntraCommunityDeliveryAndOtherwiseReverseCharge(): void
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
+        $delivery = new IntraCommunityDelivery(self::address('75001'), 'FR12345678901');
+
+        static::assertSame(
+            TaxCategory::INTRA_COMMUNITY_SUPPLY,
+            TaxExemptionView::fromOrder(new OrderEntity(), $delivery, $resolver, 'DE123456789')?->taxCategory
+        );
+        static::assertSame(
+            TaxCategory::REVERSE_CHARGE,
+            TaxExemptionView::fromOrder(new OrderEntity(), null, $resolver, 'DE123456789')?->taxCategory
+        );
+        static::assertNull(TaxExemptionView::fromOrder(new OrderEntity(), $delivery, $resolver, null));
     }
 
     private static function address(?string $zipcode): OrderAddressEntity

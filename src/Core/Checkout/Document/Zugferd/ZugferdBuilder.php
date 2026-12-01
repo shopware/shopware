@@ -128,14 +128,7 @@ class ZugferdBuilder
 
         $taxStatus = $order->getTaxStatus() ?? $order->getPrice()->getTaxStatus();
         $delivery = $this->intraCommunityTaxResolver->getIntraCommunityDelivery($order);
-        $taxExemption = TaxExemptionView::fromIntraCommunitySupply(
-            $delivery?->buyerVatId,
-            $delivery?->shippingAddress,
-            $config->getVatId(),
-        ) ?? TaxExemptionView::fromReverseCharge(
-            $this->intraCommunityTaxResolver->getReverseChargeVatId($order),
-            $config->getVatId(),
-        );
+        $taxExemption = TaxExemptionView::fromOrder($order, $delivery, $this->intraCommunityTaxResolver, $config->getVatId());
 
         $document = (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), $taxStatus === CartPrice::TAX_STATE_GROSS, $taxExemption))
             ->withBuyerInformation($customer, $billingAddress)

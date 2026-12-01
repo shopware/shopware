@@ -19,12 +19,14 @@ import SwSettingsServicesServiceCard from '../../component/sw-settings-services-
 type SwSettingsPageData = {
     grantPermissionsCardBackground: string;
     services: ServiceDescription[];
-    availableServices: AvailableService[];
+    availableServices: AvailableService[] | null;
     suspended: boolean;
     loadingError: string;
     installationPollingSince: number | null;
     installationPollTimeout: number | undefined;
     installationStalled: boolean;
+    isActivatingServices: boolean;
+    isCheckingAgain: boolean;
 };
 
 const INSTALLATION_POLL_INTERVAL = 10_000;
@@ -58,12 +60,14 @@ export default Shopware.Component.wrapComponentConfig({
                 '/administration/administration/static/img/services/grant-permissions-background.svg',
             ),
             services: [],
-            availableServices: [],
+            availableServices: null,
             suspended: true,
             loadingError: '',
             installationPollingSince: null,
             installationPollTimeout: undefined,
             installationStalled: false,
+            isActivatingServices: false,
+            isCheckingAgain: false,
         };
     },
 
@@ -92,19 +96,31 @@ export default Shopware.Component.wrapComponentConfig({
         pendingServices(): AvailableService[] {
             const installedNames = new Set(this.services.map((service) => service.name));
 
-            return this.availableServices.filter((service) => !installedNames.has(service.name));
+            return (this.availableServices ?? []).filter((service) => !installedNames.has(service.name));
         },
 
         installedServicesCount(): number {
-            return this.availableServices.length - this.pendingServices.length;
+            return (this.availableServices?.length ?? 0) - this.pendingServices.length;
         },
 
         installing(): boolean {
-            if (!this.servicesEnabled || this.config?.disabled) {
+            if (!this.servicesEnabled || this.config?.disabled || this.loadingError !== '') {
                 return false;
             }
 
-            return this.services.length === 0 || this.pendingServices.length > 0;
+            if (this.availableServices === null) {
+                return this.services.length === 0;
+            }
+
+            return this.pendingServices.length > 0;
+        },
+
+        noServicesAvailable(): boolean {
+            if (this.config?.disabled || this.loadingError !== '') {
+                return false;
+            }
+
+            return this.services.length === 0 && this.availableServices?.length === 0;
         },
     },
 
@@ -147,6 +163,8 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         async activateServices() {
+            this.isActivatingServices = true;
+
             try {
                 const shopwareServicesService = Shopware.Service('shopwareServicesService');
                 const shopwareServicesStore = useShopwareServicesStore();
@@ -168,6 +186,8 @@ export default Shopware.Component.wrapComponentConfig({
                     message: extractError(exceptionResponse),
                     autoClose: false,
                 });
+            } finally {
+                this.isActivatingServices = false;
             }
         },
 
@@ -178,14 +198,6 @@ export default Shopware.Component.wrapComponentConfig({
                 this.services = await shopwareServicesService.getInstalledServices();
             } catch (exception) {
                 this.loadingError = extractError(exception);
-
-                Shopware.Store.get('notification').createNotification({
-                    variant: 'critical',
-                    title: this.$t('global.default.error'),
-                    message: this.$t('sw-settings-services.exception.service-list'),
-                    autoClose: false,
-                });
-
                 this.services = [];
             }
         },
@@ -193,6 +205,12 @@ export default Shopware.Component.wrapComponentConfig({
         async checkInstallationProgress() {
             await this.refreshInstallationProgress();
             this.startInstallationPolling();
+        },
+
+        async checkAgain() {
+            this.isCheckingAgain = true;
+            await this.checkInstallationProgress();
+            this.isCheckingAgain = false;
         },
 
         startInstallationPolling() {
@@ -239,12 +257,10 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 this.availableServices = await Shopware.Service('shopwareServicesService').getAvailableServices();
             } catch {
-                this.availableServices = [];
+                this.availableServices = null;
             }
 
-            if (this.installationPollingSince === null) {
-                this.startInstallationPolling();
-            }
+            this.startInstallationPolling();
         },
 
         async refreshInstallationProgress() {

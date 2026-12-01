@@ -56,6 +56,9 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
         Shopware.Service('shopwareServicesService')
             .getInstalledServices.mockImplementationOnce(async () => [])
             .mockImplementationOnce(async () => []);
+        Shopware.Service('shopwareServicesService').getAvailableServices.mockImplementationOnce(async () => [
+            { name: 'first-service-name' },
+        ]);
 
         Shopware.Service('shopwareServicesService').getServicesContext.mockImplementationOnce(async () => ({
             disabled: true,
@@ -88,6 +91,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
 
         expect(banner.text()).toContain('sw-settings-services.index.turned-off.reason-auto');
         expect(banner.text()).not.toContain('sw-settings-services.index.turned-off.reason-disabled');
+        expect(banner.text()).not.toContain('sw-settings-services.index.turned-off.installed-keep-running');
         expect(banner.findAll('.sw-settings-services-index__debug-options li').map((option) => option.text())).toEqual([
             'sw-settings-services.index.turned-off.option-enable',
             'sw-settings-services.index.turned-off.option-prod',
@@ -98,6 +102,51 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
         expect(Shopware.Service('shopwareServicesService').getAvailableServices).toHaveBeenCalledTimes(
             availableServicesCalls,
         );
+    });
+
+    it('keeps the deactivate link and tells that installed services keep running when ENABLE_SERVICES turned them off', async () => {
+        Shopware.Context.app.config.services = { enabled: false, setting: 'false' };
+
+        const page = await mountPage();
+        await flushPromises();
+
+        const banner = page.get('.sw-settings-services-index__services-turned-off-banner');
+
+        expect(banner.text()).toContain('sw-settings-services.index.turned-off.installed-keep-running');
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(2);
+        expect(page.findComponent(SwSettingsServicesDeactivateModal).exists()).toBe(true);
+    });
+
+    it('ignores further clicks while services are being activated', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        let finishActivation;
+        shopwareServicesService.getInstalledServices.mockImplementationOnce(async () => []);
+        shopwareServicesService.getServicesContext.mockImplementationOnce(async () => ({
+            disabled: true,
+            permissionsConsent: null,
+        }));
+        shopwareServicesService.enableAllServices.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishActivation = resolve;
+                }),
+        );
+        const enableCalls = shopwareServicesService.enableAllServices.mock.calls.length;
+
+        const page = await mountPage();
+        await flushPromises();
+
+        const activateButton = page.get('.sw-settings-services-index__services-deactivated-banner').getComponent(MtButton);
+        await activateButton.trigger('click');
+        await activateButton.trigger('click');
+
+        expect(activateButton.props('isLoading')).toBe(true);
+        expect(shopwareServicesService.enableAllServices).toHaveBeenCalledTimes(enableCalls + 1);
+
+        finishActivation({ disabled: false, permissionsConsent: null });
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__services-deactivated-banner').exists()).toBe(false);
     });
 
     it('explains that ENABLE_SERVICES turns services off', async () => {

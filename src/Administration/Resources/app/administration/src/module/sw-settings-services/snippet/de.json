@@ -35,6 +35,7 @@
         "title": "Shopware Services sind für diese Installation ausgeschaltet",
         "reason-auto": "Services sind mit {enableServices} konfiguriert und werden damit nur eingeschaltet, wenn der Shop mit {requiredAppEnv} läuft. Dieser Shop läuft mit {appEnv}.",
         "reason-disabled": "Services sind mit {enableServices} ausgeschaltet.",
+        "installed-keep-running": "Bereits installierte Services laufen weiter, werden aber nicht aktualisiert, und neue werden nicht installiert.",
         "options-intro": "Um Shopware Services zu nutzen, passe die Umgebung auf Deinem Server an, zum Beispiel in Deiner .env.local-Datei:",
         "option-enable": "Setze {enableServices}, um sie gezielt zu aktivieren",
         "option-prod": "Oder betreibe den Shop mit {requiredAppEnv}",
@@ -44,7 +45,8 @@
         "title": "Services werden noch installiert",
         "description": "Services werden im Hintergrund installiert, das kann eine Weile dauern. Du wirst benachrichtigt, sobald sie bereit sind.",
         "button-check-again": "Erneut prüfen"
-      }
+      },
+      "no-services-available": "Für diesen Shop sind momentan keine Shopware Services verfügbar."
     },
     "service-card": {
       "status-active": "Aktiv",

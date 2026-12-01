@@ -63,6 +63,13 @@
                     </template>
                 </i18n-t>
 
+                <p
+                    v-if="services.length > 0"
+                    class="sw-settings-services-index__installed-keep-running"
+                >
+                    {{ $t('sw-settings-services.index.turned-off.installed-keep-running') }}
+                </p>
+
                 <p>{{ $t('sw-settings-services.index.turned-off.options-intro') }}</p>
 
                 <ul class="sw-settings-services-index__debug-options">
@@ -127,6 +134,7 @@
                     <mt-button
                         variant="primary"
                         size="small"
+                        :is-loading="isActivatingServices"
                         @click="activateServices"
                     >
                         {{ $t('sw-settings-services.index.services-are-disabled-button-label') }}
@@ -145,7 +153,8 @@
                     <mt-button
                         variant="secondary"
                         size="small"
-                        @click="checkInstallationProgress"
+                        :is-loading="isCheckingAgain"
+                        @click="checkAgain"
                     >
                         {{ $t('sw-settings-services.index.installation-stalled.button-check-again') }}
                     </mt-button>
@@ -167,7 +176,7 @@
                     </p>
 
                     <p
-                        v-if="availableServices.length > 0"
+                        v-if="availableServices !== null"
                         class="sw-settings-services-index__installing-card-progress"
                     >
                         {{ $t('sw-settings-services.index.installing-services-progress', { installed: installedServicesCount, total: availableServices.length }) }}
@@ -175,6 +184,14 @@
 
                     <p>{{ $t('sw-settings-services.index.installing-services-description') }}</p>
                 </div>
+
+                <mt-banner
+                    v-if="noServicesAvailable"
+                    class="sw-settings-services-index__no-services-available-banner"
+                    variant="info"
+                >
+                    {{ $t('sw-settings-services.index.no-services-available') }}
+                </mt-banner>
 
                 <ul
                     v-if="services.length > 0"
@@ -211,7 +228,7 @@
                 />
 
                 <sw-settings-services-deactivate-modal
-                    v-if="servicesEnabled && !config.disabled"
+                    v-if="!config.disabled && (servicesEnabled || services.length > 0)"
                     :services-with-account-requirement="servicesWithAccountRequirement"
                     :feedback-link="currentRevision.links['feedback-url']"
                 />

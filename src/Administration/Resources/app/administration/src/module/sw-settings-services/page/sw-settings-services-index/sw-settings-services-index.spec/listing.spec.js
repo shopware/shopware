@@ -63,6 +63,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index listin
         Shopware.Service('shopwareServicesService').getInstalledServices.mockImplementationOnce(async () => {
             throw new Error('failed loading services');
         });
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
 
         const page = await mountPage();
         await flushPromises();
@@ -70,5 +71,9 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index listin
         const errorBanner = page.getComponent(MtBanner);
         expect(errorBanner.props('variant')).toBe('critical');
         expect(errorBanner.text()).toContain('failed loading services');
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        expect(createNotification).not.toHaveBeenCalled();
+
+        createNotification.mockRestore();
     });
 });

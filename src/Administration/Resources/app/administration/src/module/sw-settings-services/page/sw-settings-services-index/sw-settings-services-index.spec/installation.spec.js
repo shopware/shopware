@@ -274,12 +274,41 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
 
         expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsWhenStalled);
 
-        shopwareServicesService.getInstalledServices.mockImplementation(async () => [firstService]);
+        let finishCheck;
+        shopwareServicesService.getInstalledServices.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishCheck = resolve;
+                }),
+        );
 
-        await stalledBanner.getComponent(MtButton).trigger('click');
+        const checkAgainButton = stalledBanner.getComponent(MtButton);
+        await checkAgainButton.trigger('click');
+
+        expect(checkAgainButton.props('isLoading')).toBe(true);
+
+        finishCheck([firstService]);
         await flushPromises();
 
         expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(false);
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
+    });
+
+    it('says that no services are available when the registry offers none for this shop', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        shopwareServicesService.getInstalledServices.mockImplementation(async () => []);
+        shopwareServicesService.getAvailableServices.mockImplementation(async () => []);
+
+        const page = await mountPage();
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        expect(page.find('.sw-settings-services-index__no-services-available-banner').exists()).toBe(true);
+
+        const callsAfterLoading = shopwareServicesService.getInstalledServices.mock.calls.length;
+        jest.advanceTimersByTime(30_000);
+        await flushPromises();
+
+        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsAfterLoading);
     });
 });

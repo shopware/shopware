@@ -74,19 +74,21 @@ class TaxExemptionViewTest extends TestCase
 
     public function testAnOrderStatesItsIntraCommunityDeliveryAndOtherwiseReverseCharge(): void
     {
-        $resolver = static::createStub(IntraCommunityTaxResolver::class);
-        $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
-        $delivery = new IntraCommunityDelivery(self::address('75001'), 'FR12345678901');
+        $delivered = static::createStub(IntraCommunityTaxResolver::class);
+        $delivered->method('getReverseChargeVatId')->willReturn('NL123456789B01');
+        $delivered->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery(self::address('75001'), 'FR12345678901'));
+        $reverseCharge = static::createStub(IntraCommunityTaxResolver::class);
+        $reverseCharge->method('getReverseChargeVatId')->willReturn('NL123456789B01');
 
         static::assertSame(
             TaxCategory::INTRA_COMMUNITY_SUPPLY,
-            TaxExemptionView::fromOrder(new OrderEntity(), $delivery, $resolver, 'DE123456789')?->taxCategory
+            TaxExemptionView::fromOrder(new OrderEntity(), $delivered, 'DE123456789')?->taxCategory
         );
         static::assertSame(
             TaxCategory::REVERSE_CHARGE,
-            TaxExemptionView::fromOrder(new OrderEntity(), null, $resolver, 'DE123456789')?->taxCategory
+            TaxExemptionView::fromOrder(new OrderEntity(), $reverseCharge, 'DE123456789')?->taxCategory
         );
-        static::assertNull(TaxExemptionView::fromOrder(new OrderEntity(), $delivery, $resolver, null));
+        static::assertNull(TaxExemptionView::fromOrder(new OrderEntity(), $delivered, null));
     }
 
     private static function address(?string $zipcode): OrderAddressEntity

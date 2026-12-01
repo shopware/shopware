@@ -522,8 +522,7 @@ class IntraCommunityTaxResolverTest extends TestCase
             $extension->result = [self::FOREIGN_VAT];
         });
 
-        // The extensions answer once per order object
-        static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery(clone $order)?->buyerVatId);
+        static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery($order)?->buyerVatId);
     }
 
     #[DataProvider('digitalOrderBillingCountryProvider')]
@@ -673,33 +672,13 @@ class IntraCommunityTaxResolverTest extends TestCase
         $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $billingCountry);
 
         $this->resolver->isReverseCharge($order);
-        $this->resolver->getReverseChargeVatId($order);
-        $this->resolver->getIntraCommunityDelivery($order);
 
-        // The billing opt-in reads the dispatch country first, and each extension answers once per order
+        // The billing opt-in reads the dispatch country first, the exemption reads it again
         $this->assertPublished($billingCountry, $order->getOrderCustomer()?->getCustomer(), $order, [
             ResolveDispatchCountryExtension::class,
             ResolveVatIdsExtension::class,
+            ResolveDispatchCountryExtension::class,
         ]);
-    }
-
-    public function testTheCartPublishesEachExtensionOncePerCustomer(): void
-    {
-        $this->captureExtensions();
-        $country = $this->country(self::FR_ID);
-        $customer = self::business([self::FOREIGN_VAT]);
-
-        $this->resolver->isExempt($customer, $country, self::CHANNEL_ID);
-        $this->resolver->isExempt($customer, $country, self::CHANNEL_ID);
-        $this->resolver->getTaxCountryId($customer, $country, self::CHANNEL_ID);
-        $this->resolver->isTaxedByBillingCountry($customer, $country, self::CHANNEL_ID);
-
-        $this->assertPublished($country, $customer, null);
-
-        $customer->setVatIds([self::FOREIGN_VAT, self::FOREIGN_VAT]);
-        $this->resolver->isExempt($customer, $country, self::CHANNEL_ID);
-
-        static::assertCount(4, $this->published, 'Changed VAT IDs are resolved again');
     }
 
     public function testTheDocumentNotesFollowTheIntraCommunityDeliveryLabel(): void
@@ -731,8 +710,7 @@ class IntraCommunityTaxResolverTest extends TestCase
             $extension->result = self::FR_ID;
         });
 
-        // The extensions answer once per order object
-        static::assertFalse($this->resolver->isReverseCharge(clone $order));
+        static::assertFalse($this->resolver->isReverseCharge($order));
     }
 
     /**

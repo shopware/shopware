@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Template\View;
 
-use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
@@ -25,11 +24,10 @@ final readonly class TaxExemptionView
     ) {
     }
 
-    /**
-     * @param IntraCommunityDelivery|null $delivery the resolved intra-community delivery of the order, callers need it for more than the exemption
-     */
-    public static function fromOrder(OrderEntity $order, ?IntraCommunityDelivery $delivery, IntraCommunityTaxResolver $resolver, ?string $sellerVatId): ?self
+    public static function fromOrder(OrderEntity $order, IntraCommunityTaxResolver $resolver, ?string $sellerVatId): ?self
     {
+        $delivery = $resolver->getIntraCommunityDelivery($order);
+
         return self::fromIntraCommunitySupply($delivery?->buyerVatId, $delivery?->shippingAddress, $sellerVatId)
             ?? self::fromReverseCharge($resolver->getReverseChargeVatId($order), $sellerVatId);
     }

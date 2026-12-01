@@ -16884,6 +16884,10 @@
             "file": "core/service/api/customer-validation.api.service",
             "visibility": "public"
         },
+        "customerVatIdService": {
+            "file": "app/service/customer-vat-id.service",
+            "visibility": "private"
+        },
         "documentService": {
             "file": "core/service/api/document.api.service",
             "visibility": "public"

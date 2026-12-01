@@ -205,7 +205,19 @@
 /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
 .sw-grid-container__item {
     display: grid;
+    // WHY: Without a fixed column, the wrapper grows as wide as its content.
+    // A wide element, such as a product slider, would then stick out of the grid.
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
+
+    // WHY: The wrapper always fills its whole grid cell.
+    // The alignment is applied to the element inside the wrapper, not to the wrapper itself.
+    // Otherwise the wrapper shrinks to its content,
+    // and a nested grid container is no longer as wide as the cell.
+    align-self: stretch;
+    justify-self: stretch;
+    align-items: inherit;
+    justify-items: inherit;
 
     @each $breakpoint, $value in $grid-breakpoints {
         @include media-breakpoint-only($breakpoint) {
@@ -215,29 +227,40 @@
         }
     }
 
-    @each $value in (auto, start, center, end, stretch, baseline) {
+    // `auto` means: use the alignment that is set on the grid container.
+    @each $value in (auto, start, center, end, stretch) {
         &.align-self-#{$value} {
-            align-self: $value;
+            align-items: if($value == auto, inherit, $value);
         }
+    }
+
+    // WHY: Baseline alignment compares the items of a row with each other.
+    // It only works when it is set on the wrapper itself.
+    &.align-self-baseline {
+        align-self: baseline;
     }
 
     @each $value in (auto, start, center, end, stretch) {
         &.justify-self-#{$value} {
-            justify-self: $value;
+            justify-items: if($value == auto, inherit, $value);
         }
     }
 
     @each $breakpoint, $width in $grid-breakpoints {
         @include media-breakpoint-only($breakpoint) {
-            @each $value in (auto, start, center, end, stretch, baseline) {
+            @each $value in (auto, start, center, end, stretch) {
                 &.align-self-#{$breakpoint}-#{$value} {
-                    align-self: $value;
+                    align-items: if($value == auto, inherit, $value);
                 }
+            }
+
+            &.align-self-#{$breakpoint}-baseline {
+                align-self: baseline;
             }
 
             @each $value in (auto, start, center, end, stretch) {
                 &.justify-self-#{$breakpoint}-#{$value} {
-                    justify-self: $value;
+                    justify-items: if($value == auto, inherit, $value);
                 }
             }
         }

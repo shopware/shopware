@@ -11,24 +11,21 @@ use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEvents;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelLanguage\SalesChannelLanguageDefinition;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
  */
 #[Package('framework')]
-class ProductIndexingLanguageLoader implements EventSubscriberInterface
+class ProductIndexingLanguageLoader implements EventSubscriberInterface, ResetInterface
 {
-    /**
-     * @var \WeakMap<Context, LanguageCollection>
-     */
-    private \WeakMap $languages;
+    private ?LanguageCollection $languages = null;
 
     /**
      * @param EntityRepository<LanguageCollection> $languageRepository
      */
     public function __construct(private readonly EntityRepository $languageRepository)
     {
-        $this->languages = new \WeakMap();
     }
 
     /**
@@ -37,23 +34,23 @@ class ProductIndexingLanguageLoader implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            LanguageEvents::LANGUAGE_WRITTEN_EVENT => 'clear',
-            LanguageEvents::LANGUAGE_DELETED_EVENT => 'clear',
-            SalesChannelLanguageDefinition::ENTITY_NAME . '.written' => 'clear',
-            SalesChannelLanguageDefinition::ENTITY_NAME . '.deleted' => 'clear',
+            LanguageEvents::LANGUAGE_WRITTEN_EVENT => 'reset',
+            LanguageEvents::LANGUAGE_DELETED_EVENT => 'reset',
+            SalesChannelLanguageDefinition::ENTITY_NAME . '.written' => 'reset',
+            SalesChannelLanguageDefinition::ENTITY_NAME . '.deleted' => 'reset',
         ];
     }
 
-    public function load(Context $context): LanguageCollection
+    public function load(): LanguageCollection
     {
-        $languages = $this->languages[$context] ??= $this->search();
+        $this->languages ??= $this->search();
 
-        return new LanguageCollection($languages);
+        return new LanguageCollection($this->languages);
     }
 
-    public function clear(): void
+    public function reset(): void
     {
-        $this->languages = new \WeakMap();
+        $this->languages = null;
     }
 
     private function search(): LanguageCollection

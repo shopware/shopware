@@ -296,7 +296,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function getLanguageContexts(Context $context): array
     {
-        return array_values($this->languageLoader->load($context)->map(
+        return array_values($this->languageLoader->load()->map(
             fn (LanguageEntity $language): Context => $this->createLanguageContext($context, $language)
         ));
     }

@@ -97,6 +97,7 @@ class ProductIndexerTest extends TestCase
             [(new ProductBuilder($ids, 'product'))->price(10)->build()],
             Context::createDefaultContext()
         );
+        static::getContainer()->get('services_resetter')->reset();
 
         $languageSearches = [];
         EventHookDispatcher::fromContainer(static::getContainer())->on(

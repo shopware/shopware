@@ -6,7 +6,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageCollection;
@@ -26,65 +25,49 @@ class ProductIndexingLanguageLoaderTest extends TestCase
     {
         $repository = new StaticEntityRepository([$this->languages(Defaults::LANGUAGE_SYSTEM)]);
 
-        $languages = (new ProductIndexingLanguageLoader($repository))->load(Context::createDefaultContext());
+        $languages = (new ProductIndexingLanguageLoader($repository))->load();
 
         static::assertSame([Defaults::LANGUAGE_SYSTEM], $languages->getKeys());
         static::assertCount(1, $repository->searchedCriteria);
         static::assertEquals([new NotEqualsFilter('salesChannels.id', null)], $repository->searchedCriteria[0]->getFilters());
     }
 
-    public function testSearchesOncePerContext(): void
+    public function testSearchesOnceUntilReset(): void
     {
         $repository = new StaticEntityRepository([
             $this->languages(Defaults::LANGUAGE_SYSTEM),
             $this->languages(self::OTHER_LANGUAGE),
         ]);
         $loader = new ProductIndexingLanguageLoader($repository);
-        $context = Context::createDefaultContext();
 
-        $loader->load($context);
+        $loader->load();
 
-        static::assertSame([Defaults::LANGUAGE_SYSTEM], $loader->load($context)->getKeys());
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $loader->load()->getKeys());
         static::assertCount(1, $repository->searchedCriteria);
 
-        static::assertSame([self::OTHER_LANGUAGE], $loader->load(Context::createDefaultContext())->getKeys());
+        $loader->reset();
+
+        static::assertSame([self::OTHER_LANGUAGE], $loader->load()->getKeys());
         static::assertCount(2, $repository->searchedCriteria);
     }
 
-    public function testClearForgetsTheLoadedLanguages(): void
-    {
-        $repository = new StaticEntityRepository([
-            $this->languages(Defaults::LANGUAGE_SYSTEM),
-            $this->languages(self::OTHER_LANGUAGE),
-        ]);
-        $loader = new ProductIndexingLanguageLoader($repository);
-        $context = Context::createDefaultContext();
-
-        $loader->load($context);
-        $loader->clear();
-
-        static::assertSame([self::OTHER_LANGUAGE], $loader->load($context)->getKeys());
-        static::assertCount(2, $repository->searchedCriteria);
-    }
-
-    public function testClearsWhenLanguagesOrTheirSalesChannelAssignmentsAreWritten(): void
+    public function testResetsWhenLanguagesOrTheirSalesChannelAssignmentsAreWritten(): void
     {
         static::assertSame([
-            'language.written' => 'clear',
-            'language.deleted' => 'clear',
-            'sales_channel_language.written' => 'clear',
-            'sales_channel_language.deleted' => 'clear',
+            'language.written' => 'reset',
+            'language.deleted' => 'reset',
+            'sales_channel_language.written' => 'reset',
+            'sales_channel_language.deleted' => 'reset',
         ], ProductIndexingLanguageLoader::getSubscribedEvents());
     }
 
     public function testChangesToALoadedCollectionDoNotReachTheNextLoad(): void
     {
         $loader = new ProductIndexingLanguageLoader(new StaticEntityRepository([$this->languages(Defaults::LANGUAGE_SYSTEM)]));
-        $context = Context::createDefaultContext();
 
-        $loader->load($context)->remove(Defaults::LANGUAGE_SYSTEM);
+        $loader->load()->remove(Defaults::LANGUAGE_SYSTEM);
 
-        static::assertSame([Defaults::LANGUAGE_SYSTEM], $loader->load($context)->getKeys());
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $loader->load()->getKeys());
     }
 
     private function languages(string $id): LanguageCollection

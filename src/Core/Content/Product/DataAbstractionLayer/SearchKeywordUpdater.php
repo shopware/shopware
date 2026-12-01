@@ -70,7 +70,7 @@ class SearchKeywordUpdater implements ResetInterface
             return;
         }
 
-        $languages = $this->sortLanguages($this->languageLoader->load($context));
+        $languages = $this->sortLanguages($this->languageLoader->load());
 
         $products = [];
         foreach ($languages as $language) {

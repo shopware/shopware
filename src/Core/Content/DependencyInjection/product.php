@@ -756,7 +756,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('language.repository'),
         ])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(SearchKeywordUpdater::class)
         ->args([

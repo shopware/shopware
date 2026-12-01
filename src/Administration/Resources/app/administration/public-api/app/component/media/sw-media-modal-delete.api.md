@@ -30,6 +30,7 @@ data
 
 computed
   mediaFolderRepository: any
+  mediaIds: any
   mediaInUsages: any
   mediaNameFilter: any
   mediaQuickInfo: any
@@ -48,6 +49,7 @@ methods
 blocks
   sw_media_modal_delete
     sw_media_modal_body
+      sw_media_modal_delete_usage_extension  [after v-if]
     sw_media_modal_footer
       sw_media_modal_delete_cancel_button
       sw_media_modal_delete_confirm_button

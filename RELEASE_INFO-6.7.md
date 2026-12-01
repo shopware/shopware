@@ -204,10 +204,7 @@ Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused
 
 Check your Administration extensions for these changes:
 
-- Components set the style of the icons passed to them, with or without a style in the icon name.
-  `mt-banner`, `mt-badge` and field hints show solid icons.
-  `mt-empty-state` and `mt-action-menu-item` show regular icons, also when a `solid-` icon is passed.
-  The rows of `mt-nav` show regular icons that turn solid while active.
+- Icons in `mt-action-menu-item` switch from solid to regular.
 - `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
 - The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
 - The `new` variant of `mt-promo-badge` no longer shows the party horn icon.

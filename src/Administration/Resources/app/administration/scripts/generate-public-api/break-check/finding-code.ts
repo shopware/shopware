@@ -392,6 +392,45 @@ function elementInFix(
     return fix.findIndex(({ line, from }, index) => index > at && line.type === '+' && isKept(from));
 }
 
+/** The changes of the element and the closest changes that name it, each once. */
+function changesToUndo(finding: ExplainedFinding, lines: readonly CodeLine[], own: readonly number[]): Change[] {
+    const naming = changesNaming(finding, lines, own);
+
+    return [
+        ...changesOfElement(lines, own).filter(({ first }) => !naming.some((change) => change.first === first)),
+        ...naming,
+    ];
+}
+
+/** The file as the fix leaves it: the lines of the head commit, with the changes to undo undone. */
+function fixedFile(lines: readonly CodeLine[], changes: readonly Change[], isKept: (index: number) => boolean): FixLine[] {
+    const fix: FixLine[] = [];
+
+    for (let index = 0; index < lines.length; index += 1) {
+        const change = changes.find(({ first }) => first === index);
+
+        if (change !== undefined) {
+            fix.push(...fixedChange(change, lines, isKept));
+            index = change.last;
+        } else if (lines[index].type !== '-') {
+            fix.push({ line: { type: ' ', text: lines[index].text }, from: index });
+        }
+    }
+
+    return fix;
+}
+
+/** The lines of the fix with the comment above the line at `above`, in the indentation of that line. */
+function withComment(fix: readonly FixLine[], above: number, comment: string): CodeLine[] {
+    const indentation = /^\s*/.exec(fix[above].line.text)?.[0] ?? '';
+
+    return [
+        ...fix.slice(0, above).map(({ line }) => line),
+        { type: '+', text: `${indentation}${comment}` },
+        ...fix.slice(above).map(({ line }) => line),
+    ];
+}
+
 /**
  * @private
  *
@@ -409,38 +448,16 @@ export function fixCode(finding: ExplainedFinding, base: SourceTree, head: Sourc
     }
 
     const { lines, own } = comparisonOf(finding, place.file, base, head);
-    const naming = changesNaming(finding, lines, own);
-    const changes = [
-        ...changesOfElement(lines, own).filter(({ first }) => !naming.some((change) => change.first === first)),
-        ...naming,
-    ];
     const names = mentions(ownName(finding));
     const isKept = (index: number): boolean => own.includes(index) || (lines[index].type === '-' && names(lines[index]));
-    const fix: FixLine[] = [];
-
-    for (let index = 0; index < lines.length; index += 1) {
-        const change = changes.find(({ first }) => first === index);
-
-        if (change !== undefined) {
-            fix.push(...fixedChange(change, lines, isKept));
-            index = change.last;
-        } else if (lines[index].type !== '-') {
-            fix.push({ line: { type: ' ', text: lines[index].text }, from: index });
-        }
-    }
-
+    const fix = fixedFile(lines, changesToUndo(finding, lines, own), isKept);
     const above = elementInFix(fix, lines, place, atBase, isKept);
 
     if (above === -1) {
         return undefined;
     }
 
-    const indentation = /^\s*/.exec(fix[above].line.text)?.[0] ?? '';
-    const fixed = [
-        ...fix.slice(0, above).map(({ line }) => line),
-        { type: '+' as const, text: `${indentation}${marker}` },
-        ...fix.slice(above).map(({ line }) => line),
-    ];
+    const fixed = withComment(fix, above, marker);
 
     return {
         file: place.file,

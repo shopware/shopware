@@ -34,7 +34,7 @@ Component.register('sw-login-recovery-recovery', {
         return {
             // Mock an empty user so that we can send out the error
             user: {
-                id: this.hash,
+                id: Shopware.Utils.createId(),
                 getEntityName: () => 'user',
             },
             newPassword: '',
@@ -64,7 +64,7 @@ Component.register('sw-login-recovery-recovery', {
     methods: {
         createdComponent() {
             this.userRecoveryService
-                .checkHash(this.hash)
+                .checkToken(this.hash)
                 .then(() => {
                     this.hashValid = true;
                 })
@@ -94,7 +94,7 @@ Component.register('sw-login-recovery-recovery', {
                     })
                     .catch((error) => {
                         State.dispatch('error/addApiError', {
-                            expression: `user.${this.hash}.password`,
+                            expression: `user.${this.user.id}.password`,
                             error: new Shopware.Classes.ShopwareError(error.response.data.errors[0]),
                         });
 

@@ -240,7 +240,7 @@ To partly comply with old behaviour, primary deliveries are ordered first and pr
 ### Administration order list and detail page
 
 The order list `sw-order-list` no longer loads the `addresses`, `deliveries` and `transactions` associations, nor `primaryOrderTransaction.paymentMethod`, `primaryOrderDelivery.shippingMethod` and `primaryOrderDelivery.shippingOrderAddress.country`.
-The order detail page `sw-order-detail` no longer loads `deliveries.shippingMethod`, `deliveries.shippingOrderAddress` and `transactions.paymentMethod`.
+The order detail page `sw-order-detail` no longer loads `transactions.paymentMethod`.
 Read the primary delivery and transaction instead, or add the associations you need to the criteria in your override.
 
 The delivery and transaction helpers of `sw-order-list` were removed.
@@ -255,6 +255,8 @@ Use the order properties instead, which the list already loads in 6.7:
 | `getTransactionState(order)` | `order.primaryOrderTransaction?.stateMachineState` |
 | `getBillingAddress(order)` | `order.billingAddress` |
 | `deliveryTooltip(deliveries)` | No replacement, format `order.primaryOrderDelivery?.shippingOrderAddress` yourself |
+
+An override that builds its own `orderCriteria` without `this.$super('orderCriteria')` has to add these associations itself.
 
 The data property `filterLoading` and the computed property `filterSelectCriteria` of `sw-order-list` were removed without replacement.
 Its `updateCriteria()` method was removed as well; the `listing` mixin still provides it, so only `this.$super('updateCriteria')` in an override stops working.

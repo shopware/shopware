@@ -27,7 +27,7 @@ const IMAGE_PATH = /administration\/(?:administration\/)?static\/([\w/.-]+?\.(?:
  * `/acmeplugin/administration/static/…` belongs to another bundle.
  */
 function startsAssetPath(before) {
-    return /(?:^|[^\w./-])\/?$/.test(before) || /(?:^|\/)bundles\/$/.test(before);
+    return /(?:^|[^\w./-])\/?$/.test(before) || /(?:^|[^\w.-])bundles\/$/.test(before);
 }
 
 const webpMessage = (image) => {

@@ -25,6 +25,11 @@ const association = (name, replacement) => `sw-order-list no longer loads order.
     + `or add the ${name} association to orderCriteria in this override.`;
 const DELIVERIES = association('deliveries', 'order.primaryOrderDelivery');
 const TRANSACTIONS = association('transactions', 'order.primaryOrderTransaction');
+const OWN_CRITERIA_TRANSACTION = 'transaction() of sw-order-list is removed in 6.8. The orderCriteria in this override does not load '
+    + 'order.primaryOrderTransaction: add the primaryOrderTransaction association there, then use order.primaryOrderTransaction instead.';
+const OWN_CRITERIA_DELIVERY_STATE = 'getDeliveryState() of sw-order-list is removed in 6.8. The orderCriteria in this override does not load '
+    + 'order.primaryOrderDelivery: add the primaryOrderDelivery.stateMachineState association there, '
+    + 'then use order.primaryOrderDelivery?.stateMachineState instead.';
 
 const scriptTodo = (text) => `// TODO Codemod(6.8, order-list-helpers): ${text}`;
 const twigTodo = (text) => `{# TODO Codemod(6.8, order-list-helpers): ${text} #}`;
@@ -53,6 +58,21 @@ writeFile('declaring/acme-order-list.js', lines(
     '    methods: {',
     '        getDeliveryAddress(order) {',
     '            return order.deliveries[0]?.shippingOrderAddress;',
+    '        },',
+    '    },',
+    '});',
+));
+const ownCriteriaTemplate = writeFile('own-criteria/acme-order-list.html.twig', '');
+writeFile('own-criteria/acme-order-list.js', lines(
+    "import template from './acme-order-list.html.twig';",
+    "Shopware.Component.extend('acme-order-list', 'sw-order-list', {",
+    '    template,',
+    '    computed: {',
+    '        orderCriteria() {',
+    '            const criteria = new Shopware.Data.Criteria(1, 25);',
+    "            criteria.addAssociation('transactions');",
+    "            criteria.addAssociation('billingAddress');",
+    '            return criteria;',
     '        },',
     '    },',
     '});',
@@ -205,6 +225,52 @@ describe('no-order-list-delivery-helpers', () => {
                     { message: SUPER_DELIVERY_STATE },
                 ],
             },
+            {
+                name: 'marks accessors whose association the own orderCriteria of the override does not load',
+                code: override(
+                    '    computed: {',
+                    '        orderCriteria() {',
+                    '            const criteria = new Shopware.Data.Criteria(1, 25);',
+                    "            criteria.addAssociation('transactions');",
+                    "            criteria.addAssociation('billingAddress');",
+                    '            return criteria;',
+                    '        },',
+                    '    },',
+                    '    methods: {',
+                    '        summary(order) {',
+                    '            return [',
+                    '                this.transaction(order).amount,',
+                    '                this.getBillingAddress(order).street,',
+                    '                order.transactions.length,',
+                    '            ];',
+                    '        },',
+                    '    },',
+                ),
+                output: override(
+                    '    computed: {',
+                    '        orderCriteria() {',
+                    '            const criteria = new Shopware.Data.Criteria(1, 25);',
+                    "            criteria.addAssociation('transactions');",
+                    "            criteria.addAssociation('billingAddress');",
+                    '            return criteria;',
+                    '        },',
+                    '    },',
+                    '    methods: {',
+                    '        summary(order) {',
+                    '            return [',
+                    `                ${scriptTodo(OWN_CRITERIA_TRANSACTION)}`,
+                    '                this.transaction(order).amount,',
+                    '                order.billingAddress.street,',
+                    '                order.transactions.length,',
+                    '            ];',
+                    '        },',
+                    '    },',
+                ),
+                errors: [
+                    { message: OWN_CRITERIA_TRANSACTION },
+                    { message: message('getBillingAddress', 'billingAddress') },
+                ],
+            },
         ],
     });
 
@@ -286,6 +352,29 @@ describe('no-order-list-delivery-helpers', () => {
                     { message: TOOLTIP },
                     { message: DELIVERIES },
                     { message: TRANSACTIONS },
+                ],
+            },
+            {
+                name: 'marks accessors in the template of an extension that loads its own orderCriteria',
+                filename: ownCriteriaTemplate,
+                code: template(
+                    '{% block sw_order_list_grid_columns_transaction %}',
+                    '    <span>{{ transaction(item).amount }}</span>',
+                    '    <span v-if="getDeliveryState(item)">{{ getBillingAddress(item).city }}</span>',
+                    '{% endblock %}',
+                ),
+                output: template(
+                    '{% block sw_order_list_grid_columns_transaction %}',
+                    `    ${twigTodo(OWN_CRITERIA_TRANSACTION)}`,
+                    '    <span>{{ transaction(item).amount }}</span>',
+                    `    ${twigTodo(OWN_CRITERIA_DELIVERY_STATE)}`,
+                    '    <span v-if="getDeliveryState(item)">{{ item.billingAddress.city }}</span>',
+                    '{% endblock %}',
+                ),
+                errors: [
+                    { message: OWN_CRITERIA_TRANSACTION },
+                    { message: OWN_CRITERIA_DELIVERY_STATE },
+                    { message: message('getBillingAddress', 'billingAddress') },
                 ],
             },
             {

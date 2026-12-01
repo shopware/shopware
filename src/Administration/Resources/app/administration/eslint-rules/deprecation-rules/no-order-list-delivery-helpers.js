@@ -7,6 +7,8 @@
  * - The six accessors become their 6.8 body, which works on 6.7 as well because the list loads the primary
  *   delivery and transaction there too: `getDeliveryState(item).translated` → `item.primaryOrderDelivery?.stateMachineState?.translated`.
  *   The argument must be an identifier or a plain member chain, otherwise the call gets a codemod comment.
+ *   An override whose `orderCriteria` does not call `this.$super('orderCriteria')` loads its own associations, so the
+ *   call gets a codemod comment unless the override adds the association of the accessor itself.
  * - `deliveryTooltip()`, `filterLoading`, `filterSelectCriteria` and `this.$super()` calls of removed members get a
  *   codemod comment.
  * - Reads of `order.deliveries`, `order.transactions` and `order.addresses` get a codemod comment, because the list no
@@ -28,8 +30,23 @@ const { component: COMPONENT, accessors: ACCESSORS, removed: REMOVED, superOnly:
 
 const ID = 'order-list-helpers';
 const ASSOCIATION_CALL = /(?:add|get)Association\(\s*(['"`])(\w+)/g;
+const SUPER_CRITERIA = /\$super\(\s*(['"`])orderCriteria\1/;
 
-const accessorMessage = (name) => `${name}() of ${COMPONENT} is removed in 6.8. Use order.${ACCESSORS[name]} instead.`;
+/** The first association an accessor reads, `primaryOrderDelivery` for `getDeliveryAddress` */
+const rootAssociation = (name) => ACCESSORS[name].split('?.')[0];
+
+/**
+ * `missing` is set when the override loads its own orderCriteria without the association of the accessor, so its
+ * 6.8 body would read an association the override does not load.
+ */
+const accessorMessage = (name, missing = false) => {
+    if (!missing) {
+        return `${name}() of ${COMPONENT} is removed in 6.8. Use order.${ACCESSORS[name]} instead.`;
+    }
+
+    return `${name}() of ${COMPONENT} is removed in 6.8. The orderCriteria in this override does not load order.${rootAssociation(name)}: `
+        + `add the ${ACCESSORS[name].replaceAll('?.', '.')} association there, then use order.${ACCESSORS[name]} instead.`;
+};
 
 const superMessage = (name) => {
     if (SUPER_ONLY[name]) {
@@ -143,17 +160,26 @@ module.exports = {
 
             return declaredCache.get(override);
         };
-        // The declared members of the sw-order-list override around `node`, or null outside of one
-        const declaredAt = (node) => {
-            const override = overrides().find(({ options }) => options.range[0] <= node.range[0] && node.range[1] <= options.range[1]);
-
-            return override ? declaredIn(override) : null;
+        // The sw-order-list override around `node`, or undefined outside of one
+        const overrideAt = (node) => {
+            return overrides().find(({ options }) => options.range[0] <= node.range[0] && node.range[1] <= options.range[1]);
+        };
+        // Whether the override loads its own orderCriteria instead of extending the criteria of the list
+        const replacesCriteria = (override) => {
+            return declaredIn(override).has('orderCriteria')
+                && !SUPER_CRITERIA.test(sourceCode.text.slice(override.options.range[0], override.options.range[1]));
         };
 
-        function rewriteCall(call, name, scope, container) {
+        function rewriteCall(call, name, scope, container, missing) {
             const path = ACCESSORS[name];
             const [argument] = call.arguments;
             const optional = path.includes('?.');
+
+            if (missing) {
+                todo(call, accessorMessage(name, true), scope);
+
+                return;
+            }
 
             if (call.arguments.length !== 1 || !isPlainReference(argument) || call.optional || (optional && isWriteTarget(call, container))) {
                 todo(call, accessorMessage(name), scope);
@@ -187,6 +213,7 @@ module.exports = {
 
             return scriptAssociations.has(association);
         };
+        const scriptMissing = (name, override) => replacesCriteria(override) && !scriptAddsAssociation(rootAssociation(name));
 
         const scriptVisitors = {
             CallExpression(node) {
@@ -195,11 +222,13 @@ module.exports = {
                 }
 
                 const name = thisMemberName(node.callee);
-                const declared = name ? declaredAt(node) : null;
+                const override = name ? overrideAt(node) : null;
 
-                if (!declared) {
+                if (!override) {
                     return;
                 }
+
+                const declared = declaredIn(override);
 
                 if (name === '$super') {
                     const superName = stringValue(node.arguments[0]);
@@ -216,7 +245,7 @@ module.exports = {
                 }
 
                 if (ACCESSORS[name]) {
-                    rewriteCall(node, name, 'script');
+                    rewriteCall(node, name, 'script', null, scriptMissing(name, override));
                 } else if (REMOVED[name]) {
                     todo(node, REMOVED[name], 'script');
                 }
@@ -226,10 +255,10 @@ module.exports = {
                 const isCallee = node.parent.type === 'CallExpression' && node.parent.callee === node;
 
                 if (name && !isCallee && (ACCESSORS[name] || REMOVED[name])) {
-                    const declared = declaredAt(node);
+                    const override = overrideAt(node);
 
-                    if (declared && !declared.has(name)) {
-                        todo(node, ACCESSORS[name] ? accessorMessage(name) : REMOVED[name], 'script');
+                    if (override && !declaredIn(override).has(name)) {
+                        todo(node, ACCESSORS[name] ? accessorMessage(name, scriptMissing(name, override)) : REMOVED[name], 'script');
                     }
 
                     return;
@@ -237,7 +266,7 @@ module.exports = {
 
                 const association = associationName(node);
 
-                if (!association || !declaredAt(node) || scriptAddsAssociation(association)) {
+                if (!association || !overrideAt(node) || scriptAddsAssociation(association)) {
                     return;
                 }
 
@@ -252,10 +281,12 @@ module.exports = {
             },
             VariableDeclarator(node) {
                 for (const member of destructuredThisMembers(node)) {
-                    const declared = ACCESSORS[member.name] || REMOVED[member.name] ? declaredAt(node) : null;
+                    const override = ACCESSORS[member.name] || REMOVED[member.name] ? overrideAt(node) : null;
 
-                    if (declared && !declared.has(member.name)) {
-                        todo(member.node, ACCESSORS[member.name] ? accessorMessage(member.name) : REMOVED[member.name], 'script');
+                    if (override && !declaredIn(override).has(member.name)) {
+                        const message = ACCESSORS[member.name] ? accessorMessage(member.name, scriptMissing(member.name, override)) : REMOVED[member.name];
+
+                        todo(member.node, message, 'script');
                     }
                 }
             },
@@ -281,6 +312,7 @@ module.exports = {
                     overrides: templateTargets(context).includes(COMPONENT),
                     declares: (name) => scriptsDeclare(scripts, name),
                     adds: (association) => added.has(association),
+                    replacesCriteria: scriptsDeclare(scripts, 'orderCriteria') && !scripts.some(({ source }) => SUPER_CRITERIA.test(source)),
                 };
             } else {
                 const declared = new Set(overrides().flatMap((override) => [...declaredIn(override)]));
@@ -289,11 +321,13 @@ module.exports = {
                     overrides: fileTargets(context).includes(COMPONENT),
                     declares: (name) => declared.has(name),
                     adds: scriptAddsAssociation,
+                    replacesCriteria: overrides().some(replacesCriteria),
                 };
             }
 
             return templateContext;
         };
+        const templateMissing = (name) => owner().replacesCriteria && !owner().adds(rootAssociation(name));
 
         function checkTemplateReferences(references, container) {
             for (const identifier of references) {
@@ -306,9 +340,9 @@ module.exports = {
                 const parent = identifier.parent;
 
                 if (ACCESSORS[name] && parent.type === 'CallExpression' && parent.callee === identifier) {
-                    rewriteCall(parent, name, 'template', container);
+                    rewriteCall(parent, name, 'template', container, templateMissing(name));
                 } else {
-                    todo(identifier, ACCESSORS[name] ? accessorMessage(name) : REMOVED[name], 'template');
+                    todo(identifier, ACCESSORS[name] ? accessorMessage(name, templateMissing(name)) : REMOVED[name], 'template');
                 }
             }
         }

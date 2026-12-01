@@ -11,18 +11,10 @@
 
 const fs = require('fs');
 const path = require('path');
-const { twigTargets } = require('./twig-target');
+const { lineIndentation } = require('./todo-comment');
+const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
 
-const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
-const SCRIPT_FILE = /\.[cm]?[jt]s$/;
-const SPEC_FILE = /\.spec\.[cm]?[jt]s$/;
-const OVERRIDE_CALL = /Component\s*\.\s*(override|extend)\(\s*(['"`])([\w-]+)\2\s*(?:,\s*(['"`])([\w-]+)\4)?/g;
-const REGISTER_CALL = /Component\s*\.\s*register\(/;
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
-
-function physicalFilename(context) {
-    return context.physicalFilename ?? context.filename ?? '';
-}
 
 function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,29 +25,9 @@ function escapeRegExp(text) {
  */
 function importingScripts(context) {
     const filename = physicalFilename(context);
-    const directory = path.dirname(filename);
     const importsTemplate = new RegExp(`(['"\`])\\./${escapeRegExp(path.basename(filename))}\\1`);
-    let names;
 
-    try {
-        names = fs.readdirSync(directory);
-    } catch {
-        return [];
-    }
-
-    return names
-        .filter((name) => SCRIPT_FILE.test(name) && !SPEC_FILE.test(name))
-        .flatMap((name) => {
-            const file = path.join(directory, name);
-
-            try {
-                const source = fs.readFileSync(file, 'utf8');
-
-                return importsTemplate.test(source) ? [{ file, source }] : [];
-            } catch {
-                return [];
-            }
-        });
+    return readScripts(path.dirname(filename)).filter(({ source }) => importsTemplate.test(source));
 }
 
 /**
@@ -73,17 +45,15 @@ function templateTargets(context) {
         return twigTargets(context);
     }
 
-    const filename = physicalFilename(context);
-    const names = [path.basename(filename).replace(/(\.html)?\.twig$/, ''), path.basename(path.dirname(filename))]
-        .filter((name) => CORE_COMPONENT_NAME.test(name));
+    const names = coreComponentNames(physicalFilename(context));
     const targets = new Set();
 
     for (const { source } of scripts) {
-        const calls = [...source.matchAll(OVERRIDE_CALL)];
+        const calls = overrideTargets(source);
 
         if (calls.length > 0) {
-            calls.forEach((match) => targets.add(match[1] === 'extend' && match[5] ? match[5] : match[3]));
-        } else if (!REGISTER_CALL.test(source)) {
+            calls.forEach((target) => targets.add(target));
+        } else if (!registersComponent(source)) {
             names.forEach((name) => targets.add(name));
         }
     }
@@ -153,14 +123,6 @@ function templateReads(text, name) {
     return new RegExp(`(?<![\\w$.])${escapeRegExp(name)}\\b`).test(text.replace(TEMPLATE_COMMENTS, ''));
 }
 
-function lineStartIndex(text, index) {
-    return text.lastIndexOf('\n', index - 1) + 1;
-}
-
-function indentationOfLine(text, index) {
-    return /^[ \t]*/.exec(text.slice(lineStartIndex(text, index)))[0];
-}
-
 /**
  * Adds a member at the end of an object literal, with the indentation of its members and a trailing comma.
  * The member is given as lines relative to its own indentation; `indent` in the lines stands for one level.
@@ -168,7 +130,7 @@ function indentationOfLine(text, index) {
  */
 function appendMember(sourceCode, object, memberLines, { blankLine = false } = {}) {
     const text = sourceCode.text;
-    const objectIndent = indentationOfLine(text, object.range[0]);
+    const objectIndent = lineIndentation(text, object.range[0]);
     const last = object.properties[object.properties.length - 1];
 
     if (!last) {
@@ -178,7 +140,7 @@ function appendMember(sourceCode, object, memberLines, { blankLine = false } = {
         return (fixer) => fixer.replaceText(object, `{\n${objectIndent}${unit}${lines.join('\n')},\n${objectIndent}}`);
     }
 
-    const memberIndent = indentationOfLine(text, last.range[0]);
+    const memberIndent = lineIndentation(text, last.range[0]);
     const unit = memberIndent.length > objectIndent.length ? memberIndent.slice(objectIndent.length) : '    ';
     const lines = memberLines(unit).map((line, index) => (index === 0 || line === '' ? line : `${memberIndent}${line}`));
     const comma = sourceCode.getTokenAfter(last);

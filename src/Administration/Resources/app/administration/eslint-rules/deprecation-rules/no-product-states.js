@@ -5,19 +5,22 @@
  * product type (`physical`, `digital`). The factory marks the members and literals of the data table. The visitors
  * add what the factory cannot see:
  * - the unique names on other objects than `this` (`item.productStates`), as object keys and as template attributes,
+ *   except keys that declare own state: own members of the factory and the state of a store with another id than
+ *   `swProductDetail`,
  * - `.states` only on product or variant objects and inside overrides of `sw-product*` components,
  * - the state values, unless the same line already has a finding, so `this.productStates.includes('is-download')`
  *   gets one marker comment.
  */
 
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
-const { attributeName } = require('./upgrade-helpers/component-tags');
-const { propertyName } = require('./upgrade-helpers/member-usage');
+const { attributeName, stringValue } = require('./upgrade-helpers/component-tags');
+const { propertyName, returnedObject } = require('./upgrade-helpers/member-usage');
 const { targetsOfTemplate } = require('./upgrade-helpers/twig-target');
 const data = require('./no-product-states.data');
 
 const UNIQUE = new Map(data.members.filter((entry) => entry.unique).map((entry) => [entry.name, entry.message]));
 const STATE_VALUES = new Map(data.stateValues.map((entry) => [entry.value, entry.message]));
+const CORE_STORE = 'swProductDetail';
 const toCamel = (name) => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 
 /**
@@ -41,6 +44,35 @@ function lastName(node) {
     }
 
     return null;
+}
+
+/**
+ * Whether `node` is a state key of a Pinia store the extension registers under its own id, like
+ * `Shopware.Store.register({ id: 'acmeBlogDetail', state: () => ({ creationStates: [] }) })`. A store registered as
+ * `swProductDetail` replaces the core store, so its keys stay marked.
+ */
+function isOwnStoreState(node) {
+    const stateObject = node.parent;
+
+    for (let current = stateObject?.parent; current; current = current.parent) {
+        if (current.type !== 'Property') {
+            continue;
+        }
+
+        const definition = current.parent;
+        const id = definition.properties.find((property) => propertyName(property) === 'id');
+        const storeId = id ? stringValue(id.value) : null;
+
+        return (
+            propertyName(current) === 'state' &&
+            returnedObject(current.value) === stateObject &&
+            definition.parent?.type === 'CallExpression' &&
+            storeId !== null &&
+            storeId !== CORE_STORE
+        );
+    }
+
+    return false;
 }
 
 function isProductStates(node, targets) {
@@ -79,9 +111,11 @@ function visitorsFor(scope) {
                 const name = node.property.name;
 
                 if (UNIQUE.has(name)) {
-                    // `this.<name>` is marked by the factory already.
+                    // `this.<name>` is marked by the factory already, unless it is an own member.
                     if (node.object.type === 'ThisExpression') {
-                        record(node);
+                        if (!api.ownsMember(node, name)) {
+                            record(node);
+                        }
                     } else {
                         report(node, UNIQUE.get(name));
                     }
@@ -96,7 +130,7 @@ function visitorsFor(scope) {
             Property(node) {
                 const name = propertyName(node);
 
-                if (UNIQUE.has(name)) {
+                if (UNIQUE.has(name) && !api.isOwnDeclaration(node) && !isOwnStoreState(node)) {
                     report(node, UNIQUE.get(name));
                 }
             },

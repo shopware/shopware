@@ -5,7 +5,8 @@
  * `@deprecated tag:v6.8.0` markers in `sw-cms-detail`, `sw-category-detail` and `sw-product-detail`.
  *
  * `extractSlotOverrides`, `getCmsPageOverrides` and `deleteSpecifcKeys` (sic) exist nowhere else in the core and are
- * matched everywhere. `resetCmsPageState` is also an action of the Pinia store `cmsPage`, which stays.
+ * matched everywhere, except in components the extension registers itself and that declare a copy of them.
+ * `resetCmsPageState` is also an action of the Pinia store `cmsPage`, which stays.
  */
 
 const FORM_SYNC = 'the layout editor now writes slot config changes back to the entity itself';

@@ -137,6 +137,7 @@ function templateMemberReferences(container) {
 
 module.exports = {
     propertyName,
+    returnedObject,
     declaredMembers,
     thisMemberName,
     destructuredThisMembers,

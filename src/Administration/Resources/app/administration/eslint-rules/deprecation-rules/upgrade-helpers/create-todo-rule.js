@@ -11,7 +11,8 @@
  *   kinds like `['methods']`. References have no kind and always match, so list only names that the component
  *   no longer has in 6.8, also not through a mixin. A name the override declares in `data` itself is its own
  *   state: neither the script declarations nor `this.<name>` of that override are marked, unless `kinds` lists
- *   `data`.
+ *   `data`. The same goes for every name in `data`, `computed`, `methods` or `props` of a component the extension
+ *   registers itself (`Component.register`, or `export default` outside a core component folder).
  * - `calls: [{ service, method }]`: `this.<service>.<method>()`, `Shopware.Service('<service>').<method>()` and
  *   `<service>.<method>()`.
  * - `globals: [{ path }]`: member chains that start with `path`, also through `const { X } = Shopware`.
@@ -19,12 +20,13 @@
  *   in templates (expressions, static attribute values and `{{ … }}` of `.html.twig`), and import sources (string or
  *   RegExp).
  * - `events: [{ component, name }]`: `@<name>` on the component's tag and `$emit('<name>')` in its overrides.
- * - `visitors`, `templateVisitors`: extra visitors that get `api.todo(node, message, scope)`.
+ * - `visitors`, `templateVisitors`: extra visitors that get `api.todo(node, message, scope)`, and
+ *   `api.ownsMember(node, name)` / `api.isOwnDeclaration(node)` for the own members above.
  */
 
 const { reportTodo, isTwigFile } = require('./todo-comment');
 const { readComponentCall, elementName, stringValue, walk } = require('./component-tags');
-const { findOverrides, targetAt } = require('./override-target');
+const { findOverrides, findOwnComponents, targetAt } = require('./override-target');
 const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./member-usage');
 const { shopwareAliases, memberPath, serviceCall } = require('./global-calls');
 const { targetsOfTemplate } = require('./twig-target');
@@ -32,6 +34,28 @@ const { twigInterpolations } = require('./twig-interpolations');
 
 const asList = (value) => (Array.isArray(value) ? value : [value]);
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
+// The kinds that declare `this.<name>` of a component the extension registers itself. `inject` reads what a core
+// component provides, `watch`, `emits` and `provide` declare no member of the component.
+const OWN_KINDS = [
+    'data',
+    'computed',
+    'methods',
+    'props',
+];
+const contains = (outer, node) => outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
+
+/**
+ * The names and declaring nodes of the members of `kinds` that a component options object declares.
+ */
+function ownMembersOf(options, kinds) {
+    const members = declaredMembers(options).filter((member) => kinds.includes(member.kind));
+
+    return {
+        options,
+        names: new Set(members.map((member) => member.name)),
+        nodes: new Set(members.map((member) => member.node)),
+    };
+}
 
 function matches(pattern, value) {
     return pattern instanceof RegExp ? pattern.test(value) : pattern === value;
@@ -126,33 +150,34 @@ function createTodoRule(spec) {
                     seen,
                 });
             let aliases = new Map();
+            let definitions = null;
+            const ownDefinitions = () => {
+                definitions ??= [
+                    ...findOverrides(context)
+                        .filter(({ options }) => options)
+                        .map(({ options }) => ownMembersOf(options, ['data'])),
+                    ...findOwnComponents(context).map((options) => ownMembersOf(options, OWN_KINDS)),
+                ];
+
+                return definitions;
+            };
+            const ownsMember = (node, name) =>
+                ownDefinitions().some(({ options, names }) => contains(options, node) && names.has(name));
+            const isOwnDeclaration = (node) => ownDefinitions().some(({ nodes }) => nodes.has(node));
+            // Own members keep working in 6.8, unless the entry lists `data` in `kinds`.
+            const memberTodo = (node, name, entry) => {
+                if (entry && (entry.kinds?.includes('data') || !ownsMember(node, name))) {
+                    todo(node, entry.message);
+                }
+            };
             const api = {
                 todo,
                 aliases: () => aliases,
                 memberPath: (node) => memberPath(node, aliases),
                 serviceCall: (node) => serviceCall(node, aliases),
                 targetAt: (node) => targetAt(context, node),
-            };
-            const ownData = new Map();
-            const ownsData = (node, name) =>
-                findOverrides(context).some(({ options }) => {
-                    if (!options || node.range[0] < options.range[0] || node.range[1] > options.range[1]) {
-                        return false;
-                    }
-
-                    if (!ownData.has(options)) {
-                        const names = declaredMembers(options).filter((member) => member.kind === 'data').map((member) => member.name);
-
-                        ownData.set(options, new Set(names));
-                    }
-
-                    return ownData.get(options).has(name);
-                });
-            // State the override declares in `data` itself keeps working in 6.8, unless the entry lists `data` in `kinds`.
-            const memberTodo = (node, name, entry) => {
-                if (entry && (entry.kinds?.includes('data') || !ownsData(node, name))) {
-                    todo(node, entry.message);
-                }
+                ownsMember,
+                isOwnDeclaration,
             };
             const literalVisitors = (scope) => ({
                 Literal(node) {

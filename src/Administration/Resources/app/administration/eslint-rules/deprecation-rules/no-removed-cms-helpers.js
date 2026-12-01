@@ -5,7 +5,8 @@
  * everywhere, and `resetCmsPageState` as a method in overrides of `sw-cms-detail` or `sw-cms-create`, as
  * `this.resetCmsPageState()` and in `$super('resetCmsPageState')`. `X.resetCmsPageState()` with any other `X` is the
  * action of the Pinia store `cmsPage`, which stays, and so is `this.resetCmsPageState()` inside the `actions` of a
- * store definition. The texts are in `no-removed-cms-helpers.data.js`.
+ * store definition. A component the extension registers itself and that declares one of these methods keeps it, so
+ * its calls stay unmarked. The texts are in `no-removed-cms-helpers.data.js`.
  */
 
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
@@ -43,7 +44,7 @@ module.exports = createTodoRule({
     visitors: (context, api) => ({
         MemberExpression(node) {
             // Inside the target overrides the factory marks it already; the shared line and text keep it to one comment.
-            if (thisMemberName(node) === RESET && !insideStoreActions(node)) {
+            if (thisMemberName(node) === RESET && !insideStoreActions(node) && !api.ownsMember(node, RESET)) {
                 api.todo(node, entryOf(RESET).message);
             }
         },

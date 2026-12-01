@@ -32,6 +32,24 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
             code: "Component.override('sw-product-detail-layout', { methods: { resetCmsPageState() {} } });",
         },
         { name: 'ignores the replacement', code: "Component.override('sw-cms-detail', { methods: { resetRelatedStores() { this.$super('resetRelatedStores'); } } });" },
+        {
+            name: 'ignores copies of the helpers in a component the extension registers itself',
+            code: [
+                "Shopware.Component.register('acme-layout-card', {",
+                '    methods: {',
+                '        saveCmsConfig() {',
+                '            const pageOverrides = this.getCmsPageOverrides();',
+                '            this.resetCmsPageState();',
+                '        },',
+                '        getCmsPageOverrides() {',
+                '            this.deleteSpecifcKeys([]);',
+                '        },',
+                '        deleteSpecifcKeys() {},',
+                '        resetCmsPageState() {},',
+                '    },',
+                '});',
+            ].join('\n'),
+        },
     ],
     invalid: [
         {

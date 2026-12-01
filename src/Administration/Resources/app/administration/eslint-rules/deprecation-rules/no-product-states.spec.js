@@ -30,6 +30,18 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
         },
         { name: 'ignores the product type', code: "const digital = this.productType === 'digital' || product.type === 'digital';" },
         { name: 'ignores snippet keys that contain a state', code: "this.$t('sw-product.variations.generatedListColumnContentProductState.is-download');" },
+        {
+            name: 'ignores productStates that an override declares in data itself',
+            code: "Component.override('sw-product-detail', { data() { return { productStates: [] }; }, methods: { a() { return this.productStates; } } });",
+        },
+        {
+            name: 'ignores productStates of a component the extension registers itself',
+            code: "Component.register('acme-product-data', { computed: { productStates() { return []; } }, methods: { a() { return this.productStates; } } });",
+        },
+        {
+            name: 'ignores the state of a store with its own id',
+            code: "Shopware.Store.register({ id: 'acmeBlogDetail', state: () => ({ creationStates: [] }) });",
+        },
     ],
     invalid: [
         {
@@ -76,6 +88,14 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
             ["const condition = { type: 'cartLineItemProductStates' };", literal('cartLineItemProductStates')],
         ),
         invalidScript('marks state values on their own', ["const physical = 'is-physical';", literal('is-physical')]),
+        invalidScript('marks the state of a store registered as swProductDetail', [
+            "Shopware.Store.register({ id: 'swProductDetail', state() { return { creationStates: [] }; } });",
+            member('creationStates'),
+        ]),
+        invalidScript('marks a state value next to an own member', [
+            "Component.register('acme-product-data', { data() { return { productStates: [] }; }, methods: { a() { return this.productStates.includes('is-download'); } } });",
+            literal('is-download'),
+        ]),
     ],
 });
 

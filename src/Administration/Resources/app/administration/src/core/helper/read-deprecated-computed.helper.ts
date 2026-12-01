@@ -12,13 +12,12 @@ type ComputedOption = ((vm: unknown) => unknown) | { get: (vm: unknown) => unkno
  * watcher, another computed or the template depends on again later, outside of the silence, and would
  * report it then. An extension that reads the computed directly still gets the deprecation.
  *
+ * The wrapper has no flag check: core reads it only behind a feature guard or inside another deprecated
+ * member, so a read that slips past a guard throws in the major instead of quietly returning a default.
+ *
  * @private
  * @example
  * deprecatedIsAgenticCommerce() {
- *     if (Shopware.Feature.isActive('V6_8_0_0')) {
- *         return false;
- *     }
- *
  *     return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
  * },
  */

@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Api\Context\ShopApiSource;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\InAppPurchase\Api\InAppPurchasesController;
 use Shopware\Core\Framework\Store\StoreException;
@@ -25,11 +26,34 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(InAppPurchasesController::class)]
 class InAppPurchasesControllerTest extends TestCase
 {
+    private const INTEGRATION_ID = '0198d6b1e43c7a2f8c5d9e6f1a2b3c4d';
+
     private Context $context;
+
+    /**
+     * @var StaticEntityRepository<AppCollection>
+     */
+    private StaticEntityRepository $appRepository;
 
     protected function setUp(): void
     {
-        $this->context = Context::createDefaultContext(new AdminApiSource('test-user', 'test-extension'));
+        $this->context = Context::createDefaultContext(new AdminApiSource('test-user', self::INTEGRATION_ID));
+    }
+
+    public function testAppIsLookedUpByIntegrationId(): void
+    {
+        $request = new RequestDataBag();
+        $request->set('identifier', 'purchase1');
+
+        $controller = $this->createController();
+        $controller->activeExtensionInAppPurchases($this->context);
+        $controller->checkExtensionInAppPurchaseIsActive($request, $this->context);
+
+        static::assertCount(3, $this->appRepository->searchedCriteria);
+        foreach ($this->appRepository->searchedCriteria as $criteria) {
+            static::assertSame([], $criteria->getIds());
+            static::assertEquals([new EqualsFilter('integrationId', self::INTEGRATION_ID)], $criteria->getFilters());
+        }
     }
 
     public function testActiveInAppPurchasesWithIncorrectContext(): void
@@ -152,11 +176,12 @@ class InAppPurchasesControllerTest extends TestCase
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
         $app->setName('test-extension');
-        $repository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app])]);
+        $app->setIntegrationId(self::INTEGRATION_ID);
+        $this->appRepository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app]), new AppCollection([$app])]);
 
         return new InAppPurchasesController(
             StaticInAppPurchaseFactory::createWithFeatures($purchases),
-            $repository,
+            $this->appRepository,
         );
     }
 }

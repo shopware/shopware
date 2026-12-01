@@ -240,9 +240,9 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && needs.markdown-only-changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     name: "Public API break check (report only)"
-    timeout-minutes: 20
+    timeout-minutes: 5
     env:
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
     steps:
       # The merge commit of the pull request and its first parent, the head of the base branch
       - name: Checkout

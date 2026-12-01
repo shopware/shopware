@@ -10,12 +10,11 @@
                     <template v-if="line.type === 'names'">
                         {{ line.size }} {{ line.label ?? (line.size === 1 ? 'new element' : 'new elements') }}
                     </template>
-                    <template v-else-if="line.headline">
-                        <template
-                            v-for="(piece, index) in line.headline.split(/(?<=_)/)"
-                            :key="index"
-                        >{{ piece }}<wbr></template>
-                    </template>
+                    <code-text
+                        v-else-if="line.headline"
+                        :text="line.headline"
+                        :names="names"
+                    />
                     <code-name
                         v-else
                         :text="line.title"
@@ -58,11 +57,14 @@
         </template>
 
         <template v-else-if="first">
-            <p>
+            <p class="detail__explanation">
                 <template v-if="line.places.length > 1">
                     For example:
                 </template>
-                {{ first.explanation }}
+                <code-text
+                    :text="first.explanation"
+                    :names="names"
+                />
                 <template v-if="stateNote(first)">
                     Holds {{ stateNote(first) }}.
                 </template>
@@ -100,6 +102,7 @@
                         <fix-text
                             :fix="first.fix"
                             :marker="first.detail.marker"
+                            :names="names"
                             :copyable="!first.code?.fix"
                         />
                     </p>
@@ -141,10 +144,11 @@ import { computed, ref } from 'vue';
 import type { Cluster, ClusterLine } from './clusters';
 import CodeDiff from './code-diff.vue';
 import CodeName from './code-name.vue';
+import CodeText from './code-text.vue';
 import FixPlaces from './fix-places.vue';
 import FixText from './fix-text.vue';
 import KindNames from './kind-names.vue';
-import { stateNote } from './findings';
+import { namesOf, stateNote } from './findings';
 import type { CodeBlock } from './findings';
 
 type Part = 'changed' | 'plugin' | 'fix';
@@ -155,6 +159,8 @@ const emit = defineEmits<{ close: [] }>();
 
 /** A line of several places shows the code of its first place, and lists all of them with the fix. */
 const first = computed(() => (props.line.type === 'fix' ? props.line.places[0].finding : undefined));
+
+const names = computed(() => (first.value === undefined ? [] : namesOf(first.value)));
 
 const example = computed((): { block: CodeBlock; broken: number } | undefined => {
     const code = first.value?.detail.example;
@@ -232,7 +238,7 @@ const shown = computed(() => tab.value ?? parts.value[0]);
     overflow-wrap: anywhere;
 }
 
-.detail .detail__title code {
+.detail .detail__title code:not(.code-text) {
     line-height: var(--font-line-height-m);
     vertical-align: top;
 }

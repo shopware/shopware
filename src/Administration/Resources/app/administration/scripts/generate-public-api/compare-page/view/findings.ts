@@ -84,7 +84,8 @@ export function stateNote(finding: Finding): string | null {
 /**
  * @private
  *
- * The fix without the name of its change pattern, split into prose and the marker of the fix.
+ * A text split into prose and code, as the fix without the name of its change pattern is split into prose and
+ * its marker.
  */
 export type FixText = Array<{ text: string; code: boolean }>;
 
@@ -116,6 +117,59 @@ export function fixTextOf(fix: string, marker: string | undefined): FixText {
         { text: shown, code: true },
         { text: text.slice(at + shown.length), code: false },
     ].filter((piece) => piece.text !== '');
+}
+
+/**
+ * @private
+ *
+ * The names of the code that the texts of a finding mention: those in its element, the units it also affects and
+ * the name it may have been renamed to.
+ */
+export function namesOf(finding: Finding): string[] {
+    return [
+        ...finding.element.split('/').flatMap((segment) => partOf(segment).name.split(/[@>]/)),
+        ...(finding.alsoAffects ?? []),
+        ...(finding.possibleRename === undefined ? [] : [finding.possibleRename]),
+    ].filter((name) => name !== '');
+}
+
+/**
+ * What reads as code in a text besides the names of the finding: Twig and comment syntax, tags, names with an
+ * underscore, a hyphen or a capital inside, and versions.
+ */
+const CODE_FORMS = [
+    /\{%[^%]*%\}/,
+    /\{#[^#]*#\}/,
+    /\{\{[^}]*\}\}/,
+    /\/\*\*[^*]*\*\//,
+    /@[a-z][\w-]*/,
+    /[A-Za-z$][\w$]*_[\w$]*/,
+    /[a-z$][a-z0-9$]*[A-Z][\w$]*/,
+    /[a-z][a-z0-9]*(?:-[a-z0-9]+)+/,
+    /v\d+(?:\.\d+)+/,
+].map(({ source }) => source);
+
+/**
+ * @private
+ *
+ * A text split into prose and the code it names, as Markdown sets a name between backticks.
+ */
+export function codePieces(text: string, names: readonly string[]): FixText {
+    const named = [...new Set(names)]
+        .sort((one, other) => other.length - one.length)
+        .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const code = new RegExp(`(?<![\\w$])(?:${[...named, ...CODE_FORMS].join('|')})(?![\\w$])`, 'g');
+    const pieces: FixText = [];
+    let reached = 0;
+
+    for (const { 0: match, index } of text.matchAll(code)) {
+        pieces.push({ text: text.slice(reached, index), code: false }, { text: match, code: true });
+        reached = index + match.length;
+    }
+
+    pieces.push({ text: text.slice(reached), code: false });
+
+    return pieces.filter((piece) => piece.text !== '');
 }
 
 /** @private */

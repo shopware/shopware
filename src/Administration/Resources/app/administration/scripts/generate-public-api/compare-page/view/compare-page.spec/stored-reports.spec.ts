@@ -45,6 +45,33 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
     });
 
     /** @characterization */
+    it('sets the names in the texts of a break as code, apart from the words around them', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+        const codeIn = (selector: string): string[] =>
+            page.wrapper.findAll(`${selector} code`).map((code) => code.text().replace(/\s+/g, ' '));
+
+        await page.finished();
+        await page.wrapper.find('.tree__row.is--unit').trigger('click');
+        await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
+
+        expect(codeIn('.detail__title')).toEqual([
+            expect.stringMatching(/^sw_example_state_card_\w+$/),
+            expect.stringMatching(/^sw_example_state_card_\w+$/),
+        ]);
+        expect(codeIn('.detail__explanation')).toEqual(expect.arrayContaining(['sw_example_state_card_state', '{% parent %}']));
+        expect(page.wrapper.find('.detail__explanation').text()).toContain('so plugin overrides of');
+
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Fix');
+
+        expect(fixTab).toBeDefined();
+        await fixTab!.trigger('click');
+
+        expect(codeIn('.fix-text')).toEqual(expect.arrayContaining(['sw_example_state_card_state', 'v6.8.0.0']));
+    });
+
+    /** @characterization */
     it('shows the fix of a break without tabs when it has neither code nor a plugin example', async () => {
         const [first, ...others] = STORED_REPORT.findings.filter(({ group }) => group === 'Break');
         const bare = {

@@ -28,7 +28,11 @@
                     />
                 </mt-button>
             </span>
-            <template v-else>{{ piece.text }}</template>
+            <code-text
+                v-else
+                :text="piece.text"
+                :names="names"
+            />
         </template>
     </span>
 </template>
@@ -38,16 +42,22 @@
 /**
  * @sw-package framework
  *
- * The text of a fix with its marker set as code, with a button that copies the whole comment of the marker.
+ * The text of a fix with its marker set as code, with a button that copies the whole comment of the marker, and
+ * the names of the code in it set as code too.
  */
 import { MtButton, MtIcon } from '@shopware-ag/meteor-component-library';
 import { computed, ref } from 'vue';
+import CodeText from './code-text.vue';
 import { fixTextOf } from './findings';
 
-const props = withDefaults(defineProps<{ fix: string; marker?: string; copyable?: boolean }>(), {
-    marker: undefined,
-    copyable: true,
-});
+const props = withDefaults(
+    defineProps<{ fix: string; marker?: string; copyable?: boolean; names?: readonly string[] }>(),
+    {
+        marker: undefined,
+        copyable: true,
+        names: () => [],
+    },
+);
 
 /** A full stop after a marker would wrap to a line of its own, and the marker ends the sentence well enough. */
 const pieces = computed(() =>

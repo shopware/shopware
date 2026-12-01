@@ -38,8 +38,12 @@ test(
         });
 
         await test.step('Verify cookies after dismissing the cookie banner', async () => {
+            // Check that no choice was stored instead of counting all cookies:
+            // apps and services installed in the background can set their own cookies.
             const allCookies = await StorefrontHome.page.context().cookies();
-            ShopCustomer.expects(allCookies.length).toEqual(2);
+            ShopCustomer.expects(allCookies.find((c) => c.name === 'cookie-preference')).not.toBeDefined();
+            ShopCustomer.expects(allCookies.find((c) => c.name === 'google-analytics-enabled')).not.toBeDefined();
+            ShopCustomer.expects(allCookies.find((c) => c.name === 'google-ads-enabled')).not.toBeDefined();
         });
 
         await test.step('Navigate to the product page and verify the cookie banner', async () => {

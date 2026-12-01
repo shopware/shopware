@@ -6,7 +6,8 @@ name: Public API report
 # pull_request_target, because a pull request from a fork has no secrets. The workflow, the checker and its
 # dependencies come from trunk, so a pull request can't change its own report. Never install, build or run anything
 # of the pull request here: its commits are only fetched as git objects, and the checker only parses their files.
-# The R2 credentials are only in the steps that upload.
+# The R2 credentials are only in the steps that upload. The repository variable PUBLIC_API_REPORTS turns it on once
+# the bucket and the secrets exist.
 on:
   pull_request_target:
     branches: [trunk]
@@ -38,6 +39,7 @@ env:
 
 jobs:
   report:
+    if: vars.PUBLIC_API_REPORTS == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

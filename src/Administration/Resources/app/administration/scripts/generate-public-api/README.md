@@ -218,6 +218,7 @@ It also sets the lifecycle rules of the bucket from `compare-page/worker/lifecyc
 `compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
 
 The workflows need these repository secrets: `CLOUDFLARE_WORKERS_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment `public-api-page`, and `PUBLIC_API_R2_ENDPOINT`, `PUBLIC_API_R2_ACCESS_KEY_ID` and `PUBLIC_API_R2_SECRET_ACCESS_KEY` for the report workflow.
+Both workflows only run when the repository variable `PUBLIC_API_REPORTS` is `on`.
 
 | File | What it does |
 |---|---|

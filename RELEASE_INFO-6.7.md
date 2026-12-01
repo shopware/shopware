@@ -24,6 +24,20 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Company accounts can register without a contact person
+
+`Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.
+
+The `firstName` and `lastName` fields of `customer`, `customer_address`, `order_customer` and `order_address` carry the `AllowEmptyString` flag.
+An extension that copies them into its own `Required` field needs the flag there too, or it rejects a company account without a contact person.
+
+`customer` and `order_customer` gain a runtime field `displayName`. It holds the person name, or the company when there is no contact person. `CustomerEntity::getDisplayName()` and `OrderCustomerEntity::getDisplayName()` return it once the entity is loaded. Read the name through it instead of joining `firstName` and `lastName`:
+
+```twig
+{{ customer.displayName }}
+{{ order.orderCustomer.displayName }}
+```
+
 ### Locale codes in translations resolve to the system language first
 
 When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.

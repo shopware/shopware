@@ -148,6 +148,13 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+### Cloning a criteria copies shared aggregation filters once
+
+Cloning a `Criteria` now copies an object once when several of its aggregations or extensions reference it, and the copies reference that one copy, as in the original.
+This keeps copies of storefront listing criteria small when many property filters are selected, because each property group aggregation references the filters of all other groups.
+Filters, post filters, queries, sortings and associations are still copied per reference, so building SQL for a copy never changes its aggregations.
+If your extension clones a criteria and then changes an object inside one of its aggregations, check whether other aggregations of the copy reference the same object.
+
 ## API
 
 ### Newsletter unsubscribe accepts internationalized domains

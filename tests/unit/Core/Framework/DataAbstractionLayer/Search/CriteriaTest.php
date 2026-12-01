@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\InvalidCriteriaIdsException;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -14,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -213,5 +215,77 @@ class CriteriaTest extends TestCase
         $criteria->resetFields();
 
         static::assertSame(['description'], $criteria->getExcludedFields());
+    }
+
+    public function testCloneCopiesAFilterSharedByAggregationsOnce(): void
+    {
+        $shared = new EqualsFilter('product.active', true);
+        $criteria = new Criteria();
+        $criteria->addAggregation(new FilterAggregation('first', new CountAggregation('first-count', 'product.id'), [$shared]));
+        $criteria->addAggregation(new FilterAggregation('second', new CountAggregation('second-count', 'product.id'), [$shared]));
+
+        $copy = clone $criteria;
+
+        $first = $copy->getAggregation('first');
+        $second = $copy->getAggregation('second');
+        static::assertInstanceOf(FilterAggregation::class, $first);
+        static::assertInstanceOf(FilterAggregation::class, $second);
+        static::assertSame($first->getFilter()[0], $second->getFilter()[0]);
+        static::assertNotSame($shared, $first->getFilter()[0]);
+        static::assertEquals($shared, $first->getFilter()[0]);
+    }
+
+    public function testCloneKeepsExtensionsPointingAtTheCopiedAggregations(): void
+    {
+        $aggregation = new CountAggregation('count', 'product.id');
+        $criteria = new Criteria();
+        $criteria->addAggregation($aggregation);
+        $criteria->addExtension('listing', new ArrayStruct(['aggregation' => $aggregation]));
+
+        $copy = clone $criteria;
+
+        $extension = $copy->getExtension('listing');
+        static::assertInstanceOf(ArrayStruct::class, $extension);
+        static::assertSame($copy->getAggregation('count'), $extension->get('aggregation'));
+        static::assertNotSame($aggregation, $extension->get('aggregation'));
+    }
+
+    public function testCloneDoesNotSharePostFiltersWithAggregations(): void
+    {
+        $shared = new EqualsFilter('product.properties.id', 'red');
+        $criteria = new Criteria();
+        $criteria->addPostFilter($shared);
+        $criteria->addAggregation(new FilterAggregation('properties', new CountAggregation('count', 'product.id'), [$shared]));
+
+        $copy = clone $criteria;
+
+        $aggregation = $copy->getAggregation('properties');
+        static::assertInstanceOf(FilterAggregation::class, $aggregation);
+        $copiedPostFilter = $copy->getPostFilters()[0];
+        $copiedAggregationFilter = $aggregation->getFilter()[0];
+        static::assertInstanceOf(EqualsFilter::class, $copiedPostFilter);
+        static::assertInstanceOf(EqualsFilter::class, $copiedAggregationFilter);
+        static::assertNotSame($copiedPostFilter, $copiedAggregationFilter);
+
+        $copiedPostFilter->setResolved('TRUE');
+
+        static::assertNull($copiedAggregationFilter->getResolved());
+        static::assertNull($shared->getResolved());
+    }
+
+    public function testCloneDoesNotShareTheFiltersOfANestedCriteriaWithAggregations(): void
+    {
+        $shared = new EqualsFilter('product.active', true);
+        $criteria = new Criteria();
+        $criteria->addAggregation(new FilterAggregation('active', new CountAggregation('count', 'product.id'), [$shared]));
+        $criteria->addExtension('nested', (new Criteria())->addFilter($shared));
+
+        $copy = clone $criteria;
+
+        $aggregation = $copy->getAggregation('active');
+        $nested = $copy->getExtension('nested');
+        static::assertInstanceOf(FilterAggregation::class, $aggregation);
+        static::assertInstanceOf(Criteria::class, $nested);
+        static::assertNotSame($aggregation->getFilter()[0], $nested->getFilters()[0]);
     }
 }

@@ -299,8 +299,20 @@ describe('scripts/generate-public-api/compare-page/finding-code', () => {
             const moved = '{% block sw_example_card_moved %}x{% endblock %}';
             const { fix } = codeOf(
                 'block_moved_parent',
-                template('{% block sw_example_card_from %}', moved, '{% endblock %}', '{% block sw_example_card_to %}', '{% endblock %}'),
-                template('{% block sw_example_card_from %}', '{% endblock %}', '{% block sw_example_card_to %}', moved, '{% endblock %}'),
+                template(
+                    '{% block sw_example_card_from %}',
+                    moved,
+                    '{% endblock %}',
+                    '{% block sw_example_card_to %}',
+                    '{% endblock %}',
+                ),
+                template(
+                    '{% block sw_example_card_from %}',
+                    '{% endblock %}',
+                    '{% block sw_example_card_to %}',
+                    moved,
+                    '{% endblock %}',
+                ),
             );
 
             expect(fixed(fix)).toEqual([

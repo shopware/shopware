@@ -356,7 +356,9 @@ function fixedChange({ first, last }: Run, lines: readonly CodeLine[], isKept: (
     const indexes = Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
     const removed = indexes.filter((index) => lines[index].type === '-');
     const added = indexes.filter((index) => lines[index].type === '+');
-    const as = (type: CodeLine['type']) => (index: number): FixLine => ({ line: { type, text: lines[index].text }, from: index });
+    const as =
+        (type: CodeLine['type']) =>
+        (index: number): FixLine => ({ line: { type, text: lines[index].text }, from: index });
 
     if (removed.length === added.length) {
         return removed.flatMap((index, pair) =>

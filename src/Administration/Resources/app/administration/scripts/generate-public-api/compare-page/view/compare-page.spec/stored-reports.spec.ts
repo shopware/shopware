@@ -61,7 +61,9 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
             expect.stringMatching(/^sw_example_state_card_\w+$/),
             expect.stringMatching(/^sw_example_state_card_\w+$/),
         ]);
-        expect(codeIn('.detail__explanation')).toEqual(expect.arrayContaining(['sw_example_state_card_state', '{% parent %}']));
+        expect(codeIn('.detail__explanation')).toEqual(
+            expect.arrayContaining(['sw_example_state_card_state', '{% parent %}']),
+        );
         expect(page.wrapper.find('.detail__explanation').text()).toContain('so plugin overrides of');
 
         const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Fix');

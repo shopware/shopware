@@ -538,7 +538,7 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         const wrapper = await createWrapper();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
-        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(wrapper.vm.showModeSetting).toBe(true);
         // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
         expect(wrapper.vm.showProductCard('media')).toBe(true);
 
@@ -559,6 +559,42 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
 
         expect(deprecations).toHaveTriggered(
             'swProductDetail.showProductCard() is deprecated. Will be removed without replacement.',
+        );
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail-base');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
+         */
+        it.deprecated('v6.8.0.0')(
+            'hides the cards and fields that overrides of `showModeSetting` and `showProductCard()` hide',
+            async () => {
+                Shopware.Component.override('sw-product-detail-base', {
+                    computed: {
+                        showModeSetting() {
+                            return false;
+                        },
+                    },
+                    methods: {
+                        showProductCard(key) {
+                            return key !== 'prices';
+                        },
+                    },
+                });
+
+                const wrapper = await createWrapper();
+                await flushPromises();
+
+                expect(wrapper.get('.sw-product-detail-base__prices').attributes().style).toBe('display: none;');
+                expect(wrapper.get('.sw-product-basic-form__promotion-switch').attributes().style).toBe('display: none;');
+                expect(wrapper.get('.sw-product-detail-base__media').attributes().style).toBeFalsy();
+            },
         );
     });
 

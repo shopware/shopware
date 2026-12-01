@@ -54,6 +54,8 @@ computed
   currentUser: any
   defaultCurrency: any
   defaultFeatureSetCriteria: any
+  deprecatedAdvanceModeEnabled: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   documentVariantOperations: any  [private]
   featureSetRepository: any
   getDefaultFeatureSet: any

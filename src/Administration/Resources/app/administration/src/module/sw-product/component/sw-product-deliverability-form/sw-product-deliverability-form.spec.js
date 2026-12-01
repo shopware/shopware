@@ -115,7 +115,7 @@ describe('module/sw-product/component/sw-product-deliverability-form', () => {
         await flushPromises();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
-        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(wrapper.vm.showModeSetting).toBe(true);
         expect(deprecations).toHaveTriggered(
             'sw-product-deliverability-form.showModeSetting is deprecated. Will be removed without replacement.',
         );
@@ -126,5 +126,40 @@ describe('module/sw-product/component/sw-product-deliverability-form', () => {
         await flushPromises();
 
         expect(wrapper.findByLabel('sw-product.settingsForm.labelStock').element.value).toBe('0');
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-deliverability-form');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
+            Shopware.Component.override('sw-product-deliverability-form', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
+            });
+
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            [
+                '.product-deliverability-form__delivery-time',
+                '.sw-product-deliverability__restock-field',
+                '.sw-product-deliverability__shipping-free',
+                '.sw-product-deliverability__min-purchase',
+                '.sw-product-deliverability__purchase-step',
+                '.sw-product-deliverability__max-purchase',
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(false);
+            });
+        });
     });
 });

@@ -79,9 +79,6 @@ describe('module/sw-product/component/sw-product-category-form', () => {
                         getConfig: () => Promise.resolve(),
                         getValues: () => Promise.resolve(defaultSalesChannelData),
                     },
-                    feature: {
-                        isActive: () => true,
-                    },
                 },
             },
         });
@@ -138,9 +135,40 @@ describe('module/sw-product/component/sw-product-category-form', () => {
         await flushPromises();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
-        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(wrapper.vm.showModeSetting).toBe(true);
         expect(deprecations).toHaveTriggered(
             'sw-product-category-form.showModeSetting is deprecated. Will be removed without replacement.',
         );
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-category-form');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
+            Shopware.Component.override('sw-product-category-form', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
+            });
+
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            [
+                '.sw-product-category-form__tag-field-wrapper',
+                '.sw-product-category-form__search-keyword-field',
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(false);
+            });
+        });
     });
 });

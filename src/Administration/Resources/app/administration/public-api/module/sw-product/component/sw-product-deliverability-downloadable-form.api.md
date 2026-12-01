@@ -14,6 +14,9 @@ component sw-product-deliverability-downloadable-form  private  js  [private]
 mixins
   placeholder  [private]
 
+inject
+  feature  [private]
+
 props
   disabled?: boolean  default=false  [private]
 
@@ -23,6 +26,7 @@ data
   showOrderQuantitySetting: any  [private]
 
 computed
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private] [private]
   isLimitedToOneUnit: any  [private]
   parentProduct: any  [private]
   product: any  [private]
@@ -47,7 +51,7 @@ blocks
   sw_product_deliverability_downloadable_form  [private]
     sw_product_deliverability_downloadable_form_available_stock_field  [private]
     sw_product_deliverability_downloadable_form_delivery_time_field  [private]
-    sw_product_deliverability_downloadable_form_is_closeout_field  [private]
+    sw_product_deliverability_downloadable_form_is_closeout_field  [after v-if] [private]
     sw_product_deliverability_downloadable_form_max_purchase_field  [private]
     sw_product_deliverability_downloadable_form_min_purchase_field  [private]
     sw_product_deliverability_downloadable_form_order_quantity_switch  [private]

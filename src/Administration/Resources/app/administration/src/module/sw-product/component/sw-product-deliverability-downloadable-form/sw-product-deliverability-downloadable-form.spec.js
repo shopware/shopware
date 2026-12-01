@@ -150,7 +150,7 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         await flushPromises();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
-        expect(wrapper.vm.showModeSetting).toBe(false);
+        expect(wrapper.vm.showModeSetting).toBe(true);
         expect(deprecations).toHaveTriggered(
             'sw-product-deliverability-downloadable-form.showModeSetting is deprecated. Will be removed without replacement.',
         );
@@ -281,5 +281,37 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
 
         expect(product().isCloseout).toBeNull();
         expect(product().stock).toBe(20);
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-deliverability-downloadable-form');
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
+            Shopware.Component.override('sw-product-deliverability-downloadable-form', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
+            });
+
+            wrapper = await createWrapper({ maxPurchase: 5 });
+            await flushPromises();
+
+            [
+                '.product-deliverability-downloadable-form__delivery-time',
+                '.product-deliverability-downloadable-form__order-quantity-switch',
+                ...orderQuantityFieldsClassName,
+            ].forEach((item) => {
+                expect(wrapper.find(item).exists()).toBe(false);
+            });
+        });
     });
 });

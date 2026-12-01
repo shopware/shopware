@@ -7,6 +7,7 @@ import template from './sw-product-detail.html.twig';
 import errorConfiguration from './error.cfg.json';
 import './sw-product-detail.scss';
 import '../../page/sw-product-detail/store';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Context, Mixin, EntityDefinition } = Shopware;
 const { Criteria, ChangesetGenerator } = Shopware.Data;
@@ -195,6 +196,28 @@ export default {
             return Shopware.Store.get('swProductDetail').advanceModeEnabled;
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `advanceModeEnabled`
+         *
+         * Reads `advanceModeEnabled` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedAdvanceModeEnabled() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'advanceModeEnabled');
+        },
+
         productDetailTabs() {
             const createRouteTab = (label, routeName, additionalProperties = {}) => {
                 const route = {
@@ -279,6 +302,14 @@ export default {
         parentProductRoute() {
             if (!this.isChild || !this.product?.parentId) {
                 return null;
+            }
+
+            // @deprecated tag:v6.8.0 - Will be removed, a variant always leads back to the variant overview since the advanced mode was removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                return {
+                    name: this.deprecatedAdvanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                    params: { id: this.product.parentId },
+                };
             }
 
             return {

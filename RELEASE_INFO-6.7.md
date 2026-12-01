@@ -211,7 +211,8 @@ Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.la
 ### Product detail page shows all tabs, cards and fields
 
 The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.
-The page now always shows all of them.
+The page now always shows all of them: the getters `showModeSetting` and `advanceModeEnabled` and the action `showProductCard()` of the `swProductDetail` store always return `true`.
+An extension that overrides one of the members below to hide a tab, card or field keeps doing so until v6.8.0.
 The members that read the advanced mode are deprecated and will be removed in v6.8.0 without replacement:
 
 - `sw-product-detail`: `showModeSetting`, `advanceModeEnabled` and `modeSettings`

@@ -167,15 +167,15 @@ const swProductDetail = Shopware.Store.register({
         /**
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
-        showModeSetting(state): boolean {
-            return !!state.product?.parentId || this.advanceModeEnabled;
+        showModeSetting(): boolean {
+            return true;
         },
 
         /**
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
-        advanceModeEnabled(state): boolean {
-            return !!state.advancedModeSetting.value?.advancedMode.enabled;
+        advanceModeEnabled(): boolean {
+            return true;
         },
 
         productType(state): string {
@@ -210,23 +210,14 @@ const swProductDetail = Shopware.Store.register({
         /**
          * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
          */
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still pass the card key until the action is removed
         showProductCard(key: string) {
             Shopware.Feature.triggerDeprecationOrThrow(
                 'V6_8_0_0',
                 'swProductDetail.showProductCard() is deprecated. Will be removed without replacement.',
             );
 
-            if (this.product?.parentId) {
-                return true;
-            }
-
-            const cardKeys = ['essential_characteristics', 'custom_fields', 'labelling'];
-
-            if (cardKeys.includes(key) && !this.showModeSetting) {
-                return false;
-            }
-
-            return this.modeSettings?.includes(key);
+            return true;
         },
 
         setCustomFields(fieldSet: { id: EntityKey<'custom_field_set'> }) {

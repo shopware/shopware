@@ -97,4 +97,38 @@ describe('module/sw-product/page/sw-product-detail back button', () => {
 
         expect(backButton(wrapper)).toEqual({ route: null, label: '' });
     });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
+            Shopware.Component.override('sw-product-detail', {
+                methods: { createdComponent() {} },
+            });
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-08-10-administration-javascript-deprecation-guards.md
+         * @deprecated tag:v6.8.0 - Test will be removed together with `advanceModeEnabled`.
+         */
+        it.deprecated('v6.8.0.0')(
+            'leads a variant back to the main product when an override of `advanceModeEnabled` says so',
+            async () => {
+                Shopware.Component.override('sw-product-detail', {
+                    computed: {
+                        advanceModeEnabled() {
+                            return false;
+                        },
+                    },
+                });
+
+                wrapper = await createWrapper();
+
+                expect(backButton(wrapper).route).toEqual({
+                    name: 'sw.product.detail.base',
+                    params: { id: 'parent-id' },
+                });
+            },
+        );
+    });
 });

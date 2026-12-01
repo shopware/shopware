@@ -15,6 +15,7 @@ mixins
 
 inject
   acl
+  feature
   mediaDefaultFolderService
   repositoryFactory
 
@@ -27,6 +28,7 @@ data
 
 computed
   customFieldSets: any
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   isDownloadCardVisible: any
   isDownloadExternallyManaged: any
   isLoading: any
@@ -44,6 +46,7 @@ computed
 methods
   addMedia(media: any): Promise<any>
   createdComponent(): any
+  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.8.0] [private]
   getMediaDefaultFolderId(): any
   isExistingMedia(media: any): any
   isSpatial(productMedia: any): any

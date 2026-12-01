@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Asset;
 use League\Flysystem\Filesystem as Flysystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetInstallCommand;
@@ -136,41 +137,59 @@ class AssetInstallCommandTest extends TestCase
         $testAssetFilesystem->delete('asset-manifest.json');
     }
 
-    public function testItSkipsAnAppWithoutItsOwnAssetDirectoryAndInstallsTheNextApp(): void
+    #[DataProvider('refusedAppAssetsProvider')]
+    public function testItSkipsAnAppWithRefusedAssetsAndCopiesTheNextApp(AdapterException $refusal): void
     {
-        $assetFilesystem = new Flysystem(new InMemoryFilesystemAdapter());
-        $fixturePath = Path::canonicalize(__DIR__ . '/../../App/Manifest/_fixtures/test');
         $activeAppsLoader = static::createStub(ActiveAppsLoader::class);
         $activeAppsLoader->method('getActiveApps')->willReturn([
-            ['name' => '..Bundle', 'path' => 'custom/apps/..Bundle', 'author' => 'shopware AG'],
-            ['name' => 'test', 'path' => 'custom/apps/test', 'author' => 'shopware AG'],
+            ['name' => 'RefusedApp', 'path' => 'custom/apps/RefusedApp', 'author' => 'shopware AG'],
+            ['name' => 'NextApp', 'path' => 'custom/apps/NextApp', 'author' => 'shopware AG'],
         ]);
-        $kernel = static::createStub(KernelInterface::class);
+        $copiedApps = [];
+        $assetService = static::createStub(AssetService::class);
+        $assetService->method('copyAssetsFromApp')->willReturnCallback(static function (string $appName) use ($refusal, &$copiedApps): void {
+            if ($appName === 'RefusedApp') {
+                throw $refusal;
+            }
 
-        $runner = new CommandTester(new AssetInstallCommand(
-            $kernel,
-            new AssetService(
-                $assetFilesystem,
-                new Flysystem(new InMemoryFilesystemAdapter()),
-                $kernel,
-                static::createStub(KernelPluginLoader::class),
-                static::createStub(CacheInvalidator::class),
-                new StaticSourceResolver(['test' => new UtilFilesystem($fixturePath)]),
-                static::createStub(ParameterBagInterface::class),
-                new EventDispatcher(),
-            ),
-            $activeAppsLoader,
-        ));
+            $copiedApps[] = $appName;
+        });
+
+        $runner = new CommandTester(new AssetInstallCommand(static::createStub(KernelInterface::class), $assetService, $activeAppsLoader));
 
         static::assertSame(Command::SUCCESS, $runner->execute([]));
-        $display = (string) preg_replace('/\s+/', ' ', $runner->getDisplay());
         static::assertStringContainsString(
-            'Skipped the files of app ..Bundle: ' . AdapterException::invalidAssetDirectory('..Bundle')->getMessage(),
-            $display,
+            'Skipped the files of app RefusedApp: ' . $refusal->getMessage(),
+            (string) preg_replace('/\s+/', ' ', $runner->getDisplay()),
         );
-        static::assertStringContainsString('Copied the files of all bundles, but skipped the files of these apps: ..Bundle', $display);
-        static::assertStringNotContainsString('Successfully copied all bundle files', $display);
-        static::assertTrue($assetFilesystem->has('bundles/test/asset.txt'));
+        static::assertSame(['NextApp'], $copiedApps);
+    }
+
+    /**
+     * @return iterable<string, array{AdapterException}>
+     */
+    public static function refusedAppAssetsProvider(): iterable
+    {
+        yield 'app without an asset directory of its own' => [AdapterException::invalidAssetDirectory('RefusedApp')];
+        yield 'app that uses the asset directory of a bundle' => [AdapterException::assetDirectoryInUse('RefusedApp', 'RefusedAppBundle')];
+        yield 'app with a file outside of its asset directory' => [AdapterException::invalidAssetPath('bundles/refusedapp', '..\\app.js')];
+    }
+
+    public function testItFailsWhenAnAppCannotBeCopiedForAnotherReason(): void
+    {
+        $failure = AdapterException::invalidArgument('The upload listener failed.');
+        $activeAppsLoader = static::createStub(ActiveAppsLoader::class);
+        $activeAppsLoader->method('getActiveApps')->willReturn([
+            ['name' => 'TestApp', 'path' => 'custom/apps/TestApp', 'author' => 'shopware AG'],
+        ]);
+        $assetService = static::createStub(AssetService::class);
+        $assetService->method('copyAssetsFromApp')->willThrowException($failure);
+
+        $runner = new CommandTester(new AssetInstallCommand(static::createStub(KernelInterface::class), $assetService, $activeAppsLoader));
+
+        $this->expectExceptionObject($failure);
+
+        $runner->execute([]);
     }
 
     private function getBundle(): ExampleBundle

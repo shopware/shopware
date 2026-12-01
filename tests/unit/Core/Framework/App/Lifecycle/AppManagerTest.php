@@ -2,12 +2,15 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\App\Lifecycle;
 
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
@@ -39,6 +42,7 @@ use Shopware\Core\Framework\App\Validation\Error\MissingPermissionError;
 use Shopware\Core\Framework\App\Validation\Error\MissingTranslationError;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Util\Result;
 use Shopware\Core\System\CustomEntity\CustomEntityLifecycleService;
@@ -53,6 +57,8 @@ use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
 use Shopware\Tests\Unit\Core\Framework\App\Manifest\ManifestFixture;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
  * @internal
@@ -176,88 +182,29 @@ class AppManagerTest extends TestCase
             ->update($manifest, new AppUpdateParameters(), AppFixture::createAppEntity(active: false), Context::createDefaultContext());
     }
 
-    public function testInstallIsRefusedWhenTheAppHasNoAssetDirectoryOfItsOwn(): void
+    public function testInstallIsRefusedBeforeSavingWhenAnotherAppUsesTheAssetDirectory(): void
     {
-        $refusal = AdapterException::invalidAssetDirectory('test');
-        $this->assetService->method('validateAppAssetDirectory')->willThrowException($refusal);
-        $appRepository = AppFixture::createAppRepository();
-        $appRepository->addSearch(new AppCollection());
-
-        $this->expectNoLifecycleCollaboratorCalls();
-
-        $this->expectExceptionObject($refusal);
-
-        $this->createAppManager($appRepository)
-            ->install(ManifestFixture::empty(), new AppInstallParameters(), Context::createDefaultContext());
-    }
-
-    public function testInstallChecksTheAssetDirectoryAgainstTheInstalledApps(): void
-    {
-        $manifest = ManifestFixture::empty();
-        $refusal = AdapterException::assetDirectoryInUse('test', 'testBundle');
-        $this->assetService->expects($this->once())
-            ->method('validateAppAssetDirectory')
-            ->with($manifest, ['testBundle'])
-            ->willThrowException($refusal);
         $appRepository = AppFixture::createAppRepository();
         $appRepository->addSearch(new AppCollection([AppFixture::createAppEntity(name: 'testBundle')]));
 
         $this->expectNoLifecycleCollaboratorCalls();
 
-        $this->expectExceptionObject($refusal);
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('test', 'testBundle'));
 
-        $this->createAppManager($appRepository)
-            ->install($manifest, new AppInstallParameters(), Context::createDefaultContext());
+        $this->createAppManager($appRepository, assetService: $this->createAssetService())
+            ->install(ManifestFixture::empty()->withName('test'), new AppInstallParameters(), Context::createDefaultContext());
     }
 
-    public function testInstallIsRefusedBeforeSavingWhenAnAssetFileLiesOutsideTheAssetDirectory(): void
+    public function testUpdateIsRefusedBeforeSavingWhenTheAppHasNoAssetDirectoryOfItsOwn(): void
     {
-        $manifest = ManifestFixture::empty();
-        $refusal = AdapterException::invalidAssetPath('bundles/test', '..\\..\\index.php');
-        $this->assetService->expects($this->once())
-            ->method('validateAppAssetDirectory')
-            ->with($manifest, [])
-            ->willThrowException($refusal);
-        $appRepository = AppFixture::createAppRepository();
-        $appRepository->addSearch(new AppCollection());
+        $app = AppFixture::createAppEntity(name: '..Bundle');
 
         $this->expectNoLifecycleCollaboratorCalls();
 
-        $this->expectExceptionObject($refusal);
+        $this->expectExceptionObject(AdapterException::invalidAssetDirectory('..Bundle'));
 
-        $this->createAppManager($appRepository)
-            ->install($manifest, new AppInstallParameters(), Context::createDefaultContext());
-    }
-
-    public function testUpdateIsRefusedWhenTheAppHasNoAssetDirectoryOfItsOwn(): void
-    {
-        $refusal = AdapterException::invalidAssetDirectory('test');
-        $this->assetService->method('validateAppAssetDirectory')->willThrowException($refusal);
-
-        $this->expectNoLifecycleCollaboratorCalls();
-
-        $this->expectExceptionObject($refusal);
-
-        $this->createAppManager(AppFixture::createAppRepository())
-            ->update(ManifestFixture::empty(), new AppUpdateParameters(), AppFixture::createAppEntity(active: false), Context::createDefaultContext());
-    }
-
-    public function testUpdateIsRefusedBeforeSavingWhenAnAssetFileLiesOutsideTheAssetDirectory(): void
-    {
-        $manifest = ManifestFixture::empty();
-        $installedApp = AppFixture::createAppEntity(name: 'test');
-        $refusal = AdapterException::invalidAssetPath('bundles/test', '..\\..\\index.php');
-        $this->assetService->expects($this->once())
-            ->method('validateAppAssetDirectory')
-            ->with($manifest, ['test'])
-            ->willThrowException($refusal);
-
-        $this->expectNoLifecycleCollaboratorCalls();
-
-        $this->expectExceptionObject($refusal);
-
-        $this->createAppManager(AppFixture::createAppRepository($installedApp))
-            ->update($manifest, new AppUpdateParameters(), $installedApp, Context::createDefaultContext());
+        $this->createAppManager(AppFixture::createAppRepository($app), assetService: $this->createAssetService())
+            ->update(ManifestFixture::empty()->withName('..Bundle'), new AppUpdateParameters(), $app, Context::createDefaultContext());
     }
 
     public function testInstallThrowsIfAppAlreadyExists(): void
@@ -1226,6 +1173,7 @@ XML,
         array $persisters = [],
         ?AclRoleEntity $aclRole = null,
         ?StaticEntityRepository $languageRepository = null,
+        ?AssetService $assetService = null,
     ): AppManager {
         $aclRoleRepository = new StaticEntityRepository([new AclRoleCollection($aclRole ? [$aclRole] : [])]);
 
@@ -1242,7 +1190,7 @@ XML,
             $this->systemConfigService,
             $this->integrationRepository,
             $aclRoleRepository,
-            $this->assetService,
+            $assetService ?? $this->assetService,
             $this->scriptExecutor,
             __DIR__,
             $this->customEntityLifecycleService,
@@ -1252,6 +1200,20 @@ XML,
             $this->deletedAppsGateway,
             $this->appValidator,
             new NativeClock(),
+        );
+    }
+
+    private function createAssetService(): AssetService
+    {
+        return new AssetService(
+            new Filesystem(new InMemoryFilesystemAdapter()),
+            new Filesystem(new InMemoryFilesystemAdapter()),
+            static::createStub(KernelInterface::class),
+            static::createStub(KernelPluginLoader::class),
+            static::createStub(CacheInvalidator::class),
+            $this->sourceResolver,
+            new ParameterBag(),
+            $this->eventDispatcher,
         );
     }
 

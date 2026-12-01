@@ -280,7 +280,7 @@ class AppManager
 
     private function validateApp(Manifest $manifest, Context $context): void
     {
-        $this->assetService->validateAppAssetDirectory($manifest, $this->loadInstalledAppNames($context));
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
 
         $result = $this->appValidator->validate($manifest, $context);
 
@@ -374,11 +374,11 @@ class AppManager
 
     private function removeApp(AppEntity $app, Context $context, bool $keepUserData): void
     {
-        $installedAppNames = $this->loadInstalledAppNames($context);
+        $allAppNames = $this->loadAllAppNames($context);
 
         $this->removeAppAndAclRole($app, $context, $keepUserData, true);
 
-        $this->assetService->removeAssetsOfApp($app->getName(), $installedAppNames);
+        $this->assetService->removeAssetsOfApp($app->getName(), $allAppNames);
 
         $event = new PostAppDeletedEvent($app->getName(), $app->getSourceType(), $context, $keepUserData);
         $this->eventDispatcher->dispatch($event);
@@ -654,7 +654,7 @@ class AppManager
     /**
      * @return list<string>
      */
-    private function loadInstalledAppNames(Context $context): array
+    private function loadAllAppNames(Context $context): array
     {
         $criteria = new Criteria();
         $criteria->addFields(['name']);

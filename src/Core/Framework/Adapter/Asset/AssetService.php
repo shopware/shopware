@@ -174,13 +174,13 @@ class AssetService
     /**
      * @internal
      *
-     * @param list<string> $installedAppNames
+     * @param list<string> $allAppNames
      *
      * @throws \JsonException
      * @throws FilesystemException
      * @throws UnableToDeleteDirectory
      */
-    public function removeAssetsOfApp(string $appName, array $installedAppNames): void
+    public function removeAssetsOfApp(string $appName, array $allAppNames): void
     {
         $assetDirectory = $this->getAssetDirectory($appName);
 
@@ -188,9 +188,10 @@ class AssetService
             return;
         }
 
-        foreach ($installedAppNames as $installedAppName) {
-            if (mb_strtolower($installedAppName) !== mb_strtolower($appName)
-                && $this->getAssetDirectory($installedAppName) === $assetDirectory) {
+        foreach ($allAppNames as $otherAppName) {
+            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($otherAppName) === $assetDirectory
+            ) {
                 return;
             }
         }
@@ -201,20 +202,21 @@ class AssetService
     /**
      * @internal
      *
-     * @param list<string> $installedAppNames
+     * @param list<string> $allAppNames
      *
      * @throws AdapterException if the app has no asset directory of its own below "bundles" or a file in "Resources/public" lies outside of it
      */
-    public function validateAppAssetDirectory(Manifest $manifest, array $installedAppNames): void
+    public function validateAppAssetDirectory(Manifest $manifest, array $allAppNames): void
     {
         $appName = $manifest->getMetadata()->getName();
         $assetDirectory = $this->getAppAssetDirectory($appName);
 
-        foreach ($installedAppNames as $installedAppName) {
+        foreach ($allAppNames as $otherAppName) {
             // App names are unique regardless of case, so a different spelling of the same name is the app itself.
-            if (mb_strtolower($installedAppName) !== mb_strtolower($appName)
-                && $this->getAssetDirectory($installedAppName) === $assetDirectory) {
-                throw AdapterException::assetDirectoryInUse($appName, $installedAppName);
+            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($otherAppName) === $assetDirectory
+            ) {
+                throw AdapterException::assetDirectoryInUse($appName, $otherAppName);
             }
         }
 

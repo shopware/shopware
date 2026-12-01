@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Adapter\Asset\AssetInstallCommand;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Util\Filesystem as UtilFilesystem;
@@ -121,7 +122,8 @@ class AssetInstallCommandTest extends TestCase
                 static::createStub(CacheInvalidator::class),
                 new StaticSourceResolver(['test' => new UtilFilesystem($fixturePath)]),
                 static::createStub(ParameterBagInterface::class),
-                new EventDispatcher()
+                new EventDispatcher(),
+                appAssetFileFilter: new AppAssetFileFilter(['txt']),
             ),
             $activeAppsLoaderMock
         );

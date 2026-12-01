@@ -328,7 +328,7 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
      * The search used a term, which matches only the technical name and the type of a custom field,
      * while the grid shows its label.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/23250
+     * @see https://github.com/shopware/shopware/pull/23585
      */
     describe('search', () => {
         const session = Shopware.Store.get('session');

@@ -2,7 +2,7 @@
 
 namespace Shopware\Core\Framework\Adapter\Twig;
 
-use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
@@ -29,11 +29,6 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
      */
     private array $resultCache = [];
 
-    // INVARIANT: hash of the full built hierarchy including app versions, set together with $namespaceHierarchy.
-    private string $namespaceHierarchyHash = '';
-
-    private ?string $templateClassSuffix = null;
-
     /**
      * @internal
      */
@@ -41,24 +36,9 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         private readonly Environment $twig,
         private readonly LoaderInterface $loader,
         private readonly string $cacheDir,
-        private readonly NamespaceHierarchyBuilder $namespaceHierarchyBuilder,
+        private readonly CurrentNamespaceHierarchy $currentNamespaceHierarchy,
         private readonly TemplateScopeDetector $templateScopeDetector,
     ) {
-    }
-
-    /**
-     * Makes the class names of templates compiled by the injected Twig environment depend on this finder's
-     * namespace hierarchy and template scopes. Has no effect for an environment other than {@see TwigEnvironment}.
-     *
-     * @internal only the container calls this on the finder service, so other finders never rebind the shared environment
-     */
-    public function bindTemplateClassSuffix(): void
-    {
-        // WHY: `sw_extends` and static `sw_include` targets are resolved at compile time, and PHP keeps a declared template
-        // class for the whole process, so a class compiled for one hierarchy must not be reused for another after reset().
-        if ($this->twig instanceof TwigEnvironment) {
-            $this->twig->setTemplateClassSuffixResolver($this->getTemplateClassSuffix(...));
-        }
     }
 
     public function getTemplateName(string $template): string
@@ -90,9 +70,10 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
     public function reset(): void
     {
         $this->namespaceHierarchy = null;
-        $this->namespaceHierarchyHash = '';
         $this->resultCache = [];
-        $this->templateClassSuffix = null;
+        // WHY: document and sales channel file rendering reset the finder after switching the theme within a request,
+        // where `kernel.reset` does not run.
+        $this->currentNamespaceHierarchy->reset();
     }
 
     private function resolve(string $template, bool $ignoreMissing, ?string $source): string
@@ -181,33 +162,26 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Build hierarchy: returns ['Storefront' => -2, 'PayPal' => 0, 'MyTheme' => 1]
-        $namespaceHierarchy = $this->namespaceHierarchyBuilder->buildHierarchy();
-        $this->namespaceHierarchyHash = Hasher::hash($namespaceHierarchy);
+        // Hierarchy of the current reset cycle, an app namespace maps to its version:
+        // ['Storefront' => -2, 'MyApp' => '1.0.0', 'MyTheme' => 1]
+        $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
         // Different hierarchies get different cache directories
-        $this->defineCache($this->namespaceHierarchyHash);
+        $this->defineCache($namespaceHierarchy);
 
-        // Final step: Extract keys only, discarding priority values
+        // Final step: Extract keys only, discarding the values
         // Transforms: ['Storefront' => -2, 'PayPal' => 0] → ['Storefront', 'PayPal']
         return $this->namespaceHierarchy = array_keys($namespaceHierarchy);
     }
 
-    // SYNC-WITH: ConfigurableFilesystemCache::generateKey() keys the compiled template file by the same hierarchy hash
-    // and scopes, which defineCache() hands to it.
-    private function getTemplateClassSuffix(): string
-    {
-        if ($this->templateClassSuffix === null) {
-            $this->getNamespaceHierarchy();
-            $this->templateClassSuffix = Hasher::hash($this->namespaceHierarchyHash . implode('', $this->templateScopeDetector->getScopes()));
-        }
-
-        return $this->templateClassSuffix;
-    }
-
-    private function defineCache(string $configHash): void
+    /**
+     * @param array<string, int|string> $queue
+     */
+    private function defineCache(array $queue): void
     {
         if ($this->twig->getCache(false) instanceof FilesystemCache) {
+            $configHash = Hasher::hash($queue);
+
             $fileSystemCache = new ConfigurableFilesystemCache($this->cacheDir);
             $fileSystemCache->setConfigHash($configHash);
             $fileSystemCache->setTemplateScopes($this->templateScopeDetector->getScopes());

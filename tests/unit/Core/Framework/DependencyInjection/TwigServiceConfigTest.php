@@ -4,12 +4,14 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
+use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Bundle\MonologBundle\DependencyInjection\MonologExtension;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * @internal
@@ -28,11 +30,22 @@ class TwigServiceConfigTest extends TestCase
         $loader->load(__DIR__ . '/../../../../../src/Core/Framework/DependencyInjection/services.php');
     }
 
-    public function testTemplateFinderServiceBindsTheTwigEnvironment(): void
+    public function testCurrentNamespaceHierarchyIsResetBetweenRequests(): void
     {
-        static::assertTrue(
-            $this->container->getDefinition(TemplateFinder::class)->hasMethodCall('bindTemplateClassSuffix'),
-            \sprintf('Service "%s" does not call bindTemplateClassSuffix', TemplateFinder::class),
+        static::assertSame(
+            [['method' => 'reset']],
+            $this->container->getDefinition(CurrentNamespaceHierarchy::class)->getTag('kernel.reset'),
+        );
+    }
+
+    public function testTwigLoaderIsDecoratedWithTheHierarchyAwareLoader(): void
+    {
+        $decorator = $this->container->getDefinition(HierarchyAwareLoader::class);
+
+        static::assertSame(['twig.loader', null, 0], $decorator->getDecoratedService());
+        static::assertEquals(
+            [new Reference(HierarchyAwareLoader::class . '.inner'), new Reference(CurrentNamespaceHierarchy::class)],
+            $decorator->getArguments(),
         );
     }
 }

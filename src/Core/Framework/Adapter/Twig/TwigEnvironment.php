@@ -22,11 +22,6 @@ class TwigEnvironment extends Environment implements ResetInterface
     private ?\DateTimeZone $configuredTimezone = null;
 
     /**
-     * @var (\Closure(): string)|null
-     */
-    private ?\Closure $templateClassSuffixResolver = null;
-
-    /**
      * @param array<string, mixed> $options
      */
     public function __construct(LoaderInterface $loader, array $options = [])
@@ -35,31 +30,6 @@ class TwigEnvironment extends Environment implements ResetInterface
         $options['use_yield'] = true;
 
         parent::__construct($loader, $options);
-    }
-
-    /**
-     * Appends the resolver's result to every template class name, so templates compiled for different
-     * resolver results never share a PHP class within one process.
-     *
-     * @param \Closure(): string $resolver called on every template class lookup; must return a valid PHP class name fragment
-     */
-    public function setTemplateClassSuffixResolver(\Closure $resolver): void
-    {
-        $this->templateClassSuffixResolver = $resolver;
-    }
-
-    // WHY: the loader cache key is Twig's only public input to the class name, and createTemplate() bypasses it with an ArrayLoader,
-    // so this overrides the upstream-`@internal` method; TwigEnvironmentTest::testRendersEmbeddedTemplatesWithSuffixResolver guards it.
-    public function getTemplateClass(string $name, ?int $index = null): string
-    {
-        if ($this->templateClassSuffixResolver === null) {
-            return parent::getTemplateClass($name, $index);
-        }
-
-        $class = parent::getTemplateClass($name) . '_' . ($this->templateClassSuffixResolver)();
-
-        // SYNC-WITH: \Twig\Environment::loadTemplate() derives an embedded template's class by appending `___<index>` to the main class.
-        return $index === null ? $class : $class . '___' . $index;
     }
 
     /**

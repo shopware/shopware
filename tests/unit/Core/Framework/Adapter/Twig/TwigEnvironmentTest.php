@@ -10,7 +10,6 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Twig\Attribute\YieldReady;
 use Twig\Compiler;
-use Twig\Environment;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\CoreExtension;
 use Twig\Extension\GlobalsInterface;
@@ -133,38 +132,6 @@ class TwigEnvironmentTest extends TestCase
         $environment->reset();
 
         static::assertSame('second request', $environment->render('test'));
-    }
-
-    public function testTemplateClassMatchesTwigWithoutSuffixResolver(): void
-    {
-        $loader = new ArrayLoader(['test' => 'test']);
-
-        static::assertSame(
-            (new Environment($loader, ['use_yield' => true]))->getTemplateClass('test', 2),
-            (new TwigEnvironment($loader))->getTemplateClass('test', 2),
-        );
-    }
-
-    public function testSuffixResolverIsAppendedBeforeTheEmbeddedTemplateIndex(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['test' => 'test']));
-        $templateClass = $environment->getTemplateClass('test');
-
-        $environment->setTemplateClassSuffixResolver(static fn (): string => 'suffix');
-
-        static::assertSame($templateClass . '_suffix', $environment->getTemplateClass('test'));
-        static::assertSame($templateClass . '_suffix___2', $environment->getTemplateClass('test', 2));
-    }
-
-    public function testRendersEmbeddedTemplatesWithSuffixResolver(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader([
-            'page' => '{% embed "frame" %}{% block content %}embedded with suffix{% endblock %}{% endembed %}',
-            'frame' => '[{% block content %}{% endblock %}]',
-        ]));
-        $environment->setTemplateClassSuffixResolver(static fn (): string => 'suffix');
-
-        static::assertSame('[embedded with suffix]', $environment->render('page'));
     }
 
     public function testMarkupEscapeIsWorkingCorrectly(): void

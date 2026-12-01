@@ -23,6 +23,8 @@ interface BaseCodemod {
     action?: CodemodAction;
     /** Heading `--list` groups the codemods of a major under. */
     group?: string;
+    /** Extensions the codemod leaves alone, by name: the ones that provide what it marks. */
+    skipExtensions?: string[];
 }
 
 export interface EslintCodemod extends BaseCodemod {
@@ -325,6 +327,8 @@ export const CODEMODS: Codemod[] = [
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-agentic-commerce-ui',
         scope: 'both',
+        // It brings the UI itself when the core does not.
+        skipExtensions: ['SwagAgenticCommerce'],
     },
     {
         id: 'media-grid-deselect',

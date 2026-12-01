@@ -384,10 +384,13 @@ async function upgradeExtension(
     options: { projectRoot: string; administrationRoot: string; codemods: Codemod[]; optIns: string[]; write: boolean },
 ): Promise<ExtensionUpgrade> {
     const upgrade = emptyUpgrade(project);
+    const codemods = options.codemods.filter(
+        (codemod) => !codemod.skipExtensions?.some((name) => matchesProjectName(project, name)),
+    );
     const isEnabled = (codemod: Codemod) => !codemod.optIn || options.optIns.includes(codemod.id);
-    const enabled = options.codemods.filter(isEnabled);
+    const enabled = codemods.filter(isEnabled);
     // Opt-ins nobody requested only run as a dry probe that the report points out; it must never fail the run.
-    const probed = options.codemods.filter((codemod) => !isEnabled(codemod));
+    const probed = codemods.filter((codemod) => !isEnabled(codemod));
     const context = {
         administrationRoot: options.administrationRoot,
         extensionRoot: path.join(options.projectRoot, project.basePath),
@@ -405,7 +408,7 @@ async function upgradeExtension(
         probe.tallies.forEach((tally, id) => tallies.set(id, { ...tally, manual: [] }));
     }
 
-    upgrade.codemods = options.codemods.map((codemod) => {
+    upgrade.codemods = codemods.map((codemod) => {
         const tally = tallies.get(codemod.id);
 
         return {

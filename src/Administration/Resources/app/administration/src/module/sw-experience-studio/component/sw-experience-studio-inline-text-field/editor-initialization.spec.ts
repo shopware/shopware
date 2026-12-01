@@ -107,18 +107,34 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
 
     it('keeps a token as text when the parse response of a reloaded external value omits it', async () => {
         const parseInlineMappingTokens = jest.fn((_text: string, revision: number) =>
-            Promise.resolve({ revision, tokens: [] }),
+            Promise.resolve({
+                revision,
+                tokens: [
+                    {
+                        path: 'product.name',
+                        match: '{{map:product.name}}',
+                        canonicalToken: '{{map:product.name}}',
+                        offset: 3,
+                        insideMarkup: false,
+                        malformed: false,
+                    },
+                ],
+            }),
         );
         jest.spyOn(Shopware, 'Service').mockReturnValue({ parseInlineMappingTokens } as never);
         wrapper = mount(
             inlineTextFieldComponent as never,
             {
-                props: { value: '<p>Initial text</p>' },
+                props: { value: '<p>{{map:product.name}} initial</p>' },
                 global: { stubs: { 'sw-text-editor-toolbar-button-link': true } },
             } as never,
         );
         await flushPromises();
+        expect(wrapper.find('.sw-experience-studio-mapping-token').text()).toBe('product.name');
 
+        parseInlineMappingTokens.mockImplementation((_text: string, revision: number) =>
+            Promise.resolve({ revision, tokens: [] }),
+        );
         await wrapper.setProps({ value: '<p>{{map:product.name}} restored</p>' });
         await flushPromises();
 

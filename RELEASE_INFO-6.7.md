@@ -93,6 +93,12 @@ Integrations that called `POST /api/_action/index-products` after moving a categ
 The Administration category tree no longer sends these requests after a drag and drop.
 Its `syncProducts()` and `indexProducts()` methods and its `productRepository` computed property are deprecated and will be removed in 6.8.
 
+### Memoized product search configuration
+
+Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
+The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
+The PHP class is deprecated and will be removed in 6.8.
+
 ### Environment-specific bundle and plugin configuration
 
 Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.

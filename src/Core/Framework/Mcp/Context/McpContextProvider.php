@@ -44,12 +44,7 @@ class McpContextProvider implements McpContextProviderInterface
             return $context;
         }
 
-        // An HTTP request reached a Shopware MCP tool without an authenticated Admin API context. This
-        // happens when the tool is served outside api.mcp.endpoint, e.g. through the MCP bundle's own
-        // HTTP transport (the default server a Flex recipe configures), or on a route whose context has
-        // another source. Falling back to the all-privileged system context, or using a context that
-        // is not an AdminApiSource (Context::isAllowed() grants everything to those), would let the
-        // caller run every tool, so refuse the request instead.
+        // Over HTTP only an Admin API source is accepted, because Context::isAllowed() grants every privilege to any other source.
         throw McpException::missingAuthenticationContext();
     }
 }

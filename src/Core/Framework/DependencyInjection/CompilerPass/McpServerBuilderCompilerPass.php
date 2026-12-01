@@ -29,12 +29,9 @@ use Symfony\Component\DependencyInjection\Reference;
  *    `addLoaders()` in place would newly advertise every app tool on /store-api/_mcp too.
  * 3. Both servers page with Shopware's own pagination parameter, so the number the allowlist request
  *    handlers slice with cannot drift from the one the SDK advertises.
- * 4. No server is routed over HTTP by the bundle. Its route loader adds a `_mcp_endpoint_<name>` route
- *    for every server with the HTTP transport, outside Shopware's API authentication. The upstream Flex
- *    recipe configures such a server (`default`, `registry: '*'` on `/mcp`), which would expose every
- *    tool unauthenticated. Shopware serves MCP over HTTP only through api.mcp.endpoint and
- *    store-api.mcp.endpoint, so the loader is emptied for every server, renamed or hand-written ones
- *    included. The STDIO transport of `mcp:server` is not affected.
+ * 4. No server is routed over HTTP by the bundle. Shopware serves MCP over HTTP only through
+ *    `api.mcp.endpoint` and `store-api.mcp.endpoint`, so the loader is emptied for every server.
+ *    The STDIO transport of `mcp:server` is not affected.
  *
  * It also applies the protocol era configured per server in `shopware.mcp.protocol_era`, see
  * {@see self::applyProtocolEra()}, and states the capabilities each server announces, see

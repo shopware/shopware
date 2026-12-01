@@ -22,6 +22,12 @@ use Symfony\Component\HttpKernel\KernelInterface;
 #[Package('framework')]
 class AssetInstallCommand extends Command
 {
+    private const ASSET_REFUSAL_CODES = [
+        AdapterException::INVALID_ASSET_DIRECTORY,
+        AdapterException::ASSET_DIRECTORY_IN_USE,
+        AdapterException::INVALID_ASSET_PATH,
+    ];
+
     /**
      * @internal
      */
@@ -47,14 +53,16 @@ class AssetInstallCommand extends Command
             $this->assetService->copyAssetsFromBundle($bundle->getName(), $input->getOption('force'));
         }
 
-        $skippedApps = [];
         foreach ($this->activeAppsLoader->getActiveApps() as $app) {
             $io->writeln(\sprintf('Copying files for app: %s', $app['name']));
 
             try {
                 $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
             } catch (AdapterException $e) {
-                $skippedApps[] = $app['name'];
+                if (!\in_array($e->getErrorCode(), self::ASSET_REFUSAL_CODES, true)) {
+                    throw $e;
+                }
+
                 $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
             }
         }
@@ -67,12 +75,6 @@ class AssetInstallCommand extends Command
         if (!file_exists($publicDir . '/.htaccess') && file_exists($publicDir . '/.htaccess.dist')) {
             $io->writeln('Copying .htaccess.dist to .htaccess');
             copy($publicDir . '/.htaccess.dist', $publicDir . '/.htaccess');
-        }
-
-        if ($skippedApps !== []) {
-            $io->warning(\sprintf('Copied the files of all bundles, but skipped the files of these apps: %s', implode(', ', $skippedApps)));
-
-            return self::SUCCESS;
         }
 
         $io->success('Successfully copied all bundle files');

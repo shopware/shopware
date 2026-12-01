@@ -129,7 +129,7 @@ class AppLifecycle extends AbstractAppLifecycle
             throw AppException::alreadyInstalled($manifest->getMetadata()->getName());
         }
 
-        $this->assetService->validateAppAssetDirectory($manifest, $this->loadInstalledAppNames($context));
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
 
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
@@ -154,7 +154,7 @@ class AppLifecycle extends AbstractAppLifecycle
     {
         $this->ensureIsCompatible($manifest);
 
-        $this->assetService->validateAppAssetDirectory($manifest, $this->loadInstalledAppNames($context));
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
 
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
@@ -173,10 +173,10 @@ class AppLifecycle extends AbstractAppLifecycle
             $this->appStateService->deactivateApp($appEntity->getId(), $context);
         }
 
-        $installedAppNames = $this->loadInstalledAppNames($context);
+        $allAppNames = $this->loadAllAppNames($context);
 
         $this->removeAppAndRole($appEntity, $context, $keepUserData, true);
-        $this->assetService->removeAssetsOfApp($appEntity->getName(), $installedAppNames);
+        $this->assetService->removeAssetsOfApp($appEntity->getName(), $allAppNames);
         $this->customEntitySchemaUpdater->update();
     }
 
@@ -495,7 +495,7 @@ class AppLifecycle extends AbstractAppLifecycle
     /**
      * @return list<string>
      */
-    private function loadInstalledAppNames(Context $context): array
+    private function loadAllAppNames(Context $context): array
     {
         $criteria = new Criteria();
         $criteria->addFields(['name']);

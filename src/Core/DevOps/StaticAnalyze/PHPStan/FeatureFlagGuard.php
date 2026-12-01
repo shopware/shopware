@@ -74,14 +74,14 @@ final class FeatureFlagGuard
             }
         }
 
-        return $this->statements($statements, [], false);
+        return $this->isTargetGuardedInStatements($statements, [], false);
     }
 
     /**
      * @param array<Node> $nodes
      * @param Aliases $aliases
      */
-    private function statements(array $nodes, array $aliases, bool $guarded): bool
+    private function isTargetGuardedInStatements(array $nodes, array $aliases, bool $guarded): bool
     {
         foreach ($nodes as $node) {
             if ($this->contains($node)) {
@@ -124,13 +124,13 @@ final class FeatureFlagGuard
                 $proof = $this->proof($branch->cond, $aliases);
                 foreach ($branch->stmts as $statement) {
                     if ($this->contains($statement)) {
-                        return $this->statements($branch->stmts, $aliases, $guarded || $proof['truthy']);
+                        return $this->isTargetGuardedInStatements($branch->stmts, $aliases, $guarded || $proof['truthy']);
                     }
                 }
                 $guarded = $guarded || $proof['falsey'];
             }
 
-            return $node->else !== null && $this->statements($node->else->stmts, $aliases, $guarded);
+            return $node->else !== null && $this->isTargetGuardedInStatements($node->else->stmts, $aliases, $guarded);
         }
         if ($node instanceof Expr\BinaryOp\BooleanAnd && $this->contains($node->right)) {
             $aliases = $this->invalidate($aliases, $node->left);

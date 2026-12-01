@@ -45,7 +45,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
 
         $this->serviceRegistryClient = $this->createMock(ServiceRegistryClient::class);
         $this->serviceLifecycle = $this->createMock(ServiceLifecycle::class);
-        $this->lifecycleManager = $this->createConfiguredStub(LifecycleManager::class, ['enabled' => true]);
+        $this->lifecycleManager = static::createConfiguredStub(LifecycleManager::class, ['enabled' => true]);
     }
 
     public function testAppConvertedIntoServiceIsMarkedAsUpdatableFuture(): void
@@ -82,7 +82,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
 
     public function testNothingIsMarkedWhenServicesAreDisabled(): void
     {
-        $this->lifecycleManager = $this->createConfiguredStub(LifecycleManager::class, ['enabled' => false]);
+        $this->lifecycleManager = static::createConfiguredStub(LifecycleManager::class, ['enabled' => false]);
         $this->serviceRegistryClient->expects($this->never())->method('getActive');
         $this->serviceLifecycle->expects($this->never())->method('convertsAppOnInstall');
 

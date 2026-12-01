@@ -83,7 +83,8 @@
         "**/_mocks_/entity-schema.json",
         "**/entity-schema-definition",
         "**/component-imports",
-        "**/compare-page.js"
+        "**/compare-page.js",
+        "**/compare-page.css"
     ],
     "ignoreExports": [
         { "file": "src/**/*.store.ts", "exports": ["default"] },

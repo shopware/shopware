@@ -7,6 +7,7 @@
  */
 import { isCommitHash } from '../source/commit-hash';
 import { textOf } from './http';
+import { encodePath } from './repository';
 import type { HttpFetch, HttpResponse } from './http';
 import type { FileList, RemoteSource } from './remote-source-tree';
 
@@ -38,6 +39,13 @@ export interface Comparison {
  */
 export class GitHubError extends Error {}
 
+/**
+ * @private
+ *
+ * GitHub refuses more requests for now. A token lifts the limit of the API.
+ */
+export class RateLimitError extends GitHubError {}
+
 /** @private */
 export interface GitHub extends RemoteSource {
     /** The head of the pull request against the commit it branched off its base branch. */
@@ -48,8 +56,6 @@ export interface GitHub extends RemoteSource {
     readRepositoryFile(commit: string, file: string): Promise<string>;
     /** The commit a branch, a tag or a hash names. */
     commitOf(revision: string): Promise<string>;
-    /** The page of the line that a finding names as `<file>:<line>`. */
-    sourceUrl(commit: string, at: string): string;
 }
 
 interface PullRequest {
@@ -68,11 +74,6 @@ const RATE_LIMITED = [
     403,
     429,
 ];
-
-/** Each segment on its own, so a `#` or a `?` in a name stays part of the path. */
-function encodePath(path: string): string {
-    return path.split('/').map(encodeURIComponent).join('/');
-}
 
 /** A `.` or `..` segment would leave the address of the repository, because a browser resolves it. */
 function encodeRevision(revision: string): string {
@@ -105,7 +106,7 @@ function rateLimitText(response: HttpResponse, hasToken: boolean): string {
 
 function apiFailure(response: HttpResponse, subject: string, hasToken: boolean): GitHubError {
     if (RATE_LIMITED.includes(response.status) && response.headers.get('x-ratelimit-remaining') === '0') {
-        return new GitHubError(rateLimitText(response, hasToken));
+        return new RateLimitError(rateLimitText(response, hasToken));
     }
 
     return new GitHubError(
@@ -215,11 +216,5 @@ export function createGitHub({ repository, administration, fetch: request, token
         readFile: (commit, file) => readFile(commit, `${prefix}${file}`, file),
 
         readRepositoryFile: (commit, file) => readFile(commit, file, file),
-
-        sourceUrl(commit, at) {
-            const separator = at.lastIndexOf(':');
-
-            return `https://github.com/${repository}/blob/${repositoryPath(commit, `${prefix}${at.slice(0, separator)}`)}#L${at.slice(separator + 1)}`;
-        },
     };
 }

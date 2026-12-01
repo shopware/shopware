@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * What the compare page shows for an address: a stored report, a notice, or a comparison in the browser.
- * `page.ts` draws it.
+ * `compare-session.ts` loads it, and `view/compare-page.vue` draws it.
  */
 import { ReportError } from '../break-check/report';
 import type { PullRequestPointer, Report } from '../break-check/report';
@@ -75,6 +75,46 @@ export function requestOf(values: URLSearchParams): CompareRequest | null {
     return base && head ? { base, head } : null;
 }
 
+/**
+ * @private
+ *
+ * Reads what a person typed into the field: `20959`, `#20959`, a pull request link, or `base...head`.
+ */
+export function requestFromText(text: string): CompareRequest | null {
+    const value = text.trim();
+    const pullRequest = /^(?:#|.*\/pull\/)?(\d+)\/?$/.exec(value);
+
+    if (pullRequest !== null) {
+        return Number(pullRequest[1]) > 0 ? { pullRequest: Number(pullRequest[1]) } : null;
+    }
+
+    const revisions = /^(\S+?)\s*(?:\.{2,3}|\s)\s*(\S+)$/.exec(value);
+
+    return revisions === null ? null : { base: revisions[1], head: revisions[2] };
+}
+
+/**
+ * @private
+ *
+ * How the field shows a request. The commits of a stored report stay in the address only.
+ */
+export function requestText(request: CompareRequest): string {
+    return 'pullRequest' in request ? `#${request.pullRequest}` : `${request.base}...${request.head}`;
+}
+
+/** @private */
+export function addressOf(request: CompareRequest): string {
+    const values =
+        'pullRequest' in request
+            ? {
+                  pr: String(request.pullRequest),
+                  ...(request.base && request.head ? { base: request.base, head: request.head } : {}),
+              }
+            : { base: request.base, head: request.head };
+
+    return `?${new URLSearchParams(values).toString()}`;
+}
+
 function offer(text: string): Outcome {
     return { show: 'notice', notice: { text, compareHere: true } };
 }
@@ -118,7 +158,7 @@ async function linkedReport(
               report,
               note: {
                   text: 'This report is of an older push.',
-                  link: { text: 'Show the latest report', href: `?pr=${pullRequest}` },
+                  link: { text: 'Show the latest report', href: addressOf({ pullRequest }) },
               },
           };
 }

@@ -256,14 +256,6 @@ describe('createGitHub', () => {
         ]);
     });
 
-    it('links the line a finding names in the commit', () => {
-        const { github } = gitHubWith();
-
-        expect(github.sourceUrl(HEAD_COMMIT, `${TEMPLATE}:28`)).toBe(
-            `https://github.com/${REPOSITORY}/blob/${HEAD_COMMIT}/${ADMINISTRATION}/${TEMPLATE}#L28`,
-        );
-    });
-
     /**
      * A `#` in a path cut the address of the file short.
      * @regression
@@ -276,8 +268,5 @@ describe('createGitHub', () => {
 
         await expect(github.readFile(HEAD_COMMIT, 'src/odd#name.js')).resolves.toBe('export default {};');
         expect(served.requests).toHaveLength(1);
-        expect(github.sourceUrl(HEAD_COMMIT, 'src/odd#name.js:3')).toBe(
-            `https://github.com/${REPOSITORY}/blob/${HEAD_COMMIT}/${ADMINISTRATION}/src/odd%23name.js#L3`,
-        );
     });
 });

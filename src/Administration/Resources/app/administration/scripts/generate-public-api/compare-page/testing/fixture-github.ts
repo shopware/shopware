@@ -100,8 +100,12 @@ const ROUTES: readonly Route[] = [
     },
 ];
 
-/** `feature.yaml` whose major flags are the ones of the case: its version flag, and the others belong to it. */
-function featureRegistryOf(majorFlags: readonly string[]): string {
+/**
+ * @private
+ *
+ * `feature.yaml` whose major flags are the ones of the case: its version flag, and the others belong to it.
+ */
+export function featureRegistryOf(majorFlags: readonly string[]): string {
     const next = majorFlags.find((flag) => versionOfFlag(flag) !== null) ?? 'v6.8.0.0';
 
     return featureRegistryYaml([

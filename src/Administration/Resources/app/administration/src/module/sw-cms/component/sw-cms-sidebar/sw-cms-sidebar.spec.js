@@ -7,6 +7,7 @@ import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 
 const { EntityCollection, Entity } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 function getBlockData(position, id = '1a2b') {
     return {
@@ -31,7 +32,7 @@ function getSectionCollection(sections) {
 
 async function createWrapper(
     { cmsBlockRegistry } = { cmsBlockRegistry: null },
-    pageType = 'product_list',
+    pageType = CMS.PAGE_TYPES.LISTING,
     privileges = [
         'system_config:read',
         'system_config:update',
@@ -47,7 +48,7 @@ async function createWrapper(
         id: 'cmsPage',
         state: () => ({
             isSystemDefaultLanguage: true,
-            currentPageType: 'product_list',
+            currentPageType: CMS.PAGE_TYPES.LISTING,
             selectedBlock: {
                 id: '1a2b',
                 sectionPosition: 'main',
@@ -267,16 +268,16 @@ async function createWrapper(
                         getTypes: () => {
                             return [
                                 {
-                                    name: 'page',
+                                    name: CMS.PAGE_TYPES.SHOP,
                                 },
                                 {
-                                    name: 'landingpage',
+                                    name: CMS.PAGE_TYPES.LANDING,
                                 },
                                 {
-                                    name: 'product_list',
+                                    name: CMS.PAGE_TYPES.LISTING,
                                 },
                                 {
-                                    name: 'product_detail',
+                                    name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                                 },
                             ];
                         },
@@ -296,7 +297,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'show the default layout selection, when "product_list" page is no default layout',
             {
-                pageType: 'product_list',
+                pageType: CMS.PAGE_TYPES.LISTING,
                 isDefaultLayout: false,
                 expectedSelectionCount: 1,
             },
@@ -304,7 +305,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'show the default layout selection, when "product_detail" page is no default layout',
             {
-                pageType: 'product_detail',
+                pageType: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                 isDefaultLayout: false,
                 expectedSelectionCount: 1,
             },
@@ -312,7 +313,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when "product_list" page is already a default layout',
             {
-                pageType: 'product_list',
+                pageType: CMS.PAGE_TYPES.LISTING,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -320,7 +321,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when "product_detail" page is already a default layout',
             {
-                pageType: 'product_detail',
+                pageType: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -328,7 +329,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when page is "landingpage" (isDefaultLayout = false)',
             {
-                pageType: 'landingpage',
+                pageType: CMS.PAGE_TYPES.LANDING,
                 isDefaultLayout: false,
                 expectedSelectionCount: 0,
             },
@@ -336,7 +337,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when page is "landingpage" (isDefaultLayout = true)',
             {
-                pageType: 'landingpage',
+                pageType: CMS.PAGE_TYPES.LANDING,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -381,7 +382,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
     it.each(defaultLayoutSelectionDataProvider)(
         'should not show the default layout selection with insufficient privileges. [Case: %s]',
         async (caseName, testedPrivileges) => {
-            const wrapper = await createWrapper({ cmsBlockRegistry: null }, 'product_list', testedPrivileges);
+            const wrapper = await createWrapper({ cmsBlockRegistry: null }, CMS.PAGE_TYPES.LISTING, testedPrivileges);
 
             const defaultLayoutSelection = wrapper.findAll('.sw-cms-sidebar__layout-set-as-default-content');
             expect(defaultLayoutSelection).toHaveLength(0);
@@ -477,6 +478,10 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(blockDrag.block.sectionId).toBe('2222');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12001
+     */
     it('should not duplicate a block when dragging across multiple sections', async () => {
         const wrapper = await createWrapper();
 
@@ -597,7 +602,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.props().page,
-                type: 'product_detail',
+                type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
             },
         });
 
@@ -618,7 +623,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.props().page,
-                type: 'page',
+                type: CMS.PAGE_TYPES.SHOP,
             },
         });
 
@@ -843,6 +848,11 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(JSON.parse(JSON.stringify(wrapper.vm.page.sections[0].blocks[0]))).toStrictEqual(expectedData);
     });
 
+    /**
+     * Clicking a section's Settings opened layout settings and threw an error.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/3797
+     */
     it('should open section settings when clicking settings in section context menu', async () => {
         const wrapper = await createWrapper();
 
@@ -855,6 +865,11 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(wrapper.vm.selectedSection.id).toBe('2222');
     });
 
+    /**
+     * Blocks moved between sections were not saved, causing errors when deleting a section.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12423
+     */
     it('should emit page-save when aborting block drop', async () => {
         const wrapper = await createWrapper();
 

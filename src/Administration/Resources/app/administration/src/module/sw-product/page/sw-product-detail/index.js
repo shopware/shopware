@@ -118,6 +118,11 @@ export default {
             },
         },
 
+        /** @private */
+        hasUnsavedVariantDocuments() {
+            return Object.keys(this.documentVariantOperations).length > 0;
+        },
+
         parentProduct() {
             return Shopware.Store.get('swProductDetail').parentProduct;
         },
@@ -250,6 +255,21 @@ export default {
 
             // return name
             return this.placeholder(this.product, 'name', this.$t('sw-product.detail.textHeadline'));
+        },
+
+        parentProductRoute() {
+            if (!this.isChild || !this.product?.parentId) {
+                return null;
+            }
+
+            return {
+                name: this.advanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                params: { id: this.product.parentId },
+            };
+        },
+
+        parentProductBackLabel() {
+            return this.parentProductRoute ? this.$t('sw-product.general.backToMainProduct') : '';
         },
 
         productRepository() {
@@ -502,7 +522,15 @@ export default {
             return this.repositoryFactory.create('language');
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
         languageCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.languageCriteria is deprecated. Read Shopware.Context.api.language instead.',
+            );
+
             const criteria = new Criteria();
             criteria.setTotalCountMode(0);
             criteria.addAssociation('locale');
@@ -1172,7 +1200,12 @@ export default {
 
         onChangeLanguage(languageId) {
             Shopware.Store.get('context').setApiLanguageId(languageId);
-            this.loadLanguage(languageId);
+
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.loadLanguage(languageId);
+                });
+            }
 
             this.initState();
         },
@@ -1515,8 +1548,13 @@ export default {
         },
 
         async onDuplicate() {
-            await this.getDocumentVariantsSaver()();
-            this.cloning = true;
+            if (this.hasUnsavedVariantDocuments) {
+                await this.onSave();
+            }
+
+            if (!this.hasUnsavedVariantDocuments) {
+                this.cloning = true;
+            }
         },
 
         onDuplicateFinish(duplicate) {
@@ -1619,7 +1657,15 @@ export default {
             });
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
         async loadLanguage(newLanguageId) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.loadLanguage() is deprecated. Read Shopware.Context.api.language instead.',
+            );
+
             const language = await this.languageRepository.get(
                 newLanguageId,
                 { ...Shopware.Context.api, inheritance: true },

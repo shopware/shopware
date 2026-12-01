@@ -182,11 +182,7 @@ export default {
         },
 
         canManageAccessKeys() {
-            return (
-                !!this.$route.params.id &&
-                this.acl.can('users_and_permissions.editor') &&
-                (this.acl.isAdmin() || this.isCurrentUser)
-            );
+            return !!this.$route.params.id && this.canEditCredentials;
         },
 
         mediaRepository() {

@@ -155,8 +155,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
-    it.deprecated('v6.8.0.0')('should report the deprecated isSaveSuccessful prop', async () => {
+    it('should report the deprecated isSaveSuccessful prop the order detail page still passes', async () => {
         wrapper = await createWrapper({ isSaveSuccessful: true });
 
         expect(deprecations).toHaveTriggered(

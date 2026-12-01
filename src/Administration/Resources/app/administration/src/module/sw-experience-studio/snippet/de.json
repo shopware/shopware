@@ -770,6 +770,86 @@
           "title": "Produkt"
         }
       },
+      "product-card": {
+        "label": "Produktkarte",
+        "product": {
+          "title": "Produkt"
+        },
+        "layout": {
+          "title": "Layout",
+          "options": {
+            "default": {
+              "label": "Standard"
+            },
+            "horizontal": {
+              "label": "Horizontal"
+            }
+          }
+        },
+        "showTaxInfo": {
+          "title": "Steuerinformationen anzeigen"
+        },
+        "border": {
+          "title": "Rahmen anzeigen"
+        },
+        "rounded": {
+          "title": "Abgerundete Ecken"
+        },
+        "slots": {
+          "header-top": {
+            "title": "Bildbereich oben",
+            "description": "Fügt Elemente über dem Produktbild hinzu."
+          },
+          "media": {
+            "title": "Bild",
+            "description": "Ersetzt das Vorschaubild des Produkts."
+          },
+          "badges": {
+            "title": "Badges",
+            "description": "Ersetzt die Produkt-Badges auf dem Bild."
+          },
+          "header-bottom": {
+            "title": "Bildbereich unten",
+            "description": "Fügt Elemente unter den Badges und dem Merkzettel-Button hinzu."
+          },
+          "body-top": {
+            "title": "Inhalt oben",
+            "description": "Fügt Elemente über dem Produktnamen hinzu."
+          },
+          "title": {
+            "title": "Produktname",
+            "description": "Ersetzt den Produktnamen."
+          },
+          "rating": {
+            "title": "Bewertung",
+            "description": "Ersetzt die Bewertungssterne."
+          },
+          "variants": {
+            "title": "Varianten",
+            "description": "Ersetzt die Übersicht der Variantenoptionen des Produkts."
+          },
+          "body-bottom": {
+            "title": "Inhalt unten",
+            "description": "Fügt Elemente unter der Produktbeschreibung hinzu."
+          },
+          "footer-top": {
+            "title": "Fußbereich oben",
+            "description": "Fügt Elemente über dem Preis hinzu."
+          },
+          "price": {
+            "title": "Preis",
+            "description": "Ersetzt den Produktpreis."
+          },
+          "actions": {
+            "title": "Aktionen",
+            "description": "Ersetzt den Kaufen-Button oder den Link zur Produktseite."
+          },
+          "footer-bottom": {
+            "title": "Fußbereich unten",
+            "description": "Fügt Elemente unter den Aktionen hinzu."
+          }
+        }
+      },
       "product-cross-selling": {
         "label": "Cross-Selling",
         "crossSellings": {

@@ -12,10 +12,10 @@ Response:
 {
   "types": [
     {
-      "name": "Sw:Product:Card",
+      "name": "AcmeStore:Product:Card",
       "label": "Product Card",
       "description": "...",
-      "source": "core",
+      "source": "plugin:AcmeStore",
       "icon": null,
       "illustration": null,
       "category": null,

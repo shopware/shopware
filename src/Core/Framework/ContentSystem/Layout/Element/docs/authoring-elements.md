@@ -5,7 +5,7 @@
 ```json
 {
   "id": "product-card",
-  "component": "Sw:Product:Card",
+  "component": "AcmeStore:Product:Card",
   "properties": {
     "text": "Featured Product",
     "productId": "{{productId}}"
@@ -14,7 +14,7 @@
     "content": [
       {
         "id": "product-title",
-        "component": "Sw:Product:Title"
+        "component": "AcmeStore:Product:Title"
       }
     ]
   }

@@ -70,7 +70,7 @@ slots:
   - name: product-card
     title: "Product card"
     titleSnippet: "sw-experience-studio.elements.product-listing.slots.product-card.title"
-    description: "Rendered once per product of the listing, in place of the default product card. Applies only while the product-grid slot keeps its default content."
+    description: "Rendered once per product of the listing, in place of the default product card. Applies only while the product-grid slot keeps its default content. A Product Card placed here shows the standard card of each product and offers its own slots; it keeps its own layout setting when the shopper switches the listing layout, which only the default product card follows."
     descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.product-card.description"
     repeat:
       over: listing

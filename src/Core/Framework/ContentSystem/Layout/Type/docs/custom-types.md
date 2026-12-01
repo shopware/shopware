@@ -189,6 +189,16 @@ The rendered element carries one overlay of per-item values in `itemProperties`.
 `Slot.html.twig` renders `element.forItem(itemIndex)` when `itemIndex` is set, which merges the overlay of that item into `properties` for the element and every descendant, so a component template reads one plain property map.
 A nested slot therefore receives already specialized elements and needs no `itemIndex` of its own.
 
+`Sw:Product:Card` is the reference for a component with slots of its own inside a repeated slot.
+Inserted into `product-card`, its `product` is seeded item-scoped, so each card renders the standard card of its own product.
+Content in the card's own slots, such as `footer-bottom`, lies inside the subtree of the repeated slot.
+A text there with `{{map:item@product.productNumber}}`, or a product element whose `defaultMapping` was seeded there, therefore resolves against the same item as its card.
+The card's slots declare no `repeat`, because the card renders each of them once.
+The listing passes the shopper's layout choice, the `listingLayout` query parameter, only to its default card.
+A placed card renders its authored `layout`: in the list view the grid has one column, but a placed card stays stacked, and a card authored as `horizontal` stays horizontal in the grid view.
+A card's declared binding loads a manually selected product with `options.group`, which the variant summary needs.
+A card created by [replacing](../../../Mutation/docs/replace-element.md#the-default-overlay) an element whose data requirement already wires `product`, such as a `Sw:Product:PriceDisplay` with a selected product, keeps that carried requirement without the association, so its variant summary stays empty.
+
 An item carries only what the element's collection loaded; neither an item mapping nor an element inside the slot loads more.
 The category page loads the listing's products with the associations of the default product card: the cover with its media and thumbnails, and the manufacturer.
 Inside a listing item, `product.media` therefore resolves to no value, a `Sw:Product:Manufacturer` shows no logo, and a `Sw:Product:Properties` shows no properties.

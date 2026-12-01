@@ -10,6 +10,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;
+use Twig\TemplateWrapper;
 
 /**
  * Renders a template through the shared `twig` service inside a Storefront request.
@@ -26,7 +27,7 @@ final class StorefrontTwigRenderer
     /**
      * @param array<string, mixed> $parameters
      */
-    public static function render(ContainerInterface $container, string $template, array $parameters, SalesChannelContext $context): string
+    public static function render(ContainerInterface $container, string|TemplateWrapper $template, array $parameters, SalesChannelContext $context): string
     {
         $twig = $container->get('twig');
         Assert::assertInstanceOf(Environment::class, $twig);

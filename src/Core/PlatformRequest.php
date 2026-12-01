@@ -87,6 +87,10 @@ final class PlatformRequest
     public const ATTRIBUTE_ROUTE_SCOPE = '_routeScope';
     public const ATTRIBUTE_ENTITY = '_entity';
     public const ATTRIBUTE_OPENAPI = '_openapi';
+    /**
+     * @internal
+     */
+    public const ATTRIBUTE_SENSITIVE_REQUEST = '_sensitiveRequest';
     public const ATTRIBUTE_NO_STORE = '_noStore';
     public const ATTRIBUTE_HTTP_CACHE = '_httpCache';
     public const ATTRIBUTE_CONTEXT_TOKEN_REQUIRED = '_contextTokenRequired';
@@ -104,6 +108,7 @@ final class PlatformRequest
     public const ATTRIBUTE_INTERNAL_ROUTE_PARAMS = [
         self::ATTRIBUTE_CAPTCHA,
         self::ATTRIBUTE_ROUTE_SCOPE,
+        self::ATTRIBUTE_SENSITIVE_REQUEST,
         self::ATTRIBUTE_ENTITY,
         self::ATTRIBUTE_NO_STORE,
         self::ATTRIBUTE_HTTP_CACHE,

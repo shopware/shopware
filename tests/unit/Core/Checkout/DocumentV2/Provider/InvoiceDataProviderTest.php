@@ -475,7 +475,10 @@ class InvoiceDataProviderTest extends TestCase
     private function provideReverseChargeData(array $config): InvoiceRenderData
     {
         $resolver = static::createStub(IntraCommunityTaxResolver::class);
-        $resolver->method('isReverseCharge')->willReturn(true);
+        $resolver->method('getDocumentNotes')->willReturn([
+            'intraCommunityDelivery' => false,
+            'reverseCharge' => (bool) ($config['displayAdditionalNoteDelivery'] ?? false),
+        ]);
         $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
 
         return $this->provideTaxFreeData($config, $resolver);
@@ -487,6 +490,7 @@ class InvoiceDataProviderTest extends TestCase
     private function provideIntraCommunitySupplyData(array $config): InvoiceRenderData
     {
         $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getDocumentNotes')->willReturn(['intraCommunityDelivery' => false, 'reverseCharge' => false]);
         $resolver->method('getIntraCommunityDelivery')->willReturnCallback(static function (OrderEntity $order): IntraCommunityDelivery {
             $shippingAddress = $order->getPrimaryOrderDelivery()?->getShippingOrderAddress();
             static::assertNotNull($shippingAddress);

@@ -136,7 +136,7 @@ Digital products are not physically shipped.
 For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address of a business customer instead of the shipping address, if the shop owner's country is in the EU.
 A custom line item counts like a product: unless its `productType` payload is `digital`, it is shipped and the cart keeps the shipping address.
 Such a cart is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
-A tax-free shipping address never exempts it, nor a document could state, because the order has no shipping address.
+A tax-free shipping address never exempts it, because the order has no shipping address a document could state.
 All other carts keep the shipping address, also those of private customers.
 The order recalculation in the Administration decides such orders by the order's billing address.
 Invoices, cancellation invoices and credit notes of such an order print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.

@@ -71,12 +71,8 @@ export default {
             return Boolean(this.customer.firstName?.trim().length && this.customer.lastName?.trim().length);
         },
 
-        countryRepository() {
-            return this.repositoryFactory.create('country');
-        },
-
         isVatIdRequired() {
-            return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS && !!this.billingCountry?.vatIdRequired;
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
         },
 
         languageRepository() {
@@ -121,7 +117,7 @@ export default {
 
     watch: {
         async 'address.countryId'(countryId) {
-            this.billingCountry = countryId ? await this.countryRepository.get(countryId) : null;
+            this.billingCountry = await this.customerVatIdService.loadCountry(countryId);
         },
 
         'customer.salesChannelId'(salesChannelId) {
@@ -353,9 +349,7 @@ export default {
         },
 
         async validVatIdField() {
-            const country = this.address.countryId ? await this.countryRepository.get(this.address.countryId) : null;
-
-            return this.customerVatIdService.validateVatIds(this.customer, country);
+            return this.customerVatIdService.validateVatIdsByCountryId(this.customer, this.address.countryId);
         },
 
         createErrorMessageForCompanyField() {

@@ -116,13 +116,10 @@ final class InvoiceRenderer extends AbstractDocumentRenderer
 
                     $now = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
 
-                    $displayNote = ($config->jsonSerialize()['displayAdditionalNoteDelivery'] ?? false) !== false;
-
                     $config->merge([
                         'documentDate' => $operation->getConfig()['documentDate'] ?? $now,
                         'documentNumber' => $number,
-                        'intraCommunityDelivery' => $displayNote && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order),
-                        'reverseCharge' => $displayNote && $this->intraCommunityTaxResolver->isReverseCharge($order),
+                        ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                         'custom' => [
                             'invoiceNumber' => $number,
                         ],

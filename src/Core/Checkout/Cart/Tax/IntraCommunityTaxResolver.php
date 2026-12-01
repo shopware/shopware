@@ -43,7 +43,10 @@ class IntraCommunityTaxResolver implements ResetInterface
      */
     public const GOODS_LINE_ITEM_TYPES = [LineItem::PRODUCT_LINE_ITEM_TYPE, LineItem::CUSTOM_LINE_ITEM_TYPE];
 
-    private const SELLER_COUNTRY_CONFIG_KEY = 'core.basicInformation.sellerCountryId';
+    /**
+     * @internal
+     */
+    public const SELLER_COUNTRY_CONFIG_KEY = 'core.basicInformation.sellerCountryId';
 
     /**
      * @var array<string, string> sales channel id => id of its default country
@@ -54,6 +57,11 @@ class IntraCommunityTaxResolver implements ResetInterface
      * @var array<string, bool> order id and version id => whether all products and custom line items of the order are digital
      */
     private array $digitalOnlyOrders = [];
+
+    /**
+     * @var \WeakMap<CustomerEntity|OrderEntity, \WeakMap<CountryEntity, array<string, mixed>>> what the extensions resolved for a customer or an order and a tax country
+     */
+    private \WeakMap $resolved;
 
     /**
      * @internal
@@ -68,6 +76,7 @@ class IntraCommunityTaxResolver implements ResetInterface
         private readonly ExtensionDispatcher $extensions,
         private readonly EntityRepository $orderLineItemRepository,
     ) {
+        $this->resolved = new \WeakMap();
     }
 
     /**
@@ -168,10 +177,28 @@ class IntraCommunityTaxResolver implements ResetInterface
         return $vatIds === null ? null : $this->getMemberStateVatId($vatIds);
     }
 
+    /**
+     * @internal
+     *
+     * @param array<string, mixed> $documentConfig
+     *
+     * @return array{intraCommunityDelivery: bool, reverseCharge: bool}
+     */
+    public function getDocumentNotes(OrderEntity $order, array $documentConfig): array
+    {
+        $displayNote = (bool) ($documentConfig['displayAdditionalNoteDelivery'] ?? false);
+
+        return [
+            'intraCommunityDelivery' => $displayNote && $this->isIntraCommunityDelivery($order),
+            'reverseCharge' => $displayNote && $this->isReverseCharge($order),
+        ];
+    }
+
     public function reset(): void
     {
         $this->salesChannelCountryIds = [];
         $this->digitalOnlyOrders = [];
+        $this->resolved = new \WeakMap();
     }
 
     private function getShippingAddress(OrderEntity $order): ?OrderAddressEntity
@@ -341,11 +368,41 @@ class IntraCommunityTaxResolver implements ResetInterface
      */
     private function resolveVatIds(string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): array
     {
-        return $this->extensions->publish(
+        return $this->resolveOnce(ResolveVatIdsExtension::NAME, $salesChannelId, $taxCountry, $customer, $order, fn (): array => $this->extensions->publish(
             name: ResolveVatIdsExtension::NAME,
             extension: new ResolveVatIdsExtension($salesChannelId, $taxCountry, $customer, $order),
             function: fn (string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): array => $this->getVatIds($customer, $order),
-        );
+        ));
+    }
+
+    /**
+     * The public methods ask for the same customer or order several times per request and per document, the extensions
+     * answer once. The VAT IDs and the seller's country are part of the key, so a changed customer or setting is resolved again.
+     *
+     * @template TResult
+     *
+     * @param \Closure(): TResult $resolve
+     *
+     * @return TResult
+     */
+    private function resolveOnce(string $name, string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order, \Closure $resolve): mixed
+    {
+        $subject = $order ?? $customer;
+        if ($subject === null) {
+            return $resolve();
+        }
+
+        $key = implode('|', [$name, $salesChannelId, $this->getSellerCountryId($salesChannelId), ...$this->getVatIds($customer, $order)]);
+        /** @var \WeakMap<CountryEntity, array<string, mixed>> $countries */
+        $countries = $this->resolved[$subject] ?? new \WeakMap();
+        $this->resolved[$subject] = $countries;
+        $resolved = $countries[$taxCountry] ?? [];
+        if (!\array_key_exists($key, $resolved)) {
+            $resolved[$key] = $resolve();
+            $countries[$taxCountry] = $resolved;
+        }
+
+        return $resolved[$key];
     }
 
     /**
@@ -362,11 +419,11 @@ class IntraCommunityTaxResolver implements ResetInterface
 
     private function resolveDispatchCountryId(string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): string
     {
-        return strtolower($this->extensions->publish(
+        return $this->resolveOnce(ResolveDispatchCountryExtension::NAME, $salesChannelId, $taxCountry, $customer, $order, fn (): string => strtolower($this->extensions->publish(
             name: ResolveDispatchCountryExtension::NAME,
             extension: new ResolveDispatchCountryExtension($salesChannelId, $taxCountry, $customer, $order),
             function: fn (string $salesChannelId, CountryEntity $taxCountry, ?CustomerEntity $customer, ?OrderEntity $order): string => $this->getSellerCountryId($salesChannelId),
-        ));
+        )));
     }
 
     private function getSellerCountryId(string $salesChannelId): string

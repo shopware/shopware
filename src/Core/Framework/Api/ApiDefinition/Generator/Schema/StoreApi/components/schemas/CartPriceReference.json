@@ -24,14 +24,12 @@
                         "enum": ["cart_price_reference"]
                     },
                     "listPrice": {
-                        "oneOf": [
+                        "allOf": [
                             {
                                 "$ref": "#/components/schemas/CartListPrice"
-                            },
-                            {
-                                "type": "null"
                             }
-                        ]
+                        ],
+                        "nullable": true
                     },
                     "regulationPrice": {
                         "type": "object",

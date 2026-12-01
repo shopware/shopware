@@ -55,24 +55,20 @@
                                         "type": "number"
                                     },
                                     "referencePrice": {
-                                        "oneOf": [
+                                        "allOf": [
                                             {
                                                 "$ref": "#/components/schemas/CartPriceReference"
-                                            },
-                                            {
-                                                "type": "null"
                                             }
-                                        ]
+                                        ],
+                                        "nullable": true
                                     },
                                     "listPrice": {
-                                        "oneOf": [
+                                        "allOf": [
                                             {
                                                 "$ref": "#/components/schemas/CartListPrice"
-                                            },
-                                            {
-                                                "type": "null"
                                             }
-                                        ]
+                                        ],
+                                        "nullable": true
                                     },
                                     "regulationPrice": {
                                         "type": "object",

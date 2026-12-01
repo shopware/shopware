@@ -422,11 +422,9 @@
                             },
                             {
                                 "type": "boolean"
-                            },
-                            {
-                                "type": "null"
                             }
-                        ]
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": ["type", "field", "value"]

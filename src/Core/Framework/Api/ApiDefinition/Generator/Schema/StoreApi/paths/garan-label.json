@@ -41,10 +41,8 @@
                                     "type": "object",
                                     "properties": {
                                         "svg": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
+                                            "type": "string",
+                                            "nullable": true
                                         }
                                     },
                                     "required": [

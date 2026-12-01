@@ -32,7 +32,17 @@
                             },
                             "customFields": { "type": "object" },
                             "features": {
-                                "type": "array"
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "label": { "type": "string" },
+                                        "value": {
+                                            "description": "Depends on `type`, for example a string, a price or a list of property options."
+                                        },
+                                        "type": { "type": "string" }
+                                    }
+                                }
                             },
                             "isCloseout": { "type": "boolean" },
                             "isNew": {

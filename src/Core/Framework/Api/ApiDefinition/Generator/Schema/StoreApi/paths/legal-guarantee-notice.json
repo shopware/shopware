@@ -31,23 +31,17 @@
                                     "type": "object",
                                     "properties": {
                                         "svg": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
+                                            "type": "string",
+                                            "nullable": true
                                         },
                                         "link": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
+                                            "type": "string",
+                                            "nullable": true
                                         },
                                         "text": {
                                             "description": "Text alternative of the notice as HTML, in the language of the SVG.",
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
+                                            "type": "string",
+                                            "nullable": true
                                         }
                                     },
                                     "required": [

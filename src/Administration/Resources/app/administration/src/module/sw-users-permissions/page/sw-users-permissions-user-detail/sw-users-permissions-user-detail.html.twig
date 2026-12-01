@@ -192,7 +192,7 @@
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelTimezone')"
                             :is-loading="timezoneOptions.length <= 0"
-                            :disabled="!acl.can('user.update_profile') || undefined"
+                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
                         />
                         {% endblock %}
 

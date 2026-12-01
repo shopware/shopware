@@ -46,7 +46,11 @@ describe('user detail permissions', () => {
             global: {
                 renderStubDefaultSlot: true,
                 provide: {
-                    acl: { can: () => scenario.editor, isAdmin: () => scenario.admin },
+                    acl: {
+                        can: (privilege: string) =>
+                            privilege === 'user.update_profile' ? !scenario.editor : scenario.editor,
+                        isAdmin: () => scenario.admin,
+                    },
                     repositoryFactory: { create: () => ({}) },
                     integrationService: { generateKey },
                     userService: {},
@@ -66,6 +70,7 @@ describe('user detail permissions', () => {
                     'mt-card': { template: '<div><slot /><slot name="headerRight" /><slot name="grid" /></div>' },
                     'mt-text-field': field,
                     'mt-password-field': field,
+                    'sw-single-select': field,
                     'sw-button-process': { props: ['disabled'], template: '<button :disabled="disabled" />' },
                     'mt-button': {
                         name: 'mt-button',
@@ -104,6 +109,10 @@ describe('user detail permissions', () => {
         expect(wrapper.get('.sw-settings-user-detail__grid-eMail').attributes('data-help-text')).toBe(expectedHelpText);
         expect(wrapper.get('.sw-settings-user-detail__grid-password').attributes('data-help-text')).toBe(expectedHelpText);
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-username').element.disabled).toBe(
+            !scenario.editor,
+        );
+        // Editing another user's timezone follows the editor role, independently of personal profile access.
+        expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-timezone').element.disabled).toBe(
             !scenario.editor,
         );
         expect(wrapper.get<HTMLButtonElement>('.sw-settings-user-detail__save-action').element.disabled).toBe(

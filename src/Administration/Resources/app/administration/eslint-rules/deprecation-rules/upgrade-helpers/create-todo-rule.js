@@ -13,14 +13,15 @@
  * - `calls: [{ service, method }]`: `this.<service>.<method>()`, `Shopware.Service('<service>').<method>()` and
  *   `<service>.<method>()`.
  * - `globals: [{ path }]`: member chains that start with `path`, also through `const { X } = Shopware`.
- * - `literals: [{ value }]`, `imports: [{ source }]`: string and template literals, where `${…}` reads as `*`, and
- *   import sources (string or RegExp).
+ * - `literals: [{ value }]`, `imports: [{ source }]`: string and template literals, where `${…}` reads as `*`, also
+ *   in templates (expressions, static attribute values and `{{ … }}` of `.html.twig`), and import sources (string or
+ *   RegExp).
  * - `events: [{ component, name }]`: `@<name>` on the component's tag and `$emit('<name>')` in its overrides.
  * - `visitors`, `templateVisitors`: extra visitors that get `api.todo(node, message, scope)`.
  */
 
 const { reportTodo, isTwigFile } = require('./todo-comment');
-const { readComponentCall, elementName, stringValue } = require('./component-tags');
+const { readComponentCall, elementName, stringValue, walk } = require('./component-tags');
 const { findOverrides, targetAt } = require('./override-target');
 const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./member-usage');
 const { shopwareAliases, memberPath, serviceCall } = require('./global-calls');
@@ -130,6 +131,22 @@ function createTodoRule(spec) {
                 serviceCall: (node) => serviceCall(node, aliases),
                 targetAt: (node) => targetAt(context, node),
             };
+            const literalVisitors = (scope) => ({
+                Literal(node) {
+                    const entry = typeof node.value === 'string' && node.parent?.type !== 'ImportDeclaration' && literalEntry(node.value);
+
+                    if (entry) {
+                        todo(node, entry.message, scope);
+                    }
+                },
+                TemplateLiteral(node) {
+                    const entry = literalEntry(node.quasis.map((quasi) => quasi.value.cooked).join('*'));
+
+                    if (entry) {
+                        todo(node, entry.message, scope);
+                    }
+                },
+            });
 
             const scriptVisitors = {
                 Program(node) {
@@ -220,20 +237,7 @@ function createTodoRule(spec) {
                         }
                     }
                 },
-                Literal(node) {
-                    const entry = typeof node.value === 'string' && node.parent.type !== 'ImportDeclaration' && literalEntry(node.value);
-
-                    if (entry) {
-                        todo(node, entry.message);
-                    }
-                },
-                TemplateLiteral(node) {
-                    const entry = literalEntry(node.quasis.map((quasi) => quasi.value.cooked).join('*'));
-
-                    if (entry) {
-                        todo(node, entry.message);
-                    }
-                },
+                ...literalVisitors('script'),
                 ImportDeclaration(node) {
                     const entry = imports.find((candidate) => matches(candidate.source, node.source.value));
 
@@ -256,7 +260,17 @@ function createTodoRule(spec) {
                 return templateTargets;
             };
 
+            const templateLiterals = literalVisitors('template');
             const templateVisitors = {
+                ...templateLiterals,
+                // Static attribute values like `to="sw.…"`.
+                VLiteral(node) {
+                    const entry = node.parent.type === 'VAttribute' && !node.parent.directive && literalEntry(node.value);
+
+                    if (entry) {
+                        todo(node, entry.message, 'template');
+                    }
+                },
                 VElement(node) {
                     const message = components.get(elementName(node));
 
@@ -298,11 +312,11 @@ function createTodoRule(spec) {
                 },
                 // In `.html.twig` files the parser keeps `{{ … }}` as text, so interpolations are read separately.
                 VText(node) {
-                    if (members.length === 0 || !isTwigFile(context)) {
+                    if ((members.length === 0 && literals.length === 0) || !isTwigFile(context)) {
                         return;
                     }
 
-                    for (const { references } of twigInterpolations(context.sourceCode, node)) {
+                    for (const { expression, references } of twigInterpolations(context.sourceCode, node)) {
                         for (const identifier of references) {
                             const entry = memberEntry(targetsOfFile(), identifier.name);
 
@@ -310,6 +324,8 @@ function createTodoRule(spec) {
                                 todo(identifier, entry.message, 'template');
                             }
                         }
+
+                        walk(expression, (child) => templateLiterals[child.type]?.(child));
                     }
                 },
             };

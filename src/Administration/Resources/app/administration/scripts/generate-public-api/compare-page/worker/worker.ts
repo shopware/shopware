@@ -35,7 +35,7 @@ export interface Answer {
 
 const API = /^\/api\/(.+)$/;
 const POINTER = new RegExp(`^${pointerPath('[1-9]\\d{0,6}')}$`);
-const REPORT = new RegExp(`^${reportPath(COMMIT_HASH_PATTERN, COMMIT_HASH_PATTERN).replace('..', '\\.\\.')}$`);
+const REPORT = new RegExp(`^${reportPath(COMMIT_HASH_PATTERN, COMMIT_HASH_PATTERN).replaceAll('.', '\\.')}$`);
 
 /** A report of two commits never changes. A pointer changes with every push. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';

@@ -127,19 +127,22 @@ export default {
             return Shopware.Context.app.fallbackLocale;
         },
 
+        labelLocales() {
+            return [
+                this.currentLocale,
+                this.fallbackLocale,
+            ].filter((locale, index, all) => locale && all.indexOf(locale) === index);
+        },
+
         customFieldCriteria() {
             const criteria = new Criteria(1, this.customFieldLimit);
             const term = this.customFieldSearchTerm.trim();
 
             if (term) {
-                const locales = new Set([
-                    this.currentLocale,
-                    this.fallbackLocale,
-                ]);
                 const fields = [
                     'name',
                     'type',
-                    ...[...locales].filter(Boolean).map((locale) => `config.label.${locale}`),
+                    ...this.labelLocales.map((locale) => `config.label.${locale}`),
                 ];
                 const words = [...new Set(term.split(/\s+/).filter((word) => word.length > 1))];
 

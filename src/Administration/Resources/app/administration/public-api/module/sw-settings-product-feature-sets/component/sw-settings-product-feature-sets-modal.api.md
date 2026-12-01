@@ -49,6 +49,7 @@ computed
   customFieldTotal: any
   customFieldsRepository: any
   fallbackLocale: any
+  labelLocales: any
   productFeatureSetCriteria: any
   productFeatureSetRepository: any
   productInformationColumns: any

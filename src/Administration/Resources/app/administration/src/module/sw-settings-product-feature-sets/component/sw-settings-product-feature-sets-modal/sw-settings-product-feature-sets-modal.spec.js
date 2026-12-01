@@ -432,5 +432,39 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
 
             expect(JSON.stringify(criteria.parse())).not.toContain('nl-NL');
         });
+
+        it('should search the label once when the admin locale is the fallback locale', async () => {
+            session.setAdminLocaleState({ locales: ['en-GB'], locale: 'en-GB', languageId: '' });
+
+            const criteria = await searchCustomFields('Material');
+
+            expect(criteria.queries).toEqual(
+                [
+                    'name',
+                    'type',
+                    'config.label.en-GB',
+                ].flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material' } },
+                ]),
+            );
+        });
+
+        it('should only search the label of the admin locale when no fallback locale is set', async () => {
+            Shopware.Context.app.fallbackLocale = null;
+
+            const criteria = await searchCustomFields('Material');
+
+            expect(criteria.queries).toEqual(
+                [
+                    'name',
+                    'type',
+                    'config.label.de-DE',
+                ].flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material' } },
+                ]),
+            );
+        });
     });
 });

@@ -15,9 +15,9 @@ MAX_REPORT_BYTES=20000000
 # Without this, the AWS CLI fails on a missing secret with an error that names neither the secret nor R2.
 require_r2() {
   local missing=()
-  [ -n "${R2_ENDPOINT:-}" ] || missing+=(PUBLIC_API_R2_ENDPOINT)
-  [ -n "${AWS_ACCESS_KEY_ID:-}" ] || missing+=(PUBLIC_API_R2_ACCESS_KEY_ID)
-  [ -n "${AWS_SECRET_ACCESS_KEY:-}" ] || missing+=(PUBLIC_API_R2_SECRET_ACCESS_KEY)
+  [ -n "${R2_ENDPOINT:-}" ] || missing+=(PUBLIC_ADMIN_API_R2_ENDPOINT)
+  [ -n "${AWS_ACCESS_KEY_ID:-}" ] || missing+=(PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID)
+  [ -n "${AWS_SECRET_ACCESS_KEY:-}" ] || missing+=(PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY)
 
   if [ ${#missing[@]} -gt 0 ]; then
     echo "::error::The reports can't be stored in R2, these secrets are missing: ${missing[*]}"

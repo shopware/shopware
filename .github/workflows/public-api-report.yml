@@ -75,9 +75,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.commits.outputs.base }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_API_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_API_R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.PUBLIC_API_R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
         run: .github/bin/public-api-report.bash building
 
       - name: Fetch the commits of the pull request
@@ -105,9 +105,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.commits.outputs.base }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_API_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_API_R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.PUBLIC_API_R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
         run: .github/bin/public-api-report.bash ready "${RUNNER_TEMP}/report.json"
 
       - name: Mark the report as failed
@@ -115,7 +115,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.commits.outputs.base }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_API_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_API_R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.PUBLIC_API_R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
         run: .github/bin/public-api-report.bash failed

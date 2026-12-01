@@ -234,10 +234,10 @@ So each token may only reach what the workflows need:
 
 | Secret | Content |
 |---|---|
-| `PUBLIC_API_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
-| `PUBLIC_API_R2_ACCESS_KEY_ID`, `PUBLIC_API_R2_SECRET_ACCESS_KEY` | An R2 API token with "Object Read & Write" on the bucket `public-admin-api-reports` only |
-| `PUBLIC_API_WORKER_API_TOKEN` | An account-owned API token with the role Editor on the Worker `public-admin-api-compare` only |
-| `PUBLIC_API_CLOUDFLARE_ACCOUNT_ID` | The id of the Cloudflare account |
+| `PUBLIC_ADMIN_API_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+| `PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID`, `PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY` | An R2 API token with "Object Read & Write" on the bucket `public-admin-api-reports` only |
+| `PUBLIC_ADMIN_API_WORKER_API_TOKEN` | An account-owned API token with the role Editor on the Worker `public-admin-api-compare` only |
+| `PUBLIC_ADMIN_API_CLOUDFLARE_ACCOUNT_ID` | The id of the Cloudflare account |
 
 Both workflows fail while their secrets are missing.
 

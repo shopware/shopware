@@ -2,13 +2,13 @@
 
 namespace Shopware\Tests\Migration\Core\V6_7;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Migration\V6_7\Migration1795500000RebuildProductDescriptionTeaser;
-use Shopware\Tests\Migration\MigrationTestTrait;
 
 /**
  * @internal
@@ -17,25 +17,37 @@ use Shopware\Tests\Migration\MigrationTestTrait;
 #[CoversClass(Migration1795500000RebuildProductDescriptionTeaser::class)]
 class Migration1795500000RebuildProductDescriptionTeaserTest extends TestCase
 {
-    use MigrationTestTrait;
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->connection = KernelLifecycleManager::getConnection();
+        $this->connection->beginTransaction();
+        $this->connection->delete('system_config', ['configuration_key' => IndexerQueuer::INDEXER_KEY]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->connection->rollBack();
+
+        parent::tearDown();
+    }
 
     public function testGetCreationTimestamp(): void
     {
         static::assertSame(1795500000, (new Migration1795500000RebuildProductDescriptionTeaser())->getCreationTimestamp());
     }
 
-    public function testUpdateQueuesIndexer(): void
+    public function testOnlyTheDescriptionTeaserIndexerIsRegistered(): void
     {
-        $connection = KernelLifecycleManager::getConnection();
+        $migration = new Migration1795500000RebuildProductDescriptionTeaser();
+        $migration->update($this->connection);
+        $migration->update($this->connection);
 
-        (new Migration1795500000RebuildProductDescriptionTeaser())->update($connection);
+        $indexers = (new IndexerQueuer($this->connection))->getIndexers();
 
-        $queued = $connection->fetchOne(
-            'SELECT `configuration_value` FROM `system_config` WHERE `configuration_key` = :key',
-            ['key' => IndexerQueuer::INDEXER_KEY]
-        );
-
-        static::assertIsString($queued);
-        static::assertArrayHasKey('product.description_teaser.indexer', json_decode($queued, true, 512, \JSON_THROW_ON_ERROR)['_value']);
+        static::assertSame(['product.description_teaser.indexer' => []], $indexers);
     }
 }

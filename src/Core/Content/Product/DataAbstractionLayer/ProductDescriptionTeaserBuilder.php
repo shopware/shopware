@@ -33,7 +33,7 @@ class ProductDescriptionTeaserBuilder
             $this->sanitizer->stripTags($this->sanitizer->sanitize($description, [], false, self::TEASER_FIELD)),
             \ENT_NOQUOTES | \ENT_HTML5,
             'UTF-8',
-            false,
+            double_encode: false,
         );
 
         return mb_substr($stripped, 0, self::MAX_LENGTH);

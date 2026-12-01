@@ -173,6 +173,8 @@
                 "contextMenuEdit": "Edit integration",
                 "textChangePassword": "Pressing the \"change\" button will immediately save the new password!",
                 "addAccessKey": "Create access key",
+                "accessKeyOwnershipHelpText": "Only this user or an administrator can create personal access keys.",
+                "accessKeySaveUserHelpText": "Save the user before creating personal access keys.",
                 "noAccessKeysTitle": "No access keys yet",
                 "noAccessKeysSubline": "Create access keys here",
                 "labelAccessKey": "Access key",

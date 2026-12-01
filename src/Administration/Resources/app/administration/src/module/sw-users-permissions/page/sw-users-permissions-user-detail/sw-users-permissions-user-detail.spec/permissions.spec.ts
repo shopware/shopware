@@ -2,7 +2,13 @@
  * @sw-package fundamentals@framework
  */
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
-import type { ComponentPublicInstance } from 'vue';
+import type { ComponentPublicInstance, DirectiveBinding } from 'vue';
+
+type TooltipOptions = {
+    message: string;
+    disabled?: boolean;
+    showOnDisabledElements?: boolean;
+};
 
 describe('user detail permissions', () => {
     let wrapper: VueWrapper;
@@ -45,6 +51,13 @@ describe('user detail permissions', () => {
         wrapper = shallowMount(await wrapTestComponent('sw-users-permissions-user-detail', { sync: true }), {
             global: {
                 renderStubDefaultSlot: true,
+                directives: {
+                    tooltip: (el: HTMLElement, binding: DirectiveBinding<TooltipOptions>) => {
+                        el.setAttribute('data-tooltip-message', binding.value.message);
+                        el.setAttribute('data-tooltip-disabled', String(binding.value.disabled));
+                        el.setAttribute('data-tooltip-show-on-disabled', String(binding.value.showOnDisabledElements));
+                    },
+                },
                 provide: {
                     acl: {
                         can: (privilege: string) => {
@@ -131,6 +144,13 @@ describe('user detail permissions', () => {
         const buttons = wrapper.findAllComponents<ComponentPublicInstance>({ name: 'mt-button' });
         const addKey = buttons.find((button) => button.text().includes('addAccessKey'));
         expect(addKey?.get<HTMLButtonElement>('button').element.disabled).toBe(!scenario.keys);
+        expect(addKey?.attributes('data-tooltip-message')).toBe(
+            `sw-users-permissions.users.user-detail.${
+                scenario.existing ? 'accessKeyOwnershipHelpText' : 'accessKeySaveUserHelpText'
+            }`,
+        );
+        expect(addKey?.attributes('data-tooltip-disabled')).toBe(String(scenario.keys));
+        expect(addKey?.attributes('data-tooltip-show-on-disabled')).toBe('true');
         expect(wrapper.get<HTMLButtonElement>('.sw-settings-user-detail__grid-context-menu-edit').element.disabled).toBe(
             !scenario.keys,
         );

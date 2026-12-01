@@ -14,6 +14,7 @@ import SwSettingsServicesHero from '../../component/sw-settings-services-hero';
 import SwSettingsServicesGrantPermissionsCard from '../../component/sw-settings-services-grant-permissions-card';
 import SwSettingsServicesRevokePermissionsModal from '../../component/sw-settings-services-revoke-permissions-modal';
 import SwSettingsServicesDeactivateModal from '../../component/sw-settings-services-deactivate-modal';
+import SwSettingsServicesSyncModal from '../../component/sw-settings-services-sync-modal';
 import SwSettingsServicesServiceCard from '../../component/sw-settings-services-service-card';
 
 type SwSettingsPageData = {
@@ -26,7 +27,6 @@ type SwSettingsPageData = {
     installationPollTimeout: number | undefined;
     installationStalled: boolean;
     isActivatingServices: boolean;
-    isCheckingAgain: boolean;
 };
 
 const INSTALLATION_POLL_INTERVAL = 10_000;
@@ -49,6 +49,7 @@ export default Shopware.Component.wrapComponentConfig({
         SwSettingsServicesGrantPermissionsCard,
         SwSettingsServicesRevokePermissionsModal,
         SwSettingsServicesDeactivateModal,
+        SwSettingsServicesSyncModal,
         SwSettingsServicesServiceCard,
     },
 
@@ -67,7 +68,6 @@ export default Shopware.Component.wrapComponentConfig({
             installationPollTimeout: undefined,
             installationStalled: false,
             isActivatingServices: false,
-            isCheckingAgain: false,
         };
     },
 
@@ -209,12 +209,6 @@ export default Shopware.Component.wrapComponentConfig({
         async checkInstallationProgress() {
             await this.refreshInstallationProgress();
             this.startInstallationPolling();
-        },
-
-        async checkAgain() {
-            this.isCheckingAgain = true;
-            await this.checkInstallationProgress();
-            this.isCheckingAgain = false;
         },
 
         startInstallationPolling() {

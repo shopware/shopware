@@ -4,7 +4,8 @@
       "title": "Shopware Services",
       "description": "Manage the services that are available in your Shopware instance.",
       "activate": "Activate",
-      "deactivate": "Deactivate"
+      "deactivate": "Deactivate",
+      "sync": "Sync"
     },
     "exception": {
       "service-list": "Error loading services"
@@ -42,9 +43,8 @@
         "install-hint": "Afterwards, run {command} to install the services right away."
       },
       "installation-stalled": {
-        "title": "Services are still being installed",
-        "description": "Services are installed in the background, which can take a while. You will be notified as soon as they are ready.",
-        "button-check-again": "Check again"
+        "title": "Not all Shopware Services are installed yet",
+        "description": "Missing services are installed in the background, which can take a while. Sync to start their installation now."
       },
       "no-services-available": "There are no Shopware Services available for this shop at the moment."
     },
@@ -80,6 +80,12 @@
       "p-2": "This deactivates only services that use general Services consent. Services connected to Shopware Account remain active.",
       "p-3": "The following services are connected to Shopware Account and will remain active:",
       "label-feedback-link": "Give feedback"
+    },
+    "sync-modal": {
+      "title": "Sync Shopware Services",
+      "description": "This installs missing services and updates installed ones in the background. It can take a few minutes.",
+      "sync-started-title": "Sync started",
+      "sync-started": "Shopware Services are synced in the background."
     },
     "dashboard-banner": {
       "title": "Introducing Shopware Services",

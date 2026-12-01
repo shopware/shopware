@@ -378,6 +378,16 @@ class ServiceControllerTest extends TestCase
         $controller->enableServices();
     }
 
+    public function testReconcileQueuesTheReconcile(): void
+    {
+        $manager = $this->createMock(LifecycleManager::class);
+        $manager->expects($this->once())->method('scheduleReconcile');
+
+        $response = $this->createController(manager: $manager)->reconcile();
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
     public function testAvailableListsOnlyActiveServicesThatCanBeInstalled(): void
     {
         $registryResponse = new JsonMockResponse([

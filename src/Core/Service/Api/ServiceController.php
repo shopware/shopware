@@ -165,6 +165,22 @@ class ServiceController
     }
 
     #[Route(
+        path: '/api/services/reconcile',
+        name: 'api.services.reconcile',
+        defaults: [
+            'auth_required' => true,
+            PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain'],
+        ],
+        methods: [Request::METHOD_POST]
+    )]
+    public function reconcile(): Response
+    {
+        $this->manager->scheduleReconcile();
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    #[Route(
         path: '/api/services/available',
         name: 'api.services.available',
         defaults: [

@@ -49,6 +49,27 @@
           }
         }
       }
+    },
+    "/services/reconcile": {
+      "post": {
+        "tags": [
+          "App System"
+        ],
+        "summary": "Queue a reconcile of the Shopware Services",
+        "description": "Queues the run the services scheduled task does in the background: installs missing services, updates installed ones and uninstalls retired ones. Requires the `system.plugin_maintain` permission.",
+        "operationId": "reconcileServices",
+        "responses": {
+          "204": {
+            "description": "The reconcile was queued."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        }
+      }
     }
   }
 }

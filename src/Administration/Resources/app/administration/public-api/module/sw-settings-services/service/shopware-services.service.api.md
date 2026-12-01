@@ -32,5 +32,6 @@ methods
   getCategorizedPermissions(serviceName: string): Promise<{ permissions: CategorizedPermissions }>  [private]
   getInstalledServices(): Promise<ServiceDescription[]>  [private]
   getServicesContext(): Promise<ServiceConfiguration>  [private]
+  reconcileServices(): Promise<void>  [private]
   revokePermissions(): Promise<void>  [private]
 ```

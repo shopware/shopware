@@ -54,6 +54,15 @@ class LifecycleManagerTest extends TestCase
         static::assertNull($this->systemConfigService->get(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED));
     }
 
+    public function testScheduleReconcileQueuesTheReconcile(): void
+    {
+        $installer = $this->createMock(AllServiceInstaller::class);
+        $installer->expects($this->once())->method('scheduleInstall');
+        $this->serviceInstaller = $installer;
+
+        $this->createManager()->scheduleReconcile();
+    }
+
     public function testDisable(): void
     {
         $lifecycle = $this->createMock(ServiceLifecycle::class);

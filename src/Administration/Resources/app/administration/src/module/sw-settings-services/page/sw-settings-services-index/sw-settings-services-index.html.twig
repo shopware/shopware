@@ -141,30 +141,15 @@
                     </mt-button>
                 </mt-banner>
 
-                <mt-banner
-                    v-if="installationStalled && installing"
-                    class="sw-settings-services-index__installation-stalled-banner"
-                    variant="info"
-                >
-                    <p><b>{{ $t('sw-settings-services.index.installation-stalled.title') }}</b></p>
-
-                    <p>{{ $t('sw-settings-services.index.installation-stalled.description') }}</p>
-
-                    <mt-button
-                        variant="secondary"
-                        size="small"
-                        :is-loading="isCheckingAgain"
-                        @click="checkAgain"
-                    >
-                        {{ $t('sw-settings-services.index.installation-stalled.button-check-again') }}
-                    </mt-button>
-                </mt-banner>
-
                 <div
                     v-if="installing"
                     class="sw-settings-services-index__installing-card"
+                    :class="{ 'sw-settings-services-index__installing-card--stalled': installationStalled }"
                 >
-                    <div class="sw-settings-services-index__installing-card-loader">
+                    <div
+                        v-if="!installationStalled"
+                        class="sw-settings-services-index__installing-card-loader"
+                    >
                         <mt-loader
                             size="32px"
                             :backdrop="false"
@@ -172,7 +157,13 @@
                     </div>
 
                     <p class="sw-settings-services-index__installing-card-title">
-                        {{ $t('sw-settings-services.index.installing-services-title') }}
+                        <template v-if="installationStalled">
+                            {{ $t('sw-settings-services.index.installation-stalled.title') }}
+                        </template>
+
+                        <template v-else>
+                            {{ $t('sw-settings-services.index.installing-services-title') }}
+                        </template>
                     </p>
 
                     <p
@@ -182,7 +173,20 @@
                         {{ $t('sw-settings-services.index.installing-services-progress', { installed: installedServicesCount, total: availableServices.length }) }}
                     </p>
 
-                    <p>{{ $t('sw-settings-services.index.installing-services-description') }}</p>
+                    <template v-if="installationStalled">
+                        <p>{{ $t('sw-settings-services.index.installation-stalled.description') }}</p>
+
+                        <div class="sw-settings-services-index__installing-card-actions">
+                            <sw-settings-services-sync-modal
+                                as-button
+                                @sync-started="startInstallationPolling"
+                            />
+                        </div>
+                    </template>
+
+                    <p v-else>
+                        {{ $t('sw-settings-services.index.installing-services-description') }}
+                    </p>
                 </div>
 
                 <mt-banner
@@ -227,6 +231,11 @@
                 <sw-settings-services-revoke-permissions-modal
                     v-if="!config.disabled && config.permissionsConsent"
                     :services-with-account-requirement="servicesWithAccountRequirement"
+                />
+
+                <sw-settings-services-sync-modal
+                    v-if="servicesEnabled && !config.disabled"
+                    @sync-started="startInstallationPolling"
                 />
 
                 <sw-settings-services-deactivate-modal

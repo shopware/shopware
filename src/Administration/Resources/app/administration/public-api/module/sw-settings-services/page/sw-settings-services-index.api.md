@@ -21,7 +21,6 @@ data
   installationPollingSince: any  [private]
   installationStalled: any  [private]
   isActivatingServices: any  [private]
-  isCheckingAgain: any  [private]
   loadingError: any  [private]
   services: any  [private]
   suspended: any  [private]
@@ -42,7 +41,6 @@ computed
 
 methods
   activateServices(): Promise<any>  [private]
-  checkAgain(): Promise<any>  [private]
   checkInstallationProgress(): Promise<any>  [private]
   loadAvailableServices(): Promise<any>  [private]
   refreshInstallationProgress(): Promise<any>  [private]

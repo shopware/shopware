@@ -144,6 +144,21 @@ describe('src/module/sw-settings-services/service/shopware-services-service.ts',
         expect(clientMock.history.post[0].url).toBe('services/permissions/revoke');
     });
 
+    it('queues a reconcile of the services', async () => {
+        const client = createHTTPClient();
+        const clientMock = new MockAdapter(client);
+        const loginService = createLoginService(client, Shopware.Context.api);
+        const systemConfigService = new SystemConfigApiService(client, loginService);
+        const shopwareServicesService = new ShopwareServicesService(client, loginService, systemConfigService);
+
+        clientMock.onPost('services/reconcile').reply(204);
+
+        await shopwareServicesService.reconcileServices();
+
+        expect(clientMock.history.post).toHaveLength(1);
+        expect(clientMock.history.post[0].url).toBe('services/reconcile');
+    });
+
     it.each([['enable'], ['disable']])('enables and disables all services', async (action) => {
         const client = createHTTPClient();
         const clientMock = new MockAdapter(client);

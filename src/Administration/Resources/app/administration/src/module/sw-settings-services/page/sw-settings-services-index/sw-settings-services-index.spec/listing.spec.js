@@ -3,6 +3,7 @@ import SwSettingsServicesHero from '../../../component/sw-settings-services-hero
 import SwSettingsServicesGrantPermissionsCard from '../../../component/sw-settings-services-grant-permissions-card';
 import SwSettingsServicesRevokePermissionsModal from '../../../component/sw-settings-services-revoke-permissions-modal';
 import SwSettingsServicesDeactivateModal from '../../../component/sw-settings-services-deactivate-modal';
+import SwSettingsServicesSyncModal from '../../../component/sw-settings-services-sync-modal';
 import { mountPage, registerServiceMocks, resetServicesConfig } from './create-wrapper';
 
 describe('/src/module/sw-setting-services/page/sw-settings-services-index listing', () => {
@@ -25,6 +26,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index listin
 
         expect(page.findComponent(SwSettingsServicesRevokePermissionsModal).exists()).toBe(true);
         expect(page.findComponent(SwSettingsServicesDeactivateModal).exists()).toBe(true);
+        expect(page.findComponent(SwSettingsServicesSyncModal).exists()).toBe(true);
     });
 
     it('passes Shopware Account services to the global action modals', async () => {

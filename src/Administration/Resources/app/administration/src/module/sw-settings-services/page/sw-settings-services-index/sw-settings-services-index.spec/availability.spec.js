@@ -2,6 +2,7 @@ import { MtButton, MtBanner } from '@shopware-ag/meteor-component-library';
 import SwSettingsServicesGrantPermissionsCard from '../../../component/sw-settings-services-grant-permissions-card';
 import SwSettingsServicesRevokePermissionsModal from '../../../component/sw-settings-services-revoke-permissions-modal';
 import SwSettingsServicesDeactivateModal from '../../../component/sw-settings-services-deactivate-modal';
+import SwSettingsServicesSyncModal from '../../../component/sw-settings-services-sync-modal';
 import { mountPage, registerServiceMocks, resetServicesConfig } from './create-wrapper';
 
 describe('/src/module/sw-setting-services/page/sw-settings-services-index availability', () => {
@@ -49,6 +50,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
         expect(page.findComponent(SwSettingsServicesGrantPermissionsCard).exists()).toBe(false);
         expect(page.findComponent(SwSettingsServicesRevokePermissionsModal).exists()).toBe(false);
         expect(page.findComponent(SwSettingsServicesDeactivateModal).exists()).toBe(false);
+        expect(page.findComponent(SwSettingsServicesSyncModal).exists()).toBe(false);
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
     });
 
@@ -99,6 +101,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index availa
         expect(page.find('.sw-settings-services__listing-section h3').exists()).toBe(false);
         expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
         expect(page.findComponent(SwSettingsServicesDeactivateModal).exists()).toBe(false);
+        expect(page.findComponent(SwSettingsServicesSyncModal).exists()).toBe(false);
         expect(Shopware.Service('shopwareServicesService').getAvailableServices).toHaveBeenCalledTimes(
             availableServicesCalls,
         );

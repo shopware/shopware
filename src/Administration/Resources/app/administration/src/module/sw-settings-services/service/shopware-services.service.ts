@@ -151,6 +151,16 @@ export default class ShopwareServicesService extends ApiService {
         );
     }
 
+    reconcileServices(): Promise<void> {
+        return this.httpClient.post(
+            'services/reconcile',
+            {},
+            {
+                headers: this.getBasicHeaders(),
+            },
+        );
+    }
+
     activateService(serviceName: string): Promise<void> {
         return this.httpClient.post(
             `service/activate/${serviceName}`,

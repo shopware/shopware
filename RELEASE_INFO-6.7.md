@@ -178,10 +178,11 @@ When your extension raises this error for specific deliveries, build it with `Sh
 
 The product indexer no longer clears and rebuilds the denormalized data it maintains.
 Category assignments (`product_category_tree`), dynamic product group mappings (`product_stream_mapping`), search keywords (`product_search_keyword`), `product.cheapest_price` and the variant `product.display_group` are compared against the stored state, and only the differences are written.
-Indexing products that did not change now issues no writes at all, which reduces write and replication load on large catalogs.
+For products that did not change, nothing is written to these tables and columns, which reduces write and replication load on large catalogs.
+`product.updated_at` is still set for every indexed product.
 
 The indexed result is unchanged.
-If you observe these tables for row churn — a database trigger, a binlog based replication or CDC pipeline, or an `updated_at` watcher — expect far fewer events, because unchanged rows are no longer deleted and re-inserted on every run.
+If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
 ## API
 

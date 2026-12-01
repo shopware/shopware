@@ -227,11 +227,26 @@ Opened as a file, the page has no stored reports and always compares in the brow
 ### Deployment
 
 `.github/workflows/public-api-page.yml` deploys the page and its Worker from trunk whenever the checker or the page changes, so the browser uses the same checker as the pipeline.
-It also sets the lifecycle rules of the bucket from `compare-page/worker/lifecycle.json`.
 `compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
 
-The workflows need these repository secrets: `CLOUDFLARE_WORKERS_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment `public-api-page`, and `PUBLIC_API_R2_ENDPOINT`, `PUBLIC_API_R2_ACCESS_KEY_ID` and `PUBLIC_API_R2_SECRET_ACCESS_KEY` for the report workflow.
+All secrets are repository secrets, and everyone with write access to the repository can read them through a workflow of a pull request.
+So each token may only reach what the workflows need:
+
+| Secret | Content |
+|---|---|
+| `PUBLIC_API_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+| `PUBLIC_API_R2_ACCESS_KEY_ID`, `PUBLIC_API_R2_SECRET_ACCESS_KEY` | An R2 API token with "Object Read & Write" on the bucket `public-admin-api-reports` only |
+| `CLOUDFLARE_WORKERS_API_TOKEN` | An account-owned API token with the role Editor on the Worker `public-admin-api-compare` only |
+| `CLOUDFLARE_ACCOUNT_ID` | The id of the Cloudflare account |
+
 Both workflows fail while their secrets are missing.
+
+Someone with access to the Cloudflare account sets up the rest once, because these tokens can't:
+
+1. The bucket `public-admin-api-reports`.
+2. The Worker `public-admin-api-compare`, for example from the Hello World template. A token can only be scoped to a Worker that exists, and the first deploy replaces it.
+3. The lifecycle rules of the bucket from `compare-page/worker/lifecycle.json`: stored reports and pointers expire after 30 days.
+   In `compare-page/`, run `npx wrangler r2 bucket lifecycle set public-admin-api-reports --file worker/lifecycle.json` with a login that may change the bucket, or create the same rules in the dashboard.
 
 | File | What it does |
 |---|---|

@@ -1,9 +1,11 @@
 name: Public API compare page
 
 # Deploys the compare page and its Worker from trunk. The page bundles the checker, so it deploys whenever the
-# checker changes, and a comparison in the browser uses the same checker as public-api-report.yml. Every deploy also
-# sets the lifecycle rules of the bucket: stored reports and pointers expire after 30 days. The deploy fails
+# checker changes, and a comparison in the browser uses the same checker as public-api-report.yml. The deploy fails
 # while the Worker, the bucket or the secrets are missing.
+#
+# CLOUDFLARE_WORKERS_API_TOKEN is a repository secret, which everyone with write access can read through a workflow
+# of a pull request. So it may only edit this one Worker, see the README of generate-public-api.
 on:
   push:
     branches: [trunk]
@@ -24,14 +26,12 @@ permissions:
 
 env:
   PAGE: https://public-admin-api-compare.shopware-team.workers.dev
-  BUCKET: public-admin-api-reports
   WRANGLER: wrangler@4.169.1
 
 jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: public-api-page
     defaults:
       run:
         working-directory: src/Administration/Resources/app/administration
@@ -54,14 +54,12 @@ jobs:
       - name: Build the page
         run: npm run build-public-api-page
 
-      - name: Deploy the Worker and set the lifetime of the reports
+      - name: Deploy the Worker
         working-directory: src/Administration/Resources/app/administration/scripts/generate-public-api/compare-page
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npx --yes "$WRANGLER" deploy
-          npx --yes "$WRANGLER" r2 bucket lifecycle set "$BUCKET" --file worker/lifecycle.json --force
+        run: npx --yes "$WRANGLER" deploy
 
       # Fails the deploy when the page is not the one of this commit or the Worker can't read the bucket.
       - name: Smoke-check the deployment

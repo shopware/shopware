@@ -152,6 +152,7 @@
                 "errorUsernameUsed": "Dieser Benutzername wird schon benutzt.",
                 "labelUsername": "Benutzername",
                 "labelPassword": "Passwort",
+                "credentialsOwnershipHelpText": "Nur der Benutzer selbst oder ein Administrator kann die E-Mail-Adresse und das Passwort ändern.",
                 "labelProfilePicture": "Profilbild",
                 "labelUserInterface": "Benutzeroberfläche",
                 "labelLanguage": "Sprache",

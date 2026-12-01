@@ -25,6 +25,7 @@ describe('user detail permissions', () => {
         { admin: true, self: false, existing: false, editor: true, credentials: true, keys: false },
         { admin: false, self: true, existing: true, editor: false, credentials: false, keys: false },
         { admin: true, self: false, existing: true, editor: false, credentials: false, keys: false },
+        { admin: false, self: false, existing: true, editor: false, credentials: false, keys: false },
     ])('enforces credentials=$credentials and keys=$keys for $admin/$self/$existing/$editor', async (scenario) => {
         Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: scenario.admin } as Entity<'user'>);
         const newKey = { id: 'new-key' };
@@ -36,7 +37,10 @@ describe('user detail permissions', () => {
             remove: jest.fn(),
         };
         const generateKey = jest.fn().mockResolvedValue({ accessKey: 'access-key', secretAccessKey: 'secret-key' });
-        const field = { props: ['disabled'], template: '<input :disabled="disabled" />' };
+        const field = {
+            props: ['disabled', 'helpText'],
+            template: '<input :disabled="disabled" :data-help-text="helpText" />',
+        };
 
         wrapper = shallowMount(await wrapTestComponent('sw-users-permissions-user-detail', { sync: true }), {
             global: {
@@ -93,6 +97,12 @@ describe('user detail permissions', () => {
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-password').element.disabled).toBe(
             !scenario.credentials,
         );
+        const expectedHelpText =
+            scenario.editor && !scenario.credentials
+                ? 'sw-users-permissions.users.user-detail.credentialsOwnershipHelpText'
+                : undefined;
+        expect(wrapper.get('.sw-settings-user-detail__grid-eMail').attributes('data-help-text')).toBe(expectedHelpText);
+        expect(wrapper.get('.sw-settings-user-detail__grid-password').attributes('data-help-text')).toBe(expectedHelpText);
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-username').element.disabled).toBe(
             !scenario.editor,
         );

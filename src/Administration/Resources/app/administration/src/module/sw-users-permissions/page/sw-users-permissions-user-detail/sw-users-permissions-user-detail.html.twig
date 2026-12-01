@@ -86,6 +86,8 @@
                             class="sw-settings-user-detail__grid-eMail"
                             :error="userEmailError"
                             :disabled="!canEditCredentials || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditCredentials
+                                ? $t('sw-users-permissions.users.user-detail.credentialsOwnershipHelpText') : undefined"
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelEmail')"
                         />
@@ -111,6 +113,8 @@
                             :model-value="user.password"
                             name="sw-field--user-password"
                             :disabled="!canEditCredentials || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditCredentials
+                                ? $t('sw-users-permissions.users.user-detail.credentialsOwnershipHelpText') : undefined"
                             :label="$t('sw-users-permissions.users.user-detail.labelPassword')"
                             :error="userPasswordError"
                             autocomplete="new-password"

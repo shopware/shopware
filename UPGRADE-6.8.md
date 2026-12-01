@@ -66,7 +66,8 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 - `page_account_order_item_context_menu_reorder_form_line_items_input`
 - `page_account_order_item_context_menu_reorder_form_line_item_input`
 
-From 6.7 on an override still rendered but no longer changed what a reorder adds. To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
+In 6.7 the reorder still added the non-product line items an override posted.
+To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
 
 ```php
 public static function getSubscribedEvents(): array
@@ -353,6 +354,14 @@ Price-based shipping method price matrix ranges are now compared in the default 
 Enable the `SHIPPING_PRICE_RANGE_CURRENCY_CONVERSION` feature flag in 6.7 to preview the behavior before updating to 6.8.
 
 </details>
+
+## `HtmlSanitizer` no longer repairs double-encoded entities
+
+Since 6.7.6.0, `\Shopware\Core\Framework\Util\HtmlSanitizer::sanitize()` repaired double-encoded entities, for example `&amp;ouml;` to `ö`.
+This repair is removed. Double-encoded input is kept as text and shown as `&ouml;`.
+It affects fields with `AllowHtml` on write, and CMS text elements, the `sw_sanitize` Twig filter and product description teasers on render.
+Make sure the sender of your data, for example an import or an API integration, sends single-encoded HTML.
+Fix CMS text elements that still contain double-encoded entities, because they are sanitized again on every render.
 
 ## Storefront session continues on the token returned by the logout route
 
@@ -1074,6 +1083,13 @@ The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler
 
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
+
+## Persistent search configuration cache removed
+
+`CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Its service registration was removed; move existing service references and decorators to `SearchConfigLoader`.
+Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
+Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
 
 ## Removal of default value for `serializer` parameter in `#[Serialized]`field attribute
 

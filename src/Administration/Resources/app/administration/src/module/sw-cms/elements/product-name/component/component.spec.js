@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 async function createWrapper(propsOverride) {
     return mount(
         await wrapTestComponent('sw-cms-el-product-name', {
@@ -52,7 +54,7 @@ describe('module/sw-cms/elements/product-name/component', () => {
 
     it('should map to a product name if the component is in a product page', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper();
 
@@ -62,7 +64,7 @@ describe('module/sw-cms/elements/product-name/component', () => {
 
     it('should not initially map to a product name if element translated config exists', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper({
             element: {
@@ -97,7 +99,7 @@ describe('module/sw-cms/elements/product-name/component', () => {
 
     it('should display skeleton on product name block if entity demo is null', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper();
 

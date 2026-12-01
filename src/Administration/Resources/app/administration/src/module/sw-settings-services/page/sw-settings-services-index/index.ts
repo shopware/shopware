@@ -25,7 +25,7 @@ type SwSettingsPageData = {
     installationPollingSince: number | null;
     installationPollTimeout: number | undefined;
     installationStalled: boolean;
-    waitingForActivatedServices: boolean;
+    waitingForPendingServices: boolean;
 };
 
 const INSTALLATION_POLL_INTERVAL = 10_000;
@@ -65,7 +65,7 @@ export default Shopware.Component.wrapComponentConfig({
             installationPollingSince: null,
             installationPollTimeout: undefined,
             installationStalled: false,
-            waitingForActivatedServices: false,
+            waitingForPendingServices: false,
         };
     },
 
@@ -101,16 +101,16 @@ export default Shopware.Component.wrapComponentConfig({
             return this.availableServices.length - this.pendingServices.length;
         },
 
-        installing(): boolean {
+        expectingServices(): boolean {
             if (!this.servicesEnabled || this.config?.disabled) {
                 return false;
             }
 
-            if (this.services.length === 0) {
-                return true;
-            }
+            return this.services.length === 0 || this.pendingServices.length > 0;
+        },
 
-            return this.waitingForActivatedServices && this.pendingServices.length > 0;
+        installing(): boolean {
+            return this.expectingServices && (this.services.length === 0 || this.waitingForPendingServices);
         },
     },
 
@@ -134,7 +134,11 @@ export default Shopware.Component.wrapComponentConfig({
             .then(() => {
                 this.suspended = false;
                 this.startInstallationPolling();
-                void this.loadAvailableServices();
+                void this.loadAvailableServices().then(() => {
+                    if (this.installationPollingSince === null) {
+                        this.startInstallationPolling();
+                    }
+                });
             })
             .catch((exception) => {
                 const errorMessage = extractError(exception);
@@ -165,7 +169,7 @@ export default Shopware.Component.wrapComponentConfig({
                     message: this.$t('sw-settings-services.index.services-scheduled'),
                 });
 
-                this.waitingForActivatedServices = true;
+                this.waitingForPendingServices = true;
                 await this.checkInstallationProgress();
             } catch (exceptionResponse) {
                 Shopware.Store.get('notification').createNotification({
@@ -219,7 +223,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            if (!this.installing) {
+            if (!this.expectingServices) {
                 this.stopInstallationPolling();
 
                 return;
@@ -227,7 +231,7 @@ export default Shopware.Component.wrapComponentConfig({
 
             if (Date.now() - this.installationPollingSince >= INSTALLATION_POLL_DURATION) {
                 this.stopInstallationPolling();
-                this.waitingForActivatedServices = false;
+                this.waitingForPendingServices = false;
                 this.installationStalled = true;
 
                 return;
@@ -251,11 +255,20 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async refreshInstallationProgress() {
+            const installedBefore = this.services.length;
+
             try {
                 this.services = await Shopware.Service('shopwareServicesService').getInstalledServices();
                 this.loadingError = '';
             } catch (exception) {
                 this.loadingError = extractError(exception);
+
+                return;
+            }
+
+            if (this.services.length > installedBefore) {
+                this.waitingForPendingServices = true;
+                this.installationPollingSince = Date.now();
             }
         },
     },

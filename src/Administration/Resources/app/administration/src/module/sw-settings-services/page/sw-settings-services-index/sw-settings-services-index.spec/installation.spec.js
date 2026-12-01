@@ -127,7 +127,7 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
     });
 
-    it('lists installed services without waiting for services the registry offers on top', async () => {
+    it('lists installed services without a spinner for services the registry offers on top', async () => {
         const shopwareServicesService = Shopware.Service('shopwareServicesService');
         shopwareServicesService.getInstalledServices.mockImplementation(async () => [firstService]);
         shopwareServicesService.getAvailableServices.mockImplementation(async () => [
@@ -141,11 +141,107 @@ describe('/src/module/sw-setting-services/page/sw-settings-services-index instal
         expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
         expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
 
-        const callsAfterLoading = shopwareServicesService.getInstalledServices.mock.calls.length;
-        jest.advanceTimersByTime(30_000);
+        for (let elapsed = 0; elapsed < 120_000; elapsed += 10_000) {
+            jest.advanceTimersByTime(10_000);
+            await flushPromises();
+
+            expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        }
+
+        const callsAfterWaiting = shopwareServicesService.getInstalledServices.mock.calls.length;
+        jest.advanceTimersByTime(60_000);
         await flushPromises();
 
-        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsAfterLoading);
+        expect(shopwareServicesService.getInstalledServices).toHaveBeenCalledTimes(callsAfterWaiting);
+        expect(page.find('.sw-settings-services-index__installation-stalled-banner').exists()).toBe(false);
+    });
+
+    it('keeps showing the progress when the first service arrives while the page is open', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        shopwareServicesService.getInstalledServices
+            .mockImplementationOnce(async () => [])
+            .mockImplementationOnce(async () => [firstService])
+            .mockImplementation(async () => [
+                firstService,
+                secondService,
+            ]);
+        shopwareServicesService.getAvailableServices.mockImplementation(async () => [
+            { name: 'first-service-name' },
+            { name: 'second-service-name' },
+        ]);
+
+        const page = await mountPage(progressMocks);
+        await flushPromises();
+
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('0 of 2 services installed');
+
+        jest.advanceTimersByTime(10_000);
+        await flushPromises();
+
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('1 of 2 services installed');
+
+        jest.advanceTimersByTime(10_000);
+        await flushPromises();
+
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(2);
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+    });
+
+    it('shows the progress when a missing service arrives after opening a partly installed page', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        shopwareServicesService.getInstalledServices
+            .mockImplementationOnce(async () => [firstService])
+            .mockImplementation(async () => [
+                firstService,
+                secondService,
+            ]);
+        shopwareServicesService.getAvailableServices.mockImplementation(async () => [
+            { name: 'first-service-name' },
+            { name: 'second-service-name' },
+            { name: 'third-service-name' },
+        ]);
+
+        const page = await mountPage(progressMocks);
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+
+        jest.advanceTimersByTime(10_000);
+        await flushPromises();
+
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(2);
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('2 of 3 services installed');
+    });
+
+    it('counts the waiting time from the last service that arrived', async () => {
+        const shopwareServicesService = Shopware.Service('shopwareServicesService');
+        let installedCalls = 0;
+        shopwareServicesService.getInstalledServices.mockImplementation(async () => {
+            installedCalls += 1;
+
+            return installedCalls > 10 ? [firstService] : [];
+        });
+        shopwareServicesService.getAvailableServices.mockImplementation(async () => [
+            { name: 'first-service-name' },
+            { name: 'second-service-name' },
+        ]);
+
+        const page = await mountPage(progressMocks);
+        await flushPromises();
+
+        for (let elapsed = 0; elapsed < 200_000; elapsed += 10_000) {
+            jest.advanceTimersByTime(10_000);
+            await flushPromises();
+        }
+
+        expect(page.get('.sw-settings-services-index__installing-card-progress').text()).toBe('1 of 2 services installed');
+
+        jest.advanceTimersByTime(20_000);
+        await flushPromises();
+
+        expect(page.find('.sw-settings-services-index__installing-card').exists()).toBe(false);
+        expect(page.findAll('sw-settings-services-service-card-stub')).toHaveLength(1);
     });
 
     it('renders the page while the available services are still loading', async () => {

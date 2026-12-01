@@ -781,7 +781,10 @@ shopware:
             check_for_existence: true
 
     system_config:
-        default: []
+        default:
+            # Base URL of the Shopware Store API. It is managed here and cannot be changed via the system config APIs.
+            # Override it in your project's shopware.yaml to use a different Store API host.
+            core.store.apiUri: 'https://api.shopware.com'
 
     messenger:
         message_max_kib_size: 1024 # in KiB

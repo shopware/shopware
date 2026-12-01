@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Api\Context\ShopApiSource;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\InAppPurchase\Api\InAppPurchasesController;
 use Shopware\Core\Framework\Store\StoreException;
@@ -31,18 +33,16 @@ class InAppPurchasesControllerTest extends TestCase
     private Context $context;
 
     /**
-     * @var StaticEntityRepository<AppCollection>
+     * @var list<Criteria>
      */
-    private StaticEntityRepository $appRepository;
+    private array $searchedCriteria = [];
 
     protected function setUp(): void
     {
-        $source = new AdminApiSource('test-user', self::INTEGRATION_ID);
-        $source->setAppId(self::APP_ID);
-        $this->context = Context::createDefaultContext($source);
+        $this->context = Context::createDefaultContext(new AdminApiSource('test-user', self::INTEGRATION_ID));
     }
 
-    public function testAppIsLookedUpByTheAppIdOfTheSource(): void
+    public function testAppIsLookedUpByIntegrationId(): void
     {
         $request = new RequestDataBag();
         $request->set('identifier', 'purchase1');
@@ -51,9 +51,10 @@ class InAppPurchasesControllerTest extends TestCase
         $controller->activeExtensionInAppPurchases($this->context);
         $controller->checkExtensionInAppPurchaseIsActive($request, $this->context);
 
-        static::assertCount(3, $this->appRepository->searchedCriteria);
-        foreach ($this->appRepository->searchedCriteria as $criteria) {
-            static::assertSame([self::APP_ID], $criteria->getIds());
+        static::assertCount(3, $this->searchedCriteria);
+        foreach ($this->searchedCriteria as $criteria) {
+            static::assertSame([], $criteria->getIds());
+            static::assertEquals([new EqualsFilter('integrationId', self::INTEGRATION_ID)], $criteria->getFilters());
         }
     }
 
@@ -61,9 +62,11 @@ class InAppPurchasesControllerTest extends TestCase
     {
         $this->expectExceptionObject(StoreException::extensionNotFoundFromId(self::INTEGRATION_ID));
 
-        $this->createController()->activeExtensionInAppPurchases(
-            Context::createDefaultContext(new AdminApiSource('test-user', self::INTEGRATION_ID))
-        );
+        /** @var StaticEntityRepository<AppCollection> $repository */
+        $repository = new StaticEntityRepository([new AppCollection()]);
+        $controller = new InAppPurchasesController(StaticInAppPurchaseFactory::createWithFeatures(), $repository);
+
+        $controller->activeExtensionInAppPurchases($this->context);
     }
 
     public function testActiveInAppPurchasesWithIncorrectContext(): void
@@ -189,11 +192,18 @@ class InAppPurchasesControllerTest extends TestCase
         $app = new AppEntity();
         $app->setId(self::APP_ID);
         $app->setName('test-extension');
-        $this->appRepository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app]), new AppCollection([$app])]);
+        $findApp = function (Criteria $criteria) use ($app): AppCollection {
+            $this->searchedCriteria[] = $criteria;
+
+            return new AppCollection([$app]);
+        };
+
+        /** @var StaticEntityRepository<AppCollection> $repository */
+        $repository = new StaticEntityRepository([$findApp, $findApp, $findApp]);
 
         return new InAppPurchasesController(
             StaticInAppPurchaseFactory::createWithFeatures($purchases),
-            $this->appRepository,
+            $repository,
         );
     }
 }

@@ -7,6 +7,7 @@ use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\InAppPurchase;
 use Shopware\Core\Framework\Store\StoreException;
@@ -66,14 +67,11 @@ class InAppPurchasesController
             throw StoreException::missingIntegrationInContextSource($source::class);
         }
 
-        $appId = $source->getAppId();
-        if ($appId === null) {
-            throw StoreException::extensionNotFoundFromId($source->getIntegrationId());
-        }
-
-        $app = $this->appRepository->search(new Criteria([$appId]), $context)->getEntities()->first();
+        $integrationId = $source->getIntegrationId();
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('integrationId', $integrationId));
+        $app = $this->appRepository->search($criteria, $context)->getEntities()->first();
         if (!$app) {
-            throw StoreException::extensionNotFoundFromId($appId);
+            throw StoreException::extensionNotFoundFromId($integrationId);
         }
 
         return $app->getName();

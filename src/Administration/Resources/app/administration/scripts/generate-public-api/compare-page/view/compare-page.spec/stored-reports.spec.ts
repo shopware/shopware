@@ -1,0 +1,240 @@
+/**
+ * @sw-package framework
+ *
+ * The page with the pointers and reports that the pipeline stored, and the detail of a break.
+ */
+import { BASE_COMMIT, HEAD_COMMIT, PULL_REQUEST } from '../../testing/fixture-github';
+import { respond } from '../../testing/http-response';
+import { API, RUN_URL, OLDER_HEAD, CHECKER, REPORT_PATH, STORED_REPORT, stored, pointer, open } from './page';
+
+describe('scripts/generate-public-api/compare-page/view/compare-page with the reports of the pipeline', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    /** @characterization */
+    it('shows the stored report of a pull request without loading its files', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+
+        expect(page.summary()).toMatch(/^2 breaks in/);
+        expect(page.origin()).toBe(
+            `Report of the pipeline from Tue, 01 Dec 2026 10:00:00 GMT: compared ${BASE_COMMIT.slice(0, 12)} with ${HEAD_COMMIT.slice(0, 12)}, checked with ${CHECKER.slice(0, 12)}.`,
+        );
+        expect(page.raw()).toEqual([]);
+        expect(page.requests.filter((url) => url.startsWith(API))).toEqual([`${API}/pulls/${PULL_REQUEST}`]);
+    });
+
+    /** @characterization */
+    it('shows what changed for a break, as text, with a link to its line', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+        await page.wrapper.find('.tree__row.is--unit').trigger('click');
+        await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
+
+        expect(page.wrapper.find('.detail__title').text()).not.toBe('');
+        expect(page.wrapper.find('.detail').text()).toContain('<img src=x onerror=alert(1)>');
+        expect(page.wrapper.find('.detail img').exists()).toBe(false);
+        expect(page.wrapper.find('.detail').text()).toContain('What changed');
+    });
+
+    /** @characterization */
+    it('shows the fix of a break without tabs when it has neither code nor a plugin example', async () => {
+        const [first, ...others] = STORED_REPORT.findings.filter(({ group }) => group === 'Break');
+        const bare = {
+            ...first,
+            fix: 'keep the block.',
+            code: undefined,
+            detail: { ...first.detail, example: undefined, marker: undefined },
+        };
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: {
+                [`pulls/${PULL_REQUEST}`]: pointer('ready'),
+                [REPORT_PATH]: stored({ ...STORED_REPORT, findings: [bare, ...others] }),
+            },
+        });
+
+        await page.finished();
+        await page.wrapper.find('.tree__row.is--unit').trigger('click');
+        await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
+
+        expect(page.wrapper.find('.detail__tabs').exists()).toBe(false);
+        expect(page.wrapper.find('.detail__section').text()).toBe('Fix: Keep the block.');
+    });
+
+    /** @characterization */
+    it('says that a newer push has no report yet', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) },
+            overrides: (url) =>
+                url === `${API}/pulls/${PULL_REQUEST}`
+                    ? respond({ head: { sha: OLDER_HEAD }, base: { ref: 'trunk' } })
+                    : undefined,
+        });
+
+        await page.finished();
+
+        expect(page.note()).toBe(`A newer push, ${OLDER_HEAD.slice(0, 12)}, has no report yet.`);
+    });
+
+    /** @characterization */
+    it('shows the report a commit status links to, and links the latest one', async () => {
+        const page = open(`?pr=${PULL_REQUEST}&base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('ready', OLDER_HEAD), [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+
+        expect(page.hasReport()).toBe(true);
+        expect(page.note()).toBe('This report is of an older push. Show the latest report');
+        expect(page.wrapper.find('.page__note a').attributes('href')).toBe(`?pr=${PULL_REQUEST}`);
+    });
+
+    /** @characterization */
+    it('links the run while the pipeline builds the report, and shows the report once it is done', async () => {
+        const store = { [`pulls/${PULL_REQUEST}`]: pointer('building'), [REPORT_PATH]: stored(STORED_REPORT) };
+        const page = open(`?pr=${PULL_REQUEST}`, { store });
+
+        await page.finished();
+
+        expect(page.notice()).toBe(`The pipeline is building the report of ${HEAD_COMMIT.slice(0, 12)}. Open the run`);
+        expect(page.wrapper.find('.page__notice a').attributes('href')).toBe(RUN_URL);
+        expect(page.scheduled.map(({ delay }) => delay)).toEqual([15_000]);
+
+        store[`pulls/${PULL_REQUEST}`] = pointer('ready');
+        page.scheduled[0].callback();
+        await page.finished();
+
+        expect(page.hasReport()).toBe(true);
+        expect(page.raw()).toEqual([]);
+    });
+
+    /** @characterization */
+    it('stops asking for a report that is building once another comparison started', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, { store: { [`pulls/${PULL_REQUEST}`]: pointer('building') } });
+
+        await page.finished();
+        await page.type(`${BASE_COMMIT}...${HEAD_COMMIT}`);
+        await page.finished();
+        const requests = page.requests.length;
+
+        page.scheduled[0].callback();
+        await page.finished();
+
+        expect(page.requests).toHaveLength(requests);
+    });
+
+    /** @characterization */
+    it('links the failed run and compares here on request', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, { store: { [`pulls/${PULL_REQUEST}`]: pointer('failed') } });
+
+        await page.finished();
+
+        expect(page.notice()).toBe(
+            `The pipeline failed to build the report of ${HEAD_COMMIT.slice(0, 12)}. Open the run Compare here`,
+        );
+
+        await page.compareHere();
+        await page.finished();
+
+        expect(page.origin()).toMatch(/in this browser/);
+    });
+
+    /** @characterization */
+    it.each([
+        ['a pull request without a report', `?pr=${PULL_REQUEST}`, 'The pipeline has no report of pull request #7.'],
+        [
+            'an expired report',
+            `?pr=${PULL_REQUEST}`,
+            'The report of the pipeline expired after 30 days.',
+            { [`pulls/${PULL_REQUEST}`]: pointer('ready') },
+        ],
+        [
+            'commits without a report',
+            `?pr=${PULL_REQUEST}&base=${BASE_COMMIT}&head=${HEAD_COMMIT}`,
+            'The pipeline has no report of these commits.',
+        ],
+        [
+            'a report of a format the page does not know',
+            `?pr=${PULL_REQUEST}`,
+            'The stored report has a format this page does not know.',
+            { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored({ ...STORED_REPORT, version: 2 }) },
+        ],
+    ])('offers to compare here for %s', async (_case, search, message, store: Record<string, HttpResponse> = {}) => {
+        const page = open(search, { store });
+
+        await page.finished();
+
+        expect(page.notice()).toContain(message);
+        expect(page.hasCompareHere()).toBe(true);
+        expect(page.raw()).toEqual([]);
+    });
+
+    /** @characterization */
+    it('shows a stored report of two revisions', async () => {
+        const page = open(`?base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {
+            store: { [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+
+        expect(page.hasReport()).toBe(true);
+        expect(page.raw()).toEqual([]);
+    });
+
+    /**
+     * A report without findings said 'Nothing matches “”.' in the tree, like a search without a hit, and asked
+     * to pick an entry from the empty tree.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('says that nothing changed when the report has no findings', async () => {
+        const page = open(`?base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {
+            store: { [REPORT_PATH]: stored({ ...STORED_REPORT, findings: [] }) },
+        });
+
+        await page.finished();
+
+        expect(page.wrapper.find('.split__empty').text()).toBe('Nothing in the public API changed.');
+        expect(page.summary()).toBe('No breaks');
+        expect(page.wrapper.find('.summary').text()).not.toContain('Pick an entry');
+    });
+
+    /** @characterization */
+    it('says that nothing matches a search without a hit', async () => {
+        const page = open(`?base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {
+            store: { [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+        await page.wrapper.find('.split__search input').setValue('no-such-unit');
+
+        expect(page.wrapper.find('.split__empty').text()).toBe('Nothing matches “no-such-unit”.');
+    });
+
+    /** @characterization */
+    it('links no run outside of GitHub and offers to compare here', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: {
+                [`pulls/${PULL_REQUEST}`]: stored({
+                    state: 'building',
+                    base: BASE_COMMIT,
+                    head: HEAD_COMMIT,
+                    runUrl: 'javascript:alert(1)',
+                    updatedAt: '2026-12-01T10:00:00Z',
+                }),
+            },
+        });
+
+        await page.finished();
+
+        expect(page.wrapper.find('.page__notice a').exists()).toBe(false);
+        expect(page.notice()).toBe('The stored pointer to the report is damaged. Compare here');
+    });
+});

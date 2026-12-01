@@ -26,7 +26,7 @@
                     v-if="tree.length === 0"
                     class="split__empty"
                 >
-                    Nothing matches “{{ query }}”.
+                    {{ wholeTree.length === 0 ? 'Nothing in the public API changed.' : `Nothing matches “${query}”.` }}
                 </p>
             </nav>
         </div>

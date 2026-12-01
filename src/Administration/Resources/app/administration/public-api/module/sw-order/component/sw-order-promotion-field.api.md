@@ -35,7 +35,7 @@ emits
   save-and-reload(...args: any[])
 
 data
-  disabledAutoPromotions: any
+  disabledAutoPromotions: any  [deprecated tag:v6.8.0]
   promotionError: any
   promotionUpdates: any
 

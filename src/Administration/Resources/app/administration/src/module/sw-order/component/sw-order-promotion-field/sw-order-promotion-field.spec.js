@@ -477,14 +477,10 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         const httpPost = jest.spyOn(wrapper.vm.orderService.httpClient, 'post');
         await flushPromises();
 
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
-        expect(wrapper.vm.disabledAutoPromotions).toBe(false);
-
         createStateMapper();
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
-        wrapper.vm.disabledAutoPromotions = true;
         await flushPromises();
 
         expect(httpPost).not.toHaveBeenCalled();
+        expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
     });
 });

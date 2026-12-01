@@ -73,6 +73,9 @@ export default {
     data() {
         return {
             promotionError: null,
+            /**
+             * @deprecated tag:v6.8.0 - Will be removed, automatic promotions without a code are no longer removable
+             */
             disabledAutoPromotions: false,
             promotionUpdates: [],
         };

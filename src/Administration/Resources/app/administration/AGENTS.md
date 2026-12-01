@@ -50,6 +50,9 @@ Meteor              # Design system
 The UI is built with [Meteor](https://meteor.shopware.com).
 Its documentation has the current components, tokens, icons and content guidelines (wording, messaging, glossary), and is available to agents through the Meteor MCP server at `https://meteor.shopware.com/mcp`.
 
+The documentation always describes the latest Meteor release, which can be newer than the version in `package.json`.
+If it does not match a component, check the release notes ("What's new") between the two versions and suggest the update, unless it is a major one.
+
 - Use Meteor components; do not add new usages of `sw-*` components that are deprecated in favor of one.
 - Do not use components that Meteor marks as experimental.
 - Use Meteor design tokens instead of hard-coded values and do not override them; prefix Administration-own tokens with `--sw-`.

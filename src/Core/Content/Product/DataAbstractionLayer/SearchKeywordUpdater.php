@@ -25,7 +25,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
@@ -46,12 +45,11 @@ class SearchKeywordUpdater implements ResetInterface
     /**
      * @internal
      *
-     * @param EntityRepository<LanguageCollection> $languageRepository
      * @param EntityRepository<ProductCollection> $productRepository
      */
     public function __construct(
         private readonly Connection $connection,
-        private readonly EntityRepository $languageRepository,
+        private readonly ProductIndexingLanguageLoader $languageLoader,
         private readonly EntityRepository $productRepository,
         private readonly ProductSearchKeywordAnalyzerInterface $analyzer,
         private readonly ClockInterface $clock,
@@ -72,11 +70,7 @@ class SearchKeywordUpdater implements ResetInterface
             return;
         }
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new NandFilter([new EqualsFilter('salesChannels.id', null)]));
-        $languages = $this->languageRepository->search($criteria, Context::createDefaultContext())->getEntities();
-
-        $languages = $this->sortLanguages($languages);
+        $languages = $this->sortLanguages($this->languageLoader->load($context));
 
         $products = [];
         foreach ($languages as $language) {

@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -41,17 +42,16 @@ class SearchKeywordUpdaterTest extends TestCase
 {
     public function testDisabledIndexingSkipsUpdate(): void
     {
-        $languageRepository = $this->createMock(EntityRepository::class);
+        $languageRepository = StaticEntityRepository::of(LanguageCollection::class);
         $productRepository = $this->createMock(EntityRepository::class);
         $analyzer = $this->createMock(ProductSearchKeywordAnalyzerInterface::class);
 
-        $languageRepository->expects($this->never())->method('search');
         $productRepository->expects($this->never())->method('search');
         $analyzer->expects($this->never())->method('analyze');
 
         $updater = new SearchKeywordUpdater(
             static::createStub(Connection::class),
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $productRepository,
             $analyzer,
             new MockClock(),
@@ -59,6 +59,8 @@ class SearchKeywordUpdaterTest extends TestCase
         );
 
         $updater->update(['f70db8f6eb884b1ea2a691da3f74dc93'], Context::createDefaultContext());
+
+        static::assertSame([], $languageRepository->searchedCriteria);
     }
 
     public function testUpdateHydratesParentNameForVariants(): void
@@ -195,9 +197,9 @@ class SearchKeywordUpdaterTest extends TestCase
 
         return new SearchKeywordUpdater(
             $connection ?? $this->createConnection(),
-            $languageRepository ?? new StaticEntityRepository([
+            new ProductIndexingLanguageLoader($languageRepository ?? new StaticEntityRepository([
                 new LanguageCollection([$this->createLanguage(Defaults::LANGUAGE_SYSTEM)]),
-            ]),
+            ])),
             $productRepository,
             $analyzer,
             new MockClock()

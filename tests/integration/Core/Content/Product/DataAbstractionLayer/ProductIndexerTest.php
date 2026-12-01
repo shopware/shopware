@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\RatingAverageUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
@@ -18,9 +19,11 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\StatesUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingUpdater;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\Stock\StockStorage;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntitySearchedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
@@ -29,9 +32,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdat
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageDefinition;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\TraceableMessageBus;
@@ -42,6 +49,7 @@ use Symfony\Component\Messenger\TraceableMessageBus;
 #[Package('framework')]
 class ProductIndexerTest extends TestCase
 {
+    use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use QueueTestBehaviour;
 
@@ -80,6 +88,33 @@ class ProductIndexerTest extends TestCase
             Feature::isActive('v6.8.0.0') ? null : self::getContainer()->get(StatesUpdater::class),
             new NativeClock()
         );
+    }
+
+    public function testHandleSearchesTheSalesChannelLanguagesOnce(): void
+    {
+        $ids = new IdsCollection();
+        static::getContainer()->get('product.repository')->create(
+            [(new ProductBuilder($ids, 'product'))->price(10)->build()],
+            Context::createDefaultContext()
+        );
+
+        $languageSearches = [];
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            EntitySearchedEvent::class,
+            static function (EntitySearchedEvent $event) use (&$languageSearches): void {
+                if ($event->getDefinition()->getEntityName() === LanguageDefinition::ENTITY_NAME) {
+                    $languageSearches[] = $event->getCriteria()->getFilterFields();
+                }
+            }
+        );
+
+        static::getContainer()->get(ProductIndexer::class)->handle(new ProductIndexingMessage([$ids->get('product')]));
+
+        $salesChannelLanguageSearches = array_filter(
+            $languageSearches,
+            static fn (array $fields): bool => \in_array('salesChannels.id', $fields, true)
+        );
+        static::assertCount(1, $salesChannelLanguageSearches);
     }
 
     public function testUpdateDoesNotReturnTooBigMessage(): void

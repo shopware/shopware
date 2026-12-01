@@ -275,6 +275,11 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         },
     );
 
+    /**
+     * The order address select only offered the first 25 customer addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15405
+     */
     it.activeFeatureFlags(['v6.8.0.0'])('should search all addresses of the customer on the server', async () => {
         const { wrapper } = await createWrapper({ availableAddresses: manyAddresses });
 
@@ -323,6 +328,11 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         expect(onUpdateValue).toHaveBeenCalledWith('2');
     });
 
+    /**
+     * The order create address select kept the previous customer's addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7759
+     */
     it.activeFeatureFlags(['v6.8.0.0'])('should load the addresses of a new customer', async () => {
         const { wrapper, addressRepository } = await createWrapper();
 

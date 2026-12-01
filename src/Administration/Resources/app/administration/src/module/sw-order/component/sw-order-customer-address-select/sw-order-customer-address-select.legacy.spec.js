@@ -205,6 +205,11 @@ describe('src/module/sw-order/component/sw-order-customer-address-select without
         ]);
     });
 
+    /**
+     * The order address select only offered the first 25 customer addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15405
+     */
     it.deprecated('v6.8.0.0')('should find customer addresses beyond the first 25 entries', async () => {
         jest.useFakeTimers();
 
@@ -320,6 +325,11 @@ describe('src/module/sw-order/component/sw-order-customer-address-select without
         },
     );
 
+    /**
+     * The order create address select kept the previous customer's addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7759
+     */
     it.deprecated('v6.8.0.0')('should reload addresses on customer change', async () => {
         const { wrapper, search } = await createWrapper();
         await flushPromises();

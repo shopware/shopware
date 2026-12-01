@@ -465,9 +465,10 @@ class ServiceLifecycleTest extends TestCase
     public function testConvertsAppOnInstallOnlyWhenInstallationAndPrivilegeRequirementsAreMet(array $satisfiedGates, bool $converts): void
     {
         $this->fetchReturnsAppInfo();
-        $this->requirementsValidator
+        $this->requirementsValidator->expects($this->atLeastOnce())
             ->method('isSatisfied')
             ->willReturnCallback(static fn (array $requirements, Gate $gate): bool => \in_array($gate, $satisfiedGates, true));
+        $this->expectNothingIsInstalled();
 
         static::assertSame($converts, $this->createLifecycle($this->buildAppRepository())->convertsAppOnInstall($this->entry));
     }
@@ -480,6 +481,7 @@ class ServiceLifecycleTest extends TestCase
         $factory->method('newFor')->willReturn($client);
 
         $this->requirementsValidator->expects($this->never())->method('isSatisfied');
+        $this->expectNothingIsInstalled();
 
         static::assertFalse($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry));
     }
@@ -982,6 +984,12 @@ class ServiceLifecycleTest extends TestCase
      * The scenario must bail out (or operate on state only) before any manifest is fetched,
      * parsed, logged about, or announced via an event.
      */
+    private function expectNothingIsInstalled(): void
+    {
+        $this->expectInstallMachineryIsNotUsed();
+        $this->appManager->expects($this->never())->method('install');
+    }
+
     private function expectInstallMachineryIsNotUsed(): void
     {
         $this->logger->expects($this->never())->method('warning');

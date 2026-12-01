@@ -2,7 +2,7 @@
  * @sw-package framework
  *
  * The code a view shows for one finding, cut out of the sources of the base and the head commit: the lines that
- * changed, and where the comment of the fix goes.
+ * changed, and the code as the fix leaves it.
  */
 import { sourceLineOf } from './finding';
 import type { ExplainedFinding } from './finding';
@@ -182,28 +182,25 @@ function ownName({ element }: ExplainedFinding): string {
     return part.slice(part.indexOf(':') + 1);
 }
 
-/**
- * The changes that the finding is about, `own` being the indexes of the lines of its element. They are the
- * changes in those lines and in the few lines around them that belong to the element. When these read the same
- * in both commits, they are the closest changes that name the element, as a template variable goes away in the
- * line of its slot and not in the line of the block. Any other change of the file says nothing about the finding.
- */
-function changesAbout(finding: ExplainedFinding, lines: readonly CodeLine[], own: readonly number[]): Change[] {
-    const runs = runsOf(lines);
-    const ofElement = runs.flatMap((run) => {
+/** The changes in the lines of the element, `own`, and in the few lines around them that belong to it. */
+function changesOfElement(lines: readonly CodeLine[], own: readonly number[]): Change[] {
+    return runsOf(lines).flatMap((run) => {
         const line = own.find((index) => run.first <= index + BELOW && run.last >= index - ABOVE);
 
         return line === undefined ? [] : [{ ...run, pivot: Math.min(Math.max(line, run.first), run.last) }];
     });
+}
 
-    if (ofElement.length > 0 || own.length === 0) {
-        return ofElement;
+/** The closest changes that name the element, as a template variable goes away in the line of its slot. */
+function changesNaming(finding: ExplainedFinding, lines: readonly CodeLine[], own: readonly number[]): Change[] {
+    if (own.length === 0) {
+        return [];
     }
 
     const names = mentions(ownName(finding));
     const distance = ({ first, last }: Run): number => Math.max(first - own[0], own[0] - last);
 
-    return runs
+    return runsOf(lines)
         .flatMap((run) => {
             const offset = lines.slice(run.first, run.last + 1).findIndex(names);
 
@@ -211,6 +208,17 @@ function changesAbout(finding: ExplainedFinding, lines: readonly CodeLine[], own
         })
         .sort((one, other) => distance(one) - distance(other))
         .slice(0, MOST_CHANGES);
+}
+
+/**
+ * The changes that the finding is about: those of its element, or the closest ones that name it when the lines of
+ * the element read the same in both commits, as a template variable goes away in the line of its slot and not in
+ * the line of the block. Any other change of the file says nothing about the finding.
+ */
+function changesAbout(finding: ExplainedFinding, lines: readonly CodeLine[], own: readonly number[]): Change[] {
+    const ofElement = changesOfElement(lines, own);
+
+    return ofElement.length > 0 ? ofElement : changesNaming(finding, lines, own);
 }
 
 /** Lines of the file that the block shows, with whether the lines right before or after them are left out. */
@@ -279,6 +287,26 @@ function blockOf(shownLines: readonly Shown[], lines: readonly CodeLine[]): Code
     return block.slice(first, block.findLastIndex((line) => !isBlank(line)) + 1);
 }
 
+/** The lines of a file in both commits, and the indexes of the lines of the element. */
+interface Comparison {
+    lines: CodeLine[];
+    own: number[];
+}
+
+function comparisonOf(finding: ExplainedFinding, file: string, base: SourceTree, head: SourceTree): Comparison {
+    const { atBase, isGone } = finding.detail;
+    const at = finding.at === undefined || isGone ? undefined : sourceLineOf(finding.at);
+    const lines = compared(linesOf(base, file), linesOf(head, file));
+    const own = lines.flatMap(({ before, after }, index) =>
+        (before !== undefined && atBase?.file === file && before === atBase.line) ||
+        (after !== undefined && at?.file === file && after === at.line)
+            ? [index]
+            : [],
+    );
+
+    return { lines, own };
+}
+
 /**
  * @private
  *
@@ -288,19 +316,13 @@ function blockOf(shownLines: readonly Shown[], lines: readonly CodeLine[]): Code
  */
 export function changedCode(finding: ExplainedFinding, base: SourceTree, head: SourceTree): CodeBlock | undefined {
     const { atBase, isGone } = finding.detail;
-    const at = finding.at === undefined || isGone ? undefined : sourceLineOf(finding.at);
-    const file = atBase?.file ?? at?.file;
+    const file = atBase?.file ?? (finding.at === undefined || isGone ? undefined : sourceLineOf(finding.at).file);
 
     if (file === undefined) {
         return undefined;
     }
 
-    const lines = compared(linesOf(base, file), linesOf(head, file));
-    const own = lines.flatMap(({ before, after }, index) =>
-        (before !== undefined && before === atBase?.line) || (after !== undefined && at?.file === file && after === at.line)
-            ? [index]
-            : [],
-    );
+    const { lines, own } = comparisonOf(finding, file, base, head);
     const changes = changesAbout(finding, lines, own);
 
     if (changes.length === 0) {
@@ -319,31 +341,112 @@ export function changedCode(finding: ExplainedFinding, base: SourceTree, head: S
     };
 }
 
-function lineAt(tree: SourceTree, place: SourceLine | undefined): (SourceLine & { text: string }) | undefined {
-    const text = place && linesOf(tree, place.file).at(place.line - 1);
+/** A line of the fix, by the index of the line of the comparison it comes from. */
+interface FixLine {
+    line: CodeLine;
+    from: number;
+}
 
-    return place === undefined || text === undefined ? undefined : { ...place, text };
+/**
+ * What the fix makes of a change: the lines of the head commit that replaced a line it brings back go, and the
+ * line of the base commit comes back. A change that replaced as many lines as it removed pairs them up in order,
+ * so a line beside the element that changed in the same run stays as it is.
+ */
+function fixedChange({ first, last }: Run, lines: readonly CodeLine[], isKept: (index: number) => boolean): FixLine[] {
+    const indexes = Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+    const removed = indexes.filter((index) => lines[index].type === '-');
+    const added = indexes.filter((index) => lines[index].type === '+');
+    const as = (type: CodeLine['type']) => (index: number): FixLine => ({ line: { type, text: lines[index].text }, from: index });
+
+    if (removed.length === added.length) {
+        return removed.flatMap((index, pair) =>
+            isKept(index) || isKept(added[pair]) ? [as('-')(added[pair]), as('+')(index)] : [as(' ')(added[pair])],
+        );
+    }
+
+    return indexes.some(isKept) ? [...added.map(as('-')), ...removed.map(as('+'))] : added.map(as(' '));
+}
+
+/**
+ * The index of the line of the element in the fix, which the comment goes above: the line it had at the base
+ * commit when the fix brings it back, as for an element that is gone or moved, and otherwise its line at the head
+ * commit. A line at the head commit that the fix replaces comes back as a line of the base commit after it.
+ */
+function elementInFix(
+    fix: readonly FixLine[],
+    lines: readonly CodeLine[],
+    place: SourceLine,
+    atBase: SourceLine | undefined,
+    isKept: (index: number) => boolean,
+): number {
+    const atBaseIndex = atBase?.file === place.file ? lines.findIndex(({ before }) => before === atBase.line) : -1;
+    const restored = fix.findIndex(({ line, from }) => line.type === '+' && from === atBaseIndex);
+    const at = fix.findIndex(({ from }) =>
+        place === atBase ? lines[from].before === place.line : lines[from].after === place.line,
+    );
+
+    if (restored !== -1 || fix[at]?.line.type !== '-') {
+        return restored !== -1 ? restored : at;
+    }
+
+    return fix.findIndex(({ line, from }, index) => index > at && line.type === '+' && isKept(from));
 }
 
 /**
  * @private
  *
- * Where the comment of the fix goes: above the line of the element, with its indentation. An element that is
- * gone has the line it had at the base commit, because the fix keeps it.
+ * The code as the fix leaves it: what the change took away from the element comes back, and the comment goes
+ * above the line of the element, with its indentation. The change takes away the element or its own lines, or
+ * the lines nearby that name it, as a template variable goes away in the line of its slot. So the fix looks at
+ * the changes of the element and at the closest changes that name it.
  */
 export function fixCode(finding: ExplainedFinding, base: SourceTree, head: SourceTree): CodeBlock | undefined {
     const { atBase, isGone, marker } = finding.detail;
-    const line = isGone || finding.at === undefined ? lineAt(base, atBase) : lineAt(head, sourceLineOf(finding.at));
+    const place = isGone || finding.at === undefined ? atBase : sourceLineOf(finding.at);
 
-    if (marker === undefined || line === undefined) {
+    if (marker === undefined || place === undefined) {
         return undefined;
     }
 
+    const { lines, own } = comparisonOf(finding, place.file, base, head);
+    const naming = changesNaming(finding, lines, own);
+    const changes = [
+        ...changesOfElement(lines, own).filter(({ first }) => !naming.some((change) => change.first === first)),
+        ...naming,
+    ];
+    const names = mentions(ownName(finding));
+    const isKept = (index: number): boolean => own.includes(index) || (lines[index].type === '-' && names(lines[index]));
+    const fix: FixLine[] = [];
+
+    for (let index = 0; index < lines.length; index += 1) {
+        const change = changes.find(({ first }) => first === index);
+
+        if (change !== undefined) {
+            fix.push(...fixedChange(change, lines, isKept));
+            index = change.last;
+        } else if (lines[index].type !== '-') {
+            fix.push({ line: { type: ' ', text: lines[index].text }, from: index });
+        }
+    }
+
+    const above = elementInFix(fix, lines, place, atBase, isKept);
+
+    if (above === -1) {
+        return undefined;
+    }
+
+    const indentation = /^\s*/.exec(fix[above].line.text)?.[0] ?? '';
+    const fixed = [
+        ...fix.slice(0, above).map(({ line }) => line),
+        { type: '+' as const, text: `${indentation}${marker}` },
+        ...fix.slice(above).map(({ line }) => line),
+    ];
+
     return {
-        file: line.file,
-        lines: [
-            { type: '+', text: `${/^\s*/.exec(line.text)?.[0] ?? ''}${marker}` },
-            { type: ' ', text: line.text },
-        ],
+        file: place.file,
+        lines: blockOf(
+            runsOf(fixed).map((run) => shown({ ...run, pivot: Math.min(Math.max(above, run.first), run.last) }, fixed)),
+            fixed,
+        ),
     };
 }

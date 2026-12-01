@@ -76,8 +76,8 @@ describe('module/sw-product/page/sw-product-detail back button', () => {
      * The advanced mode switch is gone, so a stored advanced mode setting that is off must not change the back button.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
      */
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
     it.deprecated('v6.8.0.0')(
         'leads a variant back to the variant overview although the stored advanced mode is off',
         async () => {

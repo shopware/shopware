@@ -25,8 +25,10 @@ use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Shopware\Core\Service\ServiceStorage;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
+use Symfony\Component\HttpClient\Exception\JsonException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -388,51 +390,53 @@ class ServiceControllerTest extends TestCase
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
     }
 
-    public function testAvailableListsOnlyActiveServicesThatCanBeInstalled(): void
+    public function testAvailableListsActiveServicesThatAreInstalledOrCanBeInstalled(): void
     {
-        $registryResponse = new JsonMockResponse([
-            'services' => [
-                [
-                    'name' => 'SwagCopilot',
-                    'label' => 'Copilot',
-                    'host' => 'https://copilot.example.com',
-                    'app-endpoint' => '/app-endpoint',
-                    'activate-on-install' => true,
-                    'status' => 'active',
-                ],
-                [
-                    'name' => 'IncompatibleService',
-                    'label' => 'Incompatible Service',
-                    'host' => 'https://incompatible.example.com',
-                    'app-endpoint' => '/app-endpoint',
-                    'activate-on-install' => true,
-                    'status' => 'active',
-                ],
-                [
-                    'name' => 'RetiredService',
-                    'label' => 'Retired Service',
-                    'host' => 'https://retired.example.com',
-                    'app-endpoint' => '/app-endpoint',
-                    'activate-on-install' => true,
-                    'status' => 'retired',
-                ],
-            ],
-        ]);
-        $registryClient = new Client('https://registry.example.com', 'https://shop.example.com', new MockHttpClient($registryResponse));
-
+        $checkedServices = [];
         $serviceLifecycle = static::createStub(ServiceLifecycle::class);
         $serviceLifecycle->method('fetchInstallableAppInfo')->willReturnCallback(
-            static fn (ServiceEntry $entry) => $entry->name === 'SwagCopilot'
-                ? new AppInfo('SwagCopilot', '1.0.0', 'hash', '1.0.0-hash', 'https://example.com/app.zip', ['service_consent'])
-                : null
+            static function (ServiceEntry $entry) use (&$checkedServices) {
+                $checkedServices[] = $entry->name;
+
+                return $entry->name === 'IncompatibleService' ? null : self::appInfo($entry->name);
+            }
         );
 
-        $response = $this->createController(serviceLifecycle: $serviceLifecycle, serviceRegistryClient: $registryClient)->available();
+        $response = $this->createController(
+            serviceLifecycle: $serviceLifecycle,
+            serviceRegistryClient: $this->registryClientListing('SwagCopilot', 'MyCoolService', 'IncompatibleService'),
+        )->available(Context::createDefaultContext());
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame([
             ['name' => 'SwagCopilot'],
+            ['name' => 'MyCoolService'],
         ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+        static::assertSame(['SwagCopilot', 'IncompatibleService'], $checkedServices);
+    }
+
+    public function testAvailableLeavesOutAServiceWhoseAppInfoCannotBeRead(): void
+    {
+        $serviceLifecycle = static::createStub(ServiceLifecycle::class);
+        $serviceLifecycle->method('fetchInstallableAppInfo')->willThrowException(new JsonException('Response body is empty.'));
+
+        $response = $this->createController(
+            serviceLifecycle: $serviceLifecycle,
+            serviceRegistryClient: $this->registryClientListing('SwagCopilot', 'MyCoolService'),
+        )->available(Context::createDefaultContext());
+
+        static::assertSame([
+            ['name' => 'MyCoolService'],
+        ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testAvailableFailsWhenTheRegistryCannotBeReached(): void
+    {
+        $registryClient = new Client('https://registry.example.com', 'https://shop.example.com', new MockHttpClient(new MockResponse('', ['http_code' => 503])));
+
+        $this->expectExceptionObject(ServiceException::registryUnavailable());
+
+        $this->createController(serviceRegistryClient: $registryClient)->available(Context::createDefaultContext());
     }
 
     public function testReturnsCategorizedPermissions(): void
@@ -499,6 +503,33 @@ class ServiceControllerTest extends TestCase
 
         static::expectExceptionObject(ServiceException::notFound('name', 'MyCoolService'));
         $controller->categorizedPermissions('MyCoolService', Context::createDefaultContext());
+    }
+
+    private static function appInfo(string $name): AppInfo
+    {
+        return new AppInfo($name, '1.0.0', 'hash', '1.0.0-hash', 'https://example.com/app.zip', ['service_consent']);
+    }
+
+    private function registryClientListing(string ...$activeServices): Client
+    {
+        $services = array_map(static fn (string $name) => [
+            'name' => $name,
+            'label' => $name,
+            'host' => 'https://' . strtolower($name) . '.example.com',
+            'app-endpoint' => '/app-endpoint',
+            'activate-on-install' => true,
+            'status' => 'active',
+        ], $activeServices);
+        $services[] = [
+            'name' => 'RetiredService',
+            'label' => 'Retired Service',
+            'host' => 'https://retired.example.com',
+            'app-endpoint' => '/app-endpoint',
+            'activate-on-install' => true,
+            'status' => 'retired',
+        ];
+
+        return new Client('https://registry.example.com', 'https://shop.example.com', new MockHttpClient(new JsonMockResponse(['services' => $services])));
     }
 
     private function createController(

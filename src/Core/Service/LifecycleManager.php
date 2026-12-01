@@ -69,9 +69,6 @@ class LifecycleManager
         $this->serviceInstaller->scheduleInstall();
     }
 
-    /**
-     * Queues the same reconcile the scheduled task runs, so it doesn't have to wait for the task's next run.
-     */
     public function scheduleReconcile(): void
     {
         $this->serviceInstaller->scheduleInstall();

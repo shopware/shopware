@@ -11,7 +11,7 @@
           "App System"
         ],
         "summary": "List the Shopware Services that can be installed in this shop",
-        "description": "Returns the active services of the service registry that have a version for this shop and whose installation requirements are met, whether they are installed or not. Requires the `system.plugin_maintain` permission.",
+        "description": "Returns the active services of the service registry that are installed or have a version for this shop whose installation requirements are met. Requires the `system.plugin_maintain` permission.",
         "operationId": "getAvailableServices",
         "responses": {
           "200": {
@@ -46,6 +46,9 @@
           },
           "403": {
             "$ref": "#/components/responses/403"
+          },
+          "502": {
+            "description": "The service registry could not be reached."
           }
         }
       }
@@ -56,7 +59,7 @@
           "App System"
         ],
         "summary": "Queue a reconcile of the Shopware Services",
-        "description": "Queues the run the services scheduled task does in the background: installs missing services, updates installed ones and uninstalls retired ones. Requires the `system.plugin_maintain` permission.",
+        "description": "Queues a reconcile of the Shopware Services in the background: installs missing services, updates installed ones and uninstalls retired ones. Requires the `system.plugin_maintain` permission.",
         "operationId": "reconcileServices",
         "responses": {
           "204": {

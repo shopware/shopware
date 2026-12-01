@@ -41,6 +41,8 @@ class ServiceException extends HttpException
 
     public const SERVICE_INVALID_SERVICES_STATE = 'SERVICE__INVALID_SERVICES_STATE';
 
+    public const SERVICE_REGISTRY_UNAVAILABLE = 'SERVICE__REGISTRY_UNAVAILABLE';
+
     public static function notFound(string $field, string $value): self
     {
         return new self(
@@ -133,6 +135,15 @@ class ServiceException extends HttpException
             $message,
             [],
             $previous
+        );
+    }
+
+    public static function registryUnavailable(): self
+    {
+        return new self(
+            Response::HTTP_BAD_GATEWAY,
+            self::SERVICE_REGISTRY_UNAVAILABLE,
+            'The service registry could not be reached'
         );
     }
 

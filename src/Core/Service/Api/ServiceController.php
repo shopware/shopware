@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 
 /**
  * @internal only for use by the service-system
@@ -189,16 +190,25 @@ class ServiceController
         ],
         methods: [Request::METHOD_GET]
     )]
-    public function available(): JsonResponse
+    public function available(Context $context): JsonResponse
     {
-        $installableServices = array_filter(
+        if ($this->serviceRegistryClient->getAll() === []) {
+            throw ServiceException::registryUnavailable();
+        }
+
+        $installedNames = array_map(
+            static fn (Service $service) => $service->name,
+            $this->serviceStorage->findAll($context),
+        );
+
+        $availableServices = array_filter(
             $this->serviceRegistryClient->getActive(),
-            fn (ServiceEntry $entry) => $this->serviceLifecycle->fetchInstallableAppInfo($entry) !== null,
+            fn (ServiceEntry $entry) => \in_array($entry->name, $installedNames, true) || $this->isInstallable($entry),
         );
 
         return new JsonResponse(array_map(static fn (ServiceEntry $entry) => [
             'name' => $entry->name,
-        ], array_values($installableServices)));
+        ], array_values($availableServices)));
     }
 
     #[Route(
@@ -221,6 +231,15 @@ class ServiceController
         return new JsonResponse([
             'permissions' => Utils::makeCategorizedPermissions($service->getAllPrivileges()),
         ]);
+    }
+
+    private function isInstallable(ServiceEntry $entry): bool
+    {
+        try {
+            return $this->serviceLifecycle->fetchInstallableAppInfo($entry) !== null;
+        } catch (HttpClientException) {
+            return false;
+        }
     }
 
     /**

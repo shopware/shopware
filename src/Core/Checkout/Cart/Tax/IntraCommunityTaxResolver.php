@@ -208,9 +208,7 @@ class IntraCommunityTaxResolver implements ResetInterface
     }
 
     /**
-     * Same switch as the cart's: an order whose products are all digital within the intra-EU opt-in of its billing country.
-     * The order does not record which address decided the cart, so this reads the current Tax-free (B2B) setting of the
-     * billing country.
+     * Same switch as the cart's: an order of a business customer whose products are all digital, sold by a seller in the EU.
      */
     private function isDecidedByBillingAddress(OrderEntity $order, ?CustomerEntity $customer): bool
     {

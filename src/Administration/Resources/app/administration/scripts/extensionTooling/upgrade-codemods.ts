@@ -258,7 +258,7 @@ export const CODEMODS: Codemod[] = [
         group: 'Component members',
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-order-detail-shipping-costs',
-        scope: 'script',
+        scope: 'both',
     },
     {
         id: 'product-states',

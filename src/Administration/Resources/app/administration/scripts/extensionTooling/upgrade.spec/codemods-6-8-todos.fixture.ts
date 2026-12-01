@@ -306,10 +306,14 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
     },
     {
         id: 'order-shipping-costs',
-        behaviour: 'marks onShippingChargeEdited() in an override of sw-order-detail-details',
+        behaviour: 'marks onShippingChargeEdited() and a copied shipping cost field of sw-order-detail-details',
         files: {
             'src/extension/sw-order-detail-details/index.js': [
+                "import template from './sw-order-detail-details.html.twig';",
+                '',
                 "Shopware.Component.override('sw-order-detail-details', {",
+                '    template,',
+                '',
                 '    methods: {',
                 '        onShippingChargeEdited(amount) {',
                 "            this.$super('onShippingChargeEdited', amount);",
@@ -318,9 +322,20 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '    },',
                 '});',
             ],
+            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig': [
+                '{% block sw_order_detail_details_shipping %}',
+                '<mt-number-field',
+                '    v-model="shippingCosts"',
+                '    class="acme-shipping-costs"',
+                '    @input-change="onShippingChargeEdited"',
+                '/>',
+                '{% endblock %}',
+            ],
         },
         spots: [
-            'src/extension/sw-order-detail-details/index.js:4',
+            'src/extension/sw-order-detail-details/index.js:8',
+            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:3',
+            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:3',
         ],
     },
     {

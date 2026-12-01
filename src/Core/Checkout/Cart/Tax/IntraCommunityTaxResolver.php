@@ -17,6 +17,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
@@ -35,6 +36,13 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('checkout')]
 class IntraCommunityTaxResolver implements ResetInterface
 {
+    /**
+     * @internal
+     *
+     * Line items that are shipped unless their product type is digital.
+     */
+    public const GOODS_LINE_ITEM_TYPES = [LineItem::PRODUCT_LINE_ITEM_TYPE, LineItem::CUSTOM_LINE_ITEM_TYPE];
+
     private const SELLER_COUNTRY_CONFIG_KEY = 'core.basicInformation.sellerCountryId';
 
     /**
@@ -43,7 +51,7 @@ class IntraCommunityTaxResolver implements ResetInterface
     private array $salesChannelCountryIds = [];
 
     /**
-     * @var array<string, bool> order id and version id => whether all products of the order are digital
+     * @var array<string, bool> order id and version id => whether all products and custom line items of the order are digital
      */
     private array $digitalOnlyOrders = [];
 
@@ -208,7 +216,7 @@ class IntraCommunityTaxResolver implements ResetInterface
     }
 
     /**
-     * Same switch as the cart's: an order of a business customer whose products are all digital, sold by a seller in the EU.
+     * Same switch as the cart's: an order of a business customer whose goods are all digital, sold by a seller in the EU.
      */
     private function isDecidedByBillingAddress(OrderEntity $order, ?CustomerEntity $customer): bool
     {
@@ -220,8 +228,8 @@ class IntraCommunityTaxResolver implements ResetInterface
     }
 
     /**
-     * Same rule as the cart's: at least one product, and every product, nested ones included, is digital.
-     * The products are read from the saved order, because credit notes narrow the loaded order to the credited items.
+     * Same rule as the cart's: at least one product, and every product and custom line item, nested ones included, is digital.
+     * They are read from the saved order, because credit notes narrow the loaded order to the credited items.
      */
     private function isDigitalOnly(OrderEntity $order): bool
     {
@@ -233,17 +241,20 @@ class IntraCommunityTaxResolver implements ResetInterface
 
         $criteria = (new Criteria())
             ->addFilter(new EqualsFilter('orderId', $order->getId()))
-            ->addFilter(new EqualsFilter('type', LineItem::PRODUCT_LINE_ITEM_TYPE));
-        $criteria->setTitle('intra-eu-tax-resolver::order-products');
+            ->addFilter(new EqualsAnyFilter('type', self::GOODS_LINE_ITEM_TYPES));
+        $criteria->setTitle('intra-eu-tax-resolver::order-goods');
 
-        $products = $this->orderLineItemRepository
+        $goods = $this->orderLineItemRepository
             ->search($criteria, Context::createDefaultContext()->createWithVersionId($versionId))
             ->getEntities()
             ->getElements();
 
-        return $this->digitalOnlyOrders[$key] = $products !== [] && array_all(
-            $products,
-            static fn (OrderLineItemEntity $product): bool => $product->getPayloadValue(LineItem::PAYLOAD_PRODUCT_TYPE) === ProductDefinition::TYPE_DIGITAL
+        return $this->digitalOnlyOrders[$key] = array_any(
+            $goods,
+            static fn (OrderLineItemEntity $item): bool => $item->getType() === LineItem::PRODUCT_LINE_ITEM_TYPE
+        ) && array_all(
+            $goods,
+            static fn (OrderLineItemEntity $item): bool => $item->getPayloadValue(LineItem::PAYLOAD_PRODUCT_TYPE) === ProductDefinition::TYPE_DIGITAL
         );
     }
 

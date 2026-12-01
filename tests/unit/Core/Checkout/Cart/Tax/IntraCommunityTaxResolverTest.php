@@ -26,6 +26,7 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
@@ -620,6 +621,9 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'every product is digital' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_DIGITAL)], true];
         yield 'a digital and a physical product' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_PHYSICAL)], false];
         yield 'a product without type counts as physical' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(null)], false];
+        yield 'a digital product and a shipped custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(null, LineItem::CUSTOM_LINE_ITEM_TYPE)], false];
+        yield 'a digital product and a digital custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_DIGITAL, LineItem::CUSTOM_LINE_ITEM_TYPE)], true];
+        yield 'only a digital custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL, LineItem::CUSTOM_LINE_ITEM_TYPE)], false];
         yield 'an order without products' => [[], false];
     }
 
@@ -637,7 +641,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
         static::assertSame([self::ORDER_VERSION_ID], $versionIds);
         static::assertEquals(
-            [new EqualsFilter('orderId', self::ORDER_ID), new EqualsFilter('type', LineItem::PRODUCT_LINE_ITEM_TYPE)],
+            [new EqualsFilter('orderId', self::ORDER_ID), new EqualsAnyFilter('type', IntraCommunityTaxResolver::GOODS_LINE_ITEM_TYPES)],
             $this->orderLineItemRepository->searchedCriteria[0]->getFilters()
         );
     }
@@ -837,11 +841,11 @@ class IntraCommunityTaxResolverTest extends TestCase
         return $order;
     }
 
-    private static function product(?string $productType): OrderLineItemEntity
+    private static function product(?string $productType, string $type = LineItem::PRODUCT_LINE_ITEM_TYPE): OrderLineItemEntity
     {
         $product = new OrderLineItemEntity();
         $product->setId(Uuid::randomHex());
-        $product->setType(LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setType($type);
         if ($productType !== null) {
             $product->setPayload([LineItem::PAYLOAD_PRODUCT_TYPE => $productType]);
         }

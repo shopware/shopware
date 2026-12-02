@@ -24,8 +24,9 @@ use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
@@ -35,6 +36,8 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 #[CoversClass(AppAclTokenController::class)]
 class AppAclTokenControllerTest extends TestCase
 {
+    use ClockSensitiveTrait;
+
     private const APP_SECRET = 'an-app-secret-with-at-least-256-bits';
     private const USER_ID = '0195e0a1b2c37d4e8f9a0b1c2d3e4f50';
     private const APP_INTEGRATION_ID = '0195e0a1b2c37d4e8f9a0b1c2d3e4f51';
@@ -114,6 +117,7 @@ class AppAclTokenControllerTest extends TestCase
 
     public function testAdminUserGetsATokenWithAllAppPrivileges(): void
     {
+        self::mockTime('2026-12-02 10:00:00 UTC');
         $controller = $this->createController($this->createApp());
 
         $response = $controller->generate('SwagExample', $this->createAdminUserContext());
@@ -157,6 +161,17 @@ class AppAclTokenControllerTest extends TestCase
         yield 'access granted for this app' => [['app.SwagExample', 'order:read', 'customer:read', 'category:read']];
 
         yield 'access granted for all apps' => [['app.all', 'order:read', 'customer:read', 'category:read']];
+    }
+
+    public function testUserSharingNoPrivilegeWithTheAppGetsAnEmptyPermissionList(): void
+    {
+        $controller = $this->createController($this->createApp());
+        $source = new AdminApiSource(self::USER_ID);
+        $source->setPermissions(['app.SwagExample', 'category:read']);
+
+        $response = $controller->generate('SwagExample', new Context($source));
+
+        static::assertSame([], $this->decodeVerifiedClaims($response)['permissions']);
     }
 
     public function testAppIntegrationActingForAUserGetsThePermissionsOfItsContext(): void
@@ -207,7 +222,7 @@ class AppAclTokenControllerTest extends TestCase
         return new AppAclTokenController(
             new StaticEntityRepository([new AppCollection($apps)]),
             $shopIdProvider,
-            new MockClock('2026-12-02 10:00:00 UTC'),
+            static::createStub(DataValidator::class),
             'https://shop.example',
         );
     }

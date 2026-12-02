@@ -2,13 +2,10 @@
 
 namespace Shopware\Core\Framework\App\Api;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Encoding\ChainedFormatter;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\App\AclToken\AppAclToken;
+use Shopware\Core\Framework\App\AclToken\AppAclTokenGenerator;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
@@ -19,7 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
-use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,15 +28,13 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 class AppAclTokenController
 {
-    private const TOKEN_LIFETIME = '+5 minutes';
-
     /**
      * @param EntityRepository<AppCollection> $appRepository
      */
     public function __construct(
         private readonly EntityRepository $appRepository,
         private readonly ShopIdProvider $shopIdProvider,
-        private readonly ClockInterface $clock,
+        private readonly DataValidator $validator,
         private readonly string $shopUrl,
     ) {
     }
@@ -78,33 +73,24 @@ class AppAclTokenController
             ? $appPrivileges
             : array_intersect($appPrivileges, [...$source->getPermissions(), ...AdminApiSource::DEFAULT_USER_PRIVILEGES]);
 
-        /** @var non-empty-string $shopId */
         $shopId = $this->shopIdProvider->getShopId()->id;
-        $issuedAt = $this->clock->now();
-        $expiresAt = $issuedAt->modify(self::TOKEN_LIFETIME);
 
-        $configuration = Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($appSecret));
+        $token = new AppAclToken();
+        $token->iss = $shopId;
+        $token->aud = ['app:' . $app->getName()];
+        $token->sub = $userId;
+        $token->shopId = $shopId;
+        $token->shopUrl = $this->shopUrl;
+        $token->appName = $app->getName();
+        $token->appVersion = $app->getVersion();
+        $token->integrationId = $app->getIntegrationId();
+        $token->permissions = array_values($permissions);
 
-        $token = $configuration
-            ->builder(ChainedFormatter::withUnixTimestampDates())
-            ->issuedBy($shopId)
-            ->permittedFor('app:' . $app->getName())
-            ->relatedTo($userId)
-            ->identifiedBy(Uuid::randomHex())
-            ->issuedAt($issuedAt)
-            ->canOnlyBeUsedAfter($issuedAt)
-            ->expiresAt($expiresAt)
-            ->withClaim('shopId', $shopId)
-            ->withClaim('shopUrl', $this->shopUrl)
-            ->withClaim('appName', $app->getName())
-            ->withClaim('appVersion', $app->getVersion())
-            ->withClaim('integrationId', $app->getIntegrationId())
-            ->withClaim('permissions', array_values($permissions))
-            ->getToken($configuration->signer(), $configuration->signingKey());
+        $encoded = (new AppAclTokenGenerator($appSecret, $this->validator))->encode($token);
 
         return new JsonResponse([
-            'token' => $token->toString(),
-            'expiresAt' => $expiresAt->format(\DateTimeInterface::ATOM),
+            'token' => $encoded,
+            'expiresAt' => $token->exp?->format(\DateTimeInterface::ATOM),
         ]);
     }
 

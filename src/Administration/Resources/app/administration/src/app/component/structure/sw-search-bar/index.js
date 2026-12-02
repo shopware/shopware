@@ -247,6 +247,7 @@ export default {
             ) {
                 this.searchTerm = '';
 
+                // Also clear pages that keep the term themselves; wait until every route watcher of this navigation ran
                 void this.$nextTick(() => {
                     this.$emit('search', '');
                 });

@@ -245,7 +245,10 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     }
 
     function onSearch(value: string | undefined): void {
-        if (!value && !term.value && !disableRouteParams.value) {
+        const isAlreadyCleared = !value && !term.value;
+
+        // Skip the empty search of sw-search-bar after the route watcher already cleared the term, so no history entry is pushed
+        if (isAlreadyCleared && !disableRouteParams.value) {
             return;
         }
 

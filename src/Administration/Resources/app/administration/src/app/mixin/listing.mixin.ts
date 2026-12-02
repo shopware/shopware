@@ -294,7 +294,10 @@ export default Shopware.Mixin.register(
             },
 
             onSearch(value: string | undefined) {
-                if (!value && !this.term && !this.disableRouteParams) {
+                const isAlreadyCleared = !value && !this.term;
+
+                // Skip the empty search of sw-search-bar after the route watcher already cleared the term, so no history entry is pushed
+                if (isAlreadyCleared && !this.disableRouteParams) {
                     return;
                 }
 

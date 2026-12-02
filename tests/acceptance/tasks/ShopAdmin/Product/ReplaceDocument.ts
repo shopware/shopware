@@ -1,7 +1,7 @@
 import { test as base } from '@playwright/test';
 import type { FixtureTypes, Task, ProductDocumentType } from '@fixtures/AcceptanceTest';
 import { createDocument } from '@fixtures/AcceptanceTest';
-import { trackUploadedDocumentMedia } from '@tasks/trackDocumentMedia';
+import { trackUploadedDocumentMedia } from '@helpers/product-document-helpers';
 
 export interface ReplaceDocumentOptions {
     type?: ProductDocumentType;

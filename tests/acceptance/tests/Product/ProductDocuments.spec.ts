@@ -62,6 +62,10 @@ test(
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
 
+        // Reload to confirm the rename persisted.
+        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
+
         // Replacing the file must point the document at a different media.
         const mediaIdBeforeReplace = await getDocumentMediaId(TestDataService, product.id);
         expect(mediaIdBeforeReplace, 'the document should have a media before replacing it').toBeTruthy();
@@ -69,6 +73,7 @@ test(
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
         const mediaIdAfterReplace = await getDocumentMediaId(TestDataService, product.id);
+        expect(mediaIdAfterReplace).toBeTruthy();
         expect(mediaIdAfterReplace).not.toBe(mediaIdBeforeReplace);
 
         // Move the second document above the first.
@@ -85,6 +90,11 @@ test(
         await ShopAdmin.attemptsTo(DeleteDocument(renamedDocumentName));
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).not.toBeVisible();
+
+        // Reload to confirm the deletion persisted and only the remaining document is left.
+        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).not.toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName]);
     },
 );
 
@@ -149,12 +159,10 @@ test(
         await ShopCustomer.presses(StorefrontProductDetail.documentsTab);
         await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameEN)).toBeVisible();
 
-        // German has no own documents, so it falls back to English. Retry: the new domain can lag the cache.
-        await ShopCustomer.expects(async () => {
-            await ShopCustomer.attemptsTo(SwitchStorefrontLanguage('de-DE'));
-            await ShopCustomer.presses(StorefrontProductDetail.documentsTab);
-            await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameEN)).toBeVisible();
-        }).toPass({ intervals: [1_000, 2_500, 5_000] });
+        // German has no own documents, so it falls back to the English one.
+        await ShopCustomer.attemptsTo(SwitchStorefrontLanguage('de-DE'));
+        await ShopCustomer.presses(StorefrontProductDetail.documentsTab);
+        await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameEN)).toBeVisible();
     },
 );
 
@@ -194,6 +202,12 @@ test(
         await ShopAdmin.attemptsTo(UploadDocument(variantDocumentNameEN));
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible();
+
+        // Reload to confirm persistence: the variant keeps its own document, and the parent is unaffected.
+        await ShopAdmin.goesTo(AdminProductDetail.url(variantProduct.id));
+        await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible();
+        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).toBeVisible();
     },
 );
 
@@ -215,9 +229,10 @@ test(
         await ShopAdmin.expects(AdminProductDetail.documentUploadError).toBeVisible();
         await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveCount(0);
 
-        // Oversized file. The empty grid is the real proof it was rejected, not just the message.
+        // Oversized file: assert the size-specific message, since the type-error toast above is still
+        // visible. The empty grid confirms nothing was added.
         await ShopAdmin.attemptsTo(UploadDocument(documentName, { sizeInBytes: oversizedBytes }));
-        await ShopAdmin.expects(AdminProductDetail.documentUploadError).toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.page.getByText('is too big to upload')).toBeVisible();
         await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveCount(0);
 
         // There is no per-product document limit, so there is no max-count case.
@@ -256,12 +271,10 @@ test(
         await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameEN)).toBeVisible();
         await ShopCustomer.attemptsTo(DownloadDocument(documentNameEN, { expectedSizeBytes: sizeByLocale['en-GB'] }));
 
-        // German serves the override. Retry: the new domain can lag the cache.
-        await ShopCustomer.expects(async () => {
-            await ShopCustomer.attemptsTo(SwitchStorefrontLanguage('de-DE'));
-            await ShopCustomer.presses(StorefrontProductDetail.documentsTab);
-            await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameDE)).toBeVisible();
-        }).toPass({ intervals: [1_000, 2_500, 5_000] });
+        // German serves the override.
+        await ShopCustomer.attemptsTo(SwitchStorefrontLanguage('de-DE'));
+        await ShopCustomer.presses(StorefrontProductDetail.documentsTab);
+        await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameDE)).toBeVisible();
         await ShopCustomer.expects(StorefrontProductDetail.documentLink(documentNameEN)).not.toBeVisible();
         await ShopCustomer.attemptsTo(DownloadDocument(documentNameDE, { expectedSizeBytes: sizeByLocale['de-DE'] }));
     },

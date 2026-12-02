@@ -21,6 +21,9 @@ export const SwitchStorefrontLanguage = base.extend<{ SwitchStorefrontLanguage: 
                     StorefrontHeader.languagesMenuOptions.locator(`button[name="languageId"][value="${language.id}"]`),
                 );
                 await ShopCustomer.expects(StorefrontHeader.page.locator('html')).toHaveAttribute('lang', locale);
+                // Let the switched page finish loading before the caller interacts with it, so a
+                // follow-up action does not run against the previous page or a half-rendered one.
+                await StorefrontHeader.page.waitForLoadState('load');
             };
         };
 

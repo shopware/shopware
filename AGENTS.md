@@ -58,6 +58,9 @@ Before you commit or hand work back:
 - **Twig-only template changes ⇒ never add PHP integration tests just to render or assert Twig output.**
   A direct render without a Storefront request can cache empty request-dependent Twig globals in the shared test kernel and break unrelated later tests.
   Run the Storefront Twig lint; use browser/acceptance coverage when the rendered behaviour needs testing.
+- **Behaviour described by a spec in `specs/`? → follow `shopware-spec-implement`.**
+  Never weaken or remove an agreed example to make code pass; a spec change needs human review.
+  Run `composer spec:check`.
 - **Writing a PR title or description? → follow `shopware-pr-hygiene`** — the Shopware PR template is required, not a generic one.
 - **Behavioural change, feature, deprecation, or config change? → check `shopware-release-docs`** for RELEASE_INFO / UPGRADE entries.
 - **Touching `.github/workflows/`, `.github/actions/`, or `.github/bin/`? → follow [`.github/AGENTS.md`](.github/AGENTS.md)** — a CI job must never report success without proving the work ran.
@@ -70,6 +73,8 @@ When a task matches a skill, open `.agents/skills/<name>/SKILL.md` and follow it
 ### Guidance Skills
 
 - `shopware-knowledge-capture` — saving durable knowledge; routing it to AGENTS, coding guidelines, README, ADR, skills, or local notes.
+- `shopware-spec-discovery` — drafting and sharpening behaviour specs under `specs/`.
+- `shopware-spec-implement` — implementing an agreed behaviour spec test-first, see `coding-guidelines/core/spec-driven-development.md`.
 - `shopware-change-scope` — root-cause analysis, boyscouting, and cleanup scope.
 - `shopware-release-docs` — release notes, upgrade notes, developer-facing changelog decisions.
 - `shopware-pr-hygiene` — PR templates, conventional titles, review follow-up commits.
@@ -139,4 +144,6 @@ Only add the explicit three-form `zero | singular | plural` variant when the zer
 | **Prettier** (Admin)   | `composer format:admin`       | `composer format:admin:fix`                  |
 | **Dead code** (Admin)  | `composer fallow:admin`       | N/A - remove the unused code                 |
 | **GitHub Actions**     | `composer lint:actions`       | `composer lint:actions:fix`                  |
+| **Specs** (`specs/`)   | `composer spec:check`         | Manual fix required                          |
+| **Spec tooling** (`src/Core/DevOps/Spec`) | `npm --prefix src/Core/DevOps/Spec run typecheck` and `npm --prefix src/Core/DevOps/Spec test` | Prettier with the Administration config |
 | **JS/TS** (`.github`)  | `composer lint:github-scripts` | `composer lint:github-scripts:fix`          |

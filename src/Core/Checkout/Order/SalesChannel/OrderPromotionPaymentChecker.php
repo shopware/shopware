@@ -54,7 +54,9 @@ final readonly class OrderPromotionPaymentChecker
         $criteria = (new Criteria($promotionIds))
             ->addAssociation('cartRules')
             ->addAssociation('orderRules')
-            ->addAssociation('personaRules');
+            ->addAssociation('personaRules')
+            ->addAssociation('discounts.discountRules')
+            ->addAssociation('setgroups.setGroupRules');
 
         return $this->promotionRepository->search($criteria, $context)->getEntities();
     }
@@ -76,6 +78,16 @@ final readonly class OrderPromotionPaymentChecker
     private function checkPromotion(PromotionEntity $promotion): bool
     {
         $rules = [...($promotion->getCartRules() ?? []), ...($promotion->getOrderRules() ?? []), ...($promotion->getPersonaRules() ?? [])];
+
+        foreach ($promotion->getDiscounts() ?? [] as $discount) {
+            if ($discount->isConsiderAdvancedRules()) {
+                $rules = [...$rules, ...($discount->getDiscountRules() ?? [])];
+            }
+        }
+
+        foreach ($promotion->getSetgroups() ?? [] as $setGroup) {
+            $rules = [...$rules, ...($setGroup->getSetGroupRules() ?? [])];
+        }
 
         foreach ($rules as $rule) {
             $payload = $rule->getPayload();

@@ -12,6 +12,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
+use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountCollection;
+use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
+use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupCollection;
+use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupEntity;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
 use Shopware\Core\Checkout\Promotion\PromotionDefinition;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
@@ -57,7 +61,9 @@ class OrderPromotionPaymentCheckerTest extends TestCase
         static::assertCount(1, $repository->searchedCriteria);
         $criteria = $repository->searchedCriteria[0];
         static::assertSame([$promotion->getId()], $criteria->getIds());
-        static::assertSame(['cartRules', 'orderRules', 'personaRules'], array_keys($criteria->getAssociations()));
+        static::assertSame(['cartRules', 'orderRules', 'personaRules', 'discounts', 'setgroups'], array_keys($criteria->getAssociations()));
+        static::assertTrue($criteria->getAssociation('discounts')->hasAssociation('discountRules'));
+        static::assertTrue($criteria->getAssociation('setgroups')->hasAssociation('setGroupRules'));
     }
 
     #[DataProvider('payloadProvider')]
@@ -97,17 +103,61 @@ class OrderPromotionPaymentCheckerTest extends TestCase
         static::assertFalse($checker->isPaymentChangeable($order, Context::createDefaultContext()));
     }
 
+    #[DataProvider('discountRuleProvider')]
+    public function testPaymentChangeableByDiscountRule(bool $considerAdvancedRules, bool $expectedChangeable): void
+    {
+        $discount = new PromotionDiscountEntity();
+        $discount->setId(Uuid::randomHex());
+        $discount->setConsiderAdvancedRules($considerAdvancedRules);
+        $discount->setDiscountRules(new RuleCollection([self::createRule(new AndRule([new OrRule([new AndRule([new PaymentMethodRule()])])]))]));
+
+        $promotion = self::createPromotion(new AndRule());
+        $promotion->setDiscounts(new PromotionDiscountCollection([$discount]));
+
+        $checker = new OrderPromotionPaymentChecker(new StaticEntityRepository([new PromotionCollection([$promotion])], new PromotionDefinition()));
+
+        static::assertSame($expectedChangeable, $checker->isPaymentChangeable(self::createOrder($promotion), Context::createDefaultContext()));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function discountRuleProvider(): iterable
+    {
+        yield 'payment method condition in an advanced discount rule' => [true, false];
+        yield 'discount rules are not applied without advanced rules' => [false, true];
+    }
+
+    public function testPaymentMethodConditionInASetGroupRule(): void
+    {
+        $setGroup = new PromotionSetGroupEntity();
+        $setGroup->setId(Uuid::randomHex());
+        $setGroup->setSetGroupRules(new RuleCollection([self::createRule(new AndRule([new OrRule([new AndRule([new PaymentMethodRule()])])]))]));
+
+        $promotion = self::createPromotion(new AndRule());
+        $promotion->setSetgroups(new PromotionSetGroupCollection([$setGroup]));
+
+        $checker = new OrderPromotionPaymentChecker(new StaticEntityRepository([new PromotionCollection([$promotion])], new PromotionDefinition()));
+
+        static::assertFalse($checker->isPaymentChangeable(self::createOrder($promotion), Context::createDefaultContext()));
+    }
+
     private static function createPromotion(Container $payload): PromotionEntity
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setId(Uuid::randomHex());
+        $promotion->setCartRules(new RuleCollection([self::createRule($payload)]));
+
+        return $promotion;
+    }
+
+    private static function createRule(Container $payload): RuleEntity
     {
         $rule = new RuleEntity();
         $rule->setId(Uuid::randomHex());
         $rule->setPayload($payload);
 
-        $promotion = new PromotionEntity();
-        $promotion->setId(Uuid::randomHex());
-        $promotion->setCartRules(new RuleCollection([$rule]));
-
-        return $promotion;
+        return $rule;
     }
 
     private static function createOrder(PromotionEntity $promotion): OrderEntity

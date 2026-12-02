@@ -3174,8 +3174,6 @@ Changes in `sw-mail-template-list` and `sw-mail-header-footer-list`:
 * `@page-change` handler now uses `onPageChange` directly
 
 Changes in `sw-mail-template-index`:
-* `listing` mixin was removed
-* `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
 ## Removal of increment-based message queue notifications

@@ -69,6 +69,11 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
         expect(grid.attributes('identifier')).toBe('sw-promotion-v2-list');
     });
 
+    /**
+     * Page, limit and sorting changes never reached the URL, so a reload or the sidebar refresh reset them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23475
+     */
     describe('when the grid changes page or sorting', () => {
         let router;
         let wrapper;
@@ -99,6 +104,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
             await wrapper.setData({ isLoading: false, total: 60 });
         });
 
+        /** @regression */
         it('should write the page and limit into the route', async () => {
             await wrapper.find('.page-change').trigger('click');
 
@@ -109,6 +115,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
             );
         });
 
+        /** @regression */
         it('should write the sorting into the route', async () => {
             await wrapper.find('.column-sort').trigger('click');
 

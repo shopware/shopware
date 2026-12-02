@@ -51,6 +51,7 @@ methods
   avatarName(customer: any): any
   createdComponent(): Promise<any>  [deprecated tag:v6.8.0]
   customerName(customer: any): any
+  deprecatedUpdateCriteria(criteria: any): any  [deprecated tag:v6.8.0] [private]
   getCustomerColumns(): any
   getList(): Promise<any>
   loadFilterValues(): Promise<any>  [deprecated tag:v6.8.0]

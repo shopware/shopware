@@ -211,7 +211,12 @@ export default {
     },
 
     created() {
-        this.createdComponent();
+        // @deprecated tag:v6.8.0 - Will be removed, `createdComponent()` has nothing left to load
+        if (!Shopware.Feature.isActive('V6_8_0_0')) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.createdComponent();
+            });
+        }
     },
 
     methods: {
@@ -335,7 +340,16 @@ export default {
         },
 
         async onChangeLanguage() {
-            await this.createdComponent();
+            // @deprecated tag:v6.8.0 - Will be removed, `createdComponent()` has nothing left to load
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                let componentCreating;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    componentCreating = this.createdComponent();
+                });
+                await componentCreating;
+            }
+
             await this.getList();
         },
 
@@ -482,6 +496,24 @@ export default {
 
             // Delegate to listing mixin implementation
             return Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `updateCriteria()`, the filter panel then binds the listing mixin's `updateCriteria()`
+         *
+         * Applies the filter panel's criteria: through `updateCriteria()` silenced, so its overrides keep working,
+         * and in the major through the listing mixin, since `updateCriteria` still names the deprecated method.
+         */
+        deprecatedUpdateCriteria(criteria) {
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.updateCriteria(criteria);
+                });
+                return;
+            }
+
+            Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
         },
 
         async onBulkEditItems() {

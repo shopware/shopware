@@ -152,7 +152,7 @@ describe('sw-export-channel-tracking extension: sw-customer-list', () => {
         });
     });
 
-    describe('createdComponent', () => {
+    describe('created', () => {
         it('pushes export-channel-filter into defaultFilters and loads options', async () => {
             wrapper = await createWrapper();
             await flushPromises();

@@ -6692,7 +6692,7 @@
   },
   "src/module/sw-customer/page/sw-customer-list/sw-customer-list.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 29
+      "count": 28
     }
   },
   "src/module/sw-customer/view/sw-customer-detail-addresses/index.js": {

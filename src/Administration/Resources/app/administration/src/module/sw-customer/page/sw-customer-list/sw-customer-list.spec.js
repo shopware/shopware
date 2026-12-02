@@ -5,8 +5,9 @@
 import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
+import { deprecations } from 'test/_helper_/deprecations';
 
-async function createWrapper(privileges = [], customers = null) {
+async function createWrapper(privileges = [], customers = null, stubs = {}) {
     return mount(await wrapTestComponent('sw-customer-list', { sync: true }), {
         global: {
             mocks: {
@@ -78,7 +79,7 @@ async function createWrapper(privileges = [], customers = null) {
                         return privileges.includes(identifier);
                     },
                 },
-                filterFactory: {},
+                filterFactory: { create: () => [] },
                 searchRankingService: {
                     getSearchFieldsByEntity: () => {
                         return Promise.resolve({
@@ -132,10 +133,40 @@ async function createWrapper(privileges = [], customers = null) {
                 'sw-sidebar-filter-panel': true,
                 'sw-sidebar': true,
                 'sw-time-ago': true,
+                ...stubs,
             },
         },
     });
 }
+
+const sidebarFilter = Criteria.equals('foo', 'bar');
+
+/**
+ * Stubs that render the sidebar filter panel and the language switch as buttons,
+ * which emit `criteria-changed` with `sidebarFilter` and `on-change` when clicked.
+ */
+const interactiveStubs = {
+    'sw-page': {
+        template: `
+            <div class="sw-page">
+                <slot name="language-switch"></slot>
+                <slot name="content">CONTENT</slot>
+                <slot name="sidebar"></slot>
+            </div>`,
+    },
+    'sw-sidebar': { template: '<div><slot></slot></div>' },
+    'sw-sidebar-filter-panel': {
+        template: '<button class="sw-sidebar-filter-panel-test" @click="$emit(\'criteria-changed\', [filter])"></button>',
+        emits: ['criteria-changed'],
+        data() {
+            return { filter: sidebarFilter };
+        },
+    },
+    'sw-language-switch': {
+        template: '<button class="sw-language-switch-test" @click="$emit(\'on-change\', \'language-id\')"></button>',
+        emits: ['on-change'],
+    },
+};
 
 Shopware.Service().register('filterService', () => {
     return {
@@ -344,15 +375,15 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(manualLabel).toBeTruthy();
     });
 
-    it('should consider criteria filters via updateCriteria', async () => {
-        const wrapper = await createWrapper();
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('applies the criteria of the sidebar filter panel', async () => {
+        const wrapper = await createWrapper([], null, interactiveStubs);
         await flushPromises();
 
-        const filter = Criteria.equals('foo', 'bar');
-        wrapper.vm.updateCriteria([filter]);
+        await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
         await flushPromises();
 
-        expect(wrapper.vm.filterCriteria).toContainEqual(filter);
+        expect(wrapper.vm.filterCriteria).toContainEqual(sidebarFilter);
     });
 
     /**
@@ -367,5 +398,73 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         const customerGroupColumn = wrapper.vm.customerColumns.find((column) => column.property === 'group');
 
         expect(customerGroupColumn.dataIndex).toBe('group.name');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('reloads the customers after the language changed', async () => {
+        const wrapper = await createWrapper([], null, interactiveStubs);
+        await flushPromises();
+        const mergeWithStoredFilters = jest.spyOn(Shopware.Service('filterService'), 'mergeWithStoredFilters');
+
+        await wrapper.find('.sw-language-switch-test').trigger('click');
+        await flushPromises();
+
+        expect(mergeWithStoredFilters).toHaveBeenCalledTimes(1);
+        mergeWithStoredFilters.mockRestore();
+    });
+
+    describe('core use of the deprecated updateCriteria() member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria()`.
+        /** @characterization */
+        it.deprecated('v6.8.0.0')(
+            'passes the criteria of the sidebar filter panel to an override of updateCriteria()',
+            async () => {
+                const updateCriteria = jest.fn();
+                Shopware.Component.override('sw-customer-list', {
+                    methods: { updateCriteria },
+                });
+
+                const wrapper = await createWrapper([], null, interactiveStubs);
+                await flushPromises();
+
+                await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
+
+                expect(updateCriteria).toHaveBeenCalledWith([sidebarFilter]);
+                expect(deprecations).not.toHaveTriggered('sw-customer-list.updateCriteria() is deprecated');
+            },
+        );
+    });
+
+    describe('core use of the deprecated createdComponent() member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with `createdComponent()`.
+        /** @characterization */
+        it.deprecated('v6.8.0.0')(
+            'runs an override of createdComponent() on creation and after the language changed',
+            async () => {
+                const createdComponent = jest.fn(() => Promise.resolve());
+                Shopware.Component.override('sw-customer-list', {
+                    methods: { createdComponent },
+                });
+
+                const wrapper = await createWrapper([], null, interactiveStubs);
+                await flushPromises();
+
+                expect(createdComponent).toHaveBeenCalledTimes(1);
+
+                await wrapper.find('.sw-language-switch-test').trigger('click');
+                await flushPromises();
+
+                expect(createdComponent).toHaveBeenCalledTimes(2);
+                expect(deprecations).not.toHaveTriggered('sw-customer-list.createdComponent() is deprecated');
+            },
+        );
     });
 });

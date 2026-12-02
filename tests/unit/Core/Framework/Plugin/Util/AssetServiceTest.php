@@ -13,9 +13,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Administration as ShopwareAdministration;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\MemoryFilesystemAdapter;
 use Shopware\Core\Framework\App\AppAssetFileFilter;
+use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Plugin\Exception\PluginNotFoundException;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\StaticKernelPluginLoader;
@@ -25,6 +27,7 @@ use Shopware\Core\Framework\Util\Filesystem as ThemeFilesystem;
 use Shopware\Core\Test\Stub\App\StaticSourceResolver;
 use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Shopware\Tests\Unit\Core\Framework\Plugin\_fixtures\ExampleBundle\ExampleBundle;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -704,6 +707,272 @@ class AssetServiceTest extends TestCase
             json_encode($expectedManifestFiles, \JSON_PRETTY_PRINT),
             $privateFilesystem->read('asset-manifest.json')
         );
+    }
+
+    #[DataProvider('namesWithoutOwnAssetDirectoryProvider')]
+    public function testCopyAssetsFromAppRejectsNameWithoutOwnAssetDirectory(string $appName): void
+    {
+        $assetService = $this->createAssetService($this->createInMemoryFilesystem());
+
+        $this->expectExceptionObject(AdapterException::invalidAssetDirectory($appName));
+
+        $assetService->copyAssetsFromApp($appName, '');
+    }
+
+    #[DataProvider('namesWithoutOwnAssetDirectoryProvider')]
+    public function testRemoveAssetsDeletesNothingForNameWithoutOwnAssetDirectory(string $name): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('index.php', 'shop');
+        $filesystem->write('bundles/other/other.js', 'other');
+        $assetService = $this->createAssetService($filesystem);
+
+        $assetService->removeAssetsOfApp($name, []);
+        $assetService->removeAssets($name);
+
+        static::assertSame('shop', $filesystem->read('index.php'));
+        static::assertSame('other', $filesystem->read('bundles/other/other.js'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function namesWithoutOwnAssetDirectoryProvider(): iterable
+    {
+        yield 'parent directory with bundle suffix' => ['..Bundle'];
+        yield 'parent directory' => ['..'];
+        yield 'current directory' => ['.'];
+        yield 'bundle suffix only' => ['Bundle'];
+        yield 'slash' => ['Test/../..Bundle'];
+        yield 'backslash' => ['Test\\..\\..Bundle'];
+        yield 'hidden directory' => ['.htaccessBundle'];
+        yield 'zero-width space' => ["Test\u{200B}Bundle"];
+        yield 'invalid UTF-8' => ["Test\xC3Bundle"];
+    }
+
+    public function testCopyAssetsFromAppDoesNotDeleteAManifestFileOutsideTheAssetDirectory(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('index.php', 'shop');
+        $privateFilesystem = $this->createInMemoryFilesystem();
+        $privateFilesystem->write('asset-manifest.json', json_encode(['examplebundle' => ['..\\..\\index.php' => 'hash']], \JSON_THROW_ON_ERROR));
+        $assetService = $this->createAssetService(
+            $filesystem,
+            $privateFilesystem,
+            staticSourceResolver: new StaticSourceResolver(['ExampleBundle' => new ThemeFilesystem(__DIR__ . '/../_fixtures/ExampleBundle')]),
+        );
+
+        $assetService->copyAssetsFromApp('ExampleBundle', __DIR__ . '/../_fixtures/ExampleBundle');
+
+        static::assertSame('shop', $filesystem->read('index.php'));
+        static::assertTrue($filesystem->fileExists('bundles/example/test.txt'));
+    }
+
+    public function testCopyAssetsFromAppRejectsTheAssetDirectoryOfAKernelBundle(): void
+    {
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->method('getBundles')->willReturn(['FrameworkBundle' => new FrameworkBundle()]);
+        $assetService = $this->createAssetService($this->createInMemoryFilesystem(), kernel: $kernel);
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('Framework', 'FrameworkBundle'));
+
+        $assetService->copyAssetsFromApp('Framework', '');
+    }
+
+    public function testCopyAssetsFromAppRejectsTheAssetDirectoryOfAnInactivePlugin(): void
+    {
+        $assetService = $this->createAssetService(
+            $this->createInMemoryFilesystem(),
+            pluginLoader: $this->createPluginLoader(active: false),
+        );
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('Example', 'ExampleBundle'));
+
+        $assetService->copyAssetsFromApp('Example', '');
+    }
+
+    public function testCopyAssetsFromAppIgnoresTheBundlesOfAnInactivePlugin(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $assetService = $this->createAssetService(
+            $filesystem,
+            pluginLoader: $this->createPluginLoader(active: false),
+            staticSourceResolver: new StaticSourceResolver(['FeatureA' => new ThemeFilesystem(__DIR__ . '/../_fixtures/ExampleBundle')]),
+        );
+
+        $assetService->copyAssetsFromApp('FeatureA', __DIR__ . '/../_fixtures/ExampleBundle');
+
+        static::assertTrue($filesystem->fileExists('bundles/featurea/test.txt'));
+    }
+
+    public function testCopyAssetsFromAppRejectsTheAssetDirectoryOfTheInstaller(): void
+    {
+        $assetService = $this->createAssetService($this->createInMemoryFilesystem());
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('InstallerBundle', 'Installer'));
+
+        $assetService->copyAssetsFromApp('InstallerBundle', '');
+    }
+
+    public function testAnAppWithItsOwnAssetDirectoryIsAcceptedAndPublished(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->method('getBundles')->willReturn(['FrameworkBundle' => new FrameworkBundle()]);
+        $assetService = $this->createAssetService(
+            $filesystem,
+            kernel: $kernel,
+            pluginLoader: $this->createPluginLoader(active: true),
+            staticSourceResolver: new StaticSourceResolver(['TestApp' => new ThemeFilesystem(__DIR__ . '/../_fixtures/ExampleBundle')]),
+        );
+
+        $assetService->validateAppAssetDirectory($this->createManifest('TestApp'), ['testapp', 'OtherApp']);
+        $assetService->copyAssetsFromApp('TestApp', __DIR__ . '/../_fixtures/ExampleBundle');
+
+        static::assertTrue($filesystem->fileExists('bundles/testapp/test.txt'));
+    }
+
+    #[DataProvider('appsSharingAnAssetDirectoryProvider')]
+    public function testValidateAppAssetDirectoryRejectsTheAssetDirectoryOfAnotherApp(string $appName, string $installedAppName): void
+    {
+        $assetService = $this->createAssetService($this->createInMemoryFilesystem());
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse($appName, $installedAppName));
+
+        $assetService->validateAppAssetDirectory($this->createManifest($appName), ['OtherApp', $installedAppName]);
+    }
+
+    #[DataProvider('appsSharingAnAssetDirectoryProvider')]
+    public function testRemoveAssetsOfAppKeepsTheAssetDirectoryOfAnotherApp(string $appName, string $installedAppName): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('bundles/testapp/app.js', 'app');
+        $assetService = $this->createAssetService($filesystem);
+
+        $assetService->removeAssetsOfApp($appName, [$installedAppName]);
+
+        static::assertSame('app', $filesystem->read('bundles/testapp/app.js'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function appsSharingAnAssetDirectoryProvider(): iterable
+    {
+        yield 'bundle suffix added to an installed app' => ['TestAppBundle', 'TestApp'];
+        yield 'bundle suffix dropped from an installed app' => ['TestApp', 'TestAppBundle'];
+    }
+
+    public function testRemoveAssetsOfAppDeletesOnlyItsOwnDirectory(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('index.php', 'shop');
+        $filesystem->write('bundles/testapp/app.js', 'app');
+        $filesystem->write('bundles/other/other.js', 'other');
+        $assetService = $this->createAssetService($filesystem);
+
+        $assetService->removeAssetsOfApp('TestApp', ['testapp', 'OtherApp']);
+
+        static::assertFalse($filesystem->directoryExists('bundles/testapp'));
+        static::assertSame('shop', $filesystem->read('index.php'));
+        static::assertSame('other', $filesystem->read('bundles/other/other.js'));
+    }
+
+    public function testRemoveAssetsOfAppKeepsTheAssetDirectoryOfAPlugin(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('bundles/example/test.txt', 'plugin');
+        $assetService = $this->createAssetService($filesystem, pluginLoader: $this->createPluginLoader(active: true));
+
+        $assetService->removeAssetsOfApp('Example', []);
+
+        static::assertSame('plugin', $filesystem->read('bundles/example/test.txt'));
+    }
+
+    public function testRemoveAssetsOfAppKeepsTheAssetDirectoryOfTheInstaller(): void
+    {
+        $filesystem = $this->createInMemoryFilesystem();
+        $filesystem->write('bundles/installer/installer.js', 'installer');
+        $assetService = $this->createAssetService($filesystem);
+
+        $assetService->removeAssetsOfApp('Installer', []);
+
+        static::assertSame('installer', $filesystem->read('bundles/installer/installer.js'));
+    }
+
+    private function createAssetService(
+        Filesystem $filesystem,
+        ?Filesystem $privateFilesystem = null,
+        ?KernelInterface $kernel = null,
+        ?StaticKernelPluginLoader $pluginLoader = null,
+        ?StaticSourceResolver $staticSourceResolver = null,
+    ): AssetService {
+        if ($kernel === null) {
+            $kernel = $this->createMock(KernelInterface::class);
+            $kernel->method('getBundles')->willReturn([]);
+        }
+
+        return new AssetService(
+            $filesystem,
+            $privateFilesystem ?? $this->createInMemoryFilesystem(),
+            $kernel,
+            $pluginLoader ?? new StaticKernelPluginLoader($this->createMock(ClassLoader::class)),
+            $this->createMock(CacheInvalidator::class),
+            $staticSourceResolver ?? new StaticSourceResolver(),
+            new ParameterBag(['shopware.filesystem.asset.type' => 's3', 'shopware.filesystem.asset.config' => []]),
+            appAssetFileFilter: new AppAssetFileFilter(['txt']),
+        );
+    }
+
+    private function createInMemoryFilesystem(): Filesystem
+    {
+        return new Filesystem(new InMemoryFilesystemAdapter());
+    }
+
+    private function createPluginLoader(bool $active): StaticKernelPluginLoader
+    {
+        $classLoader = static::createStub(ClassLoader::class);
+        $classLoader->method('findFile')->willReturn(__FILE__);
+        $pluginLoader = new StaticKernelPluginLoader(
+            $classLoader,
+            null,
+            [
+                [
+                    'name' => 'ExampleBundle',
+                    'version' => '1.0.0',
+                    'baseClass' => ExampleBundle::class,
+                    'path' => __DIR__ . '/../_fixtures/ExampleBundle',
+                    'active' => $active,
+                    'managedByComposer' => false,
+                    'composerName' => 'Swag\ExampleBundle',
+                    'autoload' => [
+                        'psr-4' => [
+                            'ExampleBundle' => '',
+                        ],
+                    ],
+                ],
+            ]
+        );
+        $pluginLoader->initializePlugins(__DIR__);
+
+        return $pluginLoader;
+    }
+
+    private function createManifest(string $appName): Manifest
+    {
+        return Manifest::createFromXml(<<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <meta>
+        <name>{$appName}</name>
+        <label>{$appName}</label>
+        <version>1.0.0</version>
+        <author>test</author>
+        <license>MIT</license>
+        <copyright>test</copyright>
+    </meta>
+</manifest>
+XML);
     }
 
     private function getBundle(): ExampleBundle

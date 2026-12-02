@@ -4,24 +4,31 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Event\CustomerDoubleOptInRegistrationEvent;
+use Shopware\Core\Checkout\Customer\Extension\RegisterRouteExtension;
+use Shopware\Core\Checkout\Customer\SalesChannel\CustomerResponse;
 use Shopware\Core\Checkout\Customer\SalesChannel\RegisterRoute;
 use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerVatIdentification;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode;
+use Shopware\Core\Content\Newsletter\DataAbstractionLayer\Indexing\CustomerNewsletterSalesChannelsUpdater;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
@@ -34,12 +41,14 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
+use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\Salutation\SalutationCollection;
 use Shopware\Core\System\Salutation\SalutationDefinition;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
@@ -47,6 +56,8 @@ use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -129,8 +140,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setId('customer-1');
         $customerEntity->setGuest(false);
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition()
         );
@@ -141,9 +152,9 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event) use ($definition) {
-            if ($event instanceof BuildValidationEvent && $event->getName() === 'framework.validation.address.create') {
-                $definition->add('company', new NotBlank());
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition) {
+            if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
 
                 static::assertSame($event->getDefinition()->getProperties(), $definition->getProperties());
@@ -192,8 +203,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setId('customer-1');
         $customerEntity->setGuest(false);
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition()
         );
@@ -204,11 +215,11 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event) {
-            if ($event instanceof BuildValidationEvent && $event->getName() === 'framework.validation.address.create') {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+            if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
-                $definition->add('company', new NotBlank());
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: null));
                 $definition->add('zipcode', new Length(max: CustomerAddressDefinition::MAX_LENGTH_ZIPCODE));
 
@@ -255,8 +266,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setId('customer-1');
         $customerEntity->setGuest(false);
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -267,11 +278,11 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event) {
-            if ($event instanceof BuildValidationEvent && $event->getName() === 'framework.validation.address.create') {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+            if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
-                $definition->add('company', new NotBlank());
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
                 $definition->add('zipcode', new Length(max: CustomerAddressDefinition::MAX_LENGTH_ZIPCODE));
 
@@ -381,8 +392,7 @@ class RegisterRouteTest extends TestCase
         $result->method('getEntities')->willReturn(new CustomerCollection([$customerEntity]));
 
         $salutationId = Uuid::randomHex();
-        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
-        $salutationRepository = new StaticEntityRepository([[$salutationId]], new SalutationDefinition());
+        $salutationRepository = StaticEntityRepository::of(SalutationCollection::class, [[$salutationId]], new SalutationDefinition());
 
         $customerRepository = $this->createMock(EntityRepository::class);
         $customerRepository->method('search')->willReturn($result);
@@ -435,8 +445,7 @@ class RegisterRouteTest extends TestCase
         $result->method('getEntities')->willReturn(new CustomerCollection([$customerEntity]));
 
         $salutationId = Uuid::randomHex();
-        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
-        $salutationRepository = new StaticEntityRepository([[$salutationId]], new SalutationDefinition());
+        $salutationRepository = StaticEntityRepository::of(SalutationCollection::class, [[$salutationId]], new SalutationDefinition());
 
         $customerRepository = $this->createMock(EntityRepository::class);
         $customerRepository->method('search')->willReturn($result);
@@ -497,8 +506,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setGuest(false);
         $customerEntity->setEmail('test@test.de');
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -560,8 +569,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setGuest(false);
         $customerEntity->setEmail('test@test.de');
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -622,8 +631,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setGuest(false);
         $customerEntity->setEmail('test@test.de');
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -633,6 +642,7 @@ class RegisterRouteTest extends TestCase
         $country = new CountryEntity();
         $country->setId($countryId);
         $country->setVatIdRequired(true);
+        $country->setCheckVatIdPattern(false);
 
         $countryRepository = static::createStub(SalesChannelRepository::class);
         $countryRepository
@@ -719,12 +729,189 @@ class RegisterRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             $definitionFactory,
             $doubleOptInService,
+            static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $registerRoute->register(new RequestDataBag($data), $salesChannelContext, false);
+    }
+
+    public function testVatIdConstraintsAreAddedBeforeCustomerCreateValidationEvent(): void
+    {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.loginRegistration.showAccountTypeSelection' => true,
+            ],
+        ]);
+
+        $countryId = Uuid::randomHex();
+
+        $country = new CountryEntity();
+        $country->setId($countryId);
+        $country->setVatIdRequired(true);
+        $country->setCheckVatIdPattern(false);
+
+        $countryRepository = static::createStub(SalesChannelRepository::class);
+        $countryRepository
+            ->method('search')
+            ->willReturn(
+                new EntitySearchResult(
+                    CountryDefinition::ENTITY_NAME,
+                    1,
+                    new CountryCollection([$country]),
+                    null,
+                    new Criteria(),
+                    Context::createDefaultContext()
+                )
+            );
+
+        $vatIdConstraintsOnDispatch = null;
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener('framework.validation.customer.create', static function (BuildValidationEvent $event) use (&$vatIdConstraintsOnDispatch): void {
+            $vatIdConstraintsOnDispatch = $event->getDefinition()->getProperty('vatIds');
+        });
+
+        $dataValidator = static::createStub(DataValidator::class);
+        $dataValidator
+            ->method('getViolations')
+            ->willReturn(new ConstraintViolationList([
+                new ConstraintViolation('Stop after validation', null, [], null, '/email', null),
+            ]));
+
+        $customerDefinitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $customerDefinitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition('customer.create'));
+
+        $addressDefinitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $addressDefinitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition('address.create'));
+
+        $doubleOptInService = static::createStub(DoubleOptInService::class);
+        $doubleOptInService->method('mapCustomerDoubleOptInData')->willReturnArgument(0);
+
+        $registerRoute = new RegisterRoute(
+            $eventDispatcher,
+            static::createStub(NumberRangeValueGeneratorInterface::class),
+            $dataValidator,
+            $customerDefinitionFactory,
+            $addressDefinitionFactory,
+            $systemConfigService,
+            static::createStub(EntityRepository::class),
+            static::createStub(SalesChannelContextPersister::class),
+            $countryRepository,
+            static::createStub(Connection::class),
+            static::createStub(SalesChannelContextService::class),
+            static::createStub(StoreApiCustomFieldMapper::class),
+            static::createStub(EntityRepository::class),
+            $customerDefinitionFactory,
+            $doubleOptInService,
+            static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
+            new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $salutationId = Uuid::randomHex();
+
+        $data = [
+            'email' => 'test@test.de',
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'billingAddress' => [
+                'countryId' => $countryId,
+                'salutationId' => $salutationId,
+            ],
+            'salutationId' => $salutationId,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+        ];
+
+        try {
+            $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+            static::fail('The stubbed violation should stop the registration.');
+        } catch (ConstraintViolationException) {
+        }
+
+        static::assertIsArray($vatIdConstraintsOnDispatch);
+        static::assertCount(3, $vatIdConstraintsOnDispatch);
+        static::assertInstanceOf(NotBlank::class, $vatIdConstraintsOnDispatch[0]);
+        static::assertInstanceOf(Type::class, $vatIdConstraintsOnDispatch[1]);
+        static::assertInstanceOf(CustomerVatIdentification::class, $vatIdConstraintsOnDispatch[2]);
+    }
+
+    public function testAddressValidationIsDispatchedPerAddressType(): void
+    {
+        $events = $this->registerCollectingAddressValidationEvents($this->createRegistrationData([
+            'billingAddress' => [
+                'street' => 'Billing Street 1',
+                'countryId' => Uuid::randomHex(),
+            ],
+            'shippingAddress' => [
+                'street' => 'Shipping Street 2',
+                'countryId' => Uuid::randomHex(),
+            ],
+        ]));
+
+        static::assertCount(2, $events['framework.validation.address.create']);
+        foreach ($events['framework.validation.address.create'] as $event) {
+            static::assertSame('test@example.com', $event->getData()->get('email'));
+        }
+
+        static::assertCount(1, $events['framework.validation.address.create.billing']);
+        $billing = $events['framework.validation.address.create.billing'][0];
+        static::assertSame('Billing Street 1', $billing->getData()->get('street'));
+        static::assertSame($events['framework.validation.address.create'][0]->getDefinition(), $billing->getDefinition());
+
+        static::assertCount(1, $events['framework.validation.address.create.shipping']);
+        $shipping = $events['framework.validation.address.create.shipping'][0];
+        static::assertSame('Shipping Street 2', $shipping->getData()->get('street'));
+        static::assertSame($events['framework.validation.address.create'][1]->getDefinition(), $shipping->getDefinition());
+    }
+
+    public function testBillingAddressWithoutShippingAddressIsValidatedForBothTypes(): void
+    {
+        $events = $this->registerCollectingAddressValidationEvents($this->createRegistrationData([
+            'billingAddress' => [
+                'street' => 'Billing Street 1',
+                'countryId' => Uuid::randomHex(),
+            ],
+        ]));
+
+        static::assertCount(1, $events['framework.validation.address.create']);
+        $definition = $events['framework.validation.address.create'][0]->getDefinition();
+
+        foreach (['billing', 'shipping'] as $addressType) {
+            static::assertCount(1, $events['framework.validation.address.create.' . $addressType]);
+            $event = $events['framework.validation.address.create.' . $addressType][0];
+            static::assertSame('Billing Street 1', $event->getData()->get('street'));
+            static::assertSame($definition, $event->getDefinition());
+        }
+    }
+
+    public function testShippingAddressWithoutBillingAddressIsValidatedForBothTypes(): void
+    {
+        $events = $this->registerCollectingAddressValidationEvents($this->createRegistrationData([
+            'billingAddress' => null,
+            'shippingAddress' => [
+                'street' => 'Shipping Street 2',
+                'countryId' => Uuid::randomHex(),
+            ],
+        ]));
+
+        static::assertCount(1, $events['framework.validation.address.create']);
+        $definition = $events['framework.validation.address.create'][0]->getDefinition();
+
+        foreach (['billing', 'shipping'] as $addressType) {
+            static::assertCount(1, $events['framework.validation.address.create.' . $addressType]);
+            $event = $events['framework.validation.address.create.' . $addressType][0];
+            static::assertSame('Shipping Street 2', $event->getData()->get('street'));
+            static::assertSame($definition, $event->getDefinition());
+        }
     }
 
     public function testRegisterWithoutBillingAddressCountryViolation(): void
@@ -743,8 +930,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setGuest(false);
         $customerEntity->setEmail('test@test.de');
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -830,12 +1017,86 @@ class RegisterRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             $definitionFactory,
             $doubleOptInService,
+            static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $registerRoute->register(new RequestDataBag($data), $salesChannelContext, false);
+    }
+
+    #[TestDox('A lone shipping address becomes the billing address and has to carry the company')]
+    public function testShippingOnlyRegistrationOfACompanyAccountStillNeedsTheCompany(): void
+    {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.loginRegistration.showAccountTypeSelection' => true,
+                'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => false,
+                'core.loginRegistration.passwordMinLength' => '8',
+            ],
+            'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
+        ]);
+
+        $customerEntity = new CustomerEntity();
+        $customerEntity->setDoubleOptInRegistration(false);
+        $customerEntity->setId('customer-1');
+        $customerEntity->setGuest(false);
+        $customerEntity->setEmail('test@test.de');
+
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
+            [new CustomerCollection([$customerEntity])],
+            new CustomerDefinition(),
+        );
+
+        $salutationId = Uuid::randomHex();
+
+        $data = [
+            'email' => 'test@test.de',
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'salutationId' => $salutationId,
+            'storefrontUrl' => 'foo',
+            'shippingAddress' => [
+                'id' => Uuid::randomHex(),
+                'salutationId' => $salutationId,
+            ],
+        ];
+
+        $dataValidator = $this->createMock(DataValidator::class);
+        $dataValidator
+            ->expects($this->once())
+            ->method('getViolations')
+            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition) {
+                $subs = $definition->getSubDefinitions();
+
+                static::assertArrayNotHasKey('billingAddress', $subs);
+                static::assertArrayHasKey('shippingAddress', $subs);
+
+                $company = $subs['shippingAddress']->getProperties()['company'] ?? [];
+
+                static::assertContainsEquals(CompanyAccountNameFields::companyNotBlank(), $company);
+                static::assertContainsOnlyInstancesOf(NotBlank::class, $company);
+
+                return true;
+            }));
+
+        $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $definitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn () => new DataValidationDefinition());
+
+        $registerRoute = $this->createRegisterRoute(
+            dataValidator: $dataValidator,
+            addressValidationFactory: $definitionFactory,
+            accountValidationFactory: $definitionFactory,
+            systemConfigService: $systemConfigService,
+            customerRepository: $customerRepository,
+        );
+
+        $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
     }
 
     #[TestDox('Rejects registration when billing address is not an associative array')]
@@ -855,8 +1116,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setGuest(false);
         $customerEntity->setEmail('test@test.de');
 
-        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
-        $customerRepository = new StaticEntityRepository(
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition(),
         );
@@ -936,7 +1197,10 @@ class RegisterRouteTest extends TestCase
             static::createStub(EntityRepository::class),
             $definitionFactory,
             static::createStub(DoubleOptInService::class),
+            static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $salesChannelContext = Generator::generateSalesChannelContext();
@@ -948,8 +1212,62 @@ class RegisterRouteTest extends TestCase
             static::assertCount(1, $e->getViolations());
             $violation = $e->getViolations()->get(0);
             static::assertSame('billingAddress', $violation->getPropertyPath());
-            static::assertNotEmpty($violation->getMessage());
+            static::assertNotSame('', $violation->getMessage());
         }
+    }
+
+    public function testRegisterNormalizesVatIdsBeforeValidation(): void
+    {
+        $countryId = Uuid::randomHex();
+        $country = new CountryEntity();
+        $country->setId($countryId);
+        $country->setVatIdRequired(false);
+        $country->setCheckVatIdPattern(true);
+
+        $countryRepository = static::createStub(SalesChannelRepository::class);
+        $countryRepository
+            ->method('search')
+            ->willReturn(
+                new EntitySearchResult(
+                    CountryDefinition::ENTITY_NAME,
+                    1,
+                    new CountryCollection([$country]),
+                    null,
+                    new Criteria(),
+                    Context::createDefaultContext()
+                )
+            );
+
+        $dataValidator = $this->createMock(DataValidator::class);
+        $dataValidator
+            ->expects($this->once())
+            ->method('getViolations')
+            ->with(
+                static::callback(static function (array $data): bool {
+                    static::assertSame(['DE123456789', 123456789], $data['vatIds']);
+
+                    return true;
+                }),
+                static::isInstanceOf(DataValidationDefinition::class)
+            )
+            ->willReturn(new ConstraintViolationList());
+
+        $register = $this->createRegisterRoute(
+            countryRepository: $countryRepository,
+            dataValidator: $dataValidator,
+        );
+
+        $data = $this->createRegistrationData();
+        $data['accountType'] = CustomerEntity::ACCOUNT_TYPE_BUSINESS;
+        $data['billingAddress']['countryId'] = $countryId;
+        $data['company'] = 'Test Company';
+        $data['vatIds'] = ['de 123456789', 123456789];
+
+        $register->register(
+            new RequestDataBag($data),
+            Generator::generateSalesChannelContext(),
+            false
+        );
     }
 
     #[TestDox('Accepts customer names with the maximum allowed length of 255 characters')]
@@ -1209,6 +1527,266 @@ class RegisterRouteTest extends TestCase
         );
     }
 
+    public function testUpdatesNewsletterSalesChannelIdsBeforeCustomerIsLoaded(): void
+    {
+        $customerEntity = new CustomerEntity();
+        $customerEntity->setDoubleOptInRegistration(false);
+        $customerEntity->setId('customer-1');
+        $customerEntity->setGuest(false);
+
+        $result = new EntitySearchResult(
+            CustomerDefinition::ENTITY_NAME,
+            1,
+            new CustomerCollection([$customerEntity]),
+            null,
+            new Criteria(),
+            Context::createDefaultContext()
+        );
+
+        $createdCustomerId = null;
+        $calls = [];
+
+        $customerRepository = $this->createMock(EntityRepository::class);
+        $customerRepository->method('getDefinition')->willReturn(new CustomerDefinition());
+        $customerRepository
+            ->expects($this->once())
+            ->method('create')
+            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls) {
+                $calls[] = 'create';
+                $createdCustomerId = $create[0]['id'];
+
+                return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
+            });
+        $customerRepository
+            ->expects($this->once())
+            ->method('search')
+            ->willReturnCallback(static function () use (&$calls, $result) {
+                static::assertSame(['create', 'update'], $calls);
+
+                return $result;
+            });
+
+        $customerNewsletterSalesChannelsUpdater = $this->createMock(CustomerNewsletterSalesChannelsUpdater::class);
+        $customerNewsletterSalesChannelsUpdater
+            ->expects($this->once())
+            ->method('update')
+            ->willReturnCallback(static function (array $ids, bool $reverseUpdate) use (&$createdCustomerId, &$calls): void {
+                $calls[] = 'update';
+
+                static::assertNotNull($createdCustomerId);
+                static::assertSame([$createdCustomerId], $ids);
+                static::assertTrue($reverseUpdate);
+            });
+
+        $registerRoute = $this->createRegisterRoute(
+            customerRepository: $customerRepository,
+            customerNewsletterSalesChannelsUpdater: $customerNewsletterSalesChannelsUpdater
+        );
+
+        $registerRoute->register(
+            new RequestDataBag($this->createRegistrationData()),
+            Generator::generateSalesChannelContext(),
+            false
+        );
+    }
+
+    /**
+     * @param array<string, bool> $doubleOptInConfig
+     */
+    #[DataProvider('storefrontUrlValidationProvider')]
+    public function testStorefrontUrlIsOnlyValidatedWhenDoubleOptInIsEnabled(
+        array $doubleOptInConfig,
+        bool $isGuest,
+        bool $expectedToBeValidated
+    ): void {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => array_merge([
+                'core.loginRegistration.passwordMinLength' => '8',
+            ], $doubleOptInConfig),
+            'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
+        ]);
+
+        $properties = $this->captureValidatedProperties($systemConfigService, $isGuest);
+
+        static::assertSame($expectedToBeValidated, \array_key_exists('storefrontUrl', $properties));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, bool>, bool, bool}>
+     */
+    public static function storefrontUrlValidationProvider(): iterable
+    {
+        yield 'customer, double opt-in disabled' => [[], false, false];
+        yield 'customer, double opt-in enabled' => [['core.loginRegistration.doubleOptInRegistration' => true], false, true];
+        yield 'customer, only guest order double opt-in enabled' => [['core.loginRegistration.doubleOptInGuestOrder' => true], false, false];
+        yield 'guest, double opt-in disabled' => [[], true, false];
+        yield 'guest, guest order double opt-in enabled' => [['core.loginRegistration.doubleOptInGuestOrder' => true], true, true];
+        yield 'guest, only registration double opt-in enabled' => [['core.loginRegistration.doubleOptInRegistration' => true], true, false];
+    }
+
+    #[TestDox('storefrontUrl stays unvalidated for callers opting out, even with double opt-in enabled')]
+    public function testStorefrontUrlValidationCanStillBeSkippedByCaller(): void
+    {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.loginRegistration.passwordMinLength' => '8',
+                'core.loginRegistration.doubleOptInRegistration' => true,
+            ],
+            'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
+        ]);
+
+        $properties = $this->captureValidatedProperties($systemConfigService, false, false);
+
+        static::assertArrayNotHasKey('storefrontUrl', $properties);
+    }
+
+    #[TestDox('a sales channel without domains offers no valid choice, which is why the constraint must be conditional')]
+    public function testStorefrontUrlChoicesAreEmptyWithoutSalesChannelDomains(): void
+    {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.loginRegistration.passwordMinLength' => '8',
+                'core.loginRegistration.doubleOptInRegistration' => true,
+            ],
+            'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
+        ]);
+
+        $properties = $this->captureValidatedProperties($systemConfigService, false);
+
+        static::assertArrayHasKey('storefrontUrl', $properties);
+        static::assertInstanceOf(NotBlank::class, $properties['storefrontUrl'][0]);
+        static::assertInstanceOf(Choice::class, $properties['storefrontUrl'][1]);
+        static::assertSame([], $properties['storefrontUrl'][1]->choices);
+    }
+
+    public function testPublishesExtension(): void
+    {
+        $data = new RequestDataBag();
+        $context = Generator::generateSalesChannelContext();
+        $additionalValidationDefinitions = new DataValidationDefinition();
+        $response = new CustomerResponse(new CustomerEntity());
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('register-route.register.pre', static function (RegisterRouteExtension $extension) use ($data, $context, $additionalValidationDefinitions, $response): void {
+            static::assertSame(['data' => $data, 'context' => $context, 'validateStorefrontUrl' => true, 'additionalValidationDefinitions' => $additionalValidationDefinitions], $extension->getParams());
+
+            $extension->result = $response;
+            $extension->stopPropagation();
+        });
+
+        $route = new RegisterRoute(
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(NumberRangeValueGeneratorInterface::class),
+            static::createStub(DataValidator::class),
+            static::createStub(DataValidationFactoryInterface::class),
+            static::createStub(DataValidationFactoryInterface::class),
+            static::createStub(SystemConfigService::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(SalesChannelContextPersister::class),
+            static::createStub(SalesChannelRepository::class),
+            static::createStub(Connection::class),
+            static::createStub(SalesChannelContextService::class),
+            static::createStub(StoreApiCustomFieldMapper::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(DataValidationFactoryInterface::class),
+            static::createStub(DoubleOptInService::class),
+            static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
+            static::createStub(ClockInterface::class),
+            new CompanyAccountNameFields(static::createStub(SystemConfigService::class)),
+            new ExtensionDispatcher($dispatcher),
+        );
+
+        static::assertSame($response, $route->register($data, $context, true, $additionalValidationDefinitions));
+    }
+
+    /**
+     * @return array<string, array<Constraint>>
+     */
+    private function captureValidatedProperties(
+        StaticSystemConfigService $systemConfigService,
+        bool $isGuest,
+        bool $validateStorefrontUrl = true
+    ): array {
+        $definition = null;
+
+        $dataValidator = $this->createMock(DataValidator::class);
+        $dataValidator
+            ->expects($this->once())
+            ->method('getViolations')
+            ->willReturnCallback(static function (array $data, DataValidationDefinition $used) use (&$definition): ConstraintViolationList {
+                $definition = $used;
+
+                return new ConstraintViolationList();
+            });
+
+        $accountValidationFactory = static::createStub(DataValidationFactoryInterface::class);
+        $accountValidationFactory->method('create')->willReturnCallback(static fn () => new DataValidationDefinition());
+
+        $registerRoute = $this->createRegisterRoute(
+            dataValidator: $dataValidator,
+            systemConfigService: $systemConfigService,
+            accountValidationFactory: $accountValidationFactory,
+            doubleOptInService: new DoubleOptInService(
+                static::createStub(EntityRepository::class),
+                new EventDispatcher(),
+                $systemConfigService,
+                static::createStub(EntityRepository::class),
+                new NativeClock(),
+            ),
+        );
+
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->getSalesChannel()->setDomains(new SalesChannelDomainCollection());
+
+        $registerRoute->register(
+            new RequestDataBag($this->createRegistrationData([
+                'guest' => $isGuest,
+                'storefrontUrl' => 'https://example.com',
+            ])),
+            $salesChannelContext,
+            $validateStorefrontUrl
+        );
+
+        static::assertInstanceOf(DataValidationDefinition::class, $definition);
+
+        return $definition->getProperties();
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, list<BuildValidationEvent>>
+     */
+    private function registerCollectingAddressValidationEvents(array $data): array
+    {
+        $addressValidationFactory = static::createStub(DataValidationFactoryInterface::class);
+        $addressValidationFactory
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition('address.create'));
+
+        $events = [
+            'framework.validation.address.create' => [],
+            'framework.validation.address.create.billing' => [],
+            'framework.validation.address.create.shipping' => [],
+        ];
+
+        $eventDispatcher = new EventDispatcher();
+        foreach (array_keys($events) as $eventName) {
+            $eventDispatcher->addListener($eventName, static function (BuildValidationEvent $event) use (&$events, $eventName): void {
+                $events[$eventName][] = $event;
+            });
+        }
+
+        $register = $this->createRegisterRoute(
+            eventDispatcher: $eventDispatcher,
+            addressValidationFactory: $addressValidationFactory,
+        );
+
+        $register->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+
+        return $events;
+    }
+
     /**
      * @return StaticEntityRepository<CustomerCollection>
      */
@@ -1219,8 +1797,8 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setId('customer-1');
         $customerEntity->setGuest(false);
 
-        /** @var StaticEntityRepository<CustomerCollection> $repository */
-        $repository = new StaticEntityRepository(
+        $repository = StaticEntityRepository::of(
+            CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition()
         );
@@ -1231,6 +1809,7 @@ class RegisterRouteTest extends TestCase
     /**
      * @param EntityRepository<SalutationCollection>|null $salutationRepository
      * @param EntityRepository<CustomerCollection>|StaticEntityRepository<CustomerCollection>|null $customerRepository
+     * @param SalesChannelRepository<CountryCollection>|null $countryRepository
      */
     private function createRegisterRoute(
         ?DataValidator $dataValidator = null,
@@ -1241,13 +1820,14 @@ class RegisterRouteTest extends TestCase
         ?StaticSystemConfigService $systemConfigService = null,
         EntityRepository|StaticEntityRepository|null $customerRepository = null,
         ?DataValidationFactoryInterface $accountValidationFactory = null,
-        ?DataValidationFactoryInterface $passwordValidationFactory = null
+        ?CustomerNewsletterSalesChannelsUpdater $customerNewsletterSalesChannelsUpdater = null,
+        ?DoubleOptInService $doubleOptInService = null,
+        ?SalesChannelRepository $countryRepository = null,
     ): RegisterRoute {
         $dataValidator ??= static::createStub(DataValidator::class);
         $eventDispatcher ??= new EventDispatcher();
         $accountValidationFactory ??= static::createStub(DataValidationFactoryInterface::class);
         $addressValidationFactory ??= static::createStub(DataValidationFactoryInterface::class);
-        $passwordValidationFactory ??= static::createStub(DataValidationFactoryInterface::class);
         $customFieldMapper ??= static::createStub(StoreApiCustomFieldMapper::class);
         $salutationRepository ??= static::createStub(EntityRepository::class);
         $systemConfigService ??= new StaticSystemConfigService([
@@ -1257,9 +1837,13 @@ class RegisterRouteTest extends TestCase
             'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
         ]);
         $customerRepository ??= $this->createCustomerRepository();
+        $customerNewsletterSalesChannelsUpdater ??= static::createStub(CustomerNewsletterSalesChannelsUpdater::class);
+        $countryRepository ??= static::createStub(SalesChannelRepository::class);
 
-        $doubleOptInService = static::createStub(DoubleOptInService::class);
-        $doubleOptInService->method('mapCustomerDoubleOptInData')->willReturnArgument(0);
+        if ($doubleOptInService === null) {
+            $doubleOptInService = static::createStub(DoubleOptInService::class);
+            $doubleOptInService->method('mapCustomerDoubleOptInData')->willReturnArgument(0);
+        }
 
         return new RegisterRoute(
             $eventDispatcher,
@@ -1270,14 +1854,17 @@ class RegisterRouteTest extends TestCase
             $systemConfigService,
             $customerRepository,
             static::createStub(SalesChannelContextPersister::class),
-            static::createStub(SalesChannelRepository::class),
+            $countryRepository,
             static::createStub(Connection::class),
             static::createStub(SalesChannelContextService::class),
             $customFieldMapper,
             $salutationRepository,
             static::createStub(DataValidationFactoryInterface::class),
             $doubleOptInService,
+            $customerNewsletterSalesChannelsUpdater,
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
+            new ExtensionDispatcher(new EventDispatcher()),
         );
     }
 

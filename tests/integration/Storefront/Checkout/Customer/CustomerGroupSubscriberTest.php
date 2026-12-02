@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Storefront\Checkout\Customer;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlCollection;
+use Shopware\Core\Content\Seo\SeoUrl\SeoUrlEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Util\AccessKeyHelper;
 use Shopware\Core\Framework\Context;
@@ -88,6 +89,41 @@ class CustomerGroupSubscriberTest extends TestCase
         static::assertSame('test', $url->getSeoPathInfo());
     }
 
+    public function testUrlsAreNotDeletedForAllAssignedSalesChannels(): void
+    {
+        $salesChannelIds = [
+            $this->createSalesChannel()['id'],
+            $this->createSalesChannel()['id'],
+        ];
+
+        $id = Uuid::randomHex();
+
+        $this->customerGroupRepository->create([
+            [
+                'id' => $id,
+                'name' => 'Test',
+                'registrationActive' => true,
+                'registrationTitle' => 'test',
+                'registrationSalesChannels' => array_map(
+                    static fn (string $salesChannelId): array => ['id' => $salesChannelId],
+                    $salesChannelIds
+                ),
+            ],
+        ], Context::createDefaultContext());
+
+        $urls = $this->getSeoUrlsById($id);
+
+        static::assertCount(2, $urls);
+        static::assertEqualsCanonicalizing(
+            $salesChannelIds,
+            array_values(array_map(static fn (SeoUrlEntity $url): ?string => $url->getSalesChannelId(), $urls->getElements()))
+        );
+
+        foreach ($urls as $url) {
+            static::assertFalse($url->getIsDeleted());
+        }
+    }
+
     public function testUrlsAreForHeadlessSalesChannelAreHanldedCorrectly(): void
     {
         $s1 = $this->createSalesChannel(['typeId' => Defaults::SALES_CHANNEL_TYPE_API])['id'];
@@ -134,7 +170,7 @@ class CustomerGroupSubscriberTest extends TestCase
     {
         $s1 = $this->createSalesChannel()['id'];
 
-        $languageIds = array_values(static::getContainer()->get('language.repository')->search(new Criteria(), Context::createDefaultContext())->getIds());
+        $languageIds = array_values(static::getContainer()->get('language.repository')->search(new Criteria(), Context::createDefaultContext())->getEntities()->getIds());
 
         $upsertLanguages = [];
         foreach ($languageIds as $id) {
@@ -181,6 +217,40 @@ class CustomerGroupSubscriberTest extends TestCase
 
             static::assertTrue($foundUrl, \sprintf('Cannot find url for language "%s"', $languageId));
         }
+    }
+
+    public function testUrlIsNotWrittenForInactiveLanguage(): void
+    {
+        $s1 = $this->createSalesChannel()['id'];
+        $inactiveLanguageId = $this->getDeDeLanguageId();
+
+        static::getContainer()->get('language.repository')->update([
+            ['id' => $inactiveLanguageId, 'active' => false],
+        ], Context::createDefaultContext());
+
+        static::getContainer()->get('sales_channel.repository')->upsert([
+            [
+                'id' => $s1,
+                'languages' => [['id' => $inactiveLanguageId]],
+            ],
+        ], Context::createDefaultContext());
+
+        $id = Uuid::randomHex();
+
+        $this->customerGroupRepository->create([
+            [
+                'id' => $id,
+                'name' => 'Test',
+                'registrationActive' => true,
+                'registrationTitle' => 'test',
+                'registrationSalesChannels' => [['id' => $s1]],
+            ],
+        ], Context::createDefaultContext());
+
+        $urls = $this->getSeoUrlsById($id);
+
+        static::assertCount(1, $urls);
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $urls->first()?->getLanguageId());
     }
 
     public function testCreatedUrlsAreDeletedWhenGroupIsDeleted(): void

@@ -14,9 +14,9 @@ use Shopware\Core\Checkout\Document\Event\InvoiceOrdersEvent;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Renderer\OrderDocumentCriteriaFactory;
-use Shopware\Core\Checkout\Document\Renderer\RenderedDocument;
 use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
@@ -27,12 +27,14 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyFormatter;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\Traits\SnapshotTesting;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Checkout\Document\DocumentTrait;
@@ -94,10 +96,6 @@ class InvoiceRendererTest extends TestCase
     protected function tearDown(): void
     {
         static::getContainer()->get(Translator::class)->reset();
-
-        if (self::$callback instanceof \Closure) {
-            static::getContainer()->get('event_dispatcher')->removeListener(DocumentTemplateRendererParameterEvent::class, self::$callback);
-        }
 
         parent::tearDown();
     }
@@ -175,13 +173,12 @@ class InvoiceRendererTest extends TestCase
 
         $caughtEvent = null;
 
-        static::getContainer()->get('event_dispatcher')
-            ->addListener(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$caughtEvent): void {
-                $caughtEvent = $event;
-            });
+        EventHookDispatcher::fromContainer(static::getContainer())->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$caughtEvent): void {
+            $caughtEvent = $event;
+        });
 
         if ($beforeRenderHook instanceof \Closure) {
-            $beforeRenderHook($operationInvoice, static::getContainer());
+            $beforeRenderHook($operationInvoice, static::getContainer(), EventHookDispatcher::fromContainer(static::getContainer())->on(...));
         }
 
         $processedTemplate = $this->invoiceRenderer->render(
@@ -267,7 +264,7 @@ class InvoiceRendererTest extends TestCase
                 ]], Context::createDefaultContext());
 
                 $criteria = OrderDocumentCriteriaFactory::create([$operation->getOrderId()]);
-                $order = $container->get('order.repository')->search($criteria, Context::createDefaultContext())->get($operation->getOrderId());
+                $order = $container->get('order.repository')->search($criteria, Context::createDefaultContext())->getEntities()->get($operation->getOrderId());
                 static::assertInstanceOf(OrderEntity::class, $order);
 
                 $context = clone Context::createDefaultContext();
@@ -324,16 +321,16 @@ class InvoiceRendererTest extends TestCase
 
         yield 'render with syntax error' => [
             [7, 19, 22],
-            static function (DocumentGenerateOperation $operation, ContainerInterface $container): void {
+            static function (DocumentGenerateOperation $operation, ContainerInterface $container, \Closure $onEvent): void {
                 self::$callback = static function (DocumentTemplateRendererParameterEvent $event): void {
                     throw new \RuntimeException('Errors happened while rendering');
                 };
 
-                $container->get('event_dispatcher')->addListener(DocumentTemplateRendererParameterEvent::class, self::$callback);
+                $onEvent(DocumentTemplateRendererParameterEvent::class, self::$callback);
             },
             static function (string $orderId, array $errors): void {
                 static::assertNotNull(self::$callback);
-                static::assertNotEmpty($errors);
+                static::assertNotCount(0, $errors);
                 static::assertArrayHasKey($orderId, $errors);
 
                 $error = $errors[$orderId];
@@ -607,7 +604,7 @@ class InvoiceRendererTest extends TestCase
                 $rendered = $rendered->getContent();
 
                 static::assertNotNull($customer);
-                static::assertEmpty($customer->getVatIds());
+                static::assertCount(0, $customer->getVatIds() ?? []);
 
                 static::assertStringNotContainsString('VAT Reg.No:', $rendered);
             },
@@ -676,6 +673,134 @@ class InvoiceRendererTest extends TestCase
         static::assertTrue($this->orderVersionExists($orderId, $operationInvoice->getOrderVersionId()));
     }
 
+    #[DataProvider('invoiceDataProviderTestAddressBasedVatDisplay')]
+    public function testRenderDocumentUsesExpectedAddressForVatDisplay(
+        bool $billingCompanyTaxEnabled,
+        bool $billingCountryIsConfigured,
+        bool $shippingCompanyTaxEnabled,
+        bool $shippingCountryIsEu
+    ): void {
+        $cart = $this->generateDemoCartWithTaxes([7]);
+        $orderId = $this->persistCart($cart);
+        $invoice = new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION);
+
+        $criteria = OrderDocumentCriteriaFactory::create([$orderId]);
+        $order = static::getContainer()->get('order.repository')
+            ->search($criteria, Context::createDefaultContext())->getEntities()->get($orderId);
+        static::assertInstanceOf(OrderEntity::class, $order);
+        $billingAddressId = $order->getBillingAddressId();
+        $orderDelivery = $order->getPrimaryOrderDelivery();
+        static::assertNotNull($orderDelivery);
+        $shippingAddressId = $orderDelivery->getShippingOrderAddressId();
+
+        $billingCountryId = $this->getCountryIdByIsoCode('DE');
+        $shippingCountryId = $this->getCountryIdByIsoCode('NL');
+
+        static::getContainer()->get('order_address.repository')->update([
+            [
+                'id' => $billingAddressId,
+                'countryId' => $billingCountryId,
+            ],
+            [
+                'id' => $shippingAddressId,
+                'countryId' => $shippingCountryId,
+            ],
+        ], Context::createDefaultContext());
+
+        static::getContainer()->get('country.repository')->update([
+            [
+                'id' => $billingCountryId,
+                'companyTax' => [
+                    'enabled' => $billingCompanyTaxEnabled,
+                    'amount' => 0,
+                    'currencyId' => Context::createDefaultContext()->getCurrencyId(),
+                ],
+            ],
+            [
+                'id' => $shippingCountryId,
+                'isEu' => $shippingCountryIsEu,
+                'checkVatIdPattern' => false,
+                'companyTax' => [
+                    'enabled' => $shippingCompanyTaxEnabled,
+                    'amount' => 0,
+                    'currencyId' => Context::createDefaultContext()->getCurrencyId(),
+                ],
+            ],
+        ], Context::createDefaultContext());
+
+        $this->upsertBaseConfig([
+            'displayAdditionalNoteDelivery' => true,
+            'displayCustomerVatId' => false,
+            'displayHeader' => true,
+            'displayLineItems' => true,
+            'displayPrices' => true,
+            'deliveryCountries' => $billingCountryIsConfigured ? [$billingCountryId] : [],
+            'fileTypes' => ['pdf', 'html'],
+        ], InvoiceRenderer::TYPE);
+
+        static::getContainer()->get('order_customer.repository')->upsert([[
+            'id' => $order->getOrderCustomer()?->getId(),
+            'vatIds' => ['NL123456789B01'],
+        ]], Context::createDefaultContext());
+
+        static::getContainer()->get('customer.repository')->upsert([[
+            'id' => $order->getOrderCustomer()?->getCustomerId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'vatIds' => ['NL123456789B01'],
+        ]], Context::createDefaultContext());
+
+        $rendered = $this->invoiceRenderer->render(
+            [$orderId => $invoice],
+            $this->context,
+            new DocumentRendererConfig()
+        );
+
+        $content = $rendered->getSuccess()[$orderId]->getContent();
+        $usesShippingAddress = Feature::isActive('v6.8.0.0');
+        $shouldDisplayVatId = $usesShippingAddress
+            ? $shippingCompanyTaxEnabled && $shippingCountryIsEu
+            : $billingCompanyTaxEnabled && $billingCountryIsConfigured;
+
+        if ($shouldDisplayVatId) {
+            static::assertStringContainsString('VAT Reg.No: NL123456789B01', $content);
+            static::assertStringNotContainsString('Incl. VAT', $content);
+        } else {
+            static::assertStringNotContainsString('VAT Reg.No: NL123456789B01', $content);
+            static::assertStringContainsString('Incl. VAT', $content);
+        }
+    }
+
+    public static function invoiceDataProviderTestAddressBasedVatDisplay(): \Generator
+    {
+        yield 'billing address matches, shipping company tax is disabled' => [
+            'billingCompanyTaxEnabled' => true,
+            'billingCountryIsConfigured' => true,
+            'shippingCompanyTaxEnabled' => false,
+            'shippingCountryIsEu' => true,
+        ];
+
+        yield 'billing address matches, shipping country is not in the EU' => [
+            'billingCompanyTaxEnabled' => true,
+            'billingCountryIsConfigured' => true,
+            'shippingCompanyTaxEnabled' => true,
+            'shippingCountryIsEu' => false,
+        ];
+
+        yield 'billing country is not configured, shipping address matches' => [
+            'billingCompanyTaxEnabled' => true,
+            'billingCountryIsConfigured' => false,
+            'shippingCompanyTaxEnabled' => true,
+            'shippingCountryIsEu' => true,
+        ];
+
+        yield 'billing company tax is disabled, shipping address matches' => [
+            'billingCompanyTaxEnabled' => false,
+            'billingCountryIsConfigured' => true,
+            'shippingCompanyTaxEnabled' => true,
+            'shippingCountryIsEu' => true,
+        ];
+    }
+
     #[DataProvider('invoiceDataProviderTestIntraCommunityDeliveryLabel')]
     public function testRenderDocumentDisplayOfIntraCommunityDeliveryLabel(
         string $customerType,
@@ -703,6 +828,10 @@ class InvoiceRendererTest extends TestCase
 
         $data = [
             'displayAdditionalNoteDelivery' => $enableIntraCommunityDeliveryLabel,
+            'displayCustomerVatId' => false,
+            'displayHeader' => true,
+            'displayLineItems' => true,
+            'displayPrices' => true,
             'fileTypes' => ['pdf', 'html'],
         ];
 
@@ -734,6 +863,13 @@ class InvoiceRendererTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
+        static::getContainer()->get('customer.repository')->upsert([
+            [
+                'id' => $order->getOrderCustomer()?->getCustomerId(),
+                'vatIds' => [$vatNumber],
+            ],
+        ], Context::createDefaultContext());
+
         $rendered = $this->invoiceRenderer->render(
             [$orderId => $invoice],
             $this->context,
@@ -741,12 +877,21 @@ class InvoiceRendererTest extends TestCase
         );
 
         $data = $rendered->getSuccess();
-        static::assertNotEmpty($data);
+        static::assertNotCount(0, $data);
 
         if ($shouldDisplay) {
             static::assertStringContainsString('Intra-community delivery (EU)', $data[$orderId]->getContent());
+            if (Feature::isActive('v6.8.0.0')) {
+                static::assertStringContainsString("VAT Reg.No: $vatNumber", $data[$orderId]->getContent());
+                static::assertStringNotContainsString('Incl. VAT', $data[$orderId]->getContent());
+            } else {
+                static::assertStringNotContainsString('VAT Reg.No:', $data[$orderId]->getContent());
+                static::assertStringContainsString('Incl. VAT', $data[$orderId]->getContent());
+            }
         } else {
             static::assertStringNotContainsString('Intra-community delivery (EU)', $data[$orderId]->getContent());
+            static::assertStringNotContainsString('VAT Reg.No:', $data[$orderId]->getContent());
+            static::assertStringContainsString('Incl. VAT', $data[$orderId]->getContent());
         }
     }
 

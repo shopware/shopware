@@ -130,6 +130,21 @@ async function createWrapper() {
 }
 
 describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-create', () => {
+    beforeEach(() => {
+        global.repositoryFactoryMock.responses.addResponse({
+            method: 'Post',
+            url: '/search/language',
+            status: 200,
+            response: {
+                data: [],
+            },
+        });
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     it('should be able to save the customer group with name', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -184,6 +199,21 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
         expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-settings-customer-group.detail.notificationErrorMessage',
         });
+    });
+
+    it('should preselect gross tax display and gross price basis for a freshly created customer group', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const taxDisplayOptions = wrapper
+            .find('.sw-settings-customer-group-detail__tax-display')
+            .findAll('.sw-field__radio-option');
+        const priceBasisOptions = wrapper
+            .find('.sw-settings-customer-group-detail__price-basis')
+            .findAll('.sw-field__radio-option');
+
+        expect(taxDisplayOptions.at(0).classes()).toContain('sw-field__radio-option-checked');
+        expect(priceBasisOptions.at(0).classes()).toContain('sw-field__radio-option-checked');
     });
 
     it('should not be able to save the customer group without registration title', async () => {

@@ -1,8 +1,12 @@
 @import "~scss/variables";
 
-.sw-card__back-link {
-    display: flow-root;
-    max-width: $content-width;
-    margin: var(--scale-size-4) auto var(--scale-size-26);
-    text-decoration: none;
+.sw-product-detail-base__media,
+.sw-product-detail-base__documents {
+    .mt-card__title {
+        margin: 0;
+        font-family: var(--font-family-body);
+        font-size: var(--font-size-m);
+        line-height: var(--font-line-height-m);
+        font-weight: var(--font-weight-semibold);
+    }
 }

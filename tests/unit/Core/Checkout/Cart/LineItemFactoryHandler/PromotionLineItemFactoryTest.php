@@ -15,8 +15,8 @@ use Shopware\Core\Test\Generator;
 /**
  * @internal
  */
-#[CoversClass(PromotionLineItemFactory::class)]
 #[Package('checkout')]
+#[CoversClass(PromotionLineItemFactory::class)]
 class PromotionLineItemFactoryTest extends TestCase
 {
     public function testSupports(): void
@@ -47,6 +47,7 @@ class PromotionLineItemFactoryTest extends TestCase
 
         static::assertSame(Uuid::fromStringToHex('promotion-test-referenced-id'), $lineItem->getId());
         static::assertSame('test-referenced-id', $lineItem->getReferencedId());
+        static::assertSame('promotion-test-referenced-id', $lineItem->getLabel());
         static::assertFalse($lineItem->isGood());
         static::assertSame(1, $lineItem->getQuantity());
         static::assertSame('promotion', $lineItem->getType());
@@ -55,6 +56,19 @@ class PromotionLineItemFactoryTest extends TestCase
 
         static::assertInstanceOf(PercentagePriceDefinition::class, $percentagePrice);
         static::assertSame(0.0, $percentagePrice->getPercentage());
+    }
+
+    public function testCreateTrimsPromotionCode(): void
+    {
+        $factory = new PromotionLineItemFactory();
+
+        $lineItem = $factory->create([
+            'id' => 'test-id',
+            'referencedId' => "\u{00a0}test-referenced-id \t",
+        ], Generator::generateSalesChannelContext());
+
+        static::assertSame(Uuid::fromStringToHex('promotion-test-referenced-id'), $lineItem->getId());
+        static::assertSame('test-referenced-id', $lineItem->getReferencedId());
     }
 
     public function testUpdate(): void

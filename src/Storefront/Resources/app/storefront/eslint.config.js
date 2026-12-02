@@ -13,15 +13,16 @@ const isDevMode = process.env.NODE_ENV !== 'production';
 
 module.exports = tseslint.config(
     {
-        ignores: ['test/e2e/**/*', 'vendor/**/*', 'node_modules/**/*'],
+        ignores: ['vendor/**/*', 'node_modules/**/*'],
     },
 
     { ...js.configs.recommended, ignores: ['**/*.json'] },
 
     {
-        files: ['**/*.{js,ts}'],
+        files: ['**/*.{js,mjs,ts,mts}'],
         plugins: {
             jest: jestPlugin,
+            'sw-core-rules': swCoreRules,
         },
         languageOptions: {
             ecmaVersion: 2020,
@@ -38,6 +39,7 @@ module.exports = tseslint.config(
             },
         },
         rules: {
+            'sw-core-rules/require-deprecation-guard': 'error',
             'comma-dangle': ['error', 'always-multiline'],
             'one-var': ['error', 'never'],
             'no-console': ['error', { allow: ['warn', 'error'] }],
@@ -57,7 +59,7 @@ module.exports = tseslint.config(
     },
 
     {
-        files: ['**/*.ts'],
+        files: ['**/*.{ts,mts}'],
         extends: [
             ...tseslint.configs.recommended,
             ...tseslint.configs.recommendedTypeChecked,

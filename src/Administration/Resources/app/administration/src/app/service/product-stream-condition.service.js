@@ -13,34 +13,17 @@ const utils = Shopware.Utils;
  * @returns {Object}
  */
 export default function conditionService() {
-    const allowedProperties = [
-        'id',
-    ];
+    const allowedProperties = ['id'];
 
     const entityAllowedProperties = {
-        tag: [
-            'id',
-        ],
-        category: [
-            'id',
-        ],
-        product_manufacturer: [
-            'id',
-        ],
-        property_group_option: [
-            'id',
-            'group',
-        ],
-        property_group: [
-            'id',
-        ],
-        product_visibility: [
-            'id',
-            'salesChannel',
-        ],
-        sales_channel: [
-            'id',
-        ],
+        tag: ['id'],
+        category: ['id'],
+        product_manufacturer: ['id'],
+        property_group_option: ['id', 'group'],
+        property_group: ['id'],
+        product_visibility: ['id', 'salesChannel'],
+        sales_channel: ['id'],
+        product_document: ['id'],
         product: [
             'id',
             'active',
@@ -73,8 +56,11 @@ export default function conditionService() {
             'coverId',
             'markAsTopseller',
             'type',
+            'documents',
         ],
     };
+
+    const existenceOnlyEntities = ['product_document'];
 
     if (!Shopware.Feature.isActive('v6.8.0.0')) {
         entityAllowedProperties.product.push('states');
@@ -225,13 +211,9 @@ export default function conditionService() {
     };
 
     const operatorSets = {
-        boolean: [
-            productFilterTypes.equals,
-        ],
+        boolean: [productFilterTypes.equals],
 
-        empty: [
-            productFilterTypes.equals,
-        ],
+        empty: [productFilterTypes.equals],
 
         string: [
             productFilterTypes.equals,
@@ -293,6 +275,15 @@ export default function conditionService() {
             productFilterTypes.range,
         ],
 
+        text: [
+            productFilterTypes.equals,
+            productFilterTypes.notEquals,
+            productFilterTypes.equalsAny,
+            productFilterTypes.notEqualsAny,
+            productFilterTypes.contains,
+            productFilterTypes.notContains,
+        ],
+
         default: [
             productFilterTypes.equals,
             productFilterTypes.notEquals,
@@ -303,6 +294,7 @@ export default function conditionService() {
 
     return {
         isPropertyInAllowList,
+        isExistenceOnlyEntity,
         addToGeneralAllowList,
         addToEntityAllowList,
         removeFromGeneralAllowList,
@@ -334,6 +326,14 @@ export default function conditionService() {
             allowedProperties.includes(property) ||
             (entityAllowedProperties.hasOwnProperty(definition) && entityAllowedProperties[definition].includes(property))
         );
+    }
+
+    /**
+     * @param {?string} entity
+     * @returns {boolean}
+     */
+    function isExistenceOnlyEntity(entity) {
+        return existenceOnlyEntities.includes(entity);
     }
 
     /**
@@ -492,10 +492,7 @@ export default function conditionService() {
     }
 
     function isRelativeTimeType(type) {
-        return [
-            productFilterTypes.since.identifier,
-            productFilterTypes.until.identifier,
-        ].includes(type);
+        return [productFilterTypes.since.identifier, productFilterTypes.until.identifier].includes(type);
     }
 
     function getDeprecationsInTree(filters) {

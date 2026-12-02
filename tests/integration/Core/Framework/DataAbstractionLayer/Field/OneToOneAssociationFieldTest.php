@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\Event\NestedEventCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\RootDefinition;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  */
+#[Package('framework')]
 class OneToOneAssociationFieldTest extends TestCase
 {
     use DataAbstractionLayerFieldTestBehaviour {
@@ -81,12 +83,9 @@ class OneToOneAssociationFieldTest extends TestCase
 
         $this->connection->rollBack();
 
-        $this->connection->executeStatement('
-DROP TABLE IF EXISTS `root_sub_many`;
-DROP TABLE IF EXISTS `root_sub_cascade`;
-DROP TABLE IF EXISTS `root_sub`;
-DROP TABLE IF EXISTS `root`;
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `root_sub_many`, `root_sub_cascade`, `root_sub`, `root`');
 
+        $this->connection->executeStatement('
 CREATE TABLE `root` (
   `id` binary(16) NOT NULL,
   `version_id` binary(16) NOT NULL,
@@ -94,7 +93,9 @@ CREATE TABLE `root` (
   `created_at` DATETIME(3) NOT NULL,
   `updated_at` DATETIME(3) NULL,
   PRIMARY KEY `primary` (`id`, `version_id`)
-);
+);');
+
+        $this->connection->executeStatement('
 CREATE TABLE `root_sub` (
   `id` binary(16) NOT NULL,
   `version_id` binary(16) NOT NULL,
@@ -105,7 +106,9 @@ CREATE TABLE `root_sub` (
   `created_at` DATETIME(3) NOT NULL,
   `updated_at` DATETIME(3) NULL,
   PRIMARY KEY `primary` (`id`, `version_id`)
-);
+);');
+
+        $this->connection->executeStatement('
 CREATE TABLE `root_sub_cascade` (
   `id` binary(16) NOT NULL,
   `version_id` binary(16) NOT NULL,
@@ -116,9 +119,9 @@ CREATE TABLE `root_sub_cascade` (
   `created_at` DATETIME(3) NOT NULL,
   `updated_at` DATETIME(3) NULL,
   PRIMARY KEY `primary` (`id`, `version_id`)
-);
+);');
 
-
+        $this->connection->executeStatement('
 CREATE TABLE `root_sub_many` (
   `id` binary(16) NOT NULL,
   `version_id` binary(16) NOT NULL,
@@ -128,14 +131,17 @@ CREATE TABLE `root_sub_many` (
   `created_at` DATETIME(3) NOT NULL,
   `updated_at` DATETIME(3) NULL,
   PRIMARY KEY `primary` (`id`, `version_id`)
-);
+);');
 
+        $this->connection->executeStatement('
 ALTER TABLE `root_sub`
-ADD FOREIGN KEY (`root_id`, `root_version_id`) REFERENCES `root` (`id`, `version_id`) ON DELETE RESTRICT ON UPDATE NO ACTION;
+ADD FOREIGN KEY (`root_id`, `root_version_id`) REFERENCES `root` (`id`, `version_id`) ON DELETE RESTRICT ON UPDATE NO ACTION;');
 
+        $this->connection->executeStatement('
 ALTER TABLE `root_sub_cascade`
-ADD FOREIGN KEY (`root_id`, `root_version_id`) REFERENCES `root` (`id`, `version_id`) ON DELETE CASCADE ON UPDATE NO ACTION;
+ADD FOREIGN KEY (`root_id`, `root_version_id`) REFERENCES `root` (`id`, `version_id`) ON DELETE CASCADE ON UPDATE NO ACTION;');
 
+        $this->connection->executeStatement('
 ALTER TABLE `root_sub_many`
 ADD FOREIGN KEY (`root_sub_id`, `root_sub_version_id`) REFERENCES `root_sub` (`id`, `version_id`) ON DELETE RESTRICT ON UPDATE NO ACTION;
         ');
@@ -150,14 +156,7 @@ ADD FOREIGN KEY (`root_sub_id`, `root_sub_version_id`) REFERENCES `root_sub` (`i
 
         $this->connection->rollBack();
 
-        $this->connection->executeStatement('
-SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS `root`;
-DROP TABLE IF EXISTS `root_sub`;
-DROP TABLE IF EXISTS `root_sub_cascade`;
-DROP TABLE IF EXISTS `root_sub_many`;
-SET FOREIGN_KEY_CHECKS = 1;
-        ');
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `root_sub_many`, `root_sub_cascade`, `root_sub`, `root`');
 
         $this->connection->beginTransaction();
     }
@@ -242,7 +241,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
         $this->repository->create([$data], $context);
 
-        $entity = $this->repository->search(new Criteria([$id]), $context)->first();
+        $entity = $this->repository->search(new Criteria([$id]), $context)->getEntities()->first();
 
         static::assertInstanceOf(ArrayEntity::class, $entity);
         static::assertSame($id, $entity->getId());
@@ -256,7 +255,7 @@ SET FOREIGN_KEY_CHECKS = 1;
         $criteria->addAssociation('root');
         $criteria->addAssociation('manies');
 
-        $sub = $this->subRepository->search($criteria, $context)->first();
+        $sub = $this->subRepository->search($criteria, $context)->getEntities()->first();
         static::assertNotNull($sub);
         static::assertInstanceOf(ArrayEntity::class, $sub->get('root'));
 
@@ -300,8 +299,8 @@ SET FOREIGN_KEY_CHECKS = 1;
         $criteria->addFilter(new EqualsFilter('root.sub.name', 'sub 2'));
         $result = $this->repository->search($criteria, $context);
 
-        static::assertCount(1, $result);
-        static::assertTrue($result->has($id2));
+        static::assertCount(1, $result->getEntities());
+        static::assertTrue($result->getEntities()->has($id2));
     }
 
     public function testAggregate(): void
@@ -378,7 +377,7 @@ SET FOREIGN_KEY_CHECKS = 1;
             ],
         ], $versionContext);
 
-        $root = $this->repository->search(new Criteria([$id]), $context)->first();
+        $root = $this->repository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ArrayEntity::class, $root);
         static::assertSame('root 1', $root->get('name'));
 
@@ -386,7 +385,7 @@ SET FOREIGN_KEY_CHECKS = 1;
         static::assertInstanceOf(ArrayEntity::class, $sub);
         static::assertSame('sub 1', $sub->get('name'));
 
-        $root = $this->repository->search(new Criteria([$id]), $versionContext)->first();
+        $root = $this->repository->search(new Criteria([$id]), $versionContext)->getEntities()->first();
         static::assertNotNull($root);
         static::assertSame('updated root', $root->get('name'));
 
@@ -396,7 +395,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
         $this->repository->merge($versionId, $context);
 
-        $root = $this->repository->search(new Criteria([$id]), $context)->first();
+        $root = $this->repository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertNotNull($root);
         static::assertSame('updated root', $root->get('name'));
 

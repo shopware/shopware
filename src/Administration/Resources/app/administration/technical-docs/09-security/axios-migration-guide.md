@@ -1,220 +1,220 @@
-# Axios v0 to v1 Migration Guide
+# Administration HTTP client: Axios 1.x
 
 ## Overview
 
-The Shopware Administration has upgraded from axios 0.30.2 to axios 1.x to address a critical security vulnerability (CVE-2023-45857). The upgrade is implemented using a dual-client dispatcher pattern that allows both versions to coexist, enabling a gradual migration path for plugins and custom code.
+The Shopware Administration HTTP client (`httpClient`) is a single Axios 1.x instance behind a Shopware-owned facade. The legacy Axios 0.x dependency, the `axios-v1` package alias and the dual-transport machinery have been removed. The `useAxiosV1` opt-out survives the removal as a compatibility mode on the single client, so nothing is forced to migrate at once.
 
-## Security Vulnerability
+Extension code continues to use the injected `httpClient`. Axios stays an implementation detail: the facade, not Axios, is the extension boundary, and Shopware's HTTP types describe the supported contract.
 
-Axios 0.30.2 contains a security vulnerability (CVE-2023-45857) where the library follows HTTP redirects to potentially insecure protocols. This vulnerability can be exploited in certain attack scenarios. Upgrading to axios 1.x addresses this vulnerability.
+## What changed
 
-## Architecture
+| Before | Now |
+| --- | --- |
+| Two Axios copies (`axios` 0.x and `axios-v1`) | One `axios` 1.x dependency |
+| `useAxiosV1` selected the transport per request | `useAxiosV1` selects the legacy compatibility mode per request and is deprecated |
+| `CancelToken` cancelled Axios 0.x requests | `AbortController` cancels requests; `CancelToken` is deprecated |
+| `axiosV0`, `interceptorsV0`, `defaultsV0` escape hatches | Deprecated aliases of `httpClient`, `httpClient.interceptors`, `httpClient.defaults` |
+| `axiosV1`, `interceptorsV1`, `defaultsV1` escape hatches | Deprecated aliases of `httpClient`, `httpClient.interceptors`, `httpClient.defaults` |
 
-The Administration now runs two axios versions simultaneously:
-- **axios 0.30.2** - Default for backward compatibility
-- **axios 1.x** - Opt-in via `useAxiosV1` flag
+All deprecated members are removed in 6.8.
+The first use of each logs a deprecation warning in development mode, and the use throws once `V6_8_0_0` is active.
 
-A dispatcher function in the HTTP factory routes requests to the appropriate axios version based on the `useAxiosV1` flag in the request configuration.
+## The opt-out on 6.7
 
-## How to Opt-In to Axios v1
+Removing the second Axios copy does not force you to migrate during 6.7.
+`useAxiosV1: false` still restores the behaviour of the legacy transport, implemented as a compatibility mode on the single Axios 1.x client instead of a second dependency.
+The option is removed in 6.8.
 
-### Direct HTTP Client Usage
+The defaults are unchanged:
 
-When using the HTTP client directly, add `useAxiosV1: true` to your request configuration:
+| Context | Default behaviour | Override |
+| --- | --- | --- |
+| Shopware 6.7 | Legacy compatibility mode | `useAxiosV1: true` |
+| Shopware 6.8 (`V6_8_0_0` active) | Axios 1.x | None, `useAxiosV1` throws |
+| Repository requests | Follows the same defaults; the option is not part of the repository contract | None |
+
+Repository responses and errors follow these defaults too, for example the responses of `save()`, `delete()`, `assign()`, `mergeVersion()` and `deleteVersion()` and `error.response` of a failed repository request.
+On 6.7.14 to 6.7.16 their headers were `AxiosHeaders`; on 6.7 they are plain objects again.
+
+The compatibility mode restores two behaviours of the legacy transport:
+
+1. **Query encoding.** The legacy transport kept `[` and `]` literal, so `{ ids: [1, 2] }` became `?ids[]=1&ids[]=2`.
+   Axios 1.x percent-encodes them: `?ids%5B%5D=1&ids%5B%5D=2`.
+   Both are equivalent for a correct server, but signature checks, log filters and strict route matchers can depend on the literal form.
+   The mode applies to requests and to `httpClient.getUri()`.
+2. **Response headers.** The legacy transport returned `response.headers` as a plain object, on success and on error responses.
+   Axios 1.x returns an `AxiosHeaders` instance.
+   Lower-case property access such as `response.headers['content-type']` works with both.
+
+An own `paramsSerializer.serialize` function wins over the compatibility mode.
+Serializer options such as `indexes` keep the legacy encoding.
+`URLSearchParams` are sent unchanged, as before.
+
+One difference cannot be restored, because Axios 1.x prepares the headers before the request interceptors run:
+a request interceptor sees one flat `AxiosHeaders` instance instead of a plain object with `common`, `get`, `post` and the other method groups.
+An interceptor that writes `config.headers.common[...]` or `config.headers.post[...]` now fails with a `TypeError`, with or without `useAxiosV1: false`.
+Set the header on `config.headers` directly, or on `httpClient.defaults.headers.common` for every request.
+
+Error classes and codes, `FormData` handling, JSON parsing and `CancelToken` behave the same in both versions.
+Axios 1.x additionally sets `error.status`.
+
+## Migrating direct HTTP requests
+
+Remove the `useAxiosV1` option once the request works without it:
 
 ```javascript
-// Inject the httpClient
-inject: ['httpClient']
+// Before
+this.httpClient.get('/api/endpoint', { useAxiosV1: true });
 
-// Use axios v1 for this request
-this.httpClient.request({
-    method: 'get',
-    url: '/api/endpoint',
-    useAxiosV1: true,
-});
-
-// Or with convenience methods
-this.httpClient.post('/api/endpoint', data, {
-    useAxiosV1: true,
-});
-
-this.httpClient.get('/api/endpoint', {
-    useAxiosV1: true,
-});
+// Now
+this.httpClient.get('/api/endpoint');
 ```
 
-### Repository Usage
+If a request does break, set `useAxiosV1: false` on it as a temporary measure and migrate later. Avoid spreading the override across an extension: a widespread opt-out hides migration problems and makes the eventual removal harder.
 
-When using repositories, the HTTP client is used internally. While repositories don't expose the `useAxiosV1` flag directly in their methods, the underlying HTTP client respects the flag when making requests.
+API services extending `ApiService` need no further change.
+
+## Repository requests
+
+No change is required:
 
 ```javascript
-// Repository calls use the default axios v0
 const product = await this.productRepository.get(productId, context);
-
-// To use axios v1, you would need to use the HTTP client directly
 ```
 
-### API Services
+Repositories never exposed the transport as part of their contract, so `useAxiosV1` is not available on repository calls. If a repository operation behaves differently, treat it as a Shopware compatibility issue rather than working around it.
 
-API services that extend `ApiService` use `this.httpClient` internally. The services will automatically use the dispatcher:
+## Request cancellation
+
+Replace `CancelToken` with `AbortController`:
 
 ```javascript
-// In your API service
-this.httpClient.get(url, {
-    headers: this.getBasicHeaders(),
-    useAxiosV1: true, // Opt-in to axios v1
-});
-```
-
-## Key Differences Between Axios v0 and v1
-
-### Request Cancellation
-
-**Axios v0** uses `CancelToken`:
-```javascript
-const { CancelToken } = Axios;
-const source = CancelToken.source();
-
-httpClient.get('/api/endpoint', {
-    cancelToken: source.token,
-});
-
-// Cancel the request
+// Before (deprecated)
+const source = httpClient.CancelToken.source();
+httpClient.get('/api/endpoint', { cancelToken: source.token });
 source.cancel('Operation cancelled');
 
-// Check if error is a cancellation
-if (Axios.isCancel(error)) {
-    // Handle cancellation
-}
-```
-
-**Axios v1** uses `AbortController` (modern standard):
-```javascript
+// Now
 const controller = new AbortController();
-
-httpClient.get('/api/endpoint', {
-    signal: controller.signal,
-    useAxiosV1: true,
-});
-
-// Cancel the request
+httpClient.get('/api/endpoint', { signal: controller.signal });
 controller.abort();
-
-// Check if error is a cancellation
-if (error.name === 'CanceledError' || error.code === 'ERR_CANCELED') {
-    // Handle cancellation
-}
 ```
 
-**Note:** The dispatcher's `isCancel()` method checks for both cancellation types, so you can use it for both versions:
+Detect cancellations with the facade, not with the error class:
+
 ```javascript
 if (httpClient.isCancel(error)) {
-    // Works for both v0 and v1 cancellations
+    // request was cancelled
 }
 ```
 
-### Error Response Structure
+`httpClient.isCancel()` recognises `AbortController` cancellations and errors produced by the deprecated `CancelToken`.
 
-Error responses are similar between versions, but there are subtle differences:
+## Errors
 
-**Axios v0:**
+The common response properties remain available:
+
 ```javascript
 error.response.status
 error.response.data
 error.response.headers
 ```
 
-**Axios v1:**
+Do not depend on the exact error class or message. Use `httpClient.isCancel(error)` for cancellations.
+
+## Interceptors and defaults
+
+Register customizations through the facade:
+
 ```javascript
-error.response.status  // Same
-error.response.data    // Same
-error.response.headers // Same
-error.code             // More standardized codes like 'ERR_BAD_REQUEST'
+const interceptorId = httpClient.interceptors.request.use(myRequestHandler);
+httpClient.defaults.headers.common['my-header'] = 'value';
+
+httpClient.interceptors.request.eject(interceptorId);
 ```
 
-### Interceptors
+`httpClient.interceptors` and `httpClient.defaults` are the Axios instance's own interceptor managers and defaults. Do not use the deprecated `interceptorsV1` and `defaultsV1` aliases in new code.
 
-Both versions support interceptors, and the HTTP factory applies the same interceptors to both axios instances. There are no changes needed for custom interceptors.
+## Upload progress
 
-## Feature Flag: V6_8_0_0
+`onUploadProgress` keeps working because Axios uses the XHR adapter in the browser. Axios 1.x passes an `AxiosProgressEvent` with `loaded`, `total`, `progress`, `rate` and `estimated`. Do not force the Axios fetch adapter through `httpClient.defaults.adapter`; fetch cannot report upload progress.
 
-Starting with Shopware 6.8, the default axios version will be switched to v1 via the `V6_8_0_0` feature flag.
+## TypeScript
 
-### Current Behavior (6.7.x)
-- Default: axios v0
-- Opt-in: Add `useAxiosV1: true`
+Use Shopware's HTTP types instead of Axios types:
 
-### Future Behavior (6.8.0+)
-- Default: axios v1 (when `V6_8_0_0` flag is active)
-- Opt-out: Add `useAxiosV1: false` (if you still need v0)
+```typescript
+import type { HttpClient, HttpError, HttpRequestConfig, HttpResponse } from 'src/core/factory/http-client.types';
 
-The dispatcher logic:
-```javascript
-const shouldUseV1 = config.useAxiosV1 ?? Shopware.Feature.isActive('V6_8_0_0');
+class ExampleApiService {
+    public constructor(private readonly httpClient: HttpClient) {}
+
+    public getExample(config: HttpRequestConfig = {}): Promise<HttpResponse<ExampleData>> {
+        return this.httpClient.get<ExampleData>('/api/example', config);
+    }
+}
 ```
 
-## Migration Timeline
+The `axios-v1` module alias no longer exists. Code that imported types from `axios-v1` must import them from `axios`, or better, switch to the Shopware types above.
 
-1. **Shopware 6.7.0** - Dual-client dispatcher introduced, default is axios v0
-2. **Shopware 6.7.x** - Plugin developers can opt-in to axios v1 for testing
-3. **Shopware 6.8.0** - `V6_8_0_0` flag enables axios v1 as default
-4. **Future Release** - Axios v0 will be removed entirely, `useAxiosV1` flag deprecated
+`HttpClient` remains structurally compatible with Axios' `AxiosInstance`, so existing code that passes the client to `axios-mock-adapter` keeps compiling. Do not depend on Axios implementation details beyond that: the concrete class of the client, version-specific properties, or internal interceptor handler arrays.
 
-## Testing Your Code
+## Testing extensions
 
-### Unit Tests
+`axios-mock-adapter` continues to work with the facade:
 
-When writing unit tests with `axios-mock-adapter`, the library now supports both axios versions (v2.1.0+):
-
-```javascript
+```typescript
 import MockAdapter from 'axios-mock-adapter';
 import createHTTPClient from 'src/core/factory/http.factory';
 
 const httpClient = createHTTPClient();
 const mock = new MockAdapter(httpClient);
 
-// Mock still works as before
 mock.onGet('/api/endpoint').reply(200, { data: 'test' });
 ```
 
-### Integration Testing
+Run the Administration tests with the major feature flags enabled to catch code that still depends on deprecated members:
 
-Test your plugin with both axios versions:
+```bash
+FEATURE_ALL=major composer admin:unit
+```
 
-1. Test with default (v0): Normal operation
-2. Test with `useAxiosV1: true`: Explicitly opt-in
-3. Test with `V6_8_0_0` flag active: Simulates 6.8 behavior
+## Troubleshooting
 
-## Recommendations
+### A deprecation warning mentions `useAxiosV1`
 
-1. **Start Testing Early**: Add `useAxiosV1: true` to your API calls in development and test thoroughly
-2. **Focus on Critical Paths**: Prioritize testing critical API operations first
-3. **Watch for Cancellations**: If you use request cancellation, update to AbortController for axios v1
-4. **Monitor Errors**: Check error handling code for version-specific assumptions
-5. **Prepare for 6.8**: Ensure your code works with axios v1 before the 6.8 release
+The option still works, but it will be removed. Check whether the request also works without it and remove it then. If it does not, keep `useAxiosV1: false` for now and report what breaks.
 
-## Common Issues
+### A query string looks different than before
 
-### Issue: Request cancellation not working with v1
-**Solution**: Use `AbortController` instead of `CancelToken` when `useAxiosV1: true`
+Axios 1.x percent-encodes `[` and `]`.
+Set `useAxiosV1: false` on the request to get the literal form back, or pass your own `paramsSerializer`.
 
-### Issue: Error checking fails
-**Solution**: Use the dispatcher's `isCancel()` method which works for both versions
+### A request interceptor fails with `Cannot set properties of undefined`
 
-### Issue: Custom interceptors not working
-**Solution**: The HTTP factory applies interceptors to both clients automatically. If you're adding interceptors after client creation, ensure they're added to the correct instance.
+The interceptor writes into `config.headers.common` or a method group such as `config.headers.post`.
+Axios 1.x has already merged those groups before the interceptor runs; set the header on `config.headers` directly.
 
-## Need Help?
+### `response.headers` is no longer a plain object
 
-If you encounter issues or have questions about the axios migration:
-1. Check this guide for common patterns
-2. Review the implementation in `src/core/factory/http.factory.js`
-3. Look at the adapter code in `src/core/factory/http-client-adapter.ts`
-4. Consult the test files for examples: `http.factory.spec.js` and `http-client-adapter.spec.ts`
+Axios 1.x returns an `AxiosHeaders` instance. Lower-case property access keeps working; `Object.keys`, spreading and deep-equality assertions do not see the same object. Set `useAxiosV1: false` on the request to get a plain object back.
 
-## Additional Resources
+### A deprecation warning mentions `cancelToken`
 
-- [Axios v1 Migration Guide (Official)](https://github.com/axios/axios/blob/v1.x/MIGRATION_GUIDE.md)
-- [CVE-2023-45857 Details](https://nvd.nist.gov/vuln/detail/CVE-2023-45857)
-- [AbortController MDN Documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortController)
+Replace `CancelToken` with `AbortController` as shown above.
 
+### Cancellation is not detected
+
+Pass `controller.signal` as `signal` in the request config and check errors with `httpClient.isCancel(error)`.
+
+### TypeScript expects an Axios-specific property
+
+Use Shopware's `HttpClient`, `HttpRequestConfig`, `HttpResponse` and `HttpError` types. If the property is an Axios internal rather than part of the Shopware contract, remove that dependency.
+
+## Additional resources
+
+- [Original Shopware migration issue](https://github.com/shopware/shopware/issues/14041)
+- [ADR: Keep Administration HTTP transports behind a compatibility facade](../../../../../../../adr/2026-07-23-administration-http-client-compatibility-facade.md)
+- [ADR: Administration HTTP client runs on a single Axios 1.x transport](../../../../../../../adr/2026-09-11-administration-http-client-single-transport.md)
+- [Axios v1 documentation](https://axios-http.com/docs/intro)
+- [AbortController documentation](https://developer.mozilla.org/docs/Web/API/AbortController)

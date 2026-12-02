@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -20,12 +21,12 @@ use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\CreditNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
-use Shopware\Core\Checkout\Document\Renderer\RenderedDocument;
 use Shopware\Core\Checkout\Document\Renderer\RendererResult;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Service\PdfRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -45,6 +46,7 @@ use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\Integration\Traits\SnapshotTesting;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -245,10 +247,9 @@ class CreditNoteRendererTest extends TestCase
 
         $caughtEvent = null;
 
-        static::getContainer()->get('event_dispatcher')
-            ->addListener(CreditNoteOrdersEvent::class, static function (CreditNoteOrdersEvent $event) use (&$caughtEvent): void {
-                $caughtEvent = $event;
-            });
+        EventHookDispatcher::fromContainer(static::getContainer())->on(CreditNoteOrdersEvent::class, static function (CreditNoteOrdersEvent $event) use (&$caughtEvent): void {
+            $caughtEvent = $event;
+        });
 
         $processedTemplate = $this->creditNoteRenderer->render(
             [$orderId => $operation],
@@ -266,7 +267,7 @@ class CreditNoteRendererTest extends TestCase
         if ($errorCallback) {
             $errorCallback($orderId, $processedTemplate->getErrors());
         } else {
-            static::assertNotEmpty($processedTemplate->getSuccess());
+            static::assertNotCount(0, $processedTemplate->getSuccess());
             static::assertArrayHasKey($orderId, $processedTemplate->getSuccess());
             $rendered = $processedTemplate->getSuccess()[$orderId];
             static::assertStringContainsString('<html lang="en-GB">', $rendered->getContent());
@@ -276,7 +277,7 @@ class CreditNoteRendererTest extends TestCase
                 $successCallback($rendered);
             }
 
-            static::assertEmpty($processedTemplate->getErrors());
+            static::assertCount(0, $processedTemplate->getErrors());
         }
     }
 
@@ -294,8 +295,8 @@ class CreditNoteRendererTest extends TestCase
             new DocumentRendererConfig()
         );
 
-        static::assertEmpty($processedTemplate->getSuccess());
-        static::assertNotEmpty($errors = $processedTemplate->getErrors());
+        static::assertCount(0, $processedTemplate->getSuccess());
+        static::assertNotCount(0, $errors = $processedTemplate->getErrors());
         static::assertArrayHasKey($orderId, $errors);
         static::assertInstanceOf(DocumentException::class, $errors[$orderId]);
         static::assertSame(
@@ -333,7 +334,7 @@ class CreditNoteRendererTest extends TestCase
             [],
             null,
             static function (string $orderId, array $errors): void {
-                static::assertNotEmpty($errors);
+                static::assertNotCount(0, $errors);
                 static::assertArrayHasKey($orderId, $errors);
                 static::assertInstanceOf(\Throwable::class, $errors[$orderId]);
                 static::assertSame(
@@ -382,7 +383,8 @@ class CreditNoteRendererTest extends TestCase
                 static::assertSame('credit_note_1000', $rendered->getName());
                 $config = $rendered->getConfig();
                 static::assertArrayHasKey('custom', $config);
-                static::assertNotEmpty($config['custom']['invoiceNumber']);
+                static::assertIsString($config['custom']['invoiceNumber']);
+                static::assertNotSame('', $config['custom']['invoiceNumber']);
             },
         ];
 
@@ -419,7 +421,7 @@ class CreditNoteRendererTest extends TestCase
         static::assertSame($operationCreditNote->getOrderVersionId(), Defaults::LIVE_VERSION);
         static::assertTrue($this->orderVersionExists($orderId, $operationCreditNote->getOrderVersionId()));
 
-        $result = $this->creditNoteRenderer->render(
+        $this->creditNoteRenderer->render(
             [$orderId => $operationCreditNote],
             $this->context,
             new DocumentRendererConfig()
@@ -542,10 +544,9 @@ class CreditNoteRendererTest extends TestCase
 
         $caughtEvent = null;
 
-        static::getContainer()->get('event_dispatcher')
-            ->addListener(CreditNoteOrdersEvent::class, static function (CreditNoteOrdersEvent $event) use (&$caughtEvent): void {
-                $caughtEvent = $event;
-            });
+        EventHookDispatcher::fromContainer(static::getContainer())->on(CreditNoteOrdersEvent::class, static function (CreditNoteOrdersEvent $event) use (&$caughtEvent): void {
+            $caughtEvent = $event;
+        });
 
         $this->creditNoteRenderer->render(
             [$orderId => $operation],
@@ -555,8 +556,8 @@ class CreditNoteRendererTest extends TestCase
 
         static::assertInstanceOf(CreditNoteOrdersEvent::class, $caughtEvent);
 
-        /** @var OrderEntity $order */
         $order = $caughtEvent->getOrders()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
 
         $successCallback($order);
     }
@@ -616,6 +617,33 @@ class CreditNoteRendererTest extends TestCase
         foreach ($creditItems as $item) {
             static::assertContains($item->getLabel(), $expectedCreditItemLabels);
         }
+    }
+
+    public function testRenderIncludesInvoiceCreditItemsWhenInvoiceUsesLiveOrderVersion(): void
+    {
+        $cart = $this->generateDemoCart([7]);
+        $cart = $this->generateCreditItems($cart, [-1]);
+
+        $orderId = $this->cartService->order($cart, $this->salesChannelContext, new RequestDataBag());
+
+        $invoice = $this->generateInvoice($orderId);
+        $invoiceId = $invoice->getId();
+
+        static::assertNotSame(Defaults::LIVE_VERSION, $this->fetchDocumentOrderVersionId($invoiceId));
+        $this->setDocumentOrderVersionId($invoiceId, Defaults::LIVE_VERSION);
+        static::assertSame(Defaults::LIVE_VERSION, $this->fetchDocumentOrderVersionId($invoiceId));
+
+        $result = $this->renderCreditNote($orderId, $invoiceId);
+        $result = $result->getSuccess()[$orderId] ?? null;
+        static::assertNotNull($result);
+
+        $creditItems = $result->getParameters()['creditItems'];
+        static::assertInstanceOf(OrderLineItemCollection::class, $creditItems);
+        static::assertCount(1, $creditItems);
+
+        $creditItem = $creditItems->first();
+        static::assertNotNull($creditItem);
+        static::assertSame('credit-1', $creditItem->getLabel());
     }
 
     /**
@@ -1021,5 +1049,26 @@ class CreditNoteRendererTest extends TestCase
         );
 
         return $result;
+    }
+
+    private function setDocumentOrderVersionId(string $documentId, string $orderVersionId): void
+    {
+        static::getContainer()->get(Connection::class)->update('document', [
+            'order_version_id' => Uuid::fromHexToBytes($orderVersionId),
+        ], [
+            'id' => Uuid::fromHexToBytes($documentId),
+        ]);
+    }
+
+    private function fetchDocumentOrderVersionId(string $documentId): string
+    {
+        $orderVersionId = static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT order_version_id FROM document WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($documentId)]
+        );
+
+        static::assertIsString($orderVersionId);
+
+        return Uuid::fromBytesToHex($orderVersionId);
     }
 }

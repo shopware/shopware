@@ -4,16 +4,19 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp;
 
 use Mcp\Capability\Registry;
 use Mcp\Schema\Prompt;
-use Mcp\Schema\Resource;
+use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\Tool;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\McpCapabilityCatalog;
+use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(McpCapabilityCatalog::class)]
 class McpCapabilityCatalogTest extends TestCase
 {
@@ -60,6 +63,115 @@ class McpCapabilityCatalogTest extends TestCase
         static::assertSame(
             ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete']],
             $tools[0]['requiredPrivileges'],
+        );
+    }
+
+    public function testEnrichedToolsIncludesConfiguredGroup(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'shopware-entity-search', 'Search');
+
+        $catalog = new McpCapabilityCatalog(
+            $registry,
+            $this->stubPrivilegeProvider(),
+            [],
+            [],
+            ['shopware-entity-search' => 'catalogue'],
+        );
+
+        static::assertSame('catalogue', $catalog->enrichedTools()[0]['group']);
+    }
+
+    public function testEnrichedToolsDerivesGroupFromLongestCommonNamePrefix(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'swag-my-plugin-orders', 'List orders');
+        $this->registerTool($registry, 'swag-my-plugin-products', 'List products');
+        $this->registerTool($registry, 'swag-other-plugin-customers', 'List customers');
+        $this->registerTool($registry, 'swag-other-plugin-products', 'List products');
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame([
+            'swag-my-plugin',
+            'swag-my-plugin',
+            'swag-other-plugin',
+            'swag-other-plugin',
+        ], array_column($catalog->enrichedTools(), 'group'));
+    }
+
+    public function testEnrichedToolsUsesFirstNameSegmentForSingleUnconfiguredTool(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'swag-order-export', 'Export orders');
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame('swag', $catalog->enrichedTools()[0]['group']);
+    }
+
+    public function testFindToolUsesGroupDerivedFromAllRegisteredTools(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'swag-my-plugin-orders', 'List orders');
+        $this->registerTool($registry, 'swag-my-plugin-products', 'List products');
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame('swag-my-plugin', $catalog->findTool('swag-my-plugin-orders')['group'] ?? null);
+    }
+
+    public function testEnrichedToolsUsesRuntimeAppGroupWhenNoCompileTimeGroupExists(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'my-erp-sync-orders', 'Sync orders');
+
+        $catalog = new McpCapabilityCatalog(
+            $registry,
+            $this->stubPrivilegeProvider([], ['my-erp-sync-orders' => 'my-erp']),
+        );
+
+        static::assertSame('my-erp', $catalog->enrichedTools()[0]['group']);
+    }
+
+    public function testCompileTimeGroupTakesPrecedenceOverRuntimeAppGroup(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'my-erp-sync-orders', 'Sync orders');
+
+        $catalog = new McpCapabilityCatalog(
+            $registry,
+            $this->stubPrivilegeProvider([], ['my-erp-sync-orders' => 'my-erp']),
+            [],
+            [],
+            ['my-erp-sync-orders' => 'catalogue'],
+        );
+
+        static::assertSame('catalogue', $catalog->enrichedTools()[0]['group']);
+    }
+
+    public function testAGroupNamedLikeTheAllSelectorResolvesToTheFallbackGroup(): void
+    {
+        $registry = new Registry();
+        $this->registerTool($registry, 'swag-report', 'Report');
+        $this->registerTool($registry, 'my-erp-sync-orders', 'Sync orders');
+        $this->registerTool($registry, 'all-stock', 'Stock');
+
+        $catalog = new McpCapabilityCatalog(
+            $registry,
+            $this->stubPrivilegeProvider([], ['my-erp-sync-orders' => McpToolsetRegistry::ALL_TOOLSETS]),
+            [],
+            [],
+            ['swag-report' => McpToolsetRegistry::ALL_TOOLSETS],
+        );
+
+        static::assertSame(
+            [
+                'all-stock' => McpToolsetRegistry::FALLBACK_GROUP,
+                'my-erp-sync-orders' => McpToolsetRegistry::FALLBACK_GROUP,
+                'swag-report' => McpToolsetRegistry::FALLBACK_GROUP,
+            ],
+            array_column($catalog->enrichedTools(), 'group', 'name'),
         );
     }
 
@@ -150,14 +262,12 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new Resource('shopware://zzz', 'zzz-resource', 'Z Resource', null, null, null),
+            new ResourceDefinition('shopware://zzz', 'zzz-resource', null, 'Z Resource', null, null, null),
             'Acme\\ZzzResource',
-            true,
         );
         $registry->registerResource(
-            new Resource('shopware://aaa', 'aaa-resource', 'A Resource', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A Resource', null, null, null),
             'Acme\\AaaResource',
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -173,14 +283,12 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new Resource('shopware://aaa', 'aaa-resource', 'A', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
             'Acme\\AaaResource',
-            true,
         );
         $registry->registerResource(
-            new Resource('shopware://bbb', 'bbb-resource', 'B', null, null, null),
+            new ResourceDefinition('shopware://bbb', 'bbb-resource', null, 'B', null, null, null),
             'Acme\\BbbResource',
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -195,9 +303,8 @@ class McpCapabilityCatalogTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerResource(
-            new Resource('shopware://aaa', 'aaa-resource', 'A', null, null, null),
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
             'Acme\\AaaResource',
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -212,13 +319,11 @@ class McpCapabilityCatalogTest extends TestCase
             new Prompt('zzz-prompt', null, 'Z prompt', []),
             'Acme\\ZzzPrompt',
             [],
-            true,
         );
         $registry->registerPrompt(
             new Prompt('aaa-prompt', null, 'A prompt', []),
             'Acme\\AaaPrompt',
             [],
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -237,13 +342,11 @@ class McpCapabilityCatalogTest extends TestCase
             new Prompt('prompt-a', null, 'A', []),
             'Acme\\PromptA',
             [],
-            true,
         );
         $registry->registerPrompt(
             new Prompt('prompt-b', null, 'B', []),
             'Acme\\PromptB',
             [],
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -261,7 +364,6 @@ class McpCapabilityCatalogTest extends TestCase
             new Prompt('prompt-a', null, 'A', []),
             'Acme\\PromptA',
             [],
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -275,7 +377,6 @@ class McpCapabilityCatalogTest extends TestCase
         $registry->registerTool(
             new Tool('my-tool', 'My Human-Readable Tool', ['type' => 'object', 'properties' => [], 'required' => []], 'desc', null),
             'Acme\\MyTool',
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -301,7 +402,6 @@ class McpCapabilityCatalogTest extends TestCase
             new Prompt('my-prompt', 'My Human-Readable Prompt', 'desc', []),
             'Acme\\MyPrompt',
             [],
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -317,7 +417,6 @@ class McpCapabilityCatalogTest extends TestCase
             new Prompt('prompt-a', null, 'A', []),
             'Acme\\PromptA',
             [],
-            true,
         );
 
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
@@ -349,11 +448,13 @@ class McpCapabilityCatalogTest extends TestCase
 
     /**
      * @param array<string, list<string>> $appPrivileges
+     * @param array<string, string> $appGroups
      */
-    private function stubPrivilegeProvider(array $appPrivileges = []): AppMcpPrivilegeProvider
+    private function stubPrivilegeProvider(array $appPrivileges = [], array $appGroups = []): AppMcpPrivilegeProvider
     {
         $stub = static::createStub(AppMcpPrivilegeProvider::class);
         $stub->method('getAppToolPrivileges')->willReturn($appPrivileges);
+        $stub->method('getAppToolGroups')->willReturn($appGroups);
 
         return $stub;
     }
@@ -363,7 +464,6 @@ class McpCapabilityCatalogTest extends TestCase
         $registry->registerTool(
             new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], $description, null),
             'Acme\\' . str_replace('-', '', ucwords($name, '-')),
-            true,
         );
     }
 }

@@ -16,18 +16,17 @@ const { CUSTOMER } = Shopware.Constants;
 export default {
     template,
 
-    inject: [
-        'acl',
-        'contextStoreService',
-        'repositoryFactory',
-    ],
+    inject: ['acl', 'contextStoreService', 'repositoryFactory'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-        Mixin.getByName('salutation'),
-    ],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
 
     props: {
+        companyNamesRequired: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+
         customer: {
             type: Object,
             required: true,
@@ -56,6 +55,10 @@ export default {
     },
 
     computed: {
+        avatarName() {
+            return Shopware.Utils.string.avatarName(this.customer);
+        },
+
         hasActionSlot() {
             return !!this.$slots.actions?.[0];
         },
@@ -76,32 +79,29 @@ export default {
         },
 
         fullName() {
-            const name = {
-                name: this.salutation(this.customer),
-                company: this.customer.company,
-            };
+            const hasContactPerson = `${this.customer.firstName ?? ''}${this.customer.lastName ?? ''}`.trim() !== '';
 
-            return Object.values(name)
-                .filter((item) => item !== null)
-                .join(' - ')
-                .trim();
+            if (!hasContactPerson) {
+                return this.customer.displayName || this.salutation(this.customer);
+            }
+
+            return [
+                this.salutation(this.customer),
+                (this.customer.company ?? '').trim(),
+            ]
+                .filter((part) => part !== '')
+                .join(' - ');
         },
 
         salutationCriteria() {
             const criteria = new Criteria(1, 25);
 
-            criteria.addFilter(
-                Criteria.not('or', [
-                    Criteria.equals('id', Defaults.defaultSalutationId),
-                ]),
-            );
+            criteria.addFilter(Criteria.not('or', [Criteria.equals('id', Defaults.defaultSalutationId)]));
 
             return criteria;
         },
 
-        ...mapPropertyErrors('customer', [
-            ...errorConfig['sw.customer.detail.base'].customer,
-        ]),
+        ...mapPropertyErrors('customer', [...errorConfig['sw.customer.detail.base'].customer]),
 
         accountTypeOptions() {
             return [
@@ -118,6 +118,10 @@ export default {
 
         isBusinessAccountType() {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS;
+        },
+
+        contactPersonRequired() {
+            return !this.isBusinessAccountType || this.companyNamesRequired;
         },
 
         canUseCustomerImitation() {

@@ -48,7 +48,7 @@ class ProductIndexer extends EntityIndexer
      * @deprecated tag:v6.8.0 - Will be removed, as product states are deprecated.
      */
     final public const STATES_UPDATER = 'product.states';
-    private const UPDATE_IDS_CHUNK_SIZE = 50;
+    final public const UPDATE_IDS_CHUNK_SIZE = 50;
 
     /**
      * @internal
@@ -91,7 +91,10 @@ class ProductIndexer extends EntityIndexer
             return null;
         }
 
-        return new ProductIndexingMessage(array_values($ids), $iterator->getOffset());
+        $message = new ProductIndexingMessage(array_values($ids), $iterator->getOffset());
+        $message->isFullIndexing = true;
+
+        return $message;
     }
 
     public function update(EntityWrittenContainerEvent $event): ?EntityIndexingMessage
@@ -102,19 +105,34 @@ class ProductIndexer extends EntityIndexer
             return null;
         }
 
+        $childrenIds = $this->getChildrenIds($ids);
+
+        $parentAndChildIdsToBeChunked = \array_diff(\array_unique(\array_filter(\array_merge(
+            $this->getParentIds($ids),
+            $childrenIds
+        ))), $ids);
+
+        if (\count($parentAndChildIdsToBeChunked) + \count($ids) < self::UPDATE_IDS_CHUNK_SIZE) {
+            $ids = array_unique(array_merge($ids, $parentAndChildIdsToBeChunked));
+            $parentAndChildIdsToBeChunked = [];
+        }
+
         Profiler::trace('product:indexer:inheritance', function () use ($ids, $event): void {
             $this->inheritanceUpdater->update(ProductDefinition::ENTITY_NAME, $ids, $event->getContext());
         });
 
         $stocks = $event->getPrimaryKeysWithPropertyChange(ProductDefinition::ENTITY_NAME, ['stock', 'isCloseout', 'minPurchase']);
+
+        // Variants inherit `isCloseout` and `minPurchase`, so a change on the parent changes their availability as well.
+        // If none of the written products has variants, there is nothing to look up
+        $inheritedStocks = $event->getPrimaryKeysWithPropertyChange(ProductDefinition::ENTITY_NAME, ['isCloseout', 'minPurchase']);
+        if ($inheritedStocks !== [] && $childrenIds !== []) {
+            $stocks = \array_unique([...$stocks, ...$this->getInheritingChildrenIds($inheritedStocks)]);
+        }
+
         Profiler::trace('product:indexer:stock', function () use ($stocks, $event): void {
             $this->stockStorage->index(array_values($stocks), $event->getContext());
         });
-
-        $parentAndChildIdsToBeChunked = \array_unique(\array_filter(\array_merge(
-            $this->getParentIds($ids),
-            $this->getChildrenIds($ids)
-        )));
 
         foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
@@ -131,12 +149,18 @@ class ProductIndexer extends EntityIndexer
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
             $message->setIndexer($this->getName());
             $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
+            EntityIndexerRegistry::addSkips($message, $event->getContext());
+
+            if ($event->isCloned()) {
+                $message->addSkip(self::CHILD_COUNT_UPDATER);
+            }
 
             $this->messageBus->dispatch($message);
         }
 
         $message = new ProductIndexingMessage($idsForReturnedMessage, null, $event->getContext());
         $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
+        EntityIndexerRegistry::addSkips($message, $event->getContext());
 
         if ($event->isCloned()) {
             $message->addSkip(self::CHILD_COUNT_UPDATER);
@@ -248,7 +272,7 @@ class ProductIndexer extends EntityIndexer
         });
 
         Profiler::trace('product:indexer:event', function () use ($ids, $context, $message): void {
-            $this->eventDispatcher->dispatch(new ProductIndexerEvent($ids, $context, $message->getSkip()));
+            $this->eventDispatcher->dispatch(new ProductIndexerEvent($ids, $context, $message->getSkip(), $message->isFullIndexing));
         });
 
         $this->eventDispatcher->dispatch(new InvalidateProductCache($ids, false));
@@ -279,6 +303,24 @@ class ProductIndexer extends EntityIndexer
     {
         $childrenIds = $this->connection->fetchFirstColumn(
             'SELECT DISTINCT LOWER(HEX(id)) as id FROM product WHERE parent_id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($ids)],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        return array_unique(array_filter($childrenIds));
+    }
+
+    /**
+     * Variants of the given products that inherit `isCloseout` or `minPurchase`
+     *
+     * @param array<string> $ids
+     *
+     * @return array<string>
+     */
+    private function getInheritingChildrenIds(array $ids): array
+    {
+        $childrenIds = $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT LOWER(HEX(id)) as id FROM product WHERE parent_id IN (:ids) AND (is_closeout IS NULL OR min_purchase IS NULL)',
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY]
         );

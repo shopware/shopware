@@ -3,6 +3,8 @@
 namespace Shopware\Core\Framework\Mcp\Resource;
 
 use Mcp\Capability\Attribute\McpResource;
+use Mcp\Schema\Result\ReadResourceResult;
+use Mcp\Server\RequestContext;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -11,10 +13,14 @@ use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\StateMachine\StateMachineCollection;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:MCP_SERVER
+ * @experimental stableVersion:v6.8.0
  */
-#[McpResource(uri: 'shopware://state-machines', name: 'shopware-state-machines', description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-order-state.')]
 #[Package('framework')]
+#[McpResource(
+    uri: 'shopware://state-machines',
+    name: 'shopware-state-machines',
+    description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-order-state.'
+)]
 class StateMachineResource
 {
     /**
@@ -27,10 +33,7 @@ class StateMachineResource
     ) {
     }
 
-    /**
-     * @return array{uri: string, mimeType: string, text: string}
-     */
-    public function __invoke(): array
+    public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
     {
         $criteria = new Criteria();
         $criteria->addAssociation('states');
@@ -66,10 +69,10 @@ class StateMachineResource
             ];
         }
 
-        return [
+        return McpResourceCacheHint::read([
             'uri' => 'shopware://state-machines',
             'mimeType' => 'application/json',
             'text' => Json::encode($machines),
-        ];
+        ], $requestContext, McpResourceCacheHint::DEPLOYMENT_TTL_MS);
     }
 }

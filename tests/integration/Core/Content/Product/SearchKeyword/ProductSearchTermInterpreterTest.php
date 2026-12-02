@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTerm;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\ArrayNormalizer;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -22,6 +23,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  */
+#[Package('inventory')]
 class ProductSearchTermInterpreterTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -122,7 +124,7 @@ class ProductSearchTermInterpreterTest extends TestCase
     }
 
     #[DataProvider('caseWithMatchingSearchPatternTermLength')]
-    public function testMatchingSearchPatternTermLength(bool $andLogic, string $words): void
+    public function testMatchingSearchPatternTermLength(bool $andLogic, string $words, int $expectedCount): void
     {
         $context = Context::createDefaultContext();
 
@@ -137,12 +139,12 @@ class ProductSearchTermInterpreterTest extends TestCase
             $flatterTerms = ArrayNormalizer::flatten($matches->getTokenTerms());
 
             static::assertLessThanOrEqual(\count($flatterTerms), \count($terms));
-            static::assertLessThanOrEqual(8, \count($terms));
+            static::assertCount($expectedCount, $terms);
 
             return;
         }
 
-        static::assertGreaterThanOrEqual(0, \count($terms));
+        static::assertCount($expectedCount, $terms);
     }
 
     /**
@@ -334,7 +336,7 @@ class ProductSearchTermInterpreterTest extends TestCase
     }
 
     /**
-     * @return array<array{0: bool, 1: string}>
+     * @return array<array{bool, string, int}>
      */
     public static function caseWithMatchingSearchPatternTermLength(): array
     {
@@ -342,42 +344,52 @@ class ProductSearchTermInterpreterTest extends TestCase
             [
                 true,
                 'zeichn zeichent Büronetz 1000',
+                8,
             ],
             [
                 true,
                 'zeichn zeichent 1000',
+                8,
             ],
             [
                 true,
                 'zeichn 1 2',
+                3,
             ],
             [
                 true,
                 '1 2',
+                0,
             ],
             [
                 true,
                 'again 2',
+                0,
             ],
             [
                 false,
                 'zeichn zeichent Büronetz 1000',
+                8,
             ],
             [
                 false,
                 'zeichn zeichent 1000',
+                8,
             ],
             [
                 false,
                 'zeichn 1 2',
+                3,
             ],
             [
                 false,
                 '1 2',
+                0,
             ],
             [
                 false,
                 'again 2',
+                0,
             ],
         ];
     }

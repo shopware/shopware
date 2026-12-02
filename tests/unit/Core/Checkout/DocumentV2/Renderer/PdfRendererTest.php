@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\DocumentV2\Renderer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentCompanyInfo;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfig;
@@ -10,16 +11,12 @@ use Shopware\Core\Checkout\DocumentV2\Config\DocumentDisplayOptions;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
-use Shopware\Core\Checkout\DocumentV2\Provider\InvoiceDataProvider;
-use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\InvoiceRenderData;
+use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
+use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\DocumentMetaRenderData;
 use Shopware\Core\Checkout\DocumentV2\Renderer\PdfRenderer;
-use Shopware\Core\Checkout\DocumentV2\Struct\AbstractRenderData;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderResult;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
-use Shopware\Core\Checkout\DocumentV2\Template\Enum\TypeCode;
-use Shopware\Core\Checkout\DocumentV2\Template\View\MonetarySummationView;
-use Shopware\Core\Checkout\DocumentV2\Template\View\TradePartyView;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -44,7 +41,6 @@ class PdfRendererTest extends TestCase
         $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
 
         static::assertSame(DocumentFormat::PDF->value, $renderer->getFormat());
-        static::assertSame([DocumentType::INVOICE->value], $renderer->getDocumentTypes());
         static::assertSame([DocumentFormat::HTML->value], $renderer->getDependencies());
     }
 
@@ -56,10 +52,10 @@ class PdfRendererTest extends TestCase
         $state = new RenderState();
         $state->add($html);
 
-        $renderData = $this->createRenderData(filenamePrefix: 'invoice_');
+        $meta = $this->createMeta(filenamePrefix: 'invoice_');
 
         $result = $renderer->renderToString(
-            $this->createInput($renderData),
+            $this->createInput($meta),
             $state,
             Context::createDefaultContext(),
         );
@@ -72,6 +68,25 @@ class PdfRendererTest extends TestCase
         static::assertSame('application/pdf', (new \finfo(\FILEINFO_MIME_TYPE))->buffer($result->content));
     }
 
+    public function testRenderToStringUsesConfiguredInfix(): void
+    {
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
+
+        $state = new RenderState();
+        $state->add($html);
+
+        $meta = $this->createMeta(filenamePrefix: 'invoice_', filenameInfixes: ['pdf' => '_custom']);
+
+        $result = $renderer->renderToString(
+            $this->createInput($meta),
+            $state,
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame('invoice_12345_custom', $result->fileName);
+    }
+
     public function testThrowsWhenHtmlDependencyMissing(): void
     {
         $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
@@ -81,13 +96,13 @@ class PdfRendererTest extends TestCase
         );
 
         $renderer->renderToString(
-            $this->createInput($this->createRenderData()),
+            $this->createInput($this->createMeta()),
             new RenderState(),
             Context::createDefaultContext(),
         );
     }
 
-    public function testThrowsWhenInvoiceRenderDataMissing(): void
+    public function testThrowsWhenMetaRenderDataMissing(): void
     {
         $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
@@ -103,18 +118,19 @@ class PdfRendererTest extends TestCase
         );
 
         $this->expectExceptionObject(
-            DocumentV2Exception::unknownRenderData(InvoiceDataProvider::KEY, AbstractRenderData::class),
+            DocumentV2Exception::unknownRenderData(DocumentMetaProvider::KEY, DocumentMetaRenderData::class),
         );
 
         $renderer->renderToString($input, $state, Context::createDefaultContext());
     }
 
-    public function testPageCountInjected(): void
+    #[DataProvider('provideFontFamiliesForPageCountInjection')]
+    public function testPageCountInjected(string $fontFamily): void
     {
         $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
 
-        $raw = <<<'HTML'
-            <html><head><style>body { font-family: DejaVu Sans; }</style></head><body>
+        $raw = <<<HTML
+            <html><head><style>body { font-family: {$fontFamily}; }</style></head><body>
                 <p>Page 1 / DOMPDF_PAGE_COUNT_PLACEHOLDER</p>
             </body></html>
             HTML;
@@ -125,7 +141,7 @@ class PdfRendererTest extends TestCase
         $state->add($html);
 
         $result = $renderer->renderToString(
-            $this->createInput($this->createRenderData()),
+            $this->createInput($this->createMeta()),
             $state,
             Context::createDefaultContext(),
         );
@@ -134,6 +150,16 @@ class PdfRendererTest extends TestCase
 
         static::assertStringNotContainsString('DOMPDF_PAGE_COUNT_PLACEHOLDER', $text);
         static::assertStringContainsString('Page 1 / 1', $text);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideFontFamiliesForPageCountInjection(): iterable
+    {
+        yield 'unicode TrueType font (UTF-16BE)' => ['DejaVu Sans'];
+        yield 'standard core AFM font (8-bit ANSI)' => ['Helvetica'];
+        yield 'generic sans-serif fallback (8-bit ANSI)' => ['sans-serif'];
     }
 
     public function testScreenHiddenContentRemainsVisibleInPdf(): void
@@ -152,7 +178,7 @@ class PdfRendererTest extends TestCase
         $state->add($this->htmlResult($raw));
 
         $result = $renderer->renderToString(
-            $this->createInput($this->createRenderData()),
+            $this->createInput($this->createMeta()),
             $state,
             Context::createDefaultContext(),
         );
@@ -173,13 +199,13 @@ class PdfRendererTest extends TestCase
         );
     }
 
-    private function createInput(InvoiceRenderData $data): RenderInput
+    private function createInput(DocumentMetaRenderData $meta): RenderInput
     {
         return new RenderInput(
             DocumentType::INVOICE->value,
-            $data->documentNumber,
+            $meta->documentNumber,
             $this->createOrder(),
-            [InvoiceDataProvider::KEY => $data],
+            [DocumentMetaProvider::KEY => $meta],
         );
     }
 
@@ -193,14 +219,18 @@ class PdfRendererTest extends TestCase
         return $order;
     }
 
-    private function createRenderData(?string $filenamePrefix = null): InvoiceRenderData
+    /**
+     * @param array<string, string> $filenameInfixes
+     */
+    private function createMeta(?string $filenamePrefix = null, array $filenameInfixes = []): DocumentMetaRenderData
     {
-        return new InvoiceRenderData(
+        return new DocumentMetaRenderData(
             config: new DocumentConfig(
                 pageSize: 'a4',
                 pageOrientation: 'portrait',
                 itemsPerPage: 10,
                 filenamePrefix: $filenamePrefix,
+                filenameInfixes: $filenameInfixes,
             ),
             company: new DocumentCompanyInfo(
                 'company',
@@ -213,39 +243,6 @@ class PdfRendererTest extends TestCase
             documentDate: 'date',
             documentNumber: '12345',
             documentComment: null,
-            typeCode: TypeCode::INVOICE,
-            buyerReference: '10000',
-            buyer: new TradePartyView(
-                id: null,
-                name: '',
-                street: null,
-                additionalAddressLine1: null,
-                additionalAddressLine2: null,
-                zipcode: null,
-                city: null,
-                countrySubdivision: null,
-                countryIso: null,
-                email: null,
-            ),
-            deliveryDate: null,
-            lineItems: [],
-            allowanceCharges: [],
-            taxBreakdown: [],
-            monetarySummation: new MonetarySummationView(
-                0,
-                0,
-                0,
-                0,
-                0,
-                'EUR',
-                0,
-                0,
-                0,
-                0
-            ),
-            paymentMeans: null,
-            paymentDueDate: null,
-            intraCommunityDelivery: false,
         );
     }
 }

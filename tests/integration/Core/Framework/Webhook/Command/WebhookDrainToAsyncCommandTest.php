@@ -11,8 +11,11 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\App\AppLocaleProvider;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Feature\FeatureException;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Webhook\Authorization\Policy\PolicyRegistry;
 use Shopware\Core\Framework\Webhook\Command\WebhookDrainToAsyncCommand;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Hookable\HookableEventFactory;
@@ -26,6 +29,7 @@ use Shopware\Core\Framework\Webhook\Service\WebhookManager;
 use Shopware\Core\Framework\Webhook\Service\WebhookSigningSecretResolver;
 use Shopware\Core\Kernel;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -34,6 +38,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 class WebhookDrainToAsyncCommandTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -44,6 +49,8 @@ class WebhookDrainToAsyncCommandTest extends TestCase
 
     protected function setUp(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $this->connection = static::getContainer()->get(Connection::class);
         $this->messageBus = static::getContainer()->get('messenger.default_bus');
 
@@ -156,6 +163,15 @@ class WebhookDrainToAsyncCommandTest extends TestCase
         static::assertSame(WebhookEventLogDefinition::STATUS_QUEUED, $row['delivery_status']);
     }
 
+    public function testRollbackDrainThrowsDeprecationWhenMajorFeatureIsActive(): void
+    {
+        $this->expectException(FeatureException::class);
+
+        Feature::withFeatureEnabled('v6.8.0.0', function (): void {
+            $this->runCommand(['--force' => true]);
+        });
+    }
+
     public function testRollbackDrainAbortsWhenConfirmationDeclined(): void
     {
         $this->createWebhook('wh-1', CustomerBeforeLoginEvent::EVENT_NAME, 'https://example.com/webhook');
@@ -253,14 +269,10 @@ class WebhookDrainToAsyncCommandTest extends TestCase
             'created_at' => $now,
         ]);
 
-        $this->connection->insert('webhook', [
-            'id' => Uuid::randomBytes(),
-            'name' => $name,
-            'event_name' => $eventName,
-            'url' => $url,
-            'app_id' => $appId,
-            'created_at' => $now,
-        ]);
+        WebhookBuilder::ofApp(Uuid::fromBytesToHex($appId))
+            ->subscribe($eventName, $url)
+            ->name($name)
+            ->insert($this->connection);
     }
 
     private function dispatchEventViaWebhookManager(): void
@@ -294,7 +306,6 @@ class WebhookDrainToAsyncCommandTest extends TestCase
 
         return new WebhookManager(
             static::getContainer()->get(WebhookLoader::class),
-            static::getContainer()->get('event_dispatcher'),
             static::getContainer()->get(HookableEventFactory::class),
             static::getContainer()->get(AppLocaleProvider::class),
             static::getContainer()->get(AppPayloadServiceHelper::class),
@@ -305,6 +316,7 @@ class WebhookDrainToAsyncCommandTest extends TestCase
             false,
             $deliveryService,
             static::getContainer()->get(WebhookOutboxStore::class),
+            static::getContainer()->get(PolicyRegistry::class),
         );
     }
 

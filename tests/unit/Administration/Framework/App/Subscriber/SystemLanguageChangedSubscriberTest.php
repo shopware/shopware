@@ -8,11 +8,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Framework\App\Subscriber\SystemLanguageChangedSubscriber;
 use Shopware\Administration\Snippet\AppAdministrationSnippetCollection;
 use Shopware\Administration\Snippet\AppAdministrationSnippetEntity;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Maintenance\System\Service\SystemLanguageChangeEvent;
-use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\Locale\LocaleException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -20,6 +18,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(SystemLanguageChangedSubscriber::class)]
 class SystemLanguageChangedSubscriberTest extends TestCase
 {
@@ -33,45 +32,33 @@ class SystemLanguageChangedSubscriberTest extends TestCase
 
     public function testDoesNotRunIfNoSnippetsExist(): void
     {
-        /** @var StaticEntityRepository<AppAdministrationSnippetCollection> $snippetRepository */
         $snippetRepository = new StaticEntityRepository([new AppAdministrationSnippetCollection()]);
 
+        $localeRepository = new StaticEntityRepository([]);
+
         $subscriber = new SystemLanguageChangedSubscriber(
-            $localeRepository = $this->createMock(EntityRepository::class),
+            $localeRepository,
             $snippetRepository
         );
-
-        $localeRepository->expects($this->never())
-            ->method('search');
 
         $subscriber->onSystemLanguageChanged(new SystemLanguageChangeEvent(
             'previous-language-id',
             'en-GB',
             'en-US',
         ));
+
+        static::assertSame([], $localeRepository->searchedCriteria);
     }
 
     public function testOnSystemLanguageChangedThrowsExceptionWhenNewLocaleDoesNotExist(): void
     {
-        $localeRepository = static::createStub(EntityRepository::class);
-        $snippetRepository = static::createStub(EntityRepository::class);
-
-        $snippetCollection = new AppAdministrationSnippetCollection([
+        $localeRepository = new StaticEntityRepository([[]]);
+        $snippetRepository = new StaticEntityRepository([new AppAdministrationSnippetCollection([
             (new AppAdministrationSnippetEntity())->assign([
                 'id' => 'snippet-id',
                 'appId' => 'app-id',
             ]),
-        ]);
-
-        $snippetSearchResult = static::createStub(EntitySearchResult::class);
-        $snippetSearchResult->method('getEntities')->willReturn($snippetCollection);
-
-        $snippetRepository->method('search')->willReturn($snippetSearchResult);
-
-        $localeSearchResult = static::createStub(EntitySearchResult::class);
-        $localeSearchResult->method('first')->willReturn(null);
-
-        $localeRepository->method('search')->willReturn($localeSearchResult);
+        ])]);
 
         $subscriber = new SystemLanguageChangedSubscriber(
             $localeRepository,
@@ -91,13 +78,14 @@ class SystemLanguageChangedSubscriberTest extends TestCase
 
     public function testDoesNotUpdateSnippetsIfSystemLanguageIsChangedFromEnGbToDeDe(): void
     {
-        /** @var StaticEntityRepository<LocaleCollection> $localeRepository */
+        $previousLocale = $this->createLocale('en-GB');
+        $newLocale = $this->createLocale('de-DE');
+
         $localeRepository = new StaticEntityRepository([
-            new LocaleCollection([$previousLocale = $this->createLocale('en-GB')]),
-            new LocaleCollection([$newLocale = $this->createLocale('de-DE')]),
+            [$previousLocale->getId()],
+            [$newLocale->getId()],
         ]);
 
-        /** @var StaticEntityRepository<AppAdministrationSnippetCollection> $snippetRepository */
         $snippetRepository = new StaticEntityRepository([new AppAdministrationSnippetCollection([
             $this->createSnippet('app-one-id', $previousLocale->getId()),
             $this->createSnippet('app-one-id', 'other-locale-id'),
@@ -116,19 +104,20 @@ class SystemLanguageChangedSubscriberTest extends TestCase
             $newLocale->getCode(),
         ));
 
-        static::assertEmpty($snippetRepository->creates);
+        static::assertCount(0, $snippetRepository->creates);
     }
 
     #[DataProvider('localeCodes')]
     public function testUpdatesSnippetsForPreviousLocaleWithPreviousLocaleId(string $locale): void
     {
-        /** @var StaticEntityRepository<LocaleCollection> $localeRepository */
+        $previousLocale = $this->createLocale('en-GB');
+        $newLocale = $this->createLocale($locale);
+
         $localeRepository = new StaticEntityRepository([
-            new LocaleCollection([$previousLocale = $this->createLocale('en-GB')]),
-            new LocaleCollection([$newLocale = $this->createLocale($locale)]),
+            [$previousLocale->getId()],
+            [$newLocale->getId()],
         ]);
 
-        /** @var StaticEntityRepository<AppAdministrationSnippetCollection> $snippetRepository */
         $snippetRepository = new StaticEntityRepository([new AppAdministrationSnippetCollection([
             $snippetOneToUpdate = $this->createSnippet('app-one-id', $newLocale->getId()),
             $this->createSnippet('app-one-id', 'other-locale-id'),
@@ -161,13 +150,14 @@ class SystemLanguageChangedSubscriberTest extends TestCase
     #[DataProvider('localeCodes')]
     public function testUpdatesSnippetsForNewLocaleWithNewLocaleId(string $locale): void
     {
-        /** @var StaticEntityRepository<LocaleCollection> $localeRepository */
+        $previousLocale = $this->createLocale('en-GB');
+        $newLocale = $this->createLocale($locale);
+
         $localeRepository = new StaticEntityRepository([
-            new LocaleCollection([$previousLocale = $this->createLocale('en-GB')]),
-            new LocaleCollection([$newLocale = $this->createLocale($locale)]),
+            [$previousLocale->getId()],
+            [$newLocale->getId()],
         ]);
 
-        /** @var StaticEntityRepository<AppAdministrationSnippetCollection> $snippetRepository */
         $snippetRepository = new StaticEntityRepository([new AppAdministrationSnippetCollection([
             $this->createSnippet('app-one-id', $previousLocale->getId()),
             $this->createSnippet('app-two-id', $previousLocale->getId()),

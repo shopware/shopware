@@ -30,8 +30,8 @@ use Shopware\Core\Test\Generator;
 /**
  * @internal
  */
-#[CoversClass(CartTransformer::class)]
 #[Package('checkout')]
+#[CoversClass(CartTransformer::class)]
 class CartTransformerTest extends TestCase
 {
     public function testCartTransformation(): void
@@ -137,7 +137,8 @@ class CartTransformerTest extends TestCase
             $deliveryDate,
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
         $cart->setDeliveries(new DeliveryCollection([$delivery]));
         $cart->setCustomerComment('customerCommentTest');

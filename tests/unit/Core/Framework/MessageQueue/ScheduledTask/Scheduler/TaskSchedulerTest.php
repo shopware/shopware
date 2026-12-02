@@ -16,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\MinResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
@@ -23,6 +24,7 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -32,6 +34,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(TaskScheduler::class)]
 class TaskSchedulerTest extends TestCase
 {
@@ -42,8 +45,7 @@ class TaskSchedulerTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testGetNextExecutionTime(array $aggregationResult, ?\DateTime $time): void
     {
-        $scheduledTaskRepository = static::createStub(EntityRepository::class);
-        $scheduledTaskRepository->method('aggregate')->willReturn(new AggregationResultCollection($aggregationResult));
+        $scheduledTaskRepository = StaticEntityRepository::of(ScheduledTaskCollection::class, [new AggregationResultCollection($aggregationResult)]);
 
         $scheduler = new TaskScheduler(
             $scheduledTaskRepository,
@@ -92,8 +94,7 @@ class TaskSchedulerTest extends TestCase
     #[DataProvider('providerGetMinRunInterval')]
     public function testGetMinRunInterval(array $aggregationResult, ?int $time): void
     {
-        $scheduledTaskRepository = static::createStub(EntityRepository::class);
-        $scheduledTaskRepository->method('aggregate')->willReturn(new AggregationResultCollection($aggregationResult));
+        $scheduledTaskRepository = StaticEntityRepository::of(ScheduledTaskCollection::class, [new AggregationResultCollection($aggregationResult)]);
 
         $scheduler = new TaskScheduler(
             $scheduledTaskRepository,

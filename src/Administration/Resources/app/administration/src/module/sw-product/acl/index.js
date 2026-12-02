@@ -13,6 +13,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'product_translation:read',
                 'product_download:read',
                 'product_media:read',
+                'product_document:read',
+                'product_document_translation:read',
                 'product_manufacturer:read',
                 'currency:read',
                 'property_group_option:read',
@@ -24,6 +26,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'category:read',
                 'product_visibility:read',
                 'sales_channel:read',
+                'sales_channel_domain:read',
                 'product_configurator_setting:read',
                 'unit:read',
                 'product_review:read',
@@ -65,6 +68,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'product_download:create',
                 'product_download:update',
                 'product_download:delete',
+                'product_document:create',
+                'product_document:update',
+                'product_document:delete',
                 'product_media:create',
                 'product_media:delete',
                 'product_manufacturer:create',
@@ -104,27 +110,17 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'product_feature_set:delete',
                 'user_config:create',
                 'user_config:update',
+                'seo_url:update',
             ],
-            dependencies: [
-                'product.viewer',
-            ],
+            dependencies: ['product.viewer'],
         },
         creator: {
-            privileges: [
-                'product:create',
-            ],
-            dependencies: [
-                'product.viewer',
-                'product.editor',
-            ],
+            privileges: ['product:create'],
+            dependencies: ['product.viewer', 'product.editor'],
         },
         deleter: {
-            privileges: [
-                'product:delete',
-            ],
-            dependencies: [
-                'product.viewer',
-            ],
+            privileges: ['product:delete'],
+            dependencies: ['product.viewer'],
         },
     },
 });

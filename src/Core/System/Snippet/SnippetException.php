@@ -36,6 +36,8 @@ class SnippetException extends HttpException
 
     final public const SNIPPET_TRANSLATION_METADATA_DOWNLOAD_FAILED = 'SYSTEM__TRANSLATION_METADATA_DOWNLOAD_FAILED';
 
+    final public const SNIPPET_TRANSLATION_ARCHIVE_UNAVAILABLE = 'SYSTEM__TRANSLATION_ARCHIVE_UNAVAILABLE';
+
     final public const SNIPPET_TRANSLATION_CONFIGURATION_FILE_IS_EMPTY = 'SYSTEM__TRANSLATION_CONFIGURATION_FILE_DOES_IS_EMPTY';
 
     final public const SNIPPET_CONFIGURED_LOCALE_DOES_NOT_EXIST = 'SYSTEM__PROVIDED_LOCALE_DOES_NOT_EXIST';
@@ -45,6 +47,12 @@ class SnippetException extends HttpException
     final public const SNIPPET_TRANSLATION_CONFIGURATION_INVALID_REPOSITORY_URL = 'SYSTEM__SNIPPET_TRANSLATION_CONFIGURATION_INVALID_REPOSITORY_URL';
 
     final public const SNIPPET_COUNTRY_AGNOSTIC_FILE_LINTER_INVALID_EXTENSIONS = 'SYSTEM__SNIPPET_COUNTRY_AGNOSTIC_FILE_LINTER_INVALID_EXTENSIONS';
+
+    final public const SNIPPET_TRANSLATIONS_UNAVAILABLE = 'SYSTEM__TRANSLATIONS_UNAVAILABLE';
+
+    final public const SNIPPET_LANGUAGE_NOT_AVAILABLE_IN_SALES_CHANNEL = 'SYSTEM__SNIPPET_LANGUAGE_NOT_AVAILABLE_IN_SALES_CHANNEL';
+
+    final public const SNIPPET_TOO_MANY_PREFIXES = 'SYSTEM__SNIPPET_TOO_MANY_PREFIXES';
 
     public static function invalidFilterName(): self
     {
@@ -185,6 +193,17 @@ class SnippetException extends HttpException
         );
     }
 
+    public static function translationArchiveUnavailable(string $reason, ?\Throwable $previous = null): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::SNIPPET_TRANSLATION_ARCHIVE_UNAVAILABLE,
+            'The translation archive cannot be used: {{ reason }}',
+            ['reason' => $reason],
+            $previous
+        );
+    }
+
     public static function translationConfigurationFileIsEmpty(string $file): self
     {
         return new self(
@@ -236,6 +255,19 @@ class SnippetException extends HttpException
     }
 
     /**
+     * @param list<string> $locales
+     */
+    public static function translationsUnavailable(array $locales): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SNIPPET_TRANSLATIONS_UNAVAILABLE,
+            'No translations are available for the requested locale(s): "{{ locales }}".',
+            ['locales' => implode(', ', $locales)],
+        );
+    }
+
+    /**
      * @param list<string> $extensionName
      */
     public static function invalidExtensions(array $extensionName): self
@@ -245,6 +277,26 @@ class SnippetException extends HttpException
             self::SNIPPET_COUNTRY_AGNOSTIC_FILE_LINTER_INVALID_EXTENSIONS,
             'Specified argument "{{ extensionNames }}" does not contain valid extensions.',
             ['extensionNames' => implode(', ', $extensionName)],
+        );
+    }
+
+    public static function languageNotAvailableInSalesChannel(string $languageId, string $salesChannelId): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SNIPPET_LANGUAGE_NOT_AVAILABLE_IN_SALES_CHANNEL,
+            'The language "{{ languageId }}" is not available for sales channel "{{ salesChannelId }}".',
+            ['languageId' => $languageId, 'salesChannelId' => $salesChannelId],
+        );
+    }
+
+    public static function tooManyPrefixes(int $count, int $limit): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SNIPPET_TOO_MANY_PREFIXES,
+            'Too many snippet prefixes requested: {{ count }} given, at most {{ limit }} are allowed.',
+            ['count' => $count, 'limit' => $limit],
         );
     }
 }

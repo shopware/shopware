@@ -20,6 +20,9 @@ export const DOCUMENT_TYPE_TECHNICAL_NAMES = {
  */
 export const COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY = 'companySettingsMovedBannerHidden';
 
+const INVALID_PAYMENT_DUE_DATE = 'DOCUMENT_BASE_CONFIG_INVALID_PAYMENT_DUE_DATE';
+const DUPLICATE_FILENAME_INFIX = 'DOCUMENT_BASE_CONFIG_DUPLICATE_FILENAME_INFIX';
+
 /**
  * @private
  */
@@ -27,10 +30,7 @@ export const DOCUMENT_CONFIG_DEFAULTS = {
     pageSize: 'a4',
     pageOrientation: 'portrait',
     itemsPerPage: 10,
-    fileTypes: [
-        'pdf',
-        'html',
-    ],
+    fileTypes: ['pdf', 'html'],
     displayHeader: true,
     displayFooter: true,
     displayPageCount: true,
@@ -362,12 +362,10 @@ export default {
         'acl',
         'feature',
         'customFieldDataProviderService',
+        'documentV2Service',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
     shortcuts: {
         'SYSTEMKEY+S': 'onSave',
@@ -400,6 +398,7 @@ export default {
             typeIsLoading: false,
             salesChannels: null,
             customFieldSets: null,
+            availableDocumentTypes: null,
             showCompanySettingsMovedBanner: localStorage.getItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY) !== 'true',
             isShowDisplayNoteDelivery: false,
             isShowDivergentDeliveryAddress: false,
@@ -409,6 +408,7 @@ export default {
             documentConfig: {
                 config: { ...DOCUMENT_CONFIG_DEFAULTS },
             },
+            paymentDueDateIsValid: true,
         };
     },
 
@@ -424,7 +424,13 @@ export default {
 
     computed: {
         generalFormFields() {
-            return DOCUMENT_SETTINGS_GENERAL(this.$t);
+            const fields = DOCUMENT_SETTINGS_GENERAL(this.$t);
+
+            if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
+                return fields.filter((field) => field.name !== 'fileTypes');
+            }
+
+            return fields;
         },
 
         generalDisplayFields() {
@@ -433,6 +439,19 @@ export default {
 
         companyFormFields() {
             return DOCUMENT_SETTINGS_COMPANY(this.$t);
+        },
+
+        formatLabels() {
+            return Object.fromEntries(
+                this.supportedFormats.map((format) => [
+                    format,
+                    this.$t(this.documentV2Service.getFileFormatSnippet(format)),
+                ]),
+            );
+        },
+
+        supportedFormats() {
+            return this.availableDocumentTypes?.[this.documentConfig.documentType?.technicalName]?.formats ?? [];
         },
 
         documentBaseConfigRepository() {
@@ -457,7 +476,14 @@ export default {
 
         documentCriteria() {
             // We don't want to select ZUGFeRD as a type. "invoice" configuration is used instead (NEXT-40492)
-            return new Criteria(1, 25).addFilter(Criteria.not('AND', [Criteria.prefix('technicalName', 'zugferd_')]));
+            // "app_provided" is an internal technical row shared by all app-provided DocumentV2 documents and must not be selectable
+            return new Criteria(1, 25).addFilter(
+                Criteria.not('OR', [
+                    Criteria.prefix('technicalName', 'zugferd_'),
+                    /** @deprecated tag:v6.9.0 - drop this filter when document_type is removed. */
+                    Criteria.equals('technicalName', 'app_provided'),
+                ]),
+            );
         },
 
         tooltipSave() {
@@ -498,6 +524,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         countryRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-document-detail.countryRepository is deprecated. Will be removed without replacement.',
+            );
+
             return this.repositoryFactory.create('country');
         },
 
@@ -505,6 +536,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         documentTypeRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-document-detail.documentTypeRepository is deprecated. Will be removed without replacement.',
+            );
+
             return this.repositoryFactory.create('document_type');
         },
 
@@ -512,13 +548,25 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         documentBaseConfigSalesChannelRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated. Will be removed without replacement.',
+            );
+
             return this.repositoryFactory.create('document_base_config_sales_channel');
         },
 
-        ...mapPropertyErrors('documentConfig', [
-            'name',
-            'documentTypeId',
-        ]),
+        ...mapPropertyErrors('documentConfig', ['name', 'documentTypeId']),
+
+        getPaymentDueDateError() {
+            if (this.paymentDueDateIsValid) {
+                return null;
+            }
+
+            return {
+                detail: this.$t('sw-settings-document.errors.invalidDueDateFormat'),
+            };
+        },
     },
 
     methods: {
@@ -526,10 +574,13 @@ export default {
             this.isLoading = true;
 
             try {
-                const [salesChannels] = await Promise.all([
-                    this.salesChannelRepository.search(new Criteria(1, 500)),
-                    this.loadCustomFieldSets(),
-                ]);
+                const promises = [this.salesChannelRepository.search(new Criteria(1, 500)), this.loadCustomFieldSets()];
+
+                if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
+                    promises.push(this.loadAvailableDocumentTypes());
+                }
+
+                const [salesChannels] = await Promise.all(promises);
 
                 this.salesChannels = salesChannels;
 
@@ -539,6 +590,7 @@ export default {
                     this.documentConfig = this.documentBaseConfigRepository.create();
                     this.documentConfig.global = false;
                     this.documentConfig.config = { ...DOCUMENT_CONFIG_DEFAULTS };
+                    this.documentConfig.filenameInfixes = {};
                 }
             } catch (error) {
                 this.createNotificationError({
@@ -573,6 +625,8 @@ export default {
                 ...this.documentConfig.config,
             };
 
+            this.documentConfig.filenameInfixes ??= {};
+
             await this.onChangeType(this.documentConfig.documentType);
 
             this.documentConfigSalesChannels = (this.documentConfig.salesChannels || []).map(
@@ -584,6 +638,10 @@ export default {
 
         async loadCustomFieldSets() {
             this.customFieldSets = await this.customFieldDataProviderService.getCustomFieldSets('document_base_config');
+        },
+
+        async loadAvailableDocumentTypes() {
+            this.availableDocumentTypes = await this.documentV2Service.getAvailableDocumentTypes();
         },
 
         async onChangeType(documentType) {
@@ -673,24 +731,92 @@ export default {
 
             this.onChangeSalesChannel();
 
-            try {
-                await this.documentBaseConfigRepository.save(this.documentConfig);
-
-                if (this.documentConfig.isNew()) {
-                    await this.$router.replace({
-                        name: 'sw.settings.document.detail',
-                        params: { id: this.documentConfig.id },
-                    });
-                }
-
-                await this.loadEntityData();
-            } catch {
-                this.createNotificationError({
-                    message: this.$t('global.notification.notificationSaveErrorMessageRequiredFieldsInvalid'),
-                });
-            } finally {
-                this.isLoading = false;
+            if (!Object.keys(this.documentConfig.filenameInfixes).length > 0) {
+                this.documentConfig.filenameInfixes = null;
             }
+
+            await this.documentBaseConfigRepository
+                .save(this.documentConfig)
+                .then(async () => {
+                    if (this.documentConfig.isNew()) {
+                        await this.$router.replace({
+                            name: 'sw.settings.document.detail',
+                            params: { id: this.documentConfig.id },
+                        });
+                    }
+
+                    await this.loadEntityData();
+                    this.paymentDueDateIsValid = true;
+                })
+                .catch((error) => {
+                    this.documentConfig.filenameInfixes ??= {};
+
+                    if (error.response?.data?.errors?.length) {
+                        error.response.data.errors.forEach((errorEntry) => {
+                            if (errorEntry.code === INVALID_PAYMENT_DUE_DATE) {
+                                this.paymentDueDateIsValid = false;
+                            } else if (errorEntry.code !== DUPLICATE_FILENAME_INFIX) {
+                                this.createNotificationError({
+                                    message: this.$t(
+                                        'global.notification.notificationSaveErrorMessageRequiredFieldsInvalid',
+                                    ),
+                                });
+                            }
+                        });
+                    } else {
+                        this.createNotificationError({
+                            message: this.$t('global.notification.notificationSaveErrorMessage'),
+                        });
+                    }
+                })
+                .finally(() => {
+                    this.isLoading = false;
+                });
+        },
+
+        filenameInfixError(format) {
+            if (!this.documentConfig?.id) {
+                return null;
+            }
+
+            const error = Shopware.Store.get('error').getApiErrorFromPath('document_base_config', this.documentConfig.id, [
+                'filenameInfixes',
+                format,
+            ]);
+
+            if (!error) {
+                return null;
+            }
+
+            const formats = (error.parameters?.['{{ formats }}'] ?? '')
+                .split(',')
+                .map((otherFormat) => otherFormat.trim())
+                .filter((otherFormat) => otherFormat !== '')
+                .map((otherFormat) => this.formatLabels[otherFormat] ?? otherFormat)
+                .join(', ');
+            const configs = error.parameters?.['{{ configs }}'];
+
+            if (configs) {
+                return {
+                    detail: this.$t('sw-settings-document.errors.duplicateFilenameInfixInSalesChannelConfig', {
+                        formats,
+                        configs,
+                    }),
+                };
+            }
+
+            const infix = error.parameters?.['{{ infix }}'];
+            const isInherited = infix && !this.documentConfig.filenameInfixes?.[format];
+
+            if (isInherited) {
+                return {
+                    detail: this.$t('sw-settings-document.errors.duplicateFilenameInfixInherited', { formats, infix }),
+                };
+            }
+
+            return {
+                detail: this.$t('sw-settings-document.errors.duplicateFilenameInfix', { formats }),
+            };
         },
 
         async onCancel() {
@@ -758,6 +884,10 @@ export default {
             this.documentConfig.logoId = media.at(0)?.id || null;
         },
 
+        onCompanyLogoUploadFinish({ targetId }) {
+            this.documentConfig.logoId = targetId;
+        },
+
         hideCompanySettingsMovedBanner() {
             this.showCompanySettingsMovedBanner = false;
             localStorage.setItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY, 'true');
@@ -767,6 +897,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         async loadAvailableSalesChannel() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-document-detail.loadAvailableSalesChannel() is deprecated. Will be removed without replacement.',
+            );
+
             this.salesChannels = await this.salesChannelRepository.search(new Criteria(1, 500));
         },
 
@@ -774,6 +909,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         showOption(item) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-settings-document-detail.showOption() is deprecated. Will be removed without replacement.',
+            );
+
             return item.id !== this.documentConfig.id;
         },
     },

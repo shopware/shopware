@@ -7,6 +7,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessage;
 use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessageHandler;
+use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -17,6 +18,7 @@ use Symfony\Contracts\Cache\CacheInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(RefreshHttpCacheMessage::class)]
 class RefreshHttpCacheMessageHandlerTest extends TestCase
 {
@@ -75,6 +77,32 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->cache->expects($this->once())
             ->method('delete')
             ->with('lock-key');
+
+        ($this->handler)($message);
+    }
+
+    public function testResponseIsStoredForTheRequestTheKernelDidNotChange(): void
+    {
+        $message = new RefreshHttpCacheMessage('lock-key', ['_criteria' => 'compressed']);
+        $response = new Response();
+
+        $this->kernel->expects($this->once())
+            ->method('handle')
+            ->willReturnCallback(static function (Request $request) use ($response): Response {
+                // like the listener that copies the compressed criteria into the query parameters
+                $request->query->set('limit', '2');
+
+                return $response;
+            });
+
+        $this->store->expects($this->once())
+            ->method('write')
+            ->with(
+                static::callback(static fn (Request $request): bool => $request->query->all() === ['_criteria' => 'compressed']),
+                static::identicalTo($response)
+            );
+
+        $this->cache->expects($this->once())->method('delete')->with('lock-key');
 
         ($this->handler)($message);
     }

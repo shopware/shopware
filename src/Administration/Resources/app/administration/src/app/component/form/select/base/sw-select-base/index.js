@@ -14,11 +14,7 @@ export default {
 
     inheritAttrs: false,
 
-    emits: [
-        'select-expanded',
-        'select-collapsed',
-        'clear',
-    ],
+    emits: ['select-expanded', 'select-collapsed', 'clear'],
 
     props: {
         isLoading: {
@@ -126,6 +122,10 @@ export default {
         },
 
         collapse(event) {
+            if (!this.expanded) {
+                return;
+            }
+
             document.removeEventListener('click', this.listenToClickOutside);
             this.expanded = false;
 
@@ -141,20 +141,27 @@ export default {
             }
         },
 
+        /**
+         * Moves the focus to the previous focusable element, like the browser's SHIFT+TAB.
+         */
         focusPreviousFormElement() {
             const focusableSelector = 'a, button, input, textarea, select, details, [tabindex]:not([tabindex="-1"])';
             const myFocusable = this.$el.querySelector(focusableSelector);
-            const keyboardFocusable = [
-                ...document.querySelectorAll(focusableSelector),
-            ].filter((el) => !el.hasAttribute('disabled') && el.dataset.clearableButton === undefined);
+            const keyboardFocusable = [...document.querySelectorAll(focusableSelector)].filter(
+                (element) =>
+                    element.tabIndex >= 0 &&
+                    !element.matches(':disabled') &&
+                    element.getClientRects().length > 0 &&
+                    element.dataset.clearableButton === undefined,
+            );
+            const previous = keyboardFocusable[keyboardFocusable.indexOf(myFocusable) - 1];
 
-            keyboardFocusable.forEach((element, index) => {
-                if (index > 0 && element === myFocusable) {
-                    const kbFocusable = keyboardFocusable[index - 1];
-                    kbFocusable.click();
-                    kbFocusable.focus();
-                }
-            });
+            if (!previous) {
+                return;
+            }
+
+            // A previous select only expands when its selection gets the focus, not its search input
+            (previous.closest('.sw-select__selection') ?? previous).focus();
         },
 
         listenToClickOutside(event) {
@@ -178,6 +185,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed. Use `Element.contains()` instead.
          */
         computePath(event) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-select-base.computePath() is deprecated. Use `Element.contains()` instead.',
+            );
+
             const path = [];
             let target = event.target;
 

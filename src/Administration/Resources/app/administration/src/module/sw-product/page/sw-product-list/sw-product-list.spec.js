@@ -8,6 +8,7 @@ import { mount, config } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 const CURRENCY_ID = {
     EURO: 'b7d2554b0ce847cd82f3ac9bd1c0dfca',
@@ -219,6 +220,8 @@ function getCurrencyData() {
     ];
 }
 
+const filterFactoryCreate = jest.fn(() => []);
+
 async function createWrapper() {
     // delete global $router and $routes mocks
     delete config.global.mocks.$router;
@@ -236,9 +239,14 @@ async function createWrapper() {
                 meta: {
                     $module: {
                         entity: 'product',
-                        icon: 'solid-content',
+                        icon: 'regular-content',
                     },
                 },
+            },
+            {
+                name: 'sw.profile.index.searchPreferences',
+                path: '/sw/profile/index/search-preferences',
+                component: { template: '<div></div>' },
             },
         ],
     });
@@ -249,9 +257,7 @@ async function createWrapper() {
     return {
         wrapper: mount(await wrapTestComponent('sw-product-list', { sync: true }), {
             global: {
-                plugins: [
-                    router,
-                ],
+                plugins: [router],
                 provide: {
                     numberRangeService: {},
                     repositoryFactory: {
@@ -291,7 +297,7 @@ async function createWrapper() {
                         },
                     },
                     filterFactory: {
-                        create: () => [],
+                        create: filterFactoryCreate,
                     },
                     acl: {
                         can: () => true,
@@ -299,7 +305,7 @@ async function createWrapper() {
                 },
                 stubs: {
                     'sw-page': {
-                        template: '<div><slot name="content"></slot></div>',
+                        template: '<div><slot name="content"></slot><slot name="sidebar"></slot></div>',
                     },
                     'sw-entity-listing': await wrapTestComponent('sw-entity-listing', { sync: true }),
                     'sw-context-button': {
@@ -315,7 +321,7 @@ async function createWrapper() {
                         template: '<div></div>',
                     },
                     'sw-sidebar': {
-                        template: '<div></div>',
+                        template: '<div><slot></slot></div>',
                     },
                     'sw-sidebar-item': {
                         template: '<div></div>',
@@ -377,9 +383,19 @@ describe('module/sw-product/page/sw-product-list', () => {
     let wrapper;
 
     beforeEach(async () => {
+        allowDeprecation('sw-product-list.dateFilter is deprecated');
+        jest.restoreAllMocks();
         lastProductSearchCriteria = null;
+        jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
+        jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
+
         const data = await createWrapper();
         wrapper = data.wrapper;
+    });
+
+    afterEach(() => {
+        wrapper?.unmount();
+        jest.restoreAllMocks();
     });
 
     it('should sort grid when sorting for price', async () => {
@@ -414,6 +430,12 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(skeletonElement.exists()).toBe(false);
     });
 
+    it('loads currencies through the shared cache path', async () => {
+        await wrapper.vm.getList();
+
+        expect(wrapper.vm.currencies).toEqual(getCurrencyData());
+    });
+
     it('should sort products by different currencies', async () => {
         await wrapper.vm.getList();
 
@@ -426,19 +448,13 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         const euroCells = wrapper.findAll('.sw-data-grid__cell--price-EUR');
-        const [
-            firstEuroCell,
-            secondEuroCell,
-        ] = euroCells;
+        const [firstEuroCell, secondEuroCell] = euroCells;
 
         expect(firstEuroCell.text()).toBe('€200.00');
         expect(secondEuroCell.text()).toBe('€600.00');
 
         const poundCells = wrapper.findAll('.sw-data-grid__cell--price-GBP');
-        const [
-            firstPoundCell,
-            secondPoundCell,
-        ] = poundCells;
+        const [firstPoundCell, secondPoundCell] = poundCells;
 
         expect(firstPoundCell.text()).toBe('£22.00');
         expect(secondPoundCell.text()).toBe('£400.00');
@@ -451,10 +467,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         let sortedPoundCells = wrapper.findAll('.sw-data-grid__cell--price-GBP');
-        let [
-            firstSortedPoundCell,
-            secondSortedPoundCell,
-        ] = sortedPoundCells;
+        let [firstSortedPoundCell, secondSortedPoundCell] = sortedPoundCells;
 
         expect(firstSortedPoundCell.text()).toBe('£22.00');
         expect(secondSortedPoundCell.text()).toBe('£400.00');
@@ -464,10 +477,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         sortedPoundCells = wrapper.findAll('.sw-data-grid__cell--price-GBP');
-        [
-            firstSortedPoundCell,
-            secondSortedPoundCell,
-        ] = sortedPoundCells;
+        [firstSortedPoundCell, secondSortedPoundCell] = sortedPoundCells;
 
         expect(firstSortedPoundCell.text()).toBe('£400.00');
         expect(secondSortedPoundCell.text()).toBe('£22.00');
@@ -482,10 +492,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         const productNamesASCSorted = wrapper.findAll('.sw-data-grid__cell--name');
-        const [
-            firstProductNameASCSorted,
-            secondProductNameASCSorted,
-        ] = productNamesASCSorted;
+        const [firstProductNameASCSorted, secondProductNameASCSorted] = productNamesASCSorted;
 
         expect(firstProductNameASCSorted.text()).toBe('Product 1');
         expect(secondProductNameASCSorted.text()).toBe('Product 2');
@@ -494,10 +501,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         const productNamesDESCSorted = wrapper.findAll('.sw-data-grid__cell--name');
-        const [
-            firstProductNameDESCSorted,
-            secondProductNameDESCSorted,
-        ] = productNamesDESCSorted;
+        const [firstProductNameDESCSorted, secondProductNameDESCSorted] = productNamesDESCSorted;
 
         expect(firstProductNameDESCSorted.text()).toBe('Product 2');
         expect(secondProductNameDESCSorted.text()).toBe('Product 1');
@@ -516,10 +520,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         const manufacturerNamesASCSorted = wrapper.findAll('.sw-data-grid__cell--manufacturer-name');
-        const [
-            firstManufacturerNameASCSorted,
-            secondManufacturerNameASCSorted,
-        ] = manufacturerNamesASCSorted;
+        const [firstManufacturerNameASCSorted, secondManufacturerNameASCSorted] = manufacturerNamesASCSorted;
 
         expect(firstManufacturerNameASCSorted.text()).toBe('Manufacturer A');
         expect(secondManufacturerNameASCSorted.text()).toBe('Manufacturer B');
@@ -528,10 +529,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         const manufacturerNamesDESCSorted = wrapper.findAll('.sw-data-grid__cell--manufacturer-name');
-        const [
-            firstManufacturerNameDESCSorted,
-            secondManufacturerNameDESCSorted,
-        ] = manufacturerNamesDESCSorted;
+        const [firstManufacturerNameDESCSorted, secondManufacturerNameDESCSorted] = manufacturerNamesDESCSorted;
 
         expect(firstManufacturerNameDESCSorted.text()).toBe('Manufacturer B');
         expect(secondManufacturerNameDESCSorted.text()).toBe('Manufacturer A');
@@ -575,10 +573,7 @@ describe('module/sw-product/page/sw-product-list', () => {
     });
 
     it('should return true if product has variants', async () => {
-        const [
-            ,
-            product,
-        ] = getProductData(mockCriteria());
+        const [, product] = getProductData(mockCriteria());
         const productHasVariants = wrapper.vm.productHasVariants(product);
 
         expect(productHasVariants).toBe(true);
@@ -588,7 +583,11 @@ describe('module/sw-product/page/sw-product-list', () => {
         await wrapper.setData({
             term: 'foo',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
+        // Setting `term` triggers the listing mixin's search watcher, which runs its own getList.
+        // Let that settle against the real service before installing the counting mocks, so the
+        // assertion only counts the explicit getList below (otherwise the watcher's call leaks in).
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -607,7 +606,7 @@ describe('module/sw-product/page/sw-product-list', () => {
     });
 
     it('should not get search ranking fields when term is null', async () => {
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -630,7 +629,7 @@ describe('module/sw-product/page/sw-product-list', () => {
             term: 'foo',
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -661,10 +660,34 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(wrapper.vm.searchRankingService.getSearchFieldsByEntity).toHaveBeenCalledTimes(1);
         expect(wrapper.find('.mt-empty-state').exists()).toBeTruthy();
         expect(wrapper.find('.mt-empty-state__headline').text()).toBe('sw-empty-state.messageNoResultTitle');
+
         expect(wrapper.find('sw-entity-listing-stub').exists()).toBeFalsy();
         expect(wrapper.vm.entitySearchable).toBe(false);
 
+        // a search without hits is not an empty catalogue, so it offers no create action
+        expect(wrapper.find('.mt-empty-state__button').exists()).toBe(false);
+
         wrapper.vm.searchRankingService.getSearchFieldsByEntity.mockRestore();
+    });
+
+    it('should offer the create action in the empty state when no product exists at all', async () => {
+        jest.spyOn(wrapper.vm.productRepository, 'search').mockImplementation(() => {
+            const products = [];
+            products.total = 0;
+
+            return Promise.resolve(products);
+        });
+
+        await wrapper.vm.getList();
+        await flushPromises();
+
+        expect(wrapper.find('.mt-empty-state').exists()).toBe(true);
+
+        const createButton = wrapper.find('.mt-empty-state__button .mt-button');
+
+        expect(createButton.exists()).toBe(true);
+        expect(createButton.text()).toBe('sw-product.list.buttonAddProduct');
+        expect(wrapper.find('sw-entity-listing-stub').exists()).toBeFalsy();
     });
 
     it('should push to a new route when editing items', async () => {
@@ -699,6 +722,22 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(wrapper.vm.stockColorVariantFilter).toEqual(expect.any(Function));
     });
 
+    it('should offer a documents filter', async () => {
+        expect(filterFactoryCreate).toHaveBeenCalledWith(
+            'product',
+            expect.objectContaining({
+                'product-documents-filter': {
+                    property: 'documents',
+                    label: 'sw-product.filters.documentsFilter.label',
+                    placeholder: 'sw-product.filters.documentsFilter.placeholder',
+                    optionHasCriteria: 'sw-product.filters.documentsFilter.textHasCriteria',
+                    optionNoCriteria: 'sw-product.filters.documentsFilter.textNoCriteria',
+                },
+            }),
+        );
+        expect(wrapper.find('sw-sidebar-filter-panel-stub').attributes('defaults')).toContain('product-documents-filter');
+    });
+
     it('should not have media and configuratorSettings association when loading product list', async () => {
         await wrapper.vm.getList();
 
@@ -722,6 +761,11 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(products[0].productNumber).toBe('SW10001');
     });
 
+    /**
+     * Variants inheriting the manufacturer were not found by number with a manufacturer filter.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6184
+     */
     it('should promote inherited manufacturer variants when searching by product number with a manufacturer filter', async () => {
         const manufacturerId = 'manufacturer-a';
         const parentId = 'parent-product-id';
@@ -730,7 +774,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await wrapper.setData({
             term: 'SW10001',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.filterCriteria.push(Criteria.equalsAny('manufacturer.id', [manufacturerId]));
 
@@ -836,12 +880,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         await flushPromises();
 
         expect(wrapper.vm.filterCriteria).toStrictEqual([
-            Criteria.multi('OR', [
-                filter,
-                Criteria.equalsAny('product.streams.categories.id', [
-                    'category-1',
-                ]),
-            ]),
+            Criteria.multi('OR', [filter, Criteria.equalsAny('product.streams.categories.id', ['category-1'])]),
         ]);
     });
 
@@ -849,12 +888,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         const filterService = Shopware.Service('filterService');
         filterService.mergeWithStoredFilters = jest.fn(() => {
             const mergedCriteria = new Criteria(1, 25);
-            mergedCriteria.addFilter(
-                Criteria.equalsAny('categories.id', [
-                    'category-1',
-                    'category-2',
-                ]),
-            );
+            mergedCriteria.addFilter(Criteria.equalsAny('categories.id', ['category-1', 'category-2']));
 
             return mergedCriteria;
         });
@@ -864,14 +898,8 @@ describe('module/sw-product/page/sw-product-list', () => {
 
         expect(lastProductSearchCriteria.parse().filter).toEqual([
             Criteria.multi('OR', [
-                Criteria.equalsAny('categories.id', [
-                    'category-1',
-                    'category-2',
-                ]),
-                Criteria.equalsAny('product.streams.categories.id', [
-                    'category-1',
-                    'category-2',
-                ]),
+                Criteria.equalsAny('categories.id', ['category-1', 'category-2']),
+                Criteria.equalsAny('product.streams.categories.id', ['category-1', 'category-2']),
             ]),
             Criteria.equals('product.parentId', null),
         ]);

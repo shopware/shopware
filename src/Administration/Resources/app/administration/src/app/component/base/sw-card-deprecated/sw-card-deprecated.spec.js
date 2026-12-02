@@ -11,13 +11,14 @@ async function createWrapper(additionalOptions = {}) {
             stubs: {
                 'sw-context-button': await wrapTestComponent('sw-context-button'),
                 'sw-loader': true,
-                'sw-popover': await wrapTestComponent('sw-popover'),
-                'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
                 'sw-context-menu': await wrapTestComponent('sw-context-menu'),
                 'sw-ignore-class': true,
                 'sw-extension-component-section': true,
                 'sw-ai-copilot-badge': true,
-                'mt-floating-ui': true,
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
+                },
             },
         },
         props: {
@@ -75,7 +76,8 @@ describe('src/app/component/base/sw-card-deprecated', () => {
         expect(emptyCard.find('.sw-context-button').exists()).toBe(false);
     });
 
-    it('should correctly use the `context-action` slot using unscoped slots', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with sw-card-deprecated.
+    it.deprecated('v6.8.0.0')('should correctly use the `context-action` slot using unscoped slots', async () => {
         const options = {
             slots: {
                 'context-actions': '<div class="unscoped-slot">Unscoped</div>',

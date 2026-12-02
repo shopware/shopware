@@ -3,25 +3,34 @@
 namespace Shopware\Tests\Unit\Core\Framework\App\Lifecycle;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Lifecycle\Registration\HandshakeFactory;
 use Shopware\Core\Framework\App\Lifecycle\Registration\PrivateHandshake;
 use Shopware\Core\Framework\App\Lifecycle\Registration\StoreHandshake;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Url\AppUrlVerifier;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
@@ -51,9 +60,16 @@ class AppRegistrationServiceTest extends TestCase
 
     private AppEntity $testApp;
 
+    private AppUrlVerifier&Stub $appUrlVerifier;
+
+    private VerificationState $appUrlVerification;
+
     protected function setUp(): void
     {
         $this->handshakeFactoryMock = $this->createMock(HandshakeFactory::class);
+        $this->appUrlVerification = new VerificationState('https://shopware.swag', VerificationStatus::PASS, 1, new \DateTimeImmutable(), info: null, statusCode: null);
+        $this->appUrlVerifier = static::createStub(AppUrlVerifier::class);
+        $this->appUrlVerifier->method('forceVerify')->willReturnCallback(fn (): VerificationState => $this->appUrlVerification);
 
         $this->mockHandler = new MockHandler([]);
         $this->appRepositoryMock = static::createStub(EntityRepository::class);
@@ -276,14 +292,28 @@ class AppRegistrationServiceTest extends TestCase
                 Context::createDefaultContext()
             )
         );
-        $appRepositoryMock->expects($this->once())
+        // Two-phase commit: the new secret is saved as unconfirmed before the confirm call, then promoted
+        // to app_secret and the unconfirmed fields cleared once the app accepts it.
+        $update = $this->exactly(2);
+        $appRepositoryMock->expects($update)
             ->method('update')
-            ->with(
-                [
-                    ['id' => $this->testApp->getId(), 'appSecret' => '4pp-s3cr3t'],
-                ],
-                static::isInstanceOf(Context::class)
-            );
+            ->willReturnCallback(function (array $payload) use ($update): EntityWrittenContainerEvent {
+                if ($update->numberOfInvocations() === 1) {
+                    static::assertSame($this->testApp->getId(), $payload[0]['id']);
+                    static::assertSame(['4pp-s3cr3t'], $payload[0]['unconfirmedAppSecrets']);
+                } else {
+                    static::assertSame(
+                        [[
+                            'id' => $this->testApp->getId(),
+                            'appSecret' => '4pp-s3cr3t',
+                            'unconfirmedAppSecrets' => null,
+                        ]],
+                        $payload
+                    );
+                }
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
 
         $appRegistrationService = $this->createService($appRepositoryMock);
         $appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
@@ -433,22 +463,223 @@ class AppRegistrationServiceTest extends TestCase
         $this->appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
+    public function testRegistrationFailsWhenTheAppServerSendsNoSecret(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no secret'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'confirmation_url' => 'https://app.server/confirm']);
+    }
+
+    public function testRegistrationFailsWhenTheAppServerSendsASecretThatIsNotAString(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no secret'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'secret' => 1337, 'confirmation_url' => 'https://app.server/confirm']);
+    }
+
+    public function testRegistrationFailsWhenTheAppServerSendsNoConfirmationUrl(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no confirmation URL'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'secret' => '4pp-s3cr3t']);
+    }
+
+    public function testKeepsPendingSecretWhenHandshakeFailsWithClientError(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $handshake = new PrivateHandshake(
+            'https://shopware.swag',
+            's3cr3t',
+            'https://app.server/register',
+            'test',
+            'shop-id',
+            '6.5.2.0',
+            new NativeClock()
+        );
+
+        $registrationRequest = $handshake->assembleRequest();
+
+        $handshakeMock = static::createStub(PrivateHandshake::class);
+        $handshakeMock->method('assembleRequest')->willReturn($registrationRequest);
+
+        $this->handshakeFactoryMock->expects($this->once())
+            ->method('create')
+            ->willReturn($handshakeMock);
+
+        // A 4xx on the handshake is not the app rejecting a confirm: it must not drop a pending secret
+        // left behind by an earlier rotation that ended without a clear answer.
+        $this->mockHandler->append(
+            new ClientException('app rejected the handshake', $registrationRequest, new Response(SymfonyResponse::HTTP_FORBIDDEN)),
+        );
+
+        $appRepositoryMock = $this->createMock(EntityRepository::class);
+        $appRepositoryMock->method('search')->willReturn(
+            new EntitySearchResult(
+                'app',
+                1,
+                new AppCollection([$this->testApp]),
+                null,
+                new Criteria(),
+                Context::createDefaultContext()
+            )
+        );
+        $appRepositoryMock->expects($this->never())->method('update');
+
+        $this->expectException(AppException::class);
+
+        $this->createService($appRepositoryMock)
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    public function testMintingASixthUnconfirmedSecretEvictsTheNewestOldMintAndKeepsTheOldest(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        // old-1 is the newest previous mint, old-5 the oldest — the secret the app most likely still holds.
+        $this->testApp->setUnconfirmedAppSecrets(['old-1', 'old-2', 'old-3', 'old-4', 'old-5']);
+
+        $handshake = new PrivateHandshake(
+            'https://shopware.swag',
+            's3cr3t',
+            'https://app.server/register',
+            'test',
+            'shop-id',
+            '6.5.2.0',
+            new NativeClock()
+        );
+
+        $registrationRequest = $handshake->assembleRequest();
+
+        $handshakeMock = static::createStub(PrivateHandshake::class);
+        $handshakeMock->method('assembleRequest')->willReturn($registrationRequest);
+        $handshakeMock->method('fetchAppProof')->willReturn('proof');
+
+        $this->handshakeFactoryMock->expects($this->once())
+            ->method('create')
+            ->willReturn($handshakeMock);
+
+        $this->mockHandler->append(
+            new Response(
+                SymfonyResponse::HTTP_OK,
+                body: json_encode([
+                    'proof' => 'proof',
+                    'secret' => 'new-secret',
+                    'confirmation_url' => 'https://app.server/confirm',
+                ], \JSON_THROW_ON_ERROR)
+            ),
+        );
+        // The confirm fails without a clear answer, so the capped unconfirmed list is the only write.
+        $this->mockHandler->append(new RequestException('confirm timed out', $registrationRequest));
+
+        $appRepositoryMock = $this->createMock(EntityRepository::class);
+        $appRepositoryMock->method('search')->willReturn(
+            new EntitySearchResult(
+                'app',
+                1,
+                new AppCollection([$this->testApp]),
+                null,
+                new Criteria(),
+                Context::createDefaultContext()
+            )
+        );
+        $appRepositoryMock->expects($this->once())
+            ->method('update')
+            ->willReturnCallback(function (array $payload): EntityWrittenContainerEvent {
+                static::assertSame(
+                    ['new-secret', 'old-1', 'old-2', 'old-3', 'old-5'],
+                    $payload[0]['unconfirmedAppSecrets']
+                );
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
+
+        $this->expectException(AppException::class);
+
+        $this->createService($appRepositoryMock)
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    public function testRegistersOnceTheAppUrlIsVerified(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $this->handshakeFactoryMock->expects($this->once())
+            ->method('create')
+            ->willThrowException(AppException::registrationFailed('test', 'handshake'));
+
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'handshake'));
+
+        $this->appRegistrationService
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    public function testFailsTheRegistrationWhenTheAppUrlVerificationSoftFailed(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $this->appUrlVerification = new VerificationState('https://shopware.swag', VerificationStatus::SOFT_FAIL, 1, new \DateTimeImmutable(), 'Failed to connect to APP_URL: timeout', statusCode: null);
+
+        $this->handshakeFactoryMock->expects($this->never())->method('create');
+
+        $this->expectExceptionObject(AppException::appUrlFailedVerification($this->appUrlVerification));
+
+        $this->appRegistrationService
+            ->reRegisterWithAppHeldSecret($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext(), 'app-held-secret');
+    }
+
+    public function testFailsTheRegistrationWhenTheShopIdChangeIsSuggested(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $exception = new ShopIdChangeSuggestedException(ShopId::v2('shop-id'), new FingerprintComparisonResult([], [], 75));
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('getShopId')->willThrowException($exception);
+
+        $this->handshakeFactoryMock->expects($this->never())->method('create');
+
+        $this->expectExceptionObject(AppException::registrationFailed('test', $exception->getMessage()));
+
+        $this->createService($this->appRepositoryMock, $shopIdProvider)
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    /**
+     * @param array<string, mixed> $responseBody
+     */
+    private function registerWithAppServerResponse(array $responseBody): void
+    {
+        $handshake = static::createStub(PrivateHandshake::class);
+        $handshake->method('assembleRequest')->willReturn(new Request('POST', 'https://app.server/register'));
+        $handshake->method('fetchAppProof')->willReturn('proof');
+        $this->handshakeFactoryMock->expects($this->once())->method('create')->willReturn($handshake);
+
+        $this->mockHandler->append(new Response(body: json_encode($responseBody, \JSON_THROW_ON_ERROR)));
+
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+        $this->appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
     /**
      * @param EntityRepository<AppCollection> $appRepository
      */
-    private function createService(EntityRepository $appRepository): AppRegistrationService
+    private function createService(EntityRepository $appRepository, ?ShopIdProvider $shopIdProvider = null): AppRegistrationService
     {
-        $shopIdProviderMock = static::createStub(ShopIdProvider::class);
-        $shopIdProviderMock->method('getShopId')->willReturn(ShopId::v2('shop-id'));
+        if ($shopIdProvider === null) {
+            $shopIdProvider = static::createStub(ShopIdProvider::class);
+            $shopIdProvider->method('getShopId')->willReturn(ShopId::v2('shop-id'));
+        }
 
         return new AppRegistrationService(
             $this->handshakeFactoryMock,
             new Client(['handler' => $this->mockHandler]),
             $appRepository,
             'https://shopware.swag',
-            $shopIdProviderMock,
+            $shopIdProvider,
             '6.5.2.0',
             new NativeClock(),
+            new NullLogger(),
+            $this->appUrlVerifier,
         );
     }
 

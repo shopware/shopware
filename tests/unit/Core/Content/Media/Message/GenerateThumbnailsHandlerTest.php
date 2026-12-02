@@ -11,12 +11,14 @@ use Shopware\Core\Content\Media\Message\GenerateThumbnailsHandler;
 use Shopware\Core\Content\Media\Message\UpdateThumbnailsMessage;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailService;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 #[CoversClass(GenerateThumbnailsHandler::class)]
 class GenerateThumbnailsHandlerTest extends TestCase
 {
@@ -30,7 +32,6 @@ class GenerateThumbnailsHandlerTest extends TestCase
         $succeeding = new MediaEntity();
         $succeeding->setId($succeedingId);
 
-        /** @var StaticEntityRepository<MediaCollection> $mediaRepository */
         $mediaRepository = new StaticEntityRepository([new MediaCollection([$failing, $succeeding])]);
 
         $handledIds = [];
@@ -60,5 +61,30 @@ class GenerateThumbnailsHandlerTest extends TestCase
         $handler($message);
 
         static::assertSame([$failingId, $succeedingId], $handledIds);
+    }
+
+    public function testUpdateThumbnailsForwardsStrictAndForceFlags(): void
+    {
+        $mediaId = Uuid::randomHex();
+        $media = new MediaEntity();
+        $media->setId($mediaId);
+
+        $mediaRepository = new StaticEntityRepository([new MediaCollection([$media])]);
+
+        $thumbnailService = $this->createMock(ThumbnailService::class);
+        $thumbnailService->expects($this->once())
+            ->method('updateThumbnails')
+            ->with($media, static::anything(), true, true)
+            ->willReturn(1);
+
+        $handler = new GenerateThumbnailsHandler($thumbnailService, $mediaRepository, static::createStub(LoggerInterface::class));
+
+        $message = new UpdateThumbnailsMessage();
+        $message->setMediaIds([$mediaId]);
+        $message->setStrict(true);
+        $message->setForce(true);
+        $message->setContext(Context::createDefaultContext());
+
+        $handler($message);
     }
 }

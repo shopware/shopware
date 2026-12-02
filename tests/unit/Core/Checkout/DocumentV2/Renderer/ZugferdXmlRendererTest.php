@@ -10,10 +10,11 @@ use Shopware\Core\Checkout\DocumentV2\Config\DocumentDisplayOptions;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
+use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
 use Shopware\Core\Checkout\DocumentV2\Provider\InvoiceDataProvider;
+use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\DocumentMetaRenderData;
 use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\InvoiceRenderData;
 use Shopware\Core\Checkout\DocumentV2\Renderer\ZugferdXmlRenderer;
-use Shopware\Core\Checkout\DocumentV2\Struct\AbstractRenderData;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Checkout\DocumentV2\Template\DocumentTemplateRenderer;
@@ -30,6 +31,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * @internal
@@ -43,19 +45,19 @@ class ZugferdXmlRendererTest extends TestCase
     public function testConfig(): void
     {
         $renderer = $this->createRenderer(
-            $this->createMock(TemplateFinder::class),
-            $this->createMock(TwigEnvironment::class),
+            static::createStub(TemplateFinder::class),
+            static::createStub(TwigEnvironment::class),
         );
 
         static::assertSame(DocumentFormat::ZUGFERD_XML->value, $renderer->getFormat());
-        static::assertSame([DocumentType::INVOICE->value], $renderer->getDocumentTypes());
     }
 
     public function testRenderToString(): void
     {
         $rendered = '<root/>';
 
-        $renderData = $this->createRenderData(filenamePrefix: 'zugferd_invoice_');
+        $meta = $this->createMeta(filenamePrefix: 'zugferd_invoice_');
+        $renderData = $this->createRenderData();
 
         $finder = $this->createMock(TemplateFinder::class);
         $finder->expects($this->once())
@@ -68,7 +70,9 @@ class ZugferdXmlRendererTest extends TestCase
             ->method('renderWithTimezoneOverride')
             ->with(
                 self::ZUGFERD_TEMPLATE_PATH,
-                static::callback(function (array $parameters) use ($renderData): bool {
+                static::callback(function (array $parameters) use ($meta, $renderData): bool {
+                    static::assertArrayHasKey('meta', $parameters);
+                    static::assertSame($meta, $parameters['meta']);
                     static::assertArrayHasKey('renderData', $parameters);
                     static::assertSame($renderData, $parameters['renderData']);
 
@@ -81,7 +85,7 @@ class ZugferdXmlRendererTest extends TestCase
         $renderer = $this->createRenderer($finder, $env);
 
         $result = $renderer->renderToString(
-            $this->createInput($renderData),
+            $this->createInput($meta, $renderData),
             new RenderState(),
             Context::createDefaultContext(),
         );
@@ -96,12 +100,10 @@ class ZugferdXmlRendererTest extends TestCase
 
     public function testRenderToStringThrowsWhenTemplateProducesMalformedXml(): void
     {
-        $renderData = $this->createRenderData();
-
-        $finder = $this->createMock(TemplateFinder::class);
+        $finder = static::createStub(TemplateFinder::class);
         $finder->method('find')->willReturn(self::ZUGFERD_TEMPLATE_PATH);
 
-        $env = $this->createMock(TwigEnvironment::class);
+        $env = static::createStub(TwigEnvironment::class);
         $env->method('renderWithTimezoneOverride')->willReturn('<root><unclosed></root>');
 
         $renderer = $this->createRenderer($finder, $env);
@@ -110,7 +112,7 @@ class ZugferdXmlRendererTest extends TestCase
         $this->expectExceptionMessageMatches('/Generated XML is malformed/');
 
         $renderer->renderToString(
-            $this->createInput($renderData),
+            $this->createInput($this->createMeta(), $this->createRenderData()),
             new RenderState(),
             Context::createDefaultContext(),
         );
@@ -118,8 +120,6 @@ class ZugferdXmlRendererTest extends TestCase
 
     public function testResolvesTemplateByDocumentType(): void
     {
-        $renderData = $this->createRenderData();
-
         $expectedTemplate = '@Framework/documents/zugferd/credit_note.xml.twig';
 
         $finder = $this->createMock(TemplateFinder::class);
@@ -128,7 +128,7 @@ class ZugferdXmlRendererTest extends TestCase
             ->with($expectedTemplate)
             ->willReturn($expectedTemplate);
 
-        $env = $this->createMock(TwigEnvironment::class);
+        $env = static::createStub(TwigEnvironment::class);
         $env->method('renderWithTimezoneOverride')->willReturn('<root/>');
 
         $renderer = $this->createRenderer($finder, $env);
@@ -138,7 +138,31 @@ class ZugferdXmlRendererTest extends TestCase
                 DocumentType::CREDIT_NOTE->value,
                 '12345',
                 $this->createOrder(),
-                [DocumentType::CREDIT_NOTE->value => $renderData],
+                [
+                    DocumentMetaProvider::KEY => $this->createMeta(),
+                    DocumentType::CREDIT_NOTE->value => $this->createRenderData(),
+                ],
+            ),
+            new RenderState(),
+            Context::createDefaultContext(),
+        );
+    }
+
+    public function testRejectsDocumentTypeThatIsNotATrustedIdentifier(): void
+    {
+        $finder = $this->createMock(TemplateFinder::class);
+        $finder->expects($this->never())->method('find');
+
+        $renderer = $this->createRenderer($finder, static::createStub(TwigEnvironment::class));
+
+        $this->expectExceptionObject(DocumentV2Exception::invalidDocumentType('../invoice'));
+
+        $renderer->renderToString(
+            new RenderInput(
+                '../invoice',
+                '12345',
+                $this->createOrder(),
+                [InvoiceDataProvider::KEY => $this->createRenderData()],
             ),
             new RenderState(),
             Context::createDefaultContext(),
@@ -148,8 +172,8 @@ class ZugferdXmlRendererTest extends TestCase
     public function testShouldThrowIfRenderDataCantBeFound(): void
     {
         $renderer = $this->createRenderer(
-            $this->createMock(TemplateFinder::class),
-            $this->createMock(TwigEnvironment::class),
+            static::createStub(TemplateFinder::class),
+            static::createStub(TwigEnvironment::class),
         );
 
         $input = new RenderInput(
@@ -160,7 +184,7 @@ class ZugferdXmlRendererTest extends TestCase
         );
 
         $this->expectExceptionObject(
-            DocumentV2Exception::unknownRenderData(InvoiceDataProvider::KEY, AbstractRenderData::class),
+            DocumentV2Exception::unknownRenderData(DocumentMetaProvider::KEY, DocumentMetaRenderData::class),
         );
 
         $renderer->renderToString(
@@ -178,6 +202,7 @@ class ZugferdXmlRendererTest extends TestCase
                 $env,
                 static::createStub(AbstractTranslator::class),
                 static::createStub(AbstractSalesChannelContextFactory::class),
+                new EventDispatcher(),
                 'rootDir',
             ),
             new XmlFormatter(),
@@ -194,19 +219,22 @@ class ZugferdXmlRendererTest extends TestCase
         return $order;
     }
 
-    private function createInput(InvoiceRenderData $data): RenderInput
+    private function createInput(DocumentMetaRenderData $meta, InvoiceRenderData $data): RenderInput
     {
         return new RenderInput(
             DocumentType::INVOICE->value,
             '12345',
             $this->createOrder(),
-            [InvoiceDataProvider::KEY => $data],
+            [
+                DocumentMetaProvider::KEY => $meta,
+                InvoiceDataProvider::KEY => $data,
+            ],
         );
     }
 
-    private function createRenderData(?string $filenamePrefix = null): InvoiceRenderData
+    private function createMeta(?string $filenamePrefix = null): DocumentMetaRenderData
     {
-        return new InvoiceRenderData(
+        return new DocumentMetaRenderData(
             config: new DocumentConfig(
                 pageSize: 'a4',
                 pageOrientation: 'portrait',
@@ -224,6 +252,12 @@ class ZugferdXmlRendererTest extends TestCase
             documentDate: 'date',
             documentNumber: '12345',
             documentComment: null,
+        );
+    }
+
+    private function createRenderData(): InvoiceRenderData
+    {
+        return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,
             buyerReference: '10000',
             buyer: new TradePartyView(

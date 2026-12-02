@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Adapter\Twig;
 use Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Contracts\Service\ResetInterface;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
 use Twig\Loader\LoaderInterface;
@@ -16,7 +17,7 @@ use Twig\TemplateWrapper;
  * @internal
  */
 #[Package('framework')]
-class TwigEnvironment extends Environment
+class TwigEnvironment extends Environment implements ResetInterface
 {
     private ?\DateTimeZone $configuredTimezone = null;
 
@@ -33,7 +34,11 @@ class TwigEnvironment extends Environment
 
     /**
      * Overrides Twig {@see CoreExtension} with SW custom wrapper {@see SwTwigFunction}.
-     * Overrides Twig {@see EscaperRuntime} with SW custom wrapper {@see CachedEscaperRuntime}
+     * Overrides Twig {@see EscaperRuntime} with SW custom wrapper {@see CachedEscaperRuntime}.
+     *
+     * Twig compiles the escape call in two shapes: up to 3.29 it fetches the runtime on every call,
+     * since 3.30 it fetches it once per template into the `$escaper` property. Both are rewritten,
+     * so the escape cache stays in place whichever Twig version is installed.
      */
     public function compile(Node $node): string
     {
@@ -42,7 +47,23 @@ class TwigEnvironment extends Environment
         return strtr($source, [
             'CoreExtension::getAttribute(' => '\Shopware\Core\Framework\Adapter\Twig\SwTwigFunction::getAttribute(',
             '$this->env->getRuntime(\'Twig\\Runtime\\EscaperRuntime\')->escape(' => '\Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime::escape($this->env->getRuntime(\'Twig\\Runtime\\EscaperRuntime\'), ',
+            '$this->escaper->escape(' => '\Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime::escape($this->escaper, ',
         ]);
+    }
+
+    /**
+     * Resets per-request state between requests.
+     *
+     * This is essential for long runner environments (RoadRunner, FrankenPHP, Swoole)
+     * where the same PHP process handles multiple requests. Without reset,
+     * the escape filter cache in CachedEscaperRuntime would grow unbounded,
+     * causing memory leaks, and the globals Twig resolves once per environment
+     * (e.g. the request-dependent Storefront globals) would be served to every later request.
+     */
+    public function reset(): void
+    {
+        CachedEscaperRuntime::resetEscapeCache();
+        $this->resetGlobals();
     }
 
     /**

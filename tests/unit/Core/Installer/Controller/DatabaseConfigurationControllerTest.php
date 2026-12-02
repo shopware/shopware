@@ -6,9 +6,9 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Installer\Controller\DatabaseConfigurationController;
-use Shopware\Core\Installer\Controller\InstallerController;
 use Shopware\Core\Installer\Database\BlueGreenDeploymentService;
 use Shopware\Core\Maintenance\MaintenanceException;
 use Shopware\Core\Maintenance\System\Service\DatabaseConnectionFactory;
@@ -27,12 +27,11 @@ use Twig\Environment;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(DatabaseConfigurationController::class)]
-#[CoversClass(InstallerController::class)]
 class DatabaseConfigurationControllerTest extends TestCase
 {
     use EnvTestBehaviour;
-    use InstallerControllerTestTrait;
 
     private MockObject&Environment $twig;
 
@@ -63,7 +62,7 @@ class DatabaseConfigurationControllerTest extends TestCase
             $this->setupDatabaseAdapter,
             $this->connectionFactory,
         );
-        $this->controller->setContainer($this->getInstallerContainer($this->twig, ['router' => $this->router]));
+        $this->controller->setContainer(InstallerControllerFixture::getInstallerContainer($this->twig, ['router' => $this->router]));
     }
 
     public function testDatabaseGetConfigurationRoute(): void
@@ -88,7 +87,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/database-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'connectionInfo' => $expectedConnectionInfo,
                     'error' => null,
                 ])
@@ -121,7 +120,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/database-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'connectionInfo' => new DatabaseConnectionInformation(),
                     'error' => null,
                 ])
@@ -183,7 +182,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/database-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'connectionInfo' => new DatabaseConnectionInformation(),
                     'error' => 'translated error',
                 ])
@@ -273,7 +272,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/database-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'connectionInfo' => new DatabaseConnectionInformation(),
                     'error' => 'Driver error',
                 ])
@@ -307,7 +306,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/database-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'connectionInfo' => new DatabaseConnectionInformation(),
                     'error' => 'translated error',
                 ])
@@ -344,6 +343,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->translator->expects($this->never())->method('trans');
         $this->blueGreenDeploymentService->expects($this->never())->method('setEnvironmentVariable');
         $this->router->expects($this->never())->method('generate');
+        $this->twig->expects($this->never())->method('render');
 
         $request = Request::create('/installer/database-information', 'POST');
 
@@ -363,6 +363,7 @@ class DatabaseConfigurationControllerTest extends TestCase
     {
         $this->blueGreenDeploymentService->expects($this->never())->method('setEnvironmentVariable');
         $this->router->expects($this->never())->method('generate');
+        $this->twig->expects($this->never())->method('render');
 
         $request = Request::create('/installer/database-information', 'POST');
 
@@ -388,6 +389,7 @@ class DatabaseConfigurationControllerTest extends TestCase
         $this->translator->expects($this->never())->method('trans');
         $this->blueGreenDeploymentService->expects($this->never())->method('setEnvironmentVariable');
         $this->router->expects($this->never())->method('generate');
+        $this->twig->expects($this->never())->method('render');
 
         $request = Request::create('/installer/database-information', 'POST');
 

@@ -38,8 +38,8 @@ use Symfony\Contracts\Cache\CacheInterface;
 /**
  * @internal
  */
-#[CoversClass(CartRuleLoader::class)]
 #[Package('checkout')]
+#[CoversClass(CartRuleLoader::class)]
 class CartRuleLoaderTest extends TestCase
 {
     public function testLoadByTokenCreatesNewCart(): void
@@ -85,6 +85,7 @@ class CartRuleLoaderTest extends TestCase
             ->willReturn(new RuleCollection());
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->method('hasListeners')->willReturn(true);
         $dispatcher
             ->expects($this->exactly(2))
             ->method('dispatch')
@@ -166,6 +167,7 @@ class CartRuleLoaderTest extends TestCase
         ;
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->method('hasListeners')->willReturn(true);
         $dispatcher
             ->expects($this->exactly(2))
             ->method('dispatch')
@@ -238,6 +240,7 @@ class CartRuleLoaderTest extends TestCase
                     '%id%' => 'shipping-method-id',
                     '%name%' => 'Standard',
                     '%reason%' => $reason,
+                    '%deliveryIdentifiers%' => [],
                 ], $parameters);
 
                 return 'Die Versandart "Standard" ist für Ihren aktuellen Warenkorb gesperrt.';

@@ -5,8 +5,12 @@ namespace Shopware\Core\Framework\App;
 use GuzzleHttp\Exception\RequestException;
 use Shopware\Core\Framework\Api\Context\ContextSource;
 use Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException;
+use Shopware\Core\Framework\App\Exception\AppCmsExtensionException;
 use Shopware\Core\Framework\App\Exception\AppNotFoundException;
 use Shopware\Core\Framework\App\Exception\AppRegistrationException;
+use Shopware\Core\Framework\App\Exception\AppRegistrationRejectedException;
+use Shopware\Core\Framework\App\Exception\AppUrlFailedVerificationException;
+use Shopware\Core\Framework\App\Exception\AppValidationRefusedException;
 use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Exception\InvalidAppFlowActionVariableException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeStrategyNotFoundException;
@@ -14,8 +18,11 @@ use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Exception\UserAbortedCommandException;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\App\Validation\Error\Error;
-use Shopware\Core\Framework\App\Validation\Requirements\UnmetRequirement;
+use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
@@ -29,9 +36,13 @@ class AppException extends HttpException
 {
     public const CANNOT_DELETE_COMPOSER_MANAGED = 'FRAMEWORK__APP_CANNOT_DELETE_COMPOSER_MANAGED';
     public const NOT_COMPATIBLE = 'FRAMEWORK__APP_NOT_COMPATIBLE';
+    public const VALIDATION_FAILED = 'FRAMEWORK__APP_VALIDATION_FAILED';
     public const NOT_FOUND = 'FRAMEWORK__APP_NOT_FOUND';
     public const ALREADY_INSTALLED = 'FRAMEWORK__APP_ALREADY_INSTALLED';
     public const REGISTRATION_FAILED = 'FRAMEWORK__APP_REGISTRATION_FAILED';
+    public const APP_REGISTRATION_REJECTED = 'FRAMEWORK__APP_REGISTRATION_REJECTED';
+    public const APP_SECRET_RECOVERY_FAILED = 'FRAMEWORK__APP_SECRET_RECOVERY_FAILED';
+    public const APP_INSTALLATION_INCOMPLETE = 'FRAMEWORK__APP_INSTALLATION_INCOMPLETE';
     public const LICENSE_COULD_NOT_BE_VERIFIED = 'FRAMEWORK__APP_LICENSE_COULD_NOT_BE_VERIFIED';
     public const INVALID_CONFIGURATION = 'FRAMEWORK__APP_INVALID_CONFIGURATION';
     public const JWT_GENERATION_REQUIRES_CUSTOMER_LOGGED_IN = 'FRAMEWORK__APP_JWT_GENERATION_REQUIRES_CUSTOMER_LOGGED_IN';
@@ -50,6 +61,8 @@ class AppException extends HttpException
     public const APP_TAX_PROVIDER_RESPONSE_INVALID = 'FRAMEWORK__APP_TAX_PROVIDER_RESPONSE_INVALID';
     public const USER_ABORTED = 'FRAMEWORK__APP_USER_ABORTED';
     public const CANNOT_READ_FILE = 'FRAMEWORK__APP_CANNOT_READ_FILE';
+    final public const CMS_BLOCK_FILE_MISSING = 'FRAMEWORK__APP_CMS_BLOCK_FILE_MISSING';
+    final public const CMS_BLOCK_OUTSIDE_OF_BLOCKS_DIRECTORY = 'FRAMEWORK__APP_CMS_BLOCK_OUTSIDE_OF_BLOCKS_DIRECTORY';
     public const APP_ACTION_NOT_FOUND = 'FRAMEWORK__APP_ACTION_NOT_FOUND';
     public const JWKS_KEY_NOT_FOUND = 'FRAMEWORK__APP_JWKS_KEY_NOT_FOUND';
     final public const APP_UNALLOWED_HOST = 'APP__UNALLOWED_HOST';
@@ -70,9 +83,13 @@ class AppException extends HttpException
     final public const INVALID_SHOP_ID_CONFIGURATION = 'FRAMEWORK__APP_INVALID_SHOP_ID_CONFIGURATION';
     final public const SHOP_ID_CHANGE_STRATEGY_NOT_FOUND = 'FRAMEWORK__APP_SHOP_ID_CHANGE_STRATEGY_NOT_FOUND';
     final public const APP_URL_INVALID = 'FRAMEWORK__APP_URL_INVALID';
+    final public const APP_URL_FAILED_VERIFICATION = 'FRAMEWORK__APP_URL_FAILED_VERIFICATION';
+    final public const APP_URL_VERIFICATION_UNAVAILABLE = 'FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE';
     final public const MANIFEST_NOT_FOUND = 'FRAMEWORK__APP_MANIFEST_NOT_FOUND';
     final public const APP_REQUIREMENTS_NOT_MET = 'FRAMEWORK__APP_REQUIREMENTS_NOT_MET';
     final public const RE_REGISTRATION_FAILED = 'FRAMEWORK__APP_RE_REGISTRATION_FAILED';
+    final public const CAPABILITY_NOT_GRANTED = 'FRAMEWORK__APP_CAPABILITY_NOT_GRANTED';
+    final public const APP_SYSTEM_REQUEST_NOT_ALLOWED = 'FRAMEWORK__APP_SYSTEM_REQUEST_NOT_ALLOWED';
 
     /**
      * @internal will be removed once store extensions are installed over composer
@@ -89,11 +106,30 @@ class AppException extends HttpException
 
     public static function notCompatible(string $pluginName): self
     {
-        return new self(
+        $error = new IncompatibleAppError($pluginName);
+
+        return new AppValidationRefusedException(
             Response::HTTP_BAD_REQUEST,
-            self::NOT_COMPATIBLE,
-            'App {{ name }} is not compatible with this Shopware version',
-            ['name' => $pluginName]
+            $error->getErrorCode(),
+            $error->getMessage(),
+            $error->getParameters()
+        );
+    }
+
+    /**
+     * @param non-empty-list<Error> $errors
+     */
+    public static function validationFailedFromErrors(array $errors): AppValidationRefusedException
+    {
+        return new AppValidationRefusedException(
+            Response::HTTP_BAD_REQUEST,
+            self::VALIDATION_FAILED,
+            implode("\n", array_map(static fn (Error $error): string => $error->getMessage(), $errors)),
+            ['errors' => array_map(static fn (Error $error): array => [
+                'code' => $error->getErrorCode(),
+                'message' => $error->getMessage(),
+                'parameters' => $error->getParameters(),
+            ], $errors)]
         );
     }
 
@@ -142,6 +178,37 @@ class AppException extends HttpException
         );
     }
 
+    public static function appRegistrationRejected(string $appName, string $reason, ?\Throwable $previous = null): self
+    {
+        return new AppRegistrationRejectedException(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::APP_REGISTRATION_REJECTED,
+            'App registration for "{{ appName }}" failed: {{ reason }}',
+            ['appName' => $appName, 'reason' => $reason],
+            $previous
+        );
+    }
+
+    public static function appSecretRecoveryFailed(string $appName): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::APP_SECRET_RECOVERY_FAILED,
+            'App "{{ appName }}" did not accept any saved credential candidate. The pending recovery state was kept; retry "bin/console app:secret:rotate {{ appName }}" or "bin/console app:install {{ appName }}". If the registration is permanently lost, run the "reinstall-apps" shop ID change strategy.',
+            ['appName' => $appName]
+        );
+    }
+
+    public static function appInstallationIncomplete(string $appName): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::APP_INSTALLATION_INCOMPLETE,
+            'App "{{ appName }}" has an unfinished installation and cannot be rotated. Run "bin/console app:install {{ appName }}" to complete it — that also recovers the credentials.',
+            ['appName' => $appName]
+        );
+    }
+
     public static function licenseCouldNotBeVerified(string $appName, ?\Throwable $previous = null): self
     {
         return new self(
@@ -161,6 +228,15 @@ class AppException extends HttpException
             'Configuration of app "{{ appName }}" is invalid: {{ error }}',
             ['appName' => $appName, 'error' => $error->getMessage()],
             $previous
+        );
+    }
+
+    public static function appSystemRequestNotAllowed(string $reason): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::APP_SYSTEM_REQUEST_NOT_ALLOWED,
+            $reason,
         );
     }
 
@@ -375,6 +451,36 @@ class AppException extends HttpException
         );
     }
 
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function cmsBlockFileMissing(string $blockName, string $fileName): self|AppCmsExtensionException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new AppCmsExtensionException(\sprintf('File "%s" for block "%s" is missing', $fileName, $blockName));
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CMS_BLOCK_FILE_MISSING,
+            'File "{{ fileName }}" for block "{{ blockName }}" is missing',
+            ['blockName' => $blockName, 'fileName' => $fileName]
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function cmsBlockOutsideOfBlocksDirectory(string $blockName): self|AppCmsExtensionException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new AppCmsExtensionException(\sprintf('Block "%s" is outside of the cms/blocks directory', $blockName));
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CMS_BLOCK_OUTSIDE_OF_BLOCKS_DIRECTORY,
+            'Block "{{ blockName }}" is outside of the cms/blocks directory',
+            ['blockName' => $blockName]
+        );
+    }
+
     public static function actionNotFound(): self
     {
         return new self(
@@ -546,6 +652,16 @@ class AppException extends HttpException
         );
     }
 
+    public static function capabilityNotGranted(string $appName, string $permission): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::CAPABILITY_NOT_GRANTED,
+            'App "{{ appName }}" has not been granted the "{{ permission }}" permission.',
+            ['appName' => $appName, 'permission' => $permission]
+        );
+    }
+
     public static function shopIdChangeSuggested(ShopId $shopId, FingerprintComparisonResult $comparisonResult): self
     {
         return new ShopIdChangeSuggestedException($shopId, $comparisonResult);
@@ -580,6 +696,34 @@ class AppException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::APP_URL_INVALID,
             'APP_URL is invalid: ' . $reason
+        );
+    }
+
+    public static function appUrlFailedVerification(VerificationState $state): self
+    {
+        if ($state->is(VerificationStatus::SOFT_FAIL)) {
+            return new AppUrlFailedVerificationException(
+                Response::HTTP_SERVICE_UNAVAILABLE,
+                self::APP_URL_VERIFICATION_UNAVAILABLE,
+                'APP_URL "{{ appUrl }}" could not be reached. Try again later, or run bin/console app:url:verify for details.',
+                ['appUrl' => $state->appUrl]
+            );
+        }
+
+        if ($state->statusCode === null) {
+            return new AppUrlFailedVerificationException(
+                Response::HTTP_BAD_GATEWAY,
+                self::APP_URL_FAILED_VERIFICATION,
+                'APP_URL "{{ appUrl }}" could not be verified. Run bin/console app:url:verify for details.',
+                ['appUrl' => $state->appUrl]
+            );
+        }
+
+        return new AppUrlFailedVerificationException(
+            Response::HTTP_BAD_GATEWAY,
+            self::APP_URL_FAILED_VERIFICATION,
+            'APP_URL "{{ appUrl }}" did not answer the verification request as expected (HTTP {{ statusCode }}). Check that APP_URL points to this installation and is not blocked.',
+            ['appUrl' => $state->appUrl, 'statusCode' => $state->statusCode]
         );
     }
 
@@ -618,26 +762,6 @@ class AppException extends HttpException
             'Failed to re-register {{ count }} app(s): {{ apps }}. After resolving the issue, '
             . 'run the shop ID change strategy "reinstall-apps" again.',
             ['count' => (string) \count($failedAppNames), 'apps' => implode(', ', $failedAppNames)]
-        );
-    }
-
-    public static function requirementsNotMet(UnmetRequirement ...$violations): self
-    {
-        $violationDetails = array_map(
-            fn (UnmetRequirement $v) => \sprintf(
-                'App "%s" - Requirement "%s": %s',
-                $v->appName,
-                $v->requirementName,
-                $v->actionableResolution
-            ),
-            $violations
-        );
-
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::APP_REQUIREMENTS_NOT_MET,
-            'The app requirements are not met: {{ violations }}',
-            ['violations' => implode('; ', $violationDetails)]
         );
     }
 }

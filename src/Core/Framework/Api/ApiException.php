@@ -2,6 +2,8 @@
 
 namespace Shopware\Core\Framework\Api;
 
+use League\OAuth2\Server\Exception\OAuthServerException;
+use Shopware\Core\Framework\Api\ApiDefinition\ApiDefinitionGeneratorNotFoundException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\Exception\InvalidContextSourceException;
 use Shopware\Core\Framework\Api\Exception\ExpectationFailedException;
@@ -12,14 +14,17 @@ use Shopware\Core\Framework\Api\Exception\LiveVersionDeleteException;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\Exception\NoEntityClonedException;
 use Shopware\Core\Framework\Api\Exception\ResourceNotFoundException;
+use Shopware\Core\Framework\Api\OAuth\OAuthResource;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\MissingReverseAssociation;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\Exception\SalesChannelNotFoundException;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException as SymfonyHttpException;
@@ -39,6 +44,7 @@ class ApiException extends HttpException
     public const API_NOT_EXISTING_RELATION_EXCEPTION = 'FRAMEWORK__NOT_EXISTING_RELATION_EXCEPTION';
     public const API_UNSUPPORTED_OPERATION_EXCEPTION = 'FRAMEWORK__UNSUPPORTED_OPERATION_EXCEPTION';
     public const API_UNSUPPORTED_STORE_API_SCHEMA_ENDPOINT = 'FRAMEWORK__UNSUPPORTED_STORE_API_SCHEMA_ENDPOINT';
+    public const API_UNSUPPORTED_STORE_API_SCHEMA_MIGRATION_SCOPE = 'FRAMEWORK__API_UNSUPPORTED_STORE_API_SCHEMA_MIGRATION_SCOPE';
     public const API_INVALID_VERSION_ID = 'FRAMEWORK__INVALID_VERSION_ID';
     public const API_TYPE_PARAMETER_INVALID = 'FRAMEWORK__API_TYPE_PARAMETER_INVALID';
     public const API_APP_ID_PARAMETER_IS_MISSING = 'FRAMEWORK__APP_ID_PARAMETER_IS_MISSING';
@@ -47,6 +53,8 @@ class ApiException extends HttpException
     public const API_SHIPPING_COSTS_PARAMETER_IS_MISSING = 'FRAMEWORK__API_SHIPPING_COSTS_PARAMETER_IS_MISSING';
     public const API_UNABLE_GENERATE_BUNDLE = 'FRAMEWORK__API_UNABLE_GENERATE_BUNDLE';
     public const API_INVALID_ACCESS_KEY_EXCEPTION = 'FRAMEWORK__API_INVALID_ACCESS_KEY';
+    public const API_OAUTH_INVALID_REDIRECT_URI = 'FRAMEWORK__OAUTH_INVALID_REDIRECT_URI';
+    public const API_OAUTH_INSECURE_REDIRECT_URI = 'FRAMEWORK__OAUTH_INSECURE_REDIRECT_URI';
     public const API_INVALID_ACCESS_KEY_IDENTIFIER_EXCEPTION = 'FRAMEWORK__API_INVALID_ACCESS_KEY_IDENTIFIER';
     public const API_INVALID_SYNC_RESOLVERS = 'FRAMEWORK__API_INVALID_SYNC_RESOLVERS';
     public const API_SALES_CHANNEL_MAINTENANCE_MODE = 'FRAMEWORK__API_SALES_CHANNEL_MAINTENANCE_MODE';
@@ -62,6 +70,10 @@ class ApiException extends HttpException
     public const API_MISSING_REQUEST_PARAMETER_CODE = 'FRAMEWORK__API_REQUEST_PARAMETER_MISSING';
     public const API_INVALID_IDS_PARAMETER = 'FRAMEWORK__API_INVALID_IDS_PARAMETER';
     public const INVALID_SCHEMA_FOR_DEFINITION = 'FRAMEWORK__API_INVALID_SCHEMA_FOR_DEFINITION';
+    public const API_DEFINITION_GENERATOR_NOT_FOUND = 'FRAMEWORK__API_DEFINITION_GENERATOR_NOT_FOUND';
+    public const API_EXPECTATION_NOT_SUPPORTED = 'FRAMEWORK__API_EXPECTATION_NOT_SUPPORTED';
+    public const API_INVALID_CLONE_OVERWRITE = 'FRAMEWORK__API_INVALID_CLONE_OVERWRITE';
+    public const API_APP_HAS_NO_ROLES = 'FRAMEWORK__API_APP_HAS_NO_ROLES';
 
     /**
      * @param list<array{pointer: string, entity: string}> $exceptions
@@ -173,6 +185,14 @@ class ApiException extends HttpException
         return new UnsupportedMediaTypeHttpException(\sprintf('The Content-Type "%s" is unsupported.', $contentType));
     }
 
+    /**
+     * @param array<string> $contentTypes
+     */
+    public static function unsupportedResponseMediaTypes(array $contentTypes): UnsupportedMediaTypeHttpException
+    {
+        return new UnsupportedMediaTypeHttpException(\sprintf('All provided media types are unsupported. (%s)', implode(', ', $contentTypes)));
+    }
+
     public static function badRequest(string $message): SymfonyHttpException
     {
         return new BadRequestHttpException($message);
@@ -194,6 +214,28 @@ class ApiException extends HttpException
     public static function noEntityCloned(string $entity, string $id): ShopwareHttpException
     {
         return new NoEntityClonedException($entity, $id);
+    }
+
+    public static function invalidCloneOverwrite(string $propertyPath): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::API_INVALID_CLONE_OVERWRITE,
+            'The value of "{{ propertyPath }}" is not allowed in clone overwrites.',
+            ['propertyPath' => $propertyPath]
+        );
+    }
+
+    public static function expectationNotSupported(): self
+    {
+        return new self(
+            Response::HTTP_EXPECTATION_FAILED,
+            self::API_EXPECTATION_NOT_SUPPORTED,
+            \sprintf(
+                'The "%s" header is not supported on endpoints that do not require authentication. Send it with an authenticated Admin API request.',
+                PlatformRequest::HEADER_EXPECT_PACKAGES
+            )
+        );
     }
 
     /**
@@ -368,6 +410,19 @@ class ApiException extends HttpException
         );
     }
 
+    /**
+     * @param list<string> $supportedScopes
+     */
+    public static function unsupportedStoreApiSchemaMigrationScope(string $scope, array $supportedScopes): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::API_UNSUPPORTED_STORE_API_SCHEMA_MIGRATION_SCOPE,
+            'Unsupported Store API schema migration scope "{{ scope }}". Supported scopes are: {{ supportedScopes }}.',
+            ['scope' => $scope, 'supportedScopes' => implode(', ', $supportedScopes)],
+        );
+    }
+
     public static function invalidSchemaForDefinition(EntityDefinition $definition, string $message): self
     {
         return new self(
@@ -393,6 +448,57 @@ class ApiException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::API_INVALID_ACCESS_KEY_IDENTIFIER_EXCEPTION,
             'Given identifier for access key is invalid.',
+        );
+    }
+
+    public static function invalidOAuthRedirectUri(\Throwable $previous): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::API_OAUTH_INVALID_REDIRECT_URI,
+            'Redirect URL is not registered for this application.',
+            previous: $previous,
+        );
+    }
+
+    /**
+     * Like {@see self::invalidOAuthRedirectUri()}, the error is shown to the user instead of being sent to the redirect URI (RFC 6749 §4.1.2.1).
+     */
+    public static function insecureOAuthRedirectUri(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::API_OAUTH_INSECURE_REDIRECT_URI,
+            'Redirect URL must use https. Plain http is only allowed for localhost and loopback IP addresses.',
+        );
+    }
+
+    /**
+     * RFC 8707 `invalid_target`, rendered by the OAuth endpoints as OAuth error.
+     */
+    public static function oauthInvalidTarget(string $hint): OAuthServerException
+    {
+        return new OAuthServerException(
+            'The requested resource is invalid, unknown, or does not match the authorization request.',
+            OAuthResource::ERROR_CODE_INVALID_TARGET,
+            OAuthResource::ERROR_INVALID_TARGET,
+            Response::HTTP_BAD_REQUEST,
+            $hint
+        );
+    }
+
+    /**
+     * A token bound to a resource (RFC 8707) was sent to another route.
+     * Keeps the error code of {@see OAuthServerException::accessDenied()} the other bearer token errors use.
+     */
+    public static function oauthTokenNotValidForResource(): OAuthServerException
+    {
+        return new OAuthServerException(
+            'The access token is not valid for this resource.',
+            9,
+            'invalid_token',
+            Response::HTTP_UNAUTHORIZED,
+            'The token was issued for the MCP endpoint and is accepted there only.'
         );
     }
 
@@ -430,6 +536,15 @@ class ApiException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::API_ROUTES_ARE_LOADED_ALREADY,
             'API routes are already loaded',
+        );
+    }
+
+    public static function appHasNoRoles(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::API_APP_HAS_NO_ROLES,
+            'An app has no roles of its own, the roles of its integration have to be used.',
         );
     }
 
@@ -494,6 +609,21 @@ class ApiException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::API_INVALID_IDS_PARAMETER,
             'Parameter `ids` is no array or empty',
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function apiDefinitionGeneratorNotFound(string $format): self|ApiDefinitionGeneratorNotFoundException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new ApiDefinitionGeneratorNotFoundException($format);
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::API_DEFINITION_GENERATOR_NOT_FOUND,
+            'Definition generator for format "{{ format }}" not found.',
+            ['format' => $format]
         );
     }
 }

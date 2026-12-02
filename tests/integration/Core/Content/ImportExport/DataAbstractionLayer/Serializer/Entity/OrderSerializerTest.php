@@ -63,7 +63,7 @@ class OrderSerializerTest extends TestCase
 
         $serialized = iterator_to_array($this->serializer->serialize($config, $orderDefinition, $order));
 
-        static::assertNotEmpty($serialized);
+        static::assertNotCount(0, $serialized);
 
         // assert values
         static::assertSame($serialized['id'], $order->getId());
@@ -88,7 +88,7 @@ class OrderSerializerTest extends TestCase
         static::assertNotNull($deliveries = $order->getDeliveries());
         static::assertNotNull($delivery = $deliveries->first());
 
-        static::assertNotEmpty($serialized['deliveries']);
+        static::assertNotCount(0, $serialized['deliveries']);
         static::assertSame($serialized['deliveries']['trackingCodes'], implode('|', $delivery->getTrackingCodes()));
         static::assertSame($serialized['deliveries']['shippingOrderAddress'], $delivery->getShippingOrderAddress());
         static::assertSame($serialized['deliveries']['stateMachineState'], $delivery->getStateMachineState());
@@ -155,7 +155,7 @@ class OrderSerializerTest extends TestCase
             'transactions.shippingMethod',
         ]);
 
-        $order = $this->orderRepository->search($criteria, $this->context)->first();
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->first();
 
         static::assertInstanceOf(OrderEntity::class, $order);
 
@@ -205,13 +205,13 @@ class OrderSerializerTest extends TestCase
      */
     private function getTransactionData(array $orderData): array
     {
-        $paymentMethod = static::getContainer()->get('payment_method.repository')->search(new Criteria(), $this->context)->first();
+        $paymentMethod = static::getContainer()->get('payment_method.repository')->search(new Criteria(), $this->context)->getEntities()->first();
         $paymentMethodId = null;
         if ($paymentMethod instanceof PaymentMethodEntity) {
             $paymentMethodId = $paymentMethod->getId();
         }
 
-        $stateMachineState = static::getContainer()->get('state_machine_state.repository')->search(new Criteria(), $this->context)->first();
+        $stateMachineState = static::getContainer()->get('state_machine_state.repository')->search(new Criteria(), $this->context)->getEntities()->first();
         $stateMachineStateId = null;
         if ($stateMachineState instanceof StateMachineStateEntity) {
             $stateMachineStateId = $stateMachineState->getId();

@@ -96,6 +96,7 @@ class Generator extends TestCase
             $salesChannel->setNavigationCategoryId(self::NAVIGATION_CATEGORY);
             $salesChannel->setTaxCalculationType(self::TAX_CALCULATION_TYPE);
             $salesChannel->setNavigationCategoryDepth(2);
+            $salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
         }
 
         if (!$currency) {
@@ -263,7 +264,8 @@ class Generator extends TestCase
             $deliveryDate,
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
-            $calculatedPrice
+            $calculatedPrice,
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart->addDeliveries(new DeliveryCollection([$delivery]));

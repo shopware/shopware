@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\MissingMigrationTests;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubFile;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPlatform;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPullRequest;
@@ -16,6 +17,7 @@ use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPullRequest;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(MissingMigrationTests::class)]
 class MissingMigrationTestsTest extends TestCase
 {
@@ -68,6 +70,32 @@ class MissingMigrationTestsTest extends TestCase
             [],
             0,
         ];
+    }
+
+    #[TestDox('A moved migration test satisfies the rule for the migration it accompanies')]
+    public function testRenamedMigrationTestCountsAsCoverage(): void
+    {
+        $context = new Context(new StubPlatform(new StubPullRequest([
+            new StubFile('src/Core/Migration/V6_8/Migration1752000000AddFoo.php', File::STATUS_ADDED),
+            new StubFile('tests/migration/Core/V6_8/Migration1752000000AddFooTest.php', File::STATUS_RENAMED),
+        ])));
+
+        (new MissingMigrationTests())($context);
+
+        static::assertFalse($context->hasReports());
+    }
+
+    #[TestDox('A deleted migration test does not satisfy the rule')]
+    public function testRemovedMigrationTestDoesNotCount(): void
+    {
+        $context = new Context(new StubPlatform(new StubPullRequest([
+            new StubFile('src/Core/Migration/V6_8/Migration1752000000AddFoo.php', File::STATUS_ADDED),
+            new StubFile('tests/migration/Core/V6_8/Migration1752000000AddFooTest.php', File::STATUS_REMOVED),
+        ])));
+
+        (new MissingMigrationTests())($context);
+
+        static::assertCount(1, $context->getFailures());
     }
 
     #[TestDox('Only added migration files trigger the rule, modifications do not')]

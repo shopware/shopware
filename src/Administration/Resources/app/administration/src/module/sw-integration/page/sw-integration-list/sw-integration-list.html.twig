@@ -5,14 +5,7 @@
         {% block sw_integration_list_smart_bar_header_title %}
         <h2>
             {% block sw_integration_list_smart_bar_header_title_text %}
-            <span>{{ $t('sw-settings.index.title') }}</span>
-
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="12px"
-            />
-
-            <span>{{ $t('sw-integration.general.headlineIntegrations') }}</span>
+            {{ $t('sw-integration.general.headlineIntegrations') }}
             {% endblock %}
         </h2>
         {% endblock %}
@@ -61,7 +54,7 @@
                 {% block sw_integration_list_detail_modal %}
                 <sw-modal
                     v-if="currentIntegration"
-                    size="550px"
+                    size="650px"
                     class="sw-integration-list__detail"
                     :is-loading="isModalLoading"
                     :title="showSecretAccessKey ? $t('sw-integration.detail.detailModalTitle') : $t('sw-integration.detail.detailModalTitleEdit') + ' ' + currentIntegration.label"
@@ -207,7 +200,7 @@
 
                 {% block sw_integration_list_mcp_modal %}
                 <sw-modal
-                    v-if="feature.isActive('MCP_SERVER') && mcpIntegration"
+                    v-if="mcpIntegration"
                     class="sw-integration-list__mcp-modal"
                     :title="$t('sw-integration.mcp.modalTitle') + ': ' + mcpIntegration.label"
                     @modal-close="onCloseMcpModal"
@@ -321,7 +314,6 @@
 
                         {% block sw_integration_list_grid_inner_slot_columns_actions_edit_mcp %}
                         <sw-context-menu-item
-                            v-if="feature.isActive('MCP_SERVER')"
                             class="sw_integration_list__edit-mcp-action"
                             :disabled="!acl.can('integration_mcp.editor')"
                             @click="onShowMcpModal(item)"
@@ -352,7 +344,6 @@
                             {% block sw_integration_list_grid_inner_slot_delete_modal_confirmtext %}
                             <p>
                                 {{ $t('sw-integration.detail.confirmDelete') }}
-                                "{{ item.label }}"
                             </p>
                             {% endblock %}
 
@@ -384,10 +375,26 @@
                 {% block sw_product_list_empty_state %}
                 <mt-empty-state
                     v-else
+                    centered
                     :icon="$route.meta.$module.icon"
                     :headline="$t('sw-integration.list.messageEmpty')"
                     :description="$t('sw-integration.list.sublineEmpty')"
-                />
+                >
+                    <template #button>
+                        <mt-button
+                            v-tooltip="{
+                                message: $t('sw-privileges.tooltip.warning'),
+                                disabled: acl.can('integration.creator'),
+                                showOnDisabledElements: true
+                            }"
+                            variant="primary"
+                            :disabled="!acl.can('integration.creator')"
+                            @click="onCreateIntegration"
+                        >
+                            {{ $t('sw-integration.general.buttonCreateIntegration') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
                 {% endblock %}
                 {% endblock %}
             </mt-card>

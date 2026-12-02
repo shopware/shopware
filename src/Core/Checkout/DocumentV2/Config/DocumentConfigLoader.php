@@ -2,15 +2,18 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Config;
 
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
+use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryCollection;
@@ -24,7 +27,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * Loads the merged document configuration (global + sales-channel override)
  * for a document type. Reads typed columns directly; falls back to the JSON
  * `config` blob only for fields not yet migrated to columns.
- * Sales-channel non-null values override global.
+ * Sales-channel configured values override global. For the filename prefix,
+ * suffix, and infixes, '' counts as unconfigured.
  *
  * @internal
  */
@@ -65,8 +69,6 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
     private array $bundles = [];
 
     /**
-     * @internal
-     *
      * @param EntityRepository<DocumentBaseConfigCollection> $documentConfigRepository
      * @param EntityRepository<CountryCollection> $countryRepository
      * @param EntityRepository<MediaCollection> $mediaRepository
@@ -76,6 +78,7 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         private readonly EntityRepository $countryRepository,
         private readonly EntityRepository $mediaRepository,
         private readonly SystemConfigService $systemConfigService,
+        private readonly DocumentTypeRegistry $documentTypeRegistry,
     ) {
     }
 
@@ -114,27 +117,17 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
             return $cached;
         }
 
-        $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('documentType.technicalName', $documentType))
-            ->addAssociation('logo');
-
-        $criteria->getAssociation('salesChannels')
-            ->addFilter(new EqualsFilter('salesChannelId', $salesChannelId));
-
-        $rows = $this->documentConfigRepository->search($criteria, $context)->getEntities();
-
-        $globalRow = $rows->filterByProperty('global', true)->first();
-        $salesChannelRow = $rows
-            ->filter(static fn (DocumentBaseConfigEntity $row): bool => ((int) $row->getSalesChannels()?->count()) > 0)
-            ->first();
+        $criteria = (new Criteria())->addAssociation('logo');
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, $criteria);
 
         $legacyConfig = $this->mergeJsonConfig($globalRow, $salesChannelRow);
         $systemConfigCompanyInfo = $this->resolveCompanyInfoFromSystemConfig($salesChannelId);
         $effectiveCompanyInfo = $systemConfigCompanyInfo ?? $legacyConfig;
+        $appConfig = $this->documentTypeRegistry->getAppConfig($documentType);
 
-        $documentConfig = $this->buildDocumentConfig($globalRow, $salesChannelRow, $systemConfigCompanyInfo, $documentType, $context);
+        $documentConfig = $this->buildDocumentConfig($globalRow, $salesChannelRow, $systemConfigCompanyInfo, $documentType, $context, $appConfig);
         $companyInfo = $this->buildDocumentCompanyInfo($effectiveCompanyInfo, $context, $documentType);
-        $displayOptions = $this->buildDisplayOptions($globalRow, $salesChannelRow, $legacyConfig);
+        $displayOptions = $this->buildDisplayOptions($globalRow, $salesChannelRow, $legacyConfig, $appConfig);
 
         $bundle = new DocumentConfigBundle(
             config: $documentConfig,
@@ -146,6 +139,65 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         $this->bundles[$documentType] ??= [];
 
         return $this->bundles[$documentType][$salesChannelId] = $bundle;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function loadLegacyConfig(string $documentType, string $salesChannelId, Context $context): array
+    {
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, new Criteria());
+
+        return $this->mergeJsonConfig($globalRow, $salesChannelRow);
+    }
+
+    /**
+     * @param array<string, mixed> $global
+     * @param array<string, mixed> $salesChannel
+     *
+     * @return array<string, string>
+     */
+    public static function mergeFilenameInfixes(array $global, array $salesChannel): array
+    {
+        return array_merge(self::configuredFilenameInfixes($global), self::configuredFilenameInfixes($salesChannel));
+    }
+
+    /**
+     * @param array<string, mixed> $infixes
+     *
+     * @return array<string, string>
+     */
+    public static function configuredFilenameInfixes(array $infixes): array
+    {
+        $configured = [];
+        foreach ($infixes as $format => $infix) {
+            if (\is_scalar($infix) && (string) $infix !== '') {
+                $configured[(string) $format] = (string) $infix;
+            }
+        }
+
+        return $configured;
+    }
+
+    /**
+     * @return array{?DocumentBaseConfigEntity, ?DocumentBaseConfigEntity}
+     */
+    private function loadConfigRows(string $documentType, string $salesChannelId, Context $context, Criteria $criteria): array
+    {
+        $criteria->addFilter(
+            new EqualsFilter('typeName', $documentType),
+            new OrFilter([
+                new EqualsFilter('global', true),
+                new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
+            ]),
+        );
+
+        $rows = $this->documentConfigRepository->search($criteria, $context)->getEntities();
+
+        return [
+            $rows->filterByProperty('global', true)->first(),
+            $rows->filterByProperty('global', false)->first(),
+        ];
     }
 
     /**
@@ -175,14 +227,31 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
 
     /**
      * @param array<string, mixed>|null $systemConfigCompanyInfo
+     * @param array<string, scalar> $appConfig
      */
     private function buildDocumentConfig(
         ?DocumentBaseConfigEntity $globalRow,
         ?DocumentBaseConfigEntity $salesChannelRow,
         ?array $systemConfigCompanyInfo,
         string $documentType,
-        Context $context
+        Context $context,
+        array $appConfig,
     ): DocumentConfig {
+        if ($globalRow === null && $salesChannelRow === null) {
+            if (DocumentType::tryFrom($documentType) !== null || !$this->documentTypeRegistry->supports($documentType)) {
+                throw DocumentV2Exception::invalidDocumentType($documentType);
+            }
+
+            return new DocumentConfig(
+                pageSize: (string) ($appConfig['pageSize'] ?? 'a4'),
+                pageOrientation: (string) ($appConfig['pageOrientation'] ?? 'portrait'),
+                itemsPerPage: (int) ($appConfig['itemsPerPage'] ?? 10),
+                filenamePrefix: isset($appConfig['filenamePrefix']) ? (string) $appConfig['filenamePrefix'] : null,
+                filenameSuffix: isset($appConfig['filenameSuffix']) ? (string) $appConfig['filenameSuffix'] : null,
+                logo: $this->resolveLogo(null, null, $systemConfigCompanyInfo, $context),
+            );
+        }
+
         $pageSize = $salesChannelRow?->getPageSize() ?? $globalRow?->getPageSize() ?? '';
         $pageOrientation = $salesChannelRow?->getPageOrientation() ?? $globalRow?->getPageOrientation() ?? '';
         $itemsPerPage = $salesChannelRow?->getItemsPerPage() ?? $globalRow?->getItemsPerPage() ?? 0;
@@ -198,8 +267,12 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
             pageSize: $pageSize,
             pageOrientation: $pageOrientation,
             itemsPerPage: $itemsPerPage,
-            filenamePrefix: $salesChannelRow?->getFilenamePrefix() ?? $globalRow?->getFilenamePrefix(),
-            filenameSuffix: $salesChannelRow?->getFilenameSuffix() ?? $globalRow?->getFilenameSuffix(),
+            filenamePrefix: self::firstConfiguredValue($salesChannelRow?->getFilenamePrefix(), $globalRow?->getFilenamePrefix()),
+            filenameSuffix: self::firstConfiguredValue($salesChannelRow?->getFilenameSuffix(), $globalRow?->getFilenameSuffix()),
+            filenameInfixes: self::mergeFilenameInfixes(
+                $globalRow?->getFilenameInfixes() ?? [],
+                $salesChannelRow?->getFilenameInfixes() ?? [],
+            ),
             logo: $logo,
         );
     }
@@ -280,25 +353,35 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
 
     /**
      * @param array<string, mixed> $legacyConfig
+     * @param array<string, scalar> $appConfig
      */
     private function buildDisplayOptions(
         ?DocumentBaseConfigEntity $globalRow,
         ?DocumentBaseConfigEntity $salesChannelRow,
         array $legacyConfig,
+        array $appConfig,
     ): DocumentDisplayOptions {
         return new DocumentDisplayOptions(
-            displayHeader: $salesChannelRow?->getDisplayHeader() ?? $globalRow?->getDisplayHeader() ?? false,
-            displayFooter: $salesChannelRow?->getDisplayFooter() ?? $globalRow?->getDisplayFooter() ?? false,
-            displayPageCount: $salesChannelRow?->getDisplayPageCount() ?? $globalRow?->getDisplayPageCount() ?? false,
-            displayCompanyAddress: $salesChannelRow?->getDisplayCompanyAddress() ?? $globalRow?->getDisplayCompanyAddress() ?? false,
-            displayReturnAddress: $salesChannelRow?->getDisplayReturnAddress() ?? $globalRow?->getDisplayReturnAddress() ?? false,
-            displayCustomerVatId: $salesChannelRow?->getDisplayCustomerVatId() ?? $globalRow?->getDisplayCustomerVatId() ?? false,
-            displayLineItems: (bool) ($legacyConfig['displayLineItems'] ?? false),
-            displayLineItemPosition: (bool) ($legacyConfig['displayLineItemPosition'] ?? false),
-            displayPrices: (bool) ($legacyConfig['displayPrices'] ?? false),
-            displayDivergentDeliveryAddress: (bool) ($legacyConfig['displayDivergentDeliveryAddress'] ?? false),
+            displayHeader: $this->resolveFlag($appConfig, 'displayHeader', $salesChannelRow?->getDisplayHeader() ?? $globalRow?->getDisplayHeader()),
+            displayFooter: $this->resolveFlag($appConfig, 'displayFooter', $salesChannelRow?->getDisplayFooter() ?? $globalRow?->getDisplayFooter()),
+            displayPageCount: $this->resolveFlag($appConfig, 'displayPageCount', $salesChannelRow?->getDisplayPageCount() ?? $globalRow?->getDisplayPageCount()),
+            displayCompanyAddress: $this->resolveFlag($appConfig, 'displayCompanyAddress', $salesChannelRow?->getDisplayCompanyAddress() ?? $globalRow?->getDisplayCompanyAddress()),
+            displayReturnAddress: $this->resolveFlag($appConfig, 'displayReturnAddress', $salesChannelRow?->getDisplayReturnAddress() ?? $globalRow?->getDisplayReturnAddress()),
+            displayCustomerVatId: $this->resolveFlag($appConfig, 'displayCustomerVatId', $salesChannelRow?->getDisplayCustomerVatId() ?? $globalRow?->getDisplayCustomerVatId()),
+            displayLineItems: $this->resolveFlag($appConfig, 'displayLineItems', $legacyConfig['displayLineItems'] ?? null),
+            displayLineItemPosition: $this->resolveFlag($appConfig, 'displayLineItemPosition', $legacyConfig['displayLineItemPosition'] ?? null),
+            displayPrices: $this->resolveFlag($appConfig, 'displayPrices', $legacyConfig['displayPrices'] ?? null),
+            displayDivergentDeliveryAddress: $this->resolveFlag($appConfig, 'displayDivergentDeliveryAddress', $legacyConfig['displayDivergentDeliveryAddress'] ?? null),
             deliveryCountries: $legacyConfig['deliveryCountries'] ?? [],
         );
+    }
+
+    /**
+     * @param array<string, scalar> $appConfig
+     */
+    private function resolveFlag(array $appConfig, string $key, mixed $merchantValue): bool
+    {
+        return (bool) ($appConfig[$key] ?? $merchantValue ?? false);
     }
 
     /**
@@ -315,6 +398,23 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         }
 
         return $merged;
+    }
+
+    /**
+     * '' counts as unconfigured: the prefix/suffix columns default to '', so
+     * admin-created rows carry '' even when the merchant never entered a value.
+     */
+    private static function firstConfiguredValue(?string $salesChannelValue, ?string $globalValue): ?string
+    {
+        if ($salesChannelValue !== null && $salesChannelValue !== '') {
+            return $salesChannelValue;
+        }
+
+        if ($globalValue !== null && $globalValue !== '') {
+            return $globalValue;
+        }
+
+        return null;
     }
 
     /**

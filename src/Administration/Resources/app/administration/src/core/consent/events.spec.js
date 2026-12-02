@@ -22,6 +22,11 @@ describe('src/core/consent/events.ts', () => {
         expect(consentEvent.timestamp).toBeInstanceOf(Date);
     });
 
+    /**
+     * Consent events reached Amplitude out of order because they shared timestamps.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/15587
+     */
     it('creates consent events with strictly increasing timestamps', () => {
         jest.setSystemTime(new Date('2026-01-01T10:00:00.000Z'));
 
@@ -40,20 +45,14 @@ describe('src/core/consent/events.ts', () => {
         const emitSpy = jest.spyOn(Shopware.Utils.EventBus, 'emit');
 
         dispatchConsentEvent('consent_modal_viewed', {
-            consents_shown: [
-                'product_analytics',
-                'backend_data',
-            ],
+            consents_shown: ['product_analytics', 'backend_data'],
         });
 
         expect(emitSpy).toHaveBeenCalledWith('consent', expect.any(ConsentEvent));
         expect(emitSpy.mock.calls[0][1]).toMatchObject({
             eventName: 'consent_modal_viewed',
             eventProperties: {
-                consents_shown: [
-                    'product_analytics',
-                    'backend_data',
-                ],
+                consents_shown: ['product_analytics', 'backend_data'],
             },
         });
     });

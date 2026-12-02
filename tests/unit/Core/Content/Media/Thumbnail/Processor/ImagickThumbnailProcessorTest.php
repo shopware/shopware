@@ -31,7 +31,7 @@ class ImagickThumbnailProcessorTest extends TestCase
         parent::setUp();
 
         $this->processor = new ImagickThumbnailProcessor();
-        $this->image = $this->processor->createImageFromString((string) file_get_contents(__DIR__ . '/../shopware-logo.png'));
+        $this->image = $this->processor->createImageFromString((string) file_get_contents(__DIR__ . '/../fixtures/shopware-logo.png'));
         static::assertSame(266, $this->processor->getHeight($this->image));
         static::assertSame(499, $this->processor->getWidth($this->image));
     }
@@ -100,7 +100,7 @@ class ImagickThumbnailProcessorTest extends TestCase
     {
         $binary = $this->processor->convertImage($this->image, 'image/jpeg', 80);
 
-        static::assertNotEmpty($binary);
+        static::assertNotSame('', $binary);
         $image = new \Imagick();
         $image->readImageBlob($binary);
         static::assertSame(\Imagick::INTERLACE_JPEG, $image->getImageInterlaceScheme());

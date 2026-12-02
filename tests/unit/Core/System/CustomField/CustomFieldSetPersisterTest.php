@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomField\Aggregate\CustomFieldSet\CustomFieldSetCollection;
 use Shopware\Core\System\CustomField\Aggregate\CustomFieldSetRelation\CustomFieldSetRelationCollection;
@@ -19,6 +20,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(CustomFieldSetPersister::class)]
 class CustomFieldSetPersisterTest extends TestCase
 {
@@ -97,6 +99,34 @@ class CustomFieldSetPersisterTest extends TestCase
         static::assertSame($appId, $upserts[1]['appId']);
         static::assertSame('TestApp', $upserts[0]['extensionName']);
         static::assertSame('TestApp', $upserts[1]['extensionName']);
+    }
+
+    public function testSyncForAppAddsTranslationsForTheDefaultLocale(): void
+    {
+        $this->connection->method('fetchAllKeyValue')->willReturn([]);
+
+        $this->persister->sync($this->loadFixture(), Uuid::randomHex(), 'TestApp', Context::createDefaultContext(), 'de-AT');
+
+        $upserts = $this->setRepository->getPayloads(StaticEntityRepository::UPSERT);
+        static::assertSame(
+            ['en-GB' => 'Test Set', 'de-DE' => 'Test-Set', 'de-AT' => 'Test-Set'],
+            $upserts[0]['config']['label']
+        );
+        static::assertSame(
+            ['en-GB' => 'Int Field', 'de-AT' => 'Int Field'],
+            $upserts[0]['customFields'][0]['config']['label']
+        );
+    }
+
+    public function testSyncWithoutDefaultLocaleKeepsTranslationsAsDeclared(): void
+    {
+        $this->connection->method('fetchAllKeyValue')->willReturn([]);
+
+        $this->persister->sync($this->loadFixture(), null, 'TestPlugin', Context::createDefaultContext());
+
+        $upserts = $this->setRepository->getPayloads(StaticEntityRepository::UPSERT);
+        static::assertSame(['en-GB' => 'Test Set', 'de-DE' => 'Test-Set'], $upserts[0]['config']['label']);
+        static::assertSame(['en-GB' => 'Int Field'], $upserts[0]['customFields'][0]['config']['label']);
     }
 
     public function testSyncEmptyDefinitionDeletesAllExistingSets(): void

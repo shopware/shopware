@@ -12,6 +12,7 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Event\ProgressAdvancedEvent;
 use Shopware\Core\Framework\Event\ProgressFinishedEvent;
@@ -41,6 +42,11 @@ class AdminSearchRegistry implements EventSubscriberInterface
     private readonly array $config;
 
     /**
+     * @var array<string, AbstractAdminIndexer>|null
+     */
+    private ?array $indexers = null;
+
+    /**
      * @param iterable<AbstractAdminIndexer> $indexer
      * @param array<string, mixed> $config
      * @param array<string, mixed> $mapping
@@ -57,6 +63,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
         private readonly array $mapping,
         private readonly string $environment,
         private readonly ClockInterface $clock,
+        private readonly int $indexingBatchSize = 1000,
     ) {
         if (isset($config['settings']['index'])) {
             if (\array_key_exists('number_of_shards', $config['settings']['index']) && $config['settings']['index']['number_of_shards'] === null) {
@@ -160,6 +167,8 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return;
         }
 
+        $isSalesChannelSource = $event->getContext()->getSource() instanceof SalesChannelApiSource;
+
         foreach ($indexers as $indexer) {
             $ids = $indexer->getUpdatedIds($event);
             $deletedIds = $event->getDeletedPrimaryKeys($indexer->getEntity());
@@ -172,14 +181,36 @@ class AdminSearchRegistry implements EventSubscriberInterface
             $msg = new AdminSearchIndexingMessage($indexer->getEntity(), $indexer->getName(), $indices, $ids, $deletedIds);
 
             // if the event is triggered from storefront or sales channel API, we dispatch the message to the queue to not slow down the request
-            if ($event->getContext()->getSource() instanceof SalesChannelApiSource) {
+            if ($isSalesChannelSource) {
                 $this->queue->dispatch($msg);
 
-                return;
+                continue;
             }
 
             // otherwise we invoke the message handler directly
             $this->__invoke($msg);
+        }
+    }
+
+    /**
+     * @param list<string> $ids
+     */
+    public function updateIds(string $entity, array $ids, Context $context): void
+    {
+        if ($ids === [] || !$this->adminEsHelper->isEnabled() || $context->getVersionId() !== Defaults::LIVE_VERSION || !$this->hasIndexer($entity)) {
+            return;
+        }
+
+        /** @var array<string, string> $indices */
+        $indices = $this->connection->fetchAllKeyValue('SELECT `alias`, `index` FROM admin_elasticsearch_index_task');
+        if ($indices === []) {
+            return;
+        }
+
+        $indexer = $this->getIndexer($entity);
+
+        foreach (array_chunk($ids, max(1, $this->indexingBatchSize)) as $chunk) {
+            $this->queue->dispatch(new AdminSearchIndexingMessage($indexer->getEntity(), $indexer->getName(), $indices, $chunk, []));
         }
     }
 
@@ -394,7 +425,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
     /**
      * @param array<string, array<array<string, mixed>>> $result
      *
-     * @return array<array{reason: string}|string>
+     * @return list<array{index: string, id: string, type: string, reason: string}>
      */
     private function parseErrors(array $result): array
     {
@@ -435,7 +466,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             if (!$this->client->indices()->existsAlias(['name' => $alias])) {
                 $this->putAlias($index, $alias);
 
-                return;
+                continue;
             }
 
             $current = $this->client->indices()->getAlias(['name' => $alias]);
@@ -493,10 +524,14 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     private function getIndexersArray(): array
     {
-        if ($this->indexer instanceof \Traversable) {
-            return iterator_to_array($this->indexer);
+        if ($this->indexers !== null) {
+            return $this->indexers;
         }
 
-        return $this->indexer;
+        $this->indexers = $this->indexer instanceof \Traversable
+            ? iterator_to_array($this->indexer)
+            : $this->indexer;
+
+        return $this->indexers;
     }
 }

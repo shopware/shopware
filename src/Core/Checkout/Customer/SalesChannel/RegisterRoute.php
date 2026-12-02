@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\Customer\SalesChannel;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
@@ -13,12 +14,14 @@ use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Event\CustomerLoginEvent;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
 use Shopware\Core\Checkout\Customer\Event\GuestCustomerRegisterEvent;
+use Shopware\Core\Checkout\Customer\Extension\RegisterRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerVatIdentification;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
+use Shopware\Core\Content\Newsletter\DataAbstractionLayer\Indexing\CustomerNewsletterSalesChannelsUpdater;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
@@ -26,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Validation\EntityExists;
 use Shopware\Core\Framework\Event\DataMappingEvent;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -44,6 +48,7 @@ use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInt
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
@@ -61,11 +66,12 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
-#[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StoreApiRouteScope::ID]])]
 #[Package('checkout')]
+#[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StoreApiRouteScope::ID]])]
 class RegisterRoute extends AbstractRegisterRoute
 {
     use CustomerAddressDataNormalizerTrait;
+    use CustomerVatIdNormalizerTrait;
 
     /**
      * @internal
@@ -90,7 +96,10 @@ class RegisterRoute extends AbstractRegisterRoute
         private readonly EntityRepository $salutationRepository,
         private readonly DataValidationFactoryInterface $passwordValidationFactory,
         private readonly DoubleOptInService $doubleOptInService,
+        private readonly CustomerNewsletterSalesChannelsUpdater $customerNewsletterSalesChannelsUpdater,
         private readonly ClockInterface $clock,
+        private readonly CompanyAccountNameFields $companyAccountNameFields,
+        private readonly ExtensionDispatcher $extensions,
     ) {
     }
 
@@ -105,6 +114,19 @@ class RegisterRoute extends AbstractRegisterRoute
         SalesChannelContext $context,
         bool $validateStorefrontUrl = true,
         ?DataValidationDefinition $additionalValidationDefinitions = null
+    ): CustomerResponse {
+        return $this->extensions->publish(
+            name: RegisterRouteExtension::NAME,
+            extension: new RegisterRouteExtension($data, $context, $validateStorefrontUrl, $additionalValidationDefinitions),
+            function: $this->_register(...),
+        );
+    }
+
+    private function _register(
+        RequestDataBag $data,
+        SalesChannelContext $context,
+        bool $validateStorefrontUrl,
+        ?DataValidationDefinition $additionalValidationDefinitions
     ): CustomerResponse {
         EmailIdnConverter::encodeDataBag($data);
 
@@ -132,6 +154,16 @@ class RegisterRoute extends AbstractRegisterRoute
 
             if ($data->has('title')) {
                 $billing->set('title', $data->get('title'));
+            }
+        }
+
+        if ($this->namesAreOptional($data, $context)) {
+            $this->companyAccountNameFields->normalize($data);
+
+            foreach ([$billing, $shipping] as $address) {
+                if ($address instanceof DataBag) {
+                    $this->companyAccountNameFields->normalize($address);
+                }
             }
         }
 
@@ -169,7 +201,7 @@ class RegisterRoute extends AbstractRegisterRoute
         }
 
         $companyName = $billingAddress['company'] ?? $shippingAddress['company'] ?? null;
-        if ($data->get('accountType') === CustomerEntity::ACCOUNT_TYPE_BUSINESS && $companyName) {
+        if ($data->get('accountType') === CustomerEntity::ACCOUNT_TYPE_BUSINESS && \is_string($companyName) && $companyName !== '') {
             $customer['company'] = $companyName;
             if ($data->get('vatIds')) {
                 $customer['vatIds'] = $data->get('vatIds');
@@ -197,6 +229,7 @@ class RegisterRoute extends AbstractRegisterRoute
         $writeContext->addState(EntityIndexerRegistry::USE_INDEXING_QUEUE);
 
         $this->customerRepository->create([$customer], $writeContext);
+        $this->customerNewsletterSalesChannelsUpdater->update([$customer['id']], true);
 
         $criteria = new Criteria([$customer['id']]);
 
@@ -228,6 +261,7 @@ class RegisterRoute extends AbstractRegisterRoute
                 'customerId' => $customerEntity->getId(),
                 'billingAddressId' => null,
                 'shippingAddressId' => null,
+                SalesChannelContextService::PROSPECTIVE_CUSTOMER => null,
                 'domainId' => $context->getDomainId(),
             ],
             $context->getSalesChannelId(),
@@ -290,7 +324,7 @@ class RegisterRoute extends AbstractRegisterRoute
             $definition->merge($additionalValidations);
         }
 
-        if ($validateStorefrontUrl) {
+        if ($validateStorefrontUrl && $this->doubleOptInService->isDoubleOptInEnabled($isGuest, $context)) {
             $definition
                 ->add('storefrontUrl', new NotBlank(), new Choice(choices: $this->getDomainUrls($context)));
         }
@@ -314,33 +348,27 @@ class RegisterRoute extends AbstractRegisterRoute
         // The billing address validation must not be added if the data is neither a data bag nor valid because the validation building will fail.
         // Using a null value must be possible to allow the event based modification (see BuildValidationEvent).
         if ($billingAddress instanceof DataBag || (!$shippingAddress instanceof DataBag && $billingAddress === null)) {
-            $definition->addSub('billingAddress', $this->getCreateAddressValidationDefinition($data, $accountType, $billingAddress ?? new RequestDataBag(), $context));
+            $definition->addSub('billingAddress', $this->getCreateAddressValidationDefinition(
+                $data,
+                $accountType,
+                $billingAddress ?? new RequestDataBag(),
+                $context,
+                isBillingAddress: true,
+                isShippingAddress: !$shippingAddress instanceof DataBag,
+            ));
         }
 
         if ($shippingAddress instanceof DataBag) {
-            $shippingAccountType = $shippingAddress->get('accountType', CustomerEntity::ACCOUNT_TYPE_PRIVATE);
-            $definition->addSub('shippingAddress', $this->getCreateAddressValidationDefinition($data, $shippingAccountType, $shippingAddress, $context));
-        }
+            $isDefaultBillingAddress = !$billingAddress instanceof DataBag;
 
-        if ($data->get('vatIds') instanceof DataBag) {
-            $vatIds = array_filter($data->get('vatIds')->all());
-            $data->set('vatIds', $vatIds);
-        }
-
-        if ($accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
-            $countryId = $billingAddress instanceof DataBag
-                ? $billingAddress->get('countryId')
-                : ($shippingAddress instanceof DataBag ? $shippingAddress->get('countryId') : null);
-
-            if ($countryId) {
-                if ($this->requiredVatIdField($countryId, $context)) {
-                    $definition->add('vatIds', new NotBlank());
-                }
-
-                $definition->add('vatIds', new Type('array'), new CustomerVatIdentification(
-                    countryId: $countryId
-                ));
-            }
+            $definition->addSub('shippingAddress', $this->getCreateAddressValidationDefinition(
+                $data,
+                $isDefaultBillingAddress ? $accountType : $this->addressAccountType($shippingAddress),
+                $shippingAddress,
+                $context,
+                isBillingAddress: $isDefaultBillingAddress,
+                isShippingAddress: true,
+            ));
         }
 
         if ($this->systemConfigService->get('core.loginRegistration.requireDataProtectionCheckbox', $context->getSalesChannelId())) {
@@ -431,13 +459,17 @@ class RegisterRoute extends AbstractRegisterRoute
         DataBag $data,
         ?string $accountType,
         DataBag $address,
-        SalesChannelContext $context
+        SalesChannelContext $context,
+        bool $isBillingAddress,
+        bool $isShippingAddress
     ): DataValidationDefinition {
         $validation = $this->addressValidationFactory->create($context);
 
-        if ($accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS
+        if ($isBillingAddress && $this->namesAreOptional($data, $context)) {
+            $this->companyAccountNameFields->makeNamesOptional($validation, requireCompany: true);
+        } elseif ($accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS
             && $this->systemConfigService->get('core.loginRegistration.showAccountTypeSelection', $context->getSalesChannelId())) {
-            $validation->add('company', new NotBlank());
+            $validation->add('company', CompanyAccountNameFields::companyNotBlank());
         }
 
         $validation->set('zipcode', new CustomerZipCode(countryId: $address->get('countryId')));
@@ -446,7 +478,35 @@ class RegisterRoute extends AbstractRegisterRoute
         $validationEvent = new BuildValidationEvent($validation, $data, $context->getContext());
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
 
+        if ($isBillingAddress) {
+            $this->eventDispatcher->dispatch(
+                new BuildValidationEvent($validation, $address, $context->getContext()),
+                $validationEvent->getName() . '.billing'
+            );
+        }
+
+        if ($isShippingAddress) {
+            $this->eventDispatcher->dispatch(
+                new BuildValidationEvent($validation, $address, $context->getContext()),
+                $validationEvent->getName() . '.shipping'
+            );
+        }
+
         return $validation;
+    }
+
+    private function addressAccountType(DataBag $address): string
+    {
+        $accountType = $address->get('accountType');
+
+        return \is_string($accountType) && $accountType !== ''
+            ? $accountType
+            : CustomerEntity::ACCOUNT_TYPE_PRIVATE;
+    }
+
+    private function namesAreOptional(DataBag $data, SalesChannelContext $context): bool
+    {
+        return $this->companyAccountNameFields->areOptional($data, null, $context->getSalesChannelId());
     }
 
     private function getCustomerCreateValidationDefinition(bool $isGuest, DataBag $data, SalesChannelContext $context): DataValidationDefinition
@@ -468,6 +528,12 @@ class RegisterRoute extends AbstractRegisterRoute
             );
             $validation->add('email', new CustomerEmailUnique(salesChannelContext: $context));
         }
+
+        if ($this->namesAreOptional($data, $context)) {
+            $this->companyAccountNameFields->makeNamesOptional($validation, requireCompany: false);
+        }
+
+        $this->addVatIdsValidation($validation, $data, $context);
 
         $validationEvent = new BuildValidationEvent($validation, $data, $context->getContext());
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
@@ -547,6 +613,49 @@ class RegisterRoute extends AbstractRegisterRoute
         }
 
         return false;
+    }
+
+    /**
+     * The VAT ID constraints are added before the BuildValidationEvent is dispatched, so that subscribers can modify them.
+     */
+    private function addVatIdsValidation(DataValidationDefinition $validation, DataBag $data, SalesChannelContext $context): void
+    {
+        if ($data->get('vatIds') instanceof DataBag) {
+            $vatIds = array_filter($data->get('vatIds')->all());
+            $data->set('vatIds', $vatIds);
+        }
+
+        if ($data->get('accountType', CustomerEntity::ACCOUNT_TYPE_PRIVATE) !== CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
+            return;
+        }
+
+        $billingAddress = $data->get('billingAddress');
+        $shippingAddress = $data->get('shippingAddress');
+
+        $countryId = $billingAddress instanceof DataBag
+            ? $billingAddress->get('countryId')
+            : ($shippingAddress instanceof DataBag ? $shippingAddress->get('countryId') : null);
+
+        if (!$countryId) {
+            return;
+        }
+
+        if ($this->requiredVatIdField($countryId, $context)) {
+            $validation->add('vatIds', new NotBlank());
+        }
+
+        $validation->add('vatIds', new Type('array'), new CustomerVatIdentification(
+            countryId: $countryId
+        ));
+
+        $vatIds = $data->get('vatIds');
+        if ($vatIds instanceof DataBag) {
+            $vatIds = $vatIds->all();
+        }
+
+        if (\is_array($vatIds) && $vatIds !== []) {
+            $data->set('vatIds', $this->normalizeVatIds($vatIds));
+        }
     }
 
     private function requiredVatIdField(string $countryId, SalesChannelContext $context): bool

@@ -6,10 +6,12 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\Test\Stub\Framework\BundleFixture;
@@ -19,6 +21,7 @@ use Twig\Loader\FilesystemLoader;
 /**
  * @internal
  */
+#[Package('framework')]
 class TwigSwIncludeTest extends TestCase
 {
     use KernelTestBehaviour;
@@ -133,11 +136,11 @@ class TwigSwIncludeTest extends TestCase
 
         $twig = new TwigEnvironment($loader, ['cache' => false]);
 
-        $kernel = $this->createMock(Kernel::class);
+        $kernel = static::createStub(Kernel::class);
         $kernel->method('getBundles')
             ->willReturn($bundles);
 
-        $scopeDetector = $this->createMock(TemplateScopeDetector::class);
+        $scopeDetector = static::createStub(TemplateScopeDetector::class);
         $scopeDetector->method('getScopes')
             ->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
 
@@ -145,12 +148,12 @@ class TwigSwIncludeTest extends TestCase
             $twig,
             $loader,
             static::getContainer()->getParameter('kernel.cache_dir') . '/' . microtime(),
-            new NamespaceHierarchyBuilder([
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 new BundleHierarchyBuilder(
                     $kernel,
                     static::getContainer()->get(Connection::class)
                 ),
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

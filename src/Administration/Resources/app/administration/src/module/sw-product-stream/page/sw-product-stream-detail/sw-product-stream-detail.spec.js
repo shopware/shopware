@@ -9,37 +9,10 @@ const responses = global.repositoryFactoryMock.responses;
 
 responses.addResponse({
     method: 'Post',
-    url: '/search/custom-field-set',
+    url: '/search/custom-field',
     status: 200,
     response: {
         data: [
-            {
-                id: 'custom_field_set_id1',
-                type: 'custom_field_set',
-                attributes: {
-                    name: 'custom_field_set_1',
-                    config: { label: { 'en-GB': 'Field Set 1' } },
-                    active: true,
-                    global: false,
-                    position: 1,
-                    appId: null,
-                },
-                relationships: {
-                    customFields: {
-                        data: [
-                            {
-                                type: 'custom_field',
-                                id: 'custom_field_id1',
-                            },
-                        ],
-                        links: {
-                            related: 'http://host/api/custom-field-set/custom_field_set_id1/custom-fields',
-                        },
-                    },
-                },
-            },
-        ],
-        included: [
             {
                 id: 'custom_field_id1',
                 type: 'custom_field',
@@ -57,17 +30,6 @@ responses.addResponse({
                     },
                     active: true,
                     customFieldSetId: 'custom_field_set_id1',
-                },
-                relationships: {
-                    customFieldSet: {},
-                },
-            },
-            {
-                id: 'custom_field_set_relation_id1',
-                type: 'custom_field_set_relation',
-                attributes: {
-                    customFieldSetId: 'custom_field_set_id1',
-                    entityName: 'customer',
                 },
                 relationships: {
                     customFieldSet: {},
@@ -114,11 +76,7 @@ async function createWrapper() {
                 },
                 productStreamConditionService: ProductStreamConditionService(),
                 productTypeService: {
-                    fetchProductTypes: () =>
-                        Promise.resolve([
-                            'digital',
-                            'physical',
-                        ]),
+                    fetchProductTypes: () => Promise.resolve(['digital', 'physical']),
                 },
             },
         },
@@ -133,6 +91,41 @@ describe('src/module/sw-product-stream/page/sw-product-stream-detail', () => {
 
         const relatedCustomFields = wrapper.vm.productCustomFields;
         expect(relatedCustomFields).toHaveProperty('custom_field_1');
+    });
+
+    /**
+     * Creating a product stream left the save button spinning and omitted displayAsGroup.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/18590
+     */
+    describe('creating a product stream', () => {
+        /**
+         * New product streams omitted displayAsGroup, so the backend default could differ from the toggle.
+         * @regression
+         */
+        it('should default displayAsGroup to true when creating a new product stream', async () => {
+            const wrapper = await createWrapper();
+
+            await flushPromises();
+
+            expect(wrapper.vm.productStream.displayAsGroup).toBe(true);
+        });
+
+        /**
+         * The save button kept spinning after creating a product stream.
+         * @regression
+         */
+        it('should stop the save button spinner after successfully creating a new product stream', async () => {
+            const wrapper = await createWrapper();
+
+            await flushPromises();
+
+            wrapper.vm.saveProductStream = jest.fn(() => Promise.resolve());
+
+            await wrapper.vm.onSave();
+
+            expect(wrapper.vm.isSaving).toBe(false);
+        });
     });
 
     it('should show warning banner when indexing is disabled', async () => {

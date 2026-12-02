@@ -10,10 +10,12 @@ use Shopware\Core\Content\Media\UnusedMediaPurger;
 use Shopware\Core\Content\Product\Aggregate\ProductDownload\ProductDownloadDefinition;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTaskHandler;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(CleanupUnusedDownloadMediaTaskHandler::class)]
 class CleanupUnusedDownloadMediaTaskHandlerTest extends TestCase
 {
@@ -32,12 +34,12 @@ class CleanupUnusedDownloadMediaTaskHandlerTest extends TestCase
         );
     }
 
-    public function testRun(): void
+    public function testRunPurgesTheDownloadsFolderWithAOneDayGracePeriod(): void
     {
         $this->purger
             ->expects($this->once())
             ->method('deleteNotUsedMedia')
-            ->with(null, null, null, ProductDownloadDefinition::ENTITY_NAME);
+            ->with(50, null, 1, ProductDownloadDefinition::ENTITY_NAME);
 
         $this->handler->run();
     }

@@ -83,7 +83,8 @@
               "helpText": "Wird bei Viewports von bis zu 767px angezeigt."
             },
             "sw-logo-share": {
-              "label": "App- & Share-Icon"
+              "label": "App- & Share-Icon",
+              "helpText": "Wird als App-Icon verwendet, wenn der Shop auf iPhone oder iPad zum Home-Bildschirm hinzugefügt wird (apple-touch-icon). Empfohlen: PNG, 180 × 180 px."
             },
             "sw-logo-favicon": {
               "label": "Favicon"
@@ -102,7 +103,8 @@
       "captionMediaUpload": "Lade ein Bild hoch",
       "lockedToolTip": "Themes die von einem Plugin installiert wurden sind gesperrt und können nicht gelöscht werden.",
       "messageSaveError": "Theme konnte dem Verkaufskanal nicht zugewiesen werden",
-      "defaultTab": "Allgemein"
+      "defaultTab": "Allgemein",
+      "switchThemeListMode": "Zwischen Raster- und Listenansicht wechseln"
     },
     "sorting": {
       "labelSort": "Sortieren nach:",
@@ -205,7 +207,8 @@
       },
       "asyncCompilation": {
         "started": "Die Änderungen werden im Hintergrund kompiliert. Sie werden nach ca. 1 Minute sichtbar. Du erhältst eine Benachrichtigung, sobald die Kompilierung abgeschlossen ist.",
-        "completed": "Die Theme-Kompilierung wurde abgeschlossen."
+        "completed": "Die Theme-Kompilierung wurde abgeschlossen.",
+        "error": "Die Theme-Kompilierung im Hintergrund ist fehlgeschlagen. Das Theme wurde nicht geändert."
       }
     },
     "themeModal": {

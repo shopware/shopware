@@ -2,18 +2,23 @@
 
 namespace Shopware\Tests\Integration\Core\Content\Media\DataAbstractionLayer\Indexing;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderEntity;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaFolderIndexer;
+use Shopware\Core\Content\Media\DataAbstractionLayer\MediaIndexingMessage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 class MediaFolderIndexerTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -84,6 +89,53 @@ class MediaFolderIndexerTest extends TestCase
         static::assertSame($expectedPathChildZero, $pathChildZeroAfterUpdate);
     }
 
+    public function testIndexingRestoresThePathOfEveryFolderInTheMessage(): void
+    {
+        $configurationId = Uuid::randomHex();
+
+        $rootA = Uuid::randomHex();
+        $childA = Uuid::randomHex();
+        $grandChildA = Uuid::randomHex();
+        $rootB = Uuid::randomHex();
+        $childB = Uuid::randomHex();
+
+        $this->mediaFolderRepository->create([
+            [
+                'id' => $rootA,
+                'name' => 'root-a',
+                'configurationId' => $configurationId,
+                'children' => [
+                    [
+                        'id' => $childA,
+                        'name' => 'child-a',
+                        'configurationId' => $configurationId,
+                        'children' => [
+                            ['id' => $grandChildA, 'name' => 'grand-child-a', 'configurationId' => $configurationId],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'id' => $rootB,
+                'name' => 'root-b',
+                'configurationId' => $configurationId,
+                'children' => [
+                    ['id' => $childB, 'name' => 'child-b', 'configurationId' => $configurationId],
+                ],
+            ],
+        ], $this->context);
+
+        $this->moveWithoutIndexing($childA, $rootB);
+        $this->moveWithoutIndexing($childB, $rootA);
+
+        $indexer = static::getContainer()->get(MediaFolderIndexer::class);
+        $indexer->handle(new MediaIndexingMessage([$rootA, $childA, $grandChildA, $rootB, $childB], null, $this->context, false, true));
+
+        static::assertSame('|' . $rootB . '|', $this->fetchPath($childA));
+        static::assertSame('|' . $rootB . '|' . $childA . '|', $this->fetchPath($grandChildA));
+        static::assertSame('|' . $rootA . '|', $this->fetchPath($childB));
+    }
+
     public function testChildCountIsUpdatedCorrectly(): void
     {
         $parentId = Uuid::randomHex();
@@ -105,14 +157,67 @@ class MediaFolderIndexerTest extends TestCase
             ],
         ], $this->context);
 
-        /** @var MediaFolderEntity $folder */
-        $folder = $this->mediaFolderRepository->search(new Criteria([$parentId]), $this->context)->first();
+        $folder = $this->mediaFolderRepository->search(new Criteria([$parentId]), $this->context)->getEntities()->first();
+        static::assertInstanceOf(MediaFolderEntity::class, $folder);
 
         static::assertSame(1, $folder->getChildCount());
     }
 
+    public function testChildCountOfTheOldParentIsUpdatedWhenAFolderMoves(): void
+    {
+        $oldParentId = Uuid::randomHex();
+        $newParentId = Uuid::randomHex();
+        $childId = Uuid::randomHex();
+
+        $this->mediaFolderRepository->create([
+            [
+                'id' => $oldParentId,
+                'name' => 'old-parent',
+                'configurationId' => Uuid::randomHex(),
+                'children' => [
+                    ['id' => $childId, 'name' => 'child', 'configurationId' => Uuid::randomHex()],
+                ],
+            ],
+            [
+                'id' => $newParentId,
+                'name' => 'new-parent',
+                'configurationId' => Uuid::randomHex(),
+            ],
+        ], $this->context);
+
+        $this->mediaFolderRepository->update([
+            ['id' => $childId, 'parentId' => $newParentId],
+        ], $this->context);
+
+        static::assertSame(0, $this->getMediaFolderEntityFromId($oldParentId)->getChildCount());
+        static::assertSame(1, $this->getMediaFolderEntityFromId($newParentId)->getChildCount());
+    }
+
+    public function testChildCountOfTheParentIsUpdatedWhenAFolderIsDeleted(): void
+    {
+        $parentId = Uuid::randomHex();
+        $childId = Uuid::randomHex();
+
+        $this->mediaFolderRepository->create([
+            [
+                'id' => $parentId,
+                'name' => 'parent',
+                'configurationId' => Uuid::randomHex(),
+                'children' => [
+                    ['id' => $childId, 'name' => 'child', 'configurationId' => Uuid::randomHex()],
+                ],
+            ],
+        ], $this->context);
+
+        static::assertSame(1, $this->getMediaFolderEntityFromId($parentId)->getChildCount());
+
+        $this->mediaFolderRepository->delete([['id' => $childId]], $this->context);
+
+        static::assertSame(0, $this->getMediaFolderEntityFromId($parentId)->getChildCount());
+    }
+
     /**
-     * @param array<int, array<string, array<int, array<string, string>>|string>> $data
+     * @param list<array<string, list<array<string, list<array<string, list<array<string, string>>|string>>|string>>|string>> $data
      * @param list<string> $ids
      */
     private function assertCorrectPathWithOneSubFolderForEachParent(array $data, array $ids, int $depth): void
@@ -138,7 +243,7 @@ class MediaFolderIndexerTest extends TestCase
     }
 
     /**
-     * @return array{0: array<int, array<string, array<int, array<string, string>>|string>>, 1: list<string>}
+     * @return array{list<array<string, list<array<string, list<array<string, list<array<string, string>>|string>>|string>>|string>>, list<string>}
      */
     private function getData(int $depth): array
     {
@@ -161,6 +266,26 @@ class MediaFolderIndexerTest extends TestCase
         }
 
         return [$data, $ids];
+    }
+
+    private function moveWithoutIndexing(string $id, string $parentId): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE media_folder SET parent_id = :parentId WHERE id = :id',
+            ['parentId' => Uuid::fromHexToBytes($parentId), 'id' => Uuid::fromHexToBytes($id)]
+        );
+    }
+
+    private function fetchPath(string $id): string
+    {
+        $path = static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT path FROM media_folder WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($id)]
+        );
+
+        static::assertIsString($path);
+
+        return $path;
     }
 
     private function getMediaFolderEntityFromId(string $id): MediaFolderEntity

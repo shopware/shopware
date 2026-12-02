@@ -95,10 +95,7 @@ const flowSequenceRepositorySyncDeletedMock = jest.fn((sequencesIds) => {
     });
 
     // eslint-disable-next-line jest/no-standalone-expect
-    expect(ids).toEqual([
-        '2',
-        '4',
-    ]);
+    expect(ids).toEqual(['2', '4']);
 });
 
 const flowSequenceRepositorySyncMock = jest.fn((sequences) => {
@@ -111,17 +108,28 @@ const flowSequenceRepositorySyncMock = jest.fn((sequences) => {
     });
 
     // eslint-disable-next-line jest/no-standalone-expect
-    expect(ids).toEqual([
-        '1',
-        '3',
-    ]);
+    expect(ids).toEqual(['1', '3']);
 });
 
 const businessEventServiceMock = {
     getBusinessEvents: () => Promise.resolve(mockBusinessEvents),
 };
 
-async function createWrapper(query = {}, config = {}, flowId = null, saveSuccess = true, param = {}, customProvides = {}) {
+function createFeatureMock(featureActive = false) {
+    return {
+        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
+    };
+}
+
+async function createWrapper(
+    query = {},
+    config = {},
+    flowId = null,
+    saveSuccess = true,
+    param = {},
+    customProvides = {},
+    { featureActive = false, routeName = 'sw.flow.create.general', routerPush = jest.fn() } = {},
+) {
     const wrapper = mount(
         await wrapTestComponent('sw-flow-detail', {
             sync: true,
@@ -170,9 +178,7 @@ async function createWrapper(query = {}, config = {}, flowId = null, saveSuccess
                                 },
                                 search: () => {
                                     if (entity === 'rule') {
-                                        return Promise.resolve([
-                                            { id: '1111', name: 'test rule' },
-                                        ]);
+                                        return Promise.resolve([{ id: '1111', name: 'test rule' }]);
                                     }
 
                                     return Promise.resolve([]);
@@ -190,10 +196,23 @@ async function createWrapper(query = {}, config = {}, flowId = null, saveSuccess
                     ruleConditionDataProviderService: {
                         getRestrictedRules: () => Promise.resolve([]),
                     },
+                    feature: createFeatureMock(featureActive),
                     ...customProvides,
                 },
                 mocks: {
-                    $route: { params: param, query: query },
+                    $route: {
+                        name: routeName,
+                        params: param,
+                        query: query,
+                    },
+                    $router: {
+                        push: routerPush,
+                        history: {
+                            current: {
+                                name: routeName,
+                            },
+                        },
+                    },
                 },
                 stubs: {
                     'sw-page': {
@@ -219,11 +238,31 @@ async function createWrapper(query = {}, config = {}, flowId = null, saveSuccess
                     'sw-skeleton': true,
                     'sw-flow-leave-page-modal': true,
                     'sw-tabs': {
+                        name: 'sw-tabs',
                         template: `
                         <div class="sw-tabs">
                             <slot></slot>
                         </div>
                     `,
+                    },
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                        template: '<div class="mt-tabs"></div>',
                     },
                     'sw-card-view': {
                         template: `
@@ -253,6 +292,89 @@ describe('module/sw-flow/page/sw-flow-detail', () => {
         Shopware.Service().register('businessEventService', () => {
             return businessEventServiceMock;
         });
+    });
+
+    const loadFlowWithSequences = async (sequences) => {
+        global.activeAclRoles = ['flow.editor'];
+
+        const criteriaByEntity = {};
+
+        const recordingRepositoryFactoryMock = {
+            create: (entity) => {
+                if (entity === 'flow') {
+                    return {
+                        get: () =>
+                            Promise.resolve({
+                                id: ID_FLOW,
+                                name: 'Flow 1',
+                                eventName: 'checkout.customer',
+                                sequences: getSequencesCollection(sequences),
+                            }),
+                    };
+                }
+
+                return {
+                    create: () => ({}),
+                    search: (criteria) => {
+                        criteriaByEntity[entity] = criteria;
+
+                        return Promise.resolve([]);
+                    },
+                };
+            },
+        };
+
+        await createWrapper({}, {}, ID_FLOW, true, {}, { repositoryFactory: recordingRepositoryFactoryMock });
+        await flushPromises();
+
+        return criteriaByEntity;
+    };
+
+    const configuredSequences = [
+        {
+            ...sequenceFixture,
+            id: '1',
+            actionName: 'action.mail.send',
+            config: { mailTemplateId: 'mail-template-id' },
+        },
+        {
+            ...sequenceFixture,
+            id: '2',
+            actionName: 'action.set.order.custom.field',
+            config: { customFieldSetId: 'custom-field-set-id', customFieldId: 'custom-field-id' },
+        },
+    ];
+
+    /**
+     * Flows referencing more than 25 entities silently lost the surplus.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22243
+     */
+    it('should not limit the entities a flow references', async () => {
+        const criteriaByEntity = await loadFlowWithSequences(configuredSequences);
+
+        expect(criteriaByEntity.mail_template.limit).toBeNull();
+        expect(criteriaByEntity.custom_field_set.limit).toBeNull();
+        expect(criteriaByEntity.custom_field.limit).toBeNull();
+    });
+
+    it('should request the entities a flow references by id', async () => {
+        const criteriaByEntity = await loadFlowWithSequences(configuredSequences);
+
+        expect([...criteriaByEntity.mail_template.ids]).toEqual(['mail-template-id']);
+        expect([...criteriaByEntity.custom_field_set.ids]).toEqual(['custom-field-set-id']);
+        expect([...criteriaByEntity.custom_field.ids]).toEqual(['custom-field-id']);
+    });
+
+    it('should not look up the entities a flow references when none is configured', async () => {
+        const criteriaByEntity = await loadFlowWithSequences([
+            { ...sequenceFixture, id: '1', actionName: 'action.mail.send' },
+            { ...sequenceFixture, id: '2', actionName: 'action.set.order.custom.field' },
+        ]);
+
+        expect(criteriaByEntity.mail_template).toBeUndefined();
+        expect(criteriaByEntity.custom_field_set).toBeUndefined();
+        expect(criteriaByEntity.custom_field).toBeUndefined();
     });
 
     it('should not be able to save a flow', async () => {
@@ -327,6 +449,39 @@ describe('module/sw-flow/page/sw-flow-detail', () => {
         expect(wrapper.vm.flowSequenceRepository.sync).toHaveBeenCalledTimes(1);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20326
+     */
+    it('should refetch the flow with the page criteria when saving an existing flow', async () => {
+        global.activeAclRoles = ['flow.editor'];
+        const wrapper = await createWrapper({}, {}, ID_FLOW);
+        await flushPromises();
+
+        Shopware.Store.get('swFlow').setSequences(getSequencesCollection(sequencesFixture));
+
+        const flow = {
+            id: ID_FLOW,
+            eventName: 'checkout.customer',
+            name: 'Flow 1',
+            sequences: getSequencesCollection(sequencesFixture),
+        };
+
+        Shopware.Store.get('swFlow').setFlow({
+            ...flow,
+            getOrigin: () => flow,
+        });
+
+        const getSpy = jest.spyOn(wrapper.vm.flowRepository, 'get');
+
+        const saveButton = wrapper.find('.sw-flow-detail__save');
+        await saveButton.trigger('click');
+        await flushPromises();
+
+        expect(getSpy).toHaveBeenCalledWith(ID_FLOW, Shopware.Context.api, wrapper.vm.flowCriteria);
+        expect(getSpy).not.toHaveBeenCalledWith(ID_FLOW, Shopware.Context.api);
+    });
+
     it('should not able to saving flow template', async () => {
         global.activeAclRoles = ['flow.editor'];
         const wrapper = await createWrapper(
@@ -398,6 +553,16 @@ describe('module/sw-flow/page/sw-flow-detail', () => {
 
         expect(wrapper.vm.createNotificationWarning).toHaveBeenCalled();
         wrapper.vm.createNotificationWarning.mockRestore();
+    });
+
+    it('should render the deprecated tabs when the major feature flag is inactive', async () => {
+        global.activeAclRoles = ['flow.editor'];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'sw-tabs' }).exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
     });
 
     it('should set route for card tabs when creating a new flow', async () => {
@@ -499,6 +664,74 @@ describe('module/sw-flow/page/sw-flow-detail', () => {
         });
     });
 
+    it('should render meteor tabs when the major feature flag is active', async () => {
+        global.activeAclRoles = ['flow.editor'];
+
+        const wrapper = await createWrapper(
+            {},
+            {},
+            null,
+            true,
+            {},
+            {},
+            {
+                featureActive: true,
+                routeName: 'sw.flow.create.flow',
+            },
+        );
+        await flushPromises();
+
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-flow-detail');
+        expect(tabs.props('defaultItem')).toBe('sw.flow.create.flow');
+        expect(tabs.props('items')).toEqual([
+            expect.objectContaining({
+                label: 'sw-flow.page.tabGeneral',
+                name: 'sw.flow.create.general',
+                onClick: expect.any(Function),
+            }),
+            expect.objectContaining({
+                label: 'sw-flow.page.tabFlow',
+                name: 'sw.flow.create.flow',
+                onClick: expect.any(Function),
+            }),
+        ]);
+        expect(wrapper.findComponent({ name: 'sw-tabs' }).exists()).toBe(false);
+    });
+
+    it('should navigate when a meteor tab item is clicked', async () => {
+        global.activeAclRoles = ['flow.editor'];
+
+        const routerPush = jest.fn();
+        const wrapper = await createWrapper(
+            {
+                type: 'template',
+            },
+            {},
+            ID_FLOW,
+            true,
+            {},
+            {},
+            {
+                featureActive: true,
+                routeName: 'sw.flow.detail.general',
+                routerPush,
+            },
+        );
+        await flushPromises();
+
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+        const flowTab = tabs.props('items').find((item) => item.name === 'sw.flow.detail.flow');
+
+        flowTab.onClick();
+
+        expect(routerPush).toHaveBeenCalledWith({
+            name: 'sw.flow.detail.flow',
+            query: { type: 'template' },
+        });
+    });
+
     it('should be able to build sequence collection from config of flow template', async () => {
         global.activeAclRoles = [];
         const wrapper = await createWrapper();
@@ -586,6 +819,10 @@ describe('module/sw-flow/page/sw-flow-detail', () => {
         expect(sequences[0].rule).toEqual({ id: '1111', name: 'test rule' });
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6844
+     */
     it('should display an error when trying to save an empty flow', async () => {
         global.activeAclRoles = ['flow.editor'];
 

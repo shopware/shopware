@@ -53,6 +53,10 @@ async function createWrapper() {
                 'sw-media-preview-v2': true,
                 'sw-popover': await wrapTestComponent('sw-popover'),
                 'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
+                },
                 'sw-label': true,
                 'sw-context-menu': await wrapTestComponent('sw-context-menu'),
                 'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
@@ -88,7 +92,7 @@ function getMediaCollection(collection = []) {
 }
 
 describe('module/sw-product/component/sw-product-media-form', () => {
-    beforeAll(() => {
+    beforeEach(() => {
         const product = {
             cover: {
                 mediaId: 'media1',
@@ -99,7 +103,7 @@ describe('module/sw-product/component/sw-product-media-form', () => {
                 },
             },
             coverId: 'productMedia1',
-            media: getMediaCollection(media),
+            media: getMediaCollection(media.map((item) => ({ ...item, media: { ...item.media } }))),
         };
         product.getEntityName = () => 'T-Shirt';
 
@@ -153,7 +157,6 @@ describe('module/sw-product/component/sw-product-media-form', () => {
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.vm.$nextTick();
         expect(wrapper.find('.is--cover').exists()).toBeTruthy();
     });
 
@@ -166,7 +169,7 @@ describe('module/sw-product/component/sw-product-media-form', () => {
             showCoverLabel: false,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         expect(wrapper.find('.is--cover').exists()).toBeFalsy();
 
         await wrapper.find('.sw-product-media-form__previews').find('.sw-product-image__context-button').trigger('click');
@@ -213,7 +216,7 @@ describe('module/sw-product/component/sw-product-media-form', () => {
 
         // Check if previous mediaItem exists
         expect(wrapper.vm.product.media).toHaveLength(2);
-        expect(wrapper.vm.product.media[1].mediaId).toBe('media1');
+        expect(wrapper.vm.product.media[0].mediaId).toBe('media1');
 
         // Simulate successful upload for existing media
         await wrapper.vm.successfulUpload({ targetId: 'media1' });
@@ -223,5 +226,113 @@ describe('module/sw-product/component/sw-product-media-form', () => {
         expect(wrapper.vm.product.media[1].mediaId).toBe('media1');
         // Check if new mediaItem has new url
         expect(wrapper.vm.product.media[1].media.url).toBe('http://shopware.test/media1-new-url.jpg');
+    });
+
+    it('should move a dragged media item to the position of the drop target', async () => {
+        global.activeAclRoles = [];
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const [cover, detail] = wrapper.vm.product.media;
+        const otherMedia = { id: 'productMedia3', mediaId: 'media3', position: 2, media: { id: 'media3' } };
+        wrapper.vm.product.media.add(otherMedia);
+
+        wrapper.vm.onMediaItemDragSort(otherMedia, detail, true);
+
+        expect([...wrapper.vm.product.media].map(({ id, position }) => `${position}:${id}`)).toEqual([
+            `0:${cover.id}`,
+            '1:productMedia3',
+            `2:${detail.id}`,
+        ]);
+    });
+
+    describe('when an extension adds items to the grid', () => {
+        const extensionItem = { id: 'extensionItem', position: 1 };
+        const moveGalleryItem = jest.fn();
+
+        beforeEach(() => {
+            Shopware.Component.override('sw-product-media-form', {
+                template: `
+                    {% block sw_product_media_form_grid_item %}
+                    <div v-if="mediaItem.id === 'extensionItem'" class="extension-item"></div>
+                    <template v-else>{% parent %}</template>
+                    {% endblock %}
+                `,
+                computed: {
+                    galleryItems() {
+                        const items = this.$super('galleryItems');
+                        items.splice(1, 0, extensionItem);
+
+                        return items;
+                    },
+                },
+                methods: {
+                    moveGalleryItem,
+                },
+            });
+        });
+
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-media-form');
+            moveGalleryItem.mockClear();
+        });
+
+        it('should render the extension items between the product media', async () => {
+            global.activeAclRoles = [];
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            const items = wrapper.findAll('.sw-product-media-form__grid > *');
+
+            expect(items[0].classes()).toContain('is--cover');
+            expect(items[1].classes()).toContain('extension-item');
+            expect(items[2].find('sw-media-preview-v2-stub').attributes('source')).toBe('media2');
+            expect(wrapper.vm.getPlaceholderCount(5)).toBe(7);
+        });
+
+        it('should let the extension move the grid items', async () => {
+            global.activeAclRoles = [];
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            const detail = wrapper.vm.product.media[1];
+
+            wrapper.vm.onMediaItemDragSort(extensionItem, detail, true);
+            wrapper.vm.markMediaAsCover(detail);
+
+            expect(moveGalleryItem.mock.calls).toEqual([
+                [extensionItem, detail.position],
+                [detail, 0],
+            ]);
+        });
+    });
+
+    describe('when the product has not been loaded yet', () => {
+        let loadedProduct;
+
+        beforeEach(() => {
+            loadedProduct = Shopware.Store.get('swProductDetail').product;
+            Shopware.Store.get('swProductDetail').product = {};
+        });
+
+        afterEach(() => {
+            Shopware.Store.get('swProductDetail').product = loadedProduct;
+        });
+
+        /**
+         * The product detail view rendered before the product loaded and crashed in the media form.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/18943
+         */
+        it('should render without a media association', async () => {
+            global.activeAclRoles = ['product.editor'];
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.vm.cover).toBeNull();
+            expect(wrapper.vm.productMedia).toEqual([]);
+            expect(wrapper.find('.sw-product-media-form').exists()).toBeTruthy();
+            expect(wrapper.find('.sw-product-media-form__cover-image.is--placeholder').exists()).toBeTruthy();
+        });
     });
 });

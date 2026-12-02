@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Customer\Exception\AddressNotFoundException;
 use Shopware\Core\Checkout\Order\Exception\EmptyCartException;
 use Shopware\Core\Content\Flow\Exception\CustomerDeletedException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidPriceFieldTypeException;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
@@ -28,9 +29,13 @@ class CartException extends HttpException
     public const INSUFFICIENT_PERMISSION_CODE = 'CHECKOUT__INSUFFICIENT_PERMISSION';
     public const CART_DELIVERY_DATE_NOT_SUPPORTED_UNIT = 'CHECKOUT__CART_DELIVERY_DATE_NOT_SUPPORTED_UNIT';
     public const CART_DELIVERY_NOT_FOUND_CODE = 'CHECKOUT__CART_DELIVERY_POSITION_NOT_FOUND';
+    public const CART_DELIVERY_POSITION_INVALID_SPLIT_QUANTITY_CODE = 'CHECKOUT__CART_DELIVERY_POSITION_INVALID_SPLIT_QUANTITY';
+    public const CART_DELIVERY_POSITION_NOT_SPLITTABLE_CODE = 'CHECKOUT__CART_DELIVERY_POSITION_NOT_SPLITTABLE';
+    public const CART_DELIVERY_POSITION_NOT_STACKABLE_CODE = 'CHECKOUT__CART_DELIVERY_POSITION_NOT_STACKABLE';
     public const CART_INVALID_CODE = 'CHECKOUT__CART_INVALID';
     public const CART_INVALID_LINE_ITEM_PAYLOAD_CODE = 'CHECKOUT__CART_INVALID_LINE_ITEM_PAYLOAD';
     public const CART_INVALID_LINE_ITEM_QUANTITY_CODE = 'CHECKOUT__CART_INVALID_LINE_ITEM_QUANTITY';
+    public const CART_INVALID_CHILD_LINE_ITEM_QUANTITY_CODE = 'CHECKOUT__CART_INVALID_CHILD_LINE_ITEM_QUANTITY';
     public const CART_PAYMENT_INVALID_ORDER_STORED_CODE = 'CHECKOUT__CART_INVALID_PAYMENT_ORDER_STORED';
     public const CART_PAYMENT_INVALID_ORDER_CODE = 'CHECKOUT__CART_INVALID_PAYMENT_ORDER_NOT_STORED';
     public const CART_ORDER_CONVERT_NOT_FOUND_CODE = 'CHECKOUT__CART_ORDER_CONVERT_NOT_FOUND';
@@ -43,6 +48,7 @@ class CartException extends HttpException
     public const CART_INVALID_PRICE_DEFINITION_CODE = 'CHECKOUT__CART_MISSING_PRICE_DEFINITION';
     public const CART_MIXED_LINE_ITEM_TYPE_CODE = 'CHECKOUT__CART_MIXED_LINE_ITEM_TYPE';
     public const CART_PAYLOAD_KEY_NOT_FOUND_CODE = 'CHECKOUT__CART_PAYLOAD_KEY_NOT_FOUND';
+    public const CART_STRUCT_PAYLOAD_KEY_NOT_FOUND_CODE = 'CHECKOUT__CART_STRUCT_PAYLOAD_KEY_NOT_FOUND';
     public const CART_MISSING_DEFAULT_PRICE_COLLECTION_FOR_DISCOUNT_CODE = 'CHECKOUT__CART_MISSING_DEFAULT_PRICE_COLLECTION_FOR_DISCOUNT';
     public const CART_ABSOLUTE_DISCOUNT_MISSING_PRICE_COLLECTION_CODE = 'CHECKOUT__CART_ABSOLUTE_DISCOUNT_MISSING_PRICE_COLLECTION';
     public const CART_DISCOUNT_TYPE_NOT_SUPPORTED_CODE = 'CHECKOUT__CART_DISCOUNT_TYPE_NOT_SUPPORTED';
@@ -191,7 +197,7 @@ class CartException extends HttpException
     {
         return new self(
             Response::HTTP_BAD_REQUEST,
-            self::CART_INVALID_LINE_ITEM_QUANTITY_CODE,
+            self::CART_INVALID_CHILD_LINE_ITEM_QUANTITY_CODE,
             'The quantity of a child "{{ childQuantity }}" must be a multiple of the parent quantity "{{ parentQuantity }}"',
             ['childQuantity' => $childQuantity, 'parentQuantity' => $parentQuantity]
         );
@@ -224,6 +230,36 @@ class CartException extends HttpException
             self::CART_DELIVERY_NOT_FOUND_CODE,
             'Delivery with identifier {{ id }} not found.',
             ['id' => $id]
+        );
+    }
+
+    public static function invalidDeliveryPositionSplitQuantity(string $identifier, int $quantity, int $positionQuantity): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CART_DELIVERY_POSITION_INVALID_SPLIT_QUANTITY_CODE,
+            'Cannot split a quantity of {{ quantity }} from delivery position "{{ identifier }}" with quantity {{ positionQuantity }}. The quantity must be at least 1 and less than the position quantity.',
+            ['identifier' => $identifier, 'quantity' => $quantity, 'positionQuantity' => $positionQuantity]
+        );
+    }
+
+    public static function deliveryPositionNotSplittable(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CART_DELIVERY_POSITION_NOT_SPLITTABLE_CODE,
+            'Delivery position "{{ identifier }}" cannot be split, because its line item has children.',
+            ['identifier' => $identifier]
+        );
+    }
+
+    public static function deliveryPositionNotStackable(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CART_DELIVERY_POSITION_NOT_STACKABLE_CODE,
+            'Delivery position "{{ identifier }}" cannot be split, because its line item is not stackable.',
+            ['identifier' => $identifier]
         );
     }
 
@@ -313,6 +349,16 @@ class CartException extends HttpException
             self::CART_PAYLOAD_KEY_NOT_FOUND_CODE,
             'Payload key "{{ key }}" in line item "{{ id }}" not found.',
             ['key' => $key, 'id' => $lineItemId]
+        );
+    }
+
+    public static function structPayloadKeyNotFound(string $key, string $struct): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CART_STRUCT_PAYLOAD_KEY_NOT_FOUND_CODE,
+            'Payload key "{{ key }}" in {{ struct }} not found.',
+            ['key' => $key, 'struct' => $struct]
         );
     }
 
@@ -451,9 +497,7 @@ class CartException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
-     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function unsupportedOperator(string $operator, string $class): self|UnsupportedOperatorException
     {
         if (!Feature::isActive('v6.8.0.0')) {
@@ -606,9 +650,7 @@ class CartException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
-     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function invalidPriceFieldTypeException(string $type): self|InvalidPriceFieldTypeException
     {
         if (!Feature::isActive('v6.8.0.0')) {

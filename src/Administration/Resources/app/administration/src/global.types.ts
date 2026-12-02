@@ -9,13 +9,17 @@ import type { NavigationGuardNext, RouteLocationNormalized, RouteLocationNormali
 // Import explicitly global types from meteor-admin-sdk
 import '@shopware-ag/meteor-admin-sdk';
 import type FeatureService from 'src/app/service/feature.service';
+import type { Deprecation } from 'src/app/plugin/deprecation.plugin';
+import type CacheService from 'src/app/service/cache.service';
 import type { LoginService } from 'src/core/service/login.service';
-import type { AxiosInstance } from 'axios';
+import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { ShopwareClass } from 'src/core/shopware';
 import type RepositoryFactory from 'src/core/data/repository-factory.data';
 import type ExtensionSdkService from 'src/core/service/api/extension-sdk.service';
 import type CartStoreService from 'src/core/service/api/cart-store-api.api.service';
 import type CustomSnippetApiService from 'src/core/service/api/custom-snippet.api.service';
+import type MediaService from 'src/core/service/api/media.api.service';
+import type createMediaDefaultFolderService from 'src/app/service/media-default-folder.service';
 import type LocaleFactory from 'src/core/factory/locale.factory';
 import type UserActivityService from 'src/app/service/user-activity.service';
 import type { FullState } from 'src/core/factory/state.factory';
@@ -23,8 +27,10 @@ import type ModuleFactory from 'src/core/factory/module.factory';
 import type DirectiveFactory from 'src/core/factory/directive.factory';
 import type EntityDefinitionFactory from 'src/core/factory/entity-definition.factory';
 import type FilterFactoryData from 'src/core/data/filter-factory.data';
+import type UnitUneceCodeApiService from 'src/core/service/api/unit-unece-code.api.service';
 import type UserApiService from 'src/core/service/api/user.api.service';
 import type UserConfigService from 'src/core/service/api/user-config.api.service';
+import type OAuthAuthorizeApiService from 'src/core/service/api/oauth-authorize.api.service';
 import type ApiServiceFactory from 'src/core/factory/api-service.factory';
 import type ShopIdChangeService from 'src/core/service/api/shop-id-change.service';
 import type ProductTypeApiService from 'src/app/service/product-type.api.service';
@@ -54,6 +60,8 @@ import type AclService from './app/service/acl.service';
 import type EntityValidationService from './app/service/entity-validation.service';
 import type CustomEntityDefinitionService from './app/service/custom-entity-definition.service';
 import type CmsPageTypeService from './module/sw-cms/service/cms-page-type.service';
+import type ProductStorefrontUrlApiService from './module/sw-product/service/product-storefront-url.api.service';
+import type ProductDocumentVariantService from './module/sw-product/service/product-document-variant.service';
 import type StoreContextService from './core/service/api/store-context.api.service';
 import type OrderStateMachineApiService from './core/service/api/order-state-machine.api.service';
 import type cmsElementFavoritesService from './module/sw-cms/service/cms-element-favorites.service';
@@ -69,6 +77,9 @@ import type UpdateApiService from './core/service/api/update.api.service';
 import type UserRecoveryApiService from './core/service/api/user-recovery.api.service';
 import type ConfigApiService from './core/service/api/config.api.service';
 import type ImportExportService from './module/sw-import-export/service/importExport.service';
+import type DocumentV2ApiService from './core/service/api/documentV2.api.service';
+import type DocumentV2Service from './module/sw-order/service/documentV2.service';
+import type CompanyAccountNameFieldsApiService from './core/service/api/company-account-name-fields.api.service';
 import type WorkerNotificationFactory from './core/factory/worker-notification.factory';
 import type NotificationMixin from './app/mixin/notification.mixin';
 import type ValidationMixin from './app/mixin/validation.mixin';
@@ -93,6 +104,7 @@ import type DiscardDetailPageChangesMixin from './app/mixin/discard-detail-page-
 import type PrivilegesService from './app/service/privileges.service';
 import type BusinessEventsApiService from './core/service/api/business-events.api.service';
 import type { FileValidationService } from './app/service/file-validation.service';
+import type SnackbarService from './app/service/snackbar.service';
 import type { DevtoolComponent } from './app/adapter/view/sw-vue-devtools';
 import type { CmsPageStore } from './module/sw-cms/store/cms-page.store';
 import type { TopBarButtonStore } from './app/store/topbar-button.store';
@@ -123,6 +135,7 @@ import type { SidebarStore } from './app/store/sidebar.store';
 import type { MenuItemStore } from './app/store/menu-item.store';
 import type { NotificationStore } from './app/store/notification.store';
 import type { TabsStore } from './app/store/tabs.store';
+import type { WhatsNewStore } from './app/store/whats-new.store';
 import type { SessionStore } from './app/store/session.store';
 import type { SwCategoryDetailStore } from './module/sw-category/page/sw-category-detail/store';
 import type { SwSeoUrlStore } from './module/sw-settings-seo/component/sw-seo-url/store';
@@ -158,7 +171,7 @@ export interface SubContainer<ContainerName extends string> {
 
 type SalutationFilterEntityType = {
     salutation: {
-        id: string;
+        id: EntityKey<'salutation'>;
         salutationKey: string;
         displayName: string;
     };
@@ -211,6 +224,7 @@ declare global {
      */
     const Shopware: ShopwareClass & CustomShopwareProperties;
 
+    type EntityKey<K extends keyof EntitySchema.EntityKeys> = EntitySchema.EntityKeys[K];
     type Entity<EntityName extends keyof EntitySchema.Entities> = EntitySchema.Entity<EntityName>;
     type EntityCollection<EntityName extends keyof EntitySchema.Entities> = EntitySchema.EntityCollection<EntityName>;
 
@@ -241,7 +255,9 @@ declare global {
         appAclService: $TSFixMe;
         appCmsService: $TSFixMe;
         appModulesService: AppModulesService;
+        productDocumentVariantService: ProductDocumentVariantService;
         businessEventService: BusinessEventsApiService;
+        cacheService: CacheService;
         cartStoreService: CartStoreService;
         checkoutStoreService: CheckoutStoreService;
         cmsBlockFavorites: cmsBlockFavoritesService;
@@ -253,6 +269,9 @@ declare global {
         customEntityDefinitionService: CustomEntityDefinitionService;
         customFieldDataProviderService: $TSFixMe;
         customSnippetApiService: CustomSnippetApiService;
+        documentV2ApiService: DocumentV2ApiService;
+        documentV2Service: DocumentV2Service;
+        companyAccountNameFieldsService: CompanyAccountNameFieldsApiService;
         entityFactory: $TSFixMe;
         entityHydrator: $TSFixMe;
         entityMappingService: $TSFixMe;
@@ -270,8 +289,11 @@ declare global {
         localeHelper: $TSFixMe;
         localeToLanguageService: $TSFixMe;
         loginService: LoginService;
-        mediaDefaultFolderService: $TSFixMe;
+        mediaDefaultFolderService: ReturnType<typeof createMediaDefaultFolderService>;
+        mediaService: MediaService;
         menuService: $TSFixMe;
+        numberRangeService: $TSFixMe;
+        oauthAuthorizeApiService: OAuthAuthorizeApiService;
         orderStateMachineService: OrderStateMachineApiService;
         privileges: PrivilegesService;
         productStreamConditionService: $TSFixMe;
@@ -282,12 +304,14 @@ declare global {
         searchRankingService: $TSFixMe;
         searchTypeService: $TSFixMe;
         shopwareDiscountCampaignService: ShopwareDiscountCampaignService;
+        snackbarService: SnackbarService;
         shortcutService: $TSFixMe;
         snippetService: SnippetApiService;
         stateStyleDataProviderService: StateStyleService;
         storeService: StoreApiService;
         systemConfigApiService: SystemConfigApiService;
         timezoneService: $TSFixMe;
+        unitUneceCodeService: UnitUneceCodeApiService;
         updateService: UpdateApiService;
         userActivityService: UserActivityService;
         userRecoveryService: UserRecoveryApiService;
@@ -298,6 +322,7 @@ declare global {
         ssoInvitationService: SsoInvitationService;
         shopIdChangeService: ShopIdChangeService;
         productTypeService: ProductTypeApiService;
+        productStorefrontUrlApiService: ProductStorefrontUrlApiService;
         consentApiService: ConsentApiService;
         validationApiService: ValidationApiService;
     }
@@ -328,7 +353,7 @@ declare global {
     interface InitContainer extends SubContainer<'init'> {
         state: $TSFixMe; // has to be removed once we moved to vite
         router: $TSFixMe;
-        httpClient: AxiosInstance;
+        httpClient: HttpClient;
     }
     interface InitPostContainer extends SubContainer<'init-post'> {}
     interface InitPreContainer extends SubContainer<'init-pre'> {
@@ -356,6 +381,7 @@ declare global {
 
     interface FilterTypes {
         asset: (value: string) => string;
+        breadcrumb: (value: string[] | Record<string, string> | null | undefined, separator?: string) => string;
         currency: $TSFixMeFunction;
         date: (value: string, options?: Intl.DateTimeFormatOptions) => string;
         'file-size': $TSFixMeFunction;
@@ -419,13 +445,14 @@ declare global {
         menuItem: MenuItemStore;
         notification: NotificationStore;
         tabs: TabsStore;
+        whatsNew: WhatsNewStore;
         session: SessionStore;
         swCategoryDetail: SwCategoryDetailStore;
         swSeoUrl: SwSeoUrlStore;
         shopwareExtensions: ShopwareExtensionsStore;
         swOrderDetail: SwOrderDetailStore;
         swOrder: SwOrderStore;
-        swShippingDetailStore: SwShippingDetailStore;
+        swShippingDetail: SwShippingDetailStore;
         paymentOverviewCard: PaymentOverviewCardStore;
         swProductDetail: SwProductDetailStore;
         swProfile: SwProfileStore;
@@ -524,6 +551,9 @@ interface CustomProperties extends ServiceContainer {
     $store: Store<VuexRootState>;
     $route: RouteLocationNormalizedLoaded;
     $te: I18n<{}, {}, {}, string, true>['global']['te'];
+    /**
+     * @deprecated tag:v6.9.0 - Will be removed, use $t instead.
+     */
     $tc: I18n<{}, {}, {}, string, true>['global']['t'];
     $t: I18n<{}, {}, {}, string, true>['global']['t'];
     $sanitize: (dirtyHtml: string, config?: Record<string, unknown>) => string;
@@ -569,6 +599,11 @@ declare module '@vue/runtime-core' {
     interface ComponentCustomProperties extends CustomProperties {}
 
     interface ComponentCustomOptions {
+        /**
+         * Guards every creation of the component, see `src/app/plugin/deprecation.plugin.ts`.
+         */
+        deprecated?: Deprecation;
+
         shortcuts?: {
             [key: string]:
                 | string
@@ -606,16 +641,9 @@ declare module 'axios' {
     interface AxiosRequestConfig {
         // adds the shopware API version to the RequestConfig
         version?: number;
-        // Opt-in flag to use axios v1 instead of v0 for this request
-        useAxiosV1?: boolean;
-    }
-}
-
-declare module 'axios-v1' {
-    interface AxiosRequestConfig {
-        // adds the shopware API version to the RequestConfig
-        version?: number;
-        // Opt-in flag to use axios v1 instead of v0 for this request
+        /**
+         * @deprecated tag:v6.8.0 - See `HttpRequestConfig.useAxiosV1`.
+         */
         useAxiosV1?: boolean;
     }
 }

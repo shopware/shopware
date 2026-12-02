@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Checkout\Cart\Order;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
@@ -12,11 +11,14 @@ use Shopware\Core\Checkout\Cart\Delivery\DeliveryCalculator;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryCollection;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryDate;
+use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryPosition;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryPositionCollection;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\ShippingLocation;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
+use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
+use Shopware\Core\Checkout\Cart\Order\IdStruct;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
 use Shopware\Core\Checkout\Cart\Order\RecalculationService;
@@ -26,11 +28,14 @@ use Shopware\Core\Checkout\Cart\Processor;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
-use Shopware\Core\Checkout\Cart\Transaction\Struct\TransactionCollection;
+use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -63,6 +68,9 @@ use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\StateMachine\Aggregation\StateMachineTransition\StateMachineTransitionActions;
+use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\System\StateMachine\Transition;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\Stub\Rule\TrueRule;
 use Shopware\Core\Test\TestDefaults;
@@ -71,7 +79,6 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * @internal
  */
-#[Group('slow')]
 #[Package('checkout')]
 class RecalculationServiceTest extends TestCase
 {
@@ -303,7 +310,7 @@ class RecalculationServiceTest extends TestCase
             ->addAssociation('deliveries.shippingOrderAddress.country')
             ->addAssociation('deliveries.shippingOrderAddress.countryState');
 
-        $order = $this->orderRepository->search($criteria, $this->context)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getNestedLineItems());
 
@@ -337,13 +344,11 @@ class RecalculationServiceTest extends TestCase
         // set token to be equal for further comparison
         $cart->setToken($convertedCart->getToken());
 
-        // transactions are currently not supported so they are excluded for comparison
-        $cart->setTransactions(new TransactionCollection());
-
         $this->removeExtensions($cart);
         $this->removeExtensions($convertedCart);
 
         // remove delivery information from line items
+        // the order stores the GARAN label each product was placed with, none for these products
 
         foreach ($cart->getDeliveries() as $delivery) {
             // remove address from ShippingLocation
@@ -353,10 +358,12 @@ class RecalculationServiceTest extends TestCase
             foreach ($delivery->getPositions() as $position) {
                 $position->getLineItem()->setDeliveryInformation(null);
                 $position->getLineItem()->setQuantityInformation(null);
+                $position->getLineItem()->setPayloadValue('garanLabel', null);
 
                 foreach ($position->getLineItem()->getChildren() as $lineItem) {
                     $lineItem->setDeliveryInformation(null);
                     $lineItem->setQuantityInformation(null);
+                    $lineItem->setPayloadValue('garanLabel', null);
                 }
             }
 
@@ -366,11 +373,13 @@ class RecalculationServiceTest extends TestCase
         foreach ($cart->getLineItems()->getFlat() as $lineItem) {
             $lineItem->setDeliveryInformation(null);
             $lineItem->setQuantityInformation(null);
+            $lineItem->setPayloadValue('garanLabel', null);
         }
 
         $this->resetDataTimestamps($cart->getLineItems());
         foreach ($cart->getDeliveries() as $delivery) {
             $this->resetDataTimestamps($delivery->getPositions()->getLineItems());
+            $delivery->setRuleIds(null);
         }
         $cart->setRuleIds([]);
         // The behaviour will be set during the process, therefore we remove it here
@@ -422,7 +431,7 @@ class RecalculationServiceTest extends TestCase
 
         // read order
         $versionContext = $this->context->createWithVersionId($versionId);
-        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->get($orderId);
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertNotNull($order->getOrderCustomer());
@@ -467,13 +476,13 @@ class RecalculationServiceTest extends TestCase
 
         // read order
         $versionContext = $this->context->createWithVersionId($versionId);
-        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->get($orderId);
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertSame($this->getDeDeLanguageId(), $order->getLanguageId());
     }
 
-    public function testFetchOrder(): void
+    public function testRecalculateLiveVersionIsNotAllowed(): void
     {
         // create order
         $cart = $this->generateDemoCart();
@@ -481,11 +490,7 @@ class RecalculationServiceTest extends TestCase
 
         $this->expectExceptionObject(OrderException::canNotRecalculateLiveVersion($orderId));
 
-        $service = static::getContainer()->get(RecalculationService::class);
-
-        (new \ReflectionClass($service))
-            ->getMethod('fetchOrder')
-            ->invoke($service, $orderId, $this->context);
+        static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $this->context);
     }
 
     public function testRecalculationWithDeletedCustomer(): void
@@ -515,7 +520,7 @@ class RecalculationServiceTest extends TestCase
 
         // read order
         $versionContext = $this->context->createWithVersionId($versionId);
-        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->get($orderId);
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertNotNull($order->getOrderCustomer());
@@ -570,6 +575,103 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(19.0, $firstTax->getTaxRate());
         static::assertNotNull($lastTax);
         static::assertSame(5.0, $lastTax->getTaxRate());
+    }
+
+    public function testRecalculationMovesTheOpenTransactionToTheNewTotal(): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        $versionedOrder = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId));
+        static::assertNotNull($versionedOrder->getTransactions());
+        static::assertCount(1, $versionedOrder->getTransactions());
+
+        $transaction = $versionedOrder->getTransactions()->first();
+        static::assertNotNull($transaction);
+        static::assertSame($transactionId, $transaction->getId());
+        static::assertSame(OrderTransactionStates::STATE_OPEN, $transaction->getStateMachineState()?->getTechnicalName());
+        static::assertSame($versionedOrder->getAmountTotal(), $transaction->getAmount()->getTotalPrice());
+        static::assertNotSame($order['total'], $transaction->getAmount()->getTotalPrice());
+    }
+
+    public function testRecalculationKeepsTheAmountOfAPaidTransaction(): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+        static::assertNotNull($transactionId);
+        static::getContainer()->get(StateMachineRegistry::class)->transition(
+            new Transition(OrderTransactionDefinition::ENTITY_NAME, $transactionId, StateMachineTransitionActions::ACTION_PAID, 'stateId'),
+            $this->context
+        );
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        $transaction = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId))->getTransactions()?->first();
+        static::assertNotNull($transaction);
+        static::assertSame(OrderTransactionStates::STATE_PAID, $transaction->getStateMachineState()?->getTechnicalName());
+        static::assertSame($order['total'], $transaction->getAmount()->getTotalPrice());
+    }
+
+    public function testRecalculationKeepsThePayloadOfDeliveriesAndTransactions(): void
+    {
+        $cart = $this->generateDemoCart();
+        $cart->getDeliveries()->first()?->setPayload(['group' => 'now']);
+        $cart->getTransactions()->first()?->setPayload(['psp' => 'reference-1']);
+        $order = $this->persistCart($cart);
+
+        $versionId = $this->createVersionedOrder($order['orderId']);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $order['orderId'], $versionId, $order['total']);
+
+        $criteria = (new Criteria([$order['orderId']]))->addAssociations(['deliveries', 'transactions']);
+        $versionedOrder = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->first();
+        static::assertNotNull($versionedOrder);
+        static::assertSame(['group' => 'now'], $versionedOrder->getDeliveries()?->first()?->getPayload());
+        static::assertSame(['psp' => 'reference-1'], $versionedOrder->getTransactions()?->first()?->getPayload());
+    }
+
+    #[DataProvider('liveTransactionTransitionProvider')]
+    public function testMergeMovesTheTransactionOnlyWhileItStillAwaitsPayment(?string $liveTransition, bool $followsTheNewTotal): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+        static::assertNotNull($transactionId);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        if ($liveTransition !== null) {
+            static::getContainer()->get(StateMachineRegistry::class)->transition(
+                new Transition(OrderTransactionDefinition::ENTITY_NAME, $transactionId, $liveTransition, 'stateId'),
+                $this->context
+            );
+        }
+
+        $this->orderRepository->merge($versionId, $this->context);
+
+        $mergedOrder = $this->fetchOrderWithTransactions($orderId, $this->context);
+        static::assertNotSame($order['total'], $mergedOrder->getAmountTotal());
+
+        $transaction = $mergedOrder->getTransactions()?->get($transactionId);
+        static::assertNotNull($transaction);
+        static::assertSame(
+            $followsTheNewTotal ? $mergedOrder->getAmountTotal() : $order['total'],
+            $transaction->getAmount()->getTotalPrice()
+        );
+    }
+
+    public static function liveTransactionTransitionProvider(): \Generator
+    {
+        yield 'still open' => [null, true];
+        yield 'partially paid during the edit' => [StateMachineTransitionActions::ACTION_PAID_PARTIALLY, false];
+        yield 'paid during the edit' => [StateMachineTransitionActions::ACTION_PAID, false];
     }
 
     public function testAddProductToOrderWithCustomerComment(): void
@@ -628,7 +730,7 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertSame('test comment', $order->getCustomerComment());
@@ -781,7 +883,7 @@ class RecalculationServiceTest extends TestCase
         // create order
         $cart = $this->generateDemoCart();
 
-        $shippingMethod = $this->shippingMethodRepository->search(new Criteria(), $this->context)->first();
+        $shippingMethod = $this->shippingMethodRepository->search(new Criteria(), $this->context)->getEntities()->first();
         static::assertInstanceOf(ShippingMethodEntity::class, $shippingMethod);
 
         $cart->setDeliveries(new DeliveryCollection([
@@ -790,25 +892,26 @@ class RecalculationServiceTest extends TestCase
                 new DeliveryDate(new \DateTime(), new \DateTime()),
                 $shippingMethod,
                 new ShippingLocation(new CountryEntity(), null, $this->getCustomerAddress(Uuid::randomHex())),
-                new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection())
+                new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                Delivery::DEFAULT_IDENTIFIER
             ),
         ]));
 
-        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
+        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime] = $this->persistCart($cart);
 
         // create version of order
         $versionId = $this->createVersionedOrder($orderId);
 
-        $promotionId = $this->createShippingDiscount(100);
+        $this->createShippingDiscount(100);
 
-        $this->toggleAutomaticPromotionsForDelivery($orderId, $versionId, $promotionId, $orderDateTime, $stateId);
+        $this->toggleAutomaticPromotionsForDelivery($orderId, $versionId, $orderDateTime);
     }
 
     public function testApplyAutomaticPromotions(): void
     {
         // create order
         $cart = $this->generateDemoCart();
-        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
+        ['orderId' => $orderId, 'stateId' => $stateId] = $this->persistCart($cart);
 
         // create version of order
         $versionId = $this->createVersionedOrder($orderId);
@@ -829,7 +932,7 @@ class RecalculationServiceTest extends TestCase
         [$order, $content] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
         $newPromotionItem = $order->getLineItems()?->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first();
 
-        static::assertEmpty($content['errors']);
+        static::assertCount(0, $content['errors']);
         static::assertNotNull($newPromotionItem);
         static::assertSame($promotionItem->getId(), $newPromotionItem->getId(), 'line-item id of promotion should not differ between recalculations');
         static::assertSame($promotionItem->getPayload(), $newPromotionItem->getPayload());
@@ -839,7 +942,7 @@ class RecalculationServiceTest extends TestCase
     {
         // create order
         $cart = $this->generateDemoCart();
-        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
+        ['orderId' => $orderId, 'stateId' => $stateId] = $this->persistCart($cart);
 
         // create version of order
         $versionId = $this->createVersionedOrder($orderId);
@@ -864,7 +967,7 @@ class RecalculationServiceTest extends TestCase
         // On recalculation, promotion is applied once more, creating a new delivery.
         // The old one is expected to be deleted.
         [$order, $content] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
-        static::assertEmpty($content['errors']);
+        static::assertCount(0, $content['errors']);
         static::assertNotNull($order->getDeliveries());
         $deliveryIds = $order->getDeliveries()->getKeys();
         static::assertCount(2, $deliveryIds);
@@ -872,6 +975,114 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(-0.5, $newPromotionDelivery?->getShippingCosts()->getTotalPrice());
 
         static::assertNotSame($newPromotionDelivery->getId(), $promotionDelivery->getId());
+    }
+
+    public function testRecalculationKeepsTheIdentifiersOfDeliveriesAndTransactions(): void
+    {
+        ['orderId' => $orderId] = $this->persistCart($this->generateDemoCart());
+        $versionId = $this->createVersionedOrder($orderId);
+        $promotionId = $this->createShippingDiscount(5.0);
+
+        [$order] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
+        [$recalculatedOrder] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
+
+        $promotionLineItem = $order->getLineItems()?->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first();
+        static::assertNotNull($promotionLineItem);
+        $expectedDeliveryIdentifiers = [Delivery::DEFAULT_IDENTIFIER, Delivery::DEFAULT_IDENTIFIER . '-' . $promotionLineItem->getIdentifier()];
+
+        foreach ([$order, $recalculatedOrder] as $orderVersion) {
+            $deliveryIdentifiers = array_values($orderVersion->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getIdentifier()) ?? []);
+            sort($deliveryIdentifiers);
+            static::assertSame($expectedDeliveryIdentifiers, $deliveryIdentifiers);
+        }
+
+        $transactions = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId))->getTransactions();
+        static::assertNotNull($transactions);
+        static::assertSame([Transaction::DEFAULT_IDENTIFIER], array_values($transactions->map(static fn (OrderTransactionEntity $transaction) => $transaction->getIdentifier())));
+    }
+
+    public function testEditOrderWithFreeShippingPromotionKeepsDeliveryPositions(): void
+    {
+        // checkout an order with a 100% shipping discount promotion (shipping delivery + discount delivery)
+        $this->createShippingDiscount(100, 'FREESHIP');
+        $cart = $this->generateDemoCart();
+        $cart->add((new PromotionLineItemFactory())->create(['referencedId' => 'FREESHIP'], $this->salesChannelContext));
+        $cart = static::getContainer()->get(Processor::class)->process($cart, $this->salesChannelContext, new CartBehavior());
+        $orderId = $this->persistCart($cart)['orderId'];
+
+        // admin edit: add a product and save (recalculate)
+        $versionContext = $this->context->createWithVersionId($this->createVersionedOrder($orderId));
+        $productId = $this->createProduct('new product', 10.0, 19.0);
+        static::getContainer()->get(RecalculationService::class)->addProductToOrder($orderId, $productId, 1, $versionContext);
+
+        $order = $this->orderRepository->search(
+            (new Criteria([$orderId]))->addAssociation('deliveries.positions'),
+            $versionContext
+        )->getEntities()->first();
+        static::assertNotNull($order);
+        $deliveries = $order->getDeliveries();
+        static::assertNotNull($deliveries);
+        static::assertCount(2, $deliveries);
+
+        $shipping = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
+        $discount = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0)->first();
+        static::assertNotNull($shipping);
+        static::assertNotNull($discount);
+
+        // both initial products plus the newly added one keep a shipping position; the discount delivery has none
+        static::assertCount(3, $shipping->getPositions() ?? []);
+        static::assertCount(0, $discount->getPositions() ?? []);
+    }
+
+    public function testRecalculationKeepsThePositionOfEveryDelivery(): void
+    {
+        $cart = $this->generateDemoCart();
+        $delivery = $cart->getDeliveries()->first();
+        static::assertNotNull($delivery);
+        [$firstPosition, $secondPosition] = array_values($delivery->getPositions()->getElements());
+
+        $split = static function (DeliveryPosition $position, float $shippingCosts, string $id) use ($delivery): Delivery {
+            $positions = new DeliveryPositionCollection();
+            $positions->add($position);
+
+            $split = new Delivery(
+                $positions,
+                $delivery->getDeliveryDate(),
+                $delivery->getShippingMethod(),
+                $delivery->getLocation(),
+                new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                $id
+            );
+            $split->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct($id));
+
+            return $split;
+        };
+
+        // the expensive delivery gets the lower id, so the recalculation loads it first
+        $ids = [Uuid::randomHex(), Uuid::randomHex()];
+        sort($ids);
+        [$expensiveId, $cheapId] = $ids;
+
+        $cart->setDeliveries(new DeliveryCollection([
+            $split($firstPosition, 1.0, $cheapId),
+            $split($secondPosition, 10.0, $expensiveId),
+        ]));
+        $orderId = $this->persistCart($cart)['orderId'];
+
+        $versionContext = $this->context->createWithVersionId($this->createVersionedOrder($orderId));
+        static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
+
+        foreach ([$this->context, $versionContext] as $context) {
+            $order = $this->orderRepository->search((new Criteria([$orderId]))->addAssociation('deliveries'), $context)->getEntities()->first();
+            static::assertNotNull($order);
+            static::assertSame($expensiveId, $order->getPrimaryOrderDeliveryId());
+
+            $deliveries = $order->getDeliveries();
+            static::assertNotNull($deliveries);
+            static::assertSame(1, $deliveries->get($cheapId)?->getPosition());
+            static::assertSame(2, $deliveries->get($expensiveId)?->getPosition());
+            static::assertSame([$cheapId, $expensiveId], $deliveries->getShipments($order->getPrimaryOrderDeliveryId())->getKeys());
+        }
     }
 
     public function testRecalculationOfPinnedDisabledPromotion(): void
@@ -901,7 +1112,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertNotNull($order->getLineItems());
@@ -931,7 +1142,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertNotNull($order->getLineItems());
@@ -962,7 +1173,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertNotNull($order->getLineItems());
@@ -1014,7 +1225,7 @@ class RecalculationServiceTest extends TestCase
         // read merged order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
 
@@ -1048,7 +1259,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
-        $deliveries = $this->orderDeliveryRepository->search($criteria, $versionContext);
+        $deliveries = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities();
 
         static::assertCount(1, $deliveries);
 
@@ -1078,7 +1289,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
-        $deliveries = $this->orderDeliveryRepository->search($criteria, $versionContext);
+        $deliveries = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities();
 
         $delivery = $deliveries->first();
         static::assertNotNull($delivery);
@@ -1120,7 +1331,7 @@ class RecalculationServiceTest extends TestCase
             ->addAssociation('deliveries.shippingOrderAddress.country')
             ->addAssociation('deliveries.shippingOrderAddress.countryState');
 
-        $order = $this->orderRepository->search($criteria, $this->context)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->get($orderId);
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
@@ -1142,7 +1353,7 @@ class RecalculationServiceTest extends TestCase
         static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext, $options);
 
         // Assert
-        $order = $this->orderRepository->search($criteria, $versionContext)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
@@ -1173,7 +1384,7 @@ class RecalculationServiceTest extends TestCase
             ->addAssociation('deliveries.shippingOrderAddress.country')
             ->addAssociation('deliveries.shippingOrderAddress.countryState');
 
-        $order = $this->orderRepository->search($criteria, $this->context)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->get($orderId);
         static::assertNotNull($order);
 
         static::assertSame(224.07, $order->getPrice()->getNetPrice());
@@ -1184,7 +1395,7 @@ class RecalculationServiceTest extends TestCase
 
         static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
 
-        $order = $this->orderRepository->search($criteria, $this->context)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getPrice());
 
@@ -1214,7 +1425,7 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
 
-        $shippingCosts = $this->orderDeliveryRepository->search($criteria, $versionContext)->first()?->getShippingCosts();
+        $shippingCosts = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities()->first()?->getShippingCosts();
         static::assertNotNull($shippingCosts);
 
         static::assertSame(1, $shippingCosts->getQuantity());
@@ -1244,7 +1455,7 @@ class RecalculationServiceTest extends TestCase
         $criteria->getAssociation('shippingMethod')->addAssociation('prices');
 
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
-        $shippingMethod = $this->orderDeliveryRepository->search($criteria, $versionContext)->first()?->getShippingMethod();
+        $shippingMethod = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities()->first()?->getShippingMethod();
         static::assertNotNull($shippingMethod);
 
         $firstPriceRule = $shippingMethod->getPrices()->first();
@@ -1279,7 +1490,7 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
 
-        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->first();
+        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities()->first();
         static::assertNotNull($delivery);
         static::assertSame(1, $delivery->getShippingCosts()->getQuantity());
         static::assertSame(15.0, $delivery->getShippingCosts()->getUnitPrice());
@@ -1306,7 +1517,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
-        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->first();
+        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities()->first();
         static::assertNotNull($delivery);
         static::assertSame(1, $delivery->getShippingCosts()->getQuantity());
         static::assertSame(9.99, $delivery->getShippingCosts()->getUnitPrice());
@@ -1333,7 +1544,7 @@ class RecalculationServiceTest extends TestCase
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('order_delivery.orderId', $orderId));
-        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->first();
+        $delivery = $this->orderDeliveryRepository->search($criteria, $versionContext)->getEntities()->first();
         static::assertNotNull($delivery);
         static::assertSame(1, $delivery->getShippingCosts()->getQuantity());
         static::assertSame(15.0, $delivery->getShippingCosts()->getUnitPrice());
@@ -1354,12 +1565,21 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('addresses');
 
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getAddresses());
 
         $orderAddressId = $order->getAddresses()->first()?->getId();
         static::assertIsString($orderAddressId);
+
+        static::getContainer()->get('order_address.repository')->update([
+            [
+                'id' => $orderAddressId,
+                'company' => 'ACME Corp',
+                'department' => 'Purchasing',
+                'additionalAddressLine1' => 'Building 2',
+            ],
+        ], $this->context->createWithVersionId($versionId));
 
         $firstName = 'Replace first name';
         $lastName = 'Replace last name';
@@ -1396,7 +1616,7 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('addresses');
 
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getAddresses());
         $orderAddress = $order->getAddresses()->first();
@@ -1408,6 +1628,9 @@ class RecalculationServiceTest extends TestCase
         static::assertSame($street, $orderAddress->getStreet());
         static::assertSame($city, $orderAddress->getCity());
         static::assertSame($zipcode, $orderAddress->getZipcode());
+        static::assertNull($orderAddress->getCompany());
+        static::assertNull($orderAddress->getDepartment());
+        static::assertNull($orderAddress->getAdditionalAddressLine1());
     }
 
     public function testRecalculationControllerWithEmptyLineItems(): void
@@ -1439,7 +1662,7 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
 
-        $order = $this->orderRepository->search($criteria, $versionContext)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertSame($order->getLineItems()->count(), 2);
@@ -1448,7 +1671,7 @@ class RecalculationServiceTest extends TestCase
         $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem) => ['id' => $lineItem->getId()]);
         static::getContainer()->get('order_line_item.repository')->delete(array_values($ids), $versionContext);
 
-        $order = $this->orderRepository->search($criteria, $versionContext)->get($orderId);
+        $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertSame($order->getLineItems()->count(), 0);
@@ -1539,6 +1762,10 @@ class RecalculationServiceTest extends TestCase
                 $position->setExtensions([]);
                 $this->removeLineItemsExtension(new LineItemCollection([$position->getLineItem()]));
             }
+        }
+
+        foreach ($cart->getTransactions() as $transaction) {
+            $transaction->setExtensions([]);
         }
 
         $cart->setExtensions([]);
@@ -1808,6 +2035,16 @@ class RecalculationServiceTest extends TestCase
         ];
     }
 
+    private function fetchOrderWithTransactions(string $orderId, Context $context): OrderEntity
+    {
+        $criteria = (new Criteria([$orderId]))->addAssociation('transactions.stateMachineState');
+
+        $order = $this->orderRepository->search($criteria, $context)->getEntities()->first();
+        static::assertNotNull($order);
+
+        return $order;
+    }
+
     private function createVersionedOrder(string $orderId): string
     {
         $this->getBrowser()->request(
@@ -1870,7 +2107,7 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
 
@@ -1930,7 +2167,7 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
         static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
 
@@ -1997,8 +2234,8 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
-        static::assertNotEmpty($order);
+        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertSame($oldTotal + $creditAmount, $order->getAmountTotal());
 
@@ -2046,8 +2283,8 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
-        static::assertNotEmpty($order);
+        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertCount(3, $order->getLineItems());
         static::assertSame($order->getOrderDateTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT), $orderDateTime->format(Defaults::STORAGE_DATE_TIME_FORMAT));
@@ -2094,8 +2331,8 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
         $criteria->addAssociation('deliveries');
-        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
-        static::assertNotEmpty($order);
+        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertCount(3, $order->getLineItems());
 
@@ -2140,8 +2377,8 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('lineItems');
-        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
-        static::assertNotEmpty($order);
+        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
         static::assertNotNull($order->getLineItems());
         static::assertCount(3, $order->getLineItems());
         static::assertSame($order->getOrderDateTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT), $orderDateTime->format(Defaults::STORAGE_DATE_TIME_FORMAT));
@@ -2165,7 +2402,7 @@ class RecalculationServiceTest extends TestCase
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement
      */
-    private function toggleAutomaticPromotionsForDelivery(string $orderId, string $versionId, string $promotionId, \DateTimeInterface $orderDateTime, string $stateId): void
+    private function toggleAutomaticPromotionsForDelivery(string $orderId, string $versionId, \DateTimeInterface $orderDateTime): void
     {
         $orderRepository = $this->orderRepository;
 
@@ -2189,8 +2426,8 @@ class RecalculationServiceTest extends TestCase
         // read versioned order
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('deliveries');
-        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->get($orderId);
-        static::assertNotEmpty($order);
+        $order = $orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
         static::assertNotNull($order->getDeliveries());
         static::assertCount(2, $order->getDeliveries());
         static::assertSame($order->getOrderDateTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT), $orderDateTime->format(Defaults::STORAGE_DATE_TIME_FORMAT));
@@ -2372,7 +2609,7 @@ class RecalculationServiceTest extends TestCase
         $criteria = new Criteria([$shippingMethodId]);
         $criteria->addAssociation('priceRules');
 
-        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->get($shippingMethodId);
+        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->getEntities()->get($shippingMethodId);
         static::assertNotNull($shippingMethod);
 
         return $shippingMethod;
@@ -2456,7 +2693,7 @@ class RecalculationServiceTest extends TestCase
         $criteria->addAssociation('prices');
         $criteria->addAssociation('deliveryTime');
 
-        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->get($shippingMethodId);
+        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->getEntities()->get($shippingMethodId);
         static::assertNotNull($shippingMethod);
 
         return $shippingMethod;
@@ -2540,7 +2777,7 @@ class RecalculationServiceTest extends TestCase
         $criteria->addAssociation('priceRules');
         $criteria->addAssociation('deliveryTime');
 
-        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->get($shippingMethodId);
+        $shippingMethod = $this->shippingMethodRepository->search($criteria, $this->context)->getEntities()->get($shippingMethodId);
         static::assertNotNull($shippingMethod);
 
         return $shippingMethod;

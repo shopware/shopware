@@ -9,6 +9,8 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\OAuth\OAuthResource;
+use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\Hmac\RequestSigner;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
@@ -25,18 +27,24 @@ use Symfony\Component\Routing\RouterInterface;
 /**
  * @internal
  */
-#[CoversClass(AppMcpCapabilityExecutor::class)]
 #[Package('framework')]
+#[CoversClass(AppMcpCapabilityExecutor::class)]
 class AppMcpCapabilityExecutorTest extends TestCase
 {
     private MockHandler $mockHandler;
 
     private AppMcpCapabilityExecutor $executor;
 
+    private AppSecretResolver $secretResolver;
+
     protected function setUp(): void
     {
         $this->mockHandler = new MockHandler();
         $client = new Client(['handler' => HandlerStack::create($this->mockHandler)]);
+        $this->secretResolver = static::createStub(AppSecretResolver::class);
+        $this->secretResolver->method('resolve')->willReturnCallback(
+            static fn (string $appName): ?string => $appName === 'no-secret-app' ? null : 'secret',
+        );
         $this->executor = new AppMcpCapabilityExecutor(
             $client,
             'https://shop.example.com',
@@ -46,6 +54,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
             static::createStub(KernelInterface::class),
             new RequestStack(),
             static::createStub(RouterInterface::class),
+            $this->secretResolver,
         );
     }
 
@@ -56,7 +65,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
         $result = $this->executor->execute(
             'sync-orders',
-            'test-secret',
+            'my-app',
             'https://app.example.com/mcp/sync',
             ['foo' => 'bar'],
             '1.0.0',
@@ -70,7 +79,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
         static::assertSame('https://app.example.com/mcp/sync', (string) $lastRequest->getUri());
         static::assertSame('application/json', $lastRequest->getHeaderLine('Content-Type'));
         static::assertSame('application/json', $lastRequest->getHeaderLine('Accept'));
-        static::assertNotEmpty($lastRequest->getHeaderLine(RequestSigner::SHOPWARE_SHOP_SIGNATURE));
+        static::assertNotSame('', $lastRequest->getHeaderLine(RequestSigner::SHOPWARE_SHOP_SIGNATURE));
 
         $body = json_decode($lastRequest->getBody()->getContents(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame('sync-orders', $body['tool']);
@@ -86,7 +95,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
         $result = $this->executor->execute(
             'sync-orders',
-            'test-secret',
+            'my-app',
             'https://app.example.com/mcp/sync',
             [],
         );
@@ -117,9 +126,10 @@ class AppMcpCapabilityExecutorTest extends TestCase
             static::createStub(KernelInterface::class),
             new RequestStack(),
             static::createStub(RouterInterface::class),
+            $this->secretResolver,
         );
 
-        $executor->execute('my-tool', 'secret', 'https://example.com', []);
+        $executor->execute('my-tool', 'my-app', 'https://example.com', []);
     }
 
     public function testExceptionWithLoggerLogsError(): void
@@ -140,9 +150,10 @@ class AppMcpCapabilityExecutorTest extends TestCase
             static::createStub(KernelInterface::class),
             new RequestStack(),
             static::createStub(RouterInterface::class),
+            $this->secretResolver,
         );
 
-        $result = $executor->execute('my-tool', 'secret', 'https://example.com', []);
+        $result = $executor->execute('my-tool', 'my-app', 'https://example.com', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
     }
@@ -165,16 +176,17 @@ class AppMcpCapabilityExecutorTest extends TestCase
             static::createStub(KernelInterface::class),
             new RequestStack(),
             static::createStub(RouterInterface::class),
+            $this->secretResolver,
         );
 
-        $executor->execute('my-tool', 'secret', 'https://example.com', []);
+        $executor->execute('my-tool', 'my-app', 'https://example.com', []);
     }
 
-    public function testHmacSignatureIsSentInHeader(): void
+    public function testHmacSignatureUsesTheAppsCurrentSecret(): void
     {
         $this->mockHandler->append(new Response(200, [], '{}'));
 
-        $this->executor->execute('my-tool', 'secret', 'https://example.com', []);
+        $this->executor->execute('my-tool', 'my-app', 'https://example.com', []);
 
         $lastRequest = $this->mockHandler->getLastRequest();
         static::assertNotNull($lastRequest);
@@ -186,20 +198,20 @@ class AppMcpCapabilityExecutorTest extends TestCase
         static::assertSame($expectedSignature, $signature);
     }
 
-    public function testNullAppSecretSkipsHmacHeader(): void
+    public function testAppWithoutSecretSkipsHmacHeader(): void
     {
         $this->mockHandler->append(new Response(200, [], '{"success":true}'));
 
-        $this->executor->execute('my-tool', null, 'https://example.com', []);
+        $this->executor->execute('my-tool', 'no-secret-app', 'https://example.com', []);
 
         $lastRequest = $this->mockHandler->getLastRequest();
         static::assertNotNull($lastRequest);
-        static::assertEmpty($lastRequest->getHeaderLine(RequestSigner::SHOPWARE_SHOP_SIGNATURE));
+        static::assertSame('', $lastRequest->getHeaderLine(RequestSigner::SHOPWARE_SHOP_SIGNATURE));
     }
 
     public function testInternalUrlWithNoActiveRequestReturnsError(): void
     {
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn(null);
 
         $executor = $this->makeExecutorWithSubrequest(
@@ -208,7 +220,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
             router: static::createStub(RouterInterface::class),
         );
 
-        $result = $executor->execute('my-tool', null, '/api/script/my-tool', []);
+        $result = $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
         static::assertStringContainsString('No active request context', $data['error']);
@@ -216,27 +228,33 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
     public function testInternalUrlDispatchesSubrequest(): void
     {
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn(new Request());
 
         $router = $this->createMock(RouterInterface::class);
-        $router->method('match')->with('/api/script/my-tool')->willReturn(['_route' => 'api.script.run']);
+        $router->expects($this->once())->method('match')->willReturnCallback(
+            static function (string $pathinfo): array {
+                static::assertSame('/api/script/my-tool', $pathinfo);
+
+                return ['_route' => 'api.script.run'];
+            }
+        );
 
         $kernel = $this->createMock(KernelInterface::class);
-        $kernel->method('handle')->with(
-            static::callback(static function (Request $r): bool {
-                $body = json_decode($r->getContent(), true);
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r, int $type = HttpKernelInterface::MAIN_REQUEST): SymfonyResponse {
+                static::assertSame('POST', $r->getMethod());
+                static::assertSame('application/json', $r->headers->get('Content-Type'));
+                static::assertSame(['arguments' => ['name' => 'World']], json_decode($r->getContent(), true));
+                static::assertSame(HttpKernelInterface::SUB_REQUEST, $type);
 
-                return $r->getMethod() === 'POST'
-                    && $r->headers->get('Content-Type') === 'application/json'
-                    && $body === ['arguments' => ['name' => 'World']];
-            }),
-            HttpKernelInterface::SUB_REQUEST,
-        )->willReturn(new SymfonyResponse('{"success":true,"data":{"message":"Hello"}}'));
+                return new SymfonyResponse('{"success":true,"data":{"message":"Hello"}}');
+            }
+        );
 
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
 
-        $result = $executor->execute('MyApp-my-tool', null, '/api/script/my-tool', ['name' => 'World']);
+        $result = $executor->execute('MyApp-my-tool', 'MyApp', '/api/script/my-tool', ['name' => 'World']);
         static::assertSame('{"success":true,"data":{"message":"Hello"}}', $result);
     }
 
@@ -245,23 +263,101 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $parent = new Request();
         $parent->headers->set('Authorization', 'Bearer my-token-123');
 
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn($parent);
 
-        $router = $this->createMock(RouterInterface::class);
-        $router->method('match')->willReturn(['_route' => 'api.script.run']);
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
 
         $kernel = $this->createMock(KernelInterface::class);
-        $kernel->method('handle')->with(
-            // Bearer validator reads Authorization from server params (PSR-7 conversion),
-            // not the HeaderBag — verify both are populated.
-            static::callback(static fn (Request $r): bool => $r->server->get('HTTP_AUTHORIZATION') === 'Bearer my-token-123'
-                && $r->headers->get('Authorization') === 'Bearer my-token-123'),
-            HttpKernelInterface::SUB_REQUEST,
-        )->willReturn(new SymfonyResponse('{"success":true}'));
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r, int $type = HttpKernelInterface::MAIN_REQUEST): SymfonyResponse {
+                // Bearer validator reads Authorization from server params (PSR-7 conversion),
+                // not the HeaderBag — verify both are populated.
+                static::assertSame('Bearer my-token-123', $r->server->get('HTTP_AUTHORIZATION'));
+                static::assertSame('Bearer my-token-123', $r->headers->get('Authorization'));
+                static::assertSame(HttpKernelInterface::SUB_REQUEST, $type);
+
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
 
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
-        $executor->execute('my-tool', null, '/api/script/my-tool', []);
+        $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
+    }
+
+    public function testSubrequestIsMarkedWithTheResourceOfAnMcpBoundToken(): void
+    {
+        $parent = new Request();
+        $parent->headers->set('Authorization', 'Bearer my-token-123');
+        $parent->attributes->set(OAuthResource::REQUEST_ATTRIBUTE, 'https://shop.example/api/_mcp');
+
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn($parent);
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r): SymfonyResponse {
+                static::assertSame('https://shop.example/api/_mcp', $r->attributes->get(OAuthResource::SUBREQUEST_ATTRIBUTE));
+
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
+
+        $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
+        $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
+    }
+
+    public function testSubrequestToAnotherRouteIsNotMarked(): void
+    {
+        $parent = new Request();
+        $parent->headers->set('Authorization', 'Bearer my-token-123');
+        $parent->attributes->set(OAuthResource::REQUEST_ATTRIBUTE, 'https://shop.example/api/_mcp');
+
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn($parent);
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.action.sync']);
+
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r): SymfonyResponse {
+                static::assertFalse($r->attributes->has(OAuthResource::SUBREQUEST_ATTRIBUTE));
+
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
+
+        $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
+        $executor->execute('my-tool', 'my-app', '/api/_action/sync', []);
+    }
+
+    public function testSubrequestOfATokenWithoutResourceIsNotMarked(): void
+    {
+        $parent = new Request();
+        $parent->headers->set('Authorization', 'Bearer my-token-123');
+
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn($parent);
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $kernel = $this->createMock(KernelInterface::class);
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r): SymfonyResponse {
+                static::assertFalse($r->attributes->has(OAuthResource::SUBREQUEST_ATTRIBUTE));
+
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
+
+        $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
+        $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
     }
 
     public function testSubrequestPropagatesPreAuthenticatedAttributesForAccessKeyAuth(): void
@@ -271,22 +367,26 @@ class AppMcpCapabilityExecutorTest extends TestCase
         $parent->attributes->set(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID, 'SWIAKEY123');
         $parent->attributes->set(PlatformRequest::ATTRIBUTE_OAUTH_PRE_AUTHENTICATED, true);
 
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn($parent);
 
-        $router = $this->createMock(RouterInterface::class);
-        $router->method('match')->willReturn(['_route' => 'api.script.run']);
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
 
         $kernel = $this->createMock(KernelInterface::class);
-        $kernel->method('handle')->with(
-            static::callback(static fn (Request $r): bool => $r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_PRE_AUTHENTICATED) === true
-                && $r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_ACCESS_TOKEN_ID) === 'mcp-SWIAKEY123'
-                && $r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID) === 'SWIAKEY123'),
-            HttpKernelInterface::SUB_REQUEST,
-        )->willReturn(new SymfonyResponse('{"success":true}'));
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r, int $type = HttpKernelInterface::MAIN_REQUEST): SymfonyResponse {
+                static::assertTrue($r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_PRE_AUTHENTICATED));
+                static::assertSame('mcp-SWIAKEY123', $r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_ACCESS_TOKEN_ID));
+                static::assertSame('SWIAKEY123', $r->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID));
+                static::assertSame(HttpKernelInterface::SUB_REQUEST, $type);
+
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
 
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
-        $executor->execute('my-tool', null, '/api/script/my-tool', []);
+        $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []);
     }
 
     public function testSubrequestSendsJsonBodyNotFormUrlencoded(): void
@@ -295,34 +395,33 @@ class AppMcpCapabilityExecutorTest extends TestCase
         // stomped Content-Type to application/json with a form-urlencoded body.
         // The request bag came out empty. JSON body + explicit JSON content-type
         // keeps the two in sync.
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn(new Request());
 
-        $router = $this->createMock(RouterInterface::class);
-        $router->method('match')->willReturn(['_route' => 'api.script.run']);
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
 
         $kernel = $this->createMock(KernelInterface::class);
-        $kernel->method('handle')->with(
-            static::callback(static function (Request $r): bool {
-                $body = json_decode($r->getContent(), true);
+        $kernel->expects($this->once())->method('handle')->willReturnCallback(
+            static function (Request $r, int $type = HttpKernelInterface::MAIN_REQUEST): SymfonyResponse {
+                static::assertSame('application/json', $r->headers->get('Content-Type'));
+                static::assertSame(['arguments' => ['entity' => 'product', 'limit' => 5]], json_decode($r->getContent(), true));
+                static::assertSame(HttpKernelInterface::SUB_REQUEST, $type);
 
-                return $r->headers->get('Content-Type') === 'application/json'
-                    && \is_array($body)
-                    && $body === ['arguments' => ['entity' => 'product', 'limit' => 5]];
-            }),
-            HttpKernelInterface::SUB_REQUEST,
-        )->willReturn(new SymfonyResponse('{"success":true}'));
+                return new SymfonyResponse('{"success":true}');
+            }
+        );
 
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
-        $executor->execute('my-tool', null, '/api/script/my-tool', ['entity' => 'product', 'limit' => 5]);
+        $executor->execute('my-tool', 'my-app', '/api/script/my-tool', ['entity' => 'product', 'limit' => 5]);
     }
 
     public function testSubrequestExceptionReturnsError(): void
     {
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn(new Request());
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = static::createStub(RouterInterface::class);
         $router->method('match')->willThrowException(new \RuntimeException('Route not found'));
 
         $executor = $this->makeExecutorWithSubrequest(
@@ -331,7 +430,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
             router: $router,
         );
 
-        $result = $executor->execute('my-tool', null, '/api/script/missing', []);
+        $result = $executor->execute('my-tool', 'my-app', '/api/script/missing', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
         static::assertStringContainsString('internal execution failed', $data['error']);
@@ -340,18 +439,18 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
     public function testSubrequestEmptyResponseReturnsErrorJson(): void
     {
-        $requestStack = $this->createMock(RequestStack::class);
+        $requestStack = static::createStub(RequestStack::class);
         $requestStack->method('getCurrentRequest')->willReturn(new Request());
 
-        $router = $this->createMock(RouterInterface::class);
-        $router->method('match')->willReturn(['_route' => 'api.script.run']);
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
 
-        $kernel = $this->createMock(KernelInterface::class);
+        $kernel = static::createStub(KernelInterface::class);
         $kernel->method('handle')->willReturn(new SymfonyResponse(''));
 
         $executor = $this->makeExecutorWithSubrequest($kernel, $requestStack, $router);
 
-        $result = $executor->execute('my-tool', null, '/api/script/empty', []);
+        $result = $executor->execute('my-tool', 'my-app', '/api/script/empty', []);
         $data = json_decode($result, true, 512, \JSON_THROW_ON_ERROR);
         static::assertFalse($data['success']);
         static::assertStringContainsString('Empty response', $data['error']);
@@ -371,6 +470,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
             $kernel,
             $requestStack,
             $router,
+            $this->secretResolver,
         );
     }
 

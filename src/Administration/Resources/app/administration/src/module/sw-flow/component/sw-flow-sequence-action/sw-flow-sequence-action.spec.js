@@ -86,21 +86,19 @@ async function createWrapper(propsData = {}, appFlowResponseData = [], flag = ''
                     'sw-block-field': await wrapTestComponent('sw-block-field'),
                     'sw-base-field': await wrapTestComponent('sw-base-field'),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
-                    'sw-popover': {
-                        template: '<div class="sw-popover"><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-select-result': {
-                        props: [
-                            'item',
-                            'index',
-                        ],
+                        props: ['item', 'index'],
                         template: `
                         <li class="sw-select-result" @click.stop="onClickResult">
                             <slot></slot>
                         </li>`,
                         methods: {
                             onClickResult() {
-                                this.$parent.$parent.$emit('item-select', this.item);
+                                Shopware.Utils.EventBus.emit('item-select', this.item);
                             },
                         },
                     },
@@ -191,51 +189,37 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
         Shopware.Store.get('swFlow').triggerActions = [
             {
                 name: 'action.add.order.tag',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\OrderAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\OrderAware'],
                 extensions: [],
             },
             {
                 name: 'action.add.customer.tag',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\CustomerAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\CustomerAware'],
                 extensions: [],
             },
             {
                 name: 'action.remove.customer.tag',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\CustomerAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\CustomerAware'],
                 extensions: [],
             },
             {
                 name: 'action.remove.order.tag',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\OrderAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\OrderAware'],
                 extensions: [],
             },
             {
                 name: 'action.mail.send',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\MailAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\MailAware'],
                 extensions: [],
             },
             {
                 name: 'action.set.order.state',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\OrderAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\OrderAware'],
                 extensions: [],
             },
             {
                 name: 'telegram.send.message',
-                requirements: [
-                    'Shopware\\Core\\Framework\\Event\\CustomerAware',
-                ],
+                requirements: ['Shopware\\Core\\Framework\\Event\\CustomerAware'],
                 extensions: [],
             },
             {
@@ -665,10 +649,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'regular-envelope',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
             },
         ];
 
@@ -677,10 +658,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'regular-envelope',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
             },
         ]);
 
@@ -703,10 +681,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'default-communication-speech-bubbles',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
                 app: {
                     active: false,
                     name: 'FlowAppSystem',
@@ -737,10 +712,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'default-communication-speech-bubbles',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
             },
         ];
 
@@ -765,10 +737,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'default-communication-speech-bubbles',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
                 app: {
                     active: false,
                     name: 'FlowAppSystem',
@@ -793,10 +762,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
                 label: 'Telegram send message',
                 name: 'telegram.send.message',
                 swIcon: 'default-communication-speech-bubbles',
-                requirements: [
-                    'customerAware',
-                    'orderAware',
-                ],
+                requirements: ['customerAware', 'orderAware'],
                 app: {
                     active: false,
                     name: 'FlowAppSystem',
@@ -831,7 +797,7 @@ describe('src/module/sw-flow/component/sw-flow-sequence-action', () => {
             'appFlowAction',
         );
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const description = wrapper.find('.sw-flow-sequence-action__action-description');
         expect(description.exists()).toBeTruthy();
         expect(description.text()).toBe('message: message');

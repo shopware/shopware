@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
 use Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\IncrementRedisStorage;
@@ -18,6 +19,7 @@ use Symfony\Component\Lock\SharedLockInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(IncrementRedisStorage::class)]
 class IncrementRedisStorageTest extends TestCase
 {
@@ -32,8 +34,7 @@ class IncrementRedisStorageTest extends TestCase
         $this->lockFactoryMock = $this->createMock(LockFactory::class);
         $this->redisMock = $this->createMock('Redis');
 
-        /** @var StaticEntityRepository<NumberRangeCollection> */
-        $repository = new StaticEntityRepository([]);
+        $repository = StaticEntityRepository::of(NumberRangeCollection::class, []);
 
         $this->storage = new IncrementRedisStorage(
             $this->redisMock,
@@ -240,8 +241,7 @@ class IncrementRedisStorageTest extends TestCase
             ->method('get')
             ->willReturnOnConsecutiveCalls('10', '5', false);
 
-        /** @var StaticEntityRepository<NumberRangeCollection> */
-        $repository = new StaticEntityRepository([$idSearchResult]);
+        $repository = StaticEntityRepository::of(NumberRangeCollection::class, [$idSearchResult]);
 
         $this->storage = new IncrementRedisStorage(
             $this->redisMock,
@@ -264,6 +264,145 @@ class IncrementRedisStorageTest extends TestCase
             ->with($this->getKey($configId), 10);
 
         $this->storage->set($configId, 10);
+    }
+
+    public function testIncreaseToAtLeastDoesNotLowerCurrentValue(): void
+    {
+        $configurationId = Uuid::randomHex();
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(true);
+        $lock->expects($this->once())->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->once())
+            ->method('get')
+            ->with($this->getKey($configurationId))
+            ->willReturn('15');
+
+        $this->redisMock->expects($this->never())
+            ->method('incrBy');
+
+        $this->storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    public function testIncreaseToAtLeastSetsMissingValue(): void
+    {
+        $configurationId = Uuid::randomHex();
+        $key = $this->getKey($configurationId);
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(true);
+        $lock->expects($this->once())->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->once())
+            ->method('get')
+            ->with($key)
+            ->willReturn(false);
+
+        $this->redisMock->expects($this->once())
+            ->method('incrBy')
+            ->with($key, 10);
+
+        $this->storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    public function testIncreaseToAtLeastRaisesLowerValue(): void
+    {
+        $configurationId = Uuid::randomHex();
+        $key = $this->getKey($configurationId);
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(true);
+        $lock->expects($this->once())->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->once())
+            ->method('get')
+            ->with($key)
+            ->willReturn('8');
+
+        $this->redisMock->expects($this->once())
+            ->method('incrBy')
+            ->with($key, 2);
+
+        $this->storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    public function testIncreaseToAtLeastDoesNotLowerHigherValue(): void
+    {
+        $configurationId = Uuid::randomHex();
+        $key = $this->getKey($configurationId);
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(true);
+        $lock->expects($this->once())->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->once())
+            ->method('get')
+            ->with($key)
+            ->willReturn('12');
+
+        $this->redisMock->expects($this->never())
+            ->method('incrBy');
+
+        $this->storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    public function testIncreaseToAtLeastDoesNothingWhenLockCannotBeAcquired(): void
+    {
+        $configurationId = Uuid::randomHex();
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(false);
+        $lock->expects($this->never())->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->never())
+            ->method('get')
+            ->with($this->getKey($configurationId));
+
+        $this->redisMock->expects($this->never())
+            ->method('incrBy');
+
+        $this->storage->increaseToAtLeast($configurationId, 10);
     }
 
     private function getKey(string $id): string

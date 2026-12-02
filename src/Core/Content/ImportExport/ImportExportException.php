@@ -8,6 +8,9 @@ use Shopware\Core\Content\ImportExport\Exception\InvalidIdentifierException;
 use Shopware\Core\Content\ImportExport\Exception\ProcessingException;
 use Shopware\Core\Content\ImportExport\Exception\ProfileNotFoundException;
 use Shopware\Core\Content\ImportExport\Exception\RequiredByUserException;
+use Shopware\Core\Content\Media\Util\PathHelper;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -39,8 +42,10 @@ class ImportExportException extends HttpException
     final public const IMPORT_COMMAND_FAILED = 'CONTENT__IMPORT_EXPORT__COMMAND_FAILED';
     final public const DUPLICATE_TECHNICAL_NAME = 'CONTENT__IMPORT_EXPORT__DUPLICATE_TECHNICAL_NAME';
     final public const DESERIALIZE_FAILED = 'CONTENT__IMPORT_EXPORT__DESERIALIZE_FAILED';
+    final public const IMPORT_EXPORT_FILE_DOWNLOAD_THROTTLED = 'CONTENT__IMPORT_EXPORT__FILE_DOWNLOAD_THROTTLED';
 
     final public const INVALID_INSTANCE_TYPE = 'CONTENT__IMPORT_EXPORT__INVALID_INSTANCE_TYPE';
+    final public const INVALID_RESOURCE = 'CONTENT__IMPORT_EXPORT__INVALID_RESOURCE';
     final public const SERIALIZER_NOT_FOUND = 'CONTENT__IMPORT_EXPORT__SERIALIZER_NOT_FOUND';
     final public const UPDATE_ENTITY_NOT_FOUND = 'CONTENT__IMPORT_EXPORT__UPDATE_ENTITY_NOT_FOUND';
     /**
@@ -63,6 +68,16 @@ class ImportExportException extends HttpException
     public static function invalidFileAccessToken(): ShopwareHttpException
     {
         return new InvalidFileAccessTokenException();
+    }
+
+    public static function fileDownloadThrottledException(int $waitTime): self
+    {
+        return new self(
+            Response::HTTP_TOO_MANY_REQUESTS,
+            self::IMPORT_EXPORT_FILE_DOWNLOAD_THROTTLED,
+            'Too many attempts to download this file. Please try again in {{ seconds }} seconds.',
+            ['seconds' => $waitTime]
+        );
     }
 
     public static function fileNotFound(string $fileId): ShopwareHttpException
@@ -304,6 +319,21 @@ class ImportExportException extends HttpException
         );
     }
 
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidResource(string $argument): self|\InvalidArgumentException
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return new \InvalidArgumentException(\sprintf('Argument %s is not a resource', $argument));
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_RESOURCE,
+            'Argument {{ argument }} is not a resource',
+            ['argument' => $argument],
+        );
+    }
+
     public static function serializerNotFound(string $entityOrField): self
     {
         return new self(
@@ -320,7 +350,7 @@ class ImportExportException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::FAILED_MEDIA_URL_PARSE,
             'Error parsing media URL: {{ url }}',
-            ['url' => $url]
+            ['url' => PathHelper::stripCredentials($url)]
         );
     }
 

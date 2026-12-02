@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Requirements\ConfigurationRequirementsValidator;
 use Shopware\Core\Installer\Requirements\IniConfigReader;
 use Shopware\Core\Installer\Requirements\Struct\RequirementCheck;
@@ -15,6 +16,7 @@ use Shopware\Core\Installer\Requirements\Struct\SystemCheck;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ConfigurationRequirementsValidator::class)]
 class ConfigurationRequirementsValidatorTest extends TestCase
 {
@@ -43,8 +45,8 @@ class ConfigurationRequirementsValidatorTest extends TestCase
 
         static::assertCount(\count($expectedChecks), $checks);
         foreach ($expectedChecks as $index => $expected) {
-            /** @var SystemCheck $check */
             $check = $checks->get($index);
+            static::assertInstanceOf(SystemCheck::class, $check);
             static::assertSame($expected->getStatus(), $check->getStatus());
             static::assertSame($expected->getName(), $check->getName());
             static::assertSame($expected->getRequiredValue(), $check->getRequiredValue());

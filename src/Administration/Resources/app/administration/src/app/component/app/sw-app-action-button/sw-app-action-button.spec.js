@@ -50,17 +50,18 @@ describe('sw-app-action-button', () => {
         wrapper = await createWrapper(baseAction);
         await flushPromises();
 
-        expect(wrapper.classes()).toEqual(
-            expect.arrayContaining([
-                'sw-context-menu-item--icon',
-            ]),
-        );
+        expect(wrapper.classes()).toEqual(expect.arrayContaining(['sw-context-menu-item--icon']));
 
         const icon = wrapper.find('img.sw-extension-icon__icon');
 
         expect(icon.attributes('src')).toBe(`data:image/png;base64, ${baseAction.icon}`);
     });
 
+    /**
+     * App logos in action buttons rendered oversized in context menus.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16166
+     */
     it('should constrain the extension icon in context menu action buttons', async () => {
         wrapper = await createWrapper(baseAction);
         await flushPromises();
@@ -76,11 +77,7 @@ describe('sw-app-action-button', () => {
             icon: null,
         });
 
-        expect(wrapper.classes()).toEqual(
-            expect.not.arrayContaining([
-                'sw-context-menu-item--icon',
-            ]),
-        );
+        expect(wrapper.classes()).toEqual(expect.not.arrayContaining(['sw-context-menu-item--icon']));
 
         const icon = wrapper.find('img.sw-extension-icon__icon');
         expect(icon.exists()).toBe(false);
@@ -91,9 +88,7 @@ describe('sw-app-action-button', () => {
 
         await wrapper.trigger('click');
 
-        expect(wrapper.emitted('run-app-action')[0]).toStrictEqual([
-            baseAction,
-        ]);
+        expect(wrapper.emitted('run-app-action')[0]).toStrictEqual([baseAction]);
     });
 
     it('should show meteor icon if set and view is not item', async () => {

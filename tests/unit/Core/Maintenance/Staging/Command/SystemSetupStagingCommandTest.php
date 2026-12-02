@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Maintenance\Staging\Command;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Maintenance\Staging\Command\SystemSetupStagingCommand;
 use Shopware\Core\Maintenance\Staging\Event\SetupStagingEvent;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -16,6 +17,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(SystemSetupStagingCommand::class)]
 class SystemSetupStagingCommandTest extends TestCase
 {
@@ -78,6 +80,29 @@ class SystemSetupStagingCommandTest extends TestCase
         static::assertTrue($event->disableMailDelivery);
         static::assertSame(['MyDisabledExtension'], $event->extensionsToDisable);
         static::assertSame($systemConfigOverrides, $event->systemConfigOverrides);
+        static::assertFalse($event->reinstallApps);
+    }
+
+    public function testTheReinstallAppsOptionIsPassedOn(): void
+    {
+        $eventDispatcher = new CollectingEventDispatcher();
+
+        $command = new SystemSetupStagingCommand(
+            $eventDispatcher,
+            new StaticSystemConfigService(),
+            true,
+            [],
+            [],
+        );
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--force' => null, '--reinstall-apps' => null], ['interactive' => false]);
+        $tester->assertCommandIsSuccessful();
+
+        $event = $eventDispatcher->getEvents()[0];
+
+        static::assertInstanceOf(SetupStagingEvent::class, $event);
+        static::assertTrue($event->reinstallApps);
     }
 
     public function testRunNoInteractionWithForce(): void

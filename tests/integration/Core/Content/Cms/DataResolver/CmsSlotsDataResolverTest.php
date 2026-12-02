@@ -17,20 +17,22 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\Tag\TagCollection;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 class CmsSlotsDataResolverTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -45,13 +47,8 @@ class CmsSlotsDataResolverTest extends TestCase
         $this->context = $this->getContainer()->get(SalesChannelContextFactory::class)
             ->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
 
-        $this->initTestSubscriber();
+        EventHookDispatcher::fromContainer(static::getContainer())->subscribe(new CmsSlotsDataTestSubscriber());
         $this->initData();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->removeTestSubscriber();
     }
 
     public function testProductSliderAcceptsCustomAssociations(): void
@@ -72,10 +69,7 @@ class CmsSlotsDataResolverTest extends TestCase
         $slots = new CmsSlotCollection();
         $slots->add($slot);
 
-        $resolver = $this->getContainer()->get(CmsSlotsDataResolver::class);
-        $result = $resolver->resolve($slots, $resolverContext);
-
-        $productSliderData = $result->first()?->getData() ?? null;
+        $productSliderData = $this->getContainer()->get(CmsSlotsDataResolver::class)->resolve($slots, $resolverContext)->first()?->getData();
         static::assertInstanceOf(ProductSliderStruct::class, $productSliderData);
 
         $product = $productSliderData->getProducts()?->get($this->ids->get('product-1'));
@@ -84,14 +78,6 @@ class CmsSlotsDataResolverTest extends TestCase
         $tags = $product->getTags();
         static::assertInstanceOf(TagCollection::class, $tags);
         static::assertCount(1, $tags);
-    }
-
-    private function initTestSubscriber(): void
-    {
-        $testSubscriber = new CmsSlotsDataTestSubscriber();
-
-        $this->getContainer()->set(CmsSlotsDataTestSubscriber::class, $testSubscriber);
-        $this->getContainer()->get('event_dispatcher')->addSubscriber($testSubscriber);
     }
 
     private function initData(): void
@@ -123,17 +109,6 @@ class CmsSlotsDataResolverTest extends TestCase
         ];
 
         $this->getContainer()->get('product.repository')->create($products, $context);
-    }
-
-    private function removeTestSubscriber(): void
-    {
-        $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        \assert($eventDispatcher instanceof EventDispatcherInterface);
-
-        $testSubscriber = $this->getContainer()->get(CmsSlotsDataTestSubscriber::class);
-        \assert($testSubscriber instanceof CmsSlotsDataTestSubscriber);
-
-        $eventDispatcher->removeSubscriber($testSubscriber);
     }
 }
 

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\ExtendedProductDefinition;
@@ -29,6 +30,7 @@ use Shopware\Core\System\Language\LanguageEntity;
 /**
  * @internal
  */
+#[Package('framework')]
 class EntityExtensionReadTest extends TestCase
 {
     use DataAbstractionLayerFieldTestBehaviour {
@@ -63,8 +65,8 @@ class EntityExtensionReadTest extends TestCase
 
         $this->connection->rollBack();
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `extended_product`');
         $this->connection->executeStatement('
-            DROP TABLE IF EXISTS `extended_product`;
             CREATE TABLE `extended_product` (
                 `id` BINARY(16) NOT NULL,
                 `name` VARCHAR(255) NULL,
@@ -79,8 +81,8 @@ class EntityExtensionReadTest extends TestCase
             )
         ');
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `many_to_one_product`');
         $this->connection->executeStatement('
-            DROP TABLE IF EXISTS `many_to_one_product`;
             CREATE TABLE `many_to_one_product` (
                 `id` BINARY(16) NOT NULL,
                 `created_at` DATETIME(3) NOT NULL,
@@ -89,8 +91,8 @@ class EntityExtensionReadTest extends TestCase
             )
         ');
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `product_one_to_one_inherited`');
         $this->connection->executeStatement('
-            DROP TABLE IF EXISTS `product_one_to_one_inherited`;
             CREATE TABLE `product_one_to_one_inherited` (
                 `id` BINARY(16) NOT NULL,
                 `version_id` BINARY(16) NOT NULL,
@@ -169,7 +171,7 @@ class EntityExtensionReadTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('manyToOne');
 
-        $product = $this->productRepository->search($criteria, Context::createDefaultContext())->first();
+        $product = $this->productRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame($productId, $product->getId());
@@ -211,7 +213,7 @@ class EntityExtensionReadTest extends TestCase
 
         $manyToOneRepo = static::getContainer()->get('many_to_one_product.repository');
         static::assertInstanceOf(EntityRepository::class, $manyToOneRepo);
-        $manyToOne = $manyToOneRepo->search($criteria, Context::createDefaultContext())->first();
+        $manyToOne = $manyToOneRepo->search($criteria, Context::createDefaultContext())->getEntities()->first();
 
         static::assertInstanceOf(ArrayEntity::class, $manyToOne);
         static::assertCount(1, $manyToOne->get('products'));

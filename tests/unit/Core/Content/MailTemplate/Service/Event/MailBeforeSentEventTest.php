@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
 use Shopware\Core\Content\Flow\Dispatching\Storer\ScalarValuesStorer;
+use Shopware\Core\Content\Mail\Service\Mail;
 use Shopware\Core\Content\MailTemplate\Service\Event\MailBeforeSentEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -18,8 +19,8 @@ use Symfony\Component\Mime\Email;
 /**
  * @internal
  */
-#[CoversClass(MailBeforeSentEvent::class)]
 #[Package('after-sales')]
+#[CoversClass(MailBeforeSentEvent::class)]
 class MailBeforeSentEventTest extends TestCase
 {
     public function testScalarValuesCorrectly(): void
@@ -46,7 +47,7 @@ class MailBeforeSentEventTest extends TestCase
     {
         $context = Context::createDefaultContext();
         $customerId = Uuid::randomHex();
-        $email = (new Email())->subject('test subject')
+        $email = (new Mail())->subject('test subject')
             ->html('content html')
             ->text('content plain')
             ->to('test@shopware.com')
@@ -68,11 +69,15 @@ class MailBeforeSentEventTest extends TestCase
             'customerId' => $customerId,
         ], $event->getData());
         static::assertSame([
-            'data' => [
-                'customerId' => $customerId,
-            ],
+            'data' => ['customerId' => $customerId],
             'eventName' => CheckoutOrderPlacedEvent::EVENT_NAME,
             'message' => $email,
         ], $event->getLogData());
+        static::assertSame($email, $event->getMessage());
+    }
+
+    public function testAvailableDataDescribesTheFlowPayload(): void
+    {
+        static::assertSame(['data', 'message'], array_keys(MailBeforeSentEvent::getAvailableData()->toArray()));
     }
 }

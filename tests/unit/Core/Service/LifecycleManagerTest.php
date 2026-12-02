@@ -4,247 +4,139 @@ namespace Shopware\Tests\Unit\Core\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\App\AppCollection;
-use Shopware\Core\Framework\App\AppEntity;
-use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\LifecycleManager;
 use Shopware\Core\Service\Permission\PermissionsService;
-use Shopware\Core\Service\Requirement\Gate;
-use Shopware\Core\Service\Requirement\RequirementsValidator;
-use Shopware\Core\Service\Requirement\ServiceRequirement;
-use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceLifecycle;
-use Shopware\Core\Service\ServiceRegistry\Client;
-use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
-use Shopware\Core\Service\ServiceStorage;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
-use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(LifecycleManager::class)]
 class LifecycleManagerTest extends TestCase
 {
-    private Privileges&MockObject $privileges;
+    private StaticSystemConfigService $systemConfigService;
 
-    private SystemConfigService&MockObject $systemConfigService;
+    private ServiceLifecycle $serviceLifecycle;
 
-    private readonly ServiceLifecycle&MockObject $serviceLifecycle;
+    private AllServiceInstaller $serviceInstaller;
 
-    private AllServiceInstaller&MockObject $serviceInstaller;
-
-    private PermissionsService&MockObject $permissionsService;
-
-    private Client&MockObject $client;
-
-    private ServiceRequirement&MockObject $serviceConsentRequirement;
+    private PermissionsService $permissionsService;
 
     private Context $context;
 
     protected function setUp(): void
     {
-        $this->privileges = $this->createMock(Privileges::class);
-        $this->systemConfigService = $this->createMock(SystemConfigService::class);
-        $this->serviceLifecycle = $this->createMock(ServiceLifecycle::class);
-        $this->serviceInstaller = $this->createMock(AllServiceInstaller::class);
-        $this->permissionsService = $this->createMock(PermissionsService::class);
-        $this->client = $this->createMock(Client::class);
-        $this->serviceConsentRequirement = $this->createMock(ServiceRequirement::class);
-        $this->serviceConsentRequirement->method('getGate')->willReturn(Gate::PRIVILEGES);
+        $this->systemConfigService = new StaticSystemConfigService();
+        $this->serviceLifecycle = static::createStub(ServiceLifecycle::class);
+        $this->serviceInstaller = static::createStub(AllServiceInstaller::class);
+        $this->permissionsService = static::createStub(PermissionsService::class);
         $this->context = Context::createDefaultContext();
-    }
-
-    public function testInstallWhenEnabled(): void
-    {
-        $expectedServices = ['service1', 'service2'];
-
-        $this->serviceInstaller->expects($this->once())
-            ->method('install')
-            ->with($this->context)
-            ->willReturn($expectedServices);
-
-        $manager = $this->createManager($this->createAppRepository());
-
-        $result = $manager->install($this->context);
-
-        static::assertSame($expectedServices, $result);
-    }
-
-    public function testInstallWhenDisabled(): void
-    {
-        $this->serviceInstaller->expects($this->never())
-            ->method('install');
-
-        $manager = $this->createManager($this->createAppRepository(), enabled: 'false');
-
-        $result = $manager->install($this->context);
-
-        static::assertSame([], $result);
     }
 
     public function testEnable(): void
     {
-        $this->systemConfigService->expects($this->once())
-            ->method('delete')
-            ->with(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED);
+        $this->systemConfigService->set(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED, true);
+        $installer = $this->createMock(AllServiceInstaller::class);
+        $installer->expects($this->once())->method('scheduleInstall');
+        $this->serviceInstaller = $installer;
 
-        $this->serviceInstaller->expects($this->once())
-            ->method('scheduleInstall');
-
-        $manager = $this->createManager($this->createAppRepository());
+        $manager = $this->createManager();
 
         $manager->enable();
+
+        static::assertNull($this->systemConfigService->get(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED));
     }
 
     public function testDisable(): void
     {
-        $this->serviceLifecycle->expects($this->once())
+        $lifecycle = $this->createMock(ServiceLifecycle::class);
+        $lifecycle->expects($this->once())
             ->method('reevaluateInstalled')
             ->with($this->context);
+        $this->serviceLifecycle = $lifecycle;
 
-        $this->permissionsService->expects($this->once())
+        $permissions = $this->createMock(PermissionsService::class);
+        $permissions->expects($this->once())
             ->method('revoke')
             ->with($this->context);
+        $this->permissionsService = $permissions;
 
-        $this->systemConfigService->expects($this->once())
-            ->method('set')
-            ->with(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED, true);
+        $this->createManager()->disable($this->context);
 
-        $this->createManager($this->createAppRepository())->disable($this->context);
+        static::assertTrue($this->systemConfigService->getBool(LifecycleManager::CONFIG_KEY_SERVICES_DISABLED));
     }
 
-    public function testSyncStateServiceNotFound(): void
+    public function testSyncUninstallsRetiredServicesBeforeReevaluating(): void
     {
-        $manager = $this->createManager($this->createAppRepository());
+        $calls = [];
 
-        $this->expectExceptionObject(ServiceException::serviceNotInstalled('NonExistentService'));
+        $installer = $this->createMock(AllServiceInstaller::class);
+        $installer->expects($this->once())
+            ->method('uninstallRetired')
+            ->with($this->context)
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'uninstallRetired';
+            });
+        $this->serviceInstaller = $installer;
 
-        $manager->syncState('NonExistentService', $this->context);
+        $lifecycle = $this->createMock(ServiceLifecycle::class);
+        $lifecycle->expects($this->once())
+            ->method('reevaluateInstalled')
+            ->with($this->context)
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'reevaluateInstalled';
+            });
+        $this->serviceLifecycle = $lifecycle;
+
+        $this->createManager()->sync($this->context);
+
+        static::assertSame(['uninstallRetired', 'reevaluateInstalled'], $calls);
     }
 
-    public function testSyncStateGrantsWhenRequirementsMet(): void
+    public function testReconcileDelegatesToInstallerAndDoesNotRemoveOrphansWhenEnabled(): void
     {
-        $serviceName = 'TestService';
-        $serviceId = 'service-id-123';
+        $expectedServices = ['service1', 'service2'];
 
-        $service = $this->createServiceEntity($serviceId, $serviceName, ['service_consent']);
+        $installer = $this->createMock(AllServiceInstaller::class);
+        $installer->expects($this->once())
+            ->method('reconcile')
+            ->with($this->context)
+            ->willReturn($expectedServices);
+        $this->serviceInstaller = $installer;
 
-        $services = new AppCollection([$service]);
+        $lifecycle = $this->createMock(ServiceLifecycle::class);
+        $lifecycle->expects($this->once())
+            ->method('reevaluateInstalled')
+            ->with($this->context);
+        $lifecycle->expects($this->never())
+            ->method('uninstall');
+        $this->serviceLifecycle = $lifecycle;
 
-        $this->serviceConsentRequirement->expects($this->once())
-            ->method('isSatisfied')
-            ->willReturn(true);
+        $manager = $this->createManager();
 
-        $this->privileges->expects($this->once())
-            ->method('acceptAllForApps')
-            ->with([$serviceId], $this->context);
-
-        $this->privileges->expects($this->never())
-            ->method('revokeAllForApps');
-
-        $manager = $this->createManager($this->createAppRepository($services));
-
-        $manager->syncState($serviceName, $this->context);
+        static::assertSame($expectedServices, $manager->reconcile($this->context));
     }
 
-    public function testSyncStateRevokesWhenRequirementsNotMet(): void
+    public function testReconcileDoesNothingWhenServicesDisabled(): void
     {
-        $serviceName = 'TestService';
-        $serviceId = 'service-id-123';
+        $installer = $this->createMock(AllServiceInstaller::class);
+        $installer->expects($this->never())
+            ->method('reconcile');
+        $this->serviceInstaller = $installer;
+        $lifecycle = $this->createMock(ServiceLifecycle::class);
+        $lifecycle->expects($this->never())
+            ->method('reevaluateInstalled');
+        $this->serviceLifecycle = $lifecycle;
 
-        $service = $this->createServiceEntity($serviceId, $serviceName, ['service_consent']);
+        $manager = $this->createManager(enabled: 'false');
 
-        $services = new AppCollection([$service]);
-
-        $this->serviceConsentRequirement->expects($this->once())
-            ->method('isSatisfied')
-            ->willReturn(false);
-
-        $this->privileges->expects($this->never())
-            ->method('acceptAllForApps');
-
-        $this->privileges->expects($this->once())
-            ->method('revokeAllForApps')
-            ->with([$serviceId], $this->context);
-
-        $manager = $this->createManager($this->createAppRepository($services));
-
-        $manager->syncState($serviceName, $this->context);
-    }
-
-    public function testReevaluateRequirementProcessesServicesThatDeclareIt(): void
-    {
-        $app1 = $this->createServiceEntity('id-1', 'Service1', ['service_consent']);
-        $app2 = $this->createServiceEntity('id-2', 'Service2', ['service_consent']);
-        $services = new AppCollection([$app1, $app2]);
-
-        $this->serviceConsentRequirement->expects($this->exactly(2))
-            ->method('isSatisfied')
-            ->willReturnOnConsecutiveCalls(true, false);
-
-        $this->privileges->expects($this->once())
-            ->method('acceptAllForApps')
-            ->with(['id-1'], $this->context);
-
-        $this->privileges->expects($this->once())
-            ->method('revokeAllForApps')
-            ->with(['id-2'], $this->context);
-
-        $manager = $this->createManager($this->createAppRepository($services));
-
-        $manager->reevaluateRequirement('service_consent', $this->context);
-    }
-
-    public function testReevaluateRequirementIgnoresServicesThatDoNotDeclareIt(): void
-    {
-        $services = new AppCollection([
-            $this->createServiceEntity('id-1', 'Service1', ['service_consent']),
-        ]);
-
-        $this->serviceConsentRequirement->expects($this->never())
-            ->method('isSatisfied');
-
-        $this->privileges->expects($this->never())
-            ->method('acceptAllForApps');
-
-        $this->privileges->expects($this->never())
-            ->method('revokeAllForApps');
-
-        $manager = $this->createManager($this->createAppRepository($services));
-
-        $manager->reevaluateRequirement('shopware_account', $this->context);
-    }
-
-    public function testSync(): void
-    {
-        $services = new AppCollection([
-            $this->createServiceEntity('service1', 'SwagService1'),
-            $this->createServiceEntity('service2', 'SwagService2'),
-            $this->createServiceEntity('service3', 'OrphanedService'),
-        ]);
-
-        $this->client = $this->createMock(Client::class);
-        $this->client->expects($this->once())
-            ->method('getAll')
-            ->willReturn([
-                new ServiceEntry('SwagService1', 'Swag Service 1', 'https:/example.com', '/app-endpoint'),
-                new ServiceEntry('SwagService2', 'Swag Service 2', 'https://swag-service2.example.com', '/app-endpoint'),
-            ]);
-
-        $this->serviceLifecycle->expects($this->once())
-            ->method('uninstall')
-            ->with('OrphanedService', $this->context);
-
-        $manager = $this->createManager($this->createAppRepository($services));
-
-        $manager->sync($this->context);
+        static::assertSame([], $manager->reconcile($this->context));
     }
 
     /**
@@ -256,14 +148,10 @@ class LifecycleManagerTest extends TestCase
         $manager = new LifecycleManager(
             $envEnabled,
             $appEnv,
-            static::createStub(Privileges::class),
             new StaticSystemConfigService($systemConfig),
-            new ServiceStorage($this->createAppRepository()),
             static::createStub(ServiceLifecycle::class),
             static::createStub(AllServiceInstaller::class),
             static::createStub(PermissionsService::class),
-            static::createStub(Client::class),
-            static::createStub(RequirementsValidator::class),
         );
 
         static::assertSame($expectedEnabled, $manager->enabled());
@@ -321,73 +209,15 @@ class LifecycleManagerTest extends TestCase
         ];
     }
 
-    /**
-     * @param StaticEntityRepository<AppCollection> $repository
-     */
-    private function createManager(
-        StaticEntityRepository $repository,
-        string $enabled = 'true',
-    ): LifecycleManager {
-        $requirements = new RequirementsValidator(['service_consent' => $this->serviceConsentRequirement]);
-
+    private function createManager(string $enabled = 'true'): LifecycleManager
+    {
         return new LifecycleManager(
             $enabled,
             'prod',
-            $this->privileges,
             $this->systemConfigService,
-            new ServiceStorage($repository),
             $this->serviceLifecycle,
             $this->serviceInstaller,
             $this->permissionsService,
-            $this->client,
-            $requirements,
         );
-    }
-
-    /**
-     * @return StaticEntityRepository<AppCollection>
-     */
-    private function createAppRepository(AppCollection $apps = new AppCollection()): StaticEntityRepository
-    {
-        /** @var StaticEntityRepository<AppCollection> $appRepository */
-        $appRepository = new StaticEntityRepository([
-            $apps,
-        ]);
-
-        return $appRepository;
-    }
-
-    /**
-     * @param list<string> $requirements
-     */
-    private function createServiceEntity(string $id, string $name, array $requirements = ['service_consent']): AppEntity
-    {
-        return AppFixture::createAppEntity(name: $name, id: $id)->assign([
-            'version' => '1.0.0',
-            'aclRoleId' => 'acl-role-id-' . $id,
-            'active' => true,
-            'selfManaged' => true,
-            'sourceConfig' => $this->createSourceConfig($requirements),
-        ]);
-    }
-
-    /**
-     * @param list<string> $requirements
-     *
-     * @return array<string, mixed>
-     */
-    private function createSourceConfig(array $requirements = ['service_consent']): array
-    {
-        $sourceConfig = [
-            'version' => '1.0.0',
-            'hash' => 'a453f',
-            'revision' => '1.0.0-a453f',
-            'zip-url' => 'https://example.com/zip',
-            'hash-algorithm' => 'sha256',
-            'min-shop-supported-version' => '6.6.0.0',
-            'requirements' => $requirements,
-        ];
-
-        return $sourceConfig;
     }
 }

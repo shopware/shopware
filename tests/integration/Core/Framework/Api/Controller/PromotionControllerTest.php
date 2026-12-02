@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  */
+#[Package('framework')]
 class PromotionControllerTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
@@ -227,8 +229,8 @@ class PromotionControllerTest extends TestCase
         $promotion = $this->getPromotionFromDB($promotionId);
         static::assertNotNull($promotion);
         static::assertNotNull($promotion->getDiscounts());
-        /** @var PromotionDiscountEntity $discount */
         $discount = $promotion->getDiscounts()->get($discountId);
+        static::assertInstanceOf(PromotionDiscountEntity::class, $discount);
 
         static::assertSame('percentage', $discount->getType());
         static::assertSame(12.5, $discount->getValue());
@@ -268,8 +270,7 @@ class PromotionControllerTest extends TestCase
         $criteria = new Criteria([$id]);
         $criteria->addAssociation('discounts');
 
-        /** @var PromotionEntity|null $promotion */
-        $promotion = $this->promotionRepository->search($criteria, $this->context)->get($id);
+        $promotion = $this->promotionRepository->search($criteria, $this->context)->getEntities()->get($id);
 
         return $promotion;
     }

@@ -13,7 +13,6 @@ use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\Notification\NotificationService;
-use Shopware\Core\Framework\Plugin\BundleConfigStyleFileResolver;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\System\SystemConfig\Service\ConfigurationService;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -28,6 +27,7 @@ use Shopware\Storefront\Theme\Command\ThemeChangeCommand;
 use Shopware\Storefront\Theme\Command\ThemeCompileCommand;
 use Shopware\Storefront\Theme\Command\ThemeCreateCommand;
 use Shopware\Storefront\Theme\Command\ThemeDumpCommand;
+use Shopware\Storefront\Theme\Command\ThemeMigrateTranslationsCommand;
 use Shopware\Storefront\Theme\Command\ThemePrepareIconsCommand;
 use Shopware\Storefront\Theme\Command\ThemeRefreshCommand;
 use Shopware\Storefront\Theme\ConfigLoader\AbstractAvailableThemeProvider;
@@ -45,6 +45,7 @@ use Shopware\Storefront\Theme\Extension\LanguageExtension;
 use Shopware\Storefront\Theme\Extension\MediaExtension;
 use Shopware\Storefront\Theme\Extension\SalesChannelExtension;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
+use Shopware\Storefront\Theme\Message\CompileThemeFailedSubscriber;
 use Shopware\Storefront\Theme\Message\CompileThemeHandler;
 use Shopware\Storefront\Theme\Message\DeleteThemeFilesHandler;
 use Shopware\Storefront\Theme\ResolvedConfigLoader;
@@ -52,6 +53,8 @@ use Shopware\Storefront\Theme\ScheduledTask\DeleteThemeFilesTask;
 use Shopware\Storefront\Theme\ScheduledTask\DeleteThemeFilesTaskHandler;
 use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\SeedingThemePathBuilder;
+use Shopware\Storefront\Theme\Snippet\ThemeConfigSnippetGenerator;
+use Shopware\Storefront\Theme\Snippet\ThemeSnippetFileWriter;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationFactory;
 use Shopware\Storefront\Theme\StorefrontPluginRegistry;
 use Shopware\Storefront\Theme\Subscriber\FirstRunWizardSubscriber;
@@ -77,6 +80,7 @@ use Shopware\Storefront\Theme\ThemeService;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilder;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Shopware\Storefront\Theme\Twig\ThemeNamespaceHierarchyBuilder;
+use Shopware\Storefront\Theme\UnusedThemeDirectoryDeleter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -105,10 +109,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
-    $services->set(BundleConfigStyleFileResolver::class, StorefrontBundleConfigStyleFileResolver::class)
+    $services->set(StorefrontBundleConfigStyleFileResolver::class)
         ->args([
             service(StorefrontPluginRegistry::class),
-        ]);
+        ])
+        ->tag('shopware.bundle_config.style_file_resolver');
 
     $services->set(ScssPhpCompiler::class);
 
@@ -147,6 +152,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(StorefrontPluginConfigurationFactory::class)->nullOnInvalid(),
             service(ThemeRuntimeConfigService::class),
+            service(ThemeSnippetFileWriter::class),
         ]);
 
     $services->set(ThemeFileResolver::class)
@@ -168,6 +174,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('theme.repository'),
         ]);
 
+    $services->set(ThemeConfigSnippetGenerator::class)
+        ->args([
+            service(StorefrontPluginRegistry::class),
+        ]);
+
+    $services->set(ThemeSnippetFileWriter::class)
+        ->args([
+            service(ThemeConfigSnippetGenerator::class),
+            service('shopware.filesystem.private'),
+            service(CacheInvalidator::class),
+            service('logger'),
+        ]);
+
     $services->set(ThemeService::class)
         ->args([
             service(StorefrontPluginRegistry::class),
@@ -183,7 +202,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(NotificationService::class),
             service(ThemeMergedConfigBuilder::class),
             service(ThemeRuntimeConfigService::class),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(ResolvedConfigLoader::class)
         ->lazy()
@@ -196,7 +216,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ResolvedConfigLoader::class),
         ])
-        ->deprecate('shopware/core', '6.8.0', 'tag:v6.8.0 - The %service_id% service will be removed in v6.8.0.0 without replacement');
+        ->deprecate('shopware/core', '6.8.0', 'tag:v6.8.0 - The %service_id% service will be removed in v6.8.0.0 without replacement')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(ThemeConfigCacheInvalidator::class)
         ->args([
@@ -261,7 +282,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.theme'),
             service(AbstractThemePathBuilder::class),
         ])
-        ->tag('messenger.message_handler');
+        ->tag('messenger.message_handler')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(CompileThemeHandler::class)
         ->args([
@@ -271,8 +293,26 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(NotificationService::class),
             service('sales_channel.repository'),
             service(ThemeRuntimeConfigService::class),
+            service('theme_sales_channel.repository'),
+            service('event_dispatcher'),
+            service(SystemConfigService::class),
         ])
         ->tag('messenger.message_handler');
+
+    $services->set(CompileThemeFailedSubscriber::class)
+        ->args([
+            service(NotificationService::class),
+            service(SystemConfigService::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(UnusedThemeDirectoryDeleter::class)
+        ->args([
+            service(Connection::class),
+            service('shopware.filesystem.theme'),
+            service(AbstractThemePathBuilder::class),
+            service(ClockInterface::class),
+        ]);
 
     $services->set(DeleteThemeFilesTask::class)
         ->tag('shopware.scheduled.task');
@@ -281,10 +321,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('scheduled_task.repository'),
             service('logger'),
-            service(Connection::class),
-            service('shopware.filesystem.theme'),
-            service(AbstractThemePathBuilder::class),
-            service(ClockInterface::class),
+            service(UnusedThemeDirectoryDeleter::class),
         ])
         ->tag('messenger.message_handler');
 
@@ -351,6 +388,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ThemeService::class),
             service(ScssPhpCompiler::class),
+            service(Connection::class),
+            service(ThemeRuntimeConfigService::class),
             param('storefront.theme.allowed_scss_values'),
         ])
         ->call('setContainer', [service('service_container')]);
@@ -369,8 +408,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(StorefrontPluginRegistry::class),
             service('sales_channel.repository'),
             service('theme.repository'),
-            service('theme_sales_channel.repository'),
-            service('media_thumbnail.repository'),
         ])
         ->tag('console.command');
 
@@ -389,6 +426,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('theme.repository'),
             service(StaticFileConfigDumper::class),
             service(ThemeFilesystemResolver::class),
+        ])
+        ->tag('console.command');
+
+    $services->set(ThemeMigrateTranslationsCommand::class)
+        ->args([
+            service(StorefrontPluginRegistry::class),
+            service(ThemeFilesystemResolver::class),
+            service(ThemeConfigSnippetGenerator::class),
+            service(Filesystem::class),
         ])
         ->tag('console.command');
 
@@ -473,7 +519,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(Connection::class),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(ThemeExceptionHandler::class)
         ->tag('shopware.dal.exception_handler');

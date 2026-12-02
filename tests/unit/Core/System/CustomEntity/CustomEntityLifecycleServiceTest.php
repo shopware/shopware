@@ -9,11 +9,12 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomEntity\CustomEntityCollection;
-use Shopware\Core\System\CustomEntity\CustomEntityEntity;
 use Shopware\Core\System\CustomEntity\CustomEntityLifecycleService;
+use Shopware\Core\System\CustomEntity\Schema\CustomEntityNameValidator;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntityPersister;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntitySchemaUpdater;
 use Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\AdminUiXmlSchemaValidator;
@@ -32,6 +33,7 @@ use Symfony\Component\Clock\NativeClock;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(CustomEntityLifecycleService::class)]
 class CustomEntityLifecycleServiceTest extends TestCase
 {
@@ -46,7 +48,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $adminUiXmlSchemaValidator = new AdminUiXmlSchemaValidator();
         $customEntityEnrichmentService = new CustomEntityEnrichmentService($adminUiXmlSchemaValidator);
 
-        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator();
+        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator(new CustomEntityNameValidator());
 
         $customEntityLifecycleService = new CustomEntityLifecycleService(
             $customEntityPersister,
@@ -77,7 +79,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $adminUiXmlSchemaValidator = new AdminUiXmlSchemaValidator();
         $customEntityEnrichmentService = new CustomEntityEnrichmentService($adminUiXmlSchemaValidator);
 
-        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator();
+        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator(new CustomEntityNameValidator());
 
         $customEntityLifecycleService = new CustomEntityLifecycleService(
             $customEntityPersister,
@@ -112,7 +114,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $adminUiXmlSchemaValidator = new AdminUiXmlSchemaValidator();
         $customEntityEnrichmentService = new CustomEntityEnrichmentService($adminUiXmlSchemaValidator);
 
-        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator();
+        $customEntityXmlSchemaValidator = new CustomEntityXmlSchemaValidator(new CustomEntityNameValidator());
 
         $customEntityLifecycleService = new CustomEntityLifecycleService(
             $customEntityPersister,
@@ -225,8 +227,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $connection
             ->expects($this->once())
             ->method('fetchOne')
-            ->with('SELECT COUNT(*) FROM `custom_entity_test`')
-            ->willReturn(0);
+            ->willReturn(false);
 
         $customEntityLifecycleService = $this->createLifecycleService($connection);
 
@@ -254,8 +255,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $connection
             ->expects($this->once())
             ->method('fetchOne')
-            ->with('SELECT COUNT(*) FROM `custom_entity_test`')
-            ->willReturn(1);
+            ->willReturn('1');
 
         $customEntityLifecycleService = $this->createLifecycleService($connection);
 
@@ -267,13 +267,13 @@ class CustomEntityLifecycleServiceTest extends TestCase
     public function testRemoveAppDoesNothingWithoutCustomEntities(): void
     {
         $context = Context::createDefaultContext();
-        $customEntityRepository = $this->createCustomEntityRepository();
+        $customEntityRepository = StaticEntityRepository::of(CustomEntityCollection::class, [[]]);
 
         $customEntitySchemaUpdater = $this->createMock(CustomEntitySchemaUpdater::class);
         $customEntitySchemaUpdater->expects($this->never())->method('update');
 
         $customEntityLifecycleService = $this->createLifecycleService(
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             $customEntityRepository,
             $customEntitySchemaUpdater
         );
@@ -287,8 +287,8 @@ class CustomEntityLifecycleServiceTest extends TestCase
     public function testRemoveAppSoftDeletesCustomEntitiesWhenKeepingUserData(): void
     {
         $context = Context::createDefaultContext();
-        $customEntity = (new CustomEntityEntity())->assign(['id' => Uuid::randomHex()]);
-        $customEntityRepository = $this->createCustomEntityRepository($customEntity);
+        $customEntityId = Uuid::randomHex();
+        $customEntityRepository = StaticEntityRepository::of(CustomEntityCollection::class, [[$customEntityId]]);
         $clock = new MockClock('2026-06-16 12:34:56.123456');
         $deletedAt = $clock->now();
 
@@ -296,7 +296,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $customEntitySchemaUpdater->expects($this->never())->method('update');
 
         $customEntityLifecycleService = $this->createLifecycleService(
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             $customEntityRepository,
             $customEntitySchemaUpdater,
             $clock
@@ -305,7 +305,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $customEntityLifecycleService->removeApp(AppFixture::createAppEntity(), $context, true);
 
         static::assertCount(1, $customEntityRepository->updates);
-        static::assertSame($customEntity->getId(), $customEntityRepository->updates[0][0]['id']);
+        static::assertSame($customEntityId, $customEntityRepository->updates[0][0]['id']);
         static::assertNull($customEntityRepository->updates[0][0]['appId']);
         static::assertInstanceOf(\DateTimeImmutable::class, $customEntityRepository->updates[0][0]['deletedAt']);
         static::assertSame(
@@ -318,14 +318,14 @@ class CustomEntityLifecycleServiceTest extends TestCase
     public function testRemoveAppHardDeletesCustomEntities(): void
     {
         $context = Context::createDefaultContext();
-        $customEntity = (new CustomEntityEntity())->assign(['id' => Uuid::randomHex()]);
-        $customEntityRepository = $this->createCustomEntityRepository($customEntity);
+        $customEntityId = Uuid::randomHex();
+        $customEntityRepository = StaticEntityRepository::of(CustomEntityCollection::class, [[$customEntityId]]);
 
         $customEntitySchemaUpdater = $this->createMock(CustomEntitySchemaUpdater::class);
         $customEntitySchemaUpdater->expects($this->once())->method('update');
 
         $customEntityLifecycleService = $this->createLifecycleService(
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             $customEntityRepository,
             $customEntitySchemaUpdater
         );
@@ -333,7 +333,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         $customEntityLifecycleService->removeApp(AppFixture::createAppEntity(), $context, false);
 
         static::assertSame([], $customEntityRepository->updates);
-        static::assertSame([[['id' => $customEntity->getId()]]], $customEntityRepository->deletes);
+        static::assertSame([[['id' => $customEntityId]]], $customEntityRepository->deletes);
     }
 
     private function checkFieldsAndFlagsCount(CustomEntityXmlSchema $customEntityXmlSchema, bool $withAdminUi = false): void
@@ -384,22 +384,11 @@ class CustomEntityLifecycleServiceTest extends TestCase
             static::createStub(CustomEntityPersister::class),
             $customEntitySchemaUpdater ?? static::createStub(CustomEntitySchemaUpdater::class),
             new CustomEntityEnrichmentService(new AdminUiXmlSchemaValidator()),
-            new CustomEntityXmlSchemaValidator(),
+            new CustomEntityXmlSchemaValidator(new CustomEntityNameValidator()),
             new StaticSourceResolver([]),
             $connection,
-            $customEntityRepository ?? $this->createCustomEntityRepository(),
+            $customEntityRepository ?? StaticEntityRepository::of(CustomEntityCollection::class, [[]]),
             $clock ?? new NativeClock(),
         );
-    }
-
-    /**
-     * @return StaticEntityRepository<CustomEntityCollection>
-     */
-    private function createCustomEntityRepository(CustomEntityEntity ...$customEntities): StaticEntityRepository
-    {
-        /** @var StaticEntityRepository<CustomEntityCollection> $repository */
-        $repository = new StaticEntityRepository([new CustomEntityCollection($customEntities)]);
-
-        return $repository;
     }
 }

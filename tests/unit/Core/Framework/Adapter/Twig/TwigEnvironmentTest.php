@@ -4,15 +4,24 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Log\Package;
+use Twig\Attribute\YieldReady;
+use Twig\Compiler;
+use Twig\Extension\AbstractExtension;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\GlobalsInterface;
 use Twig\Loader\ArrayLoader;
+use Twig\Node\Node;
+use Twig\Runtime\EscaperRuntime;
 use Twig\Source;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(TwigEnvironment::class)]
 class TwigEnvironmentTest extends TestCase
 {
@@ -22,7 +31,107 @@ class TwigEnvironmentTest extends TestCase
             ->compileSource(new Source('{{ test.bla }}', 'bla'));
 
         static::assertStringContainsString('\Shopware\Core\Framework\Adapter\Twig\SwTwigFunction::getAttribute', $code);
-        static::assertStringContainsString('\Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime::escape($this->env->getRuntime(\'Twig\\Runtime\\EscaperRuntime\'),', $code);
+        // Twig 3.29 fetches the escaper runtime per call, 3.30 keeps it in a template property: both shapes are rewritten
+        static::assertStringContainsString('\Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime::escape(', $code);
+        static::assertStringNotContainsString('$this->env->getRuntime(\'Twig\\Runtime\\EscaperRuntime\')->escape(', $code);
+        static::assertStringNotContainsString('$this->escaper->escape(', $code);
+    }
+
+    /**
+     * The installed Twig decides which shape {@see testUsesShopwareGetAttributeFunctionAndCachedEscaperRuntime} sees,
+     * so this feeds both shapes through the rewrite directly: the per-call runtime lookup Twig compiled up to 3.29
+     * and the `$escaper` template property it compiles since 3.30, nested the way an autoescaped filter call is.
+     */
+    public function testRewritesBothEscapeCallShapesTwigCompiles(): void
+    {
+        $compiled = new #[YieldReady] class extends Node {
+            public function compile(Compiler $compiler): void
+            {
+                $compiler->raw("\$this->env->getRuntime('Twig\\Runtime\\EscaperRuntime')->escape((\$context['value'] ?? null), 'html', null, true);\n");
+                $compiler->raw("\$this->escaper->escape(\$this->escaper->escape((\$context['value'] ?? null), 'js'), 'html', null, true);\n");
+            }
+        };
+
+        $code = (new TwigEnvironment(new ArrayLoader()))->compile($compiled);
+
+        static::assertSame(
+            "\\Shopware\\Core\\Framework\\Adapter\\Twig\\Runtime\\CachedEscaperRuntime::escape(\$this->env->getRuntime('Twig\\Runtime\\EscaperRuntime'), (\$context['value'] ?? null), 'html', null, true);\n"
+            . "\\Shopware\\Core\\Framework\\Adapter\\Twig\\Runtime\\CachedEscaperRuntime::escape(\$this->escaper, \\Shopware\\Core\\Framework\\Adapter\\Twig\\Runtime\\CachedEscaperRuntime::escape(\$this->escaper, (\$context['value'] ?? null), 'js'), 'html', null, true);\n",
+            $code,
+        );
+    }
+
+    public function testRenderedTemplatesEscapeThroughTheCache(): void
+    {
+        CachedEscaperRuntime::resetEscapeCache();
+
+        try {
+            $twig = new TwigEnvironment(new ArrayLoader(['bla' => '{{ value|escape(\'counted\') }}']));
+            $callCount = 0;
+            $twig->getRuntime(EscaperRuntime::class)->setEscaper('counted', static function (string $string) use (&$callCount): string {
+                ++$callCount;
+
+                return 'escaped:' . $string;
+            });
+
+            static::assertSame('escaped:foo', $twig->render('bla', ['value' => 'foo']));
+            static::assertSame('escaped:foo', $twig->render('bla', ['value' => 'foo']));
+            // the second render is served from the escape cache, the escaper itself ran once
+            static::assertSame(1, $callCount);
+        } finally {
+            CachedEscaperRuntime::resetEscapeCache();
+        }
+    }
+
+    public function testResetClearsCachedEscaperRuntimeCache(): void
+    {
+        CachedEscaperRuntime::resetEscapeCache();
+
+        try {
+            $callCount = 0;
+            $originalEscaperRuntime = new EscaperRuntime();
+            $originalEscaperRuntime->setEscaper('test', static function (string $string) use (&$callCount): string {
+                ++$callCount;
+
+                return $string;
+            });
+
+            CachedEscaperRuntime::escape($originalEscaperRuntime, 'foo', 'test');
+            CachedEscaperRuntime::escape($originalEscaperRuntime, 'foo', 'test');
+
+            (new TwigEnvironment(new ArrayLoader()))->reset();
+
+            CachedEscaperRuntime::escape($originalEscaperRuntime, 'foo', 'test');
+            CachedEscaperRuntime::escape($originalEscaperRuntime, 'foo', 'test');
+
+            static::assertSame(2, $callCount, 'The inner runtime should be called once before and once after the reset');
+        } finally {
+            CachedEscaperRuntime::resetEscapeCache();
+        }
+    }
+
+    public function testResetMakesTheNextRenderResolveTheGlobalsAgain(): void
+    {
+        $extension = new class extends AbstractExtension implements GlobalsInterface {
+            public string $value = 'first request';
+
+            public function getGlobals(): array
+            {
+                return ['requestValue' => $this->value];
+            }
+        };
+
+        $environment = new TwigEnvironment(new ArrayLoader(['test' => '{{ requestValue }}']));
+        $environment->addExtension($extension);
+
+        static::assertSame('first request', $environment->render('test'));
+
+        $extension->value = 'second request';
+        static::assertSame('first request', $environment->render('test'), 'Twig serves the globals it resolved on the first render');
+
+        $environment->reset();
+
+        static::assertSame('second request', $environment->render('test'));
     }
 
     public function testMarkupEscapeIsWorkingCorrectly(): void
@@ -97,7 +206,7 @@ TWIG;
             ->setConstructorArgs([new ArrayLoader(['test' => ''])])
             ->onlyMethods(['render'])
             ->getMock();
-        $twig->method('render')->willThrowException($exception);
+        $twig->expects($this->once())->method('render')->willThrowException($exception);
         $this->getCoreExtension($twig)->setTimezone('UTC');
 
         static::expectExceptionObject($exception);
@@ -184,7 +293,7 @@ TWIG;
             ->setConstructorArgs([new ArrayLoader()])
             ->onlyMethods(['hasExtension'])
             ->getMock();
-        $twig->method('hasExtension')->willReturn(false);
+        $twig->expects($this->atLeastOnce())->method('hasExtension')->willReturn(false);
         $this->getCoreExtension($twig)->setTimezone('UTC');
 
         $twig->overrideTimezone('Europe/Berlin');

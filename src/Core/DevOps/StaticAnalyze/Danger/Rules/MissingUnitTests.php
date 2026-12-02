@@ -20,6 +20,9 @@ class MissingUnitTests
         'RuleTestCase',
         'TestCase',
         'MiddlewareTestCase',
+        'AbstractProviderTestCase',
+        'ImportStrategyTestCase',
+        'ConstraintValidatorTestCase',
     ];
 
     private const IGNORE_SUFFIXES = [
@@ -56,9 +59,11 @@ class MissingUnitTests
             ->matches('phpunit.xml.dist')
             ->first();
 
+        $phpUnitConfigFromPullRequestContent = $phpUnitConfigFromPullRequest?->getContent();
         $phpUnitConfig = $phpUnitConfigFromPullRequest->name ?? $this->phpunitConfigPath;
-        $domLoad = $phpUnitConfigFromPullRequest
-            ? $dom->loadXML($phpUnitConfigFromPullRequest->getContent())
+        \assert($phpUnitConfig !== '');
+        $domLoad = $phpUnitConfigFromPullRequestContent !== null && $phpUnitConfigFromPullRequestContent !== ''
+            ? $dom->loadXML($phpUnitConfigFromPullRequestContent)
             : $dom->load($phpUnitConfig);
 
         if ($domLoad) {
@@ -104,7 +109,7 @@ class MissingUnitTests
             }
         }
 
-        if (\count($missingUnitTests) > 0) {
+        if ($missingUnitTests !== []) {
             $context->failure(
                 'Please be kind and add unit tests for your new code in these files: <br/><br/>'
                 . implode('<br/>', $missingUnitTests)
@@ -146,7 +151,7 @@ class MissingUnitTests
         }
 
         // DependencyInjection service-wiring files (PHP closures using ContainerConfigurator) need no unit tests.
-        if ((str_contains($file->name, '/DependencyInjection/') || preg_match('#/Resources/config/services(?:_[^/]*)?\.php$#', $file->name) === 1) && str_contains($content, 'ContainerConfigurator')) {
+        if ((str_contains($file->name, '/DependencyInjection/') || preg_match('#/Resources/config/services(?:_[^/]*)?\.php$#D', $file->name) === 1) && str_contains($content, 'ContainerConfigurator')) {
             return true;
         }
 

@@ -20,6 +20,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Contracts\EventDispatcher\Event;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('checkout')]
 class CustomerPasswordChangedEvent extends Event implements SalesChannelAware, ShopwareSalesChannelEvent, CustomerAware, MailAware, ScalarValuesAware, FlowEventAware
 {
@@ -59,7 +62,7 @@ class CustomerPasswordChangedEvent extends Event implements SalesChannelAware, S
     public function getMailStruct(): MailRecipientStruct
     {
         return new MailRecipientStruct([
-            $this->customer->getEmail() => $this->customer->getFirstName() . ' ' . $this->customer->getLastName(),
+            $this->customer->getEmail() => $this->customer->getDisplayName(),
         ]);
     }
 

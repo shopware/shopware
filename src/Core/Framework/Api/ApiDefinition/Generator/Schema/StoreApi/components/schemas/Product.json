@@ -1,5 +1,5 @@
 {
-    "openapi": "3.1.0",
+    "openapi": "3.2.0",
     "info": [],
     "paths": [],
     "components": {
@@ -319,13 +319,7 @@
                     "calculatedPrices": {
                         "type": "array",
                         "items": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "allOf": [
-                                {
-                                    "$ref": "#/components/schemas/CalculatedPrice"
-                                }
-                            ]
+                            "$ref": "#/components/schemas/CalculatedPrice"
                         }
                     },
                     "calculatedMaxPurchase": {
@@ -372,6 +366,12 @@
                                         "properties": {
                                             "price": {
                                                 "type": "number"
+                                            },
+                                            "discount": {
+                                                "type": "number"
+                                            },
+                                            "percentage": {
+                                                "type": "number"
                                             }
                                         },
                                         "required": [
@@ -399,9 +399,7 @@
                             },
                             "apiAlias": {
                                 "type": "string",
-                                "enum": [
-                                    "calculated_cheapest_price"
-                                ]
+                                "const": "calculated_cheapest_price"
                             }
                         }
                     },
@@ -569,9 +567,7 @@
                     },
                     "apiAlias": {
                         "type": "string",
-                        "enum": [
-                            "product"
-                        ]
+                        "const": "product"
                     },
                     "variantListingConfig": {
                         "oneOf": [

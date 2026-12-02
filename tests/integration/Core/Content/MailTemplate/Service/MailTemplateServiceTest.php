@@ -127,7 +127,7 @@ class MailTemplateServiceTest extends TestCase
         static::assertDirectoryExists($fixturePath);
 
         $files = iterator_to_array((new Finder())->files()->in($fixturePath)->name('*.twig'));
-        static::assertNotEmpty($files, \sprintf('No template fixtures found in "%s".', $fixtureDirectory));
+        static::assertNotCount(0, $files, \sprintf('No template fixtures found in "%s".', $fixtureDirectory));
 
         foreach ($files as $file) {
             $rendered = $this->mailTemplateService->simulate(
@@ -176,7 +176,7 @@ class MailTemplateServiceTest extends TestCase
 
         /** @var EntityRepository<MailTemplateTypeCollection> $mailTemplateTypeRepository */
         $mailTemplateTypeRepository = static::getContainer()->get('mail_template_type.repository');
-        $mailTemplateType = $mailTemplateTypeRepository->search($typeCriteria, $this->context)->first();
+        $mailTemplateType = $mailTemplateTypeRepository->search($typeCriteria, $this->context)->getEntities()->first();
 
         static::assertInstanceOf(MailTemplateTypeEntity::class, $mailTemplateType);
 
@@ -194,7 +194,7 @@ class MailTemplateServiceTest extends TestCase
         $mailTemplate = $this->mailTemplateRepository->search(
             new Criteria([$mailTemplateId]),
             $this->context
-        )->first();
+        )->getEntities()->first();
 
         static::assertInstanceOf(MailTemplateEntity::class, $mailTemplate);
 

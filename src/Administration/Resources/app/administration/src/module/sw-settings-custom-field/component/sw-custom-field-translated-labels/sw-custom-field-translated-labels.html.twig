@@ -21,54 +21,93 @@
     {% endblock %}
 
     {% block sw_custom_field_translated_labels_translated %}
-    <sw-tabs
-        v-else
-        variant="minimal"
-        position-identifier="sw-custom-field-translated-labels"
-        class="sw-custom-field-translated-labels__tabs"
-        :default-item="fallbackLocale"
-    >
-        {% block sw_custom_field_translated_labels_translated_tabs %}
-        <template #default="{ active }">
-            <sw-tabs-item
-                v-for="locale in locales"
-                :key="locale"
-                class="sw-custom-field-translated-labels__translated-labels-field"
-                variant="minimal"
-                :name="locale"
-                :active-tab="active"
-            >
-                {{ $t(`locale.${locale}`) }}
-            </sw-tabs-item>
-        </template>
+    <template v-else-if="feature.isActive('v6.8.0.0')">
+        {% block sw_custom_field_translated_labels_translated_mt_tabs %}
+        <mt-tabs
+            position-identifier="sw-custom-field-translated-labels"
+            class="sw-custom-field-translated-labels__tabs"
+            :default-item="activeLocale"
+            :items="translatedLabelTabs"
+            :small="true"
+            @new-item-active="activeTab = $event"
+        />
         {% endblock %}
 
-        {% block sw_custom_field_translated_labels_translated_content %}
+        {% block sw_custom_field_translated_labels_translated_mt_content %}
         <template
-            #content="{ active }"
+            v-for="locale in locales"
+            :key="locale"
         >
-            <template
-                v-for="locale in locales"
-                :key="locale"
-            >
-                <div v-if="active === locale">
-                    {% block sw_custom_field_translated_labels_translated_content_field %}
+            <div v-if="activeLocale === locale">
+                {% block sw_custom_field_translated_labels_translated_mt_content_field %}
 
-                    <mt-text-field
-                        v-for="(label, name) in propertyNames"
-                        :key="getInlineSnippet(name)"
-                        v-model="config[name][locale]"
-                        class="sw-custom-field-translated-labels__translated-content-field"
-                        :disabled="disabled"
-                        :label="getLabel(label, locale)"
-                        @update:model-value="onInput($event, name, locale)"
-                    />
-                    {% endblock %}
-                </div>
-            </template>
+                <mt-text-field
+                    v-for="(label, name) in propertyNames"
+                    :key="getInlineSnippet(name)"
+                    v-model="config[name][locale]"
+                    class="sw-custom-field-translated-labels__translated-content-field"
+                    :disabled="disabled"
+                    :label="getLabel(label, locale)"
+                    @update:model-value="onInput($event, name, locale)"
+                />
+                {% endblock %}
+            </div>
         </template>
         {% endblock %}
-    </sw-tabs>
+    </template>
+
+    <sw-silence-deprecations
+        v-else
+        flag="V6_9_0_0"
+    >
+        <sw-tabs
+            variant="minimal"
+            position-identifier="sw-custom-field-translated-labels"
+            class="sw-custom-field-translated-labels__tabs"
+            :default-item="fallbackLocale"
+        >
+            {% block sw_custom_field_translated_labels_translated_tabs %}
+            <template #default="{ active }">
+                <sw-tabs-item
+                    v-for="locale in locales"
+                    :key="locale"
+                    class="sw-custom-field-translated-labels__translated-labels-field"
+                    variant="minimal"
+                    :name="locale"
+                    :active-tab="active"
+                >
+                    {{ $t(`locale.${locale}`) }}
+                </sw-tabs-item>
+            </template>
+            {% endblock %}
+
+            {% block sw_custom_field_translated_labels_translated_content %}
+            <template
+                #content="{ active }"
+            >
+                <template
+                    v-for="locale in locales"
+                    :key="locale"
+                >
+                    <div v-if="active === locale">
+                        {% block sw_custom_field_translated_labels_translated_content_field %}
+
+                        <mt-text-field
+                            v-for="(label, name) in propertyNames"
+                            :key="getInlineSnippet(name)"
+                            v-model="config[name][locale]"
+                            class="sw-custom-field-translated-labels__translated-content-field"
+                            :disabled="disabled"
+                            :label="getLabel(label, locale)"
+                            @update:model-value="onInput($event, name, locale)"
+                        />
+                        {% endblock %}
+                    </div>
+                </template>
+            </template>
+            {% endblock %}
+        </sw-tabs>
+    </sw-silence-deprecations>
     {% endblock %}
 </div>
 {% endblock %}

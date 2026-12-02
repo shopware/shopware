@@ -18,7 +18,19 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
     }
 
     /**
-     * @param array{ hits?: array{ hits: array<int, array{_id?: string, _score?: float, _source?: array<mixed>, inner_hits?: array{ inner?: array<mixed>}}>}, aggregations?: array<string, array<string, mixed>>} $result
+     * @param array{
+     *     hits?: array{
+     *         hits: array<int, array{
+     *             _id?: string,
+     *             _score?: float,
+     *             _source?: array<mixed>,
+     *             matched_queries?: array<string, float>,
+     *             inner_hits?: array{inner?: array<mixed>}
+     *         }>,
+     *         total?: array{value: int}
+     *     },
+     *     aggregations?: array<string, array<string, mixed>>
+     *  } $result
      */
     public function hydrate(EntityDefinition $definition, Criteria $criteria, Context $context, array $result): IdSearchResult
     {
@@ -36,7 +48,12 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
                 'primaryKey' => $id,
                 'data' => array_merge(
                     $hit['_source'] ?? [],
-                    ['id' => $id, '_score' => $hit['_score']]
+                    ['id' => $id, '_score' => $hit['_score']],
+                    // Explain mode only: pass the per-clause scores through for the admin
+                    // live-search preview; normal searches must not leak clause lists.
+                    $context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE) && isset($hit['matched_queries'])
+                        ? ['matched_queries' => $hit['matched_queries']]
+                        : [],
                 ),
             ];
         }
@@ -50,7 +67,7 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
     }
 
     /**
-     * @param array{ hits: array{ hits: array<int, array{ inner_hits?: array{ inner?: array<mixed>}}>}} $result
+     * @param array{ hits: array{ hits: array<int, array<string, mixed>>, total?: array{value: int}}, aggregations?: array<string, array<string, mixed>>} $result
      *
      * @return array<mixed>
      */
@@ -66,7 +83,7 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
                 continue;
             }
 
-            /** @var array{ hits: array{ hits: array<int, array<mixed>>}} $inner */
+            /** @var array{ hits: array{ hits: array<int, array<string, mixed>>}} $inner */
             $inner = $hit['inner_hits']['inner'];
 
             $innerHits = $this->extractHits($inner);

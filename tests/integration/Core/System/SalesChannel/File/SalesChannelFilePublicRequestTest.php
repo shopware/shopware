@@ -26,7 +26,7 @@ class SalesChannelFilePublicRequestTest extends TestCase
     public function testEnabledSalesChannelFileIsServedThroughNotFoundFallback(): void
     {
         $salesChannelId = $this->getSalesChannelId();
-        static::assertNotEmpty($salesChannelId);
+        static::assertNotSame('', $salesChannelId);
 
         $this->getSalesChannelFileRepository()->upsert([
             [
@@ -52,10 +52,37 @@ class SalesChannelFilePublicRequestTest extends TestCase
         static::assertStringContainsString('Custom public guidance', $content);
     }
 
+    public function testAgentFileLookupPreservesLowercaseConfigurationAndIgnoresCase(): void
+    {
+        $salesChannelId = $this->getSalesChannelId();
+        static::assertNotSame('', $salesChannelId);
+
+        $this->getSalesChannelFileRepository()->upsert([
+            [
+                'id' => Uuid::randomHex(),
+                'salesChannelId' => $salesChannelId,
+                'fileFamily' => 'agentic',
+                'fileName' => 'agents.md',
+                'enabled' => true,
+                'templateOverrides' => [
+                    'user_provided_content' => 'Legacy custom guidance',
+                ],
+            ],
+        ], Context::createDefaultContext());
+
+        $uppercaseResponse = $this->request('GET', 'AGENTS.md', []);
+        $lowercaseResponse = $this->request('GET', 'agents.md', []);
+
+        static::assertSame(Response::HTTP_OK, $uppercaseResponse->getStatusCode());
+        static::assertSame(Response::HTTP_OK, $lowercaseResponse->getStatusCode());
+        static::assertSame($uppercaseResponse->getContent(), $lowercaseResponse->getContent());
+        static::assertStringContainsString('Legacy custom guidance', (string) $uppercaseResponse->getContent());
+    }
+
     public function testEnabledAiCatalogDoesNotExposeAdminMcpServer(): void
     {
         $salesChannelId = $this->getSalesChannelId();
-        static::assertNotEmpty($salesChannelId);
+        static::assertNotSame('', $salesChannelId);
 
         $this->getSalesChannelFileRepository()->upsert([
             [
@@ -78,14 +105,17 @@ class SalesChannelFilePublicRequestTest extends TestCase
         $catalog = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($catalog);
         static::assertSame('1.0', $catalog['specVersion']);
-        static::assertSame([], $catalog['entries']);
+        static::assertIsArray($catalog['entries']);
+        static::assertCount(1, $catalog['entries']);
+        static::assertStringEndsWith(':server:store-api-mcp', $catalog['entries'][0]['identifier'] ?? '');
+        static::assertStringEndsWith('/store-api/_mcp', $catalog['entries'][0]['url'] ?? '');
         static::assertStringNotContainsString('/api/_mcp', $content);
     }
 
     public function testCachedDiscoveryUsesCurrentTwigLoaderForLaterAppTemplates(): void
     {
         $salesChannelId = $this->getSalesChannelId();
-        static::assertNotEmpty($salesChannelId);
+        static::assertNotSame('', $salesChannelId);
 
         static::getContainer()->get('cache.object')->clear();
         static::getContainer()

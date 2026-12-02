@@ -1,4 +1,5 @@
-import OffCanvas from 'src/plugin/offcanvas/offcanvas.plugin';
+import OffCanvas, { OffCanvasInstance } from 'src/plugin/offcanvas/offcanvas.plugin';
+import FocusHandler from 'src/helper/focus-handler.helper';
 
 /**
  * @package storefront
@@ -9,6 +10,7 @@ describe('OffCanvas tests', () => {
         window.focusHandler = {
             saveFocusState: jest.fn(),
             resumeFocusState: jest.fn(),
+            setInitialFocus: jest.fn(),
             // @todo: Remove when upstream issue https://github.com/twbs/bootstrap/issues/42503 is resolved.
             _addFocusTrapGuard: jest.fn(),
             _removeFocusTrapGuard: jest.fn(),
@@ -61,6 +63,109 @@ describe('OffCanvas tests', () => {
         // Ensure OffCanvas is no longer existing in the DOM
         expect(document.querySelector('.offcanvas')).toBeFalsy();
         expect(OffCanvas.exists()).toBe(false);
+    });
+
+    it('restores the previous accessibility state of the background after closing', () => {
+        document.body.innerHTML = `
+            <header id="header"></header>
+            <main id="main" aria-hidden="false"></main>
+            <footer id="footer" inert></footer>
+        `;
+
+        const header = document.getElementById('header');
+        const main = document.getElementById('main');
+        const footer = document.getElementById('footer');
+        footer.inert = true;
+
+        jest.useFakeTimers();
+        OffCanvas.open('Interesting content');
+        jest.runAllTimers();
+
+        [header, main, footer].forEach(element => {
+            expect(element.inert).toBe(true);
+            expect(element.getAttribute('aria-hidden')).toBe('true');
+        });
+
+        OffCanvas.close();
+        jest.runAllTimers();
+
+        expect(header.inert).not.toBe(true);
+        expect(header.hasAttribute('aria-hidden')).toBe(false);
+        expect(main.inert).not.toBe(true);
+        expect(main.getAttribute('aria-hidden')).toBe('false');
+        expect(footer.inert).toBe(true);
+        expect(footer.hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('saves and restores the focused trigger before making the background inaccessible', () => {
+        document.body.innerHTML = `
+            <main id="main">
+                <button id="trigger">Open offcanvas</button>
+            </main>
+        `;
+
+        const main = document.getElementById('main');
+        const trigger = document.getElementById('trigger');
+        let savedFocus = null;
+
+        window.focusHandler.saveFocusState.mockImplementation(() => {
+            expect(main.inert).not.toBe(true);
+            expect(main.hasAttribute('aria-hidden')).toBe(false);
+            savedFocus = document.activeElement;
+        });
+        window.focusHandler.resumeFocusState.mockImplementation(() => savedFocus?.focus());
+
+        trigger.focus();
+        jest.useFakeTimers();
+        OffCanvas.open('Interesting content');
+        jest.runAllTimers();
+
+        expect(window.focusHandler.saveFocusState).toHaveBeenCalledWith('offcanvas');
+
+        OffCanvas.close();
+        jest.runAllTimers();
+
+        expect(document.activeElement).toBe(trigger);
+    });
+
+    it('moves the focus to the first focusable element when opened', () => {
+        const focusHandler = new FocusHandler();
+        window.focusHandler.setInitialFocus = focusHandler.setInitialFocus.bind(focusHandler);
+
+        jest.useFakeTimers();
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button><a href="#">Link</a>');
+        jest.runAllTimers();
+
+        expect(document.activeElement).toBe(document.querySelector('.offcanvas .js-offcanvas-close'));
+    });
+
+    it('moves the focus to the first focusable element when the content is loaded after opening', () => {
+        const focusHandler = new FocusHandler();
+        window.focusHandler.setInitialFocus = focusHandler.setInitialFocus.bind(focusHandler);
+
+        jest.useFakeTimers();
+        OffCanvas.open('<div class="loader"></div>');
+        jest.runAllTimers();
+
+        const offCanvasElement = document.querySelector('.offcanvas');
+        expect(document.activeElement).toBe(offCanvasElement);
+
+        OffCanvasInstance.setContent('<button class="js-offcanvas-close">Close</button>', 350);
+
+        expect(document.activeElement).toBe(offCanvasElement.querySelector('.js-offcanvas-close'));
+    });
+
+    it('keeps the focus untouched when the content changes while the offcanvas itself is not focused', () => {
+        jest.useFakeTimers();
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+
+        window.focusHandler.setInitialFocus.mockClear();
+        document.querySelector('.offcanvas .js-offcanvas-close').focus();
+
+        OffCanvasInstance.setContent('<button class="js-offcanvas-close">Close</button>', 350);
+
+        expect(window.focusHandler.setInitialFocus).not.toHaveBeenCalled();
     });
 
     it('should close via click on backdrop', () => {

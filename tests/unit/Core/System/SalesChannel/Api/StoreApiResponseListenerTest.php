@@ -7,12 +7,17 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaUrlPlaceholderHandlerInterface;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
+use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\Api\ResponseFields;
 use Shopware\Core\System\SalesChannel\Api\StoreApiResponseListener;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\GenericStoreApiResponse;
+use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\System\SalesChannel\StoreApiResponse;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -24,6 +29,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(StoreApiResponseListener::class)]
 class StoreApiResponseListenerTest extends TestCase
 {
@@ -74,7 +80,7 @@ class StoreApiResponseListenerTest extends TestCase
 
         $responseObject = new class extends Struct {};
 
-        $response = $this->createMock(StoreApiResponse::class);
+        $response = static::createStub(StoreApiResponse::class);
         $response->method('getObject')
             ->willReturn($responseObject);
         $response->method('getStatusCode')
@@ -112,7 +118,7 @@ class StoreApiResponseListenerTest extends TestCase
 
         $responseObject = new class extends Struct {};
 
-        $response = $this->createMock(StoreApiResponse::class);
+        $response = static::createStub(StoreApiResponse::class);
         $response->method('getObject')
             ->willReturn($responseObject);
         $response->method('getStatusCode')
@@ -140,5 +146,78 @@ class StoreApiResponseListenerTest extends TestCase
         $decoded = json_decode($content, true);
         static::assertIsArray($decoded, 'Decoded JSON is not an array.');
         static::assertSame(['encoded' => 'data'], $decoded);
+    }
+
+    public function testEncodeResponseUsesFieldsFromResolvedCriteria(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setIncludes(['product' => ['id']]);
+
+        $request = new Request(['includes' => ['product' => ['name']]]);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_CRITERIA, $criteria);
+
+        $encoder = $this->createMock(StructEncoder::class);
+        $encoder->expects($this->once())
+            ->method('encode')
+            ->willReturnCallback(static function (Struct $struct, ResponseFields $fields): array {
+                static::assertTrue($fields->isAllowed('product', 'id'));
+                static::assertFalse($fields->isAllowed('product', 'name'));
+
+                return ['encoded' => 'data'];
+            });
+
+        $event = new ResponseEvent(
+            static::createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            new GenericStoreApiResponse(200, new ArrayStruct())
+        );
+
+        $listener = new StoreApiResponseListener($encoder, new EventDispatcher(), $this->seoUrlPlaceholderHandler, $this->mediaUrlPlaceholderHandler);
+        $listener->encodeResponse($event);
+    }
+
+    public function testEncodeResponseUsesFieldsFromRequestWithoutResolvedCriteria(): void
+    {
+        $request = new Request(['includes' => ['category' => ['id']]]);
+
+        $encoder = $this->createMock(StructEncoder::class);
+        $encoder->expects($this->once())
+            ->method('encode')
+            ->willReturnCallback(static function (Struct $struct, ResponseFields $fields): array {
+                static::assertTrue($fields->isAllowed('category', 'id'));
+                static::assertFalse($fields->isAllowed('category', 'name'));
+
+                return ['encoded' => 'data'];
+            });
+
+        $event = new ResponseEvent(
+            static::createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            new GenericStoreApiResponse(200, new ArrayStruct())
+        );
+
+        $listener = new StoreApiResponseListener($encoder, new EventDispatcher(), $this->seoUrlPlaceholderHandler, $this->mediaUrlPlaceholderHandler);
+        $listener->encodeResponse($event);
+    }
+
+    public function testEncodeResponseRejectsIncludesThatAreNotAnArray(): void
+    {
+        $encoder = $this->createMock(StructEncoder::class);
+        $encoder->expects($this->never())->method('encode');
+
+        $event = new ResponseEvent(
+            static::createStub(HttpKernelInterface::class),
+            new Request(['includes' => '{"category":["id"]}']),
+            HttpKernelInterface::MAIN_REQUEST,
+            new GenericStoreApiResponse(200, new ArrayStruct())
+        );
+
+        $listener = new StoreApiResponseListener($encoder, new EventDispatcher(), $this->seoUrlPlaceholderHandler, $this->mediaUrlPlaceholderHandler);
+
+        $this->expectExceptionObject(SalesChannelException::invalidType('The includes must be of the type array, string given'));
+
+        $listener->encodeResponse($event);
     }
 }

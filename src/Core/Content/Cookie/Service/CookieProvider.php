@@ -4,12 +4,14 @@ namespace Shopware\Core\Content\Cookie\Service;
 
 use Shopware\Core\Content\Cookie\CookieException;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
+use Shopware\Core\Content\Cookie\Hook\CookieGroupCollectHook;
 use Shopware\Core\Content\Cookie\Struct\CookieEntry;
 use Shopware\Core\Content\Cookie\Struct\CookieEntryCollection;
 use Shopware\Core\Content\Cookie\Struct\CookieGroup;
 use Shopware\Core\Content\Cookie\Struct\CookieGroupCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
@@ -22,7 +24,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *
  * @phpstan-import-type CookieGroupArray from CookieProviderInterface
  */
-#[Package('framework')]
+#[Package('discovery')]
 class CookieProvider
 {
     final public const SNIPPET_NAME_COOKIE_GROUP_REQUIRED = 'cookie.groupRequired';
@@ -39,9 +41,10 @@ class CookieProvider
     public function __construct(
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly TranslatorInterface $translator,
+        private readonly ScriptExecutor $scriptExecutor,
         array $sessionOptions = [],
         /**
-         * @phpstan-ignore phpat.restrictNamespacesInCore (Storefront dependency is nullable. Don't do that! This will be fixed with the next major version as it is not used anymore)
+         * @phpstan-ignore phpat.restrictNamespacesInCore (The optional legacy provider preserves Storefront extension compatibility without requiring Storefront)
          */
         private readonly ?CookieProviderInterface $legacyCookieProvider = null,
     ) {
@@ -52,9 +55,10 @@ class CookieProvider
     {
         $cookieGroups = new CookieGroupCollection();
 
-        if ($this->legacyCookieProvider && !Feature::isActive('v6.8.0.0')) {
-            // @deprecated tag:v6.8.0 - Legacy cookie conversion can be removed completely
-            $this->convertLegacyCookies($cookieGroups, $this->legacyCookieProvider->getCookieGroups());
+        if ($this->legacyCookieProvider !== null && (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0'))) {
+            // @deprecated tag:v6.9.0 - Remove the legacy provider conversion.
+            $legacyCookieGroups = Feature::silent('v6.9.0.0', fn () => $this->legacyCookieProvider->getCookieGroups());
+            $this->convertLegacyCookies($cookieGroups, $legacyCookieGroups);
         } else {
             $cookieGroups->add($this->getCookieGroupRequiredEntries());
             $cookieGroups->add($this->getCookieGroupStatistical());
@@ -63,6 +67,8 @@ class CookieProvider
         }
 
         $this->eventDispatcher->dispatch(new CookieGroupCollectEvent($cookieGroups, $request, $salesChannelContext));
+
+        $this->scriptExecutor->execute(new CookieGroupCollectHook($cookieGroups, $salesChannelContext));
 
         foreach ($cookieGroups as $cookieGroup) {
             $this->removeCookieGroupsWithoutCookies($cookieGroups, $cookieGroup);
@@ -215,10 +221,9 @@ class CookieProvider
     {
         foreach ($legacyCookieGroups as $legacyCookieGroup) {
             $snippetName = $legacyCookieGroup['snippet_name'] ?? null;
-            if ($snippetName === null) {
-                throw CookieException::invalidLegacyCookieGroupProvided($legacyCookieGroup);
+            if (!\is_string($snippetName)) {
+                Feature::silent('v6.9.0.0', static fn () => throw CookieException::invalidLegacyCookieGroupProvided($legacyCookieGroup));
             }
-            $snippetName = (string) $snippetName;
 
             $cookieGroup = $cookieGroupCollection->get($snippetName);
             if ($cookieGroup === null) {
@@ -258,10 +263,10 @@ class CookieProvider
 
                 foreach ($legacyCookieGroup['entries'] as $entry) {
                     $cookie = $entry['cookie'] ?? null;
-                    if ($cookie === null) {
-                        throw CookieException::invalidLegacyCookieEntryProvided($entry);
+                    if (!\is_string($cookie)) {
+                        Feature::silent('v6.9.0.0', static fn () => throw CookieException::invalidLegacyCookieEntryProvided($entry));
                     }
-                    $cookieEntry = new CookieEntry((string) $cookie);
+                    $cookieEntry = new CookieEntry($cookie);
 
                     if (\array_key_exists('snippet_name', $entry)) {
                         $name = (string) $entry['snippet_name'];

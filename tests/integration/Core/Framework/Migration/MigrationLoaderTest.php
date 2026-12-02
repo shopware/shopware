@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Migration;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\Exception\UnknownMigrationSourceException;
 use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
 use Shopware\Core\Framework\Migration\MigrationException;
@@ -14,6 +15,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 /**
  * @internal
  */
+#[Package('framework')]
 class MigrationLoaderTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -27,7 +29,7 @@ class MigrationLoaderTest extends TestCase
     {
         $container = static::getContainer();
 
-        $this->connection = $container->get(Connection::class);
+        $this->connection = $container->get('doctrine.dbal.migration_connection');
         $this->loader = $container->get(MigrationCollectionLoader::class);
     }
 

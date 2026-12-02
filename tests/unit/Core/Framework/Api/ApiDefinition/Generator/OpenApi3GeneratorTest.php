@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiPathBuild
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiSchemaBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi3Generator;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\CustomBundleWithApiSchema\ShopwareBundleWithName;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SimpleDefinition;
@@ -19,6 +20,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(OpenApi3Generator::class)]
 class OpenApi3GeneratorTest extends TestCase
 {
@@ -79,6 +81,23 @@ class OpenApi3GeneratorTest extends TestCase
         static::assertArrayHasKey('delete', $paths['/simple/{id}']);
 
         static::assertArrayHasKey('post', $paths['/_action/order_delivery/{orderDeliveryId}/state/{transition}']);
+    }
+
+    public function testSchemaListsJsonResponseFirst(): void
+    {
+        $schema = $this->generator->generate(
+            $this->definitionRegistry->getDefinitions(),
+            DefinitionService::API
+        );
+
+        foreach ([
+            $schema['paths']['/simple']['get']['responses']['200'],
+            $schema['paths']['/simple/{id}']['get']['responses']['200'],
+            $schema['paths']['/search/simple']['post']['responses']['200'],
+            $schema['components']['responses']['400'],
+        ] as $response) {
+            static::assertSame(['application/json', 'application/vnd.api+json'], array_keys($response['content']));
+        }
     }
 
     public function testSchemaContainsCorrectEntities(): void

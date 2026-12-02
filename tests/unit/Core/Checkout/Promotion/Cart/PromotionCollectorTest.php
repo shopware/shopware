@@ -18,6 +18,7 @@ use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
+use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\CartExtension;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionCollector;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
@@ -71,8 +72,8 @@ class PromotionCollectorTest extends TestCase
 
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
-        /** @var LineItemCollection $promotions */
         $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
         $promotionFirst = $promotions->first();
         $promotionLast = $promotions->last();
 
@@ -103,7 +104,7 @@ class PromotionCollectorTest extends TestCase
 
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior(OrderConverter::ADMIN_EDIT_ORDER_PERMISSIONS));
 
-        static::assertEmpty($cart->getErrors()->getElements());
+        static::assertCount(0, $cart->getErrors()->getElements());
     }
 
     public function testPromotionWithInvalidOrderCount(): void
@@ -114,18 +115,119 @@ class PromotionCollectorTest extends TestCase
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
         static::assertNull($cartDataCollection->get(PromotionProcessor::DATA_KEY));
+        $this->assertAlreadyRedeemedError($cart);
     }
 
     public function testPromotionWithInvalidOrderCountPerCustomerCount(): void
     {
-        $customerId = $this->context->getCustomerId();
-        static::assertNotNull($customerId);
-        $cart = $this->prepareCart([Uuid::randomHex(), Uuid::randomHex()], Uuid::randomHex(), 1, 2, 1, [$customerId => 1]);
+        $promotionId = Uuid::randomHex();
+        $cart = $this->prepareCart([Uuid::randomHex(), Uuid::randomHex()], $promotionId, maxTotalUse: 2, maxUsePerCustomer: 1);
+        $this->connection->method('fetchAllKeyValue')->willReturn([$promotionId => '1']);
         $cartDataCollection = new CartDataCollection();
 
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
         static::assertNull($cartDataCollection->get(PromotionProcessor::DATA_KEY));
+        $this->assertAlreadyRedeemedError($cart);
+    }
+
+    public function testPerCustomerLimitIsCountedFromOrdersInsteadOfStoredCounter(): void
+    {
+        $customerId = $this->context->getCustomerId();
+        static::assertNotNull($customerId);
+        $promotionId = Uuid::randomHex();
+        $cart = $this->prepareCart([Uuid::randomHex()], $promotionId, maxUsePerCustomer: 1, orderPerCustomerCount: [$customerId => 1]);
+        $this->connection->method('fetchAllKeyValue')->willReturn([]);
+        $cartDataCollection = new CartDataCollection();
+
+        $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
+
+        $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
+        static::assertCount(1, $promotions);
+        static::assertFalse($cart->getErrors()->has('promotion-not-eligible'));
+    }
+
+    public function testCartWithoutCustomerIsNotHeldToThePerCustomerLimit(): void
+    {
+        $promotionId = Uuid::randomHex();
+        $cart = $this->prepareCart([Uuid::randomHex()], $promotionId, maxUsePerCustomer: 1);
+        $this->connection->method('fetchAllKeyValue')->willReturn([$promotionId => '1']);
+        $cartDataCollection = new CartDataCollection();
+
+        $this->promotionCollector->collect($cartDataCollection, $cart, Generator::generateSalesChannelContext(overrides: ['customer' => null]), new CartBehavior());
+
+        $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
+        static::assertCount(1, $promotions);
+        static::assertFalse($cart->getErrors()->has('promotion-not-eligible'));
+    }
+
+    public function testUnknownPromotionCodeAddsNotFoundError(): void
+    {
+        $lineItem = new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE, Uuid::randomHex());
+
+        $cart = new Cart(Uuid::randomHex());
+        $cart->setLineItems(new LineItemCollection([$lineItem]));
+
+        $cartExtension = new CartExtension();
+        $cartExtension->addCode('unknown-code');
+        $cart->addExtension(CartExtension::KEY, $cartExtension);
+
+        // gateway finds no promotion for the code (global, individual and automatic lookups)
+        $this->gateway->method('get')->willReturn(new PromotionCollection());
+
+        $cartDataCollection = new CartDataCollection();
+
+        $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
+
+        static::assertNull($cartDataCollection->get(PromotionProcessor::DATA_KEY));
+        static::assertTrue($cart->getErrors()->has('promotion-not-found'));
+        static::assertFalse($cart->getErrors()->has('promotion-not-eligible'));
+    }
+
+    public function testSecondCodeOfSamePromotionIsRejectedWithNotice(): void
+    {
+        $codeFirst = 'individual-code-1';
+        $codeSecond = 'individual-code-2';
+        $discountId = Uuid::randomHex();
+        $promotionId = Uuid::randomHex();
+
+        $product = new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE, Uuid::randomHex());
+
+        $cart = new Cart(Uuid::randomHex());
+        $cart->setLineItems(new LineItemCollection([$product]));
+
+        $cartExtension = new CartExtension();
+        $cartExtension->addCode($codeFirst);
+        $cartExtension->addCode($codeSecond);
+        $cart->addExtension(CartExtension::KEY, $cartExtension);
+
+        // both codes resolve to the same promotion (global lookup returns it, so no individual lookup);
+        // the final call is the automatic-promotion lookup which returns nothing
+        $promotion = $this->createPromotion($promotionId, $codeFirst, [$discountId]);
+        $this->gateway->method('get')->willReturn(
+            new PromotionCollection([$promotion]),
+            new PromotionCollection([$promotion]),
+            new PromotionCollection(),
+        );
+
+        $cartDataCollection = new CartDataCollection();
+
+        $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
+
+        $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
+        static::assertCount(1, $promotions, 'The promotion must only be applied once');
+
+        // the redundant code is dropped so it does not linger in the cart
+        static::assertSame([$codeFirst], $cartExtension->getCodes());
+
+        // the customer is informed why the second code was not applied
+        $error = $cart->getErrors()->get('promotion-not-eligible');
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-already-added', $error->getMessageKey());
+        static::assertTrue($error->isPersistent());
     }
 
     public function testPromotionWithoutDiscount(): void
@@ -168,7 +270,6 @@ class PromotionCollectorTest extends TestCase
 
         $this->promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
-        /** @var LineItemCollection $promotions */
         $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
 
         static::assertInstanceOf(LineItemCollection::class, $promotions);
@@ -213,8 +314,8 @@ class PromotionCollectorTest extends TestCase
 
         $promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
-        /** @var LineItemCollection $promotions */
         $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
         $promotionFirst = $promotions->first();
         $promotionLast = $promotions->last();
 
@@ -233,33 +334,26 @@ class PromotionCollectorTest extends TestCase
 
     public function testPromotionWithMaxUsePerCustomerIsReachedInEditingOrder(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchOne')
-            ->willReturn('1');
-        $promotionCollector = $this->createPromotionCollector($connection);
         $discountId1 = Uuid::randomHex();
         $discountId2 = Uuid::randomHex();
         $promotionId = Uuid::randomHex();
 
-        $customerId = $this->context->getCustomerId();
-        static::assertNotNull($customerId);
-        $cart = $this->prepareCart(
-            [$discountId1, $discountId2],
-            $promotionId,
-            1,
-            1,
-            1,
-            [$customerId => 1]
-        );
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('fetchOne')
+            ->willReturn('1');
+        $connection->method('fetchAllKeyValue')->willReturn([$promotionId => '1']);
+        $promotionCollector = $this->createPromotionCollector($connection);
+
+        $cart = $this->prepareCart([$discountId1, $discountId2], $promotionId, maxTotalUse: 1, maxUsePerCustomer: 1);
         $cart->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct(Uuid::randomHex()));
 
         $cartDataCollection = new CartDataCollection();
 
         $promotionCollector->collect($cartDataCollection, $cart, $this->context, new CartBehavior());
 
-        /** @var LineItemCollection $promotions */
         $promotions = $cartDataCollection->get(PromotionProcessor::DATA_KEY);
+        static::assertInstanceOf(LineItemCollection::class, $promotions);
         $promotionFirst = $promotions->first();
         $promotionLast = $promotions->last();
 
@@ -274,6 +368,17 @@ class PromotionCollectorTest extends TestCase
         static::assertSame($promotionId, $promotionLast->getPayloadValue('promotionId'));
         static::assertSame($discountId2, $promotionLast->getPayloadValue('discountId'));
         static::assertNull($promotionLast->getExtension(OrderConverter::ORIGINAL_ID));
+    }
+
+    private function assertAlreadyRedeemedError(Cart $cart): void
+    {
+        static::assertFalse($cart->getErrors()->has('promotion-not-found'));
+
+        $error = $cart->getErrors()->get('promotion-not-eligible');
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-already-redeemed', $error->getMessageKey());
+        // must be persistent, otherwise the Processor drops it and the customer sees nothing
+        static::assertTrue($error->isPersistent());
     }
 
     private function createPromotionCollector(?Connection $connection = null): PromotionCollector
@@ -376,7 +481,7 @@ class PromotionCollectorTest extends TestCase
         }
 
         if ($orderPerCustomerCount !== null) {
-            $promotion->setOrdersPerCustomerCount($orderPerCustomerCount);
+            Feature::silent('v6.8.0.0', static fn () => $promotion->setOrdersPerCustomerCount($orderPerCustomerCount));
         }
 
         return $promotion;

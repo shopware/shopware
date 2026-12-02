@@ -14,13 +14,9 @@ const { Component, Mixin } = Shopware;
 export default Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'acl',
-    ],
+    inject: ['acl'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         cart: {
@@ -43,7 +39,7 @@ export default Component.wrapComponentConfig({
                 return '';
             }
 
-            return `${this.context.customer.firstName} ${this.context.customer.lastName} (${this.context.customer.email})`;
+            return `${this.context.customer.displayName} (${this.context.customer.email})`;
         },
 
         paymentMethodName(): string {

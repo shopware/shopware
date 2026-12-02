@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterfa
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteCommandExtractor;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -31,6 +32,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ManyToOneAssociationFieldSerializer::class)]
 class ManyToOneAssociationFieldSerializerTest extends TestCase
 {
@@ -40,8 +42,6 @@ class ManyToOneAssociationFieldSerializerTest extends TestCase
     #[DataProvider('invalidArrayProvider')]
     public function testExceptionIsThrownIfDataIsNotAssociativeArray(array $payload): void
     {
-        $this->expectExceptionObject(DataAbstractionLayerException::expectedAssociativeArray('/customer'));
-
         new StaticDefinitionInstanceRegistry(
             [
                 OrderDefinition::class => $orderDefinition = new OrderDefinition(),
@@ -64,6 +64,8 @@ class ManyToOneAssociationFieldSerializerTest extends TestCase
             new WriteCommandQueue()
         );
 
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedAssociativeArray('/customer'));
+
         $result = $serializer->encode(
             $field,
             static::createStub(EntityExistence::class),
@@ -76,8 +78,6 @@ class ManyToOneAssociationFieldSerializerTest extends TestCase
 
     public function testExceptionInNormalizationIsThrownIfDataIsNotArray(): void
     {
-        $this->expectExceptionObject(DataAbstractionLayerException::expectedArray('/0/customer'));
-
         new StaticDefinitionInstanceRegistry(
             [
                 OrderDefinition::class => $orderDefinition = new OrderDefinition(),
@@ -99,6 +99,8 @@ class ManyToOneAssociationFieldSerializerTest extends TestCase
             '/0',
             new WriteCommandQueue()
         );
+
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedArray('/0/customer'));
 
         $serializer->normalize(
             $field,

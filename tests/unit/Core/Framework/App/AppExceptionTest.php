@@ -8,11 +8,15 @@ use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException;
 use Shopware\Core\Framework\App\Exception\AppDownloadException;
 use Shopware\Core\Framework\App\Exception\AppNotFoundException;
+use Shopware\Core\Framework\App\Exception\AppRegistrationRejectedException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\App\Validation\Error\AppNameError;
-use Shopware\Core\Framework\App\Validation\Requirements\UnmetRequirement;
+use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
+use Shopware\Core\Framework\App\Validation\Error\MissingPermissionError;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,11 +35,44 @@ class AppExceptionTest extends TestCase
         static::assertSame(AppException::CANNOT_DELETE_COMPOSER_MANAGED, $e->getErrorCode());
     }
 
-    public function testNotCompatible(): void
+    public function testValidationFailedFromErrorsListsEveryError(): void
+    {
+        $e = AppException::validationFailedFromErrors([
+            new IncompatibleAppError('IncompatibleApp'),
+            new MissingPermissionError(['order:read']),
+        ]);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
+        static::assertSame(AppException::VALIDATION_FAILED, $e->getErrorCode());
+        static::assertSame(
+            "App IncompatibleApp is not compatible with this Shopware version\nMissing permissions: order:read",
+            $e->getMessage()
+        );
+        static::assertSame(
+            ['errors' => [
+                [
+                    'code' => AppException::NOT_COMPATIBLE,
+                    'message' => 'App IncompatibleApp is not compatible with this Shopware version',
+                    'parameters' => ['name' => 'IncompatibleApp'],
+                ],
+                [
+                    'code' => MissingPermissionError::CODE,
+                    'message' => 'Missing permissions: order:read',
+                    'parameters' => [],
+                ],
+            ]],
+            $e->getParameters()
+        );
+    }
+
+    public function testNotCompatibleReportsLikeAnIncompatibleAppError(): void
     {
         $e = AppException::notCompatible('IncompatibleApp');
 
+        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
         static::assertSame(AppException::NOT_COMPATIBLE, $e->getErrorCode());
+        static::assertSame('App IncompatibleApp is not compatible with this Shopware version', $e->getMessage());
+        static::assertSame(['name' => 'IncompatibleApp'], $e->getParameters());
     }
 
     public function testNotFound(): void
@@ -60,6 +97,27 @@ class AppExceptionTest extends TestCase
 
         static::assertSame(AppException::REGISTRATION_FAILED, $e->getErrorCode());
         static::assertSame('App registration for "ToBeRegisteredApp" failed: Invalid signature', $e->getMessage());
+    }
+
+    public function testAppRegistrationRejected(): void
+    {
+        $e = AppException::appRegistrationRejected('RejectedApp', 'the app does not trust this secret');
+
+        // A dedicated subtype so recovery can catch a definitive rejection by type, not by error-code string.
+        static::assertInstanceOf(AppRegistrationRejectedException::class, $e);
+        static::assertSame(AppException::APP_REGISTRATION_REJECTED, $e->getErrorCode());
+        static::assertSame('App registration for "RejectedApp" failed: the app does not trust this secret', $e->getMessage());
+    }
+
+    public function testAppSecretRecoveryFailed(): void
+    {
+        $e = AppException::appSecretRecoveryFailed('PendingApp');
+
+        static::assertSame(Response::HTTP_CONFLICT, $e->getStatusCode());
+        static::assertSame(AppException::APP_SECRET_RECOVERY_FAILED, $e->getErrorCode());
+        static::assertStringContainsString('bin/console app:install PendingApp', $e->getMessage());
+        static::assertStringContainsString('bin/console app:secret:rotate PendingApp', $e->getMessage());
+        static::assertStringContainsString('reinstall-apps', $e->getMessage());
     }
 
     public function testLicenseCouldNotBeVerified(): void
@@ -192,6 +250,15 @@ class AppExceptionTest extends TestCase
         static::assertSame('Forbidden. Not a valid integration source.', $e->getMessage());
     }
 
+    public function testCapabilityNotGranted(): void
+    {
+        $e = AppException::capabilityNotGranted('myApp', 'context_gateway');
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $e->getStatusCode());
+        static::assertSame('FRAMEWORK__APP_CAPABILITY_NOT_GRANTED', $e->getErrorCode());
+        static::assertSame('App "myApp" has not been granted the "context_gateway" permission.', $e->getMessage());
+    }
+
     public function testShopIdChangeSuggested(): void
     {
         $e = AppException::shopIdChangeSuggested(ShopId::v2('123456789'), $comparisonResult = new FingerprintComparisonResult([], [], 75));
@@ -230,27 +297,36 @@ class AppExceptionTest extends TestCase
         static::assertSame('APP_URL is invalid: invalid-url', $e->getMessage());
     }
 
-    public function testRequirementsNotMet(): void
+    public function testAFailedAppUrlVerificationNamesTheHttpStatusCode(): void
     {
-        $violation1 = new UnmetRequirement(
-            appName: 'TestApp1',
-            requirementName: 'PHP Version',
-            actionableResolution: 'Upgrade to PHP 8.2 or higher'
+        $e = AppException::appUrlFailedVerification(
+            new VerificationState('https://shop.test', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), 'HTTP code: "403"', 403),
         );
 
-        $violation2 = new UnmetRequirement(
-            appName: 'TestApp2',
-            requirementName: 'MySQL Version',
-            actionableResolution: 'Upgrade to MySQL 8.0 or higher'
+        static::assertSame(Response::HTTP_BAD_GATEWAY, $e->getStatusCode());
+        static::assertSame('FRAMEWORK__APP_URL_FAILED_VERIFICATION', $e->getErrorCode());
+        static::assertSame('APP_URL "https://shop.test" did not answer the verification request as expected (HTTP 403). Check that APP_URL points to this installation and is not blocked.', $e->getMessage());
+    }
+
+    public function testAFailedAppUrlVerificationWithoutAResponsePointsToTheCommand(): void
+    {
+        $e = AppException::appUrlFailedVerification(
+            new VerificationState('https://shop.test', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), 'Invalid URL format.', statusCode: null),
         );
 
-        $e = AppException::requirementsNotMet($violation1, $violation2);
+        static::assertSame(Response::HTTP_BAD_GATEWAY, $e->getStatusCode());
+        static::assertSame('FRAMEWORK__APP_URL_FAILED_VERIFICATION', $e->getErrorCode());
+        static::assertSame('APP_URL "https://shop.test" could not be verified. Run bin/console app:url:verify for details.', $e->getMessage());
+    }
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
-        static::assertSame('FRAMEWORK__APP_REQUIREMENTS_NOT_MET', $e->getErrorCode());
-        static::assertSame('The app requirements are not met: App "TestApp1" - Requirement "PHP Version": Upgrade to PHP 8.2 or higher; App "TestApp2" - Requirement "MySQL Version": Upgrade to MySQL 8.0 or higher', $e->getMessage());
+    public function testATemporarilyFailedAppUrlVerificationAsksToTryAgain(): void
+    {
+        $e = AppException::appUrlFailedVerification(
+            new VerificationState('https://shop.test', VerificationStatus::SOFT_FAIL, 1, new \DateTimeImmutable(), 'Failed to connect to APP_URL: timeout', statusCode: null),
+        );
 
-        $expectedViolations = 'App "TestApp1" - Requirement "PHP Version": Upgrade to PHP 8.2 or higher; App "TestApp2" - Requirement "MySQL Version": Upgrade to MySQL 8.0 or higher';
-        static::assertSame(['violations' => $expectedViolations], $e->getParameters());
+        static::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $e->getStatusCode());
+        static::assertSame('FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE', $e->getErrorCode());
+        static::assertSame('APP_URL "https://shop.test" could not be reached. Try again later, or run bin/console app:url:verify for details.', $e->getMessage());
     }
 }

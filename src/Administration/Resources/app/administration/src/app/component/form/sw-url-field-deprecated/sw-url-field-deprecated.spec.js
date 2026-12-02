@@ -242,6 +242,11 @@ describe('components/form/sw-url-field', () => {
         expect(wrapper.vm.sslActive).toBe(false);
     });
 
+    /**
+     * Clearing the URL field restored the previous value instead of emitting empty.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5088
+     */
     it('should update empty values', async () => {
         const wrapper = await createWrapper({
             props: {
@@ -256,10 +261,7 @@ describe('components/form/sw-url-field', () => {
         await input.setValue('');
         await input.trigger('blur');
         expect(wrapper.vm.currentUrlValue).toBe('');
-        expect(wrapper.emitted('update:value')).toStrictEqual([
-            ['https://shopware.com'],
-            [''],
-        ]);
+        expect(wrapper.emitted('update:value')).toStrictEqual([['https://shopware.com'], ['']]);
     });
 
     it('injects ariaLabel prop from global injection', async () => {
@@ -289,8 +291,6 @@ describe('components/form/sw-url-field', () => {
         await input.trigger('blur');
         await nextTick();
         expect(wrapper.vm.currentUrlValue).toBe('shopware.com/');
-        expect(wrapper.emitted('update:value')).toStrictEqual([
-            ['https://shopware.com/'],
-        ]);
+        expect(wrapper.emitted('update:value')).toStrictEqual([['https://shopware.com/']]);
     });
 });

@@ -3,12 +3,13 @@
 namespace Shopware\Core\Checkout\DocumentV2\Subscriber;
 
 use Doctrine\DBAL\Connection;
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Json;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -17,9 +18,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Mirrors typed `document_base_config` columns and the deprecated `config`
  * JSON blob on every write, so legacy v1 readers (JSON-only) and new v2
  * readers (column-first) observe equivalent state without coordinating.
- * Active until the JSON column is dropped in v6.8.
+ * Active until the JSON column is dropped in v6.9.
  *
  * @internal
+ *
+ * @deprecated tag:v6.9.0 - Removed together with the legacy `config` JSON blob when v1 is removed.
  */
 #[Package('after-sales')]
 class DocumentBaseConfigSyncSubscriber implements EventSubscriberInterface
@@ -76,6 +79,10 @@ class DocumentBaseConfigSyncSubscriber implements EventSubscriberInterface
      */
     public static function getSubscribedEvents(): array
     {
+        if (Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0')) {
+            return [];
+        }
+
         return [
             EntityWriteEvent::class => 'syncDocumentBaseConfig',
         ];
@@ -83,6 +90,8 @@ class DocumentBaseConfigSyncSubscriber implements EventSubscriberInterface
 
     public function syncDocumentBaseConfig(EntityWriteEvent $event): void
     {
+        Feature::throwIfActive('v6.9.0.0', Feature::deprecatedClassMessage(self::class, 'v6.9.0.0'));
+
         $commands = $event->getCommandsForEntity(DocumentBaseConfigDefinition::ENTITY_NAME);
 
         if ($commands === []) {

@@ -6,6 +6,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * @final
+ *
+ * @codeCoverageIgnore
  */
 #[Package('framework')]
 class AclPrivilegeCollection
@@ -20,5 +22,13 @@ class AclPrivilegeCollection
     public function isAllowed(string $resource, string $privilege): bool
     {
         return \in_array($resource . ':' . $privilege, $this->privileges, true);
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getPrivileges(): array
+    {
+        return $this->privileges;
     }
 }

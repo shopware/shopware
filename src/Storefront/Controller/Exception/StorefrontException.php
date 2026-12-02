@@ -3,6 +3,7 @@
 namespace Shopware\Storefront\Controller\Exception;
 
 use Shopware\Core\Content\Newsletter\Exception\SalesChannelDomainNotFoundException;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
@@ -11,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Twig\Error\Error as TwigError;
 
-#[Package('framework')]
+#[Package('discovery')]
 class StorefrontException extends HttpException
 {
     final public const CAN_NOT_RENDER_VIEW = 'STOREFRONT__CAN_NOT_RENDER_VIEW';
@@ -19,6 +20,7 @@ class StorefrontException extends HttpException
     final public const UN_SUPPORT_STOREFRONT_RESPONSE = 'STOREFRONT__UN_SUPPORT_STOREFRONT_RESPONSE';
     final public const CLASS_DONT_HAVE_TWIG_INJECTED = 'STOREFRONT__CLASS_DONT_HAVE_TWIG_INJECTED';
     final public const NO_REQUEST_PROVIDED = 'STOREFRONT__NO_REQUEST_PROVIDED';
+    final public const ANALYTICS_NOT_ACTIVE = 'STOREFRONT__ANALYTICS_NOT_ACTIVE';
     /**
      * @deprecated tag:v6.8.0 - Will be replaced by `ProductException::PRODUCT_REVIEW_NOT_ACTIVE`
      */
@@ -101,6 +103,15 @@ class StorefrontException extends HttpException
         );
     }
 
+    public static function analyticsNotActive(): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::ANALYTICS_NOT_ACTIVE,
+            'Analytics is not active for this sales channel.'
+        );
+    }
+
     /**
      * @deprecated tag:v6.8.0 - Will be replaced by `ProductException::reviewNotActive`
      */
@@ -118,9 +129,7 @@ class StorefrontException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will only return self
-     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function domainNotFound(SalesChannelEntity $salesChannel): self|SalesChannelDomainNotFoundException
     {
         if (!Feature::isActive('v6.8.0.0')) {

@@ -4,12 +4,14 @@ namespace Shopware\Tests\Unit\Core\Profiling\Doctrine;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Profiling\Doctrine\BacktraceDebugDataHolder;
 use Symfony\Bridge\Doctrine\Middleware\Debug\Query;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(BacktraceDebugDataHolder::class)]
 class BacktraceDebugDataHolderTest extends TestCase
 {
@@ -54,7 +56,7 @@ class BacktraceDebugDataHolderTest extends TestCase
 
         $lastCall = $currentConn2['backtrace'][0];
         static::assertSame(self::class, $lastCall['class'] ?? '');
-        static::assertSame(__FUNCTION__, $lastCall['function'] ?? '');
+        static::assertSame(__FUNCTION__, $lastCall['function']);
     }
 
     private function funcForBacktraceGeneration(BacktraceDebugDataHolder $sut): void

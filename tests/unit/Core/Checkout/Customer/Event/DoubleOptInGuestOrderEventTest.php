@@ -15,8 +15,8 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 /**
  * @internal
  */
-#[CoversClass(DoubleOptInGuestOrderEvent::class)]
 #[Package('checkout')]
+#[CoversClass(DoubleOptInGuestOrderEvent::class)]
 class DoubleOptInGuestOrderEventTest extends TestCase
 {
     public function testScalarValuesCorrectly(): void
@@ -37,5 +37,13 @@ class DoubleOptInGuestOrderEventTest extends TestCase
 
         static::assertArrayHasKey('confirmUrl', $flow->data());
         static::assertSame('my-confirm-url', $flow->data()['confirmUrl']);
+        static::assertTrue($flow->getData('sensitive'));
+    }
+
+    public function testTheMailRecipientCarriesTheResolvedName(): void
+    {
+        MailRecipientNameFixture::assertRecipientNames(
+            fn (CustomerEntity $customer, SalesChannelContext $context) => new DoubleOptInGuestOrderEvent($customer, $context, 'https://example.com/confirm')
+        );
     }
 }

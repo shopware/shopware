@@ -19,11 +19,16 @@ use Shopware\Core\Checkout\Cart\Order\Transformer\CustomerTransformer;
 use Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer;
 use Shopware\Core\Checkout\Cart\Order\Transformer\LineItemTransformer;
 use Shopware\Core\Checkout\Cart\Order\Transformer\TransactionTransformer;
+use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
+use Shopware\Core\Checkout\Cart\Transaction\Struct\TransactionCollection;
 use Shopware\Core\Checkout\CheckoutPermissions;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryStates;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -70,6 +75,8 @@ class OrderConverter
     final public const ORIGINAL_PRIMARY_ORDER_DELIVERY = 'originalPrimaryOrderDelivery';
 
     final public const ORIGINAL_PRIMARY_ORDER_TRANSACTION = 'originalPrimaryOrderTransaction';
+
+    final public const ORIGINAL_POSITION = 'originalPosition';
 
     final public const ADMIN_EDIT_ORDER_PERMISSIONS = [
         CheckoutPermissions::ALLOW_PRODUCT_PRICE_OVERWRITES => true,
@@ -122,6 +129,12 @@ class OrderConverter
 
                 throw OrderException::deliveryWithoutAddress();
             }
+
+            self::validateUniqueIdentifiers($cart->getDeliveries(), OrderException::duplicateDeliveryIdentifier(...));
+        }
+
+        if ($conversionContext->shouldIncludeTransactions()) {
+            self::validateUniqueIdentifiers($cart->getTransactions(), OrderException::duplicateTransactionIdentifier(...));
         }
 
         $data = CartTransformer::transform(
@@ -148,6 +161,15 @@ class OrderConverter
         $data['languageId'] = $context->getLanguageId();
 
         $convertedLineItems = LineItemTransformer::transformCollection($cart->getLineItems());
+
+        // a nested line item has to reference its parent in the version the rows are written in,
+        // the reference version field defaults to the live version otherwise
+        foreach ($convertedLineItems as $key => $convertedLineItem) {
+            if (isset($convertedLineItem['parentId'])) {
+                $convertedLineItems[$key]['parentVersionId'] = $context->getContext()->getVersionId();
+            }
+        }
+
         $shippingAddresses = [];
 
         if ($conversionContext->shouldIncludeDeliveries()) {
@@ -272,9 +294,6 @@ class OrderConverter
         }
 
         $cart->addExtension(self::ORIGINAL_ORDER_NUMBER, new IdStruct($orderNumber));
-        /* NEXT-708 support:
-            - transactions
-        */
 
         $lineItems = LineItemTransformer::transformFlatToNested($order->getLineItems());
 
@@ -292,6 +311,12 @@ class OrderConverter
             $this->convertDeliveries($order->getPrimaryOrderDeliveryId(), $order->getDeliveries(), $lineItems)
         );
 
+        if ($order->getTransactions() !== null) {
+            $cart->setTransactions(
+                $this->convertTransactions($order->getPrimaryOrderTransactionId(), $order->getTransactions())
+            );
+        }
+
         $event = new OrderConvertedEvent($order, $cart, $context);
         $this->eventDispatcher->dispatch($event);
 
@@ -299,7 +324,7 @@ class OrderConverter
     }
 
     /**
-     * @param array<string, array<string, bool>|string> $overrideOptions
+     * @param array<string, array<string, bool>|string|null> $overrideOptions
      *
      * @throws InconsistentCriteriaIdsException
      */
@@ -330,7 +355,12 @@ class OrderConverter
             $orderShippingAddressId = $order->getDeliveries()?->first()?->getShippingOrderAddressId() ?? '';
         }
 
-        $orderAddresses = $this->orderAddressRepository->search(new Criteria(\array_filter([$orderBillingAddressId, $orderShippingAddressId])), $context)->getEntities();
+        $orderAddressCriteria = (new Criteria(\array_filter([$orderBillingAddressId, $orderShippingAddressId])))
+            ->addAssociation('country')
+            ->addAssociation('countryState')
+            ->addAssociation('salutation');
+
+        $orderAddresses = $this->orderAddressRepository->search($orderAddressCriteria, $context)->getEntities();
         $orderBillingAddress = $orderAddresses->get($orderBillingAddressId);
         $orderShippingAddress = $orderShippingAddressId ? $orderAddresses->get($orderShippingAddressId) : null;
 
@@ -366,6 +396,12 @@ class OrderConverter
 
         if ($shippingAddressId) {
             $options[SalesChannelContextService::SHIPPING_ADDRESS_ID] = $shippingAddressId;
+        }
+
+        // the order's own addresses are used whenever no customer address matches them, e.g. after the customer edited it
+        $options[SalesChannelContextService::BILLING_ADDRESS] = $this->toCustomerAddress($orderBillingAddress, $customerId);
+        if ($orderShippingAddress !== null) {
+            $options[SalesChannelContextService::SHIPPING_ADDRESS] = $this->toCustomerAddress($orderShippingAddress, $customerId);
         }
 
         $shippingMethodId = $order->getPrimaryOrderDelivery()?->getShippingMethodId();
@@ -423,6 +459,39 @@ class OrderConverter
         return $salesChannelContext;
     }
 
+    private function toCustomerAddress(OrderAddressEntity $orderAddress, ?string $customerId): CustomerAddressEntity
+    {
+        $address = new CustomerAddressEntity();
+        $address->assign([
+            'id' => $orderAddress->getId(),
+            'countryId' => $orderAddress->getCountryId(),
+            'countryStateId' => $orderAddress->getCountryStateId(),
+            'salutationId' => $orderAddress->getSalutationId(),
+            'firstName' => $orderAddress->getFirstName(),
+            'lastName' => $orderAddress->getLastName(),
+            'zipcode' => $orderAddress->getZipcode(),
+            'city' => $orderAddress->getCity(),
+            'company' => $orderAddress->getCompany(),
+            'department' => $orderAddress->getDepartment(),
+            'title' => $orderAddress->getTitle(),
+            'street' => $orderAddress->getStreet(),
+            'phoneNumber' => $orderAddress->getPhoneNumber(),
+            'additionalAddressLine1' => $orderAddress->getAdditionalAddressLine1(),
+            'additionalAddressLine2' => $orderAddress->getAdditionalAddressLine2(),
+            'country' => $orderAddress->getCountry(),
+            'countryState' => $orderAddress->getCountryState(),
+            'salutation' => $orderAddress->getSalutation(),
+            'customFields' => $orderAddress->getCustomFields(),
+            'hash' => $orderAddress->getHash(),
+        ]);
+
+        if ($customerId !== null) {
+            $address->setCustomerId($customerId);
+        }
+
+        return $address;
+    }
+
     private function convertDeliveries(?string $primaryOrderDeliveryId, OrderDeliveryCollection $orderDeliveries, LineItemCollection $lineItems): DeliveryCollection
     {
         // Ensure primary delivery is first, so `$deliveries->first()` returns the primary delivery.
@@ -433,6 +502,7 @@ class OrderConverter
         }
 
         $cartDeliveries = new DeliveryCollection();
+        $identifiers = [];
         foreach ($keys as $id) {
             if (!$orderDelivery = $orderDeliveries->get($id)) {
                 throw OrderException::orderDeliveryNotFound($id);
@@ -484,6 +554,8 @@ class OrderConverter
                 continue;
             }
 
+            $identifier = self::uniqueIdentifier($orderDelivery->getIdentifier(), $orderDelivery->getId(), $identifiers);
+
             $cartDelivery = new Delivery(
                 $deliveryPositions,
                 $deliveryDate,
@@ -493,16 +565,92 @@ class OrderConverter
                     $orderDelivery->getShippingOrderAddress()->getCountryState(),
                     null
                 ),
-                $orderDelivery->getShippingCosts()
+                $orderDelivery->getShippingCosts(),
+                $identifier
             );
+            $cartDelivery->setPayload($orderDelivery->getPayload());
             $cartDelivery->addExtension(self::ORIGINAL_ID, new IdStruct($orderDelivery->getId()));
             $cartDelivery->addExtension(self::ORIGINAL_ADDRESS_ID, new IdStruct($orderDelivery->getShippingOrderAddressId()));
             $cartDelivery->addExtension(self::ORIGINAL_ADDRESS_VERSION_ID, new IdStruct($orderDelivery->getShippingOrderAddressVersionId()));
+            $cartDelivery->addExtension(self::ORIGINAL_POSITION, new PositionStruct($orderDelivery->getPosition()));
 
             $cartDeliveries->add($cartDelivery);
         }
 
         return $cartDeliveries;
+    }
+
+    private function convertTransactions(?string $primaryOrderTransactionId, OrderTransactionCollection $orderTransactions): TransactionCollection
+    {
+        // Ensure the primary transaction is first, so `$transactions->first()` returns the primary transaction.
+        $keys = \array_filter(\array_unique([$primaryOrderTransactionId, ...$orderTransactions->getKeys()]));
+
+        $cartTransactions = new TransactionCollection();
+        $identifiers = [];
+        foreach ($keys as $id) {
+            $orderTransaction = $orderTransactions->get($id);
+            if ($orderTransaction === null) {
+                continue;
+            }
+
+            $cartTransaction = new Transaction(
+                $orderTransaction->getAmount(),
+                $orderTransaction->getPaymentMethodId(),
+                self::uniqueIdentifier($orderTransaction->getIdentifier(), $orderTransaction->getId(), $identifiers),
+            );
+            $cartTransaction->setPayload($orderTransaction->getPayload());
+            $cartTransaction->addExtension(self::ORIGINAL_ID, new IdStruct($orderTransaction->getId()));
+
+            $cartTransactions->add($cartTransaction);
+        }
+
+        return $cartTransactions;
+    }
+
+    /**
+     * @param array<string, true> $identifiers
+     */
+    private static function uniqueIdentifier(?string $identifier, string $id, array &$identifiers): string
+    {
+        if ($identifier === null || isset($identifiers[$identifier])) {
+            $identifier = $id;
+        }
+
+        $identifiers[$identifier] = true;
+
+        return $identifier;
+    }
+
+    /**
+     * @param iterable<Delivery|Transaction> $elements
+     * @param \Closure(string): OrderException $duplicateIdentifier
+     */
+    private static function validateUniqueIdentifiers(iterable $elements, \Closure $duplicateIdentifier): void
+    {
+        $identifiers = [];
+        foreach ($elements as $element) {
+            $identifier = $element->getIdentifier();
+            if ($identifier === null) {
+                continue;
+            }
+
+            if (!isset($identifiers[$identifier])) {
+                $identifiers[$identifier] = true;
+
+                continue;
+            }
+
+            $exception = $duplicateIdentifier($identifier);
+
+            // @deprecated tag:v6.8.0 - Remove the feature check and the deprecation, always throw the exception
+            if (!Feature::isActive('v6.8.0.0')) {
+                Feature::triggerDeprecationOrThrow('v6.8.0.0', $exception->getMessage() . ' Converting it to an order will throw in v6.8.0.0.');
+
+                return;
+            }
+
+            throw $exception;
+        }
     }
 
     /**

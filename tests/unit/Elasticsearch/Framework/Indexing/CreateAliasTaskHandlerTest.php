@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Indexing\CreateAliasTaskHandler;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexAliasSwitchedEvent;
@@ -17,6 +18,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(CreateAliasTaskHandler::class)]
 class CreateAliasTaskHandlerTest extends TestCase
 {
@@ -97,6 +99,7 @@ class CreateAliasTaskHandlerTest extends TestCase
 
         $client = static::createStub(Client::class);
         $indices = $this->createMock(IndicesNamespace::class);
+        $indices->method('exists')->willReturn(true);
 
         $indices
             ->expects($this->once())
@@ -167,6 +170,7 @@ class CreateAliasTaskHandlerTest extends TestCase
 
         $client = static::createStub(Client::class);
         $indices = static::createStub(IndicesNamespace::class);
+        $indices->method('exists')->willReturn(true);
 
         $indices
             ->method('existsAlias')
@@ -190,6 +194,53 @@ class CreateAliasTaskHandlerTest extends TestCase
         $handler = new CreateAliasTaskHandler(
             static::createStub(EntityRepository::class),
             static::createStub(LoggerInterface::class),
+            $client,
+            $connection,
+            static::createStub(ElasticsearchHelper::class),
+            ['settings' => ['index' => ['number_of_replicas' => 1]]],
+            new EventDispatcher(),
+        );
+
+        $handler->run();
+    }
+
+    public function testHandleRunDropsTaskOfDeletedIndex(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAllAssociative')
+            ->willReturn([
+                [
+                    'id' => 2,
+                    'entity' => 'product',
+                    'index' => 'deleted_index',
+                    'alias' => 'alias',
+                    'doc_count' => 0,
+                ],
+            ]);
+
+        $connection
+            ->expects($this->once())
+            ->method('executeStatement');
+
+        $indices = $this->createMock(IndicesNamespace::class);
+        $indices->method('exists')->willReturn(false);
+        $indices->expects($this->never())->method('refresh');
+        $indices->expects($this->never())->method('putAlias');
+        $indices->expects($this->never())->method('updateAliases');
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects($this->once())
+            ->method('warning')
+            ->with('Dropped the alias switch of the Elasticsearch index "deleted_index", because the index no longer exists. Reindex the entity "product" to rebuild it.');
+
+        $handler = new CreateAliasTaskHandler(
+            static::createStub(EntityRepository::class),
+            $logger,
             $client,
             $connection,
             static::createStub(ElasticsearchHelper::class),

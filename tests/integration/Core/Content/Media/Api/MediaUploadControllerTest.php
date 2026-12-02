@@ -2,25 +2,32 @@
 
 namespace Shopware\Tests\Integration\Core\Content\Media\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Event\MediaUploadedEvent;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\MediaType\ImageType;
 use Shopware\Core\Content\Test\Media\MediaFixtures;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 #[Group('needsWebserver')]
 class MediaUploadControllerTest extends TestCase
 {
@@ -30,6 +37,7 @@ class MediaUploadControllerTest extends TestCase
     final public const TEST_IMAGE = __DIR__ . '/../fixtures/shopware-logo.png';
     final public const SAFE_SVG = __DIR__ . '/fixtures/safe.svg';
     final public const UNSAFE_SVG = __DIR__ . '/fixtures/unsafe.svg';
+    private const HTML_PAYLOAD = '<html><body><script>document.title = "xss";</script></body></html>';
 
     /**
      * @var EntityRepository<MediaCollection>
@@ -52,8 +60,7 @@ class MediaUploadControllerTest extends TestCase
         $this->mediaId = $this->getEmptyMedia()->getId();
         $this->thrownMediaEvent = null;
 
-        $this->addEventListener(
-            static::getContainer()->get('event_dispatcher'),
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
             MediaUploadedEvent::class,
             function (MediaUploadedEvent $event): void {
                 $this->thrownMediaEvent = $event;
@@ -106,12 +113,187 @@ class MediaUploadControllerTest extends TestCase
         $this->assertMediaApiResponse();
     }
 
+    public function testUploadFromBinaryRequiresMediaUpdatePrivilege(): void
+    {
+        $browser = $this->getBrowser(true, [], ['media:read']);
+        $url = \sprintf('/api/_action/media/%s/upload', $this->mediaId);
+
+        $browser->request(
+            'POST',
+            $url . '?extension=html',
+            [],
+            [],
+            [
+                'HTTP_CONTENT-TYPE' => 'text/html',
+                'HTTP_CONTENT-LENGTH' => 30,
+            ],
+            '<html><body>test</body></html>'
+        );
+
+        $content = (string) $browser->getResponse()->getContent();
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), $content);
+        static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, json_decode($content, true)['errors'][0]['code'], $content);
+        static::assertSame(['media:update'], json_decode(json_decode($content, true)['errors'][0]['detail'], true)['missingPrivileges'], $content);
+    }
+
+    public function testUploadingHtmlAsPublicMediaIsRejected(): void
+    {
+        $this->getBrowser()->request(
+            'POST',
+            \sprintf('/api/_action/media/%s/upload?extension=html', $this->mediaId),
+            [],
+            [],
+            [
+                'HTTP_CONTENT-TYPE' => 'text/html',
+                'HTTP_CONTENT-LENGTH' => \strlen(self::HTML_PAYLOAD),
+            ],
+            self::HTML_PAYLOAD
+        );
+
+        $response = $this->getBrowser()->getResponse();
+        $content = (string) $response->getContent();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), $content);
+        static::assertSame(MediaException::MEDIA_FILE_TYPE_NOT_SUPPORTED, json_decode($content, true)['errors'][0]['code'], $content);
+
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
+        static::assertNull($media->getFileExtension());
+        static::assertFalse($media->hasFile());
+    }
+
+    #[DataProvider('disguisedActiveContentProvider')]
+    public function testUploadingActiveContentWithForeignExtensionIsRejected(string $extension, string $content): void
+    {
+        $this->getBrowser()->request(
+            'POST',
+            \sprintf('/api/_action/media/%s/upload?extension=%s', $this->mediaId, $extension),
+            [],
+            [],
+            [
+                'HTTP_CONTENT-TYPE' => 'application/octet-stream',
+                'HTTP_CONTENT-LENGTH' => \strlen($content),
+            ],
+            $content
+        );
+
+        $response = $this->getBrowser()->getResponse();
+        $responseContent = (string) $response->getContent();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), $responseContent);
+        static::assertSame(MediaException::MEDIA_INVALID_FILE, json_decode($responseContent, true)['errors'][0]['code'], $responseContent);
+
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
+        static::assertFalse($media->hasFile());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function disguisedActiveContentProvider(): iterable
+    {
+        yield 'html as jpg' => ['jpg', self::HTML_PAYLOAD];
+        yield 'svg with script as png' => ['png', (string) file_get_contents(self::UNSAFE_SVG)];
+    }
+
+    public function testUploadingHtmlAsPrivateMediaIsStillAccepted(): void
+    {
+        $privateMediaId = Uuid::randomHex();
+        $this->mediaRepository->create([['id' => $privateMediaId, 'private' => true]], $this->context);
+
+        $this->getBrowser()->request(
+            'POST',
+            \sprintf('/api/_action/media/%s/upload?extension=html', $privateMediaId),
+            [],
+            [],
+            [
+                'HTTP_CONTENT-TYPE' => 'text/html',
+                'HTTP_CONTENT-LENGTH' => \strlen(self::HTML_PAYLOAD),
+            ],
+            self::HTML_PAYLOAD
+        );
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
+
+        $media = $this->mediaRepository->search(new Criteria([$privateMediaId]), $this->context)->getEntities()->get($privateMediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
+        static::assertTrue($media->isPrivate());
+        static::assertSame('html', $media->getFileExtension());
+    }
+
+    public function testRenameRequiresMediaUpdatePrivilege(): void
+    {
+        $browser = $this->getBrowser(true, [], ['media:read']);
+        $browser->jsonRequest(
+            'POST',
+            \sprintf('/api/_action/media/%s/rename', $this->mediaId),
+            ['fileName' => 'renamed-media'],
+        );
+
+        $content = (string) $browser->getResponse()->getContent();
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), $content);
+        static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, json_decode($content, true)['errors'][0]['code'], $content);
+        static::assertSame(['media:update'], json_decode(json_decode($content, true)['errors'][0]['detail'], true)['missingPrivileges'], $content);
+    }
+
+    public function testProvideNameRequiresMediaReadPrivilege(): void
+    {
+        $browser = $this->getBrowser(true, [], []);
+        $browser->jsonRequest('GET', '/api/_action/media/provide-name?fileName=media&extension=png');
+
+        $content = (string) $browser->getResponse()->getContent();
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), $content);
+        static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, json_decode($content, true)['errors'][0]['code'], $content);
+        static::assertSame(['media:read'], json_decode(json_decode($content, true)['errors'][0]['detail'], true)['missingPrivileges'], $content);
+    }
+
+    public function testUpdatingFileExtensionOfExistingFileToDisallowedValueIsRejected(): void
+    {
+        // Give the media a real file with a valid extension first.
+        $this->getBrowser()->request(
+            'POST',
+            \sprintf('/api/_action/media/%s/upload?extension=png', $this->mediaId),
+            [],
+            [],
+            [
+                'HTTP_CONTENT-TYPE' => 'image/png',
+                'HTTP_CONTENT-LENGTH' => filesize(self::TEST_IMAGE),
+            ],
+            (string) file_get_contents(self::TEST_IMAGE)
+        );
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
+
+        // Attempt to overwrite the stored extension with a forbidden one via the Admin API.
+        $this->getBrowser()->jsonRequest(
+            'PATCH',
+            \sprintf('/api/media/%s', $this->mediaId),
+            ['fileExtension' => 'php'],
+        );
+
+        $response = $this->getBrowser()->getResponse();
+        $content = (string) $response->getContent();
+        $responseData = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), $content);
+        static::assertSame('MEDIA_ILLEGAL_FILE_EXTENSION', $responseData['errors'][0]['code'], $content);
+
+        // The forbidden extension must not have been persisted.
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
+        static::assertSame('png', $media->getFileExtension());
+    }
+
     public function testUploadFromBinaryUsesFileName(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->once())->method('__invoke');
-        $this->addEventListener($dispatcher, MediaUploadedEvent::class, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaUploadedEvent::class, $listener);
 
         $url = \sprintf(
             '/api/_action/media/%s/upload',
@@ -187,7 +369,7 @@ class MediaUploadControllerTest extends TestCase
 
         $response = $this->getBrowser()->getResponse();
         $responseData = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->get($this->mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
 
         static::assertInstanceOf(MediaEntity::class, $media);
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
@@ -198,16 +380,15 @@ class MediaUploadControllerTest extends TestCase
             . \PHP_EOL . 'Attributes not allowed: onload.',
             $responseData['errors'][0]['detail']
         );
-        static::assertEmpty($media->getPath());
+        static::assertSame('', $media->getPath());
         static::assertNull($this->thrownMediaEvent);
     }
 
     public function testUploadFromURL(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->once())->method('__invoke');
-        $this->addEventListener($dispatcher, MediaUploadedEvent::class, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaUploadedEvent::class, $listener);
 
         $baseUrl = EnvironmentHelper::getVariable('APP_URL') . '/media/shopware-logo.png';
 
@@ -226,7 +407,7 @@ class MediaUploadControllerTest extends TestCase
         );
         $response = $this->getBrowser()->getResponse();
 
-        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->get($this->mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
 
         static::assertInstanceOf(MediaEntity::class, $media);
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
@@ -246,10 +427,9 @@ class MediaUploadControllerTest extends TestCase
 
     public function testRenameMediaFileThrowsExceptionIfFileNameIsNotPresent(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->never())->method('__invoke');
-        $this->addEventListener($dispatcher, MediaUploadedEvent::class, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaUploadedEvent::class, $listener);
 
         $context = Context::createDefaultContext();
         $this->setFixtureContext($context);
@@ -291,10 +471,10 @@ class MediaUploadControllerTest extends TestCase
         ];
 
         $this->mediaRepository->create([$data], $context);
-        $media = $this->mediaRepository->search(new Criteria([$id]), $context)->get($id);
+        $media = $this->mediaRepository->search(new Criteria([$id]), $context)->getEntities()->get($id);
 
         static::assertInstanceOf(MediaEntity::class, $media);
-        static::assertNotEmpty($media->getPath());
+        static::assertNotSame('', $media->getPath());
 
         $this->getPublicFilesystem()->write($media->getPath(), 'some content');
 
@@ -315,7 +495,7 @@ class MediaUploadControllerTest extends TestCase
         $response = $this->getBrowser()->getResponse();
         static::assertSame(204, $response->getStatusCode());
 
-        $updated = $this->mediaRepository->search(new Criteria([$id]), $context)->get($id);
+        $updated = $this->mediaRepository->search(new Criteria([$id]), $context)->getEntities()->get($id);
 
         static::assertInstanceOf(MediaEntity::class, $updated);
         static::assertNotSame($media->getFileName(), $updated->getFileName());
@@ -377,7 +557,7 @@ class MediaUploadControllerTest extends TestCase
 
     private function getMediaEntity(): MediaEntity
     {
-        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->get($this->mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$this->mediaId]), $this->context)->getEntities()->get($this->mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
         $response = $this->getBrowser()->getResponse();
 

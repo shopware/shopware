@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Write\Fixture\Delete\DeleteCascadeChildDefinition;
@@ -17,6 +18,7 @@ use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Write\Fixture
 /**
  * @internal
  */
+#[Package('framework')]
 class DeleteTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -38,12 +40,10 @@ class DeleteTest extends TestCase
 
         $this->connection->rollBack();
 
-        $this->connection->executeStatement(
-            'DROP TABLE IF EXISTS delete_cascade_child;
-             DROP TABLE IF EXISTS delete_cascade_parent;
-             DROP TABLE IF EXISTS delete_cascade_many_to_one;
+        $this->connection->executeStatement('DROP TABLE IF EXISTS delete_cascade_child, delete_cascade_parent, delete_cascade_many_to_one');
 
-             CREATE TABLE `delete_cascade_parent` (
+        $this->connection->executeStatement(
+            'CREATE TABLE `delete_cascade_parent` (
                `id` binary(16) NOT NULL,
                `delete_cascade_many_to_one_id` binary(16) NOT NULL,
                `name` varchar(255) NOT NULL,
@@ -51,9 +51,11 @@ class DeleteTest extends TestCase
                `created_at` DATETIME(3) NOT NULL,
                `updated_at` DATETIME(3) NULL,
                PRIMARY KEY `primary` (`id`, `version_id`)
-             );
+             );'
+        );
 
-             CREATE TABLE `delete_cascade_child` (
+        $this->connection->executeStatement(
+            'CREATE TABLE `delete_cascade_child` (
                `id` binary(16) NOT NULL,
                `delete_cascade_parent_id` binary(16) NOT NULL,
                `delete_cascade_parent_version_id` binary(16) NOT NULL,
@@ -64,17 +66,21 @@ class DeleteTest extends TestCase
                CONSTRAINT `delete_cascade_child_ibfk_1` FOREIGN KEY (`delete_cascade_parent_id`, `delete_cascade_parent_version_id`)
                    REFERENCES `delete_cascade_parent` (`id`, `version_id`) ON DELETE CASCADE,
                PRIMARY KEY `primary` (`id`)
-             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;'
+        );
 
-             CREATE TABLE `delete_cascade_many_to_one` (
+        $this->connection->executeStatement(
+            'CREATE TABLE `delete_cascade_many_to_one` (
                `id` binary(16) NOT NULL,
                `name` varchar(255) NOT NULL,
                `created_at` DATETIME(3) NOT NULL,
                `updated_at` DATETIME(3) NULL,
                PRIMARY KEY `primary` (`id`)
-             );
+             );'
+        );
 
-             ALTER TABLE `delete_cascade_parent`
+        $this->connection->executeStatement(
+            'ALTER TABLE `delete_cascade_parent`
              ADD FOREIGN KEY (`delete_cascade_many_to_one_id`) REFERENCES `delete_cascade_many_to_one` (`id`) ON DELETE CASCADE;'
         );
 
@@ -85,11 +91,7 @@ class DeleteTest extends TestCase
     {
         $this->connection->rollBack();
 
-        $this->connection->executeStatement(
-            'DROP TABLE IF EXISTS delete_cascade_child;
-             DROP TABLE IF EXISTS delete_cascade_parent;
-             DROP TABLE IF EXISTS delete_cascade_many_to_one;'
-        );
+        $this->connection->executeStatement('DROP TABLE IF EXISTS delete_cascade_child, delete_cascade_parent, delete_cascade_many_to_one');
 
         $this->connection->beginTransaction();
     }

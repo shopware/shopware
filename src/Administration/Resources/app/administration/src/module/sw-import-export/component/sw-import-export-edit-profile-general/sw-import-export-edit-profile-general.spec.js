@@ -40,8 +40,9 @@ async function createWrapper(profile) {
                     'sw-field-error': true,
                     'sw-single-select': await wrapTestComponent('sw-single-select'),
                     'sw-select-result': await wrapTestComponent('sw-select-result'),
-                    'sw-popover': {
-                        template: '<div><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-select-base': await wrapTestComponent('sw-select-base'),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
@@ -83,10 +84,7 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-gener
         expect(objectSelect.classes()).toContain('is--disabled');
     });
 
-    it.each([
-        'import-export',
-        'import',
-    ])('should disable export forbidden entity when type is %s', async (type) => {
+    it.each(['import-export', 'import'])('should disable export forbidden entity when type is %s', async (type) => {
         const profile = getProfileMock();
         profile.type = type;
 

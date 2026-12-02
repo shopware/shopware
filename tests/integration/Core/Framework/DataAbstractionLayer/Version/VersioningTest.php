@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Version;
 
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
@@ -17,7 +16,11 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransactionCapture\OrderTransactionCaptureStates;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransactionCaptureRefund\OrderTransactionCaptureRefundStates;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection;
@@ -45,9 +48,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterfac
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Collector\RuleConditionRegistry;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
+use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\CalculatedPriceFieldTestDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
@@ -56,7 +62,9 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\StateMachine\StateMachineCollection;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Integration\Builder\Order\OrderTransactionCaptureBuilder;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\Stub\Rule\TrueRule;
@@ -65,7 +73,7 @@ use Shopware\Core\Test\TestDefaults;
 /**
  * @internal
  */
-#[Group('slow')]
+#[Package('framework')]
 class VersioningTest extends TestCase
 {
     use CountryAddToSalesChannelTestBehaviour;
@@ -312,14 +320,14 @@ class VersioningTest extends TestCase
             ],
         ], $versionContext);
 
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         $price = $product->getCurrencyPrice(Defaults::CURRENCY);
         static::assertInstanceOf(Price::class, $price);
         static::assertSame(100.0, $price->getGross());
         static::assertSame(10.0, $price->getNet());
 
-        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         $price = $product->getCurrencyPrice(Defaults::CURRENCY);
         static::assertInstanceOf(Price::class, $price);
@@ -328,7 +336,7 @@ class VersioningTest extends TestCase
 
         $this->productRepository->merge($versionId, $context);
 
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         $price = $product->getCurrencyPrice(Defaults::CURRENCY);
         static::assertInstanceOf(Price::class, $price);
@@ -365,19 +373,19 @@ class VersioningTest extends TestCase
             ],
         ], $versionContext);
 
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(\DateTimeInterface::class, $product->getReleaseDate());
         static::assertSame('2018-01-01', $product->getReleaseDate()->format('Y-m-d'));
 
-        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(\DateTimeInterface::class, $product->getReleaseDate());
         static::assertSame('2018-10-05', $product->getReleaseDate()->format('Y-m-d'));
 
         $this->productRepository->merge($versionId, $context);
 
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(\DateTimeInterface::class, $product->getReleaseDate());
         static::assertSame('2018-10-05', $product->getReleaseDate()->format('Y-m-d'));
@@ -389,6 +397,7 @@ class VersioningTest extends TestCase
 
         $this->connection->rollBack();
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS calculated_price_field_test');
         $this->connection->executeStatement(CalculatedPriceFieldTestDefinition::getCreateTable());
 
         $this->connection->beginTransaction();
@@ -446,7 +455,7 @@ class VersioningTest extends TestCase
 
         $entity = $repository
             ->search(new Criteria([$id]), $context)
-            ->first();
+            ->getEntities()->first();
 
         // check that the live entity contains the original price
         static::assertInstanceOf(ArrayEntity::class, $entity);
@@ -461,7 +470,7 @@ class VersioningTest extends TestCase
         // check that the version entity is updated with the new price
         $entity = $repository
             ->search(new Criteria([$id]), $versionContext)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ArrayEntity::class, $entity);
 
@@ -477,7 +486,7 @@ class VersioningTest extends TestCase
         // check that the version entity is updated with the new price
         $entity = $repository
             ->search(new Criteria([$id]), $context)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ArrayEntity::class, $entity);
 
@@ -823,6 +832,60 @@ class VersioningTest extends TestCase
         }
     }
 
+    public function testICanVersionOrderTags(): void
+    {
+        $ids = new IdsCollection();
+        $orderId = $this->createOrder();
+
+        $this->orderRepository->update([[
+            'id' => $orderId,
+            'tags' => [
+                ['id' => $ids->create('keep'), 'name' => 'keep'],
+                ['id' => $ids->create('remove'), 'name' => 'remove'],
+            ],
+        ]], $this->context);
+
+        $versionId = $this->orderRepository->createVersion($orderId, $this->context);
+        $version = $this->context->createWithVersionId($versionId);
+
+        static::assertEqualsCanonicalizing(
+            [$ids->get('keep'), $ids->get('remove')],
+            $this->getOrderTagIds($orderId, $version)
+        );
+
+        static::getContainer()->get('order_tag.repository')->delete([[
+            'orderId' => $orderId,
+            'orderVersionId' => $versionId,
+            'tagId' => $ids->get('remove'),
+        ]], $version);
+
+        static::assertSame([$ids->get('keep')], $this->getOrderTagIds($orderId, $version));
+        static::assertEqualsCanonicalizing(
+            [$ids->get('keep'), $ids->get('remove')],
+            $this->getOrderTagIds($orderId, $this->context)
+        );
+    }
+
+    public function testICanVersionCategoryTags(): void
+    {
+        $ids = new IdsCollection();
+
+        $this->categoryRepository->create([[
+            'id' => $ids->create('category'),
+            'name' => 'test',
+            'tags' => [['id' => $ids->create('tag'), 'name' => 'test']],
+        ]], $this->context);
+
+        $versionId = $this->categoryRepository->createVersion($ids->get('category'), $this->context);
+
+        $tagIds = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(tag_id)) FROM category_tag WHERE category_id = :id AND category_version_id = :version',
+            ['id' => $ids->getBytes('category'), 'version' => Uuid::fromHexToBytes($versionId)]
+        );
+
+        static::assertSame([$ids->get('tag')], $tagIds);
+    }
+
     public function testICanReadASpecifyVersion(): void
     {
         $id = Uuid::randomHex();
@@ -844,18 +907,47 @@ class VersioningTest extends TestCase
         $versionContext = $context->createWithVersionId($versionId);
         $this->productRepository->upsert([['id' => $id, 'ean' => 'updated']], $versionContext);
 
-        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $versionContext)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('updated', $product->getEan());
 
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('EAN', $product->getEan());
 
         $this->productRepository->merge($versionId, $context);
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('updated', $product->getEan());
+    }
+
+    public function testICanUpdateAVersionByItsVersionIdInTheLiveContext(): void
+    {
+        $id = Uuid::randomHex();
+        $data = [
+            'id' => $id,
+            'productNumber' => Uuid::randomHex(),
+            'stock' => 1,
+            'name' => 'test',
+            'ean' => 'EAN',
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 100, 'net' => 10, 'linked' => false]],
+            'manufacturer' => ['name' => 'create'],
+            'tax' => ['name' => 'create', 'taxRate' => 1],
+        ];
+
+        $context = Context::createDefaultContext();
+        $this->productRepository->create([$data], $context);
+
+        $versionId = $this->productRepository->createVersion($id, $context);
+        $this->productRepository->upsert([['id' => $id, 'versionId' => $versionId, 'ean' => 'updated']], $context);
+
+        $product = $this->productRepository->search(new Criteria([$id]), $context->createWithVersionId($versionId))->getEntities()->first();
+        static::assertInstanceOf(ProductEntity::class, $product);
+        static::assertSame('updated', $product->getEan());
+
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
+        static::assertInstanceOf(ProductEntity::class, $product);
+        static::assertSame('EAN', $product->getEan());
     }
 
     public function testICanMergeIntoNonLiveVersion(): void
@@ -915,7 +1007,7 @@ class VersioningTest extends TestCase
         $criteria->addAssociation('prices');
 
         // Live stays unchanged.
-        $product = $this->productRepository->search($criteria, $context)->first();
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('EAN', $product->getEan());
         static::assertSame(1, $product->getStock());
@@ -926,7 +1018,7 @@ class VersioningTest extends TestCase
         static::assertSame(50.0, $price->getGross());
 
         // Target gets source changes and keeps its own stock.
-        $product = $this->productRepository->search($criteria, $targetVersionContext)->first();
+        $product = $this->productRepository->search($criteria, $targetVersionContext)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('source-version', $product->getEan());
         static::assertSame(5, $product->getStock());
@@ -1018,7 +1110,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $versionContext)->first();
+        $product = $this->productRepository->search($criteria, $versionContext)->getEntities()->first();
 
         // check if the prices are updated in the version scope
         static::assertInstanceOf(ProductEntity::class, $product);
@@ -1038,7 +1130,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $context)->first();
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
 
         // check the prices of the live version are untouched
         static::assertInstanceOf(ProductEntity::class, $product);
@@ -1065,7 +1157,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $context)->first();
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
 
         // live version scope should be untouched
         static::assertInstanceOf(ProductEntity::class, $product);
@@ -1076,7 +1168,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $versionContext)->first();
+        $product = $this->productRepository->search($criteria, $versionContext)->getEntities()->first();
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
         static::assertCount(0, $product->getPrices());
@@ -1118,7 +1210,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $context)->first();
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
@@ -1127,7 +1219,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $versionContext)->first();
+        $product = $this->productRepository->search($criteria, $versionContext)->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
@@ -1138,7 +1230,7 @@ class VersioningTest extends TestCase
         $criteria = new Criteria([$productId]);
         $criteria->addAssociation('prices');
 
-        $product = $this->productRepository->search($criteria, $context)->first();
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
@@ -1161,7 +1253,7 @@ class VersioningTest extends TestCase
 
         $priceRepository->create([$data], $versionContext);
 
-        $price4 = $priceRepository->search(new Criteria([$newPriceId4]), $versionContext)->first();
+        $price4 = $priceRepository->search(new Criteria([$newPriceId4]), $versionContext)->getEntities()->first();
         static::assertInstanceOf(ProductPriceEntity::class, $price4);
 
         static::assertInstanceOf(Price::class, $price4->getPrice()->get(Defaults::CURRENCY));
@@ -1172,8 +1264,8 @@ class VersioningTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product_price.productId', $productId));
 
         $prices = $priceRepository->search($criteria, $versionContext);
-        static::assertCount(4, $prices);
-        static::assertContains($newPriceId4, $prices->getIds());
+        static::assertCount(4, $prices->getEntities());
+        static::assertContains($newPriceId4, $prices->getEntities()->getIds());
     }
 
     public function testICanReadManyToManyInASpecifyVersion(): void
@@ -1209,7 +1301,7 @@ class VersioningTest extends TestCase
 
         $product = $this->productRepository
             ->search($criteria, $context)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(CategoryCollection::class, $product->getCategories());
@@ -1229,7 +1321,7 @@ class VersioningTest extends TestCase
 
         $product = $this->productRepository
             ->search($criteria, $versionContext)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(CategoryCollection::class, $product->getCategories());
@@ -1239,7 +1331,7 @@ class VersioningTest extends TestCase
 
         $product = $this->productRepository
             ->search($criteria, $context)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(CategoryCollection::class, $product->getCategories());
@@ -1278,10 +1370,10 @@ class VersioningTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product.price.gross', 1000));
 
         $products = $this->productRepository->search($criteria, $context);
-        static::assertCount(0, $products);
+        static::assertCount(0, $products->getEntities());
 
         $products = $this->productRepository->search($criteria, $versionContext);
-        static::assertCount(1, $products);
+        static::assertCount(1, $products->getEntities());
 
         $this->productRepository->merge($versionId, $context);
 
@@ -1289,7 +1381,7 @@ class VersioningTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product.price.gross', 1000));
 
         $products = $this->productRepository->search($criteria, $context);
-        static::assertCount(1, $products);
+        static::assertCount(1, $products->getEntities());
     }
 
     public function testICanSearchOneToManyInASpecifyVersion(): void
@@ -1390,7 +1482,7 @@ class VersioningTest extends TestCase
 
         $product = $this->productRepository
             ->search($criteria, $context)
-            ->first();
+            ->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(ProductPriceCollection::class, $product->getPrices());
@@ -1447,7 +1539,7 @@ class VersioningTest extends TestCase
         $Criteria = new Criteria([$productId]);
         $Criteria->addAssociation('categories');
 
-        $product = $this->productRepository->search($Criteria, $versionContext)->first();
+        $product = $this->productRepository->search($Criteria, $versionContext)->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertInstanceOf(CategoryCollection::class, $product->getCategories());
@@ -1500,16 +1592,16 @@ class VersioningTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product.ean', 'EAN'));
 
         $products = $this->productRepository->search($criteria, $context);
-        static::assertCount(1, $products);
+        static::assertCount(1, $products->getEntities());
 
         // in this version we have two products with the ean value "EAN"
         $products = $this->productRepository->search($criteria, $versionContext);
-        static::assertCount(2, $products);
+        static::assertCount(2, $products->getEntities());
 
         $this->productRepository->merge($versionId, $context);
 
         $products = $this->productRepository->search($criteria, $context);
-        static::assertCount(2, $products);
+        static::assertCount(2, $products->getEntities());
     }
 
     public function testICanAggregateInASpecifyVersion(): void
@@ -1894,32 +1986,72 @@ class VersioningTest extends TestCase
 
     public function testCreateOrderVersion(): void
     {
-        $ruleId = Uuid::randomHex();
-        $customerId = $this->createCustomer();
-        $paymentMethodId = $this->createPaymentMethod($ruleId);
-        $this->addCountriesToSalesChannel();
-
-        $context = $this->salesChannelContextFactory->create(
-            Uuid::randomHex(),
-            TestDefaults::SALES_CHANNEL,
-            [
-                SalesChannelContextService::CUSTOMER_ID => $customerId,
-                SalesChannelContextService::PAYMENT_METHOD_ID => $paymentMethodId,
-            ]
-        );
-        $context->setRuleIds(
-            [$ruleId, $context->getShippingMethod()->getAvailabilityRuleId() ?? Uuid::randomHex()]
-        );
-
-        $cart = $this->createDemoCart($context);
-
-        $cart = $this->processor->process($cart, $context, new CartBehavior());
-
-        $id = $this->orderPersister->persist($cart, $context);
-
-        $versionId = $this->orderRepository->createVersion($id, $this->context);
+        $versionId = $this->orderRepository->createVersion($this->createOrder(), $this->context);
 
         static::assertTrue(Uuid::isValid($versionId));
+    }
+
+    public function testCreateOrderVersionOfAClonedOrderSourceOnlyCopiesItsOwnDeliveries(): void
+    {
+        $orderId = $this->createOrder();
+        $this->orderRepository->clone($orderId, $this->context, null, new CloneBehavior([
+            'orderNumber' => Uuid::randomHex(),
+            'deepLinkCode' => Uuid::randomHex(),
+        ]));
+
+        $versionId = $this->orderRepository->createVersion($orderId, $this->context);
+
+        static::assertSame(
+            [$orderId],
+            static::getContainer()->get(Connection::class)->fetchFirstColumn(
+                'SELECT LOWER(HEX(order_id)) FROM order_delivery WHERE version_id = :versionId',
+                ['versionId' => Uuid::fromHexToBytes($versionId)]
+            )
+        );
+    }
+
+    public function testCreateOrderVersionOfAClonedOrderSourceOnlyCopiesItsOwnRefundPositions(): void
+    {
+        $orderId = $this->createOrder();
+        $connection = static::getContainer()->get(Connection::class);
+        $ids = new IdsCollection();
+
+        $capture = (new OrderTransactionCaptureBuilder(
+            $ids,
+            'capture',
+            (string) $connection->fetchOne(
+                'SELECT LOWER(HEX(id)) FROM order_transaction WHERE order_id = :orderId',
+                ['orderId' => Uuid::fromHexToBytes($orderId)]
+            )
+        ))->addRefund('refund', [
+            'positions' => [
+                [
+                    'orderLineItemId' => (string) $connection->fetchOne(
+                        'SELECT LOWER(HEX(id)) FROM order_line_item WHERE order_id = :orderId',
+                        ['orderId' => Uuid::fromHexToBytes($orderId)]
+                    ),
+                    'quantity' => 1,
+                    'amount' => new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                ],
+            ],
+        ])->build();
+
+        static::getContainer()->get('order_transaction_capture.repository')->create([$capture], $this->context);
+
+        $this->orderRepository->clone($orderId, $this->context, null, new CloneBehavior([
+            'orderNumber' => Uuid::randomHex(),
+            'deepLinkCode' => Uuid::randomHex(),
+        ]));
+
+        $versionId = $this->orderRepository->createVersion($orderId, $this->context);
+
+        static::assertSame(
+            [$ids->get('refund')],
+            $connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(refund_id)) FROM order_transaction_capture_refund_position WHERE version_id = :versionId',
+                ['versionId' => Uuid::fromHexToBytes($versionId)]
+            )
+        );
     }
 
     public function testCascadeDeleteFlag(): void
@@ -1940,6 +2072,8 @@ class VersioningTest extends TestCase
                     'salesChannelId' => TestDefaults::SALES_CHANNEL,
                     'title' => 'Title',
                     'content' => 'Content',
+                    'points' => 5,
+                    'externalUser' => 'Test',
                 ],
             ],
         ];
@@ -2003,7 +2137,7 @@ class VersioningTest extends TestCase
         static::assertCount(2, $commits);
 
         // assert that changes are not applied
-        $product = $this->productRepository->search(new Criteria([$id]), $context)->first();
+        $product = $this->productRepository->search(new Criteria([$id]), $context)->getEntities()->first();
 
         static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('EAN', $product->getEan());
@@ -2047,6 +2181,222 @@ class VersioningTest extends TestCase
             $message = \sprintf('No error expected, got "%s" with: %s', $error->getMessage(), $error->getTraceAsString());
         }
         static::assertNull($error, $message);
+    }
+
+    public function testACloneOfAnOrderOwnsItsAddresses(): void
+    {
+        $context = Context::createDefaultContext();
+        $orderId = $this->createOrder();
+        $cloneId = Uuid::randomHex();
+
+        // Order number and deep link code are unique, so the API clone always overwrites them.
+        $this->orderRepository->clone($orderId, $context, $cloneId, new CloneBehavior([
+            'orderNumber' => Uuid::randomHex(),
+            'deepLinkCode' => Uuid::randomHex(),
+        ]));
+
+        $clone = $this->loadOrderWithAddresses($cloneId, $context);
+        $cloneAddressIds = $clone->getAddresses()?->getIds() ?? [];
+        static::assertNotSame([], $cloneAddressIds);
+        static::assertContains($clone->getBillingAddressId(), $cloneAddressIds);
+
+        $deliveries = $clone->getDeliveries();
+        static::assertNotNull($deliveries);
+        static::assertCount(1, $deliveries);
+        foreach ($deliveries as $delivery) {
+            static::assertContains($delivery->getShippingOrderAddressId(), $cloneAddressIds);
+        }
+
+        // Nothing of the clone hangs on the source order's rows any more.
+        $this->orderRepository->delete([['id' => $orderId]], $context);
+
+        $clone = $this->loadOrderWithAddresses($cloneId, $context);
+        static::assertCount(1, $clone->getDeliveries() ?? []);
+        static::assertNotNull($clone->getBillingAddress());
+    }
+
+    public function testACloneOfAnOrderOwnsOneCopyOfARowItReadsTwice(): void
+    {
+        $context = Context::createDefaultContext();
+        $orderId = $this->createOrder();
+        $cloneId = Uuid::randomHex();
+        $positionId = Uuid::randomHex();
+
+        $order = $this->orderRepository->search(
+            (new Criteria([$orderId]))->addAssociation('lineItems')->addAssociation('transactions'),
+            $context
+        )->getEntities()->first();
+        static::assertNotNull($order);
+        $lineItemId = $order->getLineItems()?->first()?->getId();
+        $transactionId = $order->getTransactions()?->first()?->getId();
+        static::assertNotNull($lineItemId);
+        static::assertNotNull($transactionId);
+
+        // The refund position is read under the line item and under the transaction's capture refund.
+        $amount = new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection());
+        $this->orderRepository->update([[
+            'id' => $orderId,
+            'transactions' => [[
+                'id' => $transactionId,
+                'captures' => [[
+                    'stateId' => $this->getStateMachineState(OrderTransactionCaptureStates::STATE_MACHINE, OrderTransactionCaptureStates::STATE_COMPLETED),
+                    'amount' => $amount,
+                    'refunds' => [[
+                        'stateId' => $this->getStateMachineState(OrderTransactionCaptureRefundStates::STATE_MACHINE, OrderTransactionCaptureRefundStates::STATE_OPEN),
+                        'amount' => $amount,
+                        'positions' => [[
+                            'id' => $positionId,
+                            'orderLineItemId' => $lineItemId,
+                            'quantity' => 1,
+                            'amount' => $amount,
+                        ]],
+                    ]],
+                ]],
+            ]],
+        ]], $context);
+
+        $this->orderRepository->clone($orderId, $context, $cloneId, new CloneBehavior([
+            'orderNumber' => Uuid::randomHex(),
+            'deepLinkCode' => Uuid::randomHex(),
+        ]));
+
+        $clone = $this->orderRepository->search(
+            (new Criteria([$cloneId]))
+                ->addAssociation('lineItems.orderTransactionCaptureRefundPositions')
+                ->addAssociation('transactions.captures.refunds.positions'),
+            $context
+        )->getEntities()->first();
+        static::assertNotNull($clone);
+
+        $cloneLineItem = $clone->getLineItems()?->first();
+        static::assertNotNull($cloneLineItem);
+        $lineItemPositions = $cloneLineItem->getOrderTransactionCaptureRefundPositions();
+        static::assertNotNull($lineItemPositions);
+        static::assertCount(1, $lineItemPositions);
+
+        $refundPositions = $clone->getTransactions()?->first()?->getCaptures()?->first()?->getRefunds()?->first()?->getPositions();
+        static::assertNotNull($refundPositions);
+        static::assertCount(1, $refundPositions);
+
+        $clonePosition = $refundPositions->first();
+        static::assertNotNull($clonePosition);
+        static::assertNotSame($positionId, $clonePosition->getId());
+        static::assertSame($clonePosition->getId(), $lineItemPositions->first()?->getId());
+        static::assertSame($cloneLineItem->getId(), $clonePosition->getOrderLineItemId());
+    }
+
+    public function testACloneOfAProductOwnsItsCover(): void
+    {
+        $context = Context::createDefaultContext();
+        $productId = Uuid::randomHex();
+        $coverId = Uuid::randomHex();
+        $cloneId = Uuid::randomHex();
+
+        $this->productRepository->create([[
+            'id' => $productId,
+            'productNumber' => $productId,
+            'stock' => 1,
+            'name' => 'with cover',
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 8, 'linked' => false]],
+            'tax' => ['name' => 'test', 'taxRate' => 15],
+            'media' => [
+                ['id' => $coverId, 'position' => 0, 'media' => ['id' => Uuid::randomHex()]],
+                ['id' => Uuid::randomHex(), 'position' => 1, 'media' => ['id' => Uuid::randomHex()]],
+            ],
+            'coverId' => $coverId,
+        ]], $context);
+
+        // The product number is unique, so the Administration's duplicate always overwrites it and leaves the variants out.
+        $this->productRepository->clone($productId, $context, $cloneId, new CloneBehavior(['productNumber' => Uuid::randomHex()], cloneChildren: false));
+
+        $clone = $this->loadProductWithMedia($cloneId, $context);
+        $cloneMediaIds = $clone->getMedia()?->getIds() ?? [];
+        static::assertCount(2, $cloneMediaIds);
+        static::assertNotContains($coverId, $cloneMediaIds);
+        static::assertContains($clone->getCoverId(), $cloneMediaIds);
+    }
+
+    public function testACloneOfAStateMachineKeepsTheSourceInitialState(): void
+    {
+        $context = Context::createDefaultContext();
+        /** @var EntityRepository<StateMachineCollection> $repository */
+        $repository = static::getContainer()->get('state_machine.repository');
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('technicalName', OrderStates::STATE_MACHINE))->addAssociation('states');
+        $source = $repository->search($criteria, $context)->getEntities()->first();
+        static::assertNotNull($source);
+        $cloneId = Uuid::randomHex();
+
+        // The machine references one of its own states with a constraint, so that reference cannot point at a cloned state.
+        $repository->clone($source->getId(), $context, $cloneId, new CloneBehavior(['technicalName' => 'clone_' . $cloneId]));
+
+        $clone = $repository->search((new Criteria([$cloneId]))->addAssociation('states'), $context)->getEntities()->first();
+        static::assertNotNull($clone);
+        static::assertSame($source->getInitialStateId(), $clone->getInitialStateId());
+        static::assertCount($source->getStates()?->count() ?? 0, $clone->getStates() ?? []);
+        static::assertSame([], array_intersect($source->getStates()?->getIds() ?? [], $clone->getStates()?->getIds() ?? []));
+    }
+
+    private function loadOrderWithAddresses(string $orderId, Context $context): OrderEntity
+    {
+        $criteria = (new Criteria([$orderId]))
+            ->addAssociation('addresses')
+            ->addAssociation('deliveries')
+            ->addAssociation('billingAddress');
+
+        $order = $this->orderRepository->search($criteria, $context)->getEntities()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+
+        return $order;
+    }
+
+    private function loadProductWithMedia(string $productId, Context $context): ProductEntity
+    {
+        $criteria = (new Criteria([$productId]))->addAssociation('media');
+
+        $product = $this->productRepository->search($criteria, $context)->getEntities()->first();
+        static::assertInstanceOf(ProductEntity::class, $product);
+
+        return $product;
+    }
+
+    private function createOrder(): string
+    {
+        $ruleId = Uuid::randomHex();
+        $customerId = $this->createCustomer();
+        $paymentMethodId = $this->createPaymentMethod($ruleId);
+        $this->addCountriesToSalesChannel();
+
+        $salesChannelContext = $this->salesChannelContextFactory->create(
+            Uuid::randomHex(),
+            TestDefaults::SALES_CHANNEL,
+            [
+                SalesChannelContextService::CUSTOMER_ID => $customerId,
+                SalesChannelContextService::PAYMENT_METHOD_ID => $paymentMethodId,
+            ]
+        );
+        $salesChannelContext->setRuleIds(
+            [$ruleId, $salesChannelContext->getShippingMethod()->getAvailabilityRuleId() ?? Uuid::randomHex()]
+        );
+
+        $cart = $this->processor->process($this->createDemoCart($salesChannelContext), $salesChannelContext, new CartBehavior());
+
+        return $this->orderPersister->persist($cart, $salesChannelContext);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getOrderTagIds(string $orderId, Context $context): array
+    {
+        $order = $this->orderRepository
+            ->search((new Criteria([$orderId]))->addAssociation('tags'), $context)
+            ->getEntities()
+            ->first();
+
+        static::assertNotNull($order);
+        static::assertNotNull($order->getTags());
+
+        return array_values($order->getTags()->getIds());
     }
 
     private function getReviewCount(string $productId, string $versionId): int

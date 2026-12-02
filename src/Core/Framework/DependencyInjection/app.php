@@ -8,7 +8,9 @@ use GuzzleHttp\HandlerStack;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Gateway\Command\Executor\CheckoutGatewayCommandExecutor;
 use Shopware\Core\Checkout\Gateway\Command\Registry\CheckoutGatewayCommandRegistry;
+use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Media\MediaService;
+use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
@@ -45,6 +47,7 @@ use Shopware\Core\Framework\App\AppDefinition;
 use Shopware\Core\Framework\App\AppDownloader;
 use Shopware\Core\Framework\App\AppExtractor;
 use Shopware\Core\Framework\App\AppLocaleProvider;
+use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\AppService;
 use Shopware\Core\Framework\App\AppStorage;
 use Shopware\Core\Framework\App\Checkout\Gateway\AppCheckoutGateway;
@@ -72,10 +75,14 @@ use Shopware\Core\Framework\App\DeletedApps\RememberDeletedAppsSecretSubscriber;
 use Shopware\Core\Framework\App\Delta\AppConfirmationDeltaProvider;
 use Shopware\Core\Framework\App\Delta\DomainsDeltaProvider;
 use Shopware\Core\Framework\App\Delta\PermissionsDeltaProvider;
+use Shopware\Core\Framework\App\Feature\AppFeatureDefinitionRegistry;
+use Shopware\Core\Framework\App\Feature\AppFeatureLifecycleHandler;
+use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\App\Flow\Action\AppFlowActionLoadedSubscriber;
 use Shopware\Core\Framework\App\Flow\Action\AppFlowActionProvider;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Hmac\QuerySigner;
+use Shopware\Core\Framework\App\Http\AppSystemHttpMiddleware;
 use Shopware\Core\Framework\App\Lifecycle\AppFeatureValidator;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
@@ -107,6 +114,7 @@ use Shopware\Core\Framework\App\MessageHandler\RotateAppSecretHandler;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler;
 use Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService;
+use Shopware\Core\Framework\App\Privileges\AppCapability;
 use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\App\ScheduledTask\DeleteCascadeAppsHandler;
 use Shopware\Core\Framework\App\ScheduledTask\DeleteCascadeAppsTask;
@@ -131,6 +139,8 @@ use Shopware\Core\Framework\App\Source\TemporaryDirectoryFactory;
 use Shopware\Core\Framework\App\Subscriber\AppLoadedSubscriber;
 use Shopware\Core\Framework\App\Subscriber\AppScriptConditionConstraintsSubscriber;
 use Shopware\Core\Framework\App\Subscriber\CustomFieldProtectionSubscriber;
+use Shopware\Core\Framework\App\Subscriber\DiscardUnconfirmedAppSecretsListener;
+use Shopware\Core\Framework\App\SystemCheck\AppUrlVerificationCheck;
 use Shopware\Core\Framework\App\TaxProvider\Payload\TaxProviderPayloadService;
 use Shopware\Core\Framework\App\Telemetry\AppTelemetrySubscriber;
 use Shopware\Core\Framework\App\Template\TemplateDefinition;
@@ -139,17 +149,19 @@ use Shopware\Core\Framework\App\Url\AppUrlVerificationPrinter;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\App\Validation\AppNameValidator;
 use Shopware\Core\Framework\App\Validation\AppRequirementsValidator;
+use Shopware\Core\Framework\App\Validation\AppValidator;
+use Shopware\Core\Framework\App\Validation\CompatibilityValidator;
 use Shopware\Core\Framework\App\Validation\ConfigValidator;
 use Shopware\Core\Framework\App\Validation\HookableValidator;
-use Shopware\Core\Framework\App\Validation\ManifestValidator;
 use Shopware\Core\Framework\App\Validation\Requirements\PublicAccess;
 use Shopware\Core\Framework\App\Validation\Requirements\SecureUrlValidator;
 use Shopware\Core\Framework\App\Validation\TranslationValidator;
+use Shopware\Core\Framework\App\Validation\UnsupportedSectionValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Gateway\Context\Command\Executor\ContextGatewayCommandExecutor;
 use Shopware\Core\Framework\Gateway\Context\Command\Registry\ContextGatewayCommandRegistry;
 use Shopware\Core\Framework\Log\ExceptionLogger;
-use Shopware\Core\Framework\Plugin\Util\AssetService;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 use Shopware\Core\Framework\Store\InAppPurchase;
@@ -158,8 +170,9 @@ use Shopware\Core\Framework\Store\Services\AbstractStoreAppLifecycleService;
 use Shopware\Core\Framework\Store\Services\ExtensionDownloader;
 use Shopware\Core\Framework\Store\Services\StoreClient;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Webhook\Authorization\Subscription\SubscriptionValidator;
 use Shopware\Core\Framework\Webhook\BusinessEventEncoder;
-use Shopware\Core\Framework\Webhook\Hookable\HookableEventCollector;
+use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
 use Shopware\Core\Framework\Webhook\WebhookCacheClearer;
 use Shopware\Core\System\CustomEntity\CustomEntityLifecycleService;
 use Shopware\Core\System\CustomField\CustomFieldSetPersister;
@@ -179,7 +192,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
-        ->set('shopware.app_dir', '%kernel.project_dir%/custom/apps');
+        ->set('shopware.app_dir', '%kernel.project_dir%/custom/apps')
+        ->set('env(APP_URL_CHECK_DISABLED)', 'false');
 
     $services = $containerConfigurator->services();
 
@@ -194,6 +208,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CustomFieldProtectionSubscriber::class)
         ->args([
             service(Connection::class),
+            service(WriteOutcome::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -220,10 +235,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(TranslationValidator::class)
         ->tag('shopware.app_manifest.validator');
 
-    $services->set(AppNameValidator::class)
+    $services->set(UnsupportedSectionValidator::class)
         ->tag('shopware.app_manifest.validator');
 
-    $services->set(ManifestValidator::class)
+    $services->set(AppNameValidator::class)
+        ->args([
+            service(SourceResolver::class),
+        ])
+        ->tag('shopware.app_manifest.validator');
+
+    $services->set(AppValidator::class)
         ->args([
             tagged_iterator('shopware.app_manifest.validator'),
         ]);
@@ -231,12 +252,27 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ConfigValidator::class)
         ->args([
             service(ConfigReader::class),
+            service(SourceResolver::class),
         ])
         ->tag('shopware.app_manifest.validator');
 
     $services->set(HookableValidator::class)
         ->args([
-            service(HookableEventCollector::class),
+            service(SubscriptionValidator::class),
+        ])
+        ->tag('shopware.app_manifest.validator');
+
+    $services->set(CompatibilityValidator::class)
+        ->args([
+            param('kernel.shopware_version'),
+        ])
+        ->tag('shopware.app_manifest.validator');
+
+    $services->set(AppRequirementsValidator::class)
+        ->args([
+            tagged_iterator('app.requirements_validator'),
+            service('logger'),
+            param('kernel.environment'),
         ])
         ->tag('shopware.app_manifest.validator');
 
@@ -249,13 +285,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('app.requirements_validator')
         ->tag('kernel.reset', ['method' => 'reset']);
-
-    $services->set(AppRequirementsValidator::class)
-        ->args([
-            tagged_iterator('app.requirements_validator'),
-            service('logger'),
-            param('kernel.environment'),
-        ]);
 
     $services->set(PermissionLifecycleService::class)
         ->args([
@@ -277,6 +306,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(WebhookCacheClearer::class),
             service(ClockInterface::class),
+            service(WebhookTargetValidator::class),
         ])
         ->tag('shopware.app_lifecycle.handler', ['priority' => -100]);
 
@@ -350,6 +380,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CustomFieldLifecycleHandler::class)
         ->args([
             service(CustomFieldSetPersister::class),
+            service('logger'),
         ])
         ->tag('shopware.app_lifecycle.handler', ['priority' => -1100]);
 
@@ -359,6 +390,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BlockTemplateLoader::class),
         ])
         ->tag('shopware.app_lifecycle.handler', ['priority' => -1200]);
+
+    $services->set(AppFeatureLifecycleHandler::class)
+        ->args([
+            service(AppFeatureDefinitionRegistry::class),
+            service(AppFeatureStorage::class),
+        ])
+        ->tag('shopware.app_lifecycle.handler', ['priority' => -1300]);
+
+    $services->set(AppFeatureDefinitionRegistry::class)
+        ->args([
+            tagged_iterator('shopware.app_feature.definition'),
+        ]);
+
+    $services->set(AppFeatureStorage::class)
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+            service(AppFeatureDefinitionRegistry::class),
+        ]);
 
     $services->set(ScriptFileReader::class)
         ->args([
@@ -431,6 +481,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service(ExceptionLogger::class),
             service(ActiveAppsLoader::class),
+            service(AppCapability::class),
         ]);
 
     $services->set(AppContextGateway::class)
@@ -441,6 +492,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('app.repository'),
             service('event_dispatcher'),
             service(ExceptionLogger::class),
+            service(AppCapability::class),
         ]);
 
     $services->set(AppCookieCollectListener::class)
@@ -469,6 +521,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ShopIdProvider::class),
             param('kernel.shopware_version'),
             service(ClockInterface::class),
+            service('logger'),
+            service(AppUrlVerifier::class),
         ]);
 
     $services->set(AppSecretRotationService::class)
@@ -480,6 +534,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('logger'),
             service(ManifestFactory::class),
             service(ClockInterface::class),
+            service(DeletedAppsGateway::class),
         ]);
 
     $services->set(AppFeatureValidator::class)
@@ -513,21 +568,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ActiveAppsLoader::class),
             service('language.repository'),
             service(SystemConfigService::class),
-            service(ConfigValidator::class),
             service('integration.repository'),
             service('acl_role.repository'),
             service(AssetService::class),
             service(ScriptExecutor::class),
             param('kernel.project_dir'),
             service(CustomEntityLifecycleService::class),
-            param('kernel.shopware_version'),
             service(AppFeatureValidator::class),
             service(SourceResolver::class),
             service(ConfigReader::class),
             service(DeletedAppsGateway::class),
-            service(AppRequirementsValidator::class),
+            service(AppValidator::class),
             service(ClockInterface::class),
         ]);
+
+    $services->set(DiscardUnconfirmedAppSecretsListener::class)
+        ->args([
+            service('app.repository'),
+        ])
+        ->tag('kernel.event_listener');
 
     $services->set(AppLifecycle::class)
         ->args([
@@ -591,14 +650,36 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AppLocaleProvider::class),
         ]);
 
+    $services->set('shopware.app_system.trusted_url_resolver', TrustedUrlResolver::class)
+        ->args([
+            null,
+            true,
+            param('shopware.app_system.allowed_private_ip_addresses'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set('shopware.app_system.guzzle.security_middleware', AppSystemHttpMiddleware::class)
+        ->args([
+            service('shopware.app_system.trusted_url_resolver'),
+            param('shopware.app_system.allow_unencrypted_traffic'),
+        ])
+        ->arg('$enableUrlValidation', param('shopware.app_system.enable_url_validation'));
+
     $services->set('shopware.app_system.guzzle', Client::class)
         ->lazy()
         ->args([
             [
                 'timeout' => 5,
                 'connect_timeout' => 1,
+                'proxy' => [],
+                'allow_redirects' => AuthMiddleware::ALLOW_REDIRECTS,
                 'handler' => inline_service(HandlerStack::class)
                     ->factory([HandlerStack::class, 'create'])
+                    ->call('after', [
+                        'allow_redirects',
+                        service('shopware.app_system.guzzle.security_middleware'),
+                        'app_system_http_security',
+                    ])
                     ->call('push', [
                         service('shopware.app_system.guzzle.middleware'),
                     ]),
@@ -715,7 +796,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(AppService::class),
             service(AppPrinter::class),
-            service(ManifestValidator::class),
         ])
         ->tag('console.command');
 
@@ -724,7 +804,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AppLoader::class),
             service(AppLifecycle::class),
             service(AppPrinter::class),
-            service(ManifestValidator::class),
         ])
         ->tag('console.command');
 
@@ -759,7 +838,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ValidateAppCommand::class)
         ->args([
             param('shopware.app_dir'),
-            service(ManifestValidator::class),
+            service(AppValidator::class),
         ])
         ->tag('console.command');
 
@@ -806,6 +885,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AppManager::class),
             service(ShopIdProvider::class),
             service('logger'),
+            service(AppUrlVerifier::class),
         ])
         ->tag('shopware.app_url_changed_resolver', ['priority' => -100]);
 
@@ -815,6 +895,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AppManager::class),
             service(ShopIdProvider::class),
             service('logger'),
+            service(AppUrlVerifier::class),
         ])
         ->tag('shopware.app_url_changed_resolver', ['priority' => 100]);
 
@@ -947,6 +1028,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
         ]);
 
+    $services->set(AppCapability::class)
+        ->args([
+            service(Privileges::class),
+        ]);
+
     $services->set(AppPrivilegeController::class)
         ->public()
         ->args([
@@ -997,6 +1083,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
         ]);
 
+    $services->set(AppSecretResolver::class)
+        ->args([
+            service(Connection::class),
+        ]);
+
     $services->set(RememberDeletedAppsSecretSubscriber::class)
         ->args([
             service('app.repository'),
@@ -1008,17 +1099,23 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             param('kernel.environment'),
             param('kernel.shopware_version'),
-            service('cache.app'),
+            service('cache.app_url_verification'),
             service(HttpClientInterface::class),
             service('lock.factory'),
             service('logger'),
             service(ClockInterface::class),
-        ]);
+            env('APP_URL'),
+            env('APP_URL_CHECK_DISABLED')->bool(),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
-    $services->set(AppUrlVerificationPrinter::class)
+    $services->set(AppUrlVerificationCheck::class)
         ->args([
-            service(ShopIdProvider::class),
-        ]);
+            service(AppUrlVerifier::class),
+        ])
+        ->tag('shopware.system_check');
+
+    $services->set(AppUrlVerificationPrinter::class);
 
     $services->set(AppUrlVerificationStatusCommand::class)
         ->args([

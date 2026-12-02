@@ -3,7 +3,7 @@
 /**
  * @sw-package inventory
  */
-import { config, mount } from '@vue/test-utils';
+import { config, DOMWrapper, mount } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 
 let bulkEditResponse = {
@@ -71,9 +71,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         return mount(await wrapTestComponent('sw-bulk-edit-product', { sync: true }), {
             global: {
-                plugins: [
-                    router,
-                ],
+                plugins: [router],
                 stubs: {
                     'sw-page': await wrapTestComponent('sw-page'),
                     'sw-loader': await wrapTestComponent('sw-loader'),
@@ -96,7 +94,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                                             :key="option.value"
                                             :value="option.value"
                                         >
-                                            {{ option.label }}
+                                            {{ getOptionLabel(option) }}
                                         </option>
                                     </select>
                                 </template>
@@ -138,8 +136,15 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                                 type: Array,
                                 default: () => customMocks.options || [],
                             },
+                            config: {
+                                type: Object,
+                                default: () => ({}),
+                            },
                         },
                         methods: {
+                            getOptionLabel(option) {
+                                return this.config.labelCallback?.(option) ?? option.label;
+                            },
                             onInput(event) {
                                 this.$emit('update:model-value', event.target.value);
                                 this.$emit('update:value', event.target.value);
@@ -220,9 +225,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     'mt-text-field': true,
                     'mt-tabs': true,
                     'sw-media-collapse': true,
-                    'mt-floating-ui': true,
                 },
                 provide: {
+                    customFieldDataProviderService: {
+                        getCustomFieldSets: () => Promise.resolve([{ id: 'field-set-id-1' }]),
+                    },
                     validationService: {},
                     bulkEditApiFactory: {
                         getHandler: () => {
@@ -254,10 +261,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
                             if (entity === 'custom_field_set') {
                                 return {
-                                    search: () =>
-                                        Promise.resolve([
-                                            { id: 'field-set-id-1' },
-                                        ]),
+                                    search: () => Promise.resolve([{ id: 'field-set-id-1' }]),
                                     get: () => Promise.resolve({ id: '' }),
                                 };
                             }
@@ -321,24 +325,10 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                             return Promise.resolve();
                         },
                     },
+                    documentV2Service: {},
                     shortcutService: {
                         startEventListener: () => {},
                         stopEventListener: () => {},
-                    },
-                    userConfigService: {
-                        search: () => {
-                            return Promise.resolve({
-                                data: {
-                                    'measurement.preferenceUnits': {
-                                        length: 'mm',
-                                        weight: 'kg',
-                                    },
-                                },
-                            });
-                        },
-                        upsert: () => {
-                            return Promise.resolve();
-                        },
                     },
                     syncService: {},
                 },
@@ -438,6 +428,16 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
     });
 
     beforeEach(async () => {
+        jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({
+            data: {
+                'measurement.preferenceUnits': {
+                    length: 'mm',
+                    weight: 'kg',
+                },
+            },
+        });
+        jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
+
         const mockResponses = global.repositoryFactoryMock.responses;
         mockResponses.addResponse({
             method: 'post',
@@ -454,9 +454,12 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 ],
             },
         });
-        Shopware.Store.get('swBulkEdit').selectedIds = [
-            Shopware.Utils.createId(),
-        ];
+        Shopware.Store.get('swBulkEdit').selectedIds = [Shopware.Utils.createId()];
+    });
+
+    afterEach(() => {
+        Shopware.Store.get('session').currentLocale = 'en-GB';
+        jest.restoreAllMocks();
     });
 
     it('should be handled change data', async () => {
@@ -490,6 +493,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.vm.$route.path).toBe('/index/null/0/save/confirm');
     });
 
+    /**
+     * Bulk-deactivating root products stored active as NULL instead of false.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16341
+     */
     it('should set active to false when root products are bulk deactivated', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -570,7 +578,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.find('.mt-empty-state__headline').text()).toBe('sw-bulk-edit.product.messageEmptyTitle');
     });
 
-    it('should be selected taxRate on click change tax field', async () => {
+    it('should select a tax rate', async () => {
         const productEntity = {
             taxId: null,
         };
@@ -587,10 +595,14 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     {
                         value: 'taxRate1',
                         label: 'Rate 1',
+                        name: 'Rate 1',
+                        taxRate: 7,
                     },
                     {
                         value: 'taxRate2',
                         label: 'Rate 2',
+                        name: 'Rate 2',
+                        taxRate: 19,
                     },
                 ],
             },
@@ -609,6 +621,43 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         const taxId = Shopware.Store.get('swProductDetail').product.taxId;
         expect(taxId).toBe('taxRate2');
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should display tax rates using the current locale', async () => {
+        Shopware.Store.get('session').currentLocale = 'de-DE';
+        jest.spyOn(config.global.mocks, '$te').mockReturnValue(false);
+
+        const wrapper = await createWrapper(
+            {},
+            {
+                name: 'sw.bulk.edit.product',
+                params: { parentId: 'null' },
+            },
+            {
+                templateType: 'select',
+                options: [
+                    {
+                        value: 'taxRate1',
+                        name: 'Rate 1',
+                        taxRate: 7.12345,
+                    },
+                    {
+                        value: 'taxRate2',
+                        name: 'Rate 2',
+                        taxRate: 19,
+                    },
+                ],
+            },
+        );
+
+        await flushPromises();
+
+        const taxField = wrapper.find('.sw-bulk-edit-change-field-taxId');
+        const percentageSpace = '\u00A0';
+        expect(taxField.findAll('.sw-form-field-renderer__option').map((option) => option.text())).toEqual([
+            `Rate 1 (7,123${percentageSpace}%)`,
+            `Rate 2 (19${percentageSpace}%)`,
+        ]);
     });
 
     it('should be correct data when the user overwrite minPurchase', async () => {
@@ -634,6 +683,126 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(changeField.value).toBe(2);
     });
 
+    it('should offer the GARAN fields in product bulk edit', async () => {
+        const productEntity = {
+            guaranteeMonths: 36,
+            guaranteeConfirmed: true,
+            guaranteeTermsMediaId: 'termsMediaId',
+            guaranteeTermsUrl: 'https://example.com/guarantee-terms',
+        };
+        const wrapper = await createWrapper(productEntity, {
+            name: 'sw.bulk.edit.product',
+            params: { parentId: 'null' },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.vm.labellingFormFields.map((field) => field.name)).toEqual(['releaseDate']);
+        expect(wrapper.vm.guaranteeFormFields.map((field) => field.name)).toEqual([
+            'guaranteeMonths',
+            'guaranteeConfirmed',
+            'guaranteeTermsMediaId',
+            'guaranteeTermsUrl',
+        ]);
+        expect(wrapper.vm.guaranteeFormFields[2].config).toEqual(
+            expect.objectContaining({ componentName: 'sw-media-field', fileAccept: 'application/pdf' }),
+        );
+
+        wrapper.vm.bulkEditProduct.guaranteeMonths.isChanged = true;
+        wrapper.vm.bulkEditProduct.guaranteeConfirmed.isChanged = true;
+        wrapper.vm.bulkEditProduct.guaranteeTermsMediaId.isChanged = true;
+        wrapper.vm.bulkEditProduct.guaranteeTermsUrl.isChanged = true;
+        wrapper.vm.onProcessData();
+
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeTermsMediaId',
+            type: 'overwrite',
+            value: 'termsMediaId',
+        });
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeTermsUrl',
+            type: 'overwrite',
+            value: 'https://example.com/guarantee-terms',
+        });
+
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeMonths',
+            type: 'overwrite',
+            value: 36,
+        });
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeConfirmed',
+            type: 'overwrite',
+            value: true,
+        });
+    });
+
+    it('should preserve GARAN field inheritance for variants', async () => {
+        const wrapper = await createWrapper(
+            undefined,
+            {
+                name: 'sw.bulk.edit.product',
+                params: { parentId: 'productId' },
+            },
+            {
+                productRepositoryMock: {
+                    create: jest.fn(() => ({
+                        isNew: () => true,
+                    })),
+                    get: jest.fn(() =>
+                        Promise.resolve({
+                            id: 'productId',
+                            guaranteeMonths: 36,
+                            guaranteeConfirmed: true,
+                            price: [
+                                {
+                                    currencyId: 'currencyId1',
+                                    gross: 10,
+                                    net: 8.4,
+                                    linked: true,
+                                },
+                            ],
+                            purchasePrices: [
+                                {
+                                    currencyId: 'currencyId1',
+                                    gross: 8,
+                                    net: 6.72,
+                                    linked: true,
+                                },
+                            ],
+                        }),
+                    ),
+                },
+            },
+        );
+
+        await flushPromises();
+
+        expect(wrapper.vm.guaranteeFormFields).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ name: 'guaranteeMonths', canInherit: true }),
+                expect.objectContaining({ name: 'guaranteeConfirmed', canInherit: true }),
+                expect.objectContaining({ name: 'guaranteeTermsMediaId', canInherit: true }),
+                expect.objectContaining({ name: 'guaranteeTermsUrl', canInherit: true }),
+            ]),
+        );
+
+        wrapper.vm.bulkEditProduct.guaranteeMonths.isChanged = true;
+        wrapper.vm.bulkEditProduct.guaranteeConfirmed.isChanged = true;
+        wrapper.vm.onProcessData();
+
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeMonths',
+            type: 'overwrite',
+            value: null,
+        });
+        expect(wrapper.vm.bulkEditSelected).toContainEqual({
+            field: 'guaranteeConfirmed',
+            type: 'overwrite',
+            value: null,
+        });
+    });
+
     it('should be null for the value and the type is overwrite data when minPurchase set to clear type', async () => {
         const productEntity = {
             minPurchase: 2,
@@ -652,8 +821,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         await minPurchaseField.find('.sw-select__selection').trigger('click');
         await flushPromises();
 
-        const changeTypeList = wrapper.find('.sw-select-result-list__item-list');
-        const clearOption = changeTypeList.find('.sw-select-option--1');
+        const clearOption = new DOMWrapper(document.body).get('.sw-select-result-list__item-list .sw-select-option--1');
 
         await clearOption.trigger('click');
         await flushPromises();
@@ -691,6 +859,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.vm.bulkEditProduct.price.value).toBeTruthy();
     });
 
+    /**
+     * Bulk editing locked prices calculated net or gross with the default tax rate.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14308
+     */
     it('should add default taxId when price is changed without selecting tax change', async () => {
         const wrapper = await createWrapper({}, { name: 'sw.bulk.edit.product', params: { parentId: 'null' } });
 
@@ -768,56 +941,71 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(changeField.value[0]).toHaveProperty('listPrice');
     });
 
-    it('should send listPrice in request when only listPrice is changed without price', async () => {
-        const wrapper = await createWrapper({}, { name: 'sw.bulk.edit.product', params: { parentId: 'null' } });
+    /**
+     * Prices could not be bulk edited without also changing the base price.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14157
+     */
+    describe('prices changed without the base price', () => {
+        /**
+         * List price could not be bulk edited without also changing the base price.
+         * @regression
+         */
+        it('should send listPrice in request when only listPrice is changed without price', async () => {
+            const wrapper = await createWrapper({}, { name: 'sw.bulk.edit.product', params: { parentId: 'null' } });
 
-        await flushPromises();
+            await flushPromises();
 
-        wrapper.vm.product.listPrice = [
-            {
-                currencyId: wrapper.vm.currency.id,
-                gross: 100,
-                net: 84.03,
-                linked: true,
-            },
-        ];
-        wrapper.vm.bulkEditProduct.listPrice.isChanged = true;
+            wrapper.vm.product.listPrice = [
+                {
+                    currencyId: wrapper.vm.currency.id,
+                    gross: 100,
+                    net: 84.03,
+                    linked: true,
+                },
+            ];
+            wrapper.vm.bulkEditProduct.listPrice.isChanged = true;
 
-        wrapper.vm.onProcessData();
+            wrapper.vm.onProcessData();
 
-        const changeField = wrapper.vm.bulkEditSelected.find((field) => field.field === 'price');
-        expect(changeField).toBeDefined();
-        expect(changeField.value[0]).toHaveProperty('listPrice');
-        expect(changeField.value[0].listPrice.gross).toBe(100);
+            const changeField = wrapper.vm.bulkEditSelected.find((field) => field.field === 'price');
+            expect(changeField).toBeDefined();
+            expect(changeField.value[0]).toHaveProperty('listPrice');
+            expect(changeField.value[0].listPrice.gross).toBe(100);
 
-        expect(changeField.value[0].gross).toBeNull();
-        expect(changeField.value[0].net).toBeNull();
-    });
+            expect(changeField.value[0].gross).toBeNull();
+            expect(changeField.value[0].net).toBeNull();
+        });
 
-    it('should send regulationPrice in request when only regulationPrice is changed without price', async () => {
-        const wrapper = await createWrapper({}, { name: 'sw.bulk.edit.product', params: { parentId: 'null' } });
+        /**
+         * Cheapest price could not be bulk edited without also changing the base price.
+         * @regression
+         */
+        it('should send regulationPrice in request when only regulationPrice is changed without price', async () => {
+            const wrapper = await createWrapper({}, { name: 'sw.bulk.edit.product', params: { parentId: 'null' } });
 
-        await flushPromises();
+            await flushPromises();
 
-        wrapper.vm.product.regulationPrice = [
-            {
-                currencyId: wrapper.vm.currency.id,
-                gross: 150,
-                net: 126.05,
-                linked: true,
-            },
-        ];
-        wrapper.vm.bulkEditProduct.regulationPrice.isChanged = true;
+            wrapper.vm.product.regulationPrice = [
+                {
+                    currencyId: wrapper.vm.currency.id,
+                    gross: 150,
+                    net: 126.05,
+                    linked: true,
+                },
+            ];
+            wrapper.vm.bulkEditProduct.regulationPrice.isChanged = true;
 
-        wrapper.vm.onProcessData();
+            wrapper.vm.onProcessData();
 
-        const changeField = wrapper.vm.bulkEditSelected.find((field) => field.field === 'price');
-        expect(changeField).toBeDefined();
-        expect(changeField.value[0]).toHaveProperty('regulationPrice');
-        expect(changeField.value[0].regulationPrice.gross).toBe(150);
+            const changeField = wrapper.vm.bulkEditSelected.find((field) => field.field === 'price');
+            expect(changeField).toBeDefined();
+            expect(changeField.value[0]).toHaveProperty('regulationPrice');
+            expect(changeField.value[0].regulationPrice.gross).toBe(150);
 
-        expect(changeField.value[0].gross).toBeNull();
-        expect(changeField.value[0].net).toBeNull();
+            expect(changeField.value[0].gross).toBeNull();
+            expect(changeField.value[0].net).toBeNull();
+        });
     });
 
     it('should preserve child price inheritance when restoring inherited prices', async () => {
@@ -878,10 +1066,10 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         wrapper.vm.onInheritanceRemove({ name: 'isPriceInherited' });
         wrapper.vm.bulkEditProduct.isPriceInherited.isChanged = true;
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onInheritanceRestore({ name: 'isPriceInherited' });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onProcessData();
 
@@ -1029,6 +1217,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(changeField.value[0].ruleId).toBe('ruleId');
     });
 
+    /**
+     * Rules picked for removing advanced prices in bulk edit were not shown in the selection.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13857
+     */
     it('should sync selectedPriceRules and product prices when rules are added or removed for the remove-pricing-rule action', async () => {
         const { EntityCollection } = Shopware.Data;
 
@@ -1073,14 +1266,8 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         ]);
 
         expect(wrapper.vm.product.prices).toHaveLength(2);
-        expect([...wrapper.vm.product.prices].map((p) => p.ruleId).sort()).toEqual([
-            '1',
-            '2',
-        ]);
-        expect([...wrapper.vm.selectedPriceRules].map((r) => r.id).sort()).toEqual([
-            '1',
-            '2',
-        ]);
+        expect([...wrapper.vm.product.prices].map((p) => p.ruleId).sort()).toEqual(['1', '2']);
+        expect([...wrapper.vm.selectedPriceRules].map((r) => r.id).sort()).toEqual(['1', '2']);
 
         wrapper.vm.onRuleChange([{ id: '2', name: 'Customer from USA' }]);
 
@@ -1143,8 +1330,12 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         await flushPromises();
 
-        expect(wrapper.vm.deliverabilityFormFields).toHaveLength(1);
-        expect(wrapper.vm.deliverabilityFormFields[0].name).toBe('deliveryTimeId');
+        expect(wrapper.vm.deliverabilityFormFields.map((field) => field.name)).toEqual([
+            'deliveryTimeId',
+            'minPurchase',
+            'purchaseSteps',
+            'maxPurchase',
+        ]);
     });
 
     it('should set route meta module when component created', async () => {
@@ -1153,7 +1344,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         wrapper.vm.createdComponent();
         expect(wrapper.vm.setRouteMetaModule).toHaveBeenCalled();
-        expect(wrapper.vm.$route.meta.$module.color).toBe('#57D9A3');
+        expect(wrapper.vm.$route.meta.$module.color).toBe('var(--sw-color-module-green-default)');
         expect(wrapper.vm.$route.meta.$module.icon).toBe('regular-products');
 
         wrapper.vm.setRouteMetaModule.mockRestore();
@@ -1212,6 +1403,62 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.find('.sw-button-process').attributes('disabled')).toBeUndefined();
     });
 
+    it.activeFeatureFlags(['v6.8.0.0'])('should display the purchase price at the end of the prices card', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+        const priceFields = wrapper.findAll('.sw-bulk-edit-product-base__prices .sw-bulk-edit-change-field__container');
+
+        expect(
+            priceFields.map((field) => {
+                return field.classes().find((className) => className.startsWith('sw-bulk-edit-change-field-'));
+            }),
+        ).toEqual([
+            'sw-bulk-edit-change-field-taxId',
+            'sw-bulk-edit-change-field-price',
+            'sw-bulk-edit-change-field-listPrice',
+            'sw-bulk-edit-change-field-regulationPrice',
+            'sw-bulk-edit-change-field-purchasePrices',
+        ]);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy prices card order.
+    it.deprecated('v6.8.0.0')('should keep the legacy prices card order and tax labels', async () => {
+        const wrapper = await createWrapper(
+            {},
+            {
+                name: 'sw.bulk.edit.product',
+                params: { parentId: 'null' },
+            },
+            {
+                templateType: 'select',
+                options: [
+                    {
+                        value: 'taxRate1',
+                        label: 'Rate 1',
+                        name: 'Rate 1',
+                        taxRate: 7,
+                    },
+                ],
+            },
+        );
+        await flushPromises();
+
+        const priceFields = wrapper.findAll('.sw-bulk-edit-product-base__prices .sw-bulk-edit-change-field__container');
+
+        expect(
+            priceFields.map((field) =>
+                field.classes().find((className) => className.startsWith('sw-bulk-edit-change-field-')),
+            ),
+        ).toEqual([
+            'sw-bulk-edit-change-field-taxId',
+            'sw-bulk-edit-change-field-price',
+            'sw-bulk-edit-change-field-purchasePrices',
+            'sw-bulk-edit-change-field-listPrice',
+            'sw-bulk-edit-change-field-regulationPrice',
+        ]);
+        expect(wrapper.find('.sw-bulk-edit-change-field-taxId .sw-form-field-renderer__option').text()).toBe('Rate 1');
+    });
+
     it('should get parent product when component created', async () => {
         const wrapper = await createWrapper(undefined, {
             name: 'sw.bulk.edit.product.save',
@@ -1255,16 +1502,8 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 },
             ],
         ],
-        [
-            true,
-            'price',
-            true,
-        ],
-        [
-            true,
-            'price',
-            null,
-        ],
+        [true, 'price', true],
+        [true, 'price', null],
     ];
 
     it.each(dataProvider)('should have set price to product when value is not boolean', async (isChanged, item, value) => {
@@ -1362,7 +1601,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
     it('should get preference units', async () => {
         const wrapper = await createWrapper();
-        wrapper.vm.userConfigService.search = jest.fn().mockResolvedValue({
+        Shopware.Service('userConfigService').search.mockResolvedValue({
             data: {
                 'measurement.preferenceUnits': {
                     length: 'cm',
@@ -1379,9 +1618,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
     it('should not get preference units', async () => {
         const wrapper = await createWrapper();
-        wrapper.vm.userConfigService.search = jest.fn().mockResolvedValue({
-            data: {},
-        });
+        Shopware.Service('userConfigService').search.mockResolvedValue({ data: {} });
 
         await wrapper.vm.loadPreferenceUnits();
 
@@ -1389,9 +1626,268 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         expect(wrapper.vm.weightUnit).toBe('kg');
     });
 
+    /**
+     * Removing sales channels via variant bulk edit silently did nothing for inheriting variants.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10655
+     */
+    describe('removing sales channels of variants', () => {
+        /** @regression */
+        it('should flag the selected sales channel as removed for a variant', async () => {
+            const wrapper = await createWrapper(undefined, {
+                name: 'sw.bulk.edit.product.save',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            });
+
+            await flushPromises();
+
+            wrapper.vm.parentProductFrozen = JSON.stringify({
+                id: 'parent_id',
+                visibilities: [
+                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
+                    { id: 'vis_3', productId: 'parent_id', salesChannelId: 'scn_3', visibility: 20 },
+                ],
+            });
+
+            // In Remove mode the selector holds the channel(s) to remove — here scn_1.
+            const change = {
+                field: 'visibilities',
+                type: 'remove',
+                mappingReferenceField: 'salesChannelId',
+                value: [{ id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 }],
+            };
+
+            wrapper.vm.transformVariantVisibilityChange(change);
+
+            // The change is handed to the dedicated handler path: type/value stay intact, the
+            // removed channels come straight from the selection and the parent set is attached
+            // as the fallback base for inheriting variants.
+            expect(change.type).toBe('remove');
+            expect(change.removedSalesChannelIds).toEqual(['scn_1']);
+            expect(change.inheritedVisibilities).toEqual([
+                { salesChannelId: 'scn_1', visibility: 30 },
+                { salesChannelId: 'scn_2', visibility: 30 },
+                { salesChannelId: 'scn_3', visibility: 20 },
+            ]);
+        });
+
+        /** @regression */
+        it('should flag every selected sales channel as removed for a variant', async () => {
+            const wrapper = await createWrapper(undefined, {
+                name: 'sw.bulk.edit.product.save',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            });
+
+            await flushPromises();
+
+            wrapper.vm.parentProductFrozen = JSON.stringify({
+                id: 'parent_id',
+                visibilities: [
+                    { id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_2', salesChannelId: 'scn_2', visibility: 30 },
+                    { id: 'vis_3', salesChannelId: 'scn_3', visibility: 20 },
+                ],
+            });
+
+            // The user selected scn_1 and scn_3 to be removed.
+            const change = {
+                field: 'visibilities',
+                type: 'remove',
+                mappingReferenceField: 'salesChannelId',
+                value: [
+                    { id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_3', salesChannelId: 'scn_3', visibility: 20 },
+                ],
+            };
+
+            wrapper.vm.transformVariantVisibilityChange(change);
+
+            expect(change.removedSalesChannelIds).toEqual(['scn_1', 'scn_3']);
+            expect(change.inheritedVisibilities).toEqual([
+                { salesChannelId: 'scn_1', visibility: 30 },
+                { salesChannelId: 'scn_2', visibility: 30 },
+                { salesChannelId: 'scn_3', visibility: 20 },
+            ]);
+        });
+
+        /** @regression */
+        it('should flag the removed sales channels via onProcessData', async () => {
+            const wrapper = await createWrapper(undefined, {
+                name: 'sw.bulk.edit.product.save',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            });
+
+            await flushPromises();
+
+            wrapper.vm.parentProductFrozen = JSON.stringify({
+                id: 'parent_id',
+                visibilities: [
+                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
+                ],
+            });
+
+            wrapper.vm.bulkEditProduct.visibilities = {
+                isChanged: true,
+                type: 'remove',
+                value: [{ id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 }],
+                isInherited: false,
+            };
+            wrapper.vm.product.visibilities = wrapper.vm.bulkEditProduct.visibilities.value;
+
+            wrapper.vm.onProcessData();
+
+            const visibilityChange = wrapper.vm.bulkEditSelected.find((entry) => entry.field === 'visibilities');
+            expect(visibilityChange).toBeDefined();
+            expect(visibilityChange.type).toBe('remove');
+            expect(visibilityChange.mappingReferenceField).toBe('salesChannelId');
+            expect(visibilityChange.removedSalesChannelIds).toEqual(['scn_1']);
+            expect(visibilityChange.inheritedVisibilities).toEqual([
+                { salesChannelId: 'scn_1', visibility: 30 },
+                { salesChannelId: 'scn_2', visibility: 30 },
+            ]);
+        });
+    });
+
+    it('should NOT flag a parent bulk edit visibility remove (non-variant path)', async () => {
+        // parentId 'null' marks a parent (non-variant) bulk edit, so isChild() is false.
+        const wrapper = await createWrapper(undefined, {
+            name: 'sw.bulk.edit.product.save',
+            params: { parentId: 'null', includesDigital: '0' },
+        });
+
+        await flushPromises();
+
+        wrapper.vm.bulkEditProduct.visibilities = {
+            isChanged: true,
+            type: 'remove',
+            value: [{ id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 }],
+        };
+        wrapper.vm.product.visibilities = wrapper.vm.bulkEditProduct.visibilities.value;
+
+        wrapper.vm.onProcessData();
+
+        // Parent bulk edit path keeps the standard REMOVE semantics — the transform only
+        // applies to variant (child) edits, so no per-variant flags are attached.
+        const visibilityChange = wrapper.vm.bulkEditSelected.find((entry) => entry.field === 'visibilities');
+        expect(visibilityChange.type).toBe('remove');
+        expect(visibilityChange.removedSalesChannelIds).toBeUndefined();
+        expect(visibilityChange.inheritedVisibilities).toBeUndefined();
+    });
+
+    it('should flag nothing to remove when the variant field stays inherited', async () => {
+        const wrapper = await createWrapper(undefined, {
+            name: 'sw.bulk.edit.product.save',
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+
+        await flushPromises();
+
+        wrapper.vm.parentProductFrozen = JSON.stringify({
+            id: 'parent_id',
+            visibilities: [{ id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 }],
+        });
+
+        // Field left inherited → value is null, nothing is selected for removal.
+        const change = {
+            field: 'visibilities',
+            type: 'remove',
+            mappingReferenceField: 'salesChannelId',
+            value: null,
+        };
+
+        wrapper.vm.transformVariantVisibilityChange(change);
+
+        // No removed channels → the handler leaves every variant untouched.
+        expect(change.removedSalesChannelIds).toEqual([]);
+        expect(change.addedVisibilities).toEqual([]);
+        expect(change.inheritedVisibilities).toEqual([{ salesChannelId: 'scn_1', visibility: 30 }]);
+    });
+
+    /**
+     * Adding a sales channel via variant bulk edit dropped the rest of the inherited visibilities.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/16324
+     */
+    describe('adding sales channels to variants', () => {
+        /** @regression */
+        it('should flag the selected sales channels as added for a variant', async () => {
+            const wrapper = await createWrapper(undefined, {
+                name: 'sw.bulk.edit.product.save',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            });
+
+            await flushPromises();
+
+            wrapper.vm.parentProductFrozen = JSON.stringify({
+                id: 'parent_id',
+                visibilities: [
+                    { id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_2', salesChannelId: 'scn_2', visibility: 30 },
+                ],
+            });
+
+            // In Add mode the selector holds the channel(s) to add — here scn_3.
+            const change = {
+                field: 'visibilities',
+                type: 'add',
+                mappingReferenceField: 'salesChannelId',
+                value: [{ id: 'vis_x', salesChannelId: 'scn_3', visibility: 20 }],
+            };
+
+            wrapper.vm.transformVariantVisibilityChange(change);
+
+            expect(change.type).toBe('add');
+            expect(change.removedSalesChannelIds).toEqual([]);
+            expect(change.addedVisibilities).toEqual([{ salesChannelId: 'scn_3', visibility: 20 }]);
+            // The inherited set is attached so the handler keeps scn_1/scn_2 when materializing.
+            expect(change.inheritedVisibilities).toEqual([
+                { salesChannelId: 'scn_1', visibility: 30 },
+                { salesChannelId: 'scn_2', visibility: 30 },
+            ]);
+        });
+
+        /** @regression */
+        it('should flag added sales channels via onProcessData', async () => {
+            const wrapper = await createWrapper(undefined, {
+                name: 'sw.bulk.edit.product.save',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            });
+
+            await flushPromises();
+
+            wrapper.vm.parentProductFrozen = JSON.stringify({
+                id: 'parent_id',
+                visibilities: [
+                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
+                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
+                ],
+            });
+
+            wrapper.vm.bulkEditProduct.visibilities = {
+                isChanged: true,
+                type: 'add',
+                value: [{ id: 'vis_x', productId: 'parent_id', salesChannelId: 'scn_3', visibility: 20 }],
+                isInherited: false,
+            };
+            wrapper.vm.product.visibilities = wrapper.vm.bulkEditProduct.visibilities.value;
+
+            wrapper.vm.onProcessData();
+
+            const visibilityChange = wrapper.vm.bulkEditSelected.find((entry) => entry.field === 'visibilities');
+            expect(visibilityChange).toBeDefined();
+            expect(visibilityChange.type).toBe('add');
+            expect(visibilityChange.addedVisibilities).toEqual([{ salesChannelId: 'scn_3', visibility: 20 }]);
+            expect(visibilityChange.inheritedVisibilities).toEqual([
+                { salesChannelId: 'scn_1', visibility: 30 },
+                { salesChannelId: 'scn_2', visibility: 30 },
+            ]);
+        });
+    });
+
     it('should save preference units', async () => {
         const wrapper = await createWrapper();
-        wrapper.vm.userConfigService.upsert = jest.fn();
 
         await wrapper.setData({
             lengthUnit: 'cm',
@@ -1404,13 +1900,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         await wrapper.vm.savePreferenceUnits();
 
-        expect(wrapper.vm.userConfigService.upsert).toHaveBeenCalledWith({
+        expect(Shopware.Service('userConfigService').upsert).toHaveBeenCalledWith({
             'measurement.preferenceUnits': {
                 length: 'cm',
                 weight: 'g',
             },
         });
-
-        wrapper.vm.userConfigService.upsert.mockRestore();
     });
 });

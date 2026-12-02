@@ -9,13 +9,11 @@ const { Mixin } = Shopware;
 export default {
     template,
 
-    mixins: [
-        Mixin.getByName('cms-element'),
-    ],
+    mixins: [Mixin.getByName('cms-element')],
 
     computed: {
         isProductPage() {
-            return this.cmsPageState?.currentPage?.type === 'product_detail';
+            return this.cmsPageState?.currentPage?.type === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
         styles() {

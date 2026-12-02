@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -21,6 +22,7 @@ use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ElasticsearchOutdatedIndexDetector::class)]
 class ElasticsearchOutdatedIndexDetectorTest extends TestCase
 {
@@ -61,7 +63,7 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
 
         $makeLanguage = static fn () => (new LanguageEntity())->assign(['id' => Uuid::randomHex()]);
 
-        $collection = new EntitySearchResult('test', 1, new LanguageCollection([$makeLanguage(), $makeLanguage(), $makeLanguage()]), null, new Criteria(), Context::createDefaultContext());
+        $collection = new EntitySearchResult('language', 1, new LanguageCollection([$makeLanguage(), $makeLanguage(), $makeLanguage()]), null, new Criteria(), Context::createDefaultContext());
 
         $repository = static::createStub(EntityRepository::class);
         $repository
@@ -93,6 +95,6 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
         $esHelper = static::createStub(ElasticsearchHelper::class);
 
         $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, $esHelper);
-        static::assertEmpty($detector->get());
+        static::assertSame([], $detector->get());
     }
 }

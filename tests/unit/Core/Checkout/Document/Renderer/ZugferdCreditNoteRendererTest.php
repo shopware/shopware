@@ -16,9 +16,9 @@ use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdCreditNoteRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
-use Shopware\Core\Checkout\Document\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\Document\Zugferd\ZugferdBuilder;
+use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
@@ -316,15 +316,11 @@ class ZugferdCreditNoteRendererTest extends TestCase
 
         $connection->method('fetchFirstColumn')
             ->willReturnCallback(static function (string $sql, array $params) use ($invoicedCreditIds, $creditNoteCreditIds): array {
-                if (\count($params) === 2) {
-                    return array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $invoicedCreditIds);
-                }
-
-                if (\count($params) === 3) {
+                if (\array_key_exists('creditTechnicalName', $params)) {
                     return array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $creditNoteCreditIds);
                 }
 
-                return [];
+                return array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $invoicedCreditIds);
             });
 
         $eventDispatcher = static::createStub(EventDispatcherInterface::class);

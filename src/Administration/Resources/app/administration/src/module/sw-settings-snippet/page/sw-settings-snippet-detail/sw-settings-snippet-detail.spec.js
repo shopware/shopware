@@ -191,22 +191,10 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail', () => {
     });
 
     it.each([
-        [
-            '',
-            'snippet.viewer',
-        ],
-        [
-            undefined,
-            'snippet.viewer, snippet.editor',
-        ],
-        [
-            undefined,
-            'snippet.viewer, snippet.editor, snippet.creator',
-        ],
-        [
-            undefined,
-            'snippet.viewer, snippet.editor, snippet.deleter',
-        ],
+        ['', 'snippet.viewer'],
+        [undefined, 'snippet.viewer, snippet.editor'],
+        [undefined, 'snippet.viewer, snippet.editor, snippet.creator'],
+        [undefined, 'snippet.viewer, snippet.editor, snippet.deleter'],
     ])('should only have disabled inputs', async (state, role) => {
         Shopware.Store.get('session').setCurrentUser({
             username: 'testUser',
@@ -220,13 +208,34 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail', () => {
         });
         await flushPromises();
 
-        const [
-            firstInput,
-            secondInput,
-        ] = wrapper.findAll('input[aria-label="sw-settings-snippet.detail.labelContent"]');
+        const [firstInput, secondInput] = wrapper.findAll('input[aria-label="sw-settings-snippet.detail.labelContent"]');
 
         expect(firstInput.attributes('disabled')).toBe(state);
         expect(secondInput.attributes('disabled')).toBe(state);
+    });
+
+    /**
+     * Every snippet translation label pointed at the first input due to duplicate ids.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/21737
+     */
+    it('should link each translation label to its own input', async () => {
+        const wrapper = await createWrapper(['snippet.viewer', 'snippet.editor']);
+        await flushPromises();
+
+        await wrapper.setData({
+            isLoading: false,
+        });
+        await flushPromises();
+
+        const inputs = wrapper.findAll('input[aria-label="sw-settings-snippet.detail.labelContent"]');
+        const ids = inputs.map((input) => input.attributes('id'));
+
+        expect(inputs).toHaveLength(2);
+        expect(new Set(ids).size).toBe(2);
+        ids.forEach((id) => {
+            expect(wrapper.findAll(`label[for="${id}"]`)).toHaveLength(1);
+        });
     });
 
     it('should have a disabled save button', async () => {
@@ -239,11 +248,7 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail', () => {
     });
 
     it('should change translationKey while saving', async () => {
-        const wrapper = await createWrapper([
-            'snippet.viewer',
-            'snippet.editor',
-            'snippet.creator',
-        ]);
+        const wrapper = await createWrapper(['snippet.viewer', 'snippet.editor', 'snippet.creator']);
         await flushPromises();
 
         await wrapper.setData({
@@ -280,6 +285,11 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-detail', () => {
         );
     });
 
+    /**
+     * Saving a snippet with a missing translation broke the form.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14912
+     */
     it('should skip non-saveable snippets', async () => {
         const wrapper = await createWrapper('snippet.viewer');
         wrapper.vm.snippets = [

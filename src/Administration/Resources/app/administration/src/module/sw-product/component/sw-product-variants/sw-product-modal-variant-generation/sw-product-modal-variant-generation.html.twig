@@ -9,46 +9,64 @@
     {% block sw_product_modal_variant_generation_sidebar %}
     <div class="sw-product-modal-variant-generation__sidebar">
         {% block sw_product_modal_variant_generation_sidebar_tabs %}
-        <sw-tabs
-            is-vertical
-            position-identifier="sw-product-modal-variant-generation"
+        <template v-if="feature.isActive('v6.8.0.0')">
+            {% block sw_product_modal_variant_generation_sidebar_mt_tabs %}
+            <mt-tabs
+                vertical
+                position-identifier="sw-product-modal-variant-generation"
+                :default-item="activeTab"
+                :items="variantGenerationTabs"
+                :small="true"
+                @new-item-active="activeTab = $event"
+            />
+            {% endblock %}
+        </template>
+
+        <sw-silence-deprecations
+            v-else
+            flag="V6_9_0_0"
         >
-            {% block sw_product_modal_variant_generation_sidebar_tabs_items %}
-
-            {% block sw_product_modal_variant_generation_sidebar_tabs_item_options %}
-            <sw-tabs-item
-                class="sw-variant-modal__option-selection"
-                :active="activeTab == 'options'"
-                @click="activeTab = 'options'"
+            <sw-tabs
+                is-vertical
+                position-identifier="sw-product-modal-variant-generation"
             >
-                {{ $t('sw-product.variations.configuratorModal.selectOptions') }}
-            </sw-tabs-item>
-            {% endblock %}
+                {% block sw_product_modal_variant_generation_sidebar_tabs_items %}
 
-            {% block sw_product_modal_variant_generation_sidebar_tabs_item_prices %}
-            <sw-tabs-item
-                v-show="variantsNumber"
-                class="sw-variant-modal__surcharge-configuration"
-                :active="activeTab == 'prices'"
-                @click="activeTab = 'prices'"
-            >
-                {{ $t('sw-product.variations.configuratorModal.priceSurcharges') }}
-            </sw-tabs-item>
-            {% endblock %}
+                {% block sw_product_modal_variant_generation_sidebar_tabs_item_options %}
+                <sw-tabs-item
+                    class="sw-variant-modal__option-selection"
+                    :active="activeTab == 'options'"
+                    @click="activeTab = 'options'"
+                >
+                    {{ $t('sw-product.variations.configuratorModal.selectOptions') }}
+                </sw-tabs-item>
+                {% endblock %}
 
-            {% block sw_product_modal_variant_generation_sidebar_tabs_item_restrictions %}
-            <sw-tabs-item
-                v-show="variantsNumber"
-                class="sw-variant-modal__restriction-configuration"
-                :active="activeTab == 'restrictions'"
-                @click="activeTab = 'restrictions'"
-            >
-                {{ $t('sw-product.variations.configuratorModal.defineRestrictions') }}
-            </sw-tabs-item>
-            {% endblock %}
+                {% block sw_product_modal_variant_generation_sidebar_tabs_item_prices %}
+                <sw-tabs-item
+                    v-show="variantsNumber"
+                    class="sw-variant-modal__surcharge-configuration"
+                    :active="activeTab == 'prices'"
+                    @click="activeTab = 'prices'"
+                >
+                    {{ $t('sw-product.variations.configuratorModal.priceSurcharges') }}
+                </sw-tabs-item>
+                {% endblock %}
 
-            {% endblock %}
-        </sw-tabs>
+                {% block sw_product_modal_variant_generation_sidebar_tabs_item_restrictions %}
+                <sw-tabs-item
+                    v-show="variantsNumber"
+                    class="sw-variant-modal__restriction-configuration"
+                    :active="activeTab == 'restrictions'"
+                    @click="activeTab = 'restrictions'"
+                >
+                    {{ $t('sw-product.variations.configuratorModal.defineRestrictions') }}
+                </sw-tabs-item>
+                {% endblock %}
+
+                {% endblock %}
+            </sw-tabs>
+        </sw-silence-deprecations>
         {% endblock %}
 
         {% block sw_product_modal_variant_generation_sidebar_descriptions %}
@@ -164,15 +182,24 @@
     <template v-if="variantGenerationQueue.createQueue.length > 0">
         <div class="sw-product-modal-variant-generation__upload-card">
             <div class="sw-product-modal-variant-generation__card-title">
-                {{ $t('sw-product.variations.configuratorModal.uploadCardDescription') }}
+                {{ uploadCardDescription }}
             </div>
 
             <div class="sw-product-modal-variant-generation__upload-all-container">
 
-                <mt-switch
-                    :label="$t('sw-product.variations.configuratorModal.digitalVariantSwitch')"
-                    @update:model-value="onChangeAllVariantValues"
-                />
+                <div class="sw-product-modal-variant-generation__switches">
+                    <mt-switch
+                        :label="$t('sw-product.variations.configuratorModal.digitalVariantSwitch')"
+                        @update:model-value="onChangeAllVariantValues"
+                    />
+                    {% block sw_product_modal_variant_generation_download_external_management_switch %}
+                    <mt-switch
+                        v-model="allowDigitalVariantsWithoutDownloads"
+                        :label="$t('sw-product.detailBase.downloadExternalManagementLabel')"
+                        :help-text="$t('sw-product.detailBase.downloadExternalManagementTooltip')"
+                    />
+                    {% endblock %}
+                </div>
                 <div class="sw-product-modal-variant-generation__upload-all">
                     <sw-upload-listener
                         upload-tag="upload_all"

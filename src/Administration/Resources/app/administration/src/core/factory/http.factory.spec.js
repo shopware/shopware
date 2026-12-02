@@ -4,7 +4,6 @@
  * @sw-package framework
  */
 
-import axios from 'axios';
 import createHTTPClient from 'src/core/factory/http.factory';
 import MockAdapter from 'axios-mock-adapter';
 
@@ -16,7 +15,8 @@ describe('core/factory/http.factory.js', () => {
 
     beforeEach(async () => {
         /**
-         * axios-client-mock does not work with request interceptors. So we enable our interceptor here
+         * The tracing and cache interceptors are disabled in the test environment. Enable them here
+         * so the interceptor chain under test matches production.
          */
         process.env.NODE_ENV = 'prod';
         httpClient = createHTTPClient();
@@ -24,8 +24,12 @@ describe('core/factory/http.factory.js', () => {
         process.env.NODE_ENV = 'test';
     });
 
-    it('should create a HTTP client with response interceptors', async () => {
-        expect(Object.getPrototypeOf(httpClient).isPrototypeOf(axios)).toBeTruthy();
+    it('should create a single axios instance with the Shopware base configuration', () => {
+        expect(httpClient.defaults.baseURL).toBe(Shopware.Context.api.apiPath);
+        expect(httpClient.defaults.timeout).toBe(30000);
+        expect(httpClient.defaults.maxContentLength).toBe(50 * 1024 * 1024);
+        expect(httpClient.defaults.maxBodyLength).toBe(50 * 1024 * 1024);
+        expect(httpClient.interceptors.response.handlers.length).toBeGreaterThan(0);
     });
 
     it('should not intercept if store session has not expired', async () => {
@@ -38,100 +42,100 @@ describe('core/factory/http.factory.js', () => {
         expect(mock.history.get).toHaveLength(1);
     });
 
-    it.each([
-        ['FRAMEWORK__STORE_SESSION_EXPIRED'],
-        ['FRAMEWORK__STORE_SHOP_SECRET_INVALID'],
-    ])('should intercept and retry if error code matches', async (errorCode) => {
-        mock.onGet('/store-route-requiring-auth')
-            .replyOnce(403, {
+    it.each([['FRAMEWORK__STORE_SESSION_EXPIRED'], ['FRAMEWORK__STORE_SHOP_SECRET_INVALID']])(
+        'should intercept and retry if error code matches',
+        async (errorCode) => {
+            mock.onGet('/store-route-requiring-auth')
+                .replyOnce(403, {
+                    errors: [
+                        {
+                            code: errorCode,
+                        },
+                    ],
+                })
+                .onGet('/store-route-requiring-auth')
+                .replyOnce(200, {});
+
+            expect(mock.history.get).toHaveLength(0);
+
+            await httpClient.get('/store-route-requiring-auth');
+
+            expect(mock.history.get).toHaveLength(2);
+        },
+    );
+
+    it.each([['FRAMEWORK__STORE_SESSION_EXPIRED'], ['FRAMEWORK__STORE_SHOP_SECRET_INVALID']])(
+        'should reject the request and reset the counter once the retry limit is hit',
+        async (errorCode) => {
+            mock.onGet('/store-route-requiring-auth').reply(403, {
                 errors: [
                     {
                         code: errorCode,
                     },
                 ],
-            })
-            .onGet('/store-route-requiring-auth')
-            .replyOnce(200, {});
+            });
 
-        expect(mock.history.get).toHaveLength(0);
+            const getError = async () => {
+                try {
+                    await httpClient.get('/store-route-requiring-auth');
 
-        await httpClient.get('/store-route-requiring-auth');
+                    throw new Error('Expected error to be thrown');
+                } catch (error) {
+                    return error;
+                }
+            };
 
-        expect(mock.history.get).toHaveLength(2);
-    });
+            const error = await getError();
+            expect(error.response.status).toBe(403);
+            expect(error.response.data).toEqual({
+                errors: [
+                    {
+                        code: errorCode,
+                    },
+                ],
+            });
 
-    it.each([
-        ['FRAMEWORK__STORE_SESSION_EXPIRED'],
-        ['FRAMEWORK__STORE_SHOP_SECRET_INVALID'],
-    ])('should reject the request and reset the counter once the retry limit is hit', async (errorCode) => {
-        mock.onGet('/store-route-requiring-auth').reply(403, {
-            errors: [
-                {
-                    code: errorCode,
-                },
-            ],
-        });
+            expect(mock.history.get).toHaveLength(2);
+        },
+    );
 
-        const getError = async () => {
-            try {
-                await httpClient.get('/store-route-requiring-auth');
+    it.each([['FRAMEWORK__STORE_SESSION_EXPIRED'], ['FRAMEWORK__STORE_SHOP_SECRET_INVALID']])(
+        'should treat each request separately',
+        async (errorCode) => {
+            mock.onGet('/store-route-requiring-auth').reply(403, {
+                errors: [
+                    {
+                        code: errorCode,
+                    },
+                ],
+            });
 
-                throw new Error('Expected error to be thrown');
-            } catch (error) {
-                return error;
-            }
-        };
+            const getError = async () => {
+                try {
+                    await Promise.all([
+                        httpClient.get('/store-route-requiring-auth'),
+                        httpClient.get('/store-route-requiring-auth'),
+                    ]);
 
-        const error = await getError();
-        expect(error.response.status).toBe(403);
-        expect(error.response.data).toEqual({
-            errors: [
-                {
-                    code: errorCode,
-                },
-            ],
-        });
+                    throw new Error('Expected error to be thrown');
+                } catch (error) {
+                    return error;
+                }
+            };
 
-        expect(mock.history.get).toHaveLength(2);
-    });
+            const error = await getError();
+            expect(error.response.status).toBe(403);
+            expect(error.response.data).toEqual({
+                errors: [
+                    {
+                        code: errorCode,
+                    },
+                ],
+            });
 
-    it.each([
-        ['FRAMEWORK__STORE_SESSION_EXPIRED'],
-        ['FRAMEWORK__STORE_SHOP_SECRET_INVALID'],
-    ])('should treat each request separately', async (errorCode) => {
-        mock.onGet('/store-route-requiring-auth').reply(403, {
-            errors: [
-                {
-                    code: errorCode,
-                },
-            ],
-        });
-
-        const getError = async () => {
-            try {
-                await Promise.all([
-                    httpClient.get('/store-route-requiring-auth'),
-                    httpClient.get('/store-route-requiring-auth'),
-                ]);
-
-                throw new Error('Expected error to be thrown');
-            } catch (error) {
-                return error;
-            }
-        };
-
-        const error = await getError();
-        expect(error.response.status).toBe(403);
-        expect(error.response.data).toEqual({
-            errors: [
-                {
-                    code: errorCode,
-                },
-            ],
-        });
-
-        expect(mock.history.get).toHaveLength(4);
-    });
+            expect(mock.history.get).toHaveLength(4);
+        },
+    );
 
     it('should add current vue route, as http header to trace', async () => {
         Shopware.Application.view = {
@@ -214,51 +218,108 @@ describe('core/factory/http.factory.js', () => {
         expect(typeof httpClient.put).toBe('function');
         expect(typeof httpClient.patch).toBe('function');
         expect(typeof httpClient.delete).toBe('function');
+        expect(typeof httpClient.head).toBe('function');
+        expect(typeof httpClient.options).toBe('function');
         expect(typeof httpClient.request).toBe('function');
+        expect(typeof httpClient.getUri).toBe('function');
     });
 
-    it('should use axios v0 by default (without useAxiosV1 flag)', async () => {
-        mock.onGet('/test-v0-default').reply(200, { version: 'v0' });
+    it('should support the axios URL and config call form', async () => {
+        mock.onPost('/test-callable').reply(200, { success: true });
 
-        const response = await httpClient.get('/test-v0-default');
-
-        expect(response.data).toEqual({ version: 'v0' });
-        expect(mock.history.get).toHaveLength(1);
-    });
-
-    it('should support requests with useAxiosV1 flag in config', async () => {
-        // This tests that the useAxiosV1 flag is accepted without errors
-        // Full integration testing of v1 routing requires more complex mock setup
-        mock.onPost('/test-with-flag').reply(200, { success: true });
-
-        const response = await httpClient.post(
-            '/test-with-flag',
-            { data: 'test' },
-            {
-                useAxiosV1: false, // Explicitly use v0 to ensure mock works
-            },
-        );
+        const response = await httpClient('/test-callable', {
+            method: 'post',
+            headers: { 'x-shopware-test': 'value' },
+            data: { id: 'test-id' },
+        });
 
         expect(response.data).toEqual({ success: true });
+        expect(mock.history.post).toHaveLength(1);
+        expect(mock.history.post[0].url).toBe('/test-callable');
+        expect(mock.history.post[0].headers['x-shopware-test']).toBe('value');
+        expect(JSON.parse(mock.history.post[0].data)).toEqual({ id: 'test-id' });
     });
 
-    it('should have an isCancel method that detects cancellations', () => {
-        // Test axios v0 style cancellation - axios.isCancel checks for __CANCEL__ property
-        const v0CancelError = { __CANCEL__: true };
-        expect(httpClient.isCancel(v0CancelError)).toBe(true);
+    it('should keep the axios form helpers compatible', async () => {
+        mock.onPost('/test-form').reply((config) => {
+            expect(config.headers['Content-Type']).toContain('multipart/form-data');
+            return [
+                200,
+                {},
+            ];
+        });
 
-        // Test axios v1 style cancellation
-        const v1CancelError = { name: 'CanceledError', code: 'ERR_CANCELED' };
-        expect(httpClient.isCancel(v1CancelError)).toBe(true);
+        await httpClient.postForm('/test-form', { name: 'shopware' });
 
-        // Test non-cancellation error
+        expect(mock.history.post).toHaveLength(1);
+    });
+
+    it('should register public interceptors and defaults on the client', async () => {
+        const requestInterceptor = jest.fn((config) => config);
+        const responseInterceptor = jest.fn((response) => response);
+
+        httpClient.defaults.headers.common['x-shopware-test'] = 'default-header';
+        const requestInterceptorId = httpClient.interceptors.request.use(requestInterceptor);
+        const responseInterceptorId = httpClient.interceptors.response.use(responseInterceptor);
+
+        expect(httpClient.interceptors.request.handlers[requestInterceptorId]).toMatchObject({
+            fulfilled: requestInterceptor,
+        });
+        expect(httpClient.interceptors.response.handlers[responseInterceptorId]).toMatchObject({
+            fulfilled: responseInterceptor,
+        });
+        mock.onGet('/test-defaults').reply((config) => {
+            expect(config.headers['x-shopware-test']).toBe('default-header');
+            return [
+                200,
+                {},
+            ];
+        });
+
+        await httpClient.get('/test-defaults');
+
+        expect(requestInterceptor).toHaveBeenCalledTimes(1);
+        expect(responseInterceptor).toHaveBeenCalledTimes(1);
+
+        httpClient.interceptors.request.eject(requestInterceptorId);
+        httpClient.interceptors.response.eject(responseInterceptorId);
+
+        expect(httpClient.interceptors.request.handlers[requestInterceptorId]).toBeFalsy();
+        expect(httpClient.interceptors.response.handlers[responseInterceptorId]).toBeFalsy();
+
+        await httpClient.get('/test-defaults');
+
+        expect(requestInterceptor).toHaveBeenCalledTimes(1);
+        expect(responseInterceptor).toHaveBeenCalledTimes(1);
+        expect(mock.history.get).toHaveLength(2);
+    });
+
+    it('should detect AbortController cancellations with isCancel', async () => {
+        mock.onGet('/abort-me').reply(200, {});
+        const controller = new AbortController();
+        controller.abort();
+
+        const getError = async () => {
+            try {
+                await httpClient.get('/abort-me', { signal: controller.signal });
+
+                throw new Error('Expected error to be thrown');
+            } catch (error) {
+                return error;
+            }
+        };
+
+        const error = await getError();
+
+        expect(httpClient.isCancel(error)).toBe(true);
+        expect(mock.history.get).toHaveLength(0);
+    });
+
+    it('should not treat other errors as cancellations', () => {
         const regularError = new Error('Regular error');
         expect(httpClient.isCancel(regularError)).toBe(false);
-    });
-
-    it('should have CancelToken for backward compatibility', () => {
-        expect(httpClient.CancelToken).toBeDefined();
-        expect(typeof httpClient.CancelToken.source).toBe('function');
+        expect(httpClient.isCancel(null)).toBe(false);
+        expect(httpClient.isCancel('string')).toBe(false);
     });
 
     describe('Cache Interceptor', () => {
@@ -272,7 +333,7 @@ describe('core/factory/http.factory.js', () => {
             jest.restoreAllMocks();
         });
 
-        it('should cache identical requests with axios v0 (default)', async () => {
+        it('should cache identical requests', async () => {
             // Enable cache interceptor by setting NODE_ENV to prod
             process.env.NODE_ENV = 'prod';
             const client = createHTTPClient();
@@ -297,40 +358,6 @@ describe('core/factory/http.factory.js', () => {
                 expect.anything(),
                 expect.anything(),
             );
-        });
-
-        it('should cache identical requests with axios v1 (useAxiosV1: true)', async () => {
-            // Note: MockAdapter doesn't fully support axios v1 when using the dispatcher pattern
-            // This test verifies that the cache interceptor is applied to v1 without errors
-            // Full integration testing would require a different mocking strategy
-
-            // Enable cache interceptor by setting NODE_ENV to prod
-            process.env.NODE_ENV = 'prod';
-            const client = createHTTPClient();
-            const clientMock = new MockAdapter(client);
-            process.env.NODE_ENV = 'test';
-
-            clientMock.onGet('/search/product').reply(200, { data: 'product' });
-
-            // First request with axios v0 (default) to verify cache works
-            await client.get('/search/product');
-            expect(clientMock.history.get).toHaveLength(1);
-
-            // Second identical request within cache timeout
-            jest.advanceTimersByTime(1000);
-            await client.get('/search/product');
-
-            // Should still be only 1 actual request due to caching
-            expect(clientMock.history.get).toHaveLength(1);
-            expect(console.warn).toHaveBeenCalledWith(
-                expect.anything(),
-                expect.stringContaining('Duplicated requests'),
-                expect.anything(),
-                expect.anything(),
-            );
-
-            // The v1 interceptor is applied in http.factory.js and uses the same
-            // cache adapter factory, so if v0 caching works, v1 will work the same way
         });
 
         it('should not cache requests after timeout expires', async () => {
@@ -443,6 +470,11 @@ describe('core/factory/http.factory.js', () => {
         });
     });
 
+    /**
+     * 401 responses made the admin retry requests in an endless loop.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15474
+     */
     describe('refreshTokenInterceptor', () => {
         let loginService;
         let originalShopwareService;
@@ -465,6 +497,7 @@ describe('core/factory/http.factory.js', () => {
             Shopware.Service = originalShopwareService;
         });
 
+        /** @regression */
         it('should not retry 401 responses with SSO_LOGIN__TOKEN_NOT_FOUND error code', async () => {
             mock.onGet('/api/sbp/shop-info').reply(401, {
                 errors: [
@@ -492,6 +525,7 @@ describe('core/factory/http.factory.js', () => {
             expect(loginService.refreshToken).not.toHaveBeenCalled();
         });
 
+        /** @regression */
         it('should not retry a 401 request more than once after token refresh', async () => {
             mock.onGet('/api/some-endpoint').reply(401, {});
 

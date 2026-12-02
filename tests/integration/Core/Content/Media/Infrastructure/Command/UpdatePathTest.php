@@ -13,6 +13,7 @@ use Shopware\Core\Content\Media\Core\Strategy\PlainPathStrategy;
 use Shopware\Core\Content\Media\Infrastructure\Command\UpdatePathCommand;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -22,6 +23,7 @@ use Symfony\Component\Console\Output\NullOutput;
 /**
  * @internal
  */
+#[Package('discovery')]
 class UpdatePathTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
@@ -159,6 +161,31 @@ class UpdatePathTest extends TestCase
             [
                 'media' => 'media/test.png',
                 'thumbnail' => 'thumbnail/test_100x100.png',
+            ],
+        ];
+
+        yield 'Test force parameter keeps external URLs' => [
+            [
+                'file_name' => 'test',
+                'file_extension' => 'png',
+                'path' => 'https://example.com/test.png',
+                'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ],
+            [
+                'width' => 100,
+                'height' => 100,
+                'path' => 'https://example.com/test_100x100.png',
+                'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ],
+            [
+                'width' => 100,
+                'height' => 100,
+                'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ],
+            new ArrayInput(['--force' => true]),
+            [
+                'media' => 'https://example.com/test.png',
+                'thumbnail' => 'https://example.com/test_100x100.png',
             ],
         ];
     }

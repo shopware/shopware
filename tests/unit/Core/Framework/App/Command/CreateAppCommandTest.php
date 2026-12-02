@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Command\CreateAppCommand;
 use Shopware\Core\Framework\App\Lifecycle\RefreshableAppDryRun;
+use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
@@ -14,6 +15,7 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(CreateAppCommand::class)]
 class CreateAppCommandTest extends TestCase
 {
@@ -265,28 +267,35 @@ class CreateAppCommandTest extends TestCase
             [
                 'name' => 'smo',
             ],
-            'The app name is too short (min 4 characters), contains invalid characters',
+            'The app name is too short (min 4 characters) or contains invalid characters',
         ];
 
         yield [
             [
                 'name' => '%app%',
             ],
-            'The app name is too short (min 4 characters), contains invalid characters',
+            'The app name is too short (min 4 characters) or contains invalid characters',
         ];
 
         yield [
             [
                 'name' => 'app-',
             ],
-            'The app name is too short (min 4 characters), contains invalid characters',
+            'The app name is too short (min 4 characters) or contains invalid characters',
         ];
 
         yield [
             [
                 'name' => '1app',
             ],
-            'The app name is too short (min 4 characters), contains invalid characters',
+            'The app name is too short (min 4 characters) or contains invalid characters',
+        ];
+
+        yield 'name with trailing newline' => [
+            [
+                'name' => "TestApp\n",
+            ],
+            'The app name is too short (min 4 characters) or contains invalid characters',
         ];
 
         yield [

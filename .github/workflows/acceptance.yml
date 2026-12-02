@@ -11,6 +11,10 @@ on:
       major:
         description: "Filter major variants: '' (all), 'exclude' (non-major only), 'only' (major only)"
         default: ""
+      currents:
+        description: 'Report to currents?'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       profile:
@@ -19,10 +23,13 @@ on:
       major:
         type: string
         default: ""
+      currents:
+        description: 'Report to currents?'
+        type: boolean
+        default: false
 
 permissions:
-    contents: read
-    id-token: write
+  contents: read
 
 jobs:
   markdown-only-changes:
@@ -31,7 +38,7 @@ jobs:
       docs_only: ${{ steps.check.outputs.docs_only }}
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
@@ -44,33 +51,48 @@ jobs:
       matrix: ${{ steps.generate-matrix.outputs.matrix }}
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: generate-matrix
         run: |
-          MATRIX=$(php .github/bin/generate-acceptance-matrix.php "${{ inputs.profile }}" "${{ contains(github.event.pull_request.labels.*.name, 'major-tests') }}" "${{ inputs.major }}")
+          # PR major runs enter through acceptance-major.yml with major: only. Keep this
+          # ordinary PR/merge-queue matrix independent of labels to avoid duplicate major runs.
+          MATRIX=$(php .github/bin/generate-acceptance-matrix.php "${{ inputs.profile }}" "false" "${{ inputs.major }}")
           jq . <<<"$MATRIX"
-          echo "matrix<<EOF" >> $GITHUB_OUTPUT
-          echo "$MATRIX" >> $GITHUB_OUTPUT
-          echo 'EOF' >> $GITHUB_OUTPUT
+          {
+            echo "matrix<<EOF"
+            echo "$MATRIX"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
   acceptance:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.repository == 'shopware/shopware-private' && format('runs-on={0}/runner=sw-amd64/cpu=4', github.run_id) || 'ubuntu-24.04' }}
+    env:
+      V6_8_0_0: ${{ matrix.major && '1' || '' }}
+      # The administration build peaks just above Node's default heap limit of ~2 GB.
+      NODE_OPTIONS: "--max-old-space-size=4096"
+    permissions:
+      contents: read
+      id-token: write
+    # Shards finish in under 20 minutes; without a cap a single hung step holds the job for GitHub's 6-hour default.
+    timeout-minutes: 40
     needs: generate-acceptance-matrix
-    strategy: ${{ fromJson(needs.generate-acceptance-matrix.outputs.matrix) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.generate-acceptance-matrix.outputs.matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ats
         with:
           project: ${{ matrix.name }}
           php-version: ${{ matrix.php-version }}
           shard: ${{ matrix.shard }}
           shard-count: ${{ matrix.shard-count }}
-          workers: 1
+          workers: 4
           major: ${{ matrix.major }}
           install: ${{ matrix.name != 'Install' && 'true' || 'false' }}
           extra-options: ${{ matrix.name == 'Install' && '--trace=on' || '' }}
-          use-currents: ${{ inputs.profile == 'nightly' && github.event_name == 'schedule' && matrix.no-currents != 'true' || '' }}
+          use-currents: ${{ inputs.currents && matrix.no-currents != 'true' && 'true' || '' }}
           currents-project-id: ${{ secrets.CURRENTS_PROJECT_ID }}
           currents-record-key: ${{ secrets.CURRENTS_RECORD_KEY }}
           playwright-role-arn: ${{ secrets.PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN }}
@@ -86,7 +108,7 @@ jobs:
       actions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Report acceptance status to Slack
         env:
           RUN_ID: ${{ github.run_id }}
@@ -102,9 +124,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -127,13 +149,16 @@ jobs:
         run: npm run format
 
   acceptance-tests-changed:
+    permissions:
+      contents: read
+      id-token: write
     needs:
       - markdown-only-changes
     if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && inputs.major != 'only' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # Fetch full history in order to see what's changed
 
@@ -153,21 +178,21 @@ jobs:
           project: "Platform"
           install: true
           extra-options: >-
-            --repeat-each="10"
-            -- ${{ format(' {0}', steps.changed-files.outputs.all_changed_files) }}
+            --repeat-each="10" -x ${{ format(' {0}', steps.changed-files.outputs.all_changed_files) }}
           artifact-prefix: "ats-changed"
 
   tested-update-versions:
     name: tested-versions
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && inputs.major != 'only' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     outputs:
       first-version: ${{ steps.versions.outputs.first-version }}
       latest-version: ${{ steps.versions.outputs.latest-version }}
       lts-first-version: ${{ steps.versions.outputs.lts-first-version }}
       lts-latest-version: ${{ steps.versions.outputs.lts-latest-version }}
+      matrix: ${{ steps.update-matrix.outputs.matrix }}
     steps:
       - name: Generate versions
         id: versions
@@ -175,20 +200,36 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
+      # The major run updates the 6.7 sources only and enables the upcoming major flag afterwards,
+      # because a 6.6 shop cannot be updated to the next major. Remove the major variant once
+      # trunk is the next major (see https://github.com/shopware/shopware/issues/22865).
+      - name: Generate update matrix
+        id: update-matrix
+        env:
+          LTS_LATEST: ${{ steps.versions.outputs.lts-latest-version }}
+          FIRST: ${{ steps.versions.outputs.first-version }}
+          LATEST: ${{ steps.versions.outputs.latest-version }}
+          MAJOR: ${{ inputs.major == 'only' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          MATRIX=$(jq -cn --argjson major "$MAJOR" '{update: (
+            (if $major then [] else [{version: env.LTS_LATEST, type: "lts-latest"}] end)
+            + [{version: env.FIRST, type: "first"}, {version: env.LATEST, type: "latest"}]
+            | map(. + {major: $major}))}')
+          jq . <<<"$MATRIX"
+          # a missing source version must fail here instead of updating from an unknown version
+          jq -e '.update | length > 0 and all(.version != "")' <<<"$MATRIX" >/dev/null
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   acceptance-update:
+    permissions:
+      contents: read
+      id-token: write
     needs: tested-update-versions
-    if: ${{ inputs.major != 'only' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        update:
-          - version: ${{ needs.tested-update-versions.outputs.lts-latest-version }}
-            type: lts-latest
-          - version: ${{ needs.tested-update-versions.outputs.first-version }}
-            type: first
-          - version: ${{ needs.tested-update-versions.outputs.latest-version }}
-            type: latest
+      matrix: ${{ fromJson(needs.tested-update-versions.outputs.matrix) }}
     env:
       SHOPWARE_HTTP_CACHE_ENABLED: 0
       BLUE_GREEN_DEPLOYMENT: 1
@@ -239,13 +280,13 @@ jobs:
           composer run npm:storefront run production
           (cd src/Storefront/Resources/app/storefront && node copy-to-vendor.js)
 
-          composer -d src/Core config version ${SW_RECOVERY_NEXT_VERSION}
-          composer -d src/Administration config version ${SW_RECOVERY_NEXT_VERSION}
-          composer -d src/Storefront config version ${SW_RECOVERY_NEXT_VERSION}
-          composer -d src/Elasticsearch config version ${SW_RECOVERY_NEXT_VERSION}
+          composer -d src/Core config version "${SW_RECOVERY_NEXT_VERSION}"
+          composer -d src/Administration config version "${SW_RECOVERY_NEXT_VERSION}"
+          composer -d src/Storefront config version "${SW_RECOVERY_NEXT_VERSION}"
+          composer -d src/Elasticsearch config version "${SW_RECOVERY_NEXT_VERSION}"
 
       - name: Checkout template
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: shopware/production
           path: old-shopware
@@ -267,7 +308,7 @@ jobs:
         working-directory: old-shopware
         run: |
           sed -i -e "s/shopware.store.frw: '1'/shopware.store.frw: '0'"/ config/services.yaml
-          bin/console system:install --basic-setup --drop-database --create-database
+          bin/console system:install --basic-setup --skip-first-run-wizard --drop-database --create-database
 
       - name: Download latest WebInstaller
         run: |
@@ -277,9 +318,9 @@ jobs:
         working-directory: old-shopware
         run: symfony server:start -d
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: lts/*
+          node-version: 26
       - name: Install npm
         run: npm install -g npm@11.8.0
 
@@ -290,94 +331,135 @@ jobs:
           working-directory: new-shopware/tests/acceptance
 
       - name: Install Playwright Browsers
-        uses: shopware/github-actions/npm-ci-retry@main
+        uses: ./new-shopware/.github/actions/playwright-install
         with:
           working-directory: new-shopware/tests/acceptance
-          command: sudo apt-get update --allow-releaseinfo-change && npx playwright install --with-deps chromium
       - name: Run update tests with reporting
-        if: ${{ (inputs.profile == 'nightly' && github.event_name == 'schedule') && 'true' || '' }}
+        if: ${{ inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
         run: npx pwc --project-id ${{ secrets.CURRENTS_PROJECT_ID }} --key ${{ secrets.CURRENTS_RECORD_KEY }} -- --project=Update --trace=on
       - name: Run update tests
-        if: ${{ (inputs.profile != 'nightly' || github.event_name != 'schedule') && 'true' || '' }}
+        if: ${{ !inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
         run: npx playwright test --project=Update --trace=on
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      # Until trunk is the next major, the real 6.7 -> 6.8 update is not possible: approximate it by
+      # enabling the major flag on the updated shop and running the next major's migrations.
+      - name: Enable the major flag and run the next major migrations
+        if: ${{ matrix.update.major }}
+        working-directory: old-shopware
+        run: |
+          set -euo pipefail
+          echo "V6_8_0_0=1" >> .env.local
+          bin/console cache:clear
+          bin/console database:migrate --all core.V6_8 | tee "${RUNNER_TEMP}/migrate-v6-8.log"
+
+      # database:migrate exits 0 when it finds no collection for the identifier
+      - name: Assert the next major migrations ran with the flag enabled
+        if: ${{ matrix.update.major }}
+        working-directory: old-shopware
+        run: |
+          set -euo pipefail
+          grep -F 'all migrations for identifier: "core.V6_8" executed' "${RUNNER_TEMP}/migrate-v6-8.log"
+          bin/console feature:list | tee "${RUNNER_TEMP}/features.log"
+          grep -E 'V6_8_0_0.*Enabled' "${RUNNER_TEMP}/features.log"
+
+      # separate output and report directories, so this run does not wipe the update test results
+      - name: Run post-update tests
+        working-directory: new-shopware/tests/acceptance
+        env:
+          SHOPWARE_UPDATE_MAJOR: ${{ matrix.update.major && '1' || '' }}
+          PLAYWRIGHT_HTML_OUTPUT_DIR: post-update-results/playwright-report
+        run: npx playwright test --project=PostUpdate --trace=on --output=post-update-results/test-results
+
+      # diagnostics only: the shop log and the home page response show why the shop stopped answering
+      - name: Show the shop log after a failure
+        if: failure()
+        working-directory: old-shopware
+        run: |
+          curl -sS -o /dev/null -w 'Storefront home page: %{http_code} after %{time_total}s\n' --max-time 120 "${APP_URL}" || true
+          tail -n 200 var/log/*.log || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: playwright-report-update-${{ matrix.update.type }}-${{ matrix.update.version }}
-          path: new-shopware/tests/acceptance/test-results/
+          name: playwright-report-update-${{ matrix.update.type }}-${{ matrix.update.version }}${{ matrix.update.major && '-major' || '' }}
+          path: |
+            new-shopware/tests/acceptance/test-results/
+            new-shopware/tests/acceptance/post-update-results/
+            old-shopware/var/log/
           retention-days: 3
 
       - name: Check if this run should attempt AWS operations
         id: check-aws-allowed
-        if: ${{ github.repository_owner == 'shopware' &&
-              (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ github.repository_owner == 'shopware' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: bash
         run: |
-              if [ -z "${{ secrets.PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN }}" ]; then
-                echo "has_role_arn=false" >> "$GITHUB_OUTPUT"
-                echo "Secret PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN is empty or unavailable (likely a fork)." >&2
-              else
-                echo "has_role_arn=true" >> "$GITHUB_OUTPUT"
-              fi
+          if [ -z "${{ secrets.PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN }}" ]; then
+            echo "has_role_arn=false" >> "$GITHUB_OUTPUT"
+            echo "Secret PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN is empty or unavailable (likely a fork)." >&2
+          else
+            echo "has_role_arn=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Configure AWS credentials (OIDC)
         if: ${{ steps.check-aws-allowed.outputs.has_role_arn == 'true' }}
-        uses: aws-actions/configure-aws-credentials@517a711dbcd0e402f90c77e7e2f81e849156e31d # v6.2.2
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-           aws-region: eu-central-1
-           role-session-name: gha-playwright-${{ github.run_id }}-${{ github.run_attempt }}
-           role-to-assume: ${{ secrets.PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN }}
+          aws-region: eu-central-1
+          role-session-name: gha-playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          role-to-assume: ${{ secrets.PLAYWRIGHT_TRACES_UPLOAD_ROLE_ARN }}
 
       - name: Upload Playwright HTML report to S3
         working-directory: new-shopware/tests/acceptance
         if: ${{ steps.check-aws-allowed.outputs.has_role_arn == 'true' }}
         shell: bash
         run: |
-            set -euo pipefail
-            RANDOM_STR=$(openssl rand -hex 6)
+          set -euo pipefail
+          RANDOM_STR=$(openssl rand -hex 6)
 
-            # build the destination prefix and export it for subsequent steps
-            REPORT_DEST="${REPORT_PREFIX}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${RANDOM_STR}"
+          # build the destination prefix and export it for subsequent steps
+          REPORT_DEST="${REPORT_PREFIX}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${RANDOM_STR}"
 
-            if [ ! -f "playwright-report/index.html" ]; then
-            echo "No Playwright report found, skipping upload."
-            exit 0
-            fi
+          if [ ! -f "playwright-report/index.html" ]; then
+          echo "No Playwright report found, skipping upload."
+          exit 0
+          fi
 
-            aws s3 cp "playwright-report" "s3://${S3_BUCKET}/${REPORT_DEST}/" --recursive
-            echo "REPORT_DEST=${REPORT_DEST}" >> "$GITHUB_ENV"
-            echo "Uploaded to s3://${S3_BUCKET}/${REPORT_DEST}/"
+          aws s3 cp "playwright-report" "s3://${S3_BUCKET}/${REPORT_DEST}/" --recursive
+          echo "REPORT_DEST=${REPORT_DEST}" >> "$GITHUB_ENV"
+          echo "Uploaded to s3://${S3_BUCKET}/${REPORT_DEST}/"
 
       - name: Publish S3 Static Website URL
         if: ${{ steps.check-aws-allowed.outputs.has_role_arn == 'true' }}
         shell: bash
         run: |
-            set -euo pipefail
+          set -euo pipefail
 
-            if [ -z "${REPORT_DEST:-}" ]; then
-            echo "REPORT_DEST not set (upload skipped or failed); skipping publish." >&2
-            exit 0
-            fi
+          if [ -z "${REPORT_DEST:-}" ]; then
+          echo "REPORT_DEST not set (upload skipped or failed); skipping publish." >&2
+          exit 0
+          fi
 
-            if ! aws s3 ls "s3://${S3_BUCKET}/${REPORT_DEST}/index.html" >/dev/null 2>&1; then
-            echo "Index file not found ... skipping publish." >&2
-            exit 0
-            fi
+          if ! aws s3 ls "s3://${S3_BUCKET}/${REPORT_DEST}/index.html" >/dev/null 2>&1; then
+          echo "Index file not found ... skipping publish." >&2
+          exit 0
+          fi
 
-            DOMAIN="${{ vars.PLAYWRIGHT_TRACES_DOMAIN }}"
-            URL="https://${DOMAIN}/${REPORT_DEST}/index.html"
-            echo "${URL}"
+          DOMAIN="${{ vars.PLAYWRIGHT_TRACES_DOMAIN }}"
+          URL="https://${DOMAIN}/${REPORT_DEST}/index.html"
+          echo "${URL}"
 
-            echo "### Playwright HTML Report" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "- ${URL}" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Playwright HTML Report"
+            echo ""
+            echo "- ${URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # this allows us to specify just one required job/check
   # this is not practical with matrix jobs directly, because you've to specify all permutations
   acceptance-check:
+    name: ${{ inputs.major == 'only' && github.event_name == 'pull_request' && 'acceptance-major-check' || 'acceptance-check' }}
     if: always()
     needs:
       - acceptance-code-style
@@ -388,11 +470,12 @@ jobs:
     runs-on: Ubuntu-latest
     steps:
       - name: Decide whether the needed jobs succeeded or failed
-        uses: re-actors/alls-green@05ac9388f0aebcb5727afa17fcccfecd6f8ec5fe # v1.2.2
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allow markdown-only PRs to skip the expensive jobs, and the major-only nightly to skip
           # the jobs that are irrelevant to it, but fail on unexpected skips otherwise
           allowed-skips: >-
-            ${{ inputs.major == 'only' && 'acceptance-code-style, acceptance-update'
+            ${{ inputs.major == 'only' && (needs.markdown-only-changes.outputs.docs_only == 'true'
+                && 'acceptance-code-style, acceptance-update, acceptance' || 'acceptance-code-style')
               || (needs.markdown-only-changes.outputs.docs_only == 'true' && 'acceptance, acceptance-update' || '') }}
           jobs: ${{ toJSON(needs) }}

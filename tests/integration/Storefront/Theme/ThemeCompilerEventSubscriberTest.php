@@ -9,8 +9,10 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Storefront\Event\ThemeCompilerConcatenatedStylesEvent;
 use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
@@ -29,6 +31,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 /**
  * @internal
  */
+#[Package('discovery')]
 class ThemeCompilerEventSubscriberTest extends TestCase
 {
     use KernelTestBehaviour;
@@ -66,7 +69,7 @@ class ThemeCompilerEventSubscriberTest extends TestCase
             static::getContainer()->get(ThemeFilesystemResolver::class),
             ['theme' => new UrlPackage(['http://localhost'], new EmptyVersionStrategy())],
             static::getContainer()->get(CacheInvalidator::class),
-            $this->createMock(LoggerInterface::class),
+            static::createStub(LoggerInterface::class),
             new MD5ThemePathBuilder(),
             static::getContainer()->get(ScssPhpCompiler::class),
             [],
@@ -125,7 +128,7 @@ class ThemeCompilerEventSubscriberTest extends TestCase
         $subscriber = new MockThemeVariablesSubscriber(
             static::getContainer()->get(SystemConfigService::class)
         );
-        $this->eventDispatcher->addSubscriber($subscriber);
+        EventHookDispatcher::fromContainer(static::getContainer())->subscribe($subscriber);
 
         $config = new StorefrontPluginConfiguration('TestTheme');
         $config->setThemeConfig([
@@ -138,21 +141,17 @@ class ThemeCompilerEventSubscriberTest extends TestCase
             ],
         ]);
 
-        try {
-            $this->themeCompiler->compileTheme(
-                $this->mockSalesChannelId,
-                'test-theme-id',
-                $config,
-                new StorefrontPluginConfigurationCollection(),
-                false,
-                Context::createDefaultContext()
-            );
+        $this->themeCompiler->compileTheme(
+            $this->mockSalesChannelId,
+            'test-theme-id',
+            $config,
+            new StorefrontPluginConfigurationCollection(),
+            false,
+            Context::createDefaultContext()
+        );
 
-            // Check that enriched variables were written
-            $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
-            static::assertStringContainsString('$mock-variable-black: #000000', $variablesContent);
-        } finally {
-            $this->eventDispatcher->removeSubscriber($subscriber);
-        }
+        // Check that enriched variables were written
+        $variablesContent = $this->tempFilesystem->read('theme-variables.scss');
+        static::assertStringContainsString('$mock-variable-black: #000000', $variablesContent);
     }
 }

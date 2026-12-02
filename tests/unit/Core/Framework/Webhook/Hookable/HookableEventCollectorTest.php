@@ -14,6 +14,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Event\BusinessEventCollectorResponse;
 use Shopware\Core\Framework\Event\BusinessEventDefinition;
+use Shopware\Core\Framework\Event\EventData\EventDataCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\Hookable;
 use Shopware\Core\Framework\Webhook\Hookable\CoreHookableEventDescriber;
 use Shopware\Core\Framework\Webhook\Hookable\HookableEventCollector;
@@ -24,6 +26,7 @@ use Shopware\Core\Framework\Webhook\WebhookException;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(HookableEventCollector::class)]
 class HookableEventCollectorTest extends TestCase
 {
@@ -59,7 +62,7 @@ class HookableEventCollectorTest extends TestCase
         $result = $this->hookableEventCollector->getHookableEventNamesWithPrivileges($context, Manifest::createFromXmlFile(self::MANIFEST_FIXTURE));
 
         static::assertIsArray($result);
-        static::assertNotEmpty($result);
+        static::assertNotCount(0, $result);
 
         // Check that we have entity written events
         static::assertArrayHasKey('product.written', $result);
@@ -115,6 +118,33 @@ class HookableEventCollectorTest extends TestCase
 
         static::assertCount(1, $result);
         static::assertSame('product:read', $result[0]);
+    }
+
+    public function testGetPrivilegesFromBusinessEventDefinitionSkipsEntitiesHiddenFromWebhooks(): void
+    {
+        $definitionRegistry = static::createStub(DefinitionInstanceRegistry::class);
+        $definitionRegistry->method('get')->willReturn($this->createProductDefinition());
+
+        $hookableEventCollector = new HookableEventCollector(
+            $this->businessEventCollector,
+            $definitionRegistry,
+            [],
+            []
+        );
+
+        $businessEventDefinition = new BusinessEventDefinition(
+            'test.event',
+            'TestEvent',
+            [
+                'product' => [
+                    'type' => 'entity',
+                    'entityClass' => ProductDefinition::class,
+                    EventDataCollection::HIDDEN_FROM_WEBHOOK => true,
+                ],
+            ]
+        );
+
+        static::assertSame([], $hookableEventCollector->getPrivilegesFromBusinessEventDefinition($businessEventDefinition));
     }
 
     public function testGetPrivilegesFromBusinessEventDefinitionWithNoEntityData(): void

@@ -691,8 +691,9 @@ class EntityReader implements EntityReaderInterface
 
             // if association can be inherited by the parent and the struct data is empty, filter again for the parent id
             $structData = new $collectionClass();
-            if (isset($grouped[$entity->get('parentId')])) {
-                $structData->fill($grouped[$entity->get('parentId')]);
+            $parentId = $entity->get('parentId');
+            if ($parentId !== null && isset($grouped[$parentId])) {
+                $structData->fill($grouped[$parentId]);
             }
 
             if ($association->is(Extension::class)) {
@@ -839,6 +840,10 @@ class EntityReader implements EntityReaderInterface
         $referenceClass = $association->getToManyReferenceDefinition();
         /** @var EntityCollection<Entity> $collectionClass */
         $collectionClass = $referenceClass->getCollectionClass();
+
+        if ($criteria->getIds() !== []) {
+            $ids = array_values(array_intersect($ids, $criteria->getIds()));
+        }
 
         if ($ids !== []) {
             $criteria->setIds($ids);
@@ -1023,7 +1028,7 @@ class EntityReader implements EntityReaderInterface
             );
             $query->setParameter('limit', $fieldCriteria->getLimit());
 
-            $this->connection->executeQuery('SET @n = 0; SET @c = null;');
+            $this->connection->executeStatement('SET @n = 0, @c = null');
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();
@@ -1040,6 +1045,10 @@ class EntityReader implements EntityReaderInterface
         $referenceClass = $association->getToManyReferenceDefinition();
         /** @var EntityCollection<Entity> $collectionClass */
         $collectionClass = $referenceClass->getCollectionClass();
+
+        if ($fieldCriteria->getIds() !== []) {
+            $ids = array_values(array_intersect($ids, $fieldCriteria->getIds()));
+        }
 
         if ($ids !== []) {
             // only read data when we have found mapped IDs
@@ -1065,7 +1074,7 @@ class EntityReader implements EntityReaderInterface
 
             $id = $struct->getUniqueIdentifier();
 
-            $parentId = $struct->has('parentId') ? $struct->get('parentId') : '';
+            $parentId = $struct->has('parentId') ? $struct->get('parentId') : null;
 
             if (\array_key_exists($struct->getUniqueIdentifier(), $mapping)) {
                 // filter mapping list of whole data array
@@ -1073,7 +1082,7 @@ class EntityReader implements EntityReaderInterface
 
                 // sort list by ids if the criteria contained a sorting
                 $structData->sortByIdArray($mapping[$id]);
-            } elseif (\array_key_exists($parentId, $mapping) && $association->is(Inherited::class) && $context->considerInheritance()) {
+            } elseif ($parentId !== null && \array_key_exists($parentId, $mapping) && $association->is(Inherited::class) && $context->considerInheritance()) {
                 // filter mapping for the inherited parent association
                 $structData = $data->getList($mapping[$parentId]);
 
@@ -1106,8 +1115,6 @@ class EntityReader implements EntityReaderInterface
         EntityCollection $collection,
         Criteria $fieldCriteria
     ): array {
-        $sortings = $fieldCriteria->getSorting();
-
         $query = new QueryBuilder($this->connection);
         $query->addState(self::TO_MANY_ASSOCIATION_LIMIT_QUERY);
 
@@ -1135,12 +1142,35 @@ class EntityReader implements EntityReaderInterface
         $primaryKeyAccessor = EntityDefinitionQueryHelper::escape($association->getReferenceDefinition()->getEntityName()) . '.id';
 
         $orderByParts = $query->getOrderByParts();
+        $scoreExpression = null;
+
+        if ($query->hasState(Criteria::SCORE_FIELD)) {
+            foreach ($query->getSelectParts() as $select) {
+                if (!str_ends_with($select, ' as ' . Criteria::SCORE_FIELD)) {
+                    continue;
+                }
+
+                $scoreExpression = substr($select, 0, -\strlen(' as ' . Criteria::SCORE_FIELD));
+
+                break;
+            }
+
+            \assert($scoreExpression !== null, 'A query with the _score state must select the _score expression.');
+        }
+
+        $windowOrderByParts = $orderByParts;
+        if ($scoreExpression !== null) {
+            $windowOrderByParts = array_map(
+                static fn (string $sorting): string => str_replace(Criteria::SCORE_FIELD, $scoreExpression, $sorting),
+                $orderByParts
+            );
+        }
 
         // Always end the window ordering with the reference primary key so ROW_NUMBER() produces a deterministic
         // total order within each partition. The criteria sortings may be absent or non-unique (e.g. sorting by a
         // shared `name`); without a unique tie-breaker the row numbering is undefined within a parent and paginated
         // reads (limit/offset) of the association can return overlapping rows across separate queries.
-        $windowOrderBy = implode(', ', [...$orderByParts, $primaryKeyAccessor]);
+        $windowOrderBy = implode(', ', [...$windowOrderByParts, $primaryKeyAccessor]);
 
         // ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...) guarantees that rows are numbered in the declared sort
         // order within each parent entity, regardless of how the database engine executes the surrounding query, which
@@ -1156,7 +1186,16 @@ class EntityReader implements EntityReaderInterface
             $primaryKeyAccessor,
         );
 
+        if ($scoreExpression !== null) {
+            $query->addSelect($scoreExpression . ' as ' . Criteria::SCORE_FIELD);
+            $query->addGroupBy($primaryKeyAccessor);
+        }
+
         foreach ($orderByParts as $i => $sorting) {
+            if ($scoreExpression !== null) {
+                $sorting = str_replace(Criteria::SCORE_FIELD, $scoreExpression, $sorting);
+            }
+
             // Strip the ASC/DESC at the end of the sort
             $query->addSelect(\sprintf('%s as sort_%d', substr((string) $sorting, 0, -4), $i));
         }
@@ -1170,8 +1209,8 @@ class EntityReader implements EntityReaderInterface
             'LOWER(HEX(child.id)) as child_id',
         );
 
-        foreach ($sortings as $i => $sorting) {
-            $wrapper->addOrderBy(\sprintf('sort_%s', $i), $sorting->getDirection());
+        foreach ($orderByParts as $i => $sorting) {
+            $wrapper->addOrderBy(\sprintf('sort_%s', $i), trim(substr((string) $sorting, -4)));
         }
 
         $wrapper->from($root, $root);
@@ -1222,7 +1261,7 @@ class EntityReader implements EntityReaderInterface
                 $grouped[$id] = [];
             }
 
-            if (empty($row['child_id'])) {
+            if ($row['child_id'] === null) {
                 continue;
             }
 

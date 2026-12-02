@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandler;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\TemplateNamespaceHierarchyBuilderInterface;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -17,6 +18,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyCollection;
 use Shopware\Core\System\Currency\CurrencyEntity;
@@ -40,6 +42,7 @@ use Twig\Loader\ChainLoader;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(SalesChannelFileRenderer::class)]
 class SalesChannelFileRendererTest extends TestCase
 {
@@ -60,7 +63,7 @@ class SalesChannelFileRendererTest extends TestCase
         $hierarchyBuilder = new NamespaceHierarchyBuilder([
             new SalesChannelFileRendererTestHierarchyBuilder(['Ucp' => 0, 'Framework' => -1]),
         ]);
-        $templateFinder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, $scopeDetector);
+        $templateFinder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
 
@@ -95,6 +98,51 @@ class SalesChannelFileRendererTest extends TestCase
 
         static::assertSame('merchant plugin + merchant core', $content);
         static::assertSame('plugin + core', $renderer->render($file, $context));
+    }
+
+    public function testLegacyLowercaseExtensionRendersUppercaseCoreTemplate(): void
+    {
+        $templateOverrideLoader = new SalesChannelFileTemplateOverrideLoader();
+        $loader = new ChainLoader([
+            $templateOverrideLoader,
+            new ArrayLoader([
+                '@Framework/files/agentic/AGENTS.md.twig' => '{% block content %}core{% endblock %}',
+                '@Ucp/files/agentic/agents.md.twig' => '{% sw_extends \'files/agentic/agents.md.twig\' %}{% block content %}plugin + {{ parent() }}{% endblock %}',
+            ]),
+        ]);
+        $twig = new Environment($loader);
+        $scopeDetector = static::createStub(TemplateScopeDetector::class);
+        $scopeDetector->method('getScopes')->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
+        $hierarchyBuilder = new NamespaceHierarchyBuilder([
+            new SalesChannelFileRendererTestHierarchyBuilder(['Ucp' => 0, 'Framework' => -1]),
+        ]);
+        $templateFinder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
+        $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
+
+        $renderer = new SalesChannelFileRenderer(
+            $twig,
+            $this->createTemplateResolver($templateFinder, $loader, $hierarchyBuilder),
+            $templateOverrideLoader,
+            $this->createSeoUrlPlaceholderHandler(),
+            $this->createSalesChannelRepository(),
+            $this->createExtensionDispatcher()
+        );
+        $file = new SalesChannelFile(
+            'agentic',
+            'AGENTS.md',
+            'files/agentic/AGENTS.md.twig',
+            'text/markdown; charset=utf-8',
+            'files/agentic/AGENTS.md.twig',
+            [],
+            [
+                'files/agentic/AGENTS.md.twig',
+                'files/agentic/agents.md.twig',
+            ],
+        );
+
+        static::assertSame('plugin + merchant core', $renderer->render($file, $this->createSalesChannelContext(), [
+            'Framework' => '{% block content %}merchant core{% endblock %}',
+        ]));
     }
 
     public function testRenderEntryIsResolvedThroughTemplateFinderInsteadOfDiscoveredSourceOrder(): void
@@ -235,7 +283,7 @@ class SalesChannelFileRendererTest extends TestCase
         $hierarchyBuilder = new NamespaceHierarchyBuilder([
             new SalesChannelFileRendererTestHierarchyBuilder(['Ucp' => 0, 'Framework' => -1]),
         ]);
-        $templateFinder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, $scopeDetector);
+        $templateFinder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
 
@@ -287,7 +335,7 @@ class SalesChannelFileRendererTest extends TestCase
         $hierarchyBuilder = new NamespaceHierarchyBuilder([
             new SalesChannelFileRendererTestHierarchyBuilder(['Framework' => 0]),
         ]);
-        $templateFinder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, $scopeDetector);
+        $templateFinder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
 
@@ -339,7 +387,7 @@ class SalesChannelFileRendererTest extends TestCase
         $hierarchyBuilder = new NamespaceHierarchyBuilder([
             new SalesChannelFileRendererTestHierarchyBuilder(['Framework' => 0]),
         ]);
-        $templateFinder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, $scopeDetector);
+        $templateFinder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
 
@@ -496,7 +544,7 @@ class SalesChannelFileRendererTest extends TestCase
             $twig,
             $loader,
             '',
-            $this->createNamespaceHierarchyBuilder($hierarchy),
+            new CurrentNamespaceHierarchy($this->createNamespaceHierarchyBuilder($hierarchy), $scopeDetector),
             $scopeDetector,
         );
 

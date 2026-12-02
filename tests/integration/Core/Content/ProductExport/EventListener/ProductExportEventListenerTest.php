@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\EventListener;
 
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -12,6 +11,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
@@ -21,7 +21,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 /**
  * @internal
  */
-#[Group('slow')]
+#[Package('inventory')]
 class ProductExportEventListenerTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
@@ -75,7 +75,6 @@ class ProductExportEventListenerTest extends TestCase
 
     private function ensureProductStream(): void
     {
-        /** @var Connection $connection */
         $connection = static::getContainer()->get(Connection::class);
         $exists = (bool) $connection->fetchOne('SELECT COUNT(*) FROM product_stream WHERE id = UNHEX(?)', ['137b079935714281ba80b40f83f8d7eb']);
         if ($exists) {

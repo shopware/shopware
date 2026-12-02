@@ -10,6 +10,7 @@ use Shopware\Core\Content\Product\SalesChannel\Listing\Processor\PagingListingPr
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(PagingListingProcessor::class)]
 class PagingProcessorTest extends TestCase
 {
@@ -87,7 +89,6 @@ class PagingProcessorTest extends TestCase
         $criteria = new Criteria();
         $criteria->setLimit(24);
 
-        $result = new ProductListingResult('foo', 100, new ProductCollection(), null, $criteria, Context::createDefaultContext());
         $context = static::createStub(SalesChannelContext::class);
 
         $config = new StaticSystemConfigService([
@@ -95,6 +96,10 @@ class PagingProcessorTest extends TestCase
         ]);
 
         $processor = new PagingListingProcessor($config);
+        $processor->prepare($request, $criteria, $context);
+
+        $result = new ProductListingResult('foo', 100, new ProductCollection(), null, $criteria, Context::createDefaultContext());
+
         $processor->process($request, $result, $context);
 
         static::assertSame(2, $result->getPage());

@@ -7,6 +7,7 @@ import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 
 const { EntityCollection, Entity } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 function getBlockData(position, id = '1a2b') {
     return {
@@ -25,9 +26,13 @@ function getBlockCollection(blocks) {
     return new EntityCollection(blocks, 'blocks', null, null, blocks);
 }
 
+function getSectionCollection(sections) {
+    return new EntityCollection(sections, 'sections', null, null, sections);
+}
+
 async function createWrapper(
     { cmsBlockRegistry } = { cmsBlockRegistry: null },
-    pageType = 'product_list',
+    pageType = CMS.PAGE_TYPES.LISTING,
     privileges = [
         'system_config:read',
         'system_config:update',
@@ -43,7 +48,7 @@ async function createWrapper(
         id: 'cmsPage',
         state: () => ({
             isSystemDefaultLanguage: true,
-            currentPageType: 'product_list',
+            currentPageType: CMS.PAGE_TYPES.LISTING,
             selectedBlock: {
                 id: '1a2b',
                 sectionPosition: 'main',
@@ -72,6 +77,9 @@ async function createWrapper(
             removeSelectedBlock() {
                 this.selectedBlock = null;
             },
+            removeSelectedSection() {
+                this.selectedSection = null;
+            },
             setSection(section) {
                 this.removeSelectedBlock();
                 this.setSelectedSection(section);
@@ -86,30 +94,34 @@ async function createWrapper(
         {
             props: {
                 page: {
-                    sections: [
+                    sections: getSectionCollection([
                         new Entity('1111', 'section', {
                             type: 'sidebar',
                             blocks: getBlockCollection([
                                 {
                                     id: '1a2b',
+                                    sectionId: '1111',
                                     sectionPosition: 'main',
                                     type: 'foo-bar',
                                     slots: [],
                                 },
                                 {
                                     id: '3cd4',
+                                    sectionId: '1111',
                                     sectionPosition: 'sidebar',
                                     type: 'foo-bar',
                                     slots: [],
                                 },
                                 {
                                     id: '5ef6',
+                                    sectionId: '1111',
                                     sectionPosition: 'sidebar',
                                     type: 'foo-bar-removed',
                                     slots: [],
                                 },
                                 {
                                     id: '7gh8',
+                                    sectionId: '1111',
                                     sectionPosition: 'main',
                                     type: 'foo-bar-removed',
                                     slots: [],
@@ -121,13 +133,14 @@ async function createWrapper(
                             blocks: getBlockCollection([
                                 {
                                     id: 'abcd',
+                                    sectionId: '2222',
                                     sectionPosition: 'main',
                                     type: 'some-type',
                                     slots: [],
                                 },
                             ]),
                         }),
-                    ],
+                    ]),
                     type: pageType,
                 },
             },
@@ -255,16 +268,16 @@ async function createWrapper(
                         getTypes: () => {
                             return [
                                 {
-                                    name: 'page',
+                                    name: CMS.PAGE_TYPES.SHOP,
                                 },
                                 {
-                                    name: 'landingpage',
+                                    name: CMS.PAGE_TYPES.LANDING,
                                 },
                                 {
-                                    name: 'product_list',
+                                    name: CMS.PAGE_TYPES.LISTING,
                                 },
                                 {
-                                    name: 'product_detail',
+                                    name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                                 },
                             ];
                         },
@@ -284,7 +297,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'show the default layout selection, when "product_list" page is no default layout',
             {
-                pageType: 'product_list',
+                pageType: CMS.PAGE_TYPES.LISTING,
                 isDefaultLayout: false,
                 expectedSelectionCount: 1,
             },
@@ -292,7 +305,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'show the default layout selection, when "product_detail" page is no default layout',
             {
-                pageType: 'product_detail',
+                pageType: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                 isDefaultLayout: false,
                 expectedSelectionCount: 1,
             },
@@ -300,7 +313,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when "product_list" page is already a default layout',
             {
-                pageType: 'product_list',
+                pageType: CMS.PAGE_TYPES.LISTING,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -308,7 +321,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when "product_detail" page is already a default layout',
             {
-                pageType: 'product_detail',
+                pageType: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -316,7 +329,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when page is "landingpage" (isDefaultLayout = false)',
             {
-                pageType: 'landingpage',
+                pageType: CMS.PAGE_TYPES.LANDING,
                 isDefaultLayout: false,
                 expectedSelectionCount: 0,
             },
@@ -324,7 +337,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         [
             'not show the default layout selection, when page is "landingpage" (isDefaultLayout = true)',
             {
-                pageType: 'landingpage',
+                pageType: CMS.PAGE_TYPES.LANDING,
                 isDefaultLayout: true,
                 expectedSelectionCount: 0,
             },
@@ -350,105 +363,26 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
     });
 
     const defaultLayoutSelectionDataProvider = [
-        [
-            'no privileges',
-            [],
-        ],
-        [
-            'only read',
-            ['system_config:read'],
-        ],
-        [
-            'only update',
-            ['system_config:update'],
-        ],
-        [
-            'only create',
-            ['system_config:create'],
-        ],
-        [
-            'only delete',
-            ['system_config:delete'],
-        ],
-        [
-            'read + update',
-            [
-                'system_config:read',
-                'system_config:update',
-            ],
-        ],
-        [
-            'read + create',
-            [
-                'system_config:read',
-                'system_config:create',
-            ],
-        ],
-        [
-            'read + delete',
-            [
-                'system_config:read',
-                'system_config:delete',
-            ],
-        ],
-        [
-            'update + create',
-            [
-                'system_config:update',
-                'system_config:create',
-            ],
-        ],
-        [
-            'update + delete',
-            [
-                'system_config:update',
-                'system_config:delete',
-            ],
-        ],
-        [
-            'create + delete',
-            [
-                'system_config:create',
-                'system_config:delete',
-            ],
-        ],
-        [
-            'read + update + create',
-            [
-                'system_config:read',
-                'system_config:update',
-                'system_config:create',
-            ],
-        ],
-        [
-            'read + update + delete',
-            [
-                'system_config:read',
-                'system_config:update',
-                'system_config:delete',
-            ],
-        ],
-        [
-            'read + create + delete',
-            [
-                'system_config:read',
-                'system_config:create',
-                'system_config:delete',
-            ],
-        ],
-        [
-            'update + create + delete',
-            [
-                'system_config:update',
-                'system_config:create',
-                'system_config:delete',
-            ],
-        ],
+        ['no privileges', []],
+        ['only read', ['system_config:read']],
+        ['only update', ['system_config:update']],
+        ['only create', ['system_config:create']],
+        ['only delete', ['system_config:delete']],
+        ['read + update', ['system_config:read', 'system_config:update']],
+        ['read + create', ['system_config:read', 'system_config:create']],
+        ['read + delete', ['system_config:read', 'system_config:delete']],
+        ['update + create', ['system_config:update', 'system_config:create']],
+        ['update + delete', ['system_config:update', 'system_config:delete']],
+        ['create + delete', ['system_config:create', 'system_config:delete']],
+        ['read + update + create', ['system_config:read', 'system_config:update', 'system_config:create']],
+        ['read + update + delete', ['system_config:read', 'system_config:update', 'system_config:delete']],
+        ['read + create + delete', ['system_config:read', 'system_config:create', 'system_config:delete']],
+        ['update + create + delete', ['system_config:update', 'system_config:create', 'system_config:delete']],
     ];
     it.each(defaultLayoutSelectionDataProvider)(
         'should not show the default layout selection with insufficient privileges. [Case: %s]',
         async (caseName, testedPrivileges) => {
-            const wrapper = await createWrapper({ cmsBlockRegistry: null }, 'product_list', testedPrivileges);
+            const wrapper = await createWrapper({ cmsBlockRegistry: null }, CMS.PAGE_TYPES.LISTING, testedPrivileges);
 
             const defaultLayoutSelection = wrapper.findAll('.sw-cms-sidebar__layout-set-as-default-content');
             expect(defaultLayoutSelection).toHaveLength(0);
@@ -485,7 +419,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
     it('should correctly adjust the sectionId when drag sorting', async () => {
         const wrapper = await createWrapper();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const blockDrag = {
             block: getBlockData(0, '1a2b'),
@@ -528,15 +462,8 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         wrapper.vm.onBlockDragSort(blockDrag, blockDrop, true);
 
         const sections = wrapper.vm.page.sections;
-        expect(Array.from(sections[0].blocks.getIds())).toStrictEqual([
-            '3cd4',
-            '5ef6',
-            '7gh8',
-        ]);
-        expect(Array.from(sections[1].blocks.getIds())).toStrictEqual([
-            'abcd',
-            '1a2b',
-        ]);
+        expect(Array.from(sections[0].blocks.getIds())).toStrictEqual(['3cd4', '5ef6', '7gh8']);
+        expect(Array.from(sections[1].blocks.getIds())).toStrictEqual(['abcd', '1a2b']);
 
         sections[0].blocks.forEach((block, index) => {
             expect(block.position).toBe(index);
@@ -546,13 +473,60 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
             expect(block.position).toBe(index);
         });
 
-        expect(Array.from(sections[0]._origin.blocks.getIds())).toStrictEqual([
-            '3cd4',
-            '5ef6',
-            '7gh8',
-        ]);
+        expect(Array.from(sections[0]._origin.blocks.getIds())).toStrictEqual(['3cd4', '5ef6', '7gh8']);
 
         expect(blockDrag.block.sectionId).toBe('2222');
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12001
+     */
+    it('should not duplicate a block when dragging across multiple sections', async () => {
+        const wrapper = await createWrapper();
+
+        wrapper.vm.page.sections.push(
+            new Entity('3333', 'section', {
+                type: 'sidebar',
+                blocks: getBlockCollection([]),
+            }),
+            new Entity('4444', 'section', {
+                type: 'sidebar',
+                blocks: getBlockCollection([]),
+            }),
+            new Entity('5555', 'section', {
+                type: 'sidebar',
+                blocks: getBlockCollection([]),
+            }),
+        );
+
+        const blockDrag = {
+            block: getBlockData(0, '1a2b'),
+            sectionIndex: 0,
+        };
+
+        wrapper.vm.onBlockDragSort(
+            blockDrag,
+            {
+                block: getBlockData(0, 'drop-target-1'),
+                sectionIndex: 2,
+            },
+            true,
+        );
+        wrapper.vm.onBlockDragSort(
+            blockDrag,
+            {
+                block: getBlockData(0, 'drop-target-2'),
+                sectionIndex: 4,
+            },
+            true,
+        );
+
+        const sections = wrapper.vm.page.sections;
+        const sectionsContainingBlock = sections.filter((section) => section.blocks.has('1a2b'));
+
+        expect(sectionsContainingBlock).toHaveLength(1);
+        expect(sectionsContainingBlock[0].id).toBe('5555');
     });
 
     it('should stop prompting a warning when entering the navigator, when "Do not remind me" option has been checked once', async () => {
@@ -617,7 +591,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
 
         wrapper.findComponent('.sw-cms-sidebar__layout-assignment-open').vm.$emit('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.emitted('open-layout-assignment')).toBeTruthy();
     });
@@ -628,7 +602,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.props().page,
-                type: 'product_detail',
+                type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
             },
         });
 
@@ -649,7 +623,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         await wrapper.setProps({
             page: {
                 ...wrapper.props().page,
-                type: 'page',
+                type: CMS.PAGE_TYPES.SHOP,
             },
         });
 
@@ -677,9 +651,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
 
         wrapper.findComponent('.sw-cms-sidebar__layout-set-as-default-open').vm.$emit('click');
 
-        expect(wrapper.emitted('open-layout-set-as-default')).toStrictEqual([
-            [],
-        ]);
+        expect(wrapper.emitted('open-layout-set-as-default')).toStrictEqual([[]]);
     });
 
     it('should filter blocks based on pageType, category and visibility', async () => {
@@ -708,7 +680,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.cmsBlocksBySelectedBlockCategory.map((block) => block.name)).toStrictEqual(['product_list_block']);
     });
@@ -758,7 +730,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
             tablet: true,
         });
         wrapper.findComponent('.sw-cms-sidebar__visibility-config-block').vm.$emit('visibility-change', 'desktop', false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selectedBlock.visibility).toStrictEqual({
             desktop: false,
@@ -776,7 +748,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
             tablet: true,
         });
         wrapper.findComponent('.sw-cms-sidebar__visibility-config-section').vm.$emit('visibility-change', 'desktop', false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selectedSection.visibility).toStrictEqual({
             desktop: false,
@@ -876,6 +848,11 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(JSON.parse(JSON.stringify(wrapper.vm.page.sections[0].blocks[0]))).toStrictEqual(expectedData);
     });
 
+    /**
+     * Clicking a section's Settings opened layout settings and threw an error.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/3797
+     */
     it('should open section settings when clicking settings in section context menu', async () => {
         const wrapper = await createWrapper();
 
@@ -888,6 +865,11 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(wrapper.vm.selectedSection.id).toBe('2222');
     });
 
+    /**
+     * Blocks moved between sections were not saved, causing errors when deleting a section.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12423
+     */
     it('should emit page-save when aborting block drop', async () => {
         const wrapper = await createWrapper();
 

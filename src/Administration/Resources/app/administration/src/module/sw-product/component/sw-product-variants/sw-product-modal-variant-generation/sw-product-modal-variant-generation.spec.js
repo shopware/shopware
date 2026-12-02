@@ -6,7 +6,7 @@
 import { mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 
-async function createWrapper() {
+async function createWrapper({ featureActive = false } = {}) {
     return mount(
         await wrapTestComponent('sw-product-modal-variant-generation', {
             sync: true,
@@ -182,8 +182,59 @@ async function createWrapper() {
             },
             global: {
                 stubs: {
-                    'sw-tabs': true,
-                    'sw-tabs-item': true,
+                    'sw-tabs': {
+                        name: 'sw-tabs',
+                        props: {
+                            isVertical: {
+                                type: Boolean,
+                                required: false,
+                                default: false,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                        },
+                        template: '<div class="sw-tabs"><slot></slot></div>',
+                    },
+                    'sw-tabs-item': {
+                        name: 'sw-tabs-item',
+                        emits: ['click'],
+                        props: {
+                            active: {
+                                type: Boolean,
+                                required: false,
+                                default: false,
+                            },
+                        },
+                        template: '<button class="sw-tabs-item" @click="$emit(\'click\')"><slot></slot></button>',
+                    },
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        emits: ['new-item-active'],
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                            vertical: {
+                                type: Boolean,
+                                required: false,
+                                default: false,
+                            },
+                        },
+                        template: '<div class="mt-tabs"></div>',
+                    },
                     'sw-modal': await wrapTestComponent('sw-modal', {
                         sync: true,
                     }),
@@ -222,6 +273,9 @@ async function createWrapper() {
                         },
                     },
                     swProductDetailLoadAll: () => {},
+                    feature: {
+                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
+                    },
                 },
             },
         },
@@ -247,6 +301,74 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         });
     });
 
+    it('should render the fallback tabs branch while the major feature flag is inactive', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const tabs = wrapper.getComponent({ name: 'sw-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-product-modal-variant-generation');
+        expect(tabs.props('isVertical')).toBe(true);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it('should render meteor tabs when the major feature flag is active', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        await flushPromises();
+
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-product-modal-variant-generation');
+        expect(tabs.props('defaultItem')).toBe('options');
+        expect(tabs.props('vertical')).toBe(true);
+        expect(tabs.props('items')).toEqual([
+            {
+                label: 'sw-product.variations.configuratorModal.selectOptions',
+                name: 'options',
+            },
+        ]);
+        expect(wrapper.findComponent({ name: 'sw-tabs' }).exists()).toBe(false);
+    });
+
+    it('should add conditional meteor tab items when variants can be generated', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        await flushPromises();
+
+        await wrapper.setData({
+            variantsNumber: 2,
+        });
+
+        expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')).toEqual([
+            {
+                label: 'sw-product.variations.configuratorModal.selectOptions',
+                name: 'options',
+            },
+            {
+                label: 'sw-product.variations.configuratorModal.priceSurcharges',
+                name: 'prices',
+            },
+            {
+                label: 'sw-product.variations.configuratorModal.defineRestrictions',
+                name: 'restrictions',
+            },
+        ]);
+    });
+
+    it('should switch meteor tab content when the active tab changes', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        await flushPromises();
+
+        await wrapper.setData({
+            variantsNumber: 2,
+        });
+
+        wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'prices');
+        await flushPromises();
+
+        expect(wrapper.vm.activeTab).toBe('prices');
+        expect(wrapper.findComponent({ name: 'sw-product-variants-configurator-prices' }).exists()).toBe(true);
+    });
+
     it('should remove file for all variants', async () => {
         const file = {
             fileName: 'example',
@@ -256,10 +378,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         const wrapper = await createWrapper();
         await wrapper.setData({
             usageOfFiles: {
-                'example.jpg': [
-                    'test-id-1',
-                    'test-id-2',
-                ],
+                'example.jpg': ['test-id-1', 'test-id-2'],
             },
 
             idToIndex: {
@@ -594,9 +713,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         );
 
         expect(item).toStrictEqual({
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         });
     });
 
@@ -648,6 +765,39 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeDefined();
     });
 
+    it('generates a digital variant without a file when external download management is on', async () => {
+        const wrapper = await createWrapper();
+        const saveVariants = jest.fn().mockResolvedValue();
+
+        await wrapper.setData({
+            variantGenerationQueue: {
+                createQueue: [{ id: 'variant-id', type: 'digital', downloads: [], options: [] }],
+                deleteQueue: [],
+            },
+            allowDigitalVariantsWithoutDownloads: true,
+            isLoading: false,
+            showUploadModal: true,
+            variantsGenerator: {
+                ...wrapper.vm.variantsGenerator,
+                saveVariants,
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
+                saveConfiguratorSettings: () => Promise.resolve(),
+            },
+        });
+
+        expect(wrapper.get('.sw-product-variant-generation__generate-action').attributes('disabled')).toBeUndefined();
+
+        wrapper.vm.generateVariants();
+        await flushPromises();
+
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [expect.objectContaining({ type: 'digital', downloads: [] })],
+            }),
+        );
+    });
+
     it('should generate digital variants', async () => {
         const wrapper = await createWrapper();
 
@@ -676,9 +826,12 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 ...wrapper.vm.variantsGenerator,
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
+
+        const saveVariants = jest.spyOn(wrapper.vm.variantsGenerator, 'saveVariants');
 
         await wrapper.vm.generateVariants();
         await flushPromises();
@@ -687,7 +840,16 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
 
         // should generate digital variants with max purchase 1
-        expect(wrapper.vm.variantGenerationQueue.createQueue[0].maxPurchase).toBe(1);
+        expect(saveVariants).toHaveBeenCalledWith(
+            expect.objectContaining({
+                createQueue: [
+                    expect.objectContaining({
+                        maxPurchase: 1,
+                        downloads: [{ id: expect.any(String), mediaId: 'random-id' }],
+                    }),
+                ],
+            }),
+        );
     });
 
     it('should generate variants', async () => {
@@ -718,10 +880,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 generateVariants: () => Promise.resolve(),
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.vm.generateVariants();
         await flushPromises();
@@ -862,9 +1025,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         });
 
         const item = {
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         };
 
         await wrapper.vm.successfulUpload(
@@ -875,9 +1036,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         );
 
         expect(item).toStrictEqual({
-            downloads: [
-                { id: 'random-id', fileName: 'example', fileExtension: 'jpg' },
-            ],
+            downloads: [{ id: 'random-id', fileName: 'example', fileExtension: 'jpg' }],
         });
     });
 
@@ -1063,11 +1222,17 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.vm.variantGenerationQueue.createQueue[0].downloads).toContainEqual(file);
     });
 
+    /**
+     * Saving the whole product after generation cascaded deletes of configurator settings and failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14660
+     */
     it('should not call productRepository.save after generating variants', async () => {
         const wrapper = await createWrapper();
 
         const saveMock = jest.fn().mockReturnValueOnce(Promise.resolve({}));
         const saveVariantRestrictionsMock = jest.fn(() => Promise.resolve());
+        const saveVariantListingConfigMock = jest.fn(() => Promise.resolve());
 
         await wrapper.setData({
             productRepository: {
@@ -1088,6 +1253,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             variantsGenerator: {
                 saveVariants: () => Promise.resolve(),
                 saveVariantRestrictions: saveVariantRestrictionsMock,
+                saveVariantListingConfig: saveVariantListingConfigMock,
                 saveConfiguratorSettings: () => Promise.resolve(),
             },
         });
@@ -1099,6 +1265,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         // and swProductDetailLoadAll() reloads fresh data from server
         expect(saveMock).not.toHaveBeenCalled();
         expect(saveVariantRestrictionsMock).toHaveBeenCalledTimes(1);
+        expect(saveVariantListingConfigMock).toHaveBeenCalledTimes(1);
         // The event should still be emitted
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
     });
@@ -1122,6 +1289,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 deleteQueue: [],
             },
             variantsGenerator: {
+                saveConfiguratorSettings: () => Promise.resolve(),
+                saveVariantRestrictions: () => Promise.resolve(),
+                saveVariantListingConfig: () => Promise.resolve(),
                 saveVariants: () => Promise.reject(new Error('Save failed')),
             },
         });

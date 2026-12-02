@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Installer\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Controller\RequirementsController;
 use Shopware\Core\Installer\Requirements\RequirementsValidatorInterface;
 use Shopware\Core\Installer\Requirements\Struct\PathCheck;
@@ -20,11 +21,10 @@ use Twig\Environment;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(RequirementsController::class)]
 class RequirementsControllerTest extends TestCase
 {
-    use InstallerControllerTestTrait;
-
     private Request $request;
 
     protected function setUp(): void
@@ -48,7 +48,7 @@ class RequirementsControllerTest extends TestCase
         $twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/requirements.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'requirementChecks' => $checks,
                     'noWayBack' => false,
                 ])
@@ -56,7 +56,7 @@ class RequirementsControllerTest extends TestCase
             ->willReturn('checks');
 
         $controller = new RequirementsController([$validator]);
-        $controller->setContainer($this->getInstallerContainer($twig));
+        $controller->setContainer(InstallerControllerFixture::getInstallerContainer($twig));
 
         $response = $controller->requirements($this->request);
         static::assertSame('checks', $response->getContent());
@@ -78,7 +78,7 @@ class RequirementsControllerTest extends TestCase
         $twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/requirements.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'requirementChecks' => $checks,
                     'noWayBack' => true,
                 ])
@@ -86,7 +86,7 @@ class RequirementsControllerTest extends TestCase
             ->willReturn('checks');
 
         $controller = new RequirementsController([$validator]);
-        $controller->setContainer($this->getInstallerContainer($twig));
+        $controller->setContainer(InstallerControllerFixture::getInstallerContainer($twig));
 
         $response = $controller->requirements($this->request);
         static::assertSame('checks', $response->getContent());
@@ -113,7 +113,7 @@ class RequirementsControllerTest extends TestCase
             ->willReturn('/installer/license');
 
         $controller = new RequirementsController([$validator]);
-        $controller->setContainer($this->getInstallerContainer($twig, ['router' => $router]));
+        $controller->setContainer(InstallerControllerFixture::getInstallerContainer($twig, ['router' => $router]));
 
         $response = $controller->requirements($this->request);
         static::assertInstanceOf(RedirectResponse::class, $response);
@@ -136,7 +136,7 @@ class RequirementsControllerTest extends TestCase
         $twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/requirements.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'requirementChecks' => $checks,
                     'noWayBack' => false,
                 ])
@@ -144,7 +144,7 @@ class RequirementsControllerTest extends TestCase
             ->willReturn('checks');
 
         $controller = new RequirementsController([$validator]);
-        $controller->setContainer($this->getInstallerContainer($twig));
+        $controller->setContainer(InstallerControllerFixture::getInstallerContainer($twig));
 
         $response = $controller->requirements($this->request);
         static::assertSame('checks', $response->getContent());

@@ -27,26 +27,29 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\Annotation\CriteriaValueResolver;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
+use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_7\Migration1775460999AddParentNameToProductSearchConfig;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
  * @internal
  */
+#[Package('inventory')]
 #[Group('store-api')]
 class ProductSearchRouteTest extends TestCase
 {
@@ -153,6 +156,42 @@ class ProductSearchRouteTest extends TestCase
         static::assertCount(0, $response['elements']);
     }
 
+    public function testLimitOfTheCompressedCriteriaIsApplied(): void
+    {
+        $browser = self::$browser;
+        $this->productSearchConfigRepository->update([
+            ['id' => $this->productSearchConfigId, 'andLogic' => false],
+        ], Context::createDefaultContext());
+
+        $browser->request('GET', '/store-api/search', [
+            'limit' => 10,
+            '_criteria' => self::compress(['search' => 'Test-Product', 'limit' => 2]),
+        ]);
+
+        $response = \json_decode((string) $browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(15, $response['total']);
+        static::assertCount(2, $response['elements'], 'The limit of the compressed criteria wins over the plain query parameter');
+    }
+
+    public function testSearchTermOfTheCompressedCriteriaIsReadBySuggest(): void
+    {
+        $browser = self::$browser;
+        $this->productSearchConfigRepository->update([
+            ['id' => $this->productSearchConfigId, 'andLogic' => false],
+        ], Context::createDefaultContext());
+
+        $browser->request('GET', '/store-api/search-suggest', [
+            '_criteria' => self::compress(['search' => 'Test-Product']),
+        ]);
+
+        static::assertSame(200, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+
+        $response = \json_decode((string) $browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(15, $response['total']);
+    }
+
     public function testMissingSearchTermWithFilter(): void
     {
         $browser = self::$browser;
@@ -184,9 +223,7 @@ class ProductSearchRouteTest extends TestCase
         $searchRoute = static::getContainer()->get(ProductSearchRoute::class);
         $criteriaValueResolver = static::getContainer()->get(CriteriaValueResolver::class);
         $requestCriteriaBuilder = static::getContainer()->get(RequestCriteriaBuilder::class);
-        $eventDispatcher = static::getContainer()->get('event_dispatcher');
 
-        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         static::assertInstanceOf(RequestCriteriaBuilder::class, $requestCriteriaBuilder);
 
         $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
@@ -224,13 +261,9 @@ class ProductSearchRouteTest extends TestCase
             $capturedCriteria = clone $event->getCriteria();
         };
 
-        $eventDispatcher->addListener(ProductEvents::PRODUCT_SEARCH_CRITERIA, $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ProductEvents::PRODUCT_SEARCH_CRITERIA, $listener);
 
-        try {
-            $searchRoute->load($request, $salesChannelContext, clone $originalCriteria);
-        } finally {
-            $eventDispatcher->removeListener(ProductEvents::PRODUCT_SEARCH_CRITERIA, $listener);
-        }
+        $searchRoute->load($request, $salesChannelContext, clone $originalCriteria);
 
         static::assertInstanceOf(Criteria::class, $capturedCriteria);
         static::assertEquals($originalCriteria->getFilters(), $capturedCriteria->getFilters());
@@ -552,10 +585,10 @@ class ProductSearchRouteTest extends TestCase
 
             static::assertSame(
                 $shouldBeFound,
-                $result->getListingResult()->has($ids->get($productNumber)),
+                $result->getListingResult()->getEntities()->has($ids->get($productNumber)),
                 \sprintf(
                     'Product was%s found, but should%s be found for term "%s".',
-                    $result->getListingResult()->has($ids->get($productNumber)) ? '' : ' not',
+                    $result->getListingResult()->getEntities()->has($ids->get($productNumber)) ? '' : ' not',
                     $shouldBeFound ? '' : ' not',
                     $searchTerm
                 )
@@ -569,10 +602,10 @@ class ProductSearchRouteTest extends TestCase
 
             static::assertSame(
                 $shouldBeFound,
-                $result->getListingResult()->has($ids->get($productNumber)),
+                $result->getListingResult()->getEntities()->has($ids->get($productNumber)),
                 \sprintf(
                     'Product was%s found, but should%s be found for term "%s".',
-                    $result->getListingResult()->has($ids->get($productNumber)) ? '' : ' not',
+                    $result->getListingResult()->getEntities()->has($ids->get($productNumber)) ? '' : ' not',
                     $shouldBeFound ? '' : ' not',
                     $searchTerm
                 )
@@ -864,6 +897,17 @@ class ProductSearchRouteTest extends TestCase
         sort($resultProductName);
 
         static::assertSame($expected, $resultProductName);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private static function compress(array $payload): string
+    {
+        $compressed = gzencode(json_encode($payload, \JSON_THROW_ON_ERROR));
+        static::assertNotFalse($compressed, 'Gzip compressing failed');
+
+        return Base64::urlEncode($compressed);
     }
 
     private function createNavigationCategory(IdsCollection $ids): void

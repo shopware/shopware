@@ -14,14 +14,17 @@ use Shopware\Core\Framework\App\ShopIdChangeResolver\ReinstallAppsStrategy;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Tests\Integration\Core\Framework\App\PassingAppUrlVerifier;
 
 /**
  * @internal
  */
+#[Package('framework')]
 class ReinstallAppsStrategyTest extends TestCase
 {
     use AppSystemTestBehaviour;
@@ -70,7 +73,8 @@ class ReinstallAppsStrategyTest extends TestCase
             static::getContainer()->get('app.repository'),
             $appManager,
             $this->shopIdProvider,
-            new NullLogger()
+            new NullLogger(),
+            new PassingAppUrlVerifier(),
         );
 
         $reinstallAppsResolver->resolve($this->context);
@@ -93,7 +97,8 @@ class ReinstallAppsStrategyTest extends TestCase
             static::getContainer()->get('app.repository'),
             $appManager,
             $this->shopIdProvider,
-            new NullLogger()
+            new NullLogger(),
+            new PassingAppUrlVerifier(),
         );
 
         $reinstallAppsResolver->resolve($this->context);
@@ -118,7 +123,6 @@ class ReinstallAppsStrategyTest extends TestCase
                 }
             });
 
-        /** @var StaticEntityRepository<AppCollection> $appRepository */
         $appRepository = new StaticEntityRepository([
             new AppCollection([$testApp, $withConfigApp]),
         ]);
@@ -127,7 +131,8 @@ class ReinstallAppsStrategyTest extends TestCase
             $appRepository,
             $appManager,
             $this->shopIdProvider,
-            new NullLogger()
+            new NullLogger(),
+            new PassingAppUrlVerifier(),
         );
 
         $this->expectExceptionObject(AppException::reinstallAppsFailed(['test']));

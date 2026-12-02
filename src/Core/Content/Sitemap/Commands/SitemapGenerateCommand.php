@@ -2,45 +2,34 @@
 
 namespace Shopware\Core\Content\Sitemap\Commands;
 
-use Shopware\Core\Content\Sitemap\Event\SitemapSalesChannelCriteriaEvent;
 use Shopware\Core\Content\Sitemap\Exception\AlreadyLockedException;
 use Shopware\Core\Content\Sitemap\Service\SitemapExporterInterface;
-use Shopware\Core\Defaults;
+use Shopware\Core\Content\Sitemap\Service\SitemapSalesChannelLoader;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
-use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
+#[Package('discovery')]
 #[AsCommand(
     name: 'sitemap:generate',
     description: 'Generates sitemap files',
 )]
-#[Package('discovery')]
 class SitemapGenerateCommand extends Command
 {
     /**
      * @internal
-     *
-     * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      */
     public function __construct(
-        private readonly EntityRepository $salesChannelRepository,
+        private readonly SitemapSalesChannelLoader $salesChannelLoader,
         private readonly SitemapExporterInterface $sitemapExporter,
-        private readonly AbstractSalesChannelContextFactory $salesChannelContextFactory,
-        private readonly EventDispatcherInterface $eventDispatcher
+        private readonly AbstractSalesChannelContextFactory $salesChannelContextFactory
     ) {
         parent::__construct();
     }
@@ -68,30 +57,32 @@ class SitemapGenerateCommand extends Command
 
         $context = Context::createCLIContext();
 
-        $criteria = $this->createCriteria($salesChannelId);
+        $salesChannels = $this->salesChannelLoader->loadSalesChannels($context, $salesChannelId);
 
-        $this->eventDispatcher->dispatch(
-            new SitemapSalesChannelCriteriaEvent($criteria, $context)
-        );
-
-        $salesChannels = $this->salesChannelRepository->search($criteria, $context);
+        $failures = 0;
 
         foreach ($salesChannels as $salesChannel) {
-            $languageIds = $salesChannel->getDomains()?->map(static fn (SalesChannelDomainEntity $salesChannelDomain) => $salesChannelDomain->getLanguageId()) ?? [];
-
-            $languageIds = array_unique($languageIds);
-
-            foreach ($languageIds as $languageId) {
-                $salesChannelContext = $this->salesChannelContextFactory->create('', $salesChannel->getId(), [SalesChannelContextService::LANGUAGE_ID => $languageId]);
-
+            foreach ($this->salesChannelLoader->getLanguageIds($salesChannel) as $languageId) {
                 $output->writeln(\sprintf('Generating sitemaps for sales channel %s (%s) with and language %s...', $salesChannel->getId(), $salesChannel->getName() ?? '', $languageId));
 
                 try {
+                    $salesChannelContext = $this->salesChannelContextFactory->create('', $salesChannel->getId(), [SalesChannelContextService::LANGUAGE_ID => $languageId]);
+
                     $this->generateSitemap($salesChannelContext, $input->getOption('force'));
                 } catch (AlreadyLockedException $exception) {
                     $output->writeln(\sprintf('ERROR: %s', $exception->getMessage()));
+                } catch (\Throwable $exception) {
+                    // one failing sales channel must not prevent the sitemaps of the others
+                    ++$failures;
+                    $output->writeln(\sprintf('ERROR: %s', $exception->getMessage()));
                 }
             }
+        }
+
+        if ($failures > 0) {
+            $output->writeln(\sprintf('Sitemap generation failed for %d sales channel language(s)', $failures));
+
+            return self::FAILURE;
         }
 
         $output->writeln('done!');
@@ -105,17 +96,5 @@ class SitemapGenerateCommand extends Command
         if ($result->isFinish() === false) {
             $this->generateSitemap($salesChannelContext, $force, $result->getProvider(), $result->getOffset());
         }
-    }
-
-    private function createCriteria(?string $salesChannelId = null): Criteria
-    {
-        $criteria = $salesChannelId ? new Criteria([$salesChannelId]) : new Criteria();
-        $criteria->addAssociation('domains');
-        $criteria->addFilter(new NotEqualsFilter('domains.id', null));
-
-        $criteria->addAssociation('type');
-        $criteria->addFilter(new EqualsFilter('type.id', Defaults::SALES_CHANNEL_TYPE_STOREFRONT));
-
-        return $criteria;
     }
 }

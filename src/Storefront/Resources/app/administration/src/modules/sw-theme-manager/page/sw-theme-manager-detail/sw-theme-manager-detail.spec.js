@@ -2,6 +2,9 @@
  * @sw-package discovery
  */
 import { shallowMount } from '@vue/test-utils';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
+
+const labelDeprecation = 'Theme config labels & helpTexts are deprecated';
 
 describe('sw-theme-manager-detail', () => {
     function ensureThemeMixinRegistered() {
@@ -20,7 +23,12 @@ describe('sw-theme-manager-detail', () => {
         });
     });
 
-    async function createWrapper({ aclCan = true, themeServiceOverrides = {}, themeOverrides = {} } = {}) {
+    async function createWrapper({
+        aclCan = true,
+        themeServiceOverrides = {},
+        themeOverrides = {},
+        featureActive = false,
+    } = {}) {
         const component = await Shopware.Component.build('sw-theme-manager-detail');
         component.methods.createdComponent = jest.fn();
 
@@ -41,11 +49,8 @@ describe('sw-theme-manager-detail', () => {
         };
 
         const salesChannelRepository = {
-            search: jest.fn(() =>
-                Promise.resolve({
-                    getIds: () => ['sc-1'],
-                }),
-            ),
+            search: jest.fn(() => Promise.resolve([])),
+            searchIds: jest.fn(() => Promise.resolve({ total: 1, data: ['sc-1'] })),
         };
 
         const themeService = {
@@ -95,20 +100,74 @@ describe('sw-theme-manager-detail', () => {
                     'sw-media-modal-v2': true,
                     'sw-media-upload-v2': true,
                     'sw-modal': true,
-                    'sw-page': true,
+                    'sw-page': {
+                        template: `
+                            <div class="sw-page">
+                                <slot name="search-bar"></slot>
+                                <slot name="smart-bar-header"></slot>
+                                <slot name="smart-bar-actions"></slot>
+                                <slot name="content"></slot>
+                                <slot name="sidebar"></slot>
+                            </div>
+                        `,
+                    },
                     'sw-search-bar': true,
                     'sw-select-field': true,
                     'sw-sidebar': true,
                     'sw-sidebar-media-item': true,
                     'sw-skeleton': true,
-                    'sw-tabs': true,
+                    'sw-tabs': {
+                        name: 'sw-tabs',
+                        template: '<div class="sw-tabs"></div>',
+                        emits: ['new-item-active'],
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: false,
+                                default: () => [],
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                    },
                     'sw-tabs-item': true,
                     'sw-text-field': true,
                     'sw-upload-listener': true,
                     'sw-url-field': true,
                     'mt-button': true,
+                    'mt-card': true,
+                    'mt-colorpicker': true,
                     'mt-icon': true,
+                    'mt-select': true,
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        template: '<div class="mt-tabs"></div>',
+                        emits: ['new-item-active'],
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                    },
                     'mt-text-field': true,
+                    'mt-url-field': true,
                 },
                 provide: {
                     repositoryFactory: {
@@ -129,7 +188,9 @@ describe('sw-theme-manager-detail', () => {
                     acl: {
                         can: jest.fn(() => aclCan),
                     },
-                    feature: {},
+                    feature: {
+                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
+                    },
                 },
                 mocks: {
                     $t: (key) => key,
@@ -141,7 +202,33 @@ describe('sw-theme-manager-detail', () => {
         });
     }
 
+    async function showContentWithTabs(wrapper) {
+        wrapper.vm.getTabLabel = jest.fn((key, fallback) => fallback || key);
+
+        await wrapper.setData({
+            defaultTheme: {
+                id: 'default-theme-id',
+                name: 'Storefront',
+            },
+            structuredThemeFields: {
+                tabs: {
+                    default: {
+                        labelSnippetKey: 'default',
+                        label: 'Default',
+                        blocks: {},
+                    },
+                    layout: {
+                        labelSnippetKey: 'layout',
+                        label: 'Layout',
+                        blocks: {},
+                    },
+                },
+            },
+        });
+    }
+
     beforeEach(() => {
+        allowDeprecation(labelDeprecation);
         Shopware.Store.get('session').currentLocale = 'en-GB';
     });
 
@@ -167,6 +254,7 @@ describe('sw-theme-manager-detail', () => {
 
     it('should keep default tab first without reordering other tabs', async () => {
         const wrapper = await createWrapper();
+        wrapper.vm.getTabLabel = jest.fn((key) => key);
 
         wrapper.vm.structuredThemeFields = {
             tabs: {
@@ -176,11 +264,83 @@ describe('sw-theme-manager-detail', () => {
             },
         };
 
-        expect(Object.keys(wrapper.vm.orderedTabs)).toEqual([
-            'default',
-            'layout',
-            'advanced',
+        expect(Object.keys(wrapper.vm.orderedTabs)).toEqual(['default', 'layout', 'advanced']);
+    });
+
+    it('renders fallback sw-tabs while the major feature flag is inactive', async () => {
+        const wrapper = await createWrapper();
+        await showContentWithTabs(wrapper);
+
+        const tabs = wrapper.getComponent({ name: 'sw-tabs' });
+
+        expect(tabs.props('defaultItem')).toBe('default');
+        expect(tabs.props('positionIdentifier')).toBe('theme-manager-detail-tabs');
+        expect(tabs.props('items')).toEqual([
+            {
+                name: 'default',
+                label: 'Default',
+            },
+            {
+                name: 'layout',
+                label: 'Layout',
+            },
         ]);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it('renders mt-tabs with the item API while the major feature flag is active', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        await showContentWithTabs(wrapper);
+
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('defaultItem')).toBe('default');
+        expect(tabs.props('positionIdentifier')).toBe('theme-manager-detail-tabs');
+        expect(tabs.props('items')).toEqual([
+            {
+                name: 'default',
+                label: 'Default',
+            },
+            {
+                name: 'layout',
+                label: 'Layout',
+            },
+        ]);
+        expect(wrapper.findComponent({ name: 'sw-tabs' }).exists()).toBe(false);
+    });
+
+    it('hides mt-tabs when only a single tab is available', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        wrapper.vm.getTabLabel = jest.fn((key, fallback) => fallback || key);
+
+        await wrapper.setData({
+            defaultTheme: {
+                id: 'default-theme-id',
+                name: 'Storefront',
+            },
+            structuredThemeFields: {
+                tabs: {
+                    default: {
+                        labelSnippetKey: 'default',
+                        label: 'Default',
+                        blocks: {},
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.vm.tabItems).toHaveLength(1);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it('updates active content when mt-tabs emits a new active item', async () => {
+        const wrapper = await createWrapper({ featureActive: true });
+        await showContentWithTabs(wrapper);
+
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+        await tabs.vm.$emit('new-item-active', 'layout');
+
+        expect(wrapper.vm.activeTab).toBe('layout');
     });
 
     it('sanitizes CSS values', async () => {
@@ -330,6 +490,28 @@ describe('sw-theme-manager-detail', () => {
         });
     });
 
+    it('passes snippet labels and help texts to boolean theme config fields', async () => {
+        const { methods } = await Shopware.Component.build('sw-theme-manager-detail');
+        const context = {
+            ...methods,
+            inheritedSnippetPrefixes: ['MyTheme'],
+            $t: (key) =>
+                ({
+                    'sw-theme.MyTheme.field.label': 'Snippet label',
+                    'sw-theme.MyTheme.field.helpText': 'Snippet help',
+                })[key] ?? key,
+        };
+
+        const bind = methods.getBind.call(context, {
+            type: 'switch',
+            labelSnippetKey: 'field.label',
+            helpTextSnippetKey: 'field.helpText',
+        });
+
+        expect(bind.config.label).toBe('Snippet label');
+        expect(bind.config.helpText).toBe('Snippet help');
+    });
+
     it('attaches inheritance event listeners to fields handling inheritance themselves', async () => {
         const wrapper = await createWrapper();
         const inheritance = {
@@ -370,35 +552,41 @@ describe('sw-theme-manager-detail', () => {
         expect(wrapper.vm.getElementEventListeners({ type: 'text' }, inheritance)).toEqual({});
     });
 
-    it('gets snippets with prefix fallback and warns when missing', async () => {
-        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-        const wrapper = await createWrapper();
-        wrapper.vm.inheritedSnippetPrefixes = ['MyTheme'];
+    describe('getSnippet', () => {
+        let wrapper;
 
-        wrapper.vm.$t = (key) => {
-            if (key === 'sw-theme.MyTheme.label.key') {
-                return 'Translated';
-            }
-            return key;
-        };
+        beforeEach(async () => {
+            wrapper = await createWrapper();
+            wrapper.vm.inheritedSnippetPrefixes = ['MyTheme'];
+            wrapper.vm.$t = (key) => (key === 'sw-theme.MyTheme.label.key' ? 'Translated' : key);
+        });
 
-        expect(wrapper.vm.getSnippet('label.key', 'Fallback')).toBe('Translated');
+        it('returns the snippet of the inherited theme that translates the key', () => {
+            expect(wrapper.vm.getSnippet('label.key', 'Fallback')).toBe('Translated');
+        });
 
-        wrapper.vm.$t = (key) => key;
-        expect(wrapper.vm.getSnippet('missing.key', 'Fallback')).toBe('Fallback');
-        expect(warnSpy).toHaveBeenCalled();
+        it('returns the deprecated fallback and reports it as deprecated when no theme translates the key', () => {
+            expect(wrapper.vm.getSnippet('missing.key', 'Fallback')).toBe('Fallback');
+            expect(deprecations).toHaveTriggered(
+                'Theme config labels & helpTexts are deprecated and will be removed entirely in v6.8.0.0. Please use the snippet translation for key "sw-theme.MyTheme.missing.key" instead.',
+            );
+        });
 
-        warnSpy.mockRestore();
+        it('does not report a deprecation when no deprecated fallback is supplied', () => {
+            expect(wrapper.vm.getSnippet('missing.key')).toBe('');
+            expect(deprecations).not.toHaveTriggered(labelDeprecation);
+        });
     });
 
     it('returns field labels with fallback to field name', async () => {
         const wrapper = await createWrapper();
-        wrapper.vm.getSnippet = jest.fn(() => 'Name');
+        const vm = wrapper.vm;
+        vm.getSnippet = jest.fn(() => 'Name');
 
-        expect(wrapper.vm.getFieldLabel({ labelSnippetKey: 'foo', label: 'Label' }, 'field')).toBe('Name');
+        expect(vm.getFieldLabel({ labelSnippetKey: 'foo', label: 'Label' }, 'field')).toBe('Name');
 
-        wrapper.vm.getSnippet = jest.fn(() => '');
-        expect(wrapper.vm.getFieldLabel({ labelSnippetKey: 'foo', label: '' }, 'field')).toBe('field');
+        vm.getSnippet = jest.fn(() => '');
+        expect(vm.getFieldLabel({ labelSnippetKey: 'foo', label: '' }, 'field')).toBe('field');
     });
 
     it('returns help text from snippets or locale map', async () => {
@@ -419,16 +607,24 @@ describe('sw-theme-manager-detail', () => {
         expect(wrapper.vm.getTabLabel('tab.key', '')).toBe('Default');
     });
 
+    it('loads the ids of theme compatible sales channels without loading the entities', async () => {
+        const wrapper = await createWrapper();
+        const { salesChannelRepository, getThemeCompatibleSalesChannels } = wrapper.vm;
+
+        expect(await getThemeCompatibleSalesChannels()).toEqual(['sc-1']);
+        expect(salesChannelRepository.search).not.toHaveBeenCalled();
+        expect(salesChannelRepository.searchIds).toHaveBeenCalledWith(
+            expect.objectContaining({
+                filters: [expect.objectContaining({ type: 'equalsAny', field: 'type.name', value: 'Storefront|Headless' })],
+            }),
+        );
+    });
+
     it('disables selection when default theme and sales channel already assigned', async () => {
         const wrapper = await createWrapper({
             themeOverrides: {
                 getOrigin: () => ({
-                    salesChannels: new Map([
-                        [
-                            'sc-1',
-                            {},
-                        ],
-                    ]),
+                    salesChannels: new Map([['sc-1', {}]]),
                 }),
             },
         });

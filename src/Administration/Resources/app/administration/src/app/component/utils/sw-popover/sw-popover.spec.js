@@ -3,6 +3,10 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
+
+const oldUsageDeprecation = 'The old usage of "sw-popover" is deprecated';
+const resizeWidthDeprecation = 'The prop "resizeWidth" of the component';
 
 async function createWrapper(additionalOptions = {}) {
     return mount(await wrapTestComponent('sw-popover', { sync: true }), {
@@ -18,98 +22,45 @@ async function createWrapper(additionalOptions = {}) {
 }
 
 describe('src/app/component/base/sw-popover', () => {
-    it('should render the deprecated popover when major feature flag is disabled', async () => {
-        global.activeFeatureFlags = [''];
+    beforeEach(() => {
+        allowDeprecation(oldUsageDeprecation);
+        allowDeprecation(resizeWidthDeprecation);
+    });
 
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-popover implementation.
+    it.deprecated('v6.8.0.0')('should render the deprecated popover and report it as deprecated', async () => {
         const wrapper = await createWrapper();
 
+        expect(deprecations).toHaveTriggered(oldUsageDeprecation);
         expect(wrapper.html()).toContain('sw-popover-deprecated');
         expect(wrapper.html()).not.toContain('mt-floating-ui');
     });
 
-    it('should render the mt-floating-ui when major feature flag is enabled', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-popover implementation.
+    it.deprecated('v6.8.0.0')('should report the resizeWidth prop as deprecated on the legacy popover', async () => {
+        await createWrapper({
+            props: {
+                resizeWidth: true,
+            },
+        });
 
+        expect(deprecations).toHaveTriggered(resizeWidthDeprecation);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the mt-floating-ui', async () => {
         const wrapper = await createWrapper();
 
         expect(wrapper.html()).toContain('mt-floating-ui');
     });
 
-    it('should pass the "resizeWidth" prop to the "matchReferenceWidth" property in mt-floating-ui with true', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
+    it.activeFeatureFlags(['v6.8.0.0'])('should not report resizeWidth as deprecated when it is not passed', async () => {
+        await createWrapper();
 
-        const warnSpy = jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation();
+        expect(deprecations).not.toHaveTriggered(resizeWidthDeprecation);
+    });
 
+    it.activeFeatureFlags(['v6.8.0.0'])('should pass the match-reference-width attribute to mt-floating-ui', async () => {
         const wrapper = await createWrapper({
-            props: {
-                resizeWidth: true,
-            },
-        });
-
-        const floatingUi = wrapper.findComponent({ name: 'mt-floating-ui' });
-        expect(floatingUi.attributes('match-reference-width')).toBe('true');
-
-        warnSpy.mockRestore();
-    });
-
-    it('should pass the "resizeWidth" prop to the "matchReferenceWidth" property in mt-floating-ui with false', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
-
-        const wrapper = await createWrapper({
-            props: {
-                resizeWidth: false,
-            },
-        });
-
-        const floatingUi = wrapper.findComponent({ name: 'mt-floating-ui' });
-        expect(floatingUi.attributes('match-reference-width')).toBe('false');
-    });
-
-    it('should show deprecation warning when resizeWidth is used', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
-
-        const warnSpy = jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation();
-
-        await createWrapper({
-            props: {
-                resizeWidth: true,
-            },
-        });
-
-        expect(warnSpy).toHaveBeenCalledWith(
-            'sw-popover',
-            'The "resizeWidth" prop is deprecated and will be removed in v6.8.0. Please use "match-reference-width" instead.',
-        );
-
-        warnSpy.mockRestore();
-    });
-
-    it('should not show deprecation warning when resizeWidth is false', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
-
-        const warnSpy = jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation();
-
-        await createWrapper({
-            props: {
-                resizeWidth: false,
-            },
-        });
-
-        expect(warnSpy).not.toHaveBeenCalledWith(
-            'sw-popover',
-            'The "resizeWidth" prop is deprecated and will be removed in v6.8.0. Please use "match-reference-width" instead.',
-        );
-
-        warnSpy.mockRestore();
-    });
-
-    it('should prefer match-reference-width attribute over resizeWidth prop', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
-
-        const wrapper = await createWrapper({
-            props: {
-                resizeWidth: false,
-            },
             attrs: {
                 'match-reference-width': true,
             },
@@ -119,45 +70,47 @@ describe('src/app/component/base/sw-popover', () => {
         expect(floatingUi.attributes('match-reference-width')).toBe('true');
     });
 
-    it('should prefer matchReferenceWidth camelCase attribute over resizeWidth prop', async () => {
-        global.activeFeatureFlags = ['V6_8_0_0'];
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should pass the matchReferenceWidth camelCase attribute to mt-floating-ui',
+        async () => {
+            const wrapper = await createWrapper({
+                attrs: {
+                    matchReferenceWidth: true,
+                },
+            });
 
-        const wrapper = await createWrapper({
-            props: {
-                resizeWidth: false,
-            },
-            attrs: {
-                matchReferenceWidth: true,
-            },
-        });
+            const floatingUi = wrapper.findComponent({ name: 'mt-floating-ui' });
+            expect(floatingUi.attributes('match-reference-width')).toBe('true');
+        },
+    );
 
-        const floatingUi = wrapper.findComponent({ name: 'mt-floating-ui' });
-        expect(floatingUi.attributes('match-reference-width')).toBe('true');
-    });
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-popover implementation.
+    it.deprecated('v6.8.0.0')(
+        'should pass the "resizeWidth" prop to sw-popover-deprecated when feature flag is disabled and matchReferenceWidth is set',
+        async () => {
+            const wrapper = await createWrapper({
+                attrs: {
+                    matchReferenceWidth: true,
+                },
+            });
 
-    it('should pass the "resizeWidth" prop to sw-popover-deprecated when feature flag is disabled and matchReferenceWidth is set', async () => {
-        global.activeFeatureFlags = [''];
+            const deprecatedPopover = wrapper.findComponent({ name: 'sw-popover-deprecated' });
+            expect(deprecatedPopover.attributes('resize-width')).toBe('true');
+        },
+    );
 
-        const wrapper = await createWrapper({
-            attrs: {
-                matchReferenceWidth: true,
-            },
-        });
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-popover implementation.
+    it.deprecated('v6.8.0.0')(
+        'should pass the "resizeWidth" prop to sw-popover-deprecated when feature flag is disabled and deprecated resizeWidth is set',
+        async () => {
+            const wrapper = await createWrapper({
+                attrs: {
+                    resizeWidth: true,
+                },
+            });
 
-        const deprecatedPopover = wrapper.findComponent({ name: 'sw-popover-deprecated' });
-        expect(deprecatedPopover.attributes('resize-width')).toBe('true');
-    });
-
-    it('should pass the "resizeWidth" prop to sw-popover-deprecated when feature flag is disabled and deprecated resizeWidth is set', async () => {
-        global.activeFeatureFlags = [''];
-
-        const wrapper = await createWrapper({
-            attrs: {
-                resizeWidth: true,
-            },
-        });
-
-        const deprecatedPopover = wrapper.findComponent({ name: 'sw-popover-deprecated' });
-        expect(deprecatedPopover.attributes('resize-width')).toBe('true');
-    });
+            const deprecatedPopover = wrapper.findComponent({ name: 'sw-popover-deprecated' });
+            expect(deprecatedPopover.attributes('resize-width')).toBe('true');
+        },
+    );
 });

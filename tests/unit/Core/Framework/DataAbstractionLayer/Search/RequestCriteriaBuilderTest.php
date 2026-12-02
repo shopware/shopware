@@ -6,28 +6,51 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductOption\ProductOptionDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionDefinition;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidFilterQueryException;
+use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidLimitQueryException;
+use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidPageQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidSortQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\ApiCriteriaValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\CountSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
+use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Feature\Triggerer;
 use Shopware\Core\Framework\FrameworkException;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Base64;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateDefinition;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,9 +59,12 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(RequestCriteriaBuilder::class)]
 class RequestCriteriaBuilderTest extends TestCase
 {
+    use EnvTestBehaviour;
+
     private RequestCriteriaBuilder $requestCriteriaBuilder;
 
     private StaticDefinitionInstanceRegistry $staticDefinitionRegistry;
@@ -55,6 +81,8 @@ class RequestCriteriaBuilderTest extends TestCase
                 new ProductPriceDefinition(),
                 new ProductCategoryDefinition(),
                 new CategoryDefinition(),
+                new ApiAwareAssociationDefinition(),
+                new ApiAwareReferenceDefinition(),
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
@@ -234,6 +262,38 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertCount(1, $nested->getSorting());
     }
 
+    public function testAggregationOnAssociationIdUsesForeignKeyColumn(): void
+    {
+        $request = new Request([], [
+            'aggregations' => [
+                ['name' => 'rules', 'type' => 'terms', 'field' => 'prices.rule.id'],
+            ],
+            'associations' => [
+                'prices' => [
+                    'aggregations' => [
+                        ['name' => 'products', 'type' => 'terms', 'field' => 'product.id'],
+                    ],
+                ],
+            ],
+        ]);
+        $request->setMethod(Request::METHOD_POST);
+
+        $criteria = $this->requestCriteriaBuilder->handleRequest(
+            $request,
+            new Criteria(),
+            $this->staticDefinitionRegistry->get(ProductDefinition::class),
+            Context::createDefaultContext()
+        );
+
+        $rules = $criteria->getAggregation('rules');
+        static::assertInstanceOf(TermsAggregation::class, $rules);
+        static::assertSame('product.prices.ruleId', $rules->getField());
+
+        $products = $criteria->getAssociation('prices')->getAggregation('products');
+        static::assertInstanceOf(TermsAggregation::class, $products);
+        static::assertSame('product_price.product.id', $products->getField());
+    }
+
     public function testCriteriaToArray(): void
     {
         $criteria = (new Criteria())
@@ -403,6 +463,28 @@ class RequestCriteriaBuilderTest extends TestCase
             [],
         ];
 
+        yield 'association id sorting uses the foreign key column' => [
+            [
+                'sort' => [
+                    [
+                        'field' => 'prices.rule.id',
+                    ],
+                ],
+            ],
+            [
+                new FieldSorting('product.prices.ruleId'),
+            ],
+        ];
+
+        yield 'simple association id sorting uses the foreign key column' => [
+            [
+                'sort' => '-prices.rule.id',
+            ],
+            [
+                new FieldSorting('product.prices.ruleId', FieldSorting::DESCENDING),
+            ],
+        ];
+
         yield 'invalid order option falls back to ascending' => [
             [
                 'sort' => [
@@ -465,11 +547,7 @@ class RequestCriteriaBuilderTest extends TestCase
                 Context::createDefaultContext()
             );
         } catch (SearchRequestException $e) {
-            $sortException = $e->getErrors()->current();
-            static::assertSame($expected->getErrorCode(), $sortException['code']);
-            static::assertSame($expected->getMessage(), $sortException['detail']);
-            static::assertSame($expected->getStatusCode(), (int) $sortException['status']);
-            static::assertSame($expected->getParameter('path'), $sortException['source']['pointer']);
+            self::assertSingleInnerException($e, $expected, (string) $expected->getParameter('path'));
 
             $wasThrown = true;
         }
@@ -558,6 +636,282 @@ class RequestCriteriaBuilderTest extends TestCase
         $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function protectedAssociationPayloadProvider(): iterable
+    {
+        yield 'association without ApiAware' => [
+            ['associations' => ['hidden' => []]],
+            'hidden',
+        ];
+
+        yield 'association restricted to the admin api' => [
+            ['associations' => ['adminOnly' => []]],
+            'adminOnly',
+        ];
+
+        yield 'nested association without ApiAware' => [
+            ['associations' => ['exposed' => ['associations' => ['hidden' => []]]]],
+            'hidden',
+        ];
+
+        yield 'association without ApiAware in fields' => [
+            ['fields' => ['hidden.id']],
+            'hidden',
+        ];
+
+        yield 'association restricted to the admin api in fields' => [
+            ['fields' => ['adminOnly.id']],
+            'adminOnly',
+        ];
+
+        yield 'nested association without ApiAware in fields' => [
+            ['fields' => ['exposed.hidden.id']],
+            'hidden',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @deprecated tag:v6.8.0 - Remove with the compatibility feature flag.
+     */
+    #[DataProvider('protectedAssociationPayloadProvider')]
+    public function testProtectedAssociationIsRejectedForStoreApi(array $payload, string $expectedAccessor): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::accessorNotAllowedInApiScope($expectedAccessor));
+
+        $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testIgnoredAssociationEmitsDeprecationBeforeNextMajor(): void
+    {
+        $triggerer = $this->createMock(Triggerer::class);
+        $triggerer->expects($this->once())->method('deprecation')->with(
+            '',
+            '',
+            'Requesting the association "api_aware_association_test.hidden" is deprecated because it is not available in the current API scope. It is ignored in 6.7 and will be rejected with HTTP 400 and FRAMEWORK__ACCESSOR_NOT_ALLOWED in 6.8. Remove it from the requested associations.',
+        );
+        $previousTriggerer = Feature::$triggerer;
+        $previousEmitDeprecations = Feature::$emitDeprecations;
+        $this->setEnvVars(['TESTS_RUNNING' => false]);
+        Feature::$triggerer = $triggerer;
+        Feature::$emitDeprecations = true;
+
+        try {
+            $criteria = $this->requestCriteriaBuilder->fromArray([
+                'associations' => ['hidden' => []],
+            ], new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+            static::assertFalse($criteria->hasAssociation('hidden'));
+        } finally {
+            Feature::$triggerer = $previousTriggerer;
+            Feature::$emitDeprecations = $previousEmitDeprecations;
+        }
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testNonVisibleRequestedAssociationsAreIgnoredBeforeNextMajor(): void
+    {
+        $criteria = new Criteria();
+        $payload = [
+            'associations' => [
+                'hidden' => ['associations' => ['doesNotExist' => []]],
+                'adminOnly' => [],
+                'exposed' => [
+                    'associations' => [
+                        'hidden' => ['associations' => ['doesNotExist' => []]],
+                        'exposed' => [],
+                    ],
+                ],
+            ],
+        ];
+
+        $criteria = $this->requestCriteriaBuilder->fromArray($payload, $criteria, $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertFalse($criteria->hasAssociation('hidden'));
+        static::assertFalse($criteria->hasAssociation('adminOnly'));
+        static::assertFalse($criteria->getAssociation('exposed')->hasAssociation('hidden'));
+        static::assertTrue($criteria->getAssociation('exposed')->hasAssociation('exposed'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testClientCannotRemoveOrModifyServerAddedAssociationsBeforeNextMajor(): void
+    {
+        $criteria = (new Criteria())->addAssociations(['hidden.exposed', 'adminOnly', 'exposed.hidden.exposed']);
+        $hidden = $criteria->getAssociation('hidden')->setLimit(7);
+        $filter = new EqualsFilter('id', Uuid::randomHex());
+        $hidden->addFilter($filter);
+        $nestedHidden = $criteria->getAssociation('exposed')->getAssociation('hidden')->setLimit(9);
+        $request = Request::create('/', Request::METHOD_POST, [
+            'associations' => [
+                'hidden' => [
+                    'limit' => 1,
+                    'associations' => ['doesNotExist' => []],
+                    'filter' => [['type' => 'invalid']],
+                ],
+                'adminOnly' => [],
+                'exposed' => ['associations' => ['hidden' => ['limit' => 1, 'fields' => ['doesNotExist']]]],
+            ],
+        ]);
+
+        $result = $this->requestCriteriaBuilder->handleRequest($request, $criteria, $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertSame($criteria, $result);
+        static::assertSame($hidden, $result->getAssociation('hidden'));
+        static::assertSame(7, $hidden->getLimit());
+        static::assertSame([$filter], $hidden->getFilters());
+        static::assertTrue($hidden->hasAssociation('exposed'));
+        static::assertFalse($hidden->hasAssociation('doesNotExist'));
+        static::assertTrue($result->hasAssociation('adminOnly'));
+        static::assertSame($nestedHidden, $result->getAssociation('exposed')->getAssociation('hidden'));
+        static::assertSame(9, $nestedHidden->getLimit());
+        static::assertTrue($nestedHidden->hasAssociation('exposed'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testNonVisibleAssociationsInFieldsAreIgnoredBeforeNextMajor(): void
+    {
+        $criteria = (new Criteria())->addFields(['exposed.id', 'hidden.id']);
+
+        $result = $this->requestCriteriaBuilder->fromArray([
+            'fields' => ['id', 'hidden.id', 'adminOnly.id', 'exposed.hidden.id', 'exposed.exposed.id'],
+            'associations' => ['exposed' => ['fields' => ['id', 'hidden.id']]],
+        ], $criteria, $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertSame($criteria, $result);
+        static::assertSame(['exposed.id', 'hidden.id', 'id', 'exposed.exposed.id'], $result->getFields());
+        static::assertSame(['id'], $result->getAssociation('exposed')->getFields());
+        static::assertFalse($result->hasAssociation('hidden'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testOnlyNonVisibleAssociationFieldsAreIgnoredBeforeNextMajor(): void
+    {
+        $criteria = $this->requestCriteriaBuilder->fromArray([
+            'fields' => ['hidden.id'],
+        ], new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertSame([], $criteria->getFields());
+        static::assertFalse($criteria->hasAssociation('hidden'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testIgnoredFieldSelectionEmitsDeprecationBeforeNextMajor(): void
+    {
+        $triggerer = $this->createMock(Triggerer::class);
+        $triggerer->expects($this->once())->method('deprecation')->with(
+            '',
+            '',
+            'Requesting the field "api_aware_association_test.exposed.hidden.id" is deprecated because it traverses an association that is not available in the current API scope. It is ignored in 6.7 and will be rejected with HTTP 400 and FRAMEWORK__ACCESSOR_NOT_ALLOWED in 6.8. Remove it from the requested fields.',
+        );
+        $previousTriggerer = Feature::$triggerer;
+        $previousEmitDeprecations = Feature::$emitDeprecations;
+        $this->setEnvVars(['TESTS_RUNNING' => false]);
+        Feature::$triggerer = $triggerer;
+        Feature::$emitDeprecations = true;
+
+        try {
+            $criteria = $this->requestCriteriaBuilder->fromArray([
+                'fields' => ['exposed.hidden.id'],
+            ], new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+            static::assertSame([], $criteria->getFields());
+        } finally {
+            Feature::$triggerer = $previousTriggerer;
+            Feature::$emitDeprecations = $previousEmitDeprecations;
+        }
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testNonVisibleAssociationFilterIsStillRejectedBeforeNextMajor(): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::accessorNotAllowedInApiScope('api_aware_association_test.hidden.exposedId'));
+
+        $this->requestCriteriaBuilder->fromArray([
+            'filter' => [['type' => 'equals', 'field' => 'hidden.exposedId', 'value' => Uuid::randomHex()]],
+        ], new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+    }
+
+    public function testApiAwareAssociationIsAcceptedForStoreApi(): void
+    {
+        $payload = [
+            'associations' => [
+                'exposed' => [
+                    'associations' => ['exposed' => []],
+                ],
+            ],
+        ];
+
+        $criteria = $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertTrue($criteria->hasAssociation('exposed'));
+        static::assertTrue($criteria->getAssociation('exposed')->hasAssociation('exposed'));
+    }
+
+    public function testAssociationAddedServerSideIsNotRejected(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAssociation('hidden');
+
+        $criteria = $this->requestCriteriaBuilder->fromArray(['limit' => 1], $criteria, $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertTrue($criteria->hasAssociation('hidden'));
+    }
+
+    public function testAssociationWithoutApiAwareIsAcceptedForAdminApi(): void
+    {
+        $payload = ['associations' => ['hidden' => []]];
+
+        $context = new Context(new AdminApiSource(Uuid::randomHex()));
+
+        $criteria = $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->getApiAwareAssociationDefinition(), $context);
+
+        static::assertTrue($criteria->hasAssociation('hidden'));
+    }
+
+    public function testApiAwareAssociationInFieldsIsAcceptedForStoreApi(): void
+    {
+        $criteria = $this->requestCriteriaBuilder->fromArray(['fields' => ['id', 'exposed.exposed.id']], new Criteria(), $this->getApiAwareAssociationDefinition(), $this->createStoreApiContext());
+
+        static::assertSame(['id', 'exposed.exposed.id'], $criteria->getFields());
+    }
+
+    public function testAssociationInFieldsWithoutApiAwareIsAcceptedForAdminApi(): void
+    {
+        $context = new Context(new AdminApiSource(Uuid::randomHex()));
+
+        $criteria = $this->requestCriteriaBuilder->fromArray(['fields' => ['hidden.id']], new Criteria(), $this->getApiAwareAssociationDefinition(), $context);
+
+        static::assertSame(['hidden.id'], $criteria->getFields());
+    }
+
+    /**
+     * Partial loading turns `stateMachineState.orders` into a loaded association, which the `associations`
+     * parameter already rejects for the Store API.
+     */
+    public function testOrdersOfAnOrderStateCannotBeLoadedThroughFields(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [new OrderDefinition(), new StateMachineStateDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $aggregationParser = new AggregationParser();
+        $builder = new RequestCriteriaBuilder(
+            $aggregationParser,
+            new ApiCriteriaValidator($registry),
+            new CriteriaArrayConverter($aggregationParser),
+            new CompressedCriteriaDecoder(),
+        );
+
+        $this->expectExceptionObject(DataAbstractionLayerException::accessorNotAllowedInApiScope('orders'));
+
+        $builder->fromArray(['fields' => ['stateMachineState.orders.orderNumber']], new Criteria(), $registry->get(OrderDefinition::class), $this->createStoreApiContext());
+    }
+
     public function testInvalidAssociationsCriteria(): void
     {
         $payload = [
@@ -568,7 +922,7 @@ class RequestCriteriaBuilderTest extends TestCase
 
         $criteria = $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
 
-        static::assertEmpty($criteria->getAssociations());
+        static::assertCount(0, $criteria->getAssociations());
     }
 
     #[DataProvider('providerTotalCount')]
@@ -644,6 +998,30 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertSame($expectedLimit, $criteria->getLimit());
     }
 
+    public function testPageOffsetUsesFallbackLimitWhenRequestHasNoLimit(): void
+    {
+        $aggregationParser = new AggregationParser();
+        $maxLimit = 500;
+
+        $builder = new RequestCriteriaBuilder(
+            $aggregationParser,
+            new ApiCriteriaValidator($this->staticDefinitionRegistry),
+            new CriteriaArrayConverter($aggregationParser),
+            new CompressedCriteriaDecoder(),
+            $maxLimit
+        );
+
+        $criteria = $builder->fromArray(
+            ['page' => 2],
+            new Criteria(),
+            $this->staticDefinitionRegistry->get(ProductDefinition::class),
+            Context::createDefaultContext()
+        );
+
+        static::assertSame($maxLimit, $criteria->getLimit());
+        static::assertSame($maxLimit, $criteria->getOffset());
+    }
+
     public static function providerPaging(): \Generator
     {
         yield 'offset correctly calculated' => [
@@ -675,17 +1053,14 @@ class RequestCriteriaBuilderTest extends TestCase
      * @param array<string, mixed> $pagingPayload
      */
     #[DataProvider('providerInvalidPaging')]
-    public function testInvalidPaging(array $pagingPayload, string $expectedExceptionCode, string $path): void
+    public function testInvalidPaging(array $pagingPayload, InvalidPageQueryException|InvalidLimitQueryException $expected, string $pointer): void
     {
         $wasThrown = false;
 
         try {
             $this->requestCriteriaBuilder->fromArray($pagingPayload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
         } catch (SearchRequestException $e) {
-            $sortException = $e->getErrors()->current();
-            static::assertSame($expectedExceptionCode, $sortException['code']);
-            static::assertSame('400', $sortException['status']);
-            static::assertSame($path, $sortException['source']['pointer']);
+            self::assertSingleInnerException($e, $expected, $pointer);
 
             $wasThrown = true;
         }
@@ -697,59 +1072,147 @@ class RequestCriteriaBuilderTest extends TestCase
     {
         yield 'empty page' => [
             ['page' => '', 'limit' => 10],
-            'FRAMEWORK__INVALID_PAGE_QUERY',
+            new InvalidPageQueryException('(empty)'),
             '/page',
         ];
 
         yield 'negative page' => [
             ['page' => '-3', 'limit' => 10],
-            'FRAMEWORK__INVALID_PAGE_QUERY',
+            new InvalidPageQueryException(-3),
             '/page',
         ];
 
         yield 'page is string' => [
             ['page' => 'foo', 'limit' => 10],
-            'FRAMEWORK__INVALID_PAGE_QUERY',
+            new InvalidPageQueryException('foo'),
             '/page',
         ];
 
         yield 'negative limit' => [
             ['page' => '3', 'limit' => '-10'],
-            'FRAMEWORK__INVALID_LIMIT_QUERY',
+            new InvalidLimitQueryException(-10),
             '/limit',
         ];
 
         yield 'empty limit' => [
             ['page' => '3', 'limit' => ''],
-            'FRAMEWORK__INVALID_LIMIT_QUERY',
+            new InvalidLimitQueryException('(empty)'),
             '/limit',
         ];
 
         yield 'limit is string' => [
             ['page' => '3', 'limit' => 'foo'],
-            'FRAMEWORK__INVALID_LIMIT_QUERY',
+            new InvalidLimitQueryException('foo'),
             '/limit',
         ];
     }
 
-    public function testSimpleFilterAddsExceptionWithArrayInValue(): void
+    /**
+     * @param array<string, mixed> $aggregation
+     */
+    #[DataProvider('invalidAggregationProvider')]
+    public function testInvalidAggregation(array $aggregation, string $message, string $pointer): void
+    {
+        try {
+            $this->requestCriteriaBuilder->fromArray(
+                ['aggregations' => [['name' => 'agg'] + $aggregation]],
+                new Criteria(),
+                $this->staticDefinitionRegistry->get(ProductDefinition::class),
+                Context::createDefaultContext()
+            );
+        } catch (SearchRequestException $e) {
+            $errors = iterator_to_array($e->getErrors(), false);
+            static::assertCount(1, $errors);
+            static::assertSame($message, $errors[0]['detail']);
+            static::assertSame($pointer, $errors[0]['source']['pointer']);
+
+            return;
+        }
+
+        static::fail('Expected a SearchRequestException');
+    }
+
+    public static function invalidAggregationProvider(): \Generator
+    {
+        $missingField = 'The aggregation should contain a "field".';
+        $missingFilter = 'The aggregation should contain an array of filters in property "filter".';
+
+        yield 'missing field' => [['type' => 'terms'], $missingField, '/aggregations/0/terms/field'];
+        yield 'empty field' => [['type' => 'terms', 'field' => ''], $missingField, '/aggregations/0/terms/field'];
+        yield 'non string field' => [['type' => 'terms', 'field' => 5], $missingField, '/aggregations/0/terms/field'];
+        yield 'missing filter' => [['type' => 'filter', 'aggregation' => ['name' => 'nested', 'type' => 'count', 'field' => 'id']], $missingFilter, '/aggregations/0/filter/field'];
+        yield 'non array filter' => [['type' => 'filter', 'filter' => 'name', 'aggregation' => ['name' => 'nested', 'type' => 'count', 'field' => 'id']], $missingFilter, '/aggregations/0/filter/field'];
+        yield 'missing nested aggregation' => [['type' => 'filter', 'filter' => [['type' => 'equals', 'field' => 'name', 'value' => 'foo']]], $missingFilter, '/aggregations/0/filter/field'];
+        yield 'non array nested aggregation' => [['type' => 'filter', 'filter' => [['type' => 'equals', 'field' => 'name', 'value' => 'foo']], 'aggregation' => 'count'], $missingFilter, '/aggregations/0/filter/field'];
+    }
+
+    public function testSimpleFilterAddsExceptionWithBlankKey(): void
     {
         $payload = [
             'filter' => [
-                'name' => ['test'],
+                'name' => 'test',
+                '' => 'test',
             ],
         ];
 
-        $this->expectException(SearchRequestException::class);
+        $pointer = '/filter/1';
+        $expected = DataAbstractionLayerException::invalidFilterQuery('The key for filter at position "1" must not be blank.', $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
 
         try {
             $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
         } catch (SearchRequestException $e) {
-            $error = $e->getErrors()->current();
+            self::assertSingleInnerException($e, $expected, $pointer);
 
-            static::assertSame('FRAMEWORK__INVALID_FILTER_QUERY', $error['code']);
-            static::assertSame('The value for filter "name" must be scalar.', $error['detail']);
-            static::assertSame('400', $error['status']);
+            throw $e;
+        }
+    }
+
+    public function testSimpleFilterAddsExceptionWithBlankValue(): void
+    {
+        $field = 'name';
+        $payload = [
+            'filter' => [
+                $field => '',
+            ],
+        ];
+
+        $pointer = '/filter/' . $field;
+        $expected = DataAbstractionLayerException::invalidFilterQuery(\sprintf('The value for filter "%s" must not be blank.', $field), $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
+
+            throw $e;
+        }
+    }
+
+    public function testSimpleFilterAddsExceptionWithArrayInValue(): void
+    {
+        $field = 'name';
+        $payload = [
+            'filter' => [
+                $field => ['test'],
+            ],
+        ];
+
+        $pointer = '/filter/' . $field;
+        $expected = DataAbstractionLayerException::invalidFilterQuery(\sprintf('The value for filter "%s" must be scalar.', $field), $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
 
             throw $e;
         }
@@ -763,16 +1226,105 @@ class RequestCriteriaBuilderTest extends TestCase
             ],
         ];
 
-        $this->expectException(SearchRequestException::class);
+        $pointer = '/filter/0';
+        $expected = DataAbstractionLayerException::invalidFilterQuery('The filter parameter has to be an array.', $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
 
         try {
             $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
         } catch (SearchRequestException $e) {
-            $error = $e->getErrors()->current();
+            self::assertSingleInnerException($e, $expected, $pointer);
 
-            static::assertSame('FRAMEWORK__INVALID_FILTER_QUERY', $error['code']);
-            static::assertSame('The filter parameter has to be an array.', $error['detail']);
-            static::assertSame('400', $error['status']);
+            throw $e;
+        }
+    }
+
+    public function testFilterElementIsNotArray(): void
+    {
+        $payload = [
+            'filter' => 123,
+        ];
+
+        $pointer = '/filter';
+        $expected = DataAbstractionLayerException::invalidFilterQuery('The filter parameter has to be a list of filters.', $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
+
+            throw $e;
+        }
+    }
+
+    public function testSimplePostFilterAddsExceptionWithArrayInValue(): void
+    {
+        $field = 'name';
+        $payload = [
+            'post-filter' => [
+                $field => ['test'],
+            ],
+        ];
+
+        $pointer = '/post-filter/' . $field;
+        $expected = DataAbstractionLayerException::invalidFilterQuery(\sprintf('The value for post-filter "%s" must be scalar.', $field), $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
+
+            throw $e;
+        }
+    }
+
+    public function testPostFilterElementIsInvalid(): void
+    {
+        $payload = [
+            'post-filter' => [
+                0 => 'test',
+            ],
+        ];
+
+        $pointer = '/post-filter/0';
+        $expected = DataAbstractionLayerException::invalidFilterQuery('The post-filter parameter has to be an array.', $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
+
+            throw $e;
+        }
+    }
+
+    public function testPostFilterElementIsNotArray(): void
+    {
+        $payload = [
+            'post-filter' => 123,
+        ];
+
+        $pointer = '/post-filter';
+        $expected = DataAbstractionLayerException::invalidFilterQuery('The post-filter parameter has to be a list of filters.', $pointer);
+        static::assertInstanceOf(InvalidFilterQueryException::class, $expected);
+
+        $this->expectExceptionObject(new SearchRequestException([$pointer => [$expected]]));
+
+        try {
+            $this->requestCriteriaBuilder->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+        } catch (SearchRequestException $e) {
+            self::assertSingleInnerException($e, $expected, $pointer);
 
             throw $e;
         }
@@ -801,7 +1353,7 @@ class RequestCriteriaBuilderTest extends TestCase
         $request = new Request(request: $payload);
         $request->setMethod(Request::METHOD_POST);
 
-        static::expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('includes', 'string'));
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('includes', 'string'));
 
         $this->requestCriteriaBuilder->handleRequest(
             $request,
@@ -834,7 +1386,7 @@ class RequestCriteriaBuilderTest extends TestCase
         $request = new Request([], $payload, [], [], []);
         $request->setMethod(Request::METHOD_POST);
 
-        static::expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('excludes', 'string'));
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('excludes', 'string'));
 
         $this->requestCriteriaBuilder->handleRequest(
             $request,
@@ -891,6 +1443,25 @@ class RequestCriteriaBuilderTest extends TestCase
             'data' => ['headerValue' => 'anything'],
             'expectedState' => false,
         ];
+    }
+
+    public function testIncludeSearchInfoHeaderIsReadWithCompressedCriteria(): void
+    {
+        $request = new Request([
+            '_criteria' => self::gzipAndBase64UrlEncode(json_encode(['limit' => 5], \JSON_THROW_ON_ERROR)),
+        ]);
+        $request->setMethod(Request::METHOD_GET);
+        $request->headers->set(PlatformRequest::HEADER_INCLUDE_SEARCH_INFO, '0');
+
+        $criteria = $this->requestCriteriaBuilder->handleRequest(
+            $request,
+            new Criteria(),
+            $this->staticDefinitionRegistry->get(ProductDefinition::class),
+            Context::createDefaultContext()
+        );
+
+        static::assertSame(5, $criteria->getLimit());
+        static::assertTrue($criteria->hasState(Criteria::STATE_DISABLE_SEARCH_INFO));
     }
 
     public function testCompressedCriteriaParameter(): void
@@ -970,6 +1541,61 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertSame(['product.active'], $filter->getFields());
     }
 
+    public function testIndividualParametersAreKeptNextToCompressedCriteria(): void
+    {
+        $encodedCriteria = self::gzipAndBase64UrlEncode(json_encode([
+            'filter' => [
+                ['type' => 'equals', 'field' => 'active', 'value' => true],
+            ],
+        ], \JSON_THROW_ON_ERROR));
+
+        $request = new Request([
+            '_criteria' => $encodedCriteria,
+            'limit' => '10',
+            'page' => '2',
+        ]);
+        $request->setMethod(Request::METHOD_GET);
+
+        $criteria = $this->requestCriteriaBuilder->handleRequest(
+            $request,
+            new Criteria(),
+            $this->staticDefinitionRegistry->get(ProductDefinition::class),
+            Context::createDefaultContext()
+        );
+
+        static::assertSame(10, $criteria->getLimit());
+        static::assertSame(10, $criteria->getOffset());
+        static::assertCount(1, $criteria->getFilters());
+    }
+
+    public function testCompressedCriteriaFieldReplacesTheIndividualParameterAsAWhole(): void
+    {
+        $encodedCriteria = self::gzipAndBase64UrlEncode(json_encode([
+            'filter' => [
+                ['type' => 'equals', 'field' => 'active', 'value' => true],
+            ],
+        ], \JSON_THROW_ON_ERROR));
+
+        $request = new Request([
+            '_criteria' => $encodedCriteria,
+            'filter' => [
+                ['type' => 'equals', 'field' => 'name', 'value' => 'test'],
+                ['type' => 'equals', 'field' => 'stock', 'value' => '1'],
+            ],
+        ]);
+        $request->setMethod(Request::METHOD_GET);
+
+        $criteria = $this->requestCriteriaBuilder->handleRequest(
+            $request,
+            new Criteria(),
+            $this->staticDefinitionRegistry->get(ProductDefinition::class),
+            Context::createDefaultContext()
+        );
+
+        static::assertCount(1, $criteria->getFilters(), 'The filters of both sources must not be mixed');
+        static::assertSame(['product.active'], $criteria->getFilters()[0]->getFields());
+    }
+
     #[WithoutErrorHandler]
     public function testInvalidCompressedCriteriaParameterThrowsException(): void
     {
@@ -1024,11 +1650,87 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertContains('height', $includes['media']);
     }
 
+    private static function assertSingleInnerException(
+        SearchRequestException $exception,
+        InvalidFilterQueryException|InvalidSortQueryException|InvalidLimitQueryException|InvalidPageQueryException $expected,
+        string $pointer
+    ): void {
+        $errors = iterator_to_array($exception->getErrors(), false);
+        static::assertCount(1, $errors);
+
+        $error = $errors[0];
+
+        static::assertSame($expected->getErrorCode(), $error['code']);
+        static::assertSame($expected->getMessage(), $error['detail']);
+        static::assertSame((string) $expected->getStatusCode(), $error['status']);
+        static::assertSame($pointer, $error['source']['pointer']);
+    }
+
     private static function gzipAndBase64UrlEncode(string $data): string
     {
         $gzippedData = gzencode($data);
         static::assertNotFalse($gzippedData, 'Gzip compressing failed');
 
         return Base64::urlEncode($gzippedData);
+    }
+
+    private function getApiAwareAssociationDefinition(): EntityDefinition
+    {
+        return $this->staticDefinitionRegistry->get(ApiAwareAssociationDefinition::class);
+    }
+
+    private function createStoreApiContext(): Context
+    {
+        return new Context(new SalesChannelApiSource(Uuid::randomHex()));
+    }
+}
+
+/**
+ * @internal
+ */
+class ApiAwareAssociationDefinition extends EntityDefinition
+{
+    final public const ENTITY_NAME = 'api_aware_association_test';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required(), new ApiAware()),
+            (new FkField('exposed_id', 'exposedId', ApiAwareReferenceDefinition::class))->addFlags(new ApiAware()),
+            (new FkField('hidden_id', 'hiddenId', ApiAwareReferenceDefinition::class))->addFlags(new ApiAware()),
+            (new FkField('admin_only_id', 'adminOnlyId', ApiAwareReferenceDefinition::class))->addFlags(new ApiAware()),
+            (new ManyToOneAssociationField('exposed', 'exposed_id', ApiAwareReferenceDefinition::class, 'id', false))->addFlags(new ApiAware()),
+            new ManyToOneAssociationField('hidden', 'hidden_id', ApiAwareReferenceDefinition::class, 'id', false),
+            (new ManyToOneAssociationField('adminOnly', 'admin_only_id', ApiAwareReferenceDefinition::class, 'id', false))->addFlags(new ApiAware(AdminApiSource::class)),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class ApiAwareReferenceDefinition extends EntityDefinition
+{
+    final public const ENTITY_NAME = 'api_aware_reference_test';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required(), new ApiAware()),
+            (new FkField('exposed_id', 'exposedId', self::class))->addFlags(new ApiAware()),
+            (new FkField('hidden_id', 'hiddenId', self::class))->addFlags(new ApiAware()),
+            (new ManyToOneAssociationField('exposed', 'exposed_id', self::class, 'id', false))->addFlags(new ApiAware()),
+            new ManyToOneAssociationField('hidden', 'hidden_id', self::class, 'id', false),
+        ]);
     }
 }

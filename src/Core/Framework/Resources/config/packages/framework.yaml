@@ -2,7 +2,7 @@ parameters:
     messenger.default_transport_name: 'v65'
     env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=false'
     env(MESSENGER_TRANSPORT_LOW_PRIORITY_DSN): 'doctrine://default?auto_setup=false&queue_name=low_priority'
-    env(MESSENGER_TRANSPORT_FAILURE_DSN): 'doctrine://default?queue_name=failed&auto_setup=false'
+    env(MESSENGER_TRANSPORT_FAILURE_DSN): 'doctrine://default?auto_setup=false&queue_name=failed'
     env(MAILER_DSN): 'null://null'
     env(LOCK_DSN): 'flock'
     '.container.dumper.inline_class_loader': false
@@ -32,6 +32,8 @@ framework:
         email_validation_mode: html5
     default_locale:  en_GB
     http_method_override: true
+    # HTML forms submit GET or POST; retain overrides for PUT, PATCH and DELETE form actions.
+    allowed_http_method_override: ['PUT', 'PATCH', 'DELETE']
     mailer:
         message_bus: false
         dsn: '%env(MAILER_DSN)%'
@@ -53,6 +55,10 @@ framework:
             cache.tags:
                 adapter: cache.app
             cache.rate_limiter:
+                adapter: cache.app
+            cache.double_submit:
+                adapter: cache.app
+            cache.app_url_verification:
                 adapter: cache.app
     messenger:
         failure_transport: failed
@@ -120,6 +126,8 @@ framework:
             log_level: notice
         Shopware\Core\Checkout\Cart\Exception\CustomerNotLoggedInException:
             log_level: notice
+        Shopware\Core\Framework\Routing\Exception\CustomerNotLoggedInRoutingException:
+            log_level: notice
         Shopware\Core\Checkout\Customer\Exception\AddressNotFoundException:
             log_level: notice
         Shopware\Core\Checkout\Customer\Exception\BadCredentialsException:
@@ -143,8 +151,6 @@ framework:
         Shopware\Core\Checkout\Customer\Exception\CustomerWishlistNotFoundException:
             log_level: notice
         Shopware\Core\Checkout\Customer\Exception\DuplicateWishlistProductException:
-            log_level: notice
-        Shopware\Core\Checkout\Payment\Exception\TokenInvalidatedException:
             log_level: notice
         Shopware\Core\Checkout\Order\Exception\EmptyCartException:
             log_level: notice
@@ -180,8 +186,6 @@ framework:
             log_level: notice
         Shopware\Core\Framework\Uuid\Exception\InvalidUuidException:
             log_level: notice
-        Shopware\Core\Framework\Routing\Exception\MissingRequestParameterException:
-            log_level: notice
         Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException:
             log_level: notice
         Shopware\Core\Framework\Store\Exception\ExtensionUpdateRequiresConsentAffirmationException:
@@ -206,23 +210,15 @@ framework:
             log_level: notice
         Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException:
             log_level: notice
-        Shopware\Core\Content\LandingPage\Exception\LandingPageNotFoundException:
-            log_level: notice
         Shopware\Core\Content\Product\SalesChannel\Exception\ProductSortingNotFoundException:
             log_level: notice
         Shopware\Core\Framework\Routing\Exception\SalesChannelNotFoundException:
-            log_level: notice
-        Shopware\Core\Content\ImportExport\Exception\UnexpectedFileTypeException:
             log_level: notice
         Shopware\Core\Content\ImportExport\Exception\InvalidFileAccessTokenException:
             log_level: notice
         Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException:
             log_level: notice
         Shopware\Core\Framework\App\Exception\AppRegistrationException:
-            log_level: notice
-        Shopware\Core\System\CustomEntity\Exception\CustomEntityNotFoundException:
-            log_level: notice
-        Shopware\Core\System\SystemConfig\Exception\ConfigurationNotFoundException:
             log_level: notice
         Shopware\Core\Content\Seo\Exception\InvalidTemplateException:
             log_level: notice

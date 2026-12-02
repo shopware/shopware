@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import ShopwareError from 'src/core/data/ShopwareError';
 import Entity from 'src/core/data/entity.data';
+import EntityValidationService from 'src/app/service/entity-validation.service';
 
 /**
  * @sw-package checkout
@@ -90,7 +91,29 @@ async function createWrapper() {
     });
 }
 
+const MANAGED_FLAG_FIELDS = ['company', 'countryStateId', 'zipcode'];
+
 describe('module/sw-customer/page/sw-customer-address-form', () => {
+    let flagSnapshot = {};
+
+    beforeEach(() => {
+        const definition = Shopware.EntityDefinition.get('customer_address');
+
+        flagSnapshot = Object.fromEntries(
+            MANAGED_FLAG_FIELDS.map((field) => [field, definition.properties[field].flags.required]),
+        );
+    });
+
+    afterEach(() => {
+        const definition = Shopware.EntityDefinition.get('customer_address');
+
+        MANAGED_FLAG_FIELDS.forEach((field) => {
+            definition.properties[field].flags.required = flagSnapshot[field];
+        });
+
+        Shopware.Store.get('error').resetApiErrors();
+    });
+
     it('should exclude the default salutation from selectable salutations', async () => {
         const wrapper = await createWrapper();
         const criteria = wrapper.vm.salutationCriteria;
@@ -178,7 +201,9 @@ describe('module/sw-customer/page/sw-customer-address-form', () => {
             customer: {
                 company: 'shopware',
             },
-            address: {},
+            address: new Entity('1', 'customer_address', {
+                id: '1',
+            }),
         });
 
         expect(wrapper.find('label[for="sw-field--address-company"]').exists()).toBeTruthy();
@@ -220,8 +245,8 @@ describe('module/sw-customer/page/sw-customer-address-form', () => {
 
         const definition = Shopware.EntityDefinition.get('customer_address');
 
-        expect(definition.properties.zipcode.flags?.required).toBeUndefined();
-        expect(definition.properties.countryStateId.flags?.required).toBeUndefined();
+        expect(definition.properties.zipcode.flags?.required).toBe(false);
+        expect(definition.properties.countryStateId.flags?.required).toBe(false);
 
         await wrapper.setData({
             country: {
@@ -236,24 +261,106 @@ describe('module/sw-customer/page/sw-customer-address-form', () => {
         expect(definition.properties.countryStateId.flags?.required).toBe(true);
     });
 
-    it('should dispatch error/removeApiError based on the configuration of the country', async () => {
-        // spy for the removeApiError method
+    /**
+     * Country-dependent required flags leaked from a previously edited address into the next one.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
+    describe('country dependent required fields', () => {
+        /** @regression */
+        it('should not inherit the required flags of a previously edited address', async () => {
+            const definition = Shopware.EntityDefinition.get('customer_address');
+
+            definition.properties.zipcode.flags.required = true;
+            definition.properties.countryStateId.flags.required = true;
+
+            await createWrapper();
+
+            await flushPromises();
+
+            expect(definition.properties.zipcode.flags.required).toBe(false);
+            expect(definition.properties.countryStateId.flags.required).toBe(false);
+        });
+
+        /** @regression */
+        it('should reset the country dependent required flags when the form is closed', async () => {
+            const wrapper = await createWrapper();
+
+            const definition = Shopware.EntityDefinition.get('customer_address');
+
+            await wrapper.setData({
+                country: {
+                    postalCodeRequired: true,
+                    forceStateInRegistration: true,
+                },
+            });
+
+            await flushPromises();
+
+            expect(definition.properties.zipcode.flags.required).toBe(true);
+            expect(definition.properties.countryStateId.flags.required).toBe(true);
+
+            wrapper.unmount();
+
+            expect(definition.properties.zipcode.flags.required).toBe(false);
+            expect(definition.properties.countryStateId.flags.required).toBe(false);
+        });
+
+        /**
+         * Required-field errors persisted after switching to a country that does not require the fields.
+         * @regression
+         */
+        it('should drop the required field errors when the country stops requiring the fields', async () => {
+            const wrapper = await createWrapper();
+            const errorStore = Shopware.Store.get('error');
+
+            await wrapper.setData({
+                country: {
+                    postalCodeRequired: true,
+                    forceStateInRegistration: true,
+                },
+            });
+
+            await flushPromises();
+
+            ['zipcode', 'countryStateId'].forEach((field) => {
+                errorStore.addApiError({
+                    expression: `customer_address.1.${field}`,
+                    error: new ShopwareError({ code: EntityValidationService.ERROR_CODE_REQUIRED }),
+                });
+            });
+
+            await wrapper.setData({
+                country: {
+                    postalCodeRequired: false,
+                    forceStateInRegistration: false,
+                },
+            });
+
+            expect(errorStore.getApiError(wrapper.vm.address, 'zipcode')).toBeNull();
+            expect(errorStore.getApiError(wrapper.vm.address, 'countryStateId')).toBeNull();
+        });
+    });
+
+    it('should keep a server reported error when the form is mounted and when it is closed', async () => {
         const errorStore = Shopware.Store.get('error');
-        jest.spyOn(errorStore, 'removeApiError');
+
+        errorStore.addApiError({
+            expression: 'customer_address.1.zipcode',
+            error: new ShopwareError({ code: 'ZIPCODE_IS_TOO_LONG' }),
+        });
 
         const wrapper = await createWrapper();
 
-        await wrapper.setData({
-            country: {
-                postalCodeRequired: false,
-                forceStateInRegistration: false,
-            },
-        });
+        await flushPromises();
 
-        const address = wrapper.vm.address;
+        expect(errorStore.getApiError(wrapper.vm.address, 'zipcode')).toBeInstanceOf(ShopwareError);
 
-        expect(errorStore.removeApiError).toHaveBeenCalledWith(`${address.getEntityName()}.${address.id}.zipcode`);
-        expect(errorStore.removeApiError).toHaveBeenCalledWith(`${address.getEntityName()}.${address.id}.countryStateId`);
+        wrapper.unmount();
+
+        expect(errorStore.getApiError({ getEntityName: () => 'customer_address', id: '1' }, 'zipcode')).toBeInstanceOf(
+            ShopwareError,
+        );
     });
 
     it('should set customer company for new customer', async () => {
@@ -267,6 +374,11 @@ describe('module/sw-customer/page/sw-customer-address-form', () => {
         expect(wrapper.vm.customer.company).toBe('bar');
     });
 
+    /**
+     * Changing an address company overwrote the customer's company.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/11357
+     */
     it('should not change customer company for existing customer', async () => {
         const wrapper = await createWrapper();
 

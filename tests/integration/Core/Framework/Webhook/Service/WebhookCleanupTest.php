@@ -5,18 +5,21 @@ namespace Shopware\Tests\Integration\Core\Framework\Webhook\Service;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Outbox\StreamLockService;
 use Shopware\Core\Framework\Webhook\Service\WebhookCleanup;
+use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
  */
+#[Package('framework')]
 class WebhookCleanupTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -44,6 +47,7 @@ class WebhookCleanupTest extends TestCase
         $this->insertLog('running_old', $afterLifetime, WebhookEventLogDefinition::STATUS_RUNNING);
         $this->insertLog('success_old', $afterLifetime, WebhookEventLogDefinition::STATUS_SUCCESS);
         $this->insertLog('failed_very_old', $afterDoubleLifetime, WebhookEventLogDefinition::STATUS_FAILED);
+        $this->insertLog('not_permitted_old', $afterLifetime, WebhookEventLogDefinition::STATUS_NOT_PERMITTED);
         $this->insertLog('queued_old', $afterLifetime, WebhookEventLogDefinition::STATUS_QUEUED);
         $this->insertLog('queued_very_old', $afterDoubleLifetime, WebhookEventLogDefinition::STATUS_QUEUED);
 
@@ -81,15 +85,7 @@ class WebhookCleanupTest extends TestCase
         ]);
 
         // Active stream via raw inserts
-        $webhookId = Uuid::randomBytes();
-        $this->connection->insert('webhook', [
-            'id' => $webhookId,
-            'name' => 'active-hook',
-            'event_name' => 'product.written',
-            'url' => 'https://example.com/webhook',
-            'app_id' => null,
-            'created_at' => $mockedDate->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-        ]);
+        $webhookId = Uuid::fromHexToBytes(WebhookBuilder::withoutOwner()->insert($this->connection));
         $eventLogId = Uuid::randomBytes();
         $this->connection->insert('webhook_event_log', [
             'id' => $eventLogId,
@@ -142,15 +138,7 @@ class WebhookCleanupTest extends TestCase
         $this->connection->executeStatement('DELETE FROM webhook_event_log');
         $this->connection->executeStatement('DELETE FROM webhook');
 
-        $webhookId = Uuid::randomBytes();
-        $this->connection->insert('webhook', [
-            'id' => $webhookId,
-            'name' => 'queued-hook',
-            'event_name' => 'product.written',
-            'url' => 'https://example.com/webhook',
-            'app_id' => null,
-            'created_at' => $mockedDate->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-        ]);
+        $webhookId = Uuid::fromHexToBytes(WebhookBuilder::withoutOwner()->insert($this->connection));
 
         $eventLogId = Uuid::randomBytes();
         $oldQueuedAt = $mockedDate->modify('-3 hours')->format(Defaults::STORAGE_DATE_TIME_FORMAT);
@@ -194,7 +182,7 @@ class WebhookCleanupTest extends TestCase
             'delivery_status' => $status,
             'event_name' => $name,
             'webhook_name' => $name,
-            'url' => 'http://localhost',
+            'url' => 'http://127.0.0.1',
             'request_content' => '{}',
             'response_content' => '{}',
             'response_status_code' => 200,

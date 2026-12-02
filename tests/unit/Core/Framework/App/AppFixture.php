@@ -49,7 +49,6 @@ final class AppFixture
      */
     public static function createAppRepository(AppEntity ...$apps): StaticEntityRepository
     {
-        /** @var StaticEntityRepository<AppCollection> $repository */
         $repository = new StaticEntityRepository([new AppCollection($apps)]);
 
         return $repository;
@@ -69,10 +68,26 @@ final class AppFixture
             'translationCode' => $localeEntity,
         ]);
 
-        /** @var StaticEntityRepository<LanguageCollection> $repository */
         $repository = new StaticEntityRepository([new LanguageCollection([$languageEntity])]);
 
         return $repository;
+    }
+
+    public static function createManifest(string $name = 'testApp'): Manifest
+    {
+        return Manifest::createFromXml(<<<XML
+            <?xml version="1.0" encoding="UTF-8"?>
+            <manifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+                <meta>
+                    <name>{$name}</name>
+                    <label>{$name}</label>
+                    <author>shopware AG</author>
+                    <copyright>(c) by shopware AG</copyright>
+                    <version>1.0.0</version>
+                    <license>MIT</license>
+                </meta>
+            </manifest>
+            XML);
     }
 
     public static function createInstallContext(

@@ -26,8 +26,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [AdministrationRouteScope::ID]])]
 #[Package('fundamentals@framework')]
+#[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [AdministrationRouteScope::ID]])]
 class UserConfigController extends AbstractController
 {
     /**
@@ -92,12 +92,11 @@ class UserConfigController extends AbstractController
             throw ApiException::invalidAdminSource($source::class);
         }
 
-        $userId = $source->getUserId();
-        if (!$userId) {
+        if (!$source->isDirectUser()) {
             throw ApiException::userNotLoggedIn();
         }
 
-        return $userId;
+        return $source->getUserId();
     }
 
     /**

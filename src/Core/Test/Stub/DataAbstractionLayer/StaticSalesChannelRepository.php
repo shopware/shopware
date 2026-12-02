@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Test\Stub\DataAbstractionLayer;
 
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
@@ -46,6 +47,23 @@ class StaticSalesChannelRepository extends SalesChannelRepository
         }
     }
 
+    /**
+     * Pins the generic without a call-site annotation when the searches carry no typed
+     * collection to infer it from (empty list, id lists for searchIds, callables).
+     *
+     * @template TCollection of EntityCollection
+     *
+     * @param class-string<TCollection> $collectionClass used only to bind the template
+     * @param array<mixed> $searches
+     *
+     * @return StaticSalesChannelRepository<TCollection>
+     */
+    public static function of(string $collectionClass, array $searches = [], ?EntityDefinition $definition = null): self
+    {
+        /** @var StaticSalesChannelRepository<TCollection> */
+        return new self($searches, $definition);
+    }
+
     public function search(Criteria $criteria, SalesChannelContext $salesChannelContext): EntitySearchResult
     {
         $result = \array_shift($this->searches);
@@ -66,7 +84,7 @@ class StaticSalesChannelRepository extends SalesChannelRepository
         if ($result instanceof EntityCollection) {
             /** @var TEntityCollection $result */
             return new EntitySearchResult(
-                $this->getDummyEntityName(),
+                $this->getDummyEntityName($result),
                 $result->count(),
                 $result,
                 null,
@@ -119,11 +137,24 @@ class StaticSalesChannelRepository extends SalesChannelRepository
 
     public function aggregate(Criteria $criteria, SalesChannelContext $salesChannelContext): AggregationResultCollection
     {
-        throw new \Exception('Aggregate is not implemented in static repository');
+        $result = \array_shift($this->searches);
+
+        if (\is_callable($result)) {
+            $result = $result($criteria, $salesChannelContext);
+        }
+
+        if (!$result instanceof AggregationResultCollection) {
+            throw new \RuntimeException('Invalid mock repository configuration');
+        }
+
+        return $result;
     }
 
-    private function getDummyEntityName(): string
+    /**
+     * @param EntityCollection<Entity>|null $entities
+     */
+    private function getDummyEntityName(?EntityCollection $entities = null): string
     {
-        return $this->definition?->getEntityName() ?? 'mock';
+        return $this->definition?->getEntityName() ?? $entities?->first()?->getApiAlias() ?? 'mock';
     }
 }

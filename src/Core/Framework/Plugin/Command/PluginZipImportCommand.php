@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\Plugin\Command;
 
 use Composer\IO\ConsoleIO;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
-use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\NoPluginFoundInZipException;
@@ -17,12 +16,13 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
 
+#[Package('framework')]
 #[AsCommand(
     name: 'plugin:zip-import',
     description: 'Imports a plugin from a zip file',
 )]
-#[Package('framework')]
 class PluginZipImportCommand extends Command
 {
     /**
@@ -31,6 +31,9 @@ class PluginZipImportCommand extends Command
     public function __construct(
         private readonly PluginManagementService $pluginManagementService,
         private readonly PluginService $pluginService,
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed with the next major as it is unused
+         */
         protected CacheClearer $cacheClearer
     ) {
         parent::__construct();
@@ -52,19 +55,15 @@ class PluginZipImportCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $zipFile = $input->getArgument('zip-file');
-        $io = new ShopwareStyle($input, $output);
+        $io = new SymfonyStyle($input, $output);
         $io->title('Shopware Plugin Zip Import');
 
         try {
-            $type = $this->pluginManagementService->extractPluginZip($zipFile, (bool) $input->getOption('delete'));
+            $this->pluginManagementService->extractPluginZip($zipFile, (bool) $input->getOption('delete'));
         } catch (NoPluginFoundInZipException $e) {
             $io->error($e->getMessage());
 
             return self::FAILURE;
-        }
-
-        if ($type === PluginManagementService::PLUGIN) {
-            $this->cacheClearer->clearContainerCache();
         }
 
         $io->success('Successfully import zip file ' . basename((string) $zipFile));

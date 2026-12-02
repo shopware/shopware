@@ -8,8 +8,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\MigrationCollection;
 use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
+use Shopware\Core\Framework\Update\Services\VersionHistory;
 use Shopware\Core\Installer\Database\DatabaseMigrator;
 use Shopware\Core\Installer\Database\MigrationCollectionFactory;
 use Shopware\Core\Installer\Requirements\IniConfigReader;
@@ -20,6 +22,7 @@ use Symfony\Component\Clock\NativeClock;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(DatabaseMigrator::class)]
 class DatabaseMigratorTest extends TestCase
 {
@@ -96,6 +99,10 @@ class DatabaseMigratorTest extends TestCase
         $this->migrationCollection->expects($this->once())
             ->method('getExecutableDestructiveMigrations')
             ->willReturn(['migration']);
+
+        $this->connection->method('executeStatement')->willReturnCallback(
+            static fn () => static::fail('The install must not be recorded before all migrations ran.')
+        );
 
         $result = $this->databaseMigrator->migrate(0, $this->connection);
 
@@ -186,6 +193,15 @@ class DatabaseMigratorTest extends TestCase
             ->method('getExecutableDestructiveMigrations')
             ->willReturn([]);
 
+        $writtenConfig = [];
+        $this->connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params) use (&$writtenConfig): int {
+                $writtenConfig[$params['key']] = json_decode($params['value'], true);
+
+                return 1;
+            }
+        );
+
         $result = $this->databaseMigrator->migrate(6, $this->connection);
 
         static::assertSame([
@@ -193,6 +209,13 @@ class DatabaseMigratorTest extends TestCase
             'total' => 10,
             'isFinished' => true,
         ], $result);
+        static::assertSame(
+            [[Kernel::SHOPWARE_FALLBACK_VERSION, 'install']],
+            array_map(
+                static fn (array $entry) => [$entry['version'], $entry['type']],
+                $writtenConfig[VersionHistory::STORAGE_KEY],
+            ),
+        );
     }
 
     public static function maxExecutionTimeProvider(): \Generator

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import type { Plugin } from 'vite';
 import { findFilesRecursively } from '../utils';
@@ -20,12 +21,48 @@ export default function viteOverridePlugin(options: Options): Plugin {
 
     let overrideFiles = [] as string[];
 
+    // Sorted because the directory walk follows filesystem order, which differs between machines - and
+    // the generated entry numbers its imports in this order, so sorting keeps the emitted source byte-stable.
+    const findOverrideFiles = () => findFilesRecursively(root, pattern).sort();
+    // Editors and scaffolds create a file empty first; @vitejs/plugin-vue rejects an SFC without blocks.
+    // A build still imports empty files, so it keeps failing on them.
+    const findOverrideFilesWithContent = () =>
+        findOverrideFiles().filter((file) => fs.readFileSync(file, 'utf8').trim() !== '');
+
     return {
         name: 'shopware-vite-plugin-override-component',
 
-        configResolved() {
-            // Find all override files
-            overrideFiles = findFilesRecursively(root, pattern);
+        configResolved({ command }) {
+            overrideFiles = command === 'serve' ? findOverrideFilesWithContent() : findOverrideFiles();
+        },
+
+        /**
+         * The entry imports every override file with content found at startup, so adding or removing one,
+         * or giving an empty one content, changes the entry.
+         * The new entry registers the overrides again, which only a page reload can apply.
+         */
+        hotUpdate({ file }) {
+            if (this.environment.name !== 'client' || !pattern.test(file)) {
+                return undefined;
+            }
+
+            const discovered = findOverrideFilesWithContent();
+
+            if (discovered.join('\n') === overrideFiles.join('\n')) {
+                return undefined;
+            }
+
+            overrideFiles = discovered;
+            const entry = this.environment.moduleGraph.getModuleById(pluginEntryFile);
+
+            if (!entry) {
+                return undefined;
+            }
+
+            this.environment.moduleGraph.invalidateModule(entry);
+            this.environment.hot.send({ type: 'full-reload', path: '*' });
+
+            return [];
         },
 
         transform(code, id) {
@@ -38,16 +75,16 @@ export default function viteOverridePlugin(options: Options): Plugin {
 
             // Generate import statements for each override file
             const imports = overrideFiles
-                .map((file) => {
+                .map((file, index) => {
                     // Convert absolute path to relative path from entry file
                     const relativePath = path.relative(path.dirname(id), file);
 
                     // Ensure proper path separators
                     const importPath = relativePath.split(path.sep).join('/');
 
-                    // Get component name from file name and prefix with _ to avoid name conflicts
-                    const componentName = `_${path.basename(file, '.override.vue').replace(/[-_/\\:*?"<>|]/g, '')}`;
-                    componentNames.push(`${componentName}`);
+                    // Numbered, not path-derived: `foo-bar/sw-x` and `foo_bar/sw-x` sanitize to one name.
+                    const componentName = `_swOverride${index}`;
+                    componentNames.push(componentName);
 
                     return `import ${componentName} from './${importPath}';`;
                 })

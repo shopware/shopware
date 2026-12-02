@@ -18,11 +18,7 @@
         {% block sw_settings_product_feature_set_list_smart_bar_header_title %}
         <h2>
             {% block sw_settings_product_feature_set_list_smart_bar_header_title_text %}
-            {{ $t('sw-settings.index.title') }}
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="var(--scale-size-12)"
-            /> {{ $t('sw-settings-product-feature-sets.list.textHeadline') }}
+            {{ $t('sw-settings-product-feature-sets.list.textHeadline') }}
             {% endblock %}
         </h2>
         {% endblock %}
@@ -114,7 +110,7 @@
 
                     {% block sw_settings_product_feature_set_list_delete_modal %}
                     <sw-modal
-                        v-if="showDeleteModal"
+                        v-if="showDeleteModal === item.id"
                         :title="$t('global.default.warning')"
                         variant="small"
                         @modal-close="onCloseDeleteModal"

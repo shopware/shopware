@@ -21,6 +21,11 @@ use Shopware\Core\Framework\Event\SalesChannelAware;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\EventDispatcher\Event;
 
+/**
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Content\Flow\GenerateDocumentActionTest
+ */
 #[Package('checkout')]
 class OrderStateMachineStateChangeEvent extends Event implements SalesChannelAware, OrderAware, MailAware, CustomerAware, A11yRenderedDocumentAware, FlowEventAware
 {
@@ -53,7 +58,7 @@ class OrderStateMachineStateChangeEvent extends Event implements SalesChannelAwa
             }
 
             $this->mailRecipientStruct = new MailRecipientStruct([
-                $orderCustomer->getEmail() => $orderCustomer->getFirstName() . ' ' . $orderCustomer->getLastName(),
+                $orderCustomer->getEmail() => $orderCustomer->getDisplayName(),
             ]);
         }
 

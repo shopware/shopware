@@ -8,11 +8,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Filesystem\Adapter\LocalFactory;
 use Shopware\Core\Framework\Adapter\Filesystem\FilesystemFactory;
+use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Filesystem\Filesystem as SymfonyFilesystem;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(FilesystemFactory::class)]
 class FilesystemFactoryTest extends TestCase
 {
@@ -40,6 +42,21 @@ class FilesystemFactoryTest extends TestCase
             'config' => [
                 'root' => __DIR__,
             ],
+        ]);
+
+        static::assertSame(Visibility::PUBLIC, $adapter->visibility(''));
+    }
+
+    public function testCreateLocalAdapterIgnoresThemeVersionStrategyConfiguration(): void
+    {
+        $factory = new FilesystemFactory([new LocalFactory()]);
+        $adapter = $factory->factory([
+            'type' => 'local',
+            'visibility' => Visibility::PUBLIC,
+            'config' => [
+                'root' => __DIR__,
+            ],
+            'use_last_modified_version_strategy' => false,
         ]);
 
         static::assertSame(Visibility::PUBLIC, $adapter->visibility(''));

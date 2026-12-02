@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Webhook;
 
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,6 +16,15 @@ class WebhookException extends HttpException
     public const INVALID_DATA_MAPPING = 'FRAMEWORK__WEBHOOK_INVALID_DATA_MAPPING';
     public const UNKNOWN_DATA_TYPE = 'FRAMEWORK__WEBHOOK_UNKNOWN_DATA_TYPE';
     public const DUPLICATE_DESCRIBED_EVENT = 'FRAMEWORK__WEBHOOK_DUPLICATE_DESCRIBED_EVENT';
+    public const TARGET_NOT_ALLOWED = 'FRAMEWORK__WEBHOOK_TARGET_NOT_ALLOWED';
+    public const REDIRECT_TARGET_NOT_ALLOWED = 'FRAMEWORK__WEBHOOK_REDIRECT_TARGET_NOT_ALLOWED';
+    public const MAXIMUM_REDIRECTS_EXCEEDED = 'FRAMEWORK__WEBHOOK_MAXIMUM_REDIRECTS_EXCEEDED';
+    public const WEBHOOK_OWNER_MISSING = 'FRAMEWORK__WEBHOOK_OWNER_MISSING';
+    public const APP_WEBHOOK_NOT_MODIFIABLE = 'FRAMEWORK__APP_WEBHOOK_NOT_MODIFIABLE';
+    public const WEBHOOK_NOT_OWNED = 'FRAMEWORK__WEBHOOK_NOT_OWNED';
+    public const WEBHOOK_EVENT_NOT_PERMITTED = 'FRAMEWORK__WEBHOOK_EVENT_NOT_PERMITTED';
+    public const WEBHOOK_EVENT_PRIVILEGES_MISSING = 'FRAMEWORK__WEBHOOK_EVENT_PRIVILEGES_MISSING';
+    public const ACL_ROLE_USED_BY_WEBHOOK = 'FRAMEWORK__WEBHOOK_ACL_ROLE_USED_BY_WEBHOOK';
 
     public static function webhookFailedException(string $webhookId, \Throwable $e): self
     {
@@ -48,9 +58,43 @@ class WebhookException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
-     */
+    public static function targetNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::TARGET_NOT_ALLOWED,
+            'Webhook target is not allowed.'
+        );
+    }
+
+    public static function redirectTargetNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::REDIRECT_TARGET_NOT_ALLOWED,
+            'Redirect target is not allowed.'
+        );
+    }
+
+    public static function maximumRedirectsExceeded(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MAXIMUM_REDIRECTS_EXCEEDED,
+            'Maximum redirects exceeded.'
+        );
+    }
+
+    public static function webhookOwnerMissing(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::WEBHOOK_OWNER_MISSING,
+            'A webhook without an app can only be created by a user or an integration, which becomes its owner.'
+        );
+    }
+
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function invalidDataMapping(string $propertyName, string $className): self|\RuntimeException
     {
         return new self(
@@ -61,9 +105,7 @@ class WebhookException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
-     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function unknownEventDataType(string $type): self|\RuntimeException
     {
         return new self(
@@ -71,6 +113,49 @@ class WebhookException extends HttpException
             self::UNKNOWN_DATA_TYPE,
             'Unknown EventDataType: {{ type }}',
             ['type' => $type]
+        );
+    }
+
+    public static function appWebhookNotModifiable(string $webhookId): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::APP_WEBHOOK_NOT_MODIFIABLE,
+            'Webhook "{{ webhookId }}" belongs to an app and can only be changed by that app.',
+            ['webhookId' => $webhookId]
+        );
+    }
+
+    public static function webhookNotOwned(string $webhookId): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::WEBHOOK_NOT_OWNED,
+            'Webhook "{{ webhookId }}" can only be changed by its owner.',
+            ['webhookId' => $webhookId]
+        );
+    }
+
+    public static function webhookEventNotPermitted(string $eventName): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::WEBHOOK_EVENT_NOT_PERMITTED,
+            'Subscribing to event "{{ eventName }}" is not permitted.',
+            ['eventName' => $eventName]
+        );
+    }
+
+    /**
+     * @param list<string> $privileges
+     */
+    public static function webhookEventPrivilegesMissing(string $eventName, array $privileges): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::WEBHOOK_EVENT_PRIVILEGES_MISSING,
+            'Subscribing to event "{{ eventName }}" requires the privileges: {{ privileges }}.',
+            ['eventName' => $eventName, 'privileges' => implode(', ', $privileges)]
         );
     }
 
@@ -84,6 +169,19 @@ class WebhookException extends HttpException
                 'eventName' => $eventName,
                 'describer' => $describer,
             ]
+        );
+    }
+
+    /**
+     * @param list<string> $webhookNames
+     */
+    public static function aclRoleUsedByWebhook(string $roleId, array $webhookNames): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ACL_ROLE_USED_BY_WEBHOOK,
+            'Role "{{ roleId }}" is used by the webhooks {{ webhookNames }}. Remove it from them before deleting it.',
+            ['roleId' => $roleId, 'webhookNames' => '"' . implode('", "', $webhookNames) . '"', 'count' => \count($webhookNames)]
         );
     }
 }

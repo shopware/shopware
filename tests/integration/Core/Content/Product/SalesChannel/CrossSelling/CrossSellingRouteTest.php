@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\Product\SalesChannel\CrossSelling;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
@@ -17,6 +18,7 @@ use Shopware\Core\Content\Product\SalesChannel\CrossSelling\ProductCrossSellingR
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Content\ProductStream\Aggregate\ProductStreamFilter\ProductStreamFilterCollection;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilderInterface;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Context;
@@ -24,15 +26,19 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -41,7 +47,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * @internal
  */
-#[Group('slow')]
+#[Package('inventory')]
 #[Group('store-api')]
 class CrossSellingRouteTest extends TestCase
 {
@@ -144,6 +150,68 @@ class CrossSellingRouteTest extends TestCase
             static::assertGreaterThanOrEqual($lastPrice, $productPrice->getGross());
             $lastPrice = $productPrice->getGross();
         }
+    }
+
+    public function testLoadWithPartialDataLoadingEnabled(): void
+    {
+        // Regression test for https://github.com/shopware/shopware/issues/18587.
+        static::getContainer()->get(SystemConfigService::class)
+            ->set('core.listing.partialDataLoading', true);
+
+        $productId = Uuid::randomHex();
+
+        $productData = $this->getProductData($productId);
+        $productData['crossSellings'] = [[
+            'name' => 'Test Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'limit' => 3,
+            'productStreamId' => $this->createProductStream(),
+        ]];
+
+        $this->productRepository->create([$productData], $this->salesChannelContext->getContext());
+
+        $result = $this->route->load($productId, new Request(), $this->salesChannelContext, new Criteria())->getResult();
+
+        $element = $result->first();
+        static::assertNotNull($element);
+        static::assertSame(3, $element->getTotal());
+        static::assertCount(3, $element->getProducts());
+
+        foreach ($element->getProducts() as $crossSellingProduct) {
+            static::assertSame('Test', $crossSellingProduct->getName());
+            static::assertNotNull($crossSellingProduct->getCurrencyPrice(Defaults::CURRENCY));
+        }
+    }
+
+    public function testLoadIgnoresPartialFieldSelectionOfTheRequest(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $productData = $this->getProductData($productId);
+        $productData['crossSellings'] = [[
+            'name' => 'Test Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'limit' => 3,
+            'productStreamId' => $this->createProductStream(),
+        ]];
+
+        $this->productRepository->create([$productData], $this->salesChannelContext->getContext());
+
+        $this->browser->request('POST', $this->getUrl($productId), ['fields' => ['id', 'name']]);
+
+        $response = $this->browser->getResponse();
+        static::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+
+        $content = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertCount(1, $content);
+        static::assertArrayHasKey('products', $content[0]);
+        static::assertCount(3, $content[0]['products']);
+        static::assertArrayHasKey('productNumber', $content[0]['products'][0]);
     }
 
     public function testLoadForProductWithCloseoutAndFilterDisabled(): void
@@ -321,6 +389,135 @@ class CrossSellingRouteTest extends TestCase
         static::assertSame($expected, $properties);
     }
 
+    public function testLoadForProductWithProductCrossSellingAssignedProductsFiltersHiddenProducts(): void
+    {
+        $productId = Uuid::randomHex();
+        $visibleProduct = $this->getProductData();
+        $hiddenProduct = $this->getProductData();
+        $hiddenProduct['visibilities'] = [
+            ['salesChannelId' => $this->salesChannelContext->getSalesChannelId(), 'visibility' => ProductVisibilityDefinition::VISIBILITY_LINK],
+        ];
+
+        $this->productRepository->create([$visibleProduct, $hiddenProduct], $this->salesChannelContext->getContext());
+
+        $productData = $this->getProductData($productId);
+        $productData['crossSellings'] = [[
+            'name' => 'Test Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'limit' => 3,
+            'type' => 'productList',
+            'assignedProducts' => [
+                ['productId' => $visibleProduct['id'], 'position' => 1],
+                ['productId' => $hiddenProduct['id'], 'position' => 2],
+            ],
+        ]];
+
+        $this->productRepository->create([$productData], $this->salesChannelContext->getContext());
+
+        $result = $this->route->load($productId, new Request(), $this->salesChannelContext, new Criteria())->getResult();
+
+        $element = $result->first();
+        static::assertNotNull($element);
+        static::assertSame([$visibleProduct['id']], array_values(array_unique($element->getProducts()->getIds())));
+        static::assertNotNull($element->getCrossSelling()->getAssignedProducts());
+        static::assertCount(2, $element->getCrossSelling()->getAssignedProducts());
+    }
+
+    /**
+     * @param list<array{active: bool, closeout: bool, stock: int}> $variants
+     */
+    #[DataProvider('assignedParentProvider')]
+    public function testLoadForProductWithProductCrossSellingAssignedParent(array $variants, bool $hideCloseoutProducts, bool $expectParent): void
+    {
+        static::getContainer()->get(SystemConfigService::class)
+            ->set('core.listing.hideCloseoutProductsWhenOutOfStock', $hideCloseoutProducts);
+
+        $ids = new IdsCollection();
+        $salesChannelId = TestDefaults::SALES_CHANNEL;
+
+        $parent = (new ProductBuilder($ids, 'parent'))
+            ->price(10)
+            ->visibility($salesChannelId);
+
+        foreach ($variants as $index => $variant) {
+            $parent->variant(
+                (new ProductBuilder($ids, 'variant-' . $index))
+                    ->price(10)
+                    ->active($variant['active'])
+                    ->closeout($variant['closeout'])
+                    ->stock($variant['stock'])
+                    ->build()
+            );
+        }
+
+        $main = (new ProductBuilder($ids, 'main'))->price(10)->visibility($salesChannelId)->build();
+        $main['crossSellings'] = [[
+            'name' => 'Test Cross Selling',
+            'active' => true,
+            'type' => ProductCrossSellingDefinition::TYPE_PRODUCT_LIST,
+            'assignedProducts' => [
+                ['productId' => $ids->get('parent'), 'position' => 1],
+                ['productId' => $ids->get('simple'), 'position' => 2],
+            ],
+        ]];
+
+        $this->productRepository->create([
+            $parent->build(),
+            (new ProductBuilder($ids, 'simple'))->price(10)->visibility($salesChannelId)->build(),
+        ], Context::createDefaultContext());
+        $this->productRepository->create([$main], Context::createDefaultContext());
+
+        // variants inherit the visibilities of the parent, which requires a context that considers inheritance
+        $context = static::getContainer()->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), $salesChannelId);
+
+        $result = $this->route->load($ids->get('main'), new Request(), $context, new Criteria())->getResult();
+
+        $element = $result->first();
+        static::assertNotNull($element);
+
+        $expected = $expectParent ? [$ids->get('parent'), $ids->get('simple')] : [$ids->get('simple')];
+        static::assertSame($expected, array_values($element->getProducts()->getIds()));
+        static::assertSame(\count($expected), $element->getTotal());
+    }
+
+    /**
+     * @return iterable<string, array{list<array{active: bool, closeout: bool, stock: int}>, bool, bool}>
+     */
+    public static function assignedParentProvider(): iterable
+    {
+        yield 'all variants inactive' => [
+            [['active' => false, 'closeout' => false, 'stock' => 10], ['active' => false, 'closeout' => false, 'stock' => 10]],
+            false,
+            false,
+        ];
+
+        yield 'one variant active' => [
+            [['active' => false, 'closeout' => false, 'stock' => 10], ['active' => true, 'closeout' => false, 'stock' => 10]],
+            false,
+            true,
+        ];
+
+        yield 'all variants out-of-stock closeouts with hidden closeouts' => [
+            [['active' => true, 'closeout' => true, 'stock' => 0], ['active' => true, 'closeout' => true, 'stock' => 0]],
+            true,
+            false,
+        ];
+
+        yield 'all variants out-of-stock closeouts with visible closeouts' => [
+            [['active' => true, 'closeout' => true, 'stock' => 0], ['active' => true, 'closeout' => true, 'stock' => 0]],
+            false,
+            true,
+        ];
+
+        yield 'one closeout variant in stock with hidden closeouts' => [
+            [['active' => true, 'closeout' => true, 'stock' => 0], ['active' => true, 'closeout' => true, 'stock' => 5]],
+            true,
+            true,
+        ];
+    }
+
     public function testLoadForProductWithProductCrossSellingAssignedProductsOutOfStock(): void
     {
         // enable hideCloseoutProductsWhenOutOfStock filter
@@ -454,6 +651,88 @@ class CrossSellingRouteTest extends TestCase
         }
     }
 
+    public function testCrossSellingProductStreamNotContainsCurrentVariantAndItsSiblings(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantIds = [Uuid::randomHex(), Uuid::randomHex()];
+        $otherProductId = Uuid::randomHex();
+        $manufacturerId = Uuid::randomHex();
+        $taxId = Uuid::randomHex();
+        $streamId = Uuid::randomHex();
+        $optionIds = [Uuid::randomHex(), Uuid::randomHex()];
+        $groupId = Uuid::randomHex();
+
+        $parentData = $this->getProductData($parentId, $manufacturerId, $taxId);
+        $parentData['configuratorSettings'] = [];
+        $parentData['children'] = [];
+
+        foreach ($optionIds as $index => $optionId) {
+            $parentData['configuratorSettings'][] = [
+                'option' => [
+                    'id' => $optionId,
+                    'name' => 'Option ' . $index,
+                    'position' => $index,
+                    'group' => [
+                        'id' => $groupId,
+                        'sortingType' => 'alphanumeric',
+                        'displayType' => 'text',
+                        'name' => 'test one group',
+                    ],
+                ],
+                'position' => $index,
+            ];
+            $parentData['children'][] = [
+                'id' => $variantIds[$index],
+                'type' => ProductDefinition::TYPE_PHYSICAL,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'options' => [['id' => $optionId]],
+            ];
+        }
+
+        $parentData['crossSellings'] = [[
+            'name' => 'Test Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'productStreamId' => $streamId,
+        ]];
+
+        // dynamic product group which contains the whole variant family and one unrelated product
+        static::getContainer()->get('product_stream.repository')->create([
+            [
+                'id' => $streamId,
+                'name' => 'testStream',
+                'filters' => [
+                    [
+                        'type' => 'equalsAny',
+                        'field' => 'id',
+                        'value' => implode('|', [$parentId, ...$variantIds, $otherProductId]),
+                    ],
+                ],
+            ],
+        ], $this->salesChannelContext->getContext());
+
+        $this->productRepository->create(
+            [$parentData, $this->getProductData($otherProductId, $manufacturerId, $taxId)],
+            $this->salesChannelContext->getContext()
+        );
+
+        $this->salesChannelContext->getContext()->setConsiderInheritance(true);
+
+        $result = $this->route->load($variantIds[0], new Request(), $this->salesChannelContext, new Criteria())
+            ->getResult();
+
+        $element = $result->first();
+
+        static::assertNotNull($element);
+        static::assertSame(
+            [$otherProductId],
+            array_values($element->getProducts()->getIds()),
+            'Neither the currently viewed variant nor its parent or sibling variants may be cross-sold.'
+        );
+    }
+
     public function testCrossSellingEventSubscriberCanUpdateCriteria(): void
     {
         $eventDispatcher = new EventDispatcher();
@@ -473,12 +752,15 @@ class CrossSellingRouteTest extends TestCase
         $route = new ProductCrossSellingRoute(
             static::getContainer()->get('product_cross_selling.repository'),
             $eventDispatcher,
-            $this->createMock(ProductStreamBuilderInterface::class),
+            static::createStub(ProductStreamBuilderInterface::class),
             static::getContainer()->get('sales_channel.product.repository'),
-            $this->createMock(SystemConfigService::class),
-            $this->createMock(ProductListingLoader::class),
-            $this->createMock(AbstractProductCloseoutFilterFactory::class),
-            $this->createMock(CacheTagCollector::class),
+            static::createStub(SystemConfigService::class),
+            static::createStub(ProductListingLoader::class),
+            static::createStub(AbstractProductCloseoutFilterFactory::class),
+            static::createStub(CacheTagCollector::class),
+            static::getContainer()->get(Connection::class),
+            new ExtensionDispatcher(new EventDispatcher()),
+            static::getContainer()->get('logger'),
         );
 
         $productId = Uuid::randomHex();
@@ -532,6 +814,82 @@ class CrossSellingRouteTest extends TestCase
         static::assertNotNull($element);
         static::assertCount(5, $element->getProducts());
         static::assertNotContains($productId, $element->getProducts()->getIds());
+    }
+
+    public function testLoadSelectsAllProductsForADynamicProductGroupWithOnlyAnEmptyCondition(): void
+    {
+        $productId = Uuid::randomHex();
+        $streamId = Uuid::randomHex();
+        $orContainerId = Uuid::randomHex();
+        $andContainerId = Uuid::randomHex();
+        $otherProductIds = array_column($this->createProducts(), 'id');
+
+        // "Product" "is equal to any of" without a product, as saved by the Administration
+        static::getContainer()->get('product_stream.repository')->create([
+            [
+                'id' => $streamId,
+                'name' => 'Empty dynamic product group',
+                'filters' => [
+                    ['id' => $orContainerId, 'type' => 'multi', 'operator' => 'OR', 'position' => 0],
+                    ['id' => $andContainerId, 'parentId' => $orContainerId, 'type' => 'multi', 'operator' => 'AND', 'position' => 0],
+                    ['parentId' => $andContainerId, 'type' => 'equalsAny', 'field' => 'id', 'position' => 0],
+                ],
+            ],
+        ], $this->salesChannelContext->getContext());
+
+        $productData = $this->getProductData($productId);
+        $productData['crossSellings'] = [[
+            'name' => 'Empty Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'limit' => 100,
+            'productStreamId' => $streamId,
+        ]];
+
+        $this->productRepository->create([$productData], $this->salesChannelContext->getContext());
+
+        $element = $this->route->load($productId, new Request(), $this->salesChannelContext, new Criteria())
+            ->getResult()
+            ->first();
+
+        static::assertNotNull($element);
+
+        $crossSellingProductIds = $element->getProducts()->getIds();
+        foreach ($otherProductIds as $otherProductId) {
+            static::assertContains($otherProductId, $crossSellingProductIds);
+        }
+        static::assertNotContains($productId, $crossSellingProductIds);
+    }
+
+    public function testLoadShowsNoProductsForAnInvalidDynamicProductGroup(): void
+    {
+        $productId = Uuid::randomHex();
+        $streamId = Uuid::randomHex();
+        $this->createProducts();
+
+        static::getContainer()->get('product_stream.repository')->create([
+            ['id' => $streamId, 'name' => 'Dynamic product group without conditions'],
+        ], $this->salesChannelContext->getContext());
+
+        $productData = $this->getProductData($productId);
+        $productData['crossSellings'] = [[
+            'name' => 'Invalid Cross Selling',
+            'sortBy' => ProductCrossSellingDefinition::SORT_BY_PRICE,
+            'sortDirection' => FieldSorting::ASCENDING,
+            'active' => true,
+            'productStreamId' => $streamId,
+        ]];
+
+        $this->productRepository->create([$productData], $this->salesChannelContext->getContext());
+
+        $element = $this->route->load($productId, new Request(), $this->salesChannelContext, new Criteria())
+            ->getResult()
+            ->first();
+
+        static::assertNotNull($element);
+        static::assertSame(0, $element->getTotal());
+        static::assertCount(0, $element->getProducts());
     }
 
     public function testCrossSellingUsingDynamicGroupUpdatesAfterSeparateFilterSync(): void

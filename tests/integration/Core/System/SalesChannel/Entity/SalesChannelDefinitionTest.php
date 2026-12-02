@@ -26,6 +26,7 @@ use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegis
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\TestDefaults;
 
 /**
@@ -127,21 +128,19 @@ class SalesChannelDefinitionTest extends TestCase
 
         $this->apiRepository->create([$data], Context::createDefaultContext());
 
-        $dispatcher = static::getContainer()->get('event_dispatcher');
         $listener = $this->createMock(CallableClass::class);
         $listener->expects($this->once())->method('__invoke');
-        $this->addEventListener($dispatcher, 'sales_channel.product.loaded', $listener);
+        EventHookDispatcher::fromContainer(static::getContainer())->on('sales_channel.product.loaded', $listener);
 
         $context = $this->factory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
 
         $criteria = new Criteria([$id]);
         $criteria->addAssociation('categories');
 
-        $products = $this->salesChannelProductRepository->search($criteria, $context);
+        $products = $this->salesChannelProductRepository->search($criteria, $context)->getEntities();
 
         static::assertCount(1, $products);
 
-        /** @var SalesChannelProductEntity $product */
         $product = $products->first();
         static::assertInstanceOf(SalesChannelProductEntity::class, $product);
 
@@ -184,7 +183,7 @@ class SalesChannelDefinitionTest extends TestCase
      */
     private function getBusinessTimeZone(EntityRepository $repository, Context $context): ?string
     {
-        $salesChannel = $repository->search(new Criteria([TestDefaults::SALES_CHANNEL]), $context)->first();
+        $salesChannel = $repository->search(new Criteria([TestDefaults::SALES_CHANNEL]), $context)->getEntities()->first();
         static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
 
         return $salesChannel->getBusinessTimeZone();

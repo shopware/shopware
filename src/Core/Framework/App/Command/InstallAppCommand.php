@@ -2,17 +2,16 @@
 
 namespace Shopware\Core\Framework\App\Command;
 
-use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Exception\AppAlreadyInstalledException;
-use Shopware\Core\Framework\App\Exception\AppValidationException;
+use Shopware\Core\Framework\App\Exception\AppValidationRefusedException;
 use Shopware\Core\Framework\App\Exception\UserAbortedCommandException;
 use Shopware\Core\Framework\App\Lifecycle\AbstractAppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
-use Shopware\Core\Framework\App\Validation\ManifestValidator;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -20,22 +19,22 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * @internal only for use by the app-system
  */
+#[Package('framework')]
 #[AsCommand(
     name: 'app:install',
     description: 'Installs an app',
 )]
-#[Package('framework')]
 class InstallAppCommand extends Command
 {
     public function __construct(
         private readonly AppLoader $appLoader,
         private readonly AbstractAppLifecycle $appLifecycle,
-        private readonly AppPrinter $appPrinter,
-        private readonly ManifestValidator $manifestValidator
+        private readonly AppPrinter $appPrinter
     ) {
         parent::__construct();
     }
@@ -43,12 +42,19 @@ class InstallAppCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $context = Context::createCLIContext();
-        $io = new ShopwareStyle($input, $output);
+        $io = new SymfonyStyle($input, $output);
 
         $names = $input->getArgument('name');
 
         if (\is_string($names)) {
             $names = [$names];
+        }
+
+        if ($input->getOption('no-validate')) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'The "--no-validate" option of the "app:install" command is deprecated and will be removed in v6.8.0. Validation findings that do not prevent an app from working no longer refuse an installation, so there is nothing left to skip.'
+            );
         }
 
         $manifests = $this->getMatchingManifests($names);
@@ -73,18 +79,6 @@ class InstallAppCommand extends Command
                 }
             }
 
-            if (!$input->getOption('no-validate')) {
-                try {
-                    $this->manifestValidator->validate($manifest, $context);
-                } catch (AppValidationException $e) {
-                    $io->error(\sprintf('App installation of %s failed due: %s', $name, $e->getMessage()));
-
-                    $success = self::FAILURE;
-
-                    continue;
-                }
-            }
-
             try {
                 $this->appLifecycle->install(
                     $manifest,
@@ -93,6 +87,12 @@ class InstallAppCommand extends Command
                 );
             } catch (AppAlreadyInstalledException) {
                 $io->info(\sprintf('App %s is already installed', $name));
+
+                continue;
+            } catch (AppValidationRefusedException $e) {
+                $io->error(\sprintf('App installation of %s failed due: %s', $name, $e->getMessage()));
+
+                $success = self::FAILURE;
 
                 continue;
             }
@@ -118,11 +118,12 @@ class InstallAppCommand extends Command
                 InputOption::VALUE_NONE,
                 'Activate the app after installing it'
             )
+            /** @deprecated tag:v6.8.0 - findings that do not prevent an app working no longer refuse an install */
             ->addOption(
                 'no-validate',
                 null,
                 InputOption::VALUE_NONE,
-                'Skip app validation.'
+                '[DEPRECATED] Has no effect. Validation findings that do not prevent an app from working no longer refuse an installation.'
             );
     }
 
@@ -147,7 +148,7 @@ class InstallAppCommand extends Command
         return $manifests;
     }
 
-    private function checkPermissions(Manifest $manifest, ShopwareStyle $io): void
+    private function checkPermissions(Manifest $manifest, SymfonyStyle $io): void
     {
         if ($manifest->getPermissions()) {
             $this->appPrinter->printPermissions($manifest, $io, true);

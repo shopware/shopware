@@ -8,9 +8,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\ConfigurableFilesystemCache;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\Log\Package;
 use Twig\Cache\FilesystemCache;
 use Twig\Environment;
 use Twig\Error\LoaderError;
@@ -19,6 +21,7 @@ use Twig\Loader\LoaderInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(TemplateFinder::class)]
 class TemplateFinderTest extends TestCase
 {
@@ -42,7 +45,7 @@ class TemplateFinderTest extends TestCase
             $this->twig,
             $this->loader,
             '',
-            $this->hierarchyBuilder,
+            new CurrentNamespaceHierarchy($this->hierarchyBuilder, $this->templateScopeDetector),
             $this->templateScopeDetector
         );
     }
@@ -106,6 +109,49 @@ class TemplateFinderTest extends TestCase
         }));
         $this->templateScopeDetector->expects($this->once())->method('getScopes')->willReturn(['foo']);
         $this->finder->find('', true);
+    }
+
+    public function testFindMemoizesResultForRepeatedArguments(): void
+    {
+        // The namespace hierarchy (and thus the twig cache) is resolved once; the memoized second
+        // find() call must not repeat it. getScopes is only reached for a FilesystemCache (not here).
+        $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy')->willReturn(['SwagTheme' => true, 'Framework' => true]);
+        $this->twig->expects($this->once())->method('getCache');
+        $this->templateScopeDetector->expects($this->never())->method('getScopes');
+
+        $existsCalls = 0;
+        $this->loader->method('exists')->willReturnCallback(static function (string $template) use (&$existsCalls): bool {
+            ++$existsCalls;
+
+            return $template === '@SwagTheme/documents/invoice.html.twig';
+        });
+
+        $first = $this->finder->find('@Framework/documents/invoice.html.twig');
+        $callsAfterFirst = $existsCalls;
+
+        $second = $this->finder->find('@Framework/documents/invoice.html.twig');
+
+        static::assertSame('@SwagTheme/documents/invoice.html.twig', $first);
+        static::assertSame($first, $second);
+        // the second call is served from the per-request cache, so the loader is not consulted again
+        static::assertSame($callsAfterFirst, $existsCalls);
+    }
+
+    public function testResetClearsTheResultCache(): void
+    {
+        // buildHierarchy (and the twig cache resolution) is only reached when neither the result cache
+        // nor the namespace hierarchy is populated; expecting it exactly twice proves reset() cleared both.
+        $this->hierarchyBuilder->expects($this->exactly(2))->method('buildHierarchy')->willReturn(['SwagTheme' => true, 'Framework' => true]);
+        $this->twig->expects($this->exactly(2))->method('getCache');
+        $this->templateScopeDetector->expects($this->never())->method('getScopes');
+        $this->loader->method('exists')->willReturnCallback(static fn (string $template): bool => $template === '@SwagTheme/documents/invoice.html.twig');
+
+        $first = $this->finder->find('@Framework/documents/invoice.html.twig');
+        $this->finder->reset();
+        $second = $this->finder->find('@Framework/documents/invoice.html.twig');
+
+        static::assertSame('@SwagTheme/documents/invoice.html.twig', $first);
+        static::assertSame($first, $second);
     }
 
     /**

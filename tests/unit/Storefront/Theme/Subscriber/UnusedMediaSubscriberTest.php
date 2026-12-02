@@ -8,6 +8,7 @@ use Shopware\Core\Content\Media\Event\UnusedMediaSearchEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Theme\Subscriber\UnusedMediaSubscriber;
@@ -17,6 +18,7 @@ use Shopware\Storefront\Theme\ThemeService;
 /**
  * @internal
  */
+#[Package('discovery')]
 #[CoversClass(UnusedMediaSubscriber::class)]
 class UnusedMediaSubscriberTest extends TestCase
 {
@@ -53,8 +55,7 @@ class UnusedMediaSubscriberTest extends TestCase
             ],
         ];
 
-        /** @var StaticEntityRepository<ThemeCollection> $themeRepository */
-        $themeRepository = new StaticEntityRepository([
+        $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
             static function (Criteria $criteria, Context $context) use ($themeId1, $themeId2) {
                 return new IdSearchResult(2, [
                     $themeId1 => ['primaryKey' => $themeId1, 'data' => []],
@@ -81,10 +82,24 @@ class UnusedMediaSubscriberTest extends TestCase
         static::assertSame([$mediaId4, $mediaId5], $event->getUnusedIds());
     }
 
+    public function testNothingIsQueriedWhenTheBatchIsEmpty(): void
+    {
+        $themeRepository = StaticEntityRepository::of(ThemeCollection::class, []);
+
+        $themeService = $this->createMock(ThemeService::class);
+        $themeService->expects($this->never())->method('getPlainThemeConfiguration');
+        $themeService->expects($this->never())->method('getThemeConfiguration');
+
+        $event = new UnusedMediaSearchEvent([], Context::createDefaultContext());
+
+        (new UnusedMediaSubscriber($themeRepository, $themeService))->removeUsedMedia($event);
+
+        static::assertSame([], $event->getUnusedIds());
+    }
+
     public function testNoMediaRemovedWhenNoThemesExist(): void
     {
-        /** @var StaticEntityRepository<ThemeCollection> $themeRepository */
-        $themeRepository = new StaticEntityRepository([
+        $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
             static function (Criteria $criteria, Context $context) {
                 return new IdSearchResult(0, [], $criteria, $context);
             },
@@ -107,8 +122,7 @@ class UnusedMediaSubscriberTest extends TestCase
     {
         $themeId = Uuid::randomHex();
 
-        /** @var StaticEntityRepository<ThemeCollection> $themeRepository */
-        $themeRepository = new StaticEntityRepository([
+        $themeRepository = StaticEntityRepository::of(ThemeCollection::class, [
             static function (Criteria $criteria, Context $context) use ($themeId) {
                 return new IdSearchResult(1, [
                     $themeId => ['primaryKey' => $themeId, 'data' => []],

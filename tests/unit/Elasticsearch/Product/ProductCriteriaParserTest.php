@@ -21,11 +21,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
@@ -36,6 +37,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(ProductCriteriaParser::class)]
 class ProductCriteriaParserTest extends TestCase
 {
@@ -89,10 +91,9 @@ class ProductCriteriaParserTest extends TestCase
         ], $result->toArray());
     }
 
-    public function testParseFilterShouldCallsParent(): void
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testParseFilterDelegatesToTheDecoratedParserWhileTheOptimizationIsOff(): void
     {
-        Feature::skipTestIfActive('v6.8.0.0', $this);
-
         $storage = new ArrayKeyValueStorage();
         $parser = new ProductCriteriaParser(
             $this->helper,
@@ -101,8 +102,8 @@ class ProductCriteriaParserTest extends TestCase
             $this->decoratedParser
         );
 
-        $filter = new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('active', true)]);
-        $expectedBuilder = $this->createMock(BuilderInterface::class);
+        $filter = new ProductAvailableFilter('sales-channel-id');
+        $expectedBuilder = static::createStub(BuilderInterface::class);
 
         $this->decoratedParser
             ->expects($this->once())
@@ -268,7 +269,6 @@ class ProductCriteriaParserTest extends TestCase
         static::assertArrayHasKey('bool', $queryArray);
         static::assertArrayHasKey('must_not', $queryArray['bool']);
         static::assertIsArray($queryArray['bool']['must_not']);
-        static::assertNotEmpty($queryArray['bool']['must_not'][0]);
         static::assertSame([
             'exists' => [
                 'field' => 'categoryTree',

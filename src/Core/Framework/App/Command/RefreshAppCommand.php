@@ -2,16 +2,14 @@
 
 namespace Shopware\Core\Framework\App\Command;
 
-use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\AppService;
-use Shopware\Core\Framework\App\Exception\AppValidationException;
 use Shopware\Core\Framework\App\Exception\UserAbortedCommandException;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\RefreshableAppDryRun;
 use Shopware\Core\Framework\App\Manifest\Manifest;
-use Shopware\Core\Framework\App\Validation\ManifestValidator;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -19,18 +17,18 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * @internal only for use by the app-system
  */
-#[AsCommand(name: 'app:refresh', description: 'Refreshes an app', aliases: ['app:update'])]
 #[Package('framework')]
+#[AsCommand(name: 'app:refresh', description: 'Refreshes an app', aliases: ['app:update'])]
 class RefreshAppCommand extends Command
 {
     public function __construct(
         private readonly AppService $appService,
-        private readonly AppPrinter $appPrinter,
-        private readonly ManifestValidator $manifestValidator
+        private readonly AppPrinter $appPrinter
     ) {
         parent::__construct();
     }
@@ -48,17 +46,19 @@ class RefreshAppCommand extends Command
                 'a',
                 InputOption::VALUE_NONE,
                 'Activate the app after installing it'
-            )->addOption(
+            )
+            /** @deprecated tag:v6.8.0 - has no effect and will be removed */
+            ->addOption(
                 'no-validate',
                 null,
                 InputOption::VALUE_NONE,
-                'Skip app validation.'
+                '[DEPRECATED] Has no effect.'
             );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new ShopwareStyle($input, $output);
+        $io = new SymfonyStyle($input, $output);
 
         $context = Context::createCLIContext();
 
@@ -85,12 +85,11 @@ class RefreshAppCommand extends Command
             }
         }
 
-        if (!$input->getOption('no-validate')) {
-            $hasViolations = $this->validateRefreshableApps($refreshableApps, $io, $context);
-
-            if ($hasViolations === 1) {
-                return self::FAILURE;
-            }
+        if ($input->getOption('no-validate')) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'The "--no-validate" option of the "app:refresh" command is deprecated and will be removed in v6.8.0.'
+            );
         }
 
         $fails = $this->appService->doRefreshApps(
@@ -102,40 +101,10 @@ class RefreshAppCommand extends Command
         $this->appPrinter->printInstalledApps($io, $context);
         $this->appPrinter->printIncompleteInstallations($io, $fails);
 
-        return self::SUCCESS;
+        return $fails === [] ? self::SUCCESS : self::FAILURE;
     }
 
-    private function validateRefreshableApps(RefreshableAppDryRun $refreshableApps, ShopwareStyle $io, Context $context): int
-    {
-        $refreshableManifests = array_merge(
-            $refreshableApps->getToBeInstalled(),
-            $refreshableApps->getToBeUpdated()
-        );
-
-        // validate refreshable apps
-        $invalids = [];
-        foreach ($refreshableManifests as $refreshableManifest) {
-            try {
-                $this->manifestValidator->validate($refreshableManifest, $context);
-            } catch (AppValidationException $e) {
-                $invalids[] = $e->getMessage();
-            }
-        }
-
-        if ($invalids !== []) {
-            foreach ($invalids as $invalid) {
-                $io->error($invalid);
-            }
-
-            return self::FAILURE;
-        }
-
-        $io->success('all refreshable apps are valid');
-
-        return self::SUCCESS;
-    }
-
-    private function grantPermissions(RefreshableAppDryRun $refreshableApps, ShopwareStyle $io): void
+    private function grantPermissions(RefreshableAppDryRun $refreshableApps, SymfonyStyle $io): void
     {
         $default = true;
         if ($refreshableApps->getToBeDeleted() !== []) {
@@ -167,7 +136,7 @@ class RefreshAppCommand extends Command
         }
     }
 
-    private function grantPermissionsForApp(Manifest $app, ShopwareStyle $io, bool $install = true): void
+    private function grantPermissionsForApp(Manifest $app, SymfonyStyle $io, bool $install = true): void
     {
         if ($app->getPermissions()) {
             $this->appPrinter->printPermissions($app, $io, $install);

@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\UsageData\Services\UsageDataAllowListService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -16,6 +17,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * @internal
  */
+#[Package('data-services')]
 #[CoversClass(UsageDataAllowListService::class)]
 class UsageDataAllowListServiceTest extends TestCase
 {
@@ -23,7 +25,7 @@ class UsageDataAllowListServiceTest extends TestCase
     {
         $list = UsageDataAllowListService::getDefaultUsageDataAllowList();
 
-        static::assertNotEmpty($list);
+        static::assertNotCount(0, $list);
     }
 
     public function testItFiltersEntity(): void

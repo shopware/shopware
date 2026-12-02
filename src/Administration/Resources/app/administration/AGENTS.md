@@ -31,6 +31,7 @@ Vue Router          # Routing
 Axios               # HTTP client
 Vite                # Build tool
 Jest                # Testing framework
+Meteor              # Design system
 ```
 
 ## Special differences to regular Vue projects
@@ -44,14 +45,36 @@ Jest                # Testing framework
 - **Global Shopware Object**: A global `Shopware` object is created during the boot process. This object acts as the central point for accessing services, factories, and the dependency injection container. It is initialized in `core/shopware.ts` and is available throughout the application.
   - **Reference**: See `src/Administration/Resources/app/administration/technical-docs/02-architecture/03-module-system.md` for more information on the global Shopware object.
 
+## Meteor design system
+
+The UI is built with [Meteor](https://meteor.shopware.com).
+Its documentation has the current components, tokens, icons and content guidelines (wording, messaging, glossary), and is available to agents through the Meteor MCP server at `https://meteor.shopware.com/mcp`.
+
+The documentation always describes the latest Meteor release, which can be newer than the version in `package.json`.
+If it does not match a component, check the release notes ("What's new") between the two versions and suggest the update, unless it is a major one.
+
+- Use Meteor components; do not add new usages of `sw-*` components that are deprecated in favor of one.
+- Do not use components that Meteor marks as experimental.
+- Use Meteor design tokens instead of hard-coded values and do not override them; prefix Administration-own tokens with `--sw-`.
+- Use icons from the Meteor icon kit.
+- Write snippet text along the content guidelines and use glossary terms exactly.
+
 ## Coding guidelines
 - Write Jest tests for all new features and bug fixes
   - Locate tests in the same folder as the code they are testing, using the `.spec.ts` suffix.
   - Split big tests (500+ lines) into a `.spec/` directory named after the original spec. Each file in that directory must cover a logical scenario or behavior group, similar to how related tests are grouped with `describe` blocks, for example `sw-component-name.spec/validation.spec.ts`. See `adr/2026-05-06-split-large-administration-test-files.md`.
+- When using feature flags in Jest tests, you must consult `adr/2026-08-06-administration-jest-feature-flag-helpers.md`
 - Use TypeScript for all new code
 - Do NOT introduce breaking changes to public APIs without prior discussion
-- Follow existing code style and patterns
+- Model new code on these reference implementations, not on the code next to it, which often predates our current rules:
+  - Component with spec: `src/app/component/media/sw-media-folder-thumbnail/`
+  - Composable with spec: `src/app/composables/use-theme.ts`
+  - Pinia store with spec: `src/app/store/tabs.store.ts`
 - Use the provided linting and formatting scripts (see below)
+- Give every new Jest test a doc comment tagged `@regression`, `@behavior` or `@characterization`, see `technical-docs/11-code-quality/04-test-annotations.md`
+- Existing ESLint violations live in `eslint-suppressions.json`, which may only shrink: fix every violation your change adds, see `technical-docs/11-code-quality/01-lint-gate.md`
+- `npm run lint:fallow` reports unused files, exports and dependencies.
+  Tag reported exports that extensions use with `@public`, see `technical-docs/11-code-quality/02-unused-code.md`
 
 ## Scripts
 Run the composer commands in the root of the repository. These commands are wrapper scripts around the NPM scripts.
@@ -61,6 +84,8 @@ In a Docker environment prepend `docker compose exec web ...`.
 # Linting
 composer eslint:admin # Run ESLint
 composer eslint:admin:fix # Run ESLint with --fix
+composer fallow:admin # Run Fallow
+composer fallow:admin:prune # Remove fixed entries from the Fallow baseline
 composer stylelint:admin # Run Stylelint
 composer stylelint:admin:fix # Run Stylelint with --fix
 

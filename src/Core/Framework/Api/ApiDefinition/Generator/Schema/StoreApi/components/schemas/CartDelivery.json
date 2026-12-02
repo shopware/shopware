@@ -1,5 +1,5 @@
 {
-    "openapi": "3.1.0",
+    "openapi": "3.2.0",
     "info": [],
     "paths": [],
     "components": {
@@ -8,6 +8,17 @@
                 "type": "object",
                 "description": "A list of all cart errors, such as insufficient stocks, invalid addresses or vouchers.",
                 "properties": {
+                    "identifier": {
+                        "description": "Unique identity of the delivery within the cart, the same for the same delivery in the next calculation. `null` only for deliveries an extension builds without one and for their shipping discount deliveries, it is always set from 6.8.0.0 on.",
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "deliveryDate": {
                         "type": "object",
                         "properties": {
@@ -26,7 +37,7 @@
                         "properties": {
                             "apiAlias": {
                                 "type": "string",
-                                "enum": ["cart_delivery_shipping_location"]
+                                "const": "cart_delivery_shipping_location"
                             },
                             "country": {
                                 "$ref": "#/components/schemas/Country"
@@ -50,8 +61,12 @@
                     },
                     "shippingMethod": {
                         "$ref": "#/components/schemas/ShippingMethod"
+                    },
+                    "payload": {
+                        "$ref": "#/components/schemas/OrderDelivery/properties/payload"
                     }
-                }
+                },
+                "required": ["identifier"]
             }
         }
     }

@@ -4,30 +4,32 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const expectedVisiblePageTypes = {
     page: {
-        name: 'page',
+        name: CMS.PAGE_TYPES.SHOP,
         icon: 'regular-lightbulb',
         title: 'sw-cms.detail.label.pageType.page',
         class: ['sw-cms-create-wizard__page-type-page'],
         hideInList: false,
     },
     landingpage: {
-        name: 'landingpage',
+        name: CMS.PAGE_TYPES.LANDING,
         icon: 'regular-dashboard',
         title: 'sw-cms.detail.label.pageType.landingpage',
         class: ['sw-cms-create-wizard__page-type-landingpage'],
         hideInList: false,
     },
     product_list: {
-        name: 'product_list',
+        name: CMS.PAGE_TYPES.LISTING,
         icon: 'regular-shopping-basket',
         title: 'sw-cms.detail.label.pageType.productList',
         class: ['sw-cms-create-wizard__page-type-product-list'],
         hideInList: false,
     },
     product_detail: {
-        name: 'product_detail',
+        name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         icon: 'regular-tag',
         title: 'sw-cms.detail.label.pageType.productDetail',
         class: ['sw-cms-create-wizard__page-type-product-detail'],
@@ -42,7 +44,7 @@ const expectedVisiblePageTypes = {
     },
 };
 
-async function createWrapper() {
+async function createWrapper(visiblePageTypes = Object.values(expectedVisiblePageTypes)) {
     return mount(
         await wrapTestComponent('sw-cms-create-wizard', {
             sync: true,
@@ -61,19 +63,17 @@ async function createWrapper() {
                             return expectedVisiblePageTypes[name];
                         },
                         getVisibleTypes: () => {
-                            return Object.values(expectedVisiblePageTypes);
+                            return visiblePageTypes;
                         },
                     },
                     customEntityDefinitionService: {
-                        getCmsAwareDefinitions: () => [
-                            'some-content-to-result-in-true',
-                        ],
+                        getCmsAwareDefinitions: () => ['some-content-to-result-in-true'],
                     },
                 },
             },
             props: {
                 page: {
-                    type: 'landingpage',
+                    type: CMS.PAGE_TYPES.LANDING,
                     sections: [
                         {
                             id: 'section-1',
@@ -115,6 +115,28 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
         expect(typeSelection).toHaveLength(5);
     });
 
+    const selectionWidthDataProvider = [
+        [4, '620px'],
+        [5, '780px'],
+        [6, '460px'],
+        [7, '620px'],
+        [11, '620px'],
+    ];
+    it.each(selectionWidthDataProvider)(
+        'should balance %i page types into even rows of at most 5',
+        async (typeCount, expectedMaxWidth) => {
+            const pageTypes = Array.from({ length: typeCount }, (_, index) => ({
+                ...expectedVisiblePageTypes.page,
+                name: `page-type-${index}`,
+            }));
+
+            const wrapper = await createWrapper(pageTypes);
+            const typeSelection = wrapper.find('.sw-cms-create-wizard__page-type-selection');
+
+            expect(typeSelection.element.style.maxWidth).toBe(expectedMaxWidth);
+        },
+    );
+
     it('should display the correct step name', async () => {
         const wrapper = await createWrapper();
         expect(wrapper.vm.getStepName(1)).toBe('pageType');
@@ -124,14 +146,8 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
     });
 
     const pageTypeDataProvider = [
-        [
-            'page',
-            false,
-        ],
-        [
-            'custom-entity-detail',
-            true,
-        ],
+        [CMS.PAGE_TYPES.SHOP, false],
+        ['custom-entity-detail', true],
     ];
     it.each(pageTypeDataProvider)(
         'should show the correct pageType selection for type "%s"',
@@ -163,7 +179,7 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             page: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
                 sections: [],
             },
         });
@@ -175,7 +191,7 @@ describe('module/sw-cms/component/sw-cms-create-wizard', () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({
             page: {
-                type: 'landingpage',
+                type: CMS.PAGE_TYPES.LANDING,
                 name: 'nice name',
                 sections: [],
             },

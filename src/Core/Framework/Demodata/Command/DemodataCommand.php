@@ -12,13 +12,13 @@ use Shopware\Core\Content\Flow\FlowDefinition;
 use Shopware\Core\Content\MailTemplate\Aggregate\MailHeaderFooter\MailHeaderFooterDefinition;
 use Shopware\Core\Content\MailTemplate\MailTemplateDefinition;
 use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\ProductStream\ProductStreamDefinition;
 use Shopware\Core\Content\Property\PropertyGroupDefinition;
 use Shopware\Core\Content\Rule\RuleDefinition;
-use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Demodata\DemodataRequest;
 use Shopware\Core\Framework\Demodata\DemodataService;
@@ -33,16 +33,17 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
  */
+#[Package('fundamentals@after-sales')]
 #[AsCommand(
     name: 'framework:demodata',
     description: 'Generates demo data',
 )]
-#[Package('fundamentals@after-sales')]
 class DemodataCommand extends Command
 {
     /**
@@ -74,8 +75,16 @@ class DemodataCommand extends Command
         $this->addOption('order-attributes', null, InputOption::VALUE_OPTIONAL, 'Order attribute count');
         $this->addOption('customer-attributes', null, InputOption::VALUE_OPTIONAL, 'Customer attribute count');
         $this->addOption('media-attributes', null, InputOption::VALUE_OPTIONAL, 'Media attribute count');
+        $this->addOption('property-options', null, InputOption::VALUE_OPTIONAL, 'Option count per property group (default: predefined options per group)');
         $this->addOption('multiplier', null, InputOption::VALUE_OPTIONAL, 'Applies to all counts');
         $this->addOption('reset-defaults', null, InputOption::VALUE_NONE, 'Set all counts to 0 unless specified');
+
+        $this->setHelp(<<<'HELP'
+            Tips:
+              * Start several product-only runs at the same time to generate many products faster:
+                <info>for i in 1 2 3 4; do bin/console framework:demodata --reset-defaults --products=12500 & done; wait</info>
+              * Use <info>--reset-defaults</info> for these runs, otherwise every run generates its own base data.
+            HELP);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -86,7 +95,7 @@ class DemodataCommand extends Command
             return self::INVALID;
         }
 
-        $io = new ShopwareStyle($input, $output);
+        $io = new SymfonyStyle($input, $output);
         $io->title('Demodata Generator');
 
         if (!$this->ensureAllDependenciesArePresent($io)) {
@@ -104,7 +113,7 @@ class DemodataCommand extends Command
         $request->add(RuleDefinition::class, $this->getCount($input, 'rules'));
         $request->add(MediaDefinition::class, $this->getCount($input, 'media'));
         $request->add(CustomerDefinition::class, $this->getCount($input, 'customers'));
-        $request->add(PropertyGroupDefinition::class, $this->getCount($input, 'properties'));
+        $request->add(PropertyGroupDefinition::class, $this->getCount($input, 'properties'), ['options' => $this->getCount($input, 'property-options')]);
         $request->add(CategoryDefinition::class, $this->getCount($input, 'categories'));
         $request->add(ProductManufacturerDefinition::class, $this->getCount($input, 'manufacturers'));
         $request->add(ProductDefinition::class, $this->getCount($input, 'products'));
@@ -124,6 +133,7 @@ class DemodataCommand extends Command
         $request->add(MailTemplateDefinition::class, $this->getCount($input, 'mail-template'));
         $request->add(MailHeaderFooterDefinition::class, $this->getCount($input, 'mail-header-footer'));
         $request->add(SalesChannelDomainDefinition::class, $this->getCount($input, 'sales-channel-domain'));
+        $request->add(NewsletterRecipientDefinition::class, $this->getCount($input, 'newsletter-recipients'));
 
         $this->eventDispatcher->dispatch(new DemodataRequestCreatedEvent($request, $context, $input));
 
@@ -168,7 +178,7 @@ class DemodataCommand extends Command
         return $this->defaults[$name] ?? 0;
     }
 
-    private function ensureAllDependenciesArePresent(ShopwareStyle $io): bool
+    private function ensureAllDependenciesArePresent(SymfonyStyle $io): bool
     {
         foreach ($this->requiredClasses as $class) {
             if (!class_exists($class)) {

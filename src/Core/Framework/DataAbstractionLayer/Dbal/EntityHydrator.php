@@ -57,9 +57,13 @@ class EntityHydrator
     private static array $manyToOne = [];
 
     /**
-     * @var array<string, array<string, Field>>
+     * Keyed by the definition instance: multiple definition instances for the same entity name can
+     * coexist in one process (the test suite reboots kernels), and the cached fields carry the
+     * serializers and services of the container they were compiled in.
+     *
+     * @var \WeakMap<EntityDefinition, array<string, Field>>|null
      */
-    private static array $translatedFields = [];
+    private static ?\WeakMap $translatedFields = null;
 
     /**
      * @internal
@@ -341,9 +345,9 @@ class EntityHydrator
      */
     protected function getTranslatedFields(EntityDefinition $definition, array $fields): array
     {
-        $key = $definition->getEntityName();
-        if (isset(self::$translatedFields[$key])) {
-            return self::$translatedFields[$key];
+        $cache = self::$translatedFields ??= new \WeakMap();
+        if (isset($cache[$definition])) {
+            return $cache[$definition];
         }
 
         $translatedFields = [];
@@ -352,7 +356,7 @@ class EntityHydrator
             $translatedFields[$field->getPropertyName()] = EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
         }
 
-        return self::$translatedFields[$key] = $translatedFields;
+        return $cache[$definition] = $translatedFields;
     }
 
     /**
@@ -377,8 +381,13 @@ class EntityHydrator
             return null;
         }
 
-        if (self::$partial !== [] && !isset(self::$partialFullPaths[$pk])) {
+        if (self::$partial !== []) {
             self::$partialFullPaths[$key] = true;
+
+            // the reference field is not the primary key for one-to-one associations with the foreign key on the reference side
+            foreach ($field->getReferenceDefinition()->getPrimaryKeys() as $primaryKey) {
+                self::$partialFullPaths[$association . '.' . $primaryKey->getPropertyName()] = true;
+            }
         }
 
         return $this->hydrateEntity($field->getReferenceDefinition(), $field->getReferenceDefinition()->getEntityClass(), $row, $association, $context);

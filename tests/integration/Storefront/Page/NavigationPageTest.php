@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Exception\CategoryNotFoundException;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Storefront\Page\Navigation\NavigationPageLoadedEvent;
 use Shopware\Storefront\Page\Navigation\NavigationPageLoader;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * @internal
  */
+#[Package('discovery')]
 class NavigationPageTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -68,6 +70,9 @@ class NavigationPageTest extends TestCase
         static::assertNotNull($metaInformation);
         $meta = $metaInformation->getVars();
         $canonical = $meta['canonical'];
+
+        static::assertIsString($canonical);
+        static::assertNotSame('', $canonical);
 
         $seoUrl = $seoUrlHandler->replace($canonical, $request->getHost(), $context);
 

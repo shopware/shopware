@@ -19,6 +19,12 @@ export default {
     emits: ['sales-channel-change'],
 
     props: {
+        companyNamesRequired: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+
         customer: {
             type: Object,
             required: true,
@@ -31,11 +37,7 @@ export default {
         salutationCriteria() {
             const criteria = new Criteria(1, 25);
 
-            criteria.addFilter(
-                Criteria.not('or', [
-                    Criteria.equals('id', Defaults.defaultSalutationId),
-                ]),
-            );
+            criteria.addFilter(Criteria.not('or', [Criteria.equals('id', Defaults.defaultSalutationId)]));
 
             return criteria;
         },
@@ -55,6 +57,20 @@ export default {
 
         isBusinessAccountType() {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS;
+        },
+
+        contactPersonRequired() {
+            return !this.isBusinessAccountType || this.companyNamesRequired;
+        },
+
+        languageCriteria() {
+            const criteria = new Criteria(1, 25);
+
+            if (this.customer?.salesChannelId) {
+                criteria.addFilter(Criteria.equals('salesChannels.id', this.customer.salesChannelId));
+            }
+
+            return criteria;
         },
     },
 

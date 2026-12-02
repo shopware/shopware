@@ -1,3 +1,4 @@
+import EntityValidationService from 'src/app/service/entity-validation.service';
 import template from './sw-order-new-customer-modal.html.twig';
 import './sw-order-new-customer-modal.scss';
 
@@ -19,16 +20,13 @@ export default {
         'numberRangeService',
         'systemConfigApiService',
         'customerValidationService',
+        'feature',
+        'companyAccountNameFieldsService',
     ],
 
-    emits: [
-        'on-select-existing-customer',
-        'close',
-    ],
+    emits: ['on-select-existing-customer', 'close'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     data() {
         return {
@@ -36,6 +34,8 @@ export default {
             isLoading: false,
             customerNumberPreview: '',
             defaultSalutationId: null,
+            activeTab: 'details',
+            companyNamesRequired: true,
         };
     },
 
@@ -69,6 +69,26 @@ export default {
 
         addressRepository() {
             return this.repositoryFactory.create('customer_address');
+        },
+
+        newCustomerModalTabs() {
+            return [
+                {
+                    label: this.$t('sw-order.newCustomerModal.labelDetails'),
+                    name: 'details',
+                    hasError: this.swOrderNewCustomerDetailError,
+                },
+                {
+                    label: this.$t('sw-order.createBase.detailsBody.labelBillingAddress'),
+                    name: 'billingAddress',
+                    hasError: this.swOrderNewCustomerAddressError,
+                },
+                {
+                    label: this.$t('sw-order.createBase.detailsBody.labelShippingAddress'),
+                    name: 'shippingAddress',
+                    hasError: !this.isSameBilling && this.swOrderNewCustomerAddressError,
+                },
+            ];
         },
 
         shippingAddress() {
@@ -118,10 +138,22 @@ export default {
             },
         },
 
+        contactPersonRequired() {
+            return this.customer?.accountType !== CUSTOMER.ACCOUNT_TYPE_BUSINESS || this.companyNamesRequired;
+        },
+
         validCompanyField() {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS
                 ? this.customer?.company?.trim().length
                 : true;
+        },
+
+        validContactPersonFields() {
+            if (!this.contactPersonRequired) {
+                return true;
+            }
+
+            return Boolean(this.customer?.firstName?.trim().length && this.customer?.lastName?.trim().length);
         },
 
         languageRepository() {
@@ -180,6 +212,7 @@ export default {
 
     methods: {
         async createdComponent() {
+            this.loadCompanyNamesRequired();
             this.customer = this.customerRepository.create();
 
             this.defaultSalutationId = await this.getDefaultSalutationId();
@@ -207,6 +240,11 @@ export default {
 
             if (!this.validCompanyField) {
                 this.createErrorMessageForCompanyField();
+                hasError = true;
+            }
+
+            if (!this.validContactPersonFields) {
+                this.createErrorMessageForContactPerson();
                 hasError = true;
             }
 
@@ -238,7 +276,41 @@ export default {
             });
         },
 
+        allowBlankContactPerson() {
+            if (this.contactPersonRequired) {
+                return;
+            }
+
+            this.customer.firstName ??= '';
+            this.customer.lastName ??= '';
+
+            this.customer.addresses.forEach((address) => {
+                address.firstName ??= '';
+                address.lastName ??= '';
+
+                if (!address.company?.trim()) {
+                    address.company = this.customer.company;
+                }
+            });
+        },
+
+        async loadCompanyNamesRequired() {
+            const salesChannelId = this.customer?.salesChannelId;
+
+            this.companyNamesRequired = true;
+
+            const required = await this.companyAccountNameFieldsService.isContactPersonRequired(salesChannelId);
+
+            if (this.customer?.salesChannelId !== salesChannelId) {
+                return;
+            }
+
+            this.companyNamesRequired = required;
+        },
+
         async saveCustomer() {
+            this.allowBlankContactPerson();
+
             const languageId = await this.languageId;
 
             const context = { ...Shopware.Context.api, ...{ languageId } };
@@ -263,6 +335,7 @@ export default {
 
         onChangeSalesChannel(salesChannelId) {
             this.customer.salesChannelId = salesChannelId;
+            this.loadCompanyNamesRequired();
             this.numberRangeService.reserve('customer', salesChannelId, true).then((response) => {
                 this.customerNumberPreview = response.number;
                 this.customer.customerNumber = response.number;
@@ -270,14 +343,52 @@ export default {
         },
 
         onClose() {
+            this.clearOwnApiErrors();
+
             this.$emit('close');
+        },
+
+        clearOwnApiErrors() {
+            const errorStore = Shopware.Store.get('error');
+
+            [this.billingAddress?.id, this.shippingAddress?.id].forEach((addressId) => {
+                if (!addressId) {
+                    return;
+                }
+
+                errorStore.removeApiError(`customer_address.${addressId}.company`);
+            });
+
+            if (this.customer?.id) {
+                errorStore.removeApiError(`customer.${this.customer.id}.email`);
+                errorStore.removeApiError(`customer.${this.customer.id}.firstName`);
+                errorStore.removeApiError(`customer.${this.customer.id}.lastName`);
+            }
+        },
+
+        createErrorMessageForContactPerson() {
+            [
+                'firstName',
+                'lastName',
+            ].forEach((field) => {
+                if (this.customer[field]?.trim().length) {
+                    return;
+                }
+
+                Shopware.Store.get('error').addApiError({
+                    expression: `customer.${this.customer.id}.${field}`,
+                    error: new Shopware.Classes.ShopwareError({
+                        code: EntityValidationService.ERROR_CODE_REQUIRED,
+                    }),
+                });
+            });
         },
 
         createErrorMessageForCompanyField() {
             Shopware.Store.get('error').addApiError({
                 expression: `customer_address.${this.billingAddress.id}.company`,
                 error: new Shopware.Classes.ShopwareError({
-                    code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                    code: EntityValidationService.ERROR_CODE_REQUIRED,
                 }),
             });
         },

@@ -8,26 +8,22 @@ import './sw-product-modal-variant-generation.scss';
 
 const { Criteria } = Shopware.Data;
 const { Mixin, Context } = Shopware;
+const { md5 } = Shopware.Utils.format;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
 
     inject: [
+        'feature',
         'repositoryFactory',
         'mediaService',
         'swProductDetailLoadAll',
     ],
 
-    emits: [
-        'modal-close',
-        'variations-finish-generate',
-    ],
+    emits: ['modal-close', 'variations-finish-generate'],
 
-    mixins: [
-        Mixin.getByName('listing'),
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('listing'), Mixin.getByName('notification')],
 
     props: {
         product: {
@@ -70,14 +66,47 @@ export default {
             usageOfFiles: {},
             idToIndex: {},
             productDownloadFolderId: null,
+            allowDigitalVariantsWithoutDownloads: false,
             isAddOnly: false,
             originalConfiguratorSettings: [],
         };
     },
 
     computed: {
+        variantGenerationTabs() {
+            const tabs = [
+                {
+                    label: this.$t('sw-product.variations.configuratorModal.selectOptions'),
+                    name: 'options',
+                },
+            ];
+
+            if (this.variantsNumber) {
+                tabs.push(
+                    {
+                        label: this.$t('sw-product.variations.configuratorModal.priceSurcharges'),
+                        name: 'prices',
+                    },
+                    {
+                        label: this.$t('sw-product.variations.configuratorModal.defineRestrictions'),
+                        name: 'restrictions',
+                    },
+                );
+            }
+
+            return tabs;
+        },
+
         currencies() {
             return Shopware.Store.get('swProductDetail').currencies;
+        },
+
+        uploadCardDescription() {
+            const snippetKey = this.allowDigitalVariantsWithoutDownloads
+                ? 'sw-product.variations.configuratorModal.uploadCardExternalManagementDescription'
+                : 'sw-product.variations.configuratorModal.uploadCardDescription';
+
+            return this.$t(snippetKey);
         },
 
         productRepository() {
@@ -94,6 +123,11 @@ export default {
 
         // @deprecated tag:v6.8.0 - Will be removed, no longer needed
         progressInPercentage() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-modal-variant-generation.progressInPercentage is deprecated. Will be removed, no longer needed.',
+            );
+
             return this.actualProgress / (this.maxProgress * 100);
         },
 
@@ -126,6 +160,10 @@ export default {
         },
 
         isGenerateButtonDisabled() {
+            if (this.allowDigitalVariantsWithoutDownloads) {
+                return false;
+            }
+
             return this.variantGenerationQueue.createQueue.some((item) => {
                 return item.downloads.length === 0 && item.type === 'digital';
             });
@@ -212,7 +250,7 @@ export default {
                             item.productStates = [];
                         }
                         item.type = 'physical';
-                        item.id = item.productNumber;
+                        item.id = Shopware.Utils.createId();
                         this.idToIndex[item.id] = index;
                     });
 
@@ -316,35 +354,45 @@ export default {
         generateVariants() {
             this.isLoading = true;
 
-            this.variantGenerationQueue.createQueue.forEach((item) => {
-                delete item.id;
+            const queues = {
+                deleteQueue: this.variantGenerationQueue.deleteQueue,
+                createQueue: this.variantGenerationQueue.createQueue.map((item) => {
+                    const variant = {
+                        ...item,
+                        options: item.options.map((option) => ({ id: option.id })),
+                        downloads: item.downloads.map((download) => ({
+                            id: md5(`${item.id}${download.id}`),
+                            mediaId: download.id,
+                        })),
+                    };
 
-                if (item.type === 'digital') {
-                    item.maxPurchase = 1;
-                    item.minPurchase = 1;
-                    item.isCloseout = false;
-                    item.shippingFree = false;
-                }
+                    if (variant.type === 'digital') {
+                        variant.maxPurchase = 1;
+                        variant.minPurchase = 1;
+                        variant.isCloseout = false;
+                        variant.shippingFree = false;
+                    }
 
-                const mediaIds = [];
-                item.downloads.forEach((download) => {
-                    mediaIds.push({ mediaId: download.id });
-                });
+                    return variant;
+                }),
+            };
 
-                item.downloads = mediaIds;
-            });
+            const originalOptionIds = new Set(this.originalConfiguratorSettings.map((setting) => setting.optionId));
+            const configuratorSettings = [
+                ...this.originalConfiguratorSettings,
+                ...this.product.configuratorSettings.filter((setting) => !originalOptionIds.has(setting.optionId)),
+            ];
 
             this.variantsGenerator
-                .saveVariants(this.variantGenerationQueue)
+                .saveConfiguratorSettings(configuratorSettings, queues.createQueue)
                 .then(() => {
                     return this.variantsGenerator.saveVariantRestrictions();
                 })
                 .then(() => {
-                    this.addOriginalConfiguratorSettings();
-                    return this.variantsGenerator.saveConfiguratorSettings(
-                        this.product.configuratorSettings,
-                        this.variantGenerationQueue.createQueue,
-                    );
+                    return this.variantsGenerator.saveVariantListingConfig();
+                })
+                .then(() => {
+                    return this.variantsGenerator.saveVariants(queues);
                 })
                 .then(() => {
                     this.$emit('variations-finish-generate');

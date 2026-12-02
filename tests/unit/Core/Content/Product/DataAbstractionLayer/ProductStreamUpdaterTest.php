@@ -26,6 +26,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -36,6 +37,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ProductStreamUpdater::class)]
 class ProductStreamUpdaterTest extends TestCase
 {
@@ -47,10 +49,8 @@ class ProductStreamUpdaterTest extends TestCase
         $messageBusMock = $this->createMock(MessageBusInterface::class);
         $messageBusMock->expects($this->never())->method(static::anything());
 
-        /** @var StaticEntityRepository<ProductCollection> $repo */
         $repo = new StaticEntityRepository([]);
 
-        /** @var StaticEntityRepository<LanguageCollection> $languageRepo */
         $languageRepo = new StaticEntityRepository([]);
 
         $updater = new ProductStreamUpdater(
@@ -93,10 +93,8 @@ class ProductStreamUpdaterTest extends TestCase
             return new Envelope($message);
         });
 
-        /** @var StaticEntityRepository<ProductCollection> $repo */
         $repo = new StaticEntityRepository([]);
 
-        /** @var StaticEntityRepository<LanguageCollection> $languageRepo */
         $languageRepo = new StaticEntityRepository([]);
 
         $updater = new ProductStreamUpdater(
@@ -140,10 +138,8 @@ class ProductStreamUpdaterTest extends TestCase
         $messageBusMock = $this->createMock(MessageBusInterface::class);
         $messageBusMock->expects($this->never())->method('dispatch');
 
-        /** @var StaticEntityRepository<ProductCollection> $repo */
         $repo = new StaticEntityRepository([]);
 
-        /** @var StaticEntityRepository<LanguageCollection> $languageRepo */
         $languageRepo = new StaticEntityRepository([]);
 
         $updater = new ProductStreamUpdater(
@@ -186,8 +182,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $criteria->addFilter(new EqualsAnyFilter('id', $ids));
 
-        /** @var StaticEntityRepository<ProductCollection> */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $ids): array {
                 static::assertEquals($criteria, $actualCriteria);
 
@@ -220,8 +215,8 @@ class ProductStreamUpdaterTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
-            ->method('fetchOne')
-            ->willReturn(current(array_column($filters, 'api_filter')));
+            ->method('fetchAssociative')
+            ->willReturn(['invalid' => 0, 'api_filter' => current(array_column($filters, 'api_filter'))]);
 
         $connection
             ->expects($this->once())
@@ -235,8 +230,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $definition = new ProductDefinition();
         $newMatches = [Uuid::randomHex(), Uuid::randomHex()];
-        /** @var StaticEntityRepository<ProductCollection> */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $newMatches): array {
                 static::assertTrue($actualCriteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE));
                 $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
@@ -288,8 +282,8 @@ class ProductStreamUpdaterTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
-            ->method('fetchOne')
-            ->willReturn($filters);
+            ->method('fetchAssociative')
+            ->willReturn(['invalid' => 0, 'api_filter' => $filters]);
 
         $connection
             ->expects($this->once())
@@ -306,8 +300,7 @@ class ProductStreamUpdaterTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product.active', true));
 
         $definition = new ProductDefinition();
-        /** @var StaticEntityRepository<ProductCollection> */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $newMatches): array {
                 static::assertEquals($criteria, $actualCriteria);
 
@@ -351,8 +344,8 @@ class ProductStreamUpdaterTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
-            ->method('fetchOne')
-            ->willReturn($filters);
+            ->method('fetchAssociative')
+            ->willReturn(['invalid' => 0, 'api_filter' => $filters]);
 
         $oldMatches = [Uuid::randomHex(), Uuid::randomHex()];
         $connection
@@ -370,8 +363,7 @@ class ProductStreamUpdaterTest extends TestCase
         $criteria->addFilter(new EqualsFilter('product.active', true));
 
         $definition = new ProductDefinition();
-        /** @var StaticEntityRepository<ProductCollection> */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria): array {
                 static::assertEquals($criteria, $actualCriteria);
 
@@ -422,8 +414,7 @@ class ProductStreamUpdaterTest extends TestCase
             ->method('transactional');
 
         $definition = new ProductDefinition();
-        /** @var StaticEntityRepository<ProductCollection> */
-        $repository = new StaticEntityRepository([
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (): array {
                 throw DataAbstractionLayerException::unmappedField('non-existing-field', new ProductDefinition());
             },
@@ -607,7 +598,6 @@ class ProductStreamUpdaterTest extends TestCase
         $language = new LanguageEntity();
         $language->setId(Defaults::LANGUAGE_SYSTEM);
 
-        /** @var StaticEntityRepository<LanguageCollection> $repo */
         $repo = new StaticEntityRepository([new LanguageCollection([$language])]);
 
         return $repo;

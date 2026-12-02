@@ -6,12 +6,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Mail\Service\Mail;
 use Shopware\Core\Content\Mail\Service\MailFactory;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\HappyPathValidator;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * @internal
  */
+#[Package('after-sales')]
 #[CoversClass(MailFactory::class)]
 class MailFactoryTest extends TestCase
 {
@@ -59,7 +61,7 @@ class MailFactoryTest extends TestCase
         static::assertSame('null-name@example.org', $mail->getTo()[1]->getAddress());
 
         static::assertSame('Message', $mail->getHtmlBody());
-        static::assertEmpty($mail->getTextBody());
+        static::assertNull($mail->getTextBody());
 
         static::assertStringContainsString('attachment', $mail->getAttachments()[0]->asDebugString());
 

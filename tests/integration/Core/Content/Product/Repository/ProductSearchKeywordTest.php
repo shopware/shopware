@@ -9,12 +9,14 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
  */
+#[Package('inventory')]
 class ProductSearchKeywordTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -38,11 +40,11 @@ class ProductSearchKeywordTest extends TestCase
 
         $this->createProduct($id, ['YTN', 'Search Keyword']);
 
-        /** @var ProductEntity $product */
         $product = $this->repository
             ->search(new Criteria([$id]), $this->context)
             ->getEntities()
             ->get($id);
+        static::assertInstanceOf(ProductEntity::class, $product);
 
         $customSearchKeywords = $product->getCustomSearchKeywords();
         static::assertIsArray($customSearchKeywords);
@@ -56,11 +58,11 @@ class ProductSearchKeywordTest extends TestCase
 
         $this->createProduct($id, ['YTN']);
 
-        /** @var ProductEntity $product */
         $product = $this->repository
             ->search(new Criteria([$id]), $this->context)
             ->getEntities()
             ->get($id);
+        static::assertInstanceOf(ProductEntity::class, $product);
 
         $customSearchKeywords = $product->getCustomSearchKeywords();
         static::assertIsArray($customSearchKeywords);
@@ -73,11 +75,11 @@ class ProductSearchKeywordTest extends TestCase
 
         $this->repository->update([$update], $this->context);
 
-        /** @var ProductEntity $product */
         $product = $this->repository
             ->search(new Criteria([$id]), $this->context)
             ->getEntities()
             ->get($id);
+        static::assertInstanceOf(ProductEntity::class, $product);
 
         $customSearchKeywords = $product->getCustomSearchKeywords();
         static::assertIsArray($customSearchKeywords);

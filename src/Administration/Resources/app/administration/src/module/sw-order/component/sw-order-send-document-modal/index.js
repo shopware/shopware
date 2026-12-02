@@ -1,6 +1,6 @@
 import template from './sw-order-send-document-modal.html.twig';
 import './sw-order-send-document-modal.scss';
-import { DOCUMENT_TYPES } from '../../order.types';
+import { DOCUMENT_TYPES } from '../../service/documentV2.service';
 
 const { Filter } = Shopware;
 const { Criteria, EntityCollection } = Shopware.Data;
@@ -35,19 +35,11 @@ export const DOCUMENT_MAIL_TEMPLATE_MAPPING = {
 export default {
     template,
 
-    inject: [
-        'mailService',
-        'repositoryFactory',
-    ],
+    inject: ['mailService', 'repositoryFactory'],
 
-    emits: [
-        'modal-close',
-        'document-sent',
-    ],
+    emits: ['modal-close', 'document-sent'],
 
-    mixins: [
-        'notification',
-    ],
+    mixins: ['notification'],
 
     props: {
         document: {
@@ -115,6 +107,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-order-send-document-modal.dateFilter is deprecated and will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
     },
@@ -231,7 +228,7 @@ export default {
                 await this.mailService.getDataAndSendMailTemplate(
                     {
                         recipients: {
-                            [this.recipient]: `${this.order.orderCustomer.firstName} ${this.order.orderCustomer.lastName}`,
+                            [this.recipient]: this.order.orderCustomer.displayName,
                         },
                         salesChannelId: this.order.salesChannelId,
                         mediaIds: Array.from(mediaCollection.getIds()),
@@ -265,14 +262,18 @@ export default {
         },
 
         loadTheLinksForA11y() {
-            if (!this.document?.documentA11yMediaFile) {
+            const a11yFileType =
+                this.document?.documentA11yMediaFile?.fileExtension ??
+                this.document?.documentFiles?.find((documentFile) => documentFile.documentFormat === 'html')?.documentFormat;
+
+            if (!a11yFileType) {
                 return;
             }
 
             this.a11yDocuments.push({
                 documentId: this.document.id,
                 deepLinkCode: this.document.deepLinkCode,
-                fileExtension: this.document.documentA11yMediaFile.fileExtension,
+                fileExtension: a11yFileType,
             });
         },
     },

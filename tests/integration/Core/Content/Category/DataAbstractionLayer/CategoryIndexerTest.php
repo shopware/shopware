@@ -8,13 +8,13 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryBreadcrumbUpdater;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -33,6 +34,7 @@ use Symfony\Component\Messenger\TraceableMessageBus;
 /**
  * @internal
  */
+#[Package('discovery')]
 class CategoryIndexerTest extends TestCase
 {
     use KernelTestBehaviour;
@@ -45,13 +47,13 @@ class CategoryIndexerTest extends TestCase
 
     private CategoryIndexer $indexer;
 
-    private Connection&MockObject $connectionMock;
+    private Connection&Stub $connectionMock;
 
     private MessageBusInterface $messageBus;
 
     protected function setUp(): void
     {
-        $this->connectionMock = $this->createMock(Connection::class);
+        $this->connectionMock = static::createStub(Connection::class);
         $this->messageBus = self::getContainer()->get('messenger.default_bus');
 
         $this->indexer = new CategoryIndexer(
@@ -62,11 +64,11 @@ class CategoryIndexerTest extends TestCase
             self::getContainer()->get(TreeUpdater::class),
             self::getContainer()->get(CategoryBreadcrumbUpdater::class),
             self::getContainer()->get('event_dispatcher'),
-            $this->messageBus
+            $this->messageBus,
+            self::getContainer()->get(ProductIndexer::class)
         );
     }
 
-    #[Group('slow')]
     public function testUpdateDoesNotReturnTooBigMessage(): void
     {
         $uuids = $this->getUuids(self::AMOUNT_OF_UUIDS_NEEDED_TO_TRIGGER_MESSAGE_SIZE_RESTRICTION);
@@ -229,9 +231,9 @@ class CategoryIndexerTest extends TestCase
      */
     private function prepareFetchChildrenMethod(array $uuids): void
     {
-        $result = $this->createMock(Result::class);
+        $result = static::createStub(Result::class);
         $result->method('fetchFirstColumn')->willReturn($uuids);
-        $query = $this->createMock(QueryBuilder::class);
+        $query = static::createStub(QueryBuilder::class);
         $query->method('executeQuery')->willReturn($result);
         $this->connectionMock->method('createQueryBuilder')->willReturn($query);
     }

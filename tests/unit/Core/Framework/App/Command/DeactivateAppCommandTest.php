@@ -5,17 +5,17 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Command;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppStorage;
-use Shopware\Core\Framework\App\Command\AbstractAppActivationCommand;
 use Shopware\Core\Framework\App\Command\DeactivateAppCommand;
 use Shopware\Core\Framework\App\Lifecycle\AbstractAppLifecycle;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * @internal
  */
-#[CoversClass(AbstractAppActivationCommand::class)]
+#[Package('framework')]
 #[CoversClass(DeactivateAppCommand::class)]
 class DeactivateAppCommandTest extends TestCase
 {

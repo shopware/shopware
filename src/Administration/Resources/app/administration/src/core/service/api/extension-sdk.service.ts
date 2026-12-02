@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 
-import type { AxiosInstance, AxiosResponse } from 'axios';
+import type { HttpClient, HttpResponse } from 'src/core/factory/http-client.types';
 import ApiService from '../api.service';
 import type { LoginService } from '../login.service';
 
@@ -19,7 +19,7 @@ export type action = {
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default class ExtensionSdkService extends ApiService {
-    constructor(httpClient: AxiosInstance, loginService: LoginService) {
+    constructor(httpClient: HttpClient, loginService: LoginService) {
         super(httpClient, loginService, 'extension-sdk', 'application/json');
 
         this.name = 'extensionSdkService';
@@ -38,7 +38,7 @@ export default class ExtensionSdkService extends ApiService {
                     headers: this.getBasicHeaders(),
                 },
             )
-            .then((response: AxiosResponse<unknown>) => {
+            .then((response: HttpResponse<unknown>) => {
                 ApiService.handleResponse(response);
             });
     }
@@ -56,7 +56,7 @@ export default class ExtensionSdkService extends ApiService {
                     headers: this.getBasicHeaders(),
                 },
             )
-            .then((response: AxiosResponse<unknown>) => {
+            .then((response: HttpResponse<unknown>) => {
                 return ApiService.handleResponse(response);
             });
     }

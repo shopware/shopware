@@ -6,12 +6,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Processor\BehaviorListingProcessor;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(BehaviorListingProcessor::class)]
 class BehaviorProcessorTest extends TestCase
 {
@@ -23,7 +25,7 @@ class BehaviorProcessorTest extends TestCase
 
         (new BehaviorListingProcessor())->prepare($request, $criteria, $context);
 
-        static::assertEmpty($criteria->getAggregations());
+        static::assertCount(0, $criteria->getAggregations());
     }
 
     public function testPrepareWithOnlyAggregations(): void
@@ -36,7 +38,7 @@ class BehaviorProcessorTest extends TestCase
 
         static::assertSame(0, $criteria->getLimit());
         static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
-        static::assertEmpty($criteria->getSorting());
-        static::assertEmpty($criteria->getAssociations());
+        static::assertCount(0, $criteria->getSorting());
+        static::assertCount(0, $criteria->getAssociations());
     }
 }

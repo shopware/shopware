@@ -58,7 +58,7 @@ class CustomFieldUpdater implements EventSubscriberInterface
     /**
      * @deprecated tag:v6.8.0 - Use ElasticsearchCustomFieldsMappingHelper::getTypeFromCustomFieldType instead
      *
-     * @return array{type: string}
+     * @return array{type: 'long'}|array{type: 'double'}|array{type: 'boolean'}|array{type: 'date', format: string, ignore_malformed: true}|array{type: 'object', dynamic: true}|array{type: 'keyword', ignore_above: int, normalizer: string, fields: array{search: array{type: string, analyzer: string}, ngram: array{type: string, analyzer: string}}}
      */
     public static function getTypeFromCustomFieldType(string $type): array
     {
@@ -121,6 +121,10 @@ class CustomFieldUpdater implements EventSubscriberInterface
         }
 
         $fieldSetIds = $this->customFieldSetGateway->fetchFieldSetIds(array_keys($results));
+        if ($fieldSetIds === []) {
+            return;
+        }
+
         $uniqueSetIds = array_values(array_unique($fieldSetIds));
         $fieldSetEntityMappings = $this->customFieldSetGateway->fetchFieldSetEntityMappings($uniqueSetIds);
         $appOwnedSetIds = $this->customFieldSetGateway->fetchAppOwnedFieldSetIds($uniqueSetIds);
@@ -168,7 +172,7 @@ class CustomFieldUpdater implements EventSubscriberInterface
     ): void {
         $customFieldIds = $containerEvent->getPrimaryKeysWithPropertyChange(
             CustomFieldDefinition::ENTITY_NAME,
-            ['includeInSearch']
+            ['includeInSearch', 'customFieldSetId']
         );
 
         if ($customFieldIds === []) {
@@ -188,7 +192,9 @@ class CustomFieldUpdater implements EventSubscriberInterface
             }
 
             $payload = $writeResult->getPayload();
-            if (!\array_key_exists('includeInSearch', $payload) || !(bool) $payload['includeInSearch']) {
+            $becameSearchable = \array_key_exists('includeInSearch', $payload) && (bool) $payload['includeInSearch'];
+            $setAssigned = \array_key_exists('customFieldSetId', $payload) && $payload['customFieldSetId'] !== null;
+            if (!$becameSearchable && !$setAssigned) {
                 continue;
             }
 

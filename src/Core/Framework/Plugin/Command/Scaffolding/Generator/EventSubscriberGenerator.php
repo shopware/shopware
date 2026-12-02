@@ -17,16 +17,17 @@ class EventSubscriberGenerator implements ScaffoldingGenerator
     use HasCommandOption;
 
     public const OPTION_NAME = 'create-event-subscriber';
+    private const OPTION_TITLE = 'Event Subscriber';
     private const OPTION_DESCRIPTION = 'Create an example event subscriber';
+    private const OPTION_DESCRIPTION_LONG = 'An event subscriber is a class that defines methods for listening to one or more events in Shopware. Use one when your plugin needs to react to events already dispatched by Shopware, such as after an entity has been loaded or written.';
     private const CLI_QUESTION = 'Do you want to create an example event subscriber?';
 
-    private string $servicesXmlEntry = <<<'EOL'
+    private string $servicesPhpEntry = <<<'EOL'
 
-            <service id="{{ namespace }}\Subscriber\MySubscriber">
-                <tag name="kernel.event_subscriber"/>
-            </service>
+    $services->set(\{{ namespace }}\Subscriber\MySubscriber::class)
+        ->tag('kernel.event_subscriber');
 
-    EOL;
+EOL;
 
     public function generateStubs(
         PluginScaffoldConfiguration $configuration,
@@ -39,11 +40,11 @@ class EventSubscriberGenerator implements ScaffoldingGenerator
         $stubCollection->add($this->createSubscriber($configuration));
 
         $stubCollection->append(
-            'src/Resources/config/services.xml',
+            'src/Resources/config/services.php',
             str_replace(
                 '{{ namespace }}',
                 $configuration->namespace,
-                $this->servicesXmlEntry
+                $this->servicesPhpEntry
             )
         );
     }

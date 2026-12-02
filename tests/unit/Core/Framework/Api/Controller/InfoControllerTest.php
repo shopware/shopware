@@ -3,19 +3,25 @@
 namespace Shopware\Tests\Unit\Core\Framework\Api\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Flow\Api\FlowActionCollector;
+use Shopware\Core\Content\Media\Event\MediaFileExtensionWhitelistEvent;
 use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\Controller\InfoController;
 use Shopware\Core\Framework\Api\Event\AdminInfoConfigEvent;
 use Shopware\Core\Framework\Api\Route\ApiRouteInfoResolver;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\App\Url\AppUrlVerifier;
+use Shopware\Core\Framework\App\Url\VerificationState;
+use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Feature;
@@ -28,9 +34,14 @@ use Shopware\Core\Framework\MessageQueue\Stats\StatsService;
 use Shopware\Core\Framework\Migration\MigrationInfo;
 use Shopware\Core\Framework\Test\Store\StaticInAppPurchaseFactory;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
-use Shopware\Core\Maintenance\System\Service\AppUrlVerifier;
+use Shopware\Core\Framework\Update\Services\VersionHistory;
+use Shopware\Core\Framework\Update\Services\VersionHistoryEntryType;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Symfony\Bundle\FrameworkBundle\Routing\AttributeRouteControllerLoader;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,14 +61,21 @@ class InfoControllerTest extends TestCase
 
     private MigrationInfo&Stub $migrationInfo;
 
+    private AppUrlVerifier&Stub $appUrlVerifier;
+
     private EventDispatcher $eventDispatcher;
+
+    private VersionHistory $versionHistory;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->versionHistory = new VersionHistory(new ArrayKeyValueStorage(), new MockClock('2026-11-04T10:00:00+00:00'), '6.6.9999999-dev');
+        $this->versionHistory->record(VersionHistoryEntryType::INSTALL);
         $this->shopIdProvider = $this->createMock(ShopIdProvider::class);
         $this->statsService = static::createStub(StatsService::class);
         $this->migrationInfo = static::createStub(MigrationInfo::class);
+        $this->appUrlVerifier = static::createStub(AppUrlVerifier::class);
         $this->eventDispatcher = new EventDispatcher();
 
         $shopId = ShopId::v2('shop-id');
@@ -66,6 +84,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfig(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $this->setEnvVars([
             'APP_URL' => 'https://app.url',
         ]);
@@ -123,6 +143,8 @@ class InfoControllerTest extends TestCase
         static::assertTrue($settings['enableHtmlSanitizer']);
         static::assertArrayHasKey('minSearchTermLength', $settings);
         static::assertSame(2, $settings['minSearchTermLength']);
+        static::assertArrayHasKey('hideUpdateModule', $settings);
+        static::assertFalse($settings['hideUpdateModule']);
 
         static::assertArrayHasKey('inAppPurchases', $data);
         $inAppPurchases = $data['inAppPurchases'];
@@ -130,6 +152,10 @@ class InfoControllerTest extends TestCase
         static::assertCount(1, $inAppPurchases);
         static::assertArrayHasKey('SwagApp', $inAppPurchases);
         static::assertSame(['SwagApp_premium'], $inAppPurchases['SwagApp']);
+
+        static::assertSame([
+            ['version' => '6.6.9999999-dev', 'recordedAt' => '2026-11-04T10:00:00+00:00', 'type' => 'install'],
+        ], $data['versionHistory']);
     }
 
     public function testReturnsCurrentShopIdIfShopIdFingerprintsHaveChanged(): void
@@ -150,6 +176,8 @@ class InfoControllerTest extends TestCase
     #[DisabledFeatures(['WEBHOOKS_REWORK'])]
     public function testConfigHidesWebhookTransportWhenWebhookReworkIsInactive(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $content = $this->createController(['webhook', 'async', 'low_priority'])
             ->config(Context::createDefaultContext(), Request::create('http://localhost'))
             ->getContent();
@@ -162,6 +190,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfigKeepsWebhookTransportWhenWebhookReworkIsActive(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $content = $this->createController(['webhook', 'async', 'low_priority'])
             ->config(Context::createDefaultContext(), Request::create('http://localhost'))
             ->getContent();
@@ -174,6 +204,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfigExtension(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $this->eventDispatcher->addListener(AdminInfoConfigEvent::class, static function (AdminInfoConfigEvent $event): void {
             $event->addConfig('foo', 'bar');
         });
@@ -189,6 +221,8 @@ class InfoControllerTest extends TestCase
 
     public function testMessageStatsPreservesFloatingPointPrecision(): void
     {
+        $this->shopIdProvider->expects($this->never())->method('getShopId');
+
         $this->statsService->method('getStats')->willReturn(
             new MessageStatsResponseEntity(
                 true,
@@ -209,6 +243,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfigReturnsNullFirstMigrationDateWhenMigrationInfoReturnsNull(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $this->migrationInfo->method('getFirstMigrationDate')->willReturn(null);
 
         $response = $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'));
@@ -224,6 +260,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfigReturnsNullFirstMigrationDateWhenMigrationInfoReturnsNullAgain(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $this->migrationInfo->method('getFirstMigrationDate')->willReturn(null);
 
         $response = $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'));
@@ -239,6 +277,8 @@ class InfoControllerTest extends TestCase
 
     public function testConfigReturnsFirstMigrationDateFromMigrationInfo(): void
     {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
         $this->migrationInfo->method('getFirstMigrationDate')->willReturn('2020-01-01T00:00:00.123+00:00');
 
         $response = $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'));
@@ -252,10 +292,99 @@ class InfoControllerTest extends TestCase
         static::assertSame('2020-01-01T00:00:00.123+00:00', $data['settings']['firstMigrationDate']);
     }
 
+    public function testConfigReportsTheStatusCodeOfAFailedAppUrlCheck(): void
+    {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
+        $this->appUrlVerifier->method('verifyForAdministration')->willReturn(false);
+        $this->appUrlVerifier->method('getCurrentState')->willReturn(
+            new VerificationState('https://app.url', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), 'blocked', 403),
+        );
+
+        $content = $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'))->getContent();
+        static::assertIsString($content);
+
+        $data = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
+
+        static::assertFalse($data['settings']['appUrlReachable']);
+        static::assertSame(403, $data['settings']['appUrlStatusCode']);
+    }
+
+    public function testConfigReportsNoStatusCodeWhenTheAppUrlCheckPassed(): void
+    {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
+        $this->appUrlVerifier->method('verifyForAdministration')->willReturn(true);
+        $this->appUrlVerifier->method('getCurrentState')->willReturn(
+            new VerificationState('https://app.url', VerificationStatus::PASS, 1, new \DateTimeImmutable(), info: null, statusCode: 204),
+        );
+
+        $content = $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'))->getContent();
+        static::assertIsString($content);
+
+        $data = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
+
+        static::assertTrue($data['settings']['appUrlReachable']);
+        static::assertNull($data['settings']['appUrlStatusCode']);
+    }
+
+    public function testConfigReturnsHideUpdateModuleWhenEnabled(): void
+    {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
+        $response = $this->createController(hideUpdateModule: true)->config(Context::createDefaultContext(), Request::create('http://localhost'));
+        $content = $response->getContent();
+        static::assertIsString($content);
+
+        $data = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('settings', $data);
+        static::assertArrayHasKey('hideUpdateModule', $data['settings']);
+        static::assertTrue($data['settings']['hideUpdateModule']);
+    }
+
+    #[DataProvider('aclProtectedRouteProvider')]
+    public function testRouteRequiresMessageQueueStatsReadPrivilege(string $routeName): void
+    {
+        $this->shopIdProvider->expects($this->never())->method('getShopId');
+
+        $route = (new AttributeRouteControllerLoader())->load(InfoController::class)->get($routeName);
+
+        static::assertNotNull($route, \sprintf('Route "%s" is not defined on %s', $routeName, InfoController::class));
+        static::assertSame(['message_queue_stats:read'], $route->getDefault(PlatformRequest::ATTRIBUTE_ACL));
+    }
+
+    public static function aclProtectedRouteProvider(): \Generator
+    {
+        yield 'queue stats' => ['api.info.queue'];
+        yield 'message stats' => ['api.info.message-stats'];
+    }
+
+    public function testConfigDispatchesMediaFileExtensionWhitelistEventOnlyOnce(): void
+    {
+        $this->shopIdProvider->expects($this->atLeastOnce())->method('getShopId');
+
+        $dispatchCount = 0;
+        $this->eventDispatcher->addListener(
+            MediaFileExtensionWhitelistEvent::class,
+            function () use (&$dispatchCount): void {
+                ++$dispatchCount;
+            }
+        );
+
+        $this->createController()->config(Context::createDefaultContext(), Request::create('http://localhost'));
+
+        static::assertSame(
+            1,
+            $dispatchCount,
+            'MediaFileExtensionWhitelistEvent must be dispatched exactly once per /api/_info/config request'
+        );
+    }
+
     /**
      * @param list<string> $adminWorkerTransports
      */
-    private function createController(array $adminWorkerTransports = ['slow']): InfoController
+    private function createController(array $adminWorkerTransports = ['slow'], bool $hideUpdateModule = false): InfoController
     {
         $parameterBag = new ParameterBag([
             'shopware.html_sanitizer.enabled' => true,
@@ -270,6 +399,7 @@ class InfoControllerTest extends TestCase
             'shopware.media.enable_url_upload_feature' => true,
             'shopware.staging.administration.show_banner' => false,
             'shopware.deployment.runtime_extension_management' => true,
+            'shopware.auto_update.hide_module' => $hideUpdateModule,
         ]);
 
         return new InfoController(
@@ -278,7 +408,8 @@ class InfoControllerTest extends TestCase
             static::createStub(BusinessEventCollector::class),
             static::createStub(IncrementGatewayRegistry::class),
             $this->migrationInfo,
-            static::createStub(AppUrlVerifier::class),
+            $this->appUrlVerifier,
+            static::createStub(ActiveAppsLoader::class),
             static::createStub(FlowActionCollector::class),
             new StaticSystemConfigService(),
             static::createStub(ApiRouteInfoResolver::class),
@@ -288,6 +419,7 @@ class InfoControllerTest extends TestCase
             $this->eventDispatcher,
             null,
             new MediaFileExtensionListProvider($this->eventDispatcher, [], ['pdf', 'epub']),
+            $this->versionHistory,
         );
     }
 }

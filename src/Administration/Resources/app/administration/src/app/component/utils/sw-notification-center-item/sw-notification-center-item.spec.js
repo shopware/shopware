@@ -51,6 +51,11 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
     });
 
     describe('title translation', () => {
+        /**
+         * Notifications kept their old language after the interface language was changed.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13487
+         */
         it('should translate title when it is a translation key', async () => {
             const wrapper = await createWrapper({
                 title: 'global.notification.successTitle',
@@ -80,6 +85,11 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
     });
 
     describe('message translation', () => {
+        /**
+         * Notifications kept their old language after the interface language was changed.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13487
+         */
         it('should translate message when it is a translation key', async () => {
             const wrapper = await createWrapper({
                 message: 'global.notification.successMessage',
@@ -122,10 +132,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
                     'em',
                     'br',
                 ],
-                ALLOWED_ATTR: [
-                    'href',
-                    'target',
-                ],
+                ALLOWED_ATTR: ['href', 'target'],
             });
         });
 
@@ -153,10 +160,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
                     'em',
                     'br',
                 ],
-                ALLOWED_ATTR: [
-                    'href',
-                    'target',
-                ],
+                ALLOWED_ATTR: ['href', 'target'],
             });
         });
 
@@ -212,15 +216,18 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
                     'em',
                     'br',
                 ],
-                ALLOWED_ATTR: [
-                    'href',
-                    'target',
-                ],
+                ALLOWED_ATTR: ['href', 'target'],
             });
         });
     });
 
+    /**
+     * Notifications kept their old language after the interface language was changed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13487
+     */
     describe('translation with $te returning true', () => {
+        /** @regression */
         it('should translate when $te returns true for title', async () => {
             const wrapper = await createWrapper(
                 {
@@ -236,6 +243,7 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
             expect(titleElement.text()).toBe('Translated: Some title');
         });
 
+        /** @regression */
         it('should translate when $te returns true for message', async () => {
             const sanitizeMock = jest.fn((value) => value);
             const wrapper = await createWrapper(
@@ -262,15 +270,17 @@ describe('src/app/component/utils/sw-notification-center-item', () => {
                     'em',
                     'br',
                 ],
-                ALLOWED_ATTR: [
-                    'href',
-                    'target',
-                ],
+                ALLOWED_ATTR: ['href', 'target'],
             });
         });
     });
 
     describe('combined title and message translation', () => {
+        /**
+         * Notifications kept their old language after the interface language was changed.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13487
+         */
         it('should translate both title and message when both are translation keys', async () => {
             const wrapper = await createWrapper({
                 title: 'global.notification.title',

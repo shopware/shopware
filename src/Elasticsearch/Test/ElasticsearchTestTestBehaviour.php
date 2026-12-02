@@ -11,6 +11,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityAggregator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntitySearcher;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Elasticsearch\Framework\Command\ElasticsearchIndexingCommand;
@@ -151,6 +152,8 @@ trait ElasticsearchTestTestBehaviour
                 );
             }
         }
+
+        $this->invalidateSearchConfigCache();
     }
 
     /**
@@ -171,6 +174,8 @@ trait ElasticsearchTestTestBehaviour
                 [$ranking, Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM), $field]
             );
         }
+
+        $this->invalidateSearchConfigCache();
     }
 
     protected function clearElasticsearch(): void
@@ -187,5 +192,15 @@ trait ElasticsearchTestTestBehaviour
 
         $connection = $c->get(Connection::class);
         $connection->executeStatement('DELETE FROM elasticsearch_index_task');
+    }
+
+    /**
+     * Refresh memoized configuration after the direct SQL fixture changes.
+     */
+    private function invalidateSearchConfigCache(): void
+    {
+        $loader = $this->getDiContainer()->get(MemoizedSearchConfigLoader::class);
+        \assert($loader instanceof MemoizedSearchConfigLoader);
+        $loader->reset();
     }
 }

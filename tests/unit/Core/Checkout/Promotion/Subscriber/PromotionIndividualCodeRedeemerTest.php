@@ -62,6 +62,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
 
         $lineItem = new OrderLineItemEntity();
@@ -92,14 +93,13 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
     {
         $code = new PromotionIndividualCodeEntity();
         $code->setId(Uuid::randomHex());
-        $code->setCode('existing');
+        $code->setCode('ÄXISTING');
 
-        /** @var StaticEntityRepository<PromotionIndividualCodeCollection> $codeRepository */
         $codeRepository = new StaticEntityRepository([
             static function (Criteria $criteria) use ($code) {
                 $filter = $criteria->getFilters()[0];
                 static::assertInstanceOf(EqualsAnyFilter::class, $filter);
-                static::assertSame(['existing'], $filter->getValue());
+                static::assertSame(['äxisting'], $filter->getValue());
 
                 return new PromotionIndividualCodeCollection([$code]);
             },
@@ -115,6 +115,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
 
         $lineItem1 = new OrderLineItemEntity();
@@ -126,7 +127,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $lineItem2->setId(Uuid::randomHex());
         $lineItem2->setOrderId($order->getId());
         $lineItem2->setType(PromotionProcessor::LINE_ITEM_TYPE);
-        $lineItem2->setPayload(['code' => 'existing']);
+        $lineItem2->setPayload(['code' => 'äxisting']);
 
         $context = Context::createDefaultContext();
 
@@ -160,7 +161,6 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
 
     public function testPayloadWithoutTypeIsSkipped(): void
     {
-        /** @var StaticEntityRepository<PromotionIndividualCodeCollection> $codeRepository */
         $codeRepository = new StaticEntityRepository([]);
 
         $redeemer = new PromotionIndividualCodeRedeemer(
@@ -172,6 +172,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
 
         $lineItem = new OrderLineItemEntity();
@@ -199,6 +200,6 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
 
         $redeemer->onOrderLineItemWritten($event);
 
-        static::assertEmpty($codeRepository->updates);
+        static::assertCount(0, $codeRepository->updates);
     }
 }

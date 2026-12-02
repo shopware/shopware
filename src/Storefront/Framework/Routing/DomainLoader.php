@@ -13,7 +13,7 @@ use Shopware\Storefront\Framework\Routing\Struct\DomainCollection;
 /**
  * @phpstan-import-type Domain from AbstractDomainLoader
  */
-#[Package('framework')]
+#[Package('discovery')]
 class DomainLoader extends AbstractDomainLoader
 {
     /**
@@ -29,7 +29,7 @@ class DomainLoader extends AbstractDomainLoader
     }
 
     /**
-     * @deprecated tag:v6.8.0 - reason:becomes-unused - Will be removed, use loadDomains() instead
+     * @deprecated tag:v6.8.0 - Will be removed, use loadDomains() instead
      *
      * @return array<string, Domain>
      */

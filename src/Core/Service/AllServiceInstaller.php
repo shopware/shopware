@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Service;
 
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\DTO\Service;
@@ -24,26 +25,23 @@ class AllServiceInstaller
         private readonly ServiceLifecycle $serviceLifecycle,
         private readonly MessageBusInterface $messageBus,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
     /**
-     * Discovers services in the registry that are not yet installed and hands each one to
-     * ServiceLifecycle, which resolves the strategy and performs the resulting operation.
-     * It should only be called from a higher-level, 'state'-aware class: Shopware\Core\Service\LifecycleManager.
-     *
      * @return array<string> The newly installed services
      */
-    public function install(Context $context): array
+    public function reconcile(Context $context): array
     {
         $existingServices = $this->serviceStorage->findAll($context);
+        $activeServices = $this->serviceRegistryClient->getActive();
 
-        $installedServices = [];
-        foreach ($this->getNewServices($existingServices) as $entry) {
-            if ($this->serviceLifecycle->install($entry, $context)) {
-                $installedServices[] = $entry->name;
-            }
-        }
+        $installedServices = $this->installNewServices($existingServices, $activeServices, $context);
+
+        $this->updateServices($existingServices, $activeServices, $context);
+
+        $this->uninstallRetiredServices($existingServices, $context);
 
         if ($installedServices !== []) {
             $this->eventDispatcher->dispatch(new NewServicesInstalledEvent());
@@ -52,22 +50,102 @@ class AllServiceInstaller
         return $installedServices;
     }
 
+    /**
+     * Uninstalls only what the registry explicitly lists as retired, never a service merely missing from its list.
+     */
+    public function uninstallRetired(Context $context): void
+    {
+        $this->uninstallRetiredServices($this->serviceStorage->findAll($context), $context);
+    }
+
     public function scheduleInstall(): void
     {
         $this->messageBus->dispatch(new InstallServicesMessage());
     }
 
     /**
+     * @param list<Service> $existingServices
+     * @param array<ServiceEntry> $registryServices
+     *
+     * @return array<string>
+     */
+    private function installNewServices(array $existingServices, array $registryServices, Context $context): array
+    {
+        $installedServices = [];
+        foreach ($this->getNewServices($existingServices, $registryServices) as $entry) {
+            try {
+                $installed = $this->serviceLifecycle->install($entry, $context);
+
+                if ($installed) {
+                    $installedServices[] = $entry->name;
+                }
+            } catch (\Throwable $e) {
+                $this->logger->warning('Cannot install service', ['service' => $entry->name, 'exception' => $e]);
+            }
+        }
+
+        return $installedServices;
+    }
+
+    /**
+     * @param list<Service> $existingServices
+     * @param array<ServiceEntry> $registryServices
+     */
+    private function updateServices(array $existingServices, array $registryServices, Context $context): void
+    {
+        $registryServiceNames = [];
+        foreach ($registryServices as $registryService) {
+            $registryServiceNames[$registryService->name] = true;
+        }
+
+        foreach ($existingServices as $service) {
+            if (!isset($registryServiceNames[$service->name])) {
+                continue;
+            }
+
+            try {
+                $this->serviceLifecycle->update($service->name, $context);
+            } catch (\Throwable $exception) {
+                $this->logger->warning('Cannot update service', ['service' => $service->name, 'exception' => $exception]);
+            }
+        }
+    }
+
+    /**
+     * @param list<Service> $existingServices
+     */
+    private function uninstallRetiredServices(array $existingServices, Context $context): void
+    {
+        $retiredServiceNames = array_flip(array_map(
+            static fn (ServiceEntry $entry): string => $entry->name,
+            $this->serviceRegistryClient->getRetired()
+        ));
+
+        foreach ($existingServices as $service) {
+            if (!isset($retiredServiceNames[$service->name])) {
+                continue;
+            }
+
+            try {
+                $this->serviceLifecycle->uninstall($service->name, $context);
+            } catch (\Throwable $exception) {
+                $this->logger->warning('Cannot uninstall retired service', ['service' => $service->name, 'exception' => $exception]);
+            }
+        }
+    }
+
+    /**
      * @param list<Service> $installedServices
+     * @param array<ServiceEntry> $registryServices
      *
      * @return array<ServiceEntry>
      */
-    private function getNewServices(array $installedServices): array
+    private function getNewServices(array $installedServices, array $registryServices): array
     {
         $names = array_map(static fn (Service $service) => $service->name, $installedServices);
 
         return array_filter(
-            $this->serviceRegistryClient->getAll(),
+            $registryServices,
             static fn (ServiceEntry $service) => !\in_array($service->name, $names, true)
         );
     }

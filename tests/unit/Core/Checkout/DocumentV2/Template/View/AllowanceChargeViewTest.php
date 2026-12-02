@@ -41,8 +41,8 @@ class AllowanceChargeViewTest extends TestCase
 
         static::assertCount(1, $views);
         static::assertTrue($views[0]->isCharge);
-        static::assertSame(AllowanceChargeReason::DELIVERY, $views[0]->reasonCode);
-        static::assertSame(AllowanceChargeReason::DELIVERY->defaultLabel(), $views[0]->reason);
+        static::assertSame(AllowanceChargeReason::SHIPPING_AND_HANDLING, $views[0]->reasonCode);
+        static::assertSame(AllowanceChargeReason::SHIPPING_AND_HANDLING->defaultLabel(), $views[0]->reason);
         static::assertSame(10.0, $views[0]->actualAmount);
         static::assertSame(7.0, $views[0]->taxRate);
         static::assertSame(TaxCategory::STANDARD_RATE, $views[0]->taxCategory);
@@ -235,8 +235,76 @@ class AllowanceChargeViewTest extends TestCase
 
         $views = AllowanceChargeView::listFromOrder($order);
 
-        static::assertSame(AllowanceChargeReason::DELIVERY, $views[0]->reasonCode);
+        static::assertSame(AllowanceChargeReason::SHIPPING_AND_HANDLING, $views[0]->reasonCode);
         static::assertSame(AllowanceChargeReason::DISCOUNT, $views[1]->reasonCode);
+    }
+
+    public function testListFromOrderEmitsAbsoluteAllowanceForDiscountLineItem(): void
+    {
+        $discount = $this->createPromotionLineItem(
+            label: 'script-discount',
+            type: LineItem::DISCOUNT_LINE_ITEM,
+            unitPrice: -10.0,
+            total: -10.0,
+            taxes: [new CalculatedTax(-0.7, 7.0, -10.0)],
+            payload: [],
+        );
+
+        $order = $this->createOrder(CartPrice::TAX_STATE_NET, deliveries: [], lineItems: [$discount]);
+
+        $views = AllowanceChargeView::listFromOrder($order);
+        static::assertCount(1, $views);
+        $view = $views[0];
+
+        static::assertFalse($view->isCharge);
+        static::assertSame(AllowanceChargeReason::DISCOUNT, $view->reasonCode);
+        static::assertSame(10.0, $view->actualAmount);
+        static::assertNull($view->calculationPercent);
+        static::assertNull($view->basisAmount);
+    }
+
+    public function testListFromOrderEmitsChargeForSurchargeDiscountLineItem(): void
+    {
+        $surcharge = $this->createPromotionLineItem(
+            label: 'script-surcharge',
+            type: LineItem::DISCOUNT_LINE_ITEM,
+            unitPrice: 10.0,
+            total: 10.0,
+            taxes: [new CalculatedTax(0.7, 7.0, 10.0)],
+            payload: [],
+        );
+
+        $order = $this->createOrder(CartPrice::TAX_STATE_NET, deliveries: [], lineItems: [$surcharge]);
+
+        $views = AllowanceChargeView::listFromOrder($order);
+        static::assertCount(1, $views);
+        $view = $views[0];
+
+        static::assertTrue($view->isCharge);
+        static::assertNull($view->reasonCode);
+        static::assertSame(10.0, $view->actualAmount);
+    }
+
+    public function testListFromOrderOmitsReasonCodeForZeroRatedSurchargeDiscountLineItem(): void
+    {
+        $surcharge = $this->createPromotionLineItem(
+            label: 'script-surcharge',
+            type: LineItem::DISCOUNT_LINE_ITEM,
+            unitPrice: 10.0,
+            total: 10.0,
+            taxes: [],
+            payload: [],
+        );
+
+        $order = $this->createOrder(CartPrice::TAX_STATE_NET, deliveries: [], lineItems: [$surcharge]);
+
+        $views = AllowanceChargeView::listFromOrder($order);
+        static::assertCount(1, $views);
+        $view = $views[0];
+
+        static::assertTrue($view->isCharge);
+        static::assertNull($view->reasonCode);
+        static::assertSame(10.0, $view->actualAmount);
     }
 
     public function testListFromOrderSkipsRegularLineItems(): void

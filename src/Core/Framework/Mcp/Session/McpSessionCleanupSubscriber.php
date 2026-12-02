@@ -3,13 +3,14 @@
 namespace Shopware\Core\Framework\Mcp\Session;
 
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:MCP_SERVER
+ * @experimental stableVersion:v6.8.0
  *
  * Cleans up cached tool results when an MCP session ends (DELETE /api/_mcp).
  * Runs on kernel.terminate so cleanup happens after the response is sent.
@@ -24,6 +25,7 @@ final class McpSessionCleanupSubscriber implements EventSubscriberInterface
      */
     public function __construct(
         private readonly ToolResultCacheStorage $storage,
+        private readonly McpToolsetSessionStorage $toolsetSessionStorage,
     ) {
     }
 
@@ -36,7 +38,8 @@ final class McpSessionCleanupSubscriber implements EventSubscriberInterface
     {
         $request = $event->getRequest();
 
-        if (!$request->isMethod('DELETE')) {
+        // A rejected DELETE, e.g. for a session of another principal, must not wipe that session's data.
+        if (!$request->isMethod('DELETE') || !$event->getResponse()->isSuccessful()) {
             return;
         }
 
@@ -51,5 +54,6 @@ final class McpSessionCleanupSubscriber implements EventSubscriberInterface
         }
 
         $this->storage->deleteForSession($sessionId);
+        $this->toolsetSessionStorage->deleteForSession($sessionId);
     }
 }

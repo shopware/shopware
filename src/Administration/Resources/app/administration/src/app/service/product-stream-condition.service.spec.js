@@ -49,6 +49,21 @@ describe('app/service/product-stream-condition.service.js', () => {
         expect(service.isPropertyInAllowList('product', 'name')).toBe(false);
     });
 
+    it('should allow filtering products by the existence of documents', async () => {
+        expect(service.isPropertyInAllowList('product', 'documents')).toBe(true);
+        expect(service.isPropertyInAllowList('product_document', 'id')).toBe(true);
+        expect(service.isPropertyInAllowList('product_document', 'productId')).toBe(false);
+    });
+
+    it.each([
+        ['product_document', true],
+        ['category', false],
+        ['product', false],
+        [null, false],
+    ])('should report whether %s is an existence-only entity', async (entity, expected) => {
+        expect(service.isExistenceOnlyEntity(entity)).toBe(expected);
+    });
+
     it('should be able to check via isNegatedType', async () => {
         expect(service.isNegatedType('notEqualsAll')).toBe(true);
         expect(service.isNegatedType('equals')).toBe(false);
@@ -60,77 +75,26 @@ describe('app/service/product-stream-condition.service.js', () => {
     });
 
     it.each([
-        [
-            'null',
-            null,
-            [],
-        ],
-        [
-            'undefined',
-            undefined,
-            [],
-        ],
-        [
-            'an empty array',
-            [],
-            [],
-        ],
-        [
-            'a tree without deprecated fields',
-            [
-                { field: 'stock' },
-                { field: 'name' },
-            ],
-            [],
-        ],
-        [
-            'a deprecated top-level field',
-            [{ field: 'states' }],
-            [statesDeprecation],
-        ],
-        [
-            'the aliased deprecated field path',
-            [{ field: 'product.states' }],
-            [productStatesDeprecation],
-        ],
+        ['null', null, []],
+        ['undefined', undefined, []],
+        ['an empty array', [], []],
+        ['a tree without deprecated fields', [{ field: 'stock' }, { field: 'name' }], []],
+        ['a deprecated top-level field', [{ field: 'states' }], [statesDeprecation]],
+        ['the aliased deprecated field path', [{ field: 'product.states' }], [productStatesDeprecation]],
         [
             'the same deprecated field used multiple times (deduplicated)',
-            [
-                { field: 'states' },
-                { field: 'stock' },
-                { field: 'states' },
-            ],
+            [{ field: 'states' }, { field: 'stock' }, { field: 'states' }],
             [statesDeprecation],
         ],
-        [
-            'a deprecated field nested in queries',
-            [{ field: 'stock', queries: [{ field: 'states' }] }],
-            [statesDeprecation],
-        ],
+        ['a deprecated field nested in queries', [{ field: 'stock', queries: [{ field: 'states' }] }], [statesDeprecation]],
         [
             'a deprecated field nested in children',
             [{ field: 'stock', children: [{ field: 'product.states' }] }],
             [productStatesDeprecation],
         ],
-        [
-            'a collection containing null entries',
-            [
-                null,
-                { field: 'states' },
-                undefined,
-            ],
-            [statesDeprecation],
-        ],
-        [
-            'an EntityCollection-like input via toArray',
-            { toArray: () => [{ field: 'states' }] },
-            [statesDeprecation],
-        ],
-        [
-            'an iterable input',
-            new Set([{ field: 'states' }]),
-            [statesDeprecation],
-        ],
+        ['a collection containing null entries', [null, { field: 'states' }, undefined], [statesDeprecation]],
+        ['an EntityCollection-like input via toArray', { toArray: () => [{ field: 'states' }] }, [statesDeprecation]],
+        ['an iterable input', new Set([{ field: 'states' }]), [statesDeprecation]],
     ])('should resolve deprecations for %s', (_, filters, expected) => {
         expect(service.getDeprecationsInTree(filters)).toEqual(expected);
     });

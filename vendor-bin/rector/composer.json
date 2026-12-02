@@ -1,6 +1,7 @@
 {
     "require-dev": {
-        "rector/rector": "^2.3.6"
+        "frosh/shopware-rector": "0.7.2",
+        "rector/rector": "2.9.2"
     },
     "sort-packages": true
 }

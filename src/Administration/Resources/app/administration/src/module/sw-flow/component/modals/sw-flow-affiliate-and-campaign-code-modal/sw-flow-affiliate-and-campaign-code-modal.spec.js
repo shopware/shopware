@@ -61,14 +61,12 @@ async function createWrapper() {
                         </div>
                     `,
                     },
-                    'sw-popover': {
-                        template: '<div class="sw-popover"><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-select-result': {
-                        props: [
-                            'item',
-                            'index',
-                        ],
+                        props: ['item', 'index'],
                         template: `
                         <li class="sw-select-result" @click.stop="onClickResult">
                             <slot></slot>
@@ -76,7 +74,7 @@ async function createWrapper() {
                     `,
                         methods: {
                             onClickResult() {
-                                this.$parent.$parent.$emit('item-select', this.item);
+                                Shopware.Utils.EventBus.emit('item-select', this.item);
                             },
                         },
                     },
@@ -207,10 +205,7 @@ describe('module/sw-flow/component/sw-flow-affiliate-and-campaign-code-modal', (
 
         expect(wrapper.vm.entityOptions).toHaveLength(2);
         wrapper.vm.entityOptions.forEach((option) => {
-            expect([
-                'Order',
-                'Customer',
-            ]).toContain(option.label);
+            expect(['Order', 'Customer']).toContain(option.label);
         });
     });
 });

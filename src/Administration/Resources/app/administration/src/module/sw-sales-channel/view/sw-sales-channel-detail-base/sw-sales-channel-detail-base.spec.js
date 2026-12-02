@@ -6,6 +6,7 @@
 
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-sales-channel/service/sales-channel-favorites.service';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 const PRODUCT_COMPARISON_TYPE_ID = 'ed535e5722134ac1aa6524f73e26881b';
 const STOREFRONT_SALES_CHANNEL_TYPE_ID = '8a243080f92e4c719546314b577cf82b';
@@ -39,11 +40,7 @@ async function createWrapper(options = {}) {
                 'sw-entity-single-select': true,
                 'sw-single-select': true,
                 'sw-sales-channel-defaults-select': {
-                    props: [
-                        'criteria',
-                        'disabled',
-                        'propertyName',
-                    ],
+                    props: ['criteria', 'disabled', 'propertyName'],
                     template: `
                         <sw-sales-channel-defaults-select-stub
                             :disabled="disabled"
@@ -126,6 +123,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
     });
 
     beforeEach(async () => {
+        allowDeprecation('sw-sales-channel-detail-base.dateFilter is deprecated');
         Shopware.Store.get('session').setCurrentUser({
             id: '8fe88c269c214ea68badf7ebe678ab96',
         });
@@ -210,18 +208,9 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         });
 
         it.each([
-            [
-                'summer224',
-                'SUMMER224',
-            ],
-            [
-                'Summer-2026',
-                'SUMMER-2026',
-            ],
-            [
-                'eu_de',
-                'EU_DE',
-            ],
+            ['summer224', 'SUMMER224'],
+            ['Summer-2026', 'SUMMER-2026'],
+            ['eu_de', 'EU_DE'],
         ])('upper-cases letters as the merchant types (%s -> %s)', async (typed, stored) => {
             const wrapper = await createWrapper({
                 props: {
@@ -370,6 +359,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(field.attributes().disabled).toBeUndefined();
     });
 
+    /**
+     * Custom fields stayed editable for users with read-only permissions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10061
+     */
     it('should disable the custom field renderer without sales channel edit permissions', async () => {
         global.activeAclRoles = ['sales_channel.viewer'];
 
@@ -1187,26 +1181,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
     });
 
     it.each([
-        [
-            'currencies',
-            'name',
-        ],
-        [
-            'shippingMethods',
-            'name',
-        ],
-        [
-            'paymentMethods',
-            'distinguishableName',
-        ],
-        [
-            'countries',
-            'name',
-        ],
-        [
-            'languages',
-            'name',
-        ],
+        ['currencies', 'name'],
+        ['shippingMethods', 'name'],
+        ['paymentMethods', 'distinguishableName'],
+        ['countries', 'name'],
+        ['languages', 'name'],
     ])('should pass alphabetical sort criteria to %s defaults select', async (propertyName, sortField) => {
         const wrapper = await createWrapper();
 
@@ -1222,9 +1201,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         const field = wrapper.getComponent('sw-sales-channel-defaults-select-stub[property-name="languages"]');
         const criteria = field.props('criteria');
 
-        expect(criteria.parse().filter).toEqual([
-            { type: 'equals', field: 'active', value: true },
-        ]);
+        expect(criteria.parse().filter).toEqual([{ type: 'equals', field: 'active', value: true }]);
     });
 
     it('should return filters from filter registry', async () => {
@@ -1280,145 +1257,229 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(wrapper.vm.cliCommand).toBe('php bin/console product-export:generate sc-id export-id');
     });
 
-    it('should build unserved languages alert with correct pluralization for single item', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            {
-                name: 'English',
-            },
-        ];
+    describe('onStorefrontSelectionChange', () => {
+        const storefront = {
+            id: 'storefront-id',
+            languageId: 'french-id',
+            language: { id: 'french-id', name: 'French' },
+            currencyId: 'currency-id',
+        };
 
-        const snippet = 'sw-sales-channel.detail.warningUnservedLanguage';
-        const result = wrapper.vm.buildUnservedLanguagesAlert(snippet, collection);
+        function createLanguagesCollection(ids) {
+            return {
+                has: (id) => ids.includes(id),
+                add: jest.fn(),
+            };
+        }
 
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                list: 'English',
-            },
-            1,
-        );
+        async function createStorefrontSelectionWrapper(languages, entity = storefront) {
+            return createWrapper({
+                props: {
+                    salesChannel: {
+                        typeId: PRODUCT_COMPARISON_TYPE_ID,
+                        languages,
+                    },
+                },
+                provide: {
+                    repositoryFactory: {
+                        create: () => ({
+                            get: () => Promise.resolve(entity),
+                            search: () => Promise.resolve([]),
+                        }),
+                    },
+                },
+            });
+        }
 
-        expect(result).toBe(snippet);
+        /**
+         * Saving failed because the storefront's language was not added to the sales channel languages.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/19322
+         */
+        it('should add the storefront language to the sales channel languages', async () => {
+            const languages = createLanguagesCollection([]);
+            const wrapper = await createStorefrontSelectionWrapper(languages);
+
+            wrapper.vm.onStorefrontSelectionChange('storefront-id');
+            await flushPromises();
+
+            expect(wrapper.vm.salesChannel.languageId).toBe('french-id');
+            expect(languages.add).toHaveBeenCalledWith(storefront.language);
+        });
+
+        it('should not add the storefront language when it is already in the languages collection', async () => {
+            const languages = createLanguagesCollection(['french-id']);
+            const wrapper = await createStorefrontSelectionWrapper(languages);
+
+            wrapper.vm.onStorefrontSelectionChange('storefront-id');
+            await flushPromises();
+
+            expect(wrapper.vm.salesChannel.languageId).toBe('french-id');
+            expect(languages.add).not.toHaveBeenCalled();
+        });
+
+        it('should not fail when the storefront language association is not loaded', async () => {
+            const languages = createLanguagesCollection([]);
+            const wrapper = await createStorefrontSelectionWrapper(languages, {
+                ...storefront,
+                language: null,
+            });
+
+            wrapper.vm.onStorefrontSelectionChange('storefront-id');
+            await flushPromises();
+
+            expect(wrapper.vm.salesChannel.languageId).toBe('french-id');
+            expect(languages.add).not.toHaveBeenCalled();
+        });
     });
 
-    it('should build unserved languages alert with correct pluralization for multiple items', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            {
-                name: 'English',
-            },
-            {
-                name: 'German',
-            },
-        ];
+    /**
+     * Snippet variables were passed in the count position, so the method and language lists stayed unreplaced.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7722
+     */
+    describe('pluralized alerts', () => {
+        /** @regression */
+        it('should build unserved languages alert with correct pluralization for single item', async () => {
+            const wrapper = await createWrapper();
+            const collection = [
+                {
+                    name: 'English',
+                },
+            ];
 
-        const snippet = 'sw-sales-channel.detail.warningUnservedLanguage';
-        const result = wrapper.vm.buildUnservedLanguagesAlert(snippet, collection);
+            const snippet = 'sw-sales-channel.detail.warningUnservedLanguage';
+            const result = wrapper.vm.buildUnservedLanguagesAlert(snippet, collection);
 
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                list: 'English, German',
-            },
-            2,
-        );
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    list: 'English',
+                },
+                1,
+            );
 
-        expect(result).toBe(snippet);
+            expect(result).toBe(snippet);
+        });
+
+        /** @regression */
+        it('should build unserved languages alert with correct pluralization for multiple items', async () => {
+            const wrapper = await createWrapper();
+            const collection = [
+                {
+                    name: 'English',
+                },
+                {
+                    name: 'German',
+                },
+            ];
+
+            const snippet = 'sw-sales-channel.detail.warningUnservedLanguage';
+            const result = wrapper.vm.buildUnservedLanguagesAlert(snippet, collection);
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    list: 'English, German',
+                },
+                2,
+            );
+
+            expect(result).toBe(snippet);
+        });
+
+        /** @regression */
+        it('should build payment alert with correct pluralization for single item', async () => {
+            const wrapper = await createWrapper();
+            const collection = [{ translated: { name: 'PayPal|Invoice' } }];
+
+            const snippet = 'sw-sales-channel.detail.warningDisabledPaymentMethod';
+
+            const result = wrapper.vm.buildDisabledPaymentAlert(snippet, collection);
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    separatedList: '<span>PayPal&vert;Invoice</span>',
+                    paymentSettingsLink: '/sw/settings/payment/overview',
+                },
+                1,
+            );
+
+            expect(result).toBe(snippet);
+        });
+
+        /** @regression */
+        it('should build payment alert with correct pluralization for multiple items', async () => {
+            const wrapper = await createWrapper();
+            const collection = [{ translated: { name: 'PayPal|Invoice' } }, { translated: { name: 'Cash on delivery' } }];
+
+            const snippet = 'sw-sales-channel.detail.warningDisabledPaymentMethod';
+
+            const result = wrapper.vm.buildDisabledPaymentAlert(snippet, collection);
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    separatedList: '<span>PayPal&vert;Invoice</span>, <span>Cash on delivery</span>',
+                    paymentSettingsLink: '/sw/settings/payment/overview',
+                },
+                2,
+            );
+
+            expect(result).toBe(snippet);
+        });
+
+        /** @regression */
+        it('should build shipping alert with correct pluralization for single item', async () => {
+            const wrapper = await createWrapper();
+            const collection = [{ translated: { name: 'Standard' } }];
+            collection.first = () => collection[0];
+            collection.last = () => collection[0];
+
+            const snippet = 'sw-sales-channel.detail.warningDisabledShippingMethod';
+            const result = wrapper.vm.buildDisabledShippingAlert(snippet, collection);
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    name: 'Standard',
+                    addition: 'Standard',
+                },
+                1,
+            );
+
+            expect(result).toBe(snippet);
+        });
+
+        /** @regression */
+        it('should build shipping alert with correct pluralization for multiple items', async () => {
+            const wrapper = await createWrapper();
+            const collection = [{ translated: { name: 'Standard' } }, { translated: { name: 'Express' } }];
+            collection.first = () => collection[0];
+            collection.last = () => collection[1];
+
+            const snippet = 'sw-sales-channel.detail.warningDisabledShippingMethod';
+            const result = wrapper.vm.buildDisabledShippingAlert(snippet, collection);
+
+            expect(wrapper.vm.$t).toHaveBeenCalledWith(
+                snippet,
+                {
+                    name: 'Standard',
+                    addition: 'Express',
+                },
+                2,
+            );
+
+            expect(result).toBe(snippet);
+        });
     });
 
-    it('should build payment alert with correct pluralization for single item', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            { translated: { name: 'PayPal|Invoice' } },
-        ];
-
-        const snippet = 'sw-sales-channel.detail.warningDisabledPaymentMethod';
-
-        const result = wrapper.vm.buildDisabledPaymentAlert(snippet, collection);
-
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                separatedList: '<span>PayPal&vert;Invoice</span>',
-                paymentSettingsLink: '/sw/settings/payment/overview',
-            },
-            1,
-        );
-
-        expect(result).toBe(snippet);
-    });
-
-    it('should build payment alert with correct pluralization for multiple items', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            { translated: { name: 'PayPal|Invoice' } },
-            { translated: { name: 'Cash on delivery' } },
-        ];
-
-        const snippet = 'sw-sales-channel.detail.warningDisabledPaymentMethod';
-
-        const result = wrapper.vm.buildDisabledPaymentAlert(snippet, collection);
-
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                separatedList: '<span>PayPal&vert;Invoice</span>, <span>Cash on delivery</span>',
-                paymentSettingsLink: '/sw/settings/payment/overview',
-            },
-            2,
-        );
-
-        expect(result).toBe(snippet);
-    });
-
-    it('should build shipping alert with correct pluralization for single item', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            { translated: { name: 'Standard' } },
-        ];
-        collection.first = () => collection[0];
-        collection.last = () => collection[0];
-
-        const snippet = 'sw-sales-channel.detail.warningDisabledShippingMethod';
-        const result = wrapper.vm.buildDisabledShippingAlert(snippet, collection);
-
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                name: 'Standard',
-                addition: 'Standard',
-            },
-            1,
-        );
-
-        expect(result).toBe(snippet);
-    });
-
-    it('should build shipping alert with correct pluralization for multiple items', async () => {
-        const wrapper = await createWrapper();
-        const collection = [
-            { translated: { name: 'Standard' } },
-            { translated: { name: 'Express' } },
-        ];
-        collection.first = () => collection[0];
-        collection.last = () => collection[1];
-
-        const snippet = 'sw-sales-channel.detail.warningDisabledShippingMethod';
-        const result = wrapper.vm.buildDisabledShippingAlert(snippet, collection);
-
-        expect(wrapper.vm.$t).toHaveBeenCalledWith(
-            snippet,
-            {
-                name: 'Standard',
-                addition: 'Express',
-            },
-            2,
-        );
-
-        expect(result).toBe(snippet);
-    });
-
+    /**
+     * Warning banners used an unsupported variant and rendered with the wrong styling.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10244
+     */
     it('should return disabledCountryVariant "attention" if the sales channel country is in the disabled countries list', async () => {
         const wrapper = await createWrapper();
 
@@ -1448,6 +1509,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(wrapper.vm.disabledCountryVariant).toBe('info');
     });
 
+    /**
+     * Warning banners used an unsupported variant and rendered with the wrong styling.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10244
+     */
     it('should return disabledPaymentMethodVariant "attention" if the sales channel payment method is in the disabled payment methods list', async () => {
         const wrapper = await createWrapper();
 
@@ -1477,6 +1543,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(wrapper.vm.disabledPaymentMethodVariant).toBe('info');
     });
 
+    /**
+     * Warning banners used an unsupported variant and rendered with the wrong styling.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10244
+     */
     it('should return disabledShippingMethodVariant "attention" if the sales channel shipping method is in the disabled shipping methods list', async () => {
         const wrapper = await createWrapper();
 
@@ -1506,6 +1577,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(wrapper.vm.disabledShippingMethodVariant).toBe('info');
     });
 
+    /**
+     * Warning banners used an unsupported variant and rendered with the wrong styling.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10244
+     */
     it('should return unservedLanguageVariant "attention" if the sales channel language is NOT served by any domain', async () => {
         const wrapper = await createWrapper();
 
@@ -1533,10 +1609,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
                     typeId: STOREFRONT_SALES_CHANNEL_TYPE_ID,
                     languageId: 'language-1',
                     currencyId: 'currency-1',
-                    languages: [
-                        { id: 'language-1' },
-                        { id: 'language-2' },
-                    ],
+                    languages: [{ id: 'language-1' }, { id: 'language-2' }],
                     domains: [{ languageId: 'language-2' }],
                 },
             },
@@ -1555,7 +1628,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         await flushPromises();
 
         wrapper.vm.onClickCreateDomainForUnservedLanguage();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(openCreateDomainModal).toHaveBeenCalledWith({
             languageId: 'language-1',
@@ -1616,6 +1689,31 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         );
         expect(card.exists()).toBe(true);
         expect(wrapper.findAll('sw-form-field-renderer-stub')).toHaveLength(1);
+    });
+
+    it('should store an edited agentic commerce export field in its config entry', async () => {
+        const configEntry = {
+            provider: 'open-ai',
+            elements: [{ name: 'core.openAiProductExport.returnPolicyUrl', type: 'text', config: {} }],
+            values: {},
+            isLoading: false,
+        };
+        const wrapper = await createWrapper({
+            props: {
+                salesChannel: {
+                    typeId: Shopware.Defaults.agenticCommerceTypeId,
+                },
+            },
+            provide: {
+                swSalesChannelDetailGetAgenticCommerceExportConfig: () => [configEntry],
+            },
+        });
+
+        wrapper.getComponent({ name: 'sw-form-field-renderer' }).vm.$emit('update:value', 'https://example.com/returns');
+
+        expect(configEntry.values).toEqual({
+            'core.openAiProductExport.returnPolicyUrl': 'https://example.com/returns',
+        });
     });
 
     it('should not require a theme when activating an agentic commerce sales channel', async () => {
@@ -1681,14 +1779,8 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
 
         expect(wrapper.vm.salesChannelRepository.delete).toHaveBeenCalledWith('test-id', Shopware.Context.api);
         expect(wrapper.vm.$t.mock.calls).toEqual([
-            [
-                'global.entities.order',
-                0,
-            ],
-            [
-                'sw-sales-channel.detail.foreignKeyDelete',
-                { assignment: 'orders' },
-            ],
+            ['global.entities.order', 0],
+            ['sw-sales-channel.detail.foreignKeyDelete', { assignment: 'orders' }],
         ]);
         expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-sales-channel.detail.foreignKeyDelete',
@@ -1794,6 +1886,11 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         expect(wrapper.vm.salesChannel.configuration).toEqual(newConfig);
     });
 
+    /**
+     * Changing the storefront sales channel kept the old domain, so saving failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/11444
+     */
     it('should reset salesChannelDomainId when storefront sales channel changes', async () => {
         const wrapper = await createWrapper({
             props: {

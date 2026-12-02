@@ -5,7 +5,6 @@ namespace Shopware\Tests\Integration\Core\Content\Media\Commands;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Commands\GenerateMediaTypesCommand;
 use Shopware\Core\Content\Media\MediaCollection;
-use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\MediaType\MediaType;
 use Shopware\Core\Content\Test\Media\MediaFixtures;
@@ -14,12 +13,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 class GenerateMediaTypesCommandTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -59,7 +60,6 @@ class GenerateMediaTypesCommandTest extends TestCase
         $commandTester->execute([]);
 
         $mediaResult = $this->getNewMediaEntities();
-        /** @var MediaEntity $updatedMedia */
         foreach ($mediaResult as $updatedMedia) {
             static::assertInstanceOf(MediaType::class, $updatedMedia->getMediaType());
         }
@@ -74,7 +74,6 @@ class GenerateMediaTypesCommandTest extends TestCase
 
         $searchCriteria = new Criteria();
         $mediaResult = $this->mediaRepository->search($searchCriteria, $this->context);
-        /** @var MediaEntity $updatedMedia */
         foreach ($mediaResult->getEntities() as $updatedMedia) {
             static::assertInstanceOf(MediaType::class, $updatedMedia->getMediaType());
         }
@@ -89,7 +88,6 @@ class GenerateMediaTypesCommandTest extends TestCase
         $commandTester->execute([]);
 
         $mediaResult = $this->getNewMediaEntities();
-        /** @var MediaEntity $updatedMedia */
         foreach ($mediaResult as $updatedMedia) {
             static::assertNull($updatedMedia->getMediaType());
         }

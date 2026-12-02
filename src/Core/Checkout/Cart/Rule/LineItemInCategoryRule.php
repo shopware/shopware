@@ -44,6 +44,10 @@ class LineItemInCategoryRule extends Rule
         }
 
         foreach ($scope->getCart()->getLineItems()->filterGoodsFlat() as $lineItem) {
+            if (!\array_key_exists('categoryIds', $lineItem->getPayload())) {
+                continue;
+            }
+
             if ($this->matchesOneOfCategory($lineItem)) {
                 return true;
             }
@@ -71,7 +75,10 @@ class LineItemInCategoryRule extends Rule
     {
         return (new RuleConfig())
             ->operatorSet(RuleConfig::OPERATOR_SET_STRING, true, true)
-            ->entitySelectField('categoryIds', CategoryDefinition::ENTITY_NAME, true);
+            ->entitySelectField('categoryIds', CategoryDefinition::ENTITY_NAME, true, [
+                'descriptionProperty' => 'breadcrumb',
+                'descriptionFormatter' => 'breadcrumb',
+            ]);
     }
 
     /**

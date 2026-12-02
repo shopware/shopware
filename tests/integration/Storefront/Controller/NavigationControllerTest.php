@@ -9,6 +9,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\Debugging\ScriptTraces;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -20,6 +21,7 @@ use Shopware\Storefront\Test\Controller\StorefrontControllerTestBehaviour;
 /**
  * @internal
  */
+#[Package('discovery')]
 class NavigationControllerTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -39,7 +41,7 @@ class NavigationControllerTest extends TestCase
         $response = $this->request('GET', '/', []);
         static::assertSame(200, $response->getStatusCode());
 
-        $traces = static::getContainer()->get(ScriptTraces::class)->getTraces();
+        $traces = $this->getStorefrontRequestContainer()->get(ScriptTraces::class)->getTraces();
 
         static::assertArrayHasKey(NavigationPageLoadedHook::HOOK_NAME, $traces);
     }
@@ -50,7 +52,7 @@ class NavigationControllerTest extends TestCase
 
         static::assertSame(200, $response->getStatusCode(), print_r($response->getContent(), true));
 
-        $traces = static::getContainer()->get(ScriptTraces::class)->getTraces();
+        $traces = $this->getStorefrontRequestContainer()->get(ScriptTraces::class)->getTraces();
 
         static::assertArrayHasKey(NavigationPageLoadedHook::HOOK_NAME, $traces);
     }
@@ -60,42 +62,24 @@ class NavigationControllerTest extends TestCase
         $response = $this->request('GET', '/widgets/menu/offcanvas', []);
         static::assertSame(200, $response->getStatusCode());
 
-        $traces = static::getContainer()->get(ScriptTraces::class)->getTraces();
+        $traces = $this->getStorefrontRequestContainer()->get(ScriptTraces::class)->getTraces();
 
         static::assertArrayHasKey(MenuOffcanvasPageletLoadedHook::HOOK_NAME, $traces);
     }
 
-    public function testStorefrontRedirectsOutOfRangePaginationTo301(): void
+    public function testStorefrontAnswersOutOfRangePaginationWith404(): void
     {
-        // 5 products, default limit 24 → lastPage = 1; p=99 must redirect.
+        // 5 products, default limit 24 → lastPage = 1; p=99 does not exist.
         $seoPath = $this->createCategoryWithProducts(5);
 
         $response = $this->request('GET', $seoPath . '?p=99', []);
-
-        static::assertSame(301, $response->getStatusCode());
-
-        $location = $response->headers->get('Location');
-        static::assertNotNull($location);
-        static::assertStringNotContainsString('p=99', $location);
-        static::assertStringNotContainsString('p=', $location);
-    }
-
-    public function testStorefrontPreservesOtherQueryParamsOnRedirect(): void
-    {
-        $seoPath = $this->createCategoryWithProducts(5);
+        static::assertSame(404, $response->getStatusCode());
 
         $response = $this->request('GET', $seoPath . '?p=99&order=price-asc', []);
-
-        static::assertSame(301, $response->getStatusCode());
-
-        $location = $response->headers->get('Location');
-        static::assertNotNull($location);
-        static::assertStringContainsString('order=price-asc', $location);
-        static::assertStringNotContainsString('p=99', $location);
-        static::assertStringNotContainsString('p=', $location);
+        static::assertSame(404, $response->getStatusCode());
     }
 
-    public function testStorefrontInRangePaginationStillReturns200(): void
+    public function testStorefrontInRangePaginationStillReturns200AndRendersCanonicalUrl(): void
     {
         // 6 products, limit=2 → lastPage = 3; p=2 must succeed.
         $seoPath = $this->createCategoryWithProducts(6);
@@ -103,6 +87,14 @@ class NavigationControllerTest extends TestCase
         $response = $this->request('GET', $seoPath . '?p=2&limit=2', []);
 
         static::assertSame(200, $response->getStatusCode());
+
+        $canonicalUrl = $this->extractCanonicalUrl((string) $response->getContent());
+        static::assertStringEndsWith('/' . $seoPath . '?p=2', $canonicalUrl);
+
+        $firstPageResponse = $this->request('GET', $seoPath . '?p=1&limit=2', []);
+
+        static::assertSame(200, $firstPageResponse->getStatusCode());
+        static::assertStringEndsWith('/' . $seoPath, $this->extractCanonicalUrl((string) $firstPageResponse->getContent()));
     }
 
     public function testOffcanvasBackLinkAtFooterRootReturnsToMainEntry(): void
@@ -150,7 +142,7 @@ class NavigationControllerTest extends TestCase
                 new EqualsFilter('domains.url', $_SERVER['APP_URL'])
             ),
             Context::createDefaultContext()
-        )->first();
+        )->getEntities()->first();
 
         static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
 
@@ -178,7 +170,7 @@ class NavigationControllerTest extends TestCase
         $salesChannel = static::getContainer()->get('sales_channel.repository')->search(
             new Criteria([$salesChannelId]),
             Context::createDefaultContext()
-        )->first();
+        )->getEntities()->first();
 
         $categoryId = $this->ids->create('out-of-range-category');
 
@@ -234,7 +226,7 @@ class NavigationControllerTest extends TestCase
                 new EqualsFilter('isCanonical', true)
             ),
             Context::createDefaultContext()
-        )->first();
+        )->getEntities()->first();
 
         static::assertNotNull(
             $seoUrl,
@@ -252,7 +244,7 @@ class NavigationControllerTest extends TestCase
         $salesChannel = static::getContainer()->get('sales_channel.repository')->search(
             new Criteria([$salesChannelId]),
             Context::createDefaultContext()
-        )->first();
+        )->getEntities()->first();
 
         static::getContainer()->get('category.repository')->create([[
             'id' => $this->ids->create('issue-13510-intermediate'),
@@ -302,6 +294,15 @@ class NavigationControllerTest extends TestCase
         );
 
         static::assertSame(1, $matched, 'No back-link rendered in offcanvas response.');
+
+        return html_entity_decode($matches[1]);
+    }
+
+    private function extractCanonicalUrl(string $html): string
+    {
+        $matched = preg_match('#<link rel="canonical" href="(.*)"#', $html, $matches);
+
+        static::assertSame(1, $matched, 'No canonical link rendered in storefront response.');
 
         return html_entity_decode($matches[1]);
     }

@@ -3,6 +3,8 @@
 namespace Shopware\Core\Framework\Mcp\Resource;
 
 use Mcp\Capability\Attribute\McpResource;
+use Mcp\Schema\Result\ReadResourceResult;
+use Mcp\Server\RequestContext;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -11,10 +13,14 @@ use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\Currency\CurrencyCollection;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:MCP_SERVER
+ * @experimental stableVersion:v6.8.0
  */
-#[McpResource(uri: 'shopware://currencies', name: 'shopware-currencies', description: 'All configured currencies with ISO codes, symbols, and conversion factors.')]
 #[Package('framework')]
+#[McpResource(
+    uri: 'shopware://currencies',
+    name: 'shopware-currencies',
+    description: 'All configured currencies with ISO codes, symbols, and conversion factors.'
+)]
 class CurrencyListResource
 {
     /**
@@ -27,10 +33,7 @@ class CurrencyListResource
     ) {
     }
 
-    /**
-     * @return array{uri: string, mimeType: string, text: string}
-     */
-    public function __invoke(): array
+    public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
     {
         $result = $this->currencyRepository->search(new Criteria(), Context::createDefaultContext());
 
@@ -45,10 +48,10 @@ class CurrencyListResource
             ];
         }
 
-        return [
+        return McpResourceCacheHint::read([
             'uri' => 'shopware://currencies',
             'mimeType' => 'application/json',
             'text' => Json::encode($currencies),
-        ];
+        ], $requestContext, McpResourceCacheHint::SHOP_CONFIGURATION_TTL_MS);
     }
 }

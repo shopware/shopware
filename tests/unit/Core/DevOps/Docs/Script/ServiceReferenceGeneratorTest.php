@@ -12,12 +12,14 @@ use Shopware\Core\DevOps\Docs\DocsException;
 use Shopware\Core\DevOps\Docs\Script\ScriptReferenceDataCollector;
 use Shopware\Core\DevOps\Docs\Script\ServiceReferenceGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Facade\SalesChannelRepositoryFacade;
+use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Finder\Finder;
 use Twig\Environment;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ServiceReferenceGenerator::class)]
 class ServiceReferenceGeneratorTest extends TestCase
 {
@@ -82,27 +84,30 @@ class ServiceReferenceGeneratorTest extends TestCase
         $result = $this->generator->generate();
 
         static::assertIsArray($result);
-        static::assertNotEmpty($result);
+        static::assertNotCount(0, $result);
         $expectedKey = array_key_first($result);
         static::assertIsString($expectedKey);
-        static::assertNotEmpty($result[$expectedKey]);
+        static::assertNotSame('', $result[$expectedKey]);
         static::assertStringContainsString('ValidService', $result[$expectedKey]);
     }
 
-    public function testGetGroupForServiceReturnsCorrectGroup(): void
+    public function testScriptServiceLinkUsesTheGroupOfTheService(): void
     {
-        $group = $this->generator->getGroupForService(new \ReflectionClass(_fixtures\ValidService::class));
-        static::assertSame('data_loading', $group);
+        $fqcn = _fixtures\ValidService::class;
+
+        $link = $this->generator->getLinkForClass($fqcn, [$fqcn]);
+
+        static::assertSame('./data-loading-script-services-reference#validservice', $link);
     }
 
     /**
      * @param class-string $fqcn
      */
     #[DataProvider('provideInvalidGroupFixtures')]
-    public function testGetGroupForServiceThrows(string $fqcn): void
+    public function testScriptServiceLinkThrowsOnInvalidGroup(string $fqcn): void
     {
         $this->expectExceptionObject(DocsException::incorrectGroupForScriptService($fqcn));
-        $this->generator->getGroupForService(new \ReflectionClass($fqcn));
+        $this->generator->getLinkForClass($fqcn, [$fqcn]);
     }
 
     public static function provideInvalidGroupFixtures(): \Generator

@@ -22,8 +22,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * @internal
  * Do not use direct or indirect repository calls in a controller. Always use a store-api route to get or put data
  */
+#[Package('discovery')]
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StorefrontRouteScope::ID]])]
-#[Package('framework')]
 class MaintenanceController extends StorefrontController
 {
     /**
@@ -48,6 +48,9 @@ class MaintenanceController extends StorefrontController
     public function renderMaintenancePage(Request $request, SalesChannelContext $context): ?Response
     {
         if ($this->maintenanceModeResolver->shouldRedirectToShop($request)) {
+            // the redirect only holds while maintenance is off, it must not outlive that in the HTTP cache
+            $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, false);
+
             if ($request->query->getString('redirectTo') !== '') {
                 return $this->createActionResponse($request);
             }

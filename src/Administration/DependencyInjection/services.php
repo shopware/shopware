@@ -4,21 +4,25 @@ namespace Shopware\Administration\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Administration\Command\CheckExtensionsCommand;
 use Shopware\Administration\Command\DeleteAdminFilesAfterBuildCommand;
 use Shopware\Administration\Command\DeleteExtensionLocalPublicFilesCommand;
+use Shopware\Administration\Command\GenerateEntitySchemaTypesCommand;
+use Shopware\Administration\Command\SetupExtensionToolingCommand;
+use Shopware\Administration\Command\TestExtensionsCommand;
+use Shopware\Administration\Command\UpgradeExtensionsCommand;
 use Shopware\Administration\Controller\AdminExtensionApiController;
 use Shopware\Administration\Controller\AdministrationController;
 use Shopware\Administration\Controller\AdminProductStreamController;
 use Shopware\Administration\Controller\AdminSearchController;
 use Shopware\Administration\Controller\AdminTagController;
 use Shopware\Administration\Controller\DashboardController;
-use Shopware\Administration\Controller\NotificationController;
 use Shopware\Administration\Controller\UserConfigController;
 use Shopware\Administration\Dashboard\OrderAmountService;
 use Shopware\Administration\Framework\Adapter\Cache\Http\AdministrationCacheControlListener;
 use Shopware\Administration\Framework\Routing\KnownIps\KnownIpsCollector;
-use Shopware\Administration\Notification\NotificationDefinition;
 use Shopware\Administration\Service\AdminSearcher;
+use Shopware\Administration\Snippet\AdministrationSnippetService;
 use Shopware\Administration\Snippet\AppAdministrationSnippetDefinition;
 use Shopware\Administration\Snippet\AppAdministrationSnippetPersister;
 use Shopware\Administration\Snippet\AppLifecycleSubscriber;
@@ -28,6 +32,7 @@ use Shopware\Administration\System\SalesChannel\Subscriber\SalesChannelUserConfi
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\Http\Event\BeforeCacheControlEvent;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -40,7 +45,8 @@ use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
-use Shopware\Core\Framework\Notification\NotificationService;
+use Shopware\Core\Framework\Notification\Api\NotificationController;
+use Shopware\Core\Framework\Notification\NotificationDefinition;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -73,6 +79,33 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('console.command');
 
+    $services->set(CheckExtensionsCommand::class)
+        ->args([
+            service('kernel'),
+        ])
+        ->tag('console.command');
+
+    $services->set(SetupExtensionToolingCommand::class)
+        ->args([
+            service('kernel'),
+        ])
+        ->tag('console.command');
+
+    $services->set(TestExtensionsCommand::class)
+        ->args([
+            service('kernel'),
+        ])
+        ->tag('console.command');
+
+    $services->set(UpgradeExtensionsCommand::class)
+        ->args([
+            service('kernel'),
+        ])
+        ->tag('console.command');
+
+    $services->set(GenerateEntitySchemaTypesCommand::class)
+        ->tag('console.command');
+
     $services->set(AdminExtensionApiController::class)
         ->public()
         ->args([
@@ -88,7 +121,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(TemplateFinder::class),
             service(FirstRunWizardService::class),
-            service(SnippetFinder::class),
+            service(AdministrationSnippetService::class),
             param('kernel.supported_api_versions'),
             service(KnownIpsCollector::class),
             service(Connection::class),
@@ -100,11 +133,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DefinitionInstanceRegistry::class),
             service('parameter_bag'),
             service('shopware.filesystem.asset'),
-            env('SERVICE_REGISTRY_URL'),
+            param('shopware.service_registry.url'),
             service('language.repository'),
-            service(SymfonyBearerTokenValidator::class),
             env('PRODUCT_ANALYTICS_GATEWAY_URL'),
             service(CustomerEmailUniqueChecker::class),
+            service(CacheInvalidator::class),
             param('shopware.api.refresh_token_ttl'),
         ])
         ->call('setContainer', [service('service_container')]);
@@ -138,6 +171,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('sales_channel.product.repository'),
             service(SalesChannelContextService::class),
             service(RequestCriteriaBuilder::class),
+            service(ProductListingLoader::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -148,13 +182,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->call('setContainer', [service('service_container')]);
 
-    $services->set(NotificationController::class)
+    // @deprecated tag:v6.8.0 Will be removed
+    $services->alias(
+        'Shopware\Administration\Controller\NotificationController',
+        NotificationController::class,
+    )
         ->public()
-        ->args([
-            service('shopware.rate_limiter'),
-            service(NotificationService::class),
-        ])
-        ->call('setContainer', [service('service_container')]);
+        ->deprecate('shopware/administration', '6.7.15.0', 'The "%alias_id%" service alias is deprecated and will be removed in v6.8.0. Use Shopware\Core\Framework\Notification\Api\NotificationController instead.');
 
     $services->set(AdminSearcher::class)
         ->args([
@@ -176,6 +210,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('kernel'),
             service(Connection::class),
+            service('shopware.filesystem.translation'),
             service('shopware.filesystem.private'),
             service(TranslationConfig::class),
             service(TranslationLoader::class),
@@ -191,6 +226,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('cache.object'),
         ]);
 
+    $services->set(AdministrationSnippetService::class)
+        ->args([
+            service(SnippetFinder::class),
+            service(SymfonyBearerTokenValidator::class),
+        ]);
+
     $services->set(AppLifecycleSubscriber::class)
         ->args([
             service(SourceResolver::class),
@@ -199,8 +240,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_subscriber');
 
     // @deprecated tag:v6.8.0 Will be removed
-    $services->set(NotificationDefinition::class)
-        ->deprecate('shopware/administration', '6.8.0', '');
+    $services->alias(
+        'Shopware\Administration\Notification\NotificationDefinition',
+        NotificationDefinition::class,
+    )->deprecate('shopware/administration', '6.7.15.0', 'The "%alias_id%" service alias is deprecated and will be removed in v6.8.0. Use Shopware\Core\Framework\Notification\NotificationDefinition instead.');
 
     $services->set(SalesChannelUserConfigSubscriber::class)
         ->args([
@@ -223,5 +266,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setContainer', [service('service_container')]);
 
     $services->set(AdministrationCacheControlListener::class)
-        ->tag('kernel.event_listener', ['event' => BeforeCacheControlEvent::class]);
+        ->tag('kernel.event_listener', ['event' => BeforeCacheControlEvent::class])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 };

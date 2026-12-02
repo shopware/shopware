@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Snippet\Command\Util\TranslationCommandHelper;
+use Shopware\Core\System\Snippet\SnippetException;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
@@ -56,14 +57,14 @@ class TranslationCommandHelperTest extends TestCase
         };
 
         $output = new BufferedOutput();
-        TranslationCommandHelper::executeLoadWithProgressBar($locales, $output, $callback);
+        TranslationCommandHelper::executeLoadWithProgressBar($locales, $output, 'Installing translations', $callback);
 
         static::assertSame($locales, $loadedLocales);
 
         $content = $output->fetch();
 
-        static::assertStringContainsString('1/3 -- Fetching translations for locale: en-GB', $content);
-        static::assertStringContainsString('3/3 -- Fetching translations for locale: fr-FR', $content);
+        static::assertStringContainsString('1/3 -- Installing translations for locale: en-GB', $content);
+        static::assertStringContainsString('3/3 -- Installing translations for locale: fr-FR', $content);
     }
 
     public function testPrintMetadataLoadingFailed(): void
@@ -75,6 +76,34 @@ class TranslationCommandHelperTest extends TestCase
 
         $content = $output->fetch();
         static::assertStringContainsString('An error occurred while fetching metadata: "Test exception"', $content);
+    }
+
+    public function testPrintArchiveUnavailableNamesTheCauseOfTheReason(): void
+    {
+        $output = new BufferedOutput();
+        $exception = SnippetException::translationArchiveUnavailable(
+            '"https://example.com/translations.zip" cannot be downloaded',
+            new \RuntimeException("Client error: 404 Not Found <html>\n"),
+        );
+
+        TranslationCommandHelper::printArchiveUnavailable($output, $exception);
+
+        static::assertSame(
+            'The translation archive cannot be used: "https://example.com/translations.zip" cannot be downloaded (Client error: 404 Not Found <html>). Downloading the translation files one by one.' . \PHP_EOL,
+            $output->fetch(),
+        );
+    }
+
+    public function testPrintArchiveUnavailableWithoutACause(): void
+    {
+        $output = new BufferedOutput();
+
+        TranslationCommandHelper::printArchiveUnavailable($output, SnippetException::translationArchiveUnavailable('the archive is no zip file'));
+
+        static::assertSame(
+            'The translation archive cannot be used: the archive is no zip file. Downloading the translation files one by one.' . \PHP_EOL,
+            $output->fetch(),
+        );
     }
 
     public function testPrintNoTranslationsToUpdate(): void
@@ -96,5 +125,35 @@ class TranslationCommandHelperTest extends TestCase
 
         $content = $output->fetch();
         static::assertStringContainsString('The following locales are already up to date and will be skipped: de-DE, fr-FR', $content);
+    }
+
+    public function testPrintLocalesInstalledFromExistingFiles(): void
+    {
+        $output = new BufferedOutput();
+
+        TranslationCommandHelper::printLocalesInstalledFromExistingFiles($output, ['de-DE', 'fr-FR']);
+
+        $content = $output->fetch();
+        static::assertStringContainsString('The following locales are installed from their existing translation files, without downloading: de-DE, fr-FR', $content);
+    }
+
+    public function testPrintUnavailableLocales(): void
+    {
+        $output = new BufferedOutput();
+
+        TranslationCommandHelper::printUnavailableLocales($output, ['de-DE', 'fr-FR']);
+
+        $content = $output->fetch();
+        static::assertStringContainsString('No translations are available for the following locales, they will not be installed: de-DE, fr-FR', $content);
+    }
+
+    public function testPrintLocalesWithoutFiles(): void
+    {
+        $output = new BufferedOutput();
+
+        TranslationCommandHelper::printLocalesWithoutFiles($output, ['de-DE', 'fr-FR']);
+
+        $content = $output->fetch();
+        static::assertStringContainsString('No translation files are present for the following locales, they will not be installed: de-DE, fr-FR', $content);
     }
 }

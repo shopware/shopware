@@ -48,16 +48,33 @@ async function createWrapper(activeTab = 'content', sliderItems = []) {
                         data() {
                             return { active: activeTab };
                         },
-                        template: '<div><slot></slot><slot name="content" v-bind="{ active }"></slot></div>',
+                        template: '<div class="sw-tabs"><slot></slot><slot name="content" v-bind="{ active }"></slot></div>',
                     },
                     'sw-tabs-item': true,
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        emits: ['new-item-active'],
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                        template: '<div class="mt-tabs"></div>',
+                    },
                     'sw-select-field': {
                         template:
                             '<select class="sw-select-field" :value="value" @change="$emit(\'change\', $event.target.value)"><slot></slot></select>',
-                        props: [
-                            'value',
-                            'options',
-                        ],
+                        props: ['value', 'options'],
                     },
                     'sw-container': true,
                     'sw-field': true,
@@ -151,6 +168,7 @@ async function createWrapper(activeTab = 'content', sliderItems = []) {
             },
             data() {
                 return {
+                    activeTab,
                     mediaItems: [
                         {
                             id: '0',
@@ -183,6 +201,46 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
     beforeAll(async () => {
         await setupCmsEnvironment();
         await import('src/module/sw-cms/elements/image-slider');
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-tabs branch.
+    it.deprecated('v6.8.0.0')('should render deprecated tabs', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-tabs').exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs', async () => {
+        const wrapper = await createWrapper();
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-cms-element-config-image-slider');
+        expect(tabs.props('defaultItem')).toBe('content');
+        expect(tabs.props('items')).toEqual([
+            {
+                label: 'sw-cms.elements.general.config.tab.content',
+                name: 'content',
+            },
+            {
+                label: 'sw-cms.elements.general.config.tab.settings',
+                name: 'settings',
+            },
+        ]);
+        expect(wrapper.find('.sw-tabs').exists()).toBe(false);
+        expect(wrapper.find('.sw-cms-el-config-image-slider__tab-content').exists()).toBe(true);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should switch meteor tab content when the active tab changes', async () => {
+        const wrapper = await createWrapper();
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        await tabs.vm.$emit('new-item-active', 'settings');
+        await flushPromises();
+
+        expect(wrapper.vm.activeTab).toBe('settings');
+        expect(wrapper.find('.sw-cms-el-config-image-slider__tab-content').exists()).toBe(false);
+        expect(wrapper.find('.sw-cms-el-config-image-slider__tab-settings').exists()).toBe(true);
     });
 
     it('should keep minHeight value when changing display mode', async () => {
@@ -263,7 +321,7 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
         const speedSlide = wrapper.find('.sw-cms-el-config-image-slider__setting-speed-slide');
         const autoSlideOption = wrapper.find('.sw-cms-el-config-image-slider__setting-auto-slide input');
         await autoSlideOption.setChecked();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showSlideConfig).toBe(true);
         expect(delaySlide.attributes().disabled).toBeUndefined();
@@ -281,7 +339,7 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
             mediaListSelectionV2Vm.mediaItems[2],
             true,
         );
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const items = wrapper.findAll('.sw-media-item');
 
@@ -293,6 +351,11 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
         expect(items.at(4).text()).toBe('deletedId');
     });
 
+    /**
+     * An image slider containing deleted media crashed while rendering.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/3597
+     */
     it('should remove deleted media from imageSlider', async () => {
         const sliderItems = [
             { filename: 'a.jpg', mediaId: 'a' },
@@ -310,6 +373,11 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
         expect(validItems).toHaveLength(4);
     });
 
+    /**
+     * Images uploaded in the image slider config were never added to the slider.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13903
+     */
     it('should resolve media upload payloads via repository', async () => {
         const wrapper = await createWrapper('content');
         await flushPromises();
@@ -353,6 +421,11 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
         expect(wrapper.vm.element.config.sliderItems.value[0].mediaUrl).toBe('http://shopware.com/image1-updated.jpg');
     });
 
+    /**
+     * The image slider link preview used a stale stored media URL.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6739
+     */
     it('should prefer the resolved media item url in the settings link preview', async () => {
         const wrapper = await createWrapper('settings', [
             {
@@ -373,7 +446,7 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
                 },
             ],
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const previewImage = wrapper.find('.sw-cms-el-config-image-slider__settings-link-prefix');
 
@@ -394,7 +467,7 @@ describe('src/module/sw-cms/elements/image-slider/config', () => {
         await flushPromises();
 
         await wrapper.setData({ mediaItems: [] });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const previewImage = wrapper.find('.sw-cms-el-config-image-slider__settings-link-prefix');
 

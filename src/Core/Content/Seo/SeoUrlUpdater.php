@@ -3,14 +3,14 @@
 namespace Shopware\Core\Content\Seo;
 
 use Doctrine\DBAL\Connection;
+use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
+use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
@@ -27,6 +27,7 @@ class SeoUrlUpdater
      *
      * @param EntityRepository<LanguageCollection> $languageRepository
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
+     * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
      */
     public function __construct(
         private readonly EntityRepository $languageRepository,
@@ -34,7 +35,8 @@ class SeoUrlUpdater
         private readonly SeoUrlGenerator $seoUrlGenerator,
         private readonly SeoUrlPersister $seoUrlPersister,
         private readonly Connection $connection,
-        private readonly EntityRepository $salesChannelRepository
+        private readonly EntityRepository $salesChannelRepository,
+        private readonly iterable $entitySeoUrlRoutes = []
     ) {
     }
 
@@ -43,23 +45,146 @@ class SeoUrlUpdater
      */
     public function update(string $routeName, array $ids): void
     {
-        $templates = $routeName !== '' ? $this->loadUrlTemplate($routeName) : [];
-        if ($templates === []) {
-            return;
+        $this->doUpdate($routeName, $ids, false, null);
+    }
+
+    /**
+     * Regenerates the SEO URLs only for the sales channels that use the given template,
+     * so changing one template does not regenerate every sales channel.
+     *
+     * @internal
+     *
+     * @param list<string> $ids
+     * @param string|null $templateSalesChannelId the sales channel whose own template changed (also when it now inherits the default template),
+     *                                            `null` for the default template, which regenerates the sales channels without an own template
+     */
+    public function updateForTemplate(string $routeName, array $ids, ?string $templateSalesChannelId): void
+    {
+        $this->doUpdate($routeName, $ids, true, $templateSalesChannelId);
+    }
+
+    /**
+     * Replaces the canonical SEO URL of one entity in one sales channel and language with the URL generated from its
+     * template, also when it is write-protected. Returns false and writes nothing when the template generates no URL there.
+     *
+     * @internal
+     */
+    public function resetToTemplate(string $routeName, string $id, string $salesChannelId, string $languageId, bool $isHeadless): bool
+    {
+        if ($routeName === '') {
+            return false;
         }
 
-        $route = $this->seoUrlRouteRegistry->findByRouteName($routeName);
+        $id = strtolower($id);
+        $salesChannelId = strtolower($salesChannelId);
+        $languageId = strtolower($languageId);
+
+        if ($isHeadless) {
+            $entityRoute = $this->findEntitySeoUrlRoute($routeName);
+            $route = $entityRoute === null ? null : new ConfiguredEntitySeoUrlRoute($entityRoute);
+        } else {
+            $route = $this->seoUrlRouteRegistry->findByRouteName($routeName);
+        }
+
         if ($route === null) {
             throw SeoException::seoUrlRouteNotFound($routeName);
         }
 
+        $template = null;
+        foreach ($this->loadUrlTemplate($routeName, $isHeadless, true, $salesChannelId) as $config) {
+            if ($config['languageId'] === $languageId) {
+                $template = $config['template'];
+            }
+        }
+
+        if ($template === null) {
+            return false;
+        }
+
+        $context = Context::createDefaultContext();
+        $chain = $this->fetchLanguageChains($context)[$languageId] ?? null;
+        $criteria = new Criteria([$salesChannelId]);
+        $criteria->addAssociation('domains');
+        $salesChannel = $this->salesChannelRepository->search($criteria, $context)->getEntities()->first();
+
+        if ($chain === null || $salesChannel === null) {
+            return false;
+        }
+
+        $languageContext = new Context(new SystemSource(), [], Defaults::CURRENCY, $chain);
+        $languageContext->setConsiderInheritance(true);
+
+        $urls = [];
+        foreach ($this->seoUrlGenerator->generate([$id], $template, $route, $languageContext, $salesChannel) as $url) {
+            if (($url->getError() ?? '') !== '' || $url->getSeoPathInfo() === '') {
+                continue;
+            }
+
+            $url->setIsModified(false);
+            $urls[] = $url;
+        }
+
+        if ($urls === []) {
+            return false;
+        }
+
+        $this->seoUrlPersister->forceUpdateSeoUrls($languageContext, $routeName, [$id], $urls, $salesChannel);
+
+        return true;
+    }
+
+    /**
+     * @param list<string> $ids
+     */
+    private function doUpdate(string $routeName, array $ids, bool $onlyChangedTemplate, ?string $templateSalesChannelId): void
+    {
+        if ($routeName === '') {
+            return;
+        }
+
+        $route = $this->seoUrlRouteRegistry->findByRouteName($routeName);
+
+        if ($route !== null) {
+            $templates = $this->loadUrlTemplate($routeName, false, $onlyChangedTemplate, $templateSalesChannelId);
+            if ($templates !== []) {
+                $this->generateAndPersist($route, $routeName, $templates, $ids);
+            }
+
+            return;
+        }
+
+        // headless route (store-api): not registered as a full route, but configurable per headless sales channel
+        $entityRoute = $this->findEntitySeoUrlRoute($routeName);
+        if ($entityRoute === null) {
+            throw SeoException::seoUrlRouteNotFound($routeName);
+        }
+
+        $templates = $this->loadUrlTemplate($routeName, true, $onlyChangedTemplate, $templateSalesChannelId);
+        if ($templates === []) {
+            return;
+        }
+
+        $this->generateAndPersist(
+            new ConfiguredEntitySeoUrlRoute($entityRoute),
+            $routeName,
+            $templates,
+            $ids
+        );
+    }
+
+    /**
+     * @param list<string> $ids
+     * @param list<array{salesChannelId: string, languageId: string, template: string}> $templates
+     */
+    private function generateAndPersist(SeoUrlRouteInterface $route, string $routeName, array $templates, array $ids): void
+    {
         $context = Context::createDefaultContext();
 
         $languageChains = $this->fetchLanguageChains($context);
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new NandFilter([new EqualsFilter('typeId', Defaults::SALES_CHANNEL_TYPE_API)]));
-
+        $salesChannelIds = array_values(array_unique(array_column($templates, 'salesChannelId')));
+        $criteria = new Criteria($salesChannelIds);
+        $criteria->addAssociation('domains');
         $salesChannels = $this->salesChannelRepository->search($criteria, $context)->getEntities();
 
         foreach ($templates as $config) {
@@ -85,14 +210,23 @@ class SeoUrlUpdater
         }
     }
 
+    private function findEntitySeoUrlRoute(string $routeName): ?EntitySeoUrlRouteInterface
+    {
+        foreach ($this->entitySeoUrlRoutes as $entitySeoUrlRoute) {
+            if ($entitySeoUrlRoute->getConfig()->getRouteName() === $routeName) {
+                return $entitySeoUrlRoute;
+            }
+        }
+
+        return null;
+    }
+
     /**
-     * Loads the SEO url templates for the given $routeName for all combinations of languages and sales channels
-     *
      * @param non-empty-string $routeName
      *
      * @return list<array{salesChannelId: string, languageId: string, template: string}>
      */
-    private function loadUrlTemplate(string $routeName): array
+    private function loadUrlTemplate(string $routeName, bool $isHeadless, bool $onlyChangedTemplate, ?string $templateSalesChannelId): array
     {
         $query = 'SELECT DISTINCT
                LOWER(HEX(sales_channel.id)) as salesChannelId,
@@ -101,10 +235,11 @@ class SeoUrlUpdater
              INNER JOIN sales_channel
                ON domains.sales_channel_id = sales_channel.id
                AND sales_channel.active = 1';
-        $parameters = [];
 
-        $query .= ' AND sales_channel.type_id != :apiTypeId';
-        $parameters['apiTypeId'] = Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_API);
+        $query .= $isHeadless
+            ? ' AND sales_channel.type_id = :apiTypeId AND domains.is_external_storefront = 1'
+            : ' AND sales_channel.type_id != :apiTypeId';
+        $parameters = ['apiTypeId' => Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_API)];
 
         $domains = $this->connection->fetchAllAssociative($query, $parameters);
 
@@ -115,24 +250,41 @@ class SeoUrlUpdater
         $salesChannelTemplates = $this->connection->fetchAllKeyValue(
             'SELECT LOWER(HEX(sales_channel_id)) as sales_channel_id, template
              FROM seo_url_template
-             WHERE route_name LIKE :route',
-            ['route' => $routeName]
+             WHERE route_name LIKE :route
+               AND is_headless = :isHeadless',
+            ['route' => $routeName, 'isHeadless' => (int) $isHeadless]
         );
 
-        if (!\array_key_exists('', $salesChannelTemplates)) {
+        $hasDefaultTemplate = \array_key_exists('', $salesChannelTemplates);
+
+        if (!$isHeadless && !$hasDefaultTemplate) {
             throw SeoException::invalidTemplate('Default templates not configured');
         }
 
-        $default = (string) $salesChannelTemplates[''];
+        $default = $hasDefaultTemplate ? (string) $salesChannelTemplates[''] : null;
 
         $result = [];
         foreach ($domains as $domain) {
-            $salesChannelId = $domain['salesChannelId'];
+            $ownTemplate = $salesChannelTemplates[$domain['salesChannelId']] ?? null;
+            $template = $ownTemplate ?? $default;
+
+            if ($template === null) {
+                continue;
+            }
+
+            // a sales channel whose own template changed is regenerated even when it now inherits the default template
+            $affected = $templateSalesChannelId === null
+                ? $ownTemplate === null
+                : $domain['salesChannelId'] === $templateSalesChannelId;
+
+            if ($onlyChangedTemplate && !$affected) {
+                continue;
+            }
 
             $result[] = [
-                'salesChannelId' => $salesChannelId,
+                'salesChannelId' => $domain['salesChannelId'],
                 'languageId' => $domain['languageId'],
-                'template' => $salesChannelTemplates[$salesChannelId] ?? $default,
+                'template' => (string) $template,
             ];
         }
 

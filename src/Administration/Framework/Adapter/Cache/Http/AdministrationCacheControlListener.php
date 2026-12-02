@@ -5,6 +5,7 @@ namespace Shopware\Administration\Framework\Adapter\Cache\Http;
 use Shopware\Administration\Controller\AdministrationController;
 use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
 use Shopware\Core\Framework\Adapter\Cache\Http\Event\BeforeCacheControlEvent;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 
@@ -18,6 +19,8 @@ readonly class AdministrationCacheControlListener
 {
     public function __invoke(BeforeCacheControlEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         if (!$this->isAdministrationRequest($event)) {
             return;
         }

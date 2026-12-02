@@ -21,6 +21,8 @@ use Shopware\Core\Checkout\Promotion\PromotionCollection;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Flow\Dispatching\BufferedFlowExecutor;
+use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileCollection;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileEntity;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportLog\ImportExportLogEntity;
 use Shopware\Core\Content\ImportExport\Event\EnrichExportCriteriaEvent;
@@ -39,6 +41,7 @@ use Shopware\Core\Content\ImportExport\Processing\Reader\CsvReader;
 use Shopware\Core\Content\ImportExport\Processing\Reader\CsvReaderFactory;
 use Shopware\Core\Content\ImportExport\Processing\Writer\AbstractWriter;
 use Shopware\Core\Content\ImportExport\Processing\Writer\CsvFileWriterFactory;
+use Shopware\Core\Content\ImportExport\Service\CustomerNumberRangeConfigService;
 use Shopware\Core\Content\ImportExport\Service\FileService;
 use Shopware\Core\Content\ImportExport\Service\ImportExportService;
 use Shopware\Core\Content\ImportExport\Strategy\Import\BatchImportStrategy;
@@ -51,6 +54,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientDefinition;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterSubscribeRoute;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingEntity;
@@ -73,23 +77,24 @@ use Shopware\Core\Content\Test\ImportExport\StockSubscriber;
 use Shopware\Core\Defaults;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\NumberRange\NumberRangeEntity;
 use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\System\Tax\TaxEntity;
 use Shopware\Core\System\Unit\UnitCollection;
 use Shopware\Core\System\Unit\UnitDefinition;
 use Shopware\Core\System\Unit\UnitEntity;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Filesystem\Filesystem;
@@ -136,19 +141,19 @@ class ImportExportTest extends AbstractImportExportTestCase
 
     public function testExportEvents(): void
     {
-        $this->listener->addSubscriber(new StockSubscriber());
+        EventHookDispatcher::fromContainer(static::getContainer())->subscribe(new StockSubscriber());
 
         $enrichExportCriteriaCalled = false;
         $beforeExportRecordCalled = false;
         $exceptionExportRecordCalled = false;
 
-        $this->addEventListener($this->listener, EnrichExportCriteriaEvent::class, static function () use (&$enrichExportCriteriaCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(EnrichExportCriteriaEvent::class, static function () use (&$enrichExportCriteriaCalled): void {
             $enrichExportCriteriaCalled = true;
         });
-        $this->addEventListener($this->listener, ImportExportBeforeExportRecordEvent::class, static function () use (&$beforeExportRecordCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ImportExportBeforeExportRecordEvent::class, static function () use (&$beforeExportRecordCalled): void {
             $beforeExportRecordCalled = true;
         });
-        $this->addEventListener($this->listener, ImportExportExceptionExportRecordEvent::class, static function () use (&$exceptionExportRecordCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ImportExportExceptionExportRecordEvent::class, static function () use (&$exceptionExportRecordCalled): void {
             $exceptionExportRecordCalled = true;
         });
 
@@ -173,13 +178,13 @@ class ImportExportTest extends AbstractImportExportTestCase
         $afterImportRecordCalled = false;
         $exceptionImportRecordCalled = false;
 
-        $this->addEventListener($this->listener, ImportExportBeforeImportRecordEvent::class, static function () use (&$beforeImportRecordCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ImportExportBeforeImportRecordEvent::class, static function () use (&$beforeImportRecordCalled): void {
             $beforeImportRecordCalled = true;
         });
-        $this->addEventListener($this->listener, ImportExportAfterImportRecordEvent::class, static function () use (&$afterImportRecordCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ImportExportAfterImportRecordEvent::class, static function () use (&$afterImportRecordCalled): void {
             $afterImportRecordCalled = true;
         });
-        $this->addEventListener($this->listener, ImportExportExceptionImportRecordEvent::class, static function () use (&$exceptionImportRecordCalled): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ImportExportExceptionImportRecordEvent::class, static function () use (&$exceptionImportRecordCalled): void {
             $exceptionImportRecordCalled = true;
         });
 
@@ -204,7 +209,7 @@ class ImportExportTest extends AbstractImportExportTestCase
 
         $progress = $this->export(Context::createDefaultContext(), ProductDefinition::ENTITY_NAME, $criteria);
 
-        /** @var EntityRepository<EntityCollection<ImportExportFileEntity>> $fileRepository */
+        /** @var EntityRepository<ImportExportFileCollection> $fileRepository */
         $fileRepository = static::getContainer()->get('import_export_file.repository');
         $criteria = new Criteria(array_filter([$this->getLogEntity($progress->getLogId())->getFileId()]));
         $file = $fileRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
@@ -572,7 +577,6 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertStringContainsString('media_url is set to required by the user but has no value', $first['_error']);
     }
 
-    #[Group('slow')]
     public function testProductsCsv(): void
     {
         $context = Context::createDefaultContext();
@@ -628,7 +632,6 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertCount(1, $product->getMedia());
     }
 
-    #[Group('slow')]
     public function testProductsWithVariantsCsv(): void
     {
         $connection = static::getContainer()->get(Connection::class);
@@ -644,7 +647,7 @@ class ImportExportTest extends AbstractImportExportTestCase
 
         $criteria = new Criteria();
         $criteria->addAssociation('options.group');
-        $criteria->addFilter(new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsFilter('parentId', null)]));
+        $criteria->addFilter(new NotEqualsFilter('parentId', null));
 
         $products = $this->productRepository->search($criteria, Context::createDefaultContext())->getEntities();
 
@@ -666,7 +669,6 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertCount(10, $settings);
     }
 
-    #[Group('slow')]
     public function testProductsWithInvalidVariantsCsv(): void
     {
         $connection = static::getContainer()->get(Connection::class);
@@ -687,6 +689,109 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertStringContainsString('size: M, L, XL, XXL | oops', $first['_error']);
         $second = $invalid[1];
         static::assertStringContainsString('size: , | color: Green, White, Black, Purple', $second['_error']);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testProductsWithSharedVariantOptionsKeepTheirOwnConfiguratorSettings(bool $useBatchImport): void
+    {
+        $taxId = $this->getTaxId();
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . Uuid::randomHex() . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M' . \PHP_EOL
+            . Uuid::randomHex() . ';VAR-B;10;Shirt B;' . $taxId . ';10;11.9;size: M, L' . \PHP_EOL
+            . Uuid::randomHex() . ';VAR-C;10;Shirt C;' . $taxId . ';10;11.9;size: S, M',
+            $useBatchImport
+        );
+
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+        static::assertSame(
+            [
+                'VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']],
+                'VAR-B' => ['variantOptions' => ['L', 'M'], 'configuratorSettings' => ['L', 'M']],
+                'VAR-C' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']],
+            ],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A', 'VAR-B', 'VAR-C'])
+        );
+    }
+
+    public function testFailingVariantWriteKeepsTheExistingVariantOptions(): void
+    {
+        $taxId = $this->getTaxId();
+        $parentId = Uuid::randomHex();
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M'
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $this->productRepository->create([[
+            'productNumber' => 'VAR-A.2',
+            'stock' => 1,
+            'name' => 'Product that takes the product number of the third variant',
+            'taxId' => $taxId,
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 1, 'net' => 1, 'linked' => false]],
+        ]], Context::createDefaultContext());
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M, L'
+        );
+
+        static::assertImportExportFailed($progress);
+        static::assertSame(
+            ['VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']]],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])
+        );
+    }
+
+    public function testImportKeepsConfiguratorSettingsThatEarlierImportsWrote(): void
+    {
+        $taxId = $this->getTaxId();
+        $shirtId = Uuid::randomHex();
+        $shirtCsv = 'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $shirtId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M';
+
+        $progress = $this->importProductCsv($shirtCsv);
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('productId', $shirtId), new EqualsFilter('option.name', 'M'));
+        $mediumSetting = static::getContainer()->get('product_configurator_setting.repository')
+            ->search($criteria, Context::createDefaultContext())
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(ProductConfiguratorSettingEntity::class, $mediumSetting);
+        $earlierImportSettingId = Uuid::fromStringToHex($mediumSetting->getOptionId() . '_configurator');
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `product_configurator_setting` SET `id` = :id, `position` = 5 WHERE `id` = :settingId',
+            ['id' => Uuid::fromHexToBytes($earlierImportSettingId), 'settingId' => Uuid::fromHexToBytes($mediumSetting->getId())]
+        );
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . Uuid::randomHex() . ';VAR-B;10;Shirt B;' . $taxId . ';10;11.9;size: M, L'
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $progress = $this->importProductCsv($shirtCsv);
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        static::assertSame(
+            [
+                'VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']],
+                'VAR-B' => ['variantOptions' => ['L', 'M'], 'configuratorSettings' => ['L', 'M']],
+            ],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A', 'VAR-B'])
+        );
+        $setting = static::getContainer()->get('product_configurator_setting.repository')
+            ->search(new Criteria([$earlierImportSettingId]), Context::createDefaultContext())
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(ProductConfiguratorSettingEntity::class, $setting);
+        static::assertSame(5, $setting->getPosition());
     }
 
     public function testProductsWithOwnIdentifier(): void
@@ -905,11 +1010,11 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
 
         $first = $invalid[0];
         static::assertSame('e5c8b8f701034e8dbea72ac0fc32521e', $first['id']);
-        static::assertStringContainsString('CONSTRAINT `fk.product_', $first['_error']);
+        static::assertStringContainsString('Caught 1 constraint violation errors.', $first['_error']);
 
         $second = $invalid[1];
         static::assertSame('d5e8a6d00ce64f369a6aa3e29c4650cf', $second['id']);
-        static::assertStringContainsString('CONSTRAINT `fk.product_', $second['_error']);
+        static::assertStringContainsString('Caught 1 constraint violation errors.', $second['_error']);
     }
 
     public function testFinishedImportDoesNothing(): void
@@ -933,7 +1038,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             'records' => 5,
         ]);
 
-        $importExportService = $this->createMock(ImportExportService::class);
+        $importExportService = static::createStub(ImportExportService::class);
         $importExportService->method('findLog')->willReturn($logEntity);
 
         $importExport = new ImportExport(
@@ -942,12 +1047,12 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             static::getContainer()->get('shopware.filesystem.private'),
             $this->listener,
             static::getContainer()->get(Connection::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $pipe,
             $reader,
             $writer,
             static::getContainer()->get(FileService::class),
-            $this->createMock(ImportStrategyService::class)
+            static::createStub(ImportStrategyService::class)
         );
 
         $importExportService->method('getProgress')
@@ -1249,7 +1354,6 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         yield 'sales channel assignments are imported from visibility names' => ['/fixtures/products_with_visibility_names.csv'];
     }
 
-    #[Group('slow')]
     public function testCrossSellingCsv(): void
     {
         $context = Context::createDefaultContext();
@@ -1304,7 +1408,6 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         );
     }
 
-    #[Group('slow')]
     public function testCustomersCsv(): void
     {
         $connection = static::getContainer()->get(Connection::class);
@@ -1320,7 +1423,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             $mailSent = true;
         };
 
-        $this->addEventListener($this->listener, MailSentEvent::class, $listenerClosure);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MailSentEvent::class, $listenerClosure);
 
         $profile = $this->cloneDefaultProfile(CustomerDefinition::ENTITY_NAME);
         $mapping = $profile->getMapping();
@@ -1337,8 +1440,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             'customers.csv',
             $profile->getId(),
         );
-
-        $this->listener->removeListener(MailSentEvent::class, $listenerClosure);
+        static::getContainer()->get(BufferedFlowExecutor::class)->executeBufferedFlows();
 
         static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
         static::assertFalse($mailSent, 'The mail.sent Event did run');
@@ -1455,6 +1557,28 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             'id' => '01902502a01172ad948f5a50096da0bd',
             'name' => 'Sales-Channel-Name',
         ]);
+
+        $numberRangeRepository = self::getContainer()->get('number_range.repository');
+
+        $numberRangeCriteria = new Criteria();
+        $numberRangeCriteria->addAssociation('type');
+        $numberRangeCriteria->addFilter(new EqualsFilter(
+            'type.technicalName',
+            CustomerDefinition::ENTITY_NAME,
+        ));
+        $numberRangeCriteria->addFilter(new EqualsFilter('global', true));
+
+        $customerNumberRange = $numberRangeRepository
+            ->search($numberRangeCriteria, $context)->getEntities()->first();
+
+        static::assertNotNull($customerNumberRange);
+        static::assertInstanceOf(NumberRangeEntity::class, $customerNumberRange);
+
+        $numberRangeRepository->update([[
+            'id' => $customerNumberRange->getId(),
+            'pattern' => 'SWDEMO{n}',
+        ]], $context);
+        static::getContainer()->get(CustomerNumberRangeConfigService::class)->reset();
 
         $progress = $this->import(
             $context,
@@ -1574,9 +1698,9 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertSame('PRICE_ASC', $firstDiscount->getSorterKey());
         static::assertSame('ALL', $firstDiscount->getApplierKey());
         static::assertSame('ALL', $firstDiscount->getUsageKey());
-        static::assertEmpty($firstDiscount->getPickerKey());
+        static::assertSame('', $firstDiscount->getPickerKey());
         static::assertInstanceOf(RuleCollection::class, $firstDiscountRules = $firstDiscount->getDiscountRules());
-        static::assertEmpty($firstDiscountRules->getIds());
+        static::assertCount(0, $firstDiscountRules->getIds());
 
         $lastDiscount = $discounts->last();
         static::assertInstanceOf(PromotionDiscountEntity::class, $lastDiscount);
@@ -1896,11 +2020,11 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
 
         $first = $invalid[0];
         static::assertSame('e5c8b8f701034e8dbea72ac0fc32521e', $first['id']);
-        static::assertStringContainsString('CONSTRAINT `fk.product_', $first['_error']);
+        static::assertStringContainsString('Caught 1 constraint violation errors.', $first['_error']);
 
         $second = $invalid[1];
         static::assertSame('d5e8a6d00ce64f369a6aa3e29c4650cf', $second['id']);
-        static::assertStringContainsString('CONSTRAINT `fk.product_', $second['_error']);
+        static::assertStringContainsString('Caught 1 constraint violation errors.', $second['_error']);
     }
 
     #[TestWith([false])]
@@ -1978,5 +2102,64 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertIsString($csv);
 
         return $csv;
+    }
+
+    private function getTaxId(): string
+    {
+        $taxId = static::getContainer()->get('tax.repository')->searchIds((new Criteria())->setLimit(1), Context::createDefaultContext())->firstId();
+        static::assertIsString($taxId);
+
+        return $taxId;
+    }
+
+    private function importProductCsv(string $csv, bool $useBatchImport = false): Progress
+    {
+        $filesystem = new Filesystem();
+        $path = $filesystem->tempnam(sys_get_temp_dir(), 'products');
+        $filesystem->dumpFile($path, $csv);
+
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+
+        try {
+            return $this->import($context, ProductDefinition::ENTITY_NAME, $path, 'products.csv', absolutePath: true, useBatchImport: $useBatchImport);
+        } finally {
+            $filesystem->remove($path);
+        }
+    }
+
+    /**
+     * @param list<string> $productNumbers
+     *
+     * @return array<string, array{variantOptions: list<string>, configuratorSettings: list<string>}>
+     */
+    private function readVariantOptionsAndConfiguratorSettings(array $productNumbers): array
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('productNumber', $productNumbers));
+        $criteria->addAssociation('children.options');
+        $criteria->addAssociation('configuratorSettings.option');
+
+        $products = [];
+        foreach ($this->productRepository->search($criteria, Context::createDefaultContext())->getEntities() as $product) {
+            $variantOptions = [];
+            foreach ($product->getChildren() ?? [] as $variant) {
+                foreach ($variant->getOptions() ?? [] as $option) {
+                    $variantOptions[] = (string) $option->getName();
+                }
+            }
+
+            $configuratorSettings = [];
+            foreach ($product->getConfiguratorSettings() ?? [] as $setting) {
+                $configuratorSettings[] = (string) $setting->getOption()?->getName();
+            }
+
+            sort($variantOptions);
+            sort($configuratorSettings);
+            $products[$product->getProductNumber()] = ['variantOptions' => $variantOptions, 'configuratorSettings' => $configuratorSettings];
+        }
+        ksort($products);
+
+        return $products;
     }
 }

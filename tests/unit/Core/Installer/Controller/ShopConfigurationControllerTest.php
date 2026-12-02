@@ -9,7 +9,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Installer\Configuration\AdminConfigurationService;
 use Shopware\Core\Installer\Configuration\EnvConfigWriter;
 use Shopware\Core\Installer\Configuration\ShopConfigurationService;
@@ -33,11 +35,11 @@ use Twig\Environment;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ShopConfigurationController::class)]
 class ShopConfigurationControllerTest extends TestCase
 {
     use EnvTestBehaviour;
-    use InstallerControllerTestTrait;
 
     private MockObject&Environment $twig;
 
@@ -50,8 +52,6 @@ class ShopConfigurationControllerTest extends TestCase
     private MockObject&ShopConfigurationService $shopConfigService;
 
     private MockObject&AdminConfigurationService $adminConfigService;
-
-    private TranslationConfig $translationConfig;
 
     private ShopConfigurationController $controller;
 
@@ -74,7 +74,7 @@ class ShopConfigurationControllerTest extends TestCase
         $this->adminConfigService = $this->createMock(AdminConfigurationService::class);
         $this->translator = static::createStub(TranslatorInterface::class);
 
-        $this->translationConfig = new TranslationConfig(
+        $translationConfig = new TranslationConfig(
             new Uri('http://localhost:8000'),
             [],
             [],
@@ -91,7 +91,7 @@ class ShopConfigurationControllerTest extends TestCase
             $this->shopConfigService,
             $this->adminConfigService,
             $this->translator,
-            $this->translationConfig,
+            $translationConfig,
             [
                 'de' => ['id' => 'de-DE', 'label' => 'Deutsch'],
                 'en-US' => ['id' => 'en-US', 'label' => 'English (US)'],
@@ -101,7 +101,7 @@ class ShopConfigurationControllerTest extends TestCase
             ],
             ['EUR', 'USD', 'GBP']
         );
-        $this->controller->setContainer($this->getInstallerContainer($this->twig, ['router' => $this->router]));
+        $this->controller->setContainer(InstallerControllerFixture::getInstallerContainer($this->twig, ['router' => $this->router]));
     }
 
     #[DataProvider('shopConfigurationPresetProvider')]
@@ -140,7 +140,7 @@ class ShopConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/shop-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'error' => null,
                     'countryIsos' => [
                         ['iso3' => 'DEU', 'default' => $expectedCountryIsoDefault === 'DEU', 'translated' => 'shopware.installer.select_country_deu'],
@@ -241,13 +241,16 @@ class ShopConfigurationControllerTest extends TestCase
         $this->envConfigWriter->expects($this->once())->method('writeConfig')->with($connectionInfo, $expectedShopInfo);
         $this->shopConfigService->expects($this->once())->method('updateShop')->with($expectedShopInfo, $this->connection);
 
+        $localeId = Uuid::randomHex();
+        $this->connection->method('fetchOne')->willReturn($localeId);
+
         $expectedAdmin = [
             'email' => 'test@test.com',
             'username' => 'admin',
             'firstName' => 'first',
             'lastName' => 'last',
             'password' => 'shopware',
-            'locale' => 'de-DE',
+            'localeId' => $localeId,
         ];
         $this->adminConfigService->expects($this->once())->method('createAdmin')->with($expectedAdmin, $this->connection);
 
@@ -265,6 +268,31 @@ class ShopConfigurationControllerTest extends TestCase
 
         static::assertFalse($session->has(DatabaseConnectionInformation::class));
         static::assertSame($expectedAdmin, $session->get('ADMIN_USER'));
+    }
+
+    public function testPostConfigurationRouteDoesNotKeepALocaleWithATrailingNewline(): void
+    {
+        $request = new Request();
+        $session = new Session(new MockArraySessionStorage());
+        $request->setMethod('POST');
+        $session->set(DatabaseConnectionInformation::class, new DatabaseConnectionInformation());
+        $request->setSession($session);
+        $request->attributes->set('_locale', 'de');
+        $request->request->set('config_shop_language', 'de-DE');
+        $request->request->set('selected_languages', ["en-US\n"]);
+        $this->setEnvVars(['HTTP_HOST' => 'localhost', 'SCRIPT_NAME' => '/index.php']);
+        $this->connection->method('fetchOne')->willReturn(Uuid::randomHex());
+        $this->translator->method('trans')->willReturnCallback(static fn (string $key): string => $key);
+        $this->twig->expects($this->never())->method('render');
+        $this->envConfigWriter->expects($this->once())->method('writeConfig');
+        $this->shopConfigService->expects($this->once())->method('updateShop');
+        $this->adminConfigService->expects($this->once())->method('createAdmin');
+        $this->router->expects($this->once())->method('generate')->willReturn('/installer/translation');
+
+        $this->controller->shopConfiguration($request);
+
+        // the newline keeps the value from being a full locale, and it is no known language short code either
+        static::assertSame([null], $session->get('SELECTED_LANGUAGES'));
     }
 
     public function testPostConfigurationRouteOnError(): void
@@ -289,6 +317,7 @@ class ShopConfigurationControllerTest extends TestCase
                 ['iso3' => 'GBR', 'iso' => 'GB'],
                 ['iso3' => 'USA', 'iso' => 'US'],
             ]);
+        $this->connection->method('fetchOne')->willReturn('not-relevant');
 
         $this->router->expects($this->never())->method('generate');
         $this->shopConfigService->expects($this->never())->method('updateShop');
@@ -304,7 +333,7 @@ class ShopConfigurationControllerTest extends TestCase
         $this->twig->expects($this->once())->method('render')
             ->with(
                 '@Installer/installer/shop-configuration.html.twig',
-                array_merge($this->getDefaultViewParams(), [
+                array_merge(InstallerControllerFixture::getDefaultViewParams(), [
                     'error' => 'Test Exception',
                     'countryIsos' => [
                         ['iso3' => 'DEU', 'default' => true, 'translated' => 'shopware.installer.select_country_deu'],
@@ -364,6 +393,7 @@ class ShopConfigurationControllerTest extends TestCase
 
         $this->connection->method('fetchAllAssociative')
             ->willReturn($countries);
+        $this->connection->method('fetchOne')->willReturn('not-relevant');
 
         $this->router->expects($this->never())->method('generate');
         $this->shopConfigService->expects($this->never())->method('updateShop');

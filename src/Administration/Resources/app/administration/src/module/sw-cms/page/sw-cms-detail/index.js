@@ -21,6 +21,7 @@ export default {
 
     inject: [
         'repositoryFactory',
+        'mediaDefaultFolderService',
         'entityFactory',
         'entityHydrator',
         'loginService',
@@ -32,14 +33,15 @@ export default {
         'cmsPageTypeService',
     ],
 
-    mixins: [
-        Mixin.getByName('cms-state'),
-        Mixin.getByName('notification'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('cms-state'), Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
     shortcuts: {
-        'SYSTEMKEY+S': 'onSave',
+        'SYSTEMKEY+S': {
+            method: 'onSave',
+            active() {
+                return this.canSave;
+            },
+        },
     },
 
     data() {
@@ -143,7 +145,13 @@ export default {
             return this.repositoryFactory.create('cms_slot');
         },
 
+        /** @deprecated tag:v6.8.0 - Will be removed, use mediaDefaultFolderService.getDefaultFolderId() instead. */
         defaultFolderRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-detail.defaultFolderRepository is deprecated. Use mediaDefaultFolderService.getDefaultFolderId() instead.',
+            );
+
             return this.repositoryFactory.create('media_default_folder');
         },
 
@@ -156,9 +164,7 @@ export default {
         },
 
         cmsStageClasses() {
-            return [
-                `is--${this.currentDeviceView}`,
-            ];
+            return [`is--${this.currentDeviceView}`];
         },
 
         cmsPageTypeSettings() {
@@ -172,6 +178,10 @@ export default {
                 entity: null,
                 mode: 'static',
             };
+        },
+
+        canSave() {
+            return !this.isLoading && !this.page.locked && this.acl.can('cms.editor');
         },
 
         blockConfigDefaults() {
@@ -295,6 +305,12 @@ export default {
         ]),
     },
 
+    watch: {
+        '$route.params.id'() {
+            this.createdComponent();
+        },
+    },
+
     created() {
         this.createdComponent();
     },
@@ -314,7 +330,6 @@ export default {
                 path: 'page',
                 scope: this,
             });
-            Shopware.Store.get('adminMenu').collapseSidebar();
             this.resetRelatedStores();
 
             const isSystemDefaultLanguage = Shopware.Store.get('context').isSystemDefaultLanguage;
@@ -323,9 +338,7 @@ export default {
             if (this.$route.params.id) {
                 this.pageId = this.$route.params.id.toLowerCase();
                 this.isLoading = true;
-                Shopware.Store.get('shopwareApps').selectedIds = [
-                    this.pageId,
-                ];
+                Shopware.Store.get('shopwareApps').selectedIds = [this.pageId];
 
                 this.loadPage(this.pageId);
             }
@@ -347,22 +360,16 @@ export default {
          * @deprecated tag:v6.8.0 - Replaced by "resetRelatedStores" method
          */
         resetCmsPageState() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-detail.resetCmsPageState() is deprecated. Replaced by "resetRelatedStores" method.',
+            );
+
             this.cmsPageState.resetCmsPageState();
         },
 
         getDefaultFolderId() {
-            const criteria = new Criteria(1, 1);
-            criteria.addAssociation('folder');
-            criteria.addFilter(Criteria.equals('entity', this.cmsPageState.pageEntityName));
-
-            return this.defaultFolderRepository.search(criteria).then((searchResult) => {
-                const defaultFolder = searchResult.first();
-                if (defaultFolder.folder?.id) {
-                    return defaultFolder.folder.id;
-                }
-
-                return null;
-            });
+            return this.mediaDefaultFolderService.getDefaultFolderId(this.cmsPageState.pageEntityName);
         },
 
         async loadPage(pageId) {
@@ -501,8 +508,17 @@ export default {
                 return true;
             }
 
+            if (this.page.sections.length !== this.pageOrigin.sections.length) {
+                return true;
+            }
+
             for (let i = 0; i < this.page.sections.length; i += 1) {
                 const section = this.page.sections[i];
+                const originSection = this.pageOrigin.sections.get(section.id);
+
+                if (!originSection || section.blocks.length !== originSection.blocks.length) {
+                    return true;
+                }
 
                 if (section._isDirty) {
                     return true;
@@ -510,6 +526,11 @@ export default {
 
                 for (let j = 0; j < section.blocks.length; j += 1) {
                     const block = section.blocks[j];
+                    const originBlock = originSection.blocks.get(block.id);
+
+                    if (!originBlock) {
+                        return true;
+                    }
 
                     if (block._isDirty) {
                         return true;
@@ -517,7 +538,12 @@ export default {
 
                     for (let k = 0; k < block.slots.length; k += 1) {
                         const slot = block.slots[k];
-                        const originSlot = this.pageOrigin.sections.get(section.id).blocks.get(block.id).slots.get(slot.id);
+                        const originSlot = originBlock.slots.get(slot.id);
+
+                        if (!originSlot) {
+                            return true;
+                        }
+
                         const slotDiff = getObjectDiff(originSlot, slot);
 
                         if (slot._isDirty || !isEmpty(slotDiff)) {
@@ -666,6 +692,10 @@ export default {
         onSave() {
             this.isSaveSuccessful = false;
 
+            if (!this.canSave) {
+                return Promise.resolve();
+            }
+
             if (!this.pageIsValid()) {
                 this.createNotificationError({
                     message: this.$t('sw-cms.detail.notification.pageInvalid'),
@@ -678,6 +708,10 @@ export default {
         },
 
         onSaveEntity() {
+            if (!this.canSave) {
+                return Promise.resolve();
+            }
+
             this.isLoading = true;
             this.deleteEntityAndRequiredConfigKey(this.page.sections);
 
@@ -1134,7 +1168,7 @@ export default {
 
         async onConfirmLayoutSetAsDefault() {
             let configKey = 'category_cms_page';
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 configKey = 'product_cms_page';
             }
 
@@ -1152,13 +1186,7 @@ export default {
             const productListId = response['core.cms.default_product_cms_page'];
             const isLiveVersion = this.page.versionId === Shopware.Context.api.liveVersionId;
 
-            if (
-                isLiveVersion &&
-                [
-                    productDetailId,
-                    productListId,
-                ].includes(this.pageId)
-            ) {
+            if (isLiveVersion && [productDetailId, productListId].includes(this.pageId)) {
                 this.isDefaultLayout = true;
             }
         },
@@ -1197,11 +1225,7 @@ export default {
         },
 
         resetRelatedStores() {
-            const stores = [
-                'cmsPage',
-                'swCategoryDetail',
-                'swProductDetail',
-            ];
+            const stores = ['cmsPage', 'swCategoryDetail', 'swProductDetail'];
 
             stores.forEach((name) => {
                 try {

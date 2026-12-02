@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Registry\TaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -20,6 +21,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 /**
  * @internal
  */
+#[Package('framework')]
 class TaskRegistryTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -55,7 +57,6 @@ class TaskRegistryTest extends TestCase
         $tasks = $this->scheduledTaskRepo->search(new Criteria(), Context::createDefaultContext())->getEntities();
 
         static::assertCount(1, $tasks);
-        /** @var ScheduledTaskEntity $task */
         $task = $tasks->first();
         static::assertInstanceOf(ScheduledTaskEntity::class, $task);
         static::assertSame(TestTask::class, $task->getScheduledTaskClass());
@@ -84,7 +85,6 @@ class TaskRegistryTest extends TestCase
         $tasks = $this->scheduledTaskRepo->search(new Criteria(), Context::createDefaultContext())->getEntities();
 
         static::assertCount(1, $tasks);
-        /** @var ScheduledTaskEntity $task */
         $task = $tasks->first();
         static::assertInstanceOf(ScheduledTaskEntity::class, $task);
         static::assertSame(TestTask::class, $task->getScheduledTaskClass());
@@ -114,7 +114,6 @@ class TaskRegistryTest extends TestCase
         $tasks = $this->scheduledTaskRepo->search(new Criteria(), Context::createDefaultContext())->getEntities();
 
         static::assertCount(1, $tasks);
-        /** @var ScheduledTaskEntity $task */
         $task = $tasks->first();
         static::assertInstanceOf(ScheduledTaskEntity::class, $task);
         static::assertSame(TestTask::class, $task->getScheduledTaskClass());

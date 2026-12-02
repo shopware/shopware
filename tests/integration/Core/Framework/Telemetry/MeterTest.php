@@ -24,7 +24,7 @@ class MeterTest extends TestCase
     private TraceableTransport $traceableTransport;
 
     /**
-     * @var array<string, array{type: string, description: string, unit?: string, config?: array<string, mixed>, enabled?: bool}>
+     * @var array<string, array{type: string, description: string, enabled?: bool, parameters: array<mixed>, labels: array<mixed>, unit?: string}>
      */
     private array $definitions;
 
@@ -48,22 +48,6 @@ class MeterTest extends TestCase
         $this->traceableTransport = $traceableTransport;
     }
 
-    public function testMeterEmitsAllConfiguredEnabledMetrics(): void
-    {
-        Feature::skipTestIfInActive('TELEMETRY_METRICS', $this);
-
-        $definitions = array_filter($this->definitions, static fn (array $definition) => ($definition['enabled'] ?? true) === true);
-
-        $this->traceableTransport->reset();
-        foreach ($definitions as $name => $definition) {
-            $configuredMetric = new ConfiguredMetric(name: $name, value: random_int(1, 10), labels: []);
-            $this->meter->emit($configuredMetric);
-        }
-
-        $transportedMetrics = $this->traceableTransport->getEmittedMetrics();
-        static::assertSameSize($definitions, $transportedMetrics);
-    }
-
     public function testNotEmittedWithFeatureFlagOff(): void
     {
         Feature::skipTestIfActive('TELEMETRY_METRICS', $this);
@@ -71,6 +55,6 @@ class MeterTest extends TestCase
         static::assertIsString($firstConfiguredMetric);
         $this->traceableTransport->reset();
         $this->meter->emit(new ConfiguredMetric(name: $firstConfiguredMetric, value: 1, labels: []));
-        static::assertEmpty($this->traceableTransport->getEmittedMetrics());
+        static::assertCount(0, $this->traceableTransport->getEmittedMetrics());
     }
 }

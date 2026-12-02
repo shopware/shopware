@@ -2,12 +2,19 @@
 
 namespace Shopware\Core\Checkout\Document;
 
-use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
 
 #[Package('after-sales')]
+#[ExperimentalReplacement(
+    version: 'v6.9.0',
+    feature: 'DOCUMENT_GENERATION_REWORK',
+    description: 'DocumentV2 loads the merged document configuration internally and hands it to renderers as DocumentConfig.',
+)]
 class DocumentConfigurationFactory
 {
     private function __construct()
@@ -80,7 +87,7 @@ class DocumentConfigurationFactory
                 if (method_exists($baseConfig, $setterMethod)) {
                     if (is_subclass_of($typeName, Struct::class) && \is_array($value)) {
                         // @phpstan-ignore method.dynamicName
-                        $baseConfig->$setterMethod((new $typeName())->assign($value));
+                        $baseConfig->$setterMethod(self::createStruct($typeName, $value));
                         continue;
                     }
 
@@ -95,11 +102,29 @@ class DocumentConfigurationFactory
                 }
 
                 // @phpstan-ignore property.dynamicName
-                $baseConfig->{$key} = (new $typeName())->assign($value);
+                $baseConfig->{$key} = self::createStruct($typeName, $value);
             }
         }
 
         return $baseConfig;
+    }
+
+    /**
+     * @param class-string<Struct> $typeName
+     * @param array<array-key, mixed> $value
+     */
+    private static function createStruct(string $typeName, array $value): Struct
+    {
+        // The config stored with a document holds JSON-encoded entities, whose extensions are plain arrays.
+        // Wrapped in ArrayStruct, as addArrayExtension() does, they keep their data and Struct::getExtension() works again.
+        if (\is_array($value['extensions'] ?? null)) {
+            $value['extensions'] = array_map(
+                static fn (mixed $extension): mixed => \is_array($extension) ? new ArrayStruct($extension) : $extension,
+                $value['extensions'],
+            );
+        }
+
+        return (new $typeName())->assign($value);
     }
 
     /**

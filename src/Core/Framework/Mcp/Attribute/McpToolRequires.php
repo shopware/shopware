@@ -5,7 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Attribute;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:MCP_SERVER
+ * @experimental stableVersion:v6.8.0
  *
  * Declares the ACL privileges a tool requires to function.
  * Apply repeatedly to list multiple requirements.
@@ -21,13 +21,13 @@ use Shopware\Core\Framework\Log\Package;
  *
  * IMPORTANT: This attribute is purely informational for operators configuring
  * ACL roles. It does NOT enforce privileges at runtime. Actual enforcement
- * happens via McpToolResponse::requirePrivilege() calls inside __invoke()
+ * happens via McpToolResponse::requirePrivilegeResult() calls inside __invoke()
  * and the DAL's own ACL checks on every repository operation.
  *
  * @codeCoverageIgnore
  */
-#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 #[Package('framework')]
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class McpToolRequires
 {
     /**

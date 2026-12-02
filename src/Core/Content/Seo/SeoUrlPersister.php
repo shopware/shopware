@@ -42,50 +42,101 @@ class SeoUrlPersister
      */
     public function updateSeoUrls(Context $context, string $routeName, array $foreignKeys, iterable $seoUrls, SalesChannelEntity $salesChannel): void
     {
-        $languageId = $context->getLanguageId();
-        $canonicals = $this->findCanonicalPaths($routeName, $languageId, $foreignKeys);
-        $dateTime = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
-        $insertQuery = new MultiInsertQueryQueue($this->connection, 250, false, true);
+        $this->doUpdateSeoUrls($context, $routeName, $foreignKeys, $seoUrls, $salesChannel, false);
+    }
 
-        $updatedFks = [];
-        $obsoleted = [];
+    /**
+     * Like {@see self::updateSeoUrls()} but bypasses the write-protection guard
+     * that normally keeps automatic template regeneration from overwriting
+     * manually modified (`isModified = true`) SEO URLs.
+     *
+     * Intended for explicit admin/API updates where the user wants to edit or
+     * reset a manually modified SEO URL; must not be used for automatic
+     * template regeneration pipelines (indexers, subscribers on other entities).
+     *
+     * @param array<string> $foreignKeys
+     * @param iterable<array<string, mixed>|SeoUrlEntity> $seoUrls
+     */
+    public function forceUpdateSeoUrls(Context $context, string $routeName, array $foreignKeys, iterable $seoUrls, SalesChannelEntity $salesChannel): void
+    {
+        $this->doUpdateSeoUrls($context, $routeName, $foreignKeys, $seoUrls, $salesChannel, true);
+    }
 
-        $processed = [];
-
-        $seoPathInfos = [];
-
-        $salesChannelId = $salesChannel->getId();
+    /**
+     * @param array<string> $foreignKeys
+     * @param iterable<array<string, mixed>|SeoUrlEntity> $seoUrls
+     */
+    private function doUpdateSeoUrls(Context $context, string $routeName, array $foreignKeys, iterable $seoUrls, SalesChannelEntity $salesChannel, bool $overwrite): void
+    {
         $updates = [];
+        $updatesBySalesChannel = [];
         foreach ($seoUrls as $seoUrl) {
             if ($seoUrl instanceof SeoUrlEntity) {
                 $seoUrl = $seoUrl->jsonSerialize();
             }
             $updates[] = $seoUrl;
+            $updatesBySalesChannel[(string) ($seoUrl['salesChannelId'] ?? '')][] = $seoUrl;
+        }
 
+        if ($updatesBySalesChannel === []) {
+            $this->persistSalesChannelSeoUrls($context, $routeName, $foreignKeys, [], $salesChannel->getId(), $overwrite);
+        }
+
+        // canonical, retarget and deleted handling is scoped to one sales channel, so callers may mix sales channels
+        foreach ($updatesBySalesChannel as $salesChannelId => $salesChannelUpdates) {
+            $this->persistSalesChannelSeoUrls($context, $routeName, $foreignKeys, $salesChannelUpdates, $salesChannelId === '' ? null : $salesChannelId, $overwrite);
+        }
+
+        $this->eventDispatcher->dispatch(new SeoUrlUpdateEvent($updates, $context));
+    }
+
+    /**
+     * @param array<string> $foreignKeys
+     * @param list<array<string, mixed>> $seoUrls
+     */
+    private function persistSalesChannelSeoUrls(Context $context, string $routeName, array $foreignKeys, array $seoUrls, ?string $salesChannelId, bool $overwrite): void
+    {
+        $languageId = $context->getLanguageId();
+        $canonicals = $seoUrls === [] ? [] : $this->findCanonicalPaths($routeName, $languageId, $foreignKeys, [$salesChannelId]);
+        $dateTime = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $table = $this->seoUrlRepository->getDefinition()->getEntityName();
+        $insertQuery = new MultiInsertQueryQueue($this->connection, 250, false, false);
+        foreach (['foreign_key', 'path_info', 'seo_path_info', 'route_name', 'is_canonical', 'is_modified', 'is_deleted'] as $updateField) {
+            $insertQuery->addUpdateFieldOnDuplicateKey($table, $updateField);
+        }
+
+        $updatedFks = [];
+        $obsoleted = [];
+        $retargets = [];
+
+        $processed = [];
+
+        $seoPathInfos = [];
+
+        foreach ($seoUrls as $seoUrl) {
             $fk = $seoUrl['foreignKey'];
-            $salesChannelId = $seoUrl['salesChannelId'] ??= null;
+            $seoUrl['salesChannelId'] ??= null;
 
             // skip duplicates
-            if (isset($processed[$fk][$salesChannelId])) {
+            if (isset($processed[$fk])) {
                 continue;
             }
-
-            if (!isset($processed[$fk])) {
-                $processed[$fk] = [];
-            }
-            $processed[$fk][$salesChannelId] = true;
+            $processed[$fk] = true;
 
             $updatedFks[] = $fk;
 
-            if (!empty($seoUrl['error'])) {
+            if (($seoUrl['error'] ?? '') !== '') {
                 continue;
             }
             $existing = $canonicals[$fk][$salesChannelId] ?? null;
 
-            if ($existing) {
+            if ($existing !== null) {
+                if ($existing['pathInfo'] !== $seoUrl['pathInfo']) {
+                    $retargets[$fk] = $seoUrl['pathInfo'];
+                }
+
                 // entity has override or does not change
-                /** @phpstan-ignore-next-line PHPStan could not recognize the array generated from the jsonSerialize method of the SeoUrlEntity */
-                if ($this->skipUpdate($existing, $seoUrl)) {
+                if ($this->skipUpdate($existing, $seoUrl, $overwrite)) {
                     continue;
                 }
                 $obsoleted[] = $existing['id'];
@@ -119,52 +170,72 @@ class SeoUrlPersister
 
             $insert['created_at'] = $dateTime;
 
-            $insertQuery->addInsert($this->seoUrlRepository->getDefinition()->getEntityName(), $insert);
+            $insertQuery->addInsert($table, $insert);
         }
 
         $inuseSeoUrls = $this->findInUseCanonicalSeoUrls($seoPathInfos, $languageId, $salesChannelId);
 
-        RetryableTransaction::retryable($this->connection, function () use ($obsoleted, $insertQuery, $foreignKeys, $updatedFks, $salesChannelId): void {
+        RetryableTransaction::retryable($this->connection, function () use ($obsoleted, $retargets, $insertQuery, $foreignKeys, $updatedFks, $routeName, $languageId, $salesChannelId): void {
+            $this->retargetPathInfos($retargets, $routeName, $languageId, $salesChannelId);
             $this->obsoleteIds($obsoleted, $salesChannelId);
             $insertQuery->execute();
 
             $deletedIds = array_diff($foreignKeys, $updatedFks);
             $notDeletedIds = array_unique(array_intersect($foreignKeys, $updatedFks));
 
-            $this->markAsDeleted(true, $deletedIds, $salesChannelId);
-            $this->markAsDeleted(false, $notDeletedIds, $salesChannelId);
+            $this->markAsDeleted(true, $deletedIds, $routeName, $salesChannelId);
+            $this->markAsDeleted(false, $notDeletedIds, $routeName, $salesChannelId);
         });
 
         // When a seoPathInfo is added that is already associated with a foreignKey, EX: Entity A,
-        // the existing row is seamlessly replaced due to the useReplace flag being set to true within the MultiInsertQueryQueue configuration above.
+        // the existing row is seamlessly taken over by the ON DUPLICATE KEY UPDATE part configured on the MultiInsertQueryQueue above.
         // Hence, we have to find the default seoUrls for Entity A and update it accordingly to set is_canonical and is_modified to true,
         // thereby preserving the canonical SEO URL for Entity A.
         $this->updateCanonicalSeoUrls($inuseSeoUrls, $languageId);
-
-        $this->eventDispatcher->dispatch(new SeoUrlUpdateEvent($updates, $context));
     }
 
     /**
      * @param array{isModified: bool, seoPathInfo: string, salesChannelId: string} $existing
-     * @param array{isModified?: bool, seoPathInfo: string, salesChannelId: string} $seoUrl
+     * @param array<string, mixed> $seoUrl the raw seo url as generated/handed in, so its keys are not statically typed
      */
-    private function skipUpdate(array $existing, array $seoUrl): bool
+    private function skipUpdate(array $existing, array $seoUrl, bool $overwrite = false): bool
     {
-        if ($existing['isModified'] && !($seoUrl['isModified'] ?? false) && trim($seoUrl['seoPathInfo']) !== '') {
+        // Write-protection guard: automatic template regeneration (overwrite=false)
+        // must never replace a manually modified (isModified=1) SEO URL that still
+        // has a non-empty path.
+        if (!$overwrite && $existing['isModified'] && !($seoUrl['isModified'] ?? false) && trim((string) ($seoUrl['seoPathInfo'] ?? '')) !== '') {
             return true;
         }
 
-        return $seoUrl['seoPathInfo'] === $existing['seoPathInfo']
-            && $seoUrl['salesChannelId'] === $existing['salesChannelId'];
+        // A different path or sales channel is always a real change, so never skip.
+        if ($seoUrl['seoPathInfo'] !== $existing['seoPathInfo']
+            || $seoUrl['salesChannelId'] !== $existing['salesChannelId']) {
+            return false;
+        }
+
+        // Path and sales channel are identical. Normally we skip to avoid creating a
+        // duplicate row. For an explicit overwrite, however, we must still proceed when
+        // only the isModified flag differs, so that an admin "reset to template" can drop
+        // the write-protection flag even when the manual value already equals the template
+        // output (shopware/shopware#4413). When the flag matches too, nothing changed -> skip.
+        return !$overwrite
+            || ($seoUrl['isModified'] ?? false) === $existing['isModified'];
     }
 
     /**
+     * Only the canonical URLs of the given sales channels are loaded, so the cost does not grow with the number of sales channels.
+     *
      * @param array<string> $foreignKeys
+     * @param list<string|null> $salesChannelIds `null` stands for SEO URLs without a sales channel
      *
      * @return array<string, mixed>
      */
-    private function findCanonicalPaths(string $routeName, string $languageId, array $foreignKeys): array
+    private function findCanonicalPaths(string $routeName, string $languageId, array $foreignKeys, array $salesChannelIds): array
     {
+        if ($salesChannelIds === []) {
+            return [];
+        }
+
         $fks = Uuid::fromHexToBytesList($foreignKeys);
         $languageId = Uuid::fromHexToBytes($languageId);
 
@@ -175,6 +246,7 @@ class SeoUrlPersister
             'LOWER(HEX(seo_url.sales_channel_id)) salesChannelId',
             'seo_url.is_modified as isModified',
             'seo_url.seo_path_info seoPathInfo',
+            'seo_url.path_info pathInfo',
         );
         $query->from('seo_url', 'seo_url');
 
@@ -186,6 +258,19 @@ class SeoUrlPersister
         $query->setParameter('routeName', $routeName);
         $query->setParameter('language_id', $languageId);
         $query->setParameter('foreign_keys', $fks, ArrayParameterType::BINARY);
+
+        $salesChannelIdBytes = Uuid::fromHexToBytesList(array_values(array_filter($salesChannelIds, static fn (?string $id): bool => $id !== null)));
+        if ($salesChannelIdBytes === []) {
+            $query->andWhere('seo_url.sales_channel_id IS NULL');
+        } else {
+            $salesChannelCondition = 'seo_url.sales_channel_id IN (:sales_channel_ids)';
+            if (\in_array(null, $salesChannelIds, true)) {
+                $salesChannelCondition = '(' . $salesChannelCondition . ' OR seo_url.sales_channel_id IS NULL)';
+            }
+
+            $query->andWhere($salesChannelCondition);
+            $query->setParameter('sales_channel_ids', $salesChannelIdBytes, ArrayParameterType::BINARY);
+        }
 
         $rows = $query->executeQuery()->fetchAllAssociative();
 
@@ -253,6 +338,14 @@ class SeoUrlPersister
                    AND sales_channel_id = :salesChannelId
                    AND route_name = :routeName
                    AND is_canonical IS NULL AND is_deleted = 0
+                   AND NOT EXISTS (
+                       SELECT 1 FROM seo_url existing
+                       WHERE existing.language_id = :languageId
+                         AND existing.foreign_key = :foreignKey
+                         AND existing.sales_channel_id = :salesChannelId
+                         AND existing.route_name = :routeName
+                         AND existing.is_canonical = 1
+                   )
                  ORDER BY created_at ASC
                  LIMIT 1',
                 [
@@ -272,11 +365,13 @@ class SeoUrlPersister
             return;
         }
 
-        $this->connection->executeStatement(
-            'UPDATE seo_url SET is_canonical = 1, is_modified = 1 WHERE id IN (:ids)',
-            ['ids' => $ids],
-            ['ids' => ArrayParameterType::BINARY]
-        );
+        RetryableQuery::retryable($this->connection, function () use ($ids): void {
+            $this->connection->executeStatement(
+                'UPDATE seo_url SET is_canonical = 1, is_modified = 1 WHERE id IN (:ids)',
+                ['ids' => $ids],
+                ['ids' => ArrayParameterType::BINARY]
+            );
+        });
     }
 
     /**
@@ -309,7 +404,7 @@ class SeoUrlPersister
     /**
      * @param array<string> $ids
      */
-    private function markAsDeleted(bool $deleted, array $ids, ?string $salesChannelId): void
+    private function markAsDeleted(bool $deleted, array $ids, string $routeName, ?string $salesChannelId): void
     {
         if ($ids === []) {
             return;
@@ -320,7 +415,12 @@ class SeoUrlPersister
             ->update('seo_url')
             ->set('is_deleted', $deleted ? '1' : '0')
             ->where('foreign_key IN (:fks)')
-            ->setParameter('fks', $ids, ArrayParameterType::BINARY);
+            ->andWhere('route_name = :routeName')
+            // skip rows that already hold the target value to reduce write amplification
+            // and lock contention between concurrent url generations (see NEXT-22174)
+            ->andWhere('is_deleted != ' . ($deleted ? '1' : '0'))
+            ->setParameter('fks', $ids, ArrayParameterType::BINARY)
+            ->setParameter('routeName', $routeName);
 
         if ($salesChannelId) {
             $query->andWhere('sales_channel_id = :salesChannelId');
@@ -328,5 +428,33 @@ class SeoUrlPersister
         }
 
         $query->executeStatement();
+    }
+
+    /**
+     * @param array<string, string> $pathInfos
+     */
+    private function retargetPathInfos(array $pathInfos, string $routeName, string $languageId, ?string $salesChannelId): void
+    {
+        foreach ($pathInfos as $foreignKey => $pathInfo) {
+            $query = $this->connection->createQueryBuilder()
+                ->update('seo_url')
+                ->set('path_info', ':pathInfo')
+                ->where('foreign_key = :foreignKey')
+                ->andWhere('route_name = :routeName')
+                ->andWhere('language_id = :languageId')
+                ->setParameter('pathInfo', $pathInfo)
+                ->setParameter('foreignKey', Uuid::fromHexToBytes($foreignKey))
+                ->setParameter('routeName', $routeName)
+                ->setParameter('languageId', Uuid::fromHexToBytes($languageId));
+
+            if ($salesChannelId) {
+                $query->andWhere('sales_channel_id = :salesChannelId');
+                $query->setParameter('salesChannelId', Uuid::fromHexToBytes($salesChannelId));
+            } else {
+                $query->andWhere('sales_channel_id IS NULL');
+            }
+
+            $query->executeStatement();
+        }
     }
 }

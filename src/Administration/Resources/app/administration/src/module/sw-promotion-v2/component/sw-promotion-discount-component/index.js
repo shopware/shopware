@@ -15,17 +15,11 @@ const discountHandler = new DiscountHandler();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'ruleConditionDataProviderService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'ruleConditionDataProviderService'],
 
     emits: ['discount-delete'],
 
-    mixins: [
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('placeholder')],
 
     props: {
         promotion: {
@@ -76,12 +70,29 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed, does not offer additional filtering compared to default ruleFilter
          */
         ruleFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-promotion-discount-component.ruleFilter is deprecated. Will be removed, does not offer additional filtering compared to default ruleFilter.',
+            );
+
             const criteria = new Criteria(1, 25);
 
             criteria.addAssociation('conditions');
             criteria.addSorting(Criteria.sort('name', 'ASC', false));
 
             return criteria;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - will be removed with `ruleFilter`, the rule select then uses its default rule filter
+         */
+        ruleFilterDeprecated() {
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return undefined;
+            }
+
+            return Shopware.Feature.silence('V6_8_0_0', () => this.ruleFilter);
         },
 
         currencyPriceColumns() {
@@ -198,6 +209,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed without replacement */
         maxValueAdvancedPricesTooltip() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-promotion-discount-component.maxValueAdvancedPricesTooltip is deprecated. Will be removed without replacement.',
+            );
+
             if (
                 this.discount.type === DiscountTypes.PERCENTAGE &&
                 this.discount.maxValue !== null &&
@@ -406,7 +422,7 @@ export default {
             this.syncService = Shopware.Service('syncService');
             this.httpClient = this.syncService.httpClient;
 
-            this.currencyRepository.search(new Criteria(1, 25)).then((response) => {
+            this.currencyRepository.search(new Criteria(1, 500)).then((response) => {
                 this.currencies = response;
                 this.defaultCurrency = this.currencies.find((currency) => currency.isSystemDefault);
                 this.currencySymbol = this.defaultCurrency.symbol;

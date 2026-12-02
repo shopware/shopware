@@ -24,10 +24,7 @@ const defaultConfig = {
         value: '',
     },
     products: {
-        value: [
-            'de8de156da134dabac24257f81ff282f',
-            '2fbb5fe2e29a4d70aa5854ce7ce3e20b',
-        ],
+        value: ['de8de156da134dabac24257f81ff282f', '2fbb5fe2e29a4d70aa5854ce7ce3e20b'],
         source: 'static',
     },
     productStreamSorting: {
@@ -36,18 +33,42 @@ const defaultConfig = {
     productStreamLimit: {
         value: 10,
     },
+    displayMode: {
+        value: 'standard',
+    },
+    elMinWidth: {
+        value: null,
+    },
+    verticalAlign: {
+        value: null,
+    },
+    boxLayout: {
+        value: 'standard',
+    },
+    border: {
+        value: false,
+    },
+    navigationArrows: {
+        value: 'outside',
+    },
+    speed: {
+        value: 300,
+    },
+    rotate: {
+        value: false,
+    },
+    autoplayTimeout: {
+        value: 5000,
+    },
 };
 
 const productStreamMock = {
     name: 'Cheap pc parts',
-    apiFilter: [
-        'foo',
-        'bar',
-    ],
+    apiFilter: ['foo', 'bar'],
     invalid: false,
 };
 
-async function createWrapper(customCmsElementConfig) {
+async function createWrapper(customCmsElementConfig = {}, { featureActive = false, activeTab = 'content' } = {}) {
     return mount(
         await wrapTestComponent('sw-cms-el-config-product-slider', {
             sync: true,
@@ -75,6 +96,26 @@ async function createWrapper(customCmsElementConfig) {
                         template: '<div class="sw-tabs"><slot></slot><slot name="content" active="content"></slot></div>',
                     },
                     'sw-tabs-item': true,
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        emits: ['new-item-active'],
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                        template: '<div class="mt-tabs"></div>',
+                    },
                     'sw-container': true,
                     'sw-text-field': true,
                     'sw-single-select': true,
@@ -105,6 +146,9 @@ async function createWrapper(customCmsElementConfig) {
                     },
                 },
                 provide: {
+                    feature: {
+                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
+                    },
                     cmsService: {
                         getCmsBlockRegistry: () => {
                             return {};
@@ -129,6 +173,11 @@ async function createWrapper(customCmsElementConfig) {
                     },
                 },
             },
+            data() {
+                return {
+                    activeTab,
+                };
+            },
         },
     );
 }
@@ -138,6 +187,45 @@ describe('module/sw-cms/elements/product-slider/config', () => {
         Shopware.Store.register({
             id: 'cmsPage',
         });
+    });
+
+    it('should render deprecated tabs when the major feature flag is inactive', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-tabs').exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it('should render meteor tabs when the major feature flag is active', async () => {
+        const wrapper = await createWrapper({}, { featureActive: true });
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-cms-element-config-product-slider');
+        expect(tabs.props('defaultItem')).toBe('content');
+        expect(tabs.props('items')).toEqual([
+            {
+                label: 'sw-cms.elements.general.config.tab.content',
+                name: 'content',
+            },
+            {
+                label: 'sw-cms.elements.general.config.tab.settings',
+                name: 'settings',
+            },
+        ]);
+        expect(wrapper.find('.sw-tabs').exists()).toBe(false);
+        expect(wrapper.find('.sw-cms-el-config-product-slider__tab-content-products').exists()).toBe(true);
+    });
+
+    it('should switch meteor tab content when the active tab changes', async () => {
+        const wrapper = await createWrapper({}, { featureActive: true });
+        const tabs = wrapper.getComponent({ name: 'mt-tabs' });
+
+        await tabs.vm.$emit('new-item-active', 'settings');
+        await flushPromises();
+
+        expect(wrapper.vm.activeTab).toBe('settings');
+        expect(wrapper.find('.sw-cms-el-config-product-slider__tab-content-products').exists()).toBe(false);
+        expect(wrapper.find('.sw-cms-el-config-product-slider__tab-settings-display-mode').exists()).toBe(true);
     });
 
     it('should render product assignment type select', async () => {
@@ -162,7 +250,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.productStream).toEqual(productStreamMock);
     });
@@ -172,7 +260,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
 
         wrapper.vm.onChangeProductStream('de8de156da134dabac24257f81ff282f');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.productStream).toEqual(productStreamMock);
     });
@@ -182,7 +270,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
 
         wrapper.vm.onChangeProductStream(null);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.productStream).toBeNull();
     });
@@ -195,7 +283,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // Product stream select should exist
         expect(wrapper.find('.sw-cms-el-config-product-slider__tab-content-product-stream-select').exists()).toBeTruthy();
@@ -215,12 +303,9 @@ describe('module/sw-cms/elements/product-slider/config', () => {
 
         wrapper.vm.onChangeAssignmentType('product_stream');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
-        const expectedProductIds = [
-            'de8de156da134dabac24257f81ff282f',
-            '2fbb5fe2e29a4d70aa5854ce7ce3e20b',
-        ];
+        const expectedProductIds = ['de8de156da134dabac24257f81ff282f', '2fbb5fe2e29a4d70aa5854ce7ce3e20b'];
 
         expect(wrapper.vm.tempProductIds).toEqual(expectedProductIds);
         expect(wrapper.vm.element.config.products.value).toBeNull();
@@ -236,7 +321,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
 
         wrapper.vm.onChangeAssignmentType('static');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const expectedStreamId = 'de8de156da134dabac24257f81ff282f';
 
@@ -252,13 +337,13 @@ describe('module/sw-cms/elements/product-slider/config', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setData({
             showProductStreamPreview: true,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('sw-product-stream-modal-preview-stub').exists()).toBeTruthy();
     });
@@ -275,7 +360,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
 
         wrapper.vm.productCollection = new Shopware.Data.EntityCollection('/product', 'product', {}, null, productMock);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onProductsChange();
 
@@ -286,7 +371,7 @@ describe('module/sw-cms/elements/product-slider/config', () => {
             source: 'static',
         };
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onProductsChange();
 

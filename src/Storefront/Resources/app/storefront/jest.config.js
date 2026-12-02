@@ -86,13 +86,12 @@ module.exports = {
 
     // The glob patterns Jest uses to detect test files
     testMatch: [
-        '!**/test/e2e/**',
         '**/test/**/*.test.js',
         '**/test/*.test.js',
     ],
 
     transform: {
-        '^.+\\.(t|j)s$': 'babel-jest',
+        '^.+\\.(t|j)s$': ['babel-jest', { configFile: path.join(__dirname, '.babelrc.js') }],
         '^.+\\.html$': '<rootDir>/text.loader.js',
     },
 

@@ -196,6 +196,12 @@ class CustomerVatIdentificationValidatorTest extends TestCase
             ['AADE1234567', '123456789', 'DE12345678', 'DEC123456789', '123456789DE', 'DE123456789'],
         ];
 
+        yield 'valid vat with trailing newline' => [
+            'DE',
+            1,
+            ["DE123456789\n"],
+        ];
+
         yield 'invalid vat with Austria' => [
             'AT',
             3,
@@ -356,7 +362,7 @@ class CustomerVatIdentificationValidatorTest extends TestCase
         /** @var EntityRepository<CountryCollection> $repo */
         $repo = static::getContainer()->get('country.repository');
 
-        $countries = $repo->search($criteria, $context)->fmap(static function (CountryEntity $country) {
+        $countries = $repo->search($criteria, $context)->getEntities()->fmap(static function (CountryEntity $country) {
             return $country->getIso();
         });
 

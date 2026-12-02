@@ -8,6 +8,11 @@ import '@testing-library/jest-dom';
 
 import VirtualCallStackPlugin from 'src/app/plugin/virtual-call-stack.plugin';
 import MeteorSdkDataPlugin from 'src/app/plugin/meteor-sdk-data.plugin';
+import DeprecationPlugin from 'src/app/plugin/deprecation.plugin';
+import getBlockDataScope from 'src/app/component/structure/sw-block-override/sw-block/get-block-data-scope';
+import SwBlock from 'src/app/component/structure/sw-block-override/sw-block/index';
+import SwBlockParent from 'src/app/component/structure/sw-block-override/sw-block-parent/index';
+import SwSilenceDeprecations from 'src/app/component/utils/sw-silence-deprecations/index';
 import {
     MtActionMenu,
     MtActionMenuGroup,
@@ -16,16 +21,24 @@ import {
     MtButton,
     MtCard,
     MtCheckbox,
+    MtRadioGroupCustomItem,
+    MtRadioGroupIndicator,
+    MtRadioGroupItem,
+    MtRadioGroupRoot,
     MtColorpicker,
     MtDataTable,
     MtDatepicker,
+    MtDivider,
     MtDropdownMenuPortal,
     MtDropdownMenuRoot,
+    MtDropdownMenuSub,
     MtDropdownMenuTrigger,
     MtEmailField,
     MtEmptyState,
     MtFloatingUi,
+    MtHelpText,
     MtIcon,
+    MtInset,
     MtLink,
     MtLoader,
     MtNumberField,
@@ -37,24 +50,40 @@ import {
     MtProgressBar,
     MtSelect,
     MtSkeletonBar,
+    MtStatusDot,
     MtSwitch,
     MtTabs,
+    MtText,
     MtTextField,
     MtTextarea,
+    MtThemeSelect,
     MtToast,
     MtTextEditor,
+    MtTooltip,
 } from '@shopware-ag/meteor-component-library';
 import { createI18n } from 'vue-i18n';
 import aclService from './_mocks_/acl.service.mock';
-import feature from './_mocks_/feature.service.mock';
+import feature, { FeatureMock } from './_mocks_/feature.service.mock';
 import repositoryFactory from './_mocks_/repositoryFactory.service.mock';
 import flushPromises from '../_helper_/flushPromises';
 import wrapTestComponent from '../_helper_/componentWrapper';
 import 'blob-polyfill';
-import { sendTimeoutExpired, deprecatedTabComponent, deprecatedPopoverComponent } from '../_helper_/allowedErrors';
+import { sendTimeoutExpired, deprecationWarning, unresolvedComponentWarning } from '../_helper_/allowedErrors';
 import findByText from '../_helper_/find-by-text';
 import findByLabel from '../_helper_/find-by-label';
 import findByPlaceholder from '../_helper_/find-by-placeholder';
+import { getDefaultActiveFeatureFlags, setDefaultActiveFeatureFlags } from '../_helper_/defaultActiveFeatureFlags';
+import { endDeprecationLog, startDeprecationLog } from '../_helper_/deprecations';
+import registerFeatureFlags from '../_helper_/registerFeatureFlags';
+import CacheService from '../../src/app/service/cache.service';
+
+// An extension's Jest config may skip `setup-feature-flags.js`, and without registered flags every deprecation
+// guard reports a typo as a console error, which fails the test.
+if (Object.keys(FeatureMock.getAll()).length === 0) {
+    registerFeatureFlags(global.activeFeatureFlags);
+}
+
+setDefaultActiveFeatureFlags([...global.activeFeatureFlags]);
 
 // initialize the Stores
 import '../../src/module/sw-cms/store/cms-page.store';
@@ -74,6 +103,7 @@ import '../../src/app/store/main-module.store';
 import '../../src/app/store/marketing.store';
 import '../../src/app/store/sdk-location.store';
 import '../../src/app/store/rule-conditions-config.store';
+import '../../src/app/store/whats-new.store';
 import '../../src/app/store/settings-item.store';
 import '../../src/app/store/shopware-apps.store';
 import '../../src/app/store/system.store';
@@ -104,7 +134,34 @@ config.global.config.compilerOptions = {
     whitespace: 'preserve',
 };
 
+/**
+ * Fails a test that sets feature flags via `it.activeFeatureFlags()` while mounting a component with
+ * its own `provide.feature`.
+ *
+ * A local mock shadows the globally provided feature service, so the flag the helper activated never
+ * reaches the component and the test passes for the wrong reason. Only the presence of the override
+ * matters — the component does not have to call `isActive` for the test to be misleading.
+ */
+function assertFeatureServiceNotShadowed(wrapper) {
+    if (!global.activeFeatureFlagsForCurrentTest) {
+        return;
+    }
+
+    const providedFeature = wrapper.vm?.$?.appContext?.provides?.feature;
+
+    if (providedFeature && providedFeature !== Shopware.Service('feature')) {
+        throw new Error(
+            'This test activates feature flags with it.activeFeatureFlags(), but the component was ' +
+                'mounted with its own `provide.feature`. The local mock shadows the global feature ' +
+                'service, so the flag never reaches the component. Remove the local mock and let the ' +
+                'helper drive the flag.',
+        );
+    }
+}
+
 config.plugins.VueWrapper.install((wrapper) => {
+    assertFeatureServiceNotShadowed(wrapper);
+
     // add `findByText` to the global config
     wrapper.findByText = (selector, text) => findByText(wrapper, selector, text);
     // add `findByAriaLabel` to the global config
@@ -118,11 +175,21 @@ config.plugins.VueWrapper.install((wrapper) => {
 // enable autoUnmount for wrapper after each test
 enableAutoUnmount(afterEach);
 
+const cacheService = new CacheService();
+const userConfigService = {
+    search: jest.fn(() => Promise.resolve({ data: {} })),
+    upsert: jest.fn(() => Promise.resolve()),
+};
+const customFieldDataProviderService = {
+    getCustomFieldSets: jest.fn(() => Promise.resolve([])),
+};
+
 // Add services
 Shopware.Service().register('acl', () => aclService);
 Shopware.Service().register('feature', () => feature);
-Shopware.Feature = Shopware.Service('feature');
+Shopware.Feature = FeatureMock;
 Shopware.Service().register('repositoryFactory', () => repositoryFactory);
+Shopware.Service().register('customFieldDataProviderService', () => customFieldDataProviderService);
 
 // Provide all services
 Shopware.Service()
@@ -130,6 +197,8 @@ Shopware.Service()
     .forEach((serviceKey) => {
         config.global.provide[serviceKey] = Shopware.Service(serviceKey);
     });
+Shopware.Service().register('cacheService', () => cacheService);
+Shopware.Service().register('userConfigService', () => userConfigService);
 
 // Set important functions for Shopware Core
 Shopware.Application.view = {
@@ -194,6 +263,12 @@ config.global.mocks = {
         removeResizeListener: jest.fn(),
         getSystemKey: jest.fn(() => 'CTRL'),
         getViewportWidth: jest.fn(() => 1920),
+        getMediaQuery: jest.fn((query) => ({
+            matches: false,
+            media: query,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+        })),
     },
     $router: {
         replace: jest.fn(),
@@ -208,10 +283,20 @@ config.global.mocks = {
     $route: {
         params: {},
     },
-    $store: Shopware.State._store,
+    // The backing field, not the deprecated `State` facade, so the setup does not trip its guard.
+    $store: Shopware._state._store,
 };
 
 config.global.stubs = {
+    // The real implementations, mirroring what vue.adapter.ts registers from the component registry.
+    // Both render a fragment, so a template using <sw-block> must contribute no DOM element in tests
+    // either - an unresolved <sw-block> element breaks every consumer that walks the DOM instead of
+    // the component tree. Registering them here rather than in `config.global.components` is what
+    // keeps them real under shallowMount, which stubs every child component.
+    'sw-block': SwBlock,
+    'sw-block-parent': SwBlockParent,
+    // Real as well: a stub would report the deprecations it silences around a deprecated component.
+    'sw-silence-deprecations': SwSilenceDeprecations,
     'sw-modal': {
         template: `
         <div class="sw-modal">
@@ -236,16 +321,24 @@ config.global.stubs = {
     'mt-button': MtButton,
     'mt-card': MtCard,
     'mt-checkbox': MtCheckbox,
+    'mt-radio-group-root': MtRadioGroupRoot,
+    'mt-radio-group-item': MtRadioGroupItem,
+    'mt-radio-group-custom-item': MtRadioGroupCustomItem,
+    'mt-radio-group-indicator': MtRadioGroupIndicator,
     'mt-colorpicker': MtColorpicker,
     'mt-data-table': MtDataTable,
     'mt-datepicker': MtDatepicker,
+    'mt-divider': MtDivider,
     'mt-dropdown-menu-portal': MtDropdownMenuPortal,
     'mt-dropdown-menu-root': MtDropdownMenuRoot,
+    'mt-dropdown-menu-sub': MtDropdownMenuSub,
     'mt-dropdown-menu-trigger': MtDropdownMenuTrigger,
     'mt-email-field': MtEmailField,
     'mt-empty-state': MtEmptyState,
     'mt-floating-ui': MtFloatingUi,
+    'mt-help-text': MtHelpText,
     'mt-icon': MtIcon,
+    'mt-inset': MtInset,
     'mt-link': MtLink,
     'mt-loader': MtLoader,
     'mt-number-field': MtNumberField,
@@ -257,12 +350,16 @@ config.global.stubs = {
     'mt-porgress-bar': MtProgressBar,
     'mt-select': MtSelect,
     'mt-skeleton-bar': MtSkeletonBar,
+    'mt-status-dot': MtStatusDot,
     'mt-switch': MtSwitch,
     'mt-tabs': MtTabs,
+    'mt-text': MtText,
     'mt-text-field': MtTextField,
     'mt-textarea': MtTextarea,
+    'mt-theme-select': MtThemeSelect,
     'mt-toast': MtToast,
     'mt-text-editor': MtTextEditor,
+    'mt-tooltip': MtTooltip,
     ...config.global.stubs,
 };
 
@@ -285,10 +382,23 @@ const i18n = createI18n({
     },
 });
 
+// Mirrors the $dataScope global property of vue.adapter.ts, so native setup SFCs with
+// <sw-block> templates can render in tests.
+const BlockDataScopePlugin = {
+    install(app) {
+        Object.defineProperty(app.config.globalProperties, '$dataScope', {
+            get: getBlockDataScope,
+            enumerable: true,
+        });
+    },
+};
+
 // Add global plugins
 config.global.plugins = [
     VirtualCallStackPlugin,
     MeteorSdkDataPlugin,
+    DeprecationPlugin,
+    BlockDataScopePlugin,
     i18n,
 ];
 
@@ -313,11 +423,6 @@ directiveRegistry.forEach((value, key) => {
                 el.setAttribute('tooltip-mock-disabled', binding.value.disabled);
             },
         };
-        return;
-    }
-
-    if (key === 'popover') {
-        config.global.directives[key] = {};
         return;
     }
 
@@ -381,19 +486,6 @@ global.allowedErrors = [
             return msg.includes('[intlify] Fall back to translate');
         },
     },
-    {
-        method: 'warn',
-        msgCheck: (msg0, msg1) => {
-            if (typeof msg0 !== 'string') {
-                return false;
-            }
-
-            return (
-                msg0?.includes('is deprecated and will be removed in v6.8.0.0. Please use') ||
-                msg1?.includes?.('is deprecated and will be removed in v6.8.0.0. Please use')
-            );
-        },
-    },
     /*
      * Duplicate registrations will happen, when the root index file of CMS components is imported.
      * This file has to be imported during tests, since it's usually also registering the same
@@ -412,21 +504,6 @@ global.allowedErrors = [
             );
         },
     },
-    /*
-     * sw-entity-listing "items" prop deprecation - only deprecated for next major v6.8.0
-     * Allow this warning during the transition period
-     */
-    {
-        method: 'warn',
-        msgCheck: (msg0) => {
-            if (typeof msg0 !== 'string') {
-                return false;
-            }
-
-            return msg0?.includes('[Deprecation] sw-entity-listing: The "items" prop is deprecated');
-        },
-    },
-
     {
         method: 'warn',
         msgCheck: (msg0, msg1) => {
@@ -456,8 +533,7 @@ global.allowedErrors = [
     },
 
     sendTimeoutExpired,
-    deprecatedTabComponent,
-    deprecatedPopoverComponent,
+    deprecationWarning,
     // Vue 3 test stubs may have empty templates which triggers this warning
     // This is expected in test environments when stubbing router components
     {
@@ -470,17 +546,7 @@ global.allowedErrors = [
             return msg0?.includes('Component is missing template or render function');
         },
     },
-    // Vue 3 component resolution warnings for non-registered components in tests
-    {
-        method: 'warn',
-        msgCheck: (msg0) => {
-            if (typeof msg0 !== 'string') {
-                return false;
-            }
-
-            return msg0?.includes('Failed to resolve component');
-        },
-    },
+    unresolvedComponentWarning,
     // Meteor Component Library dynamically imports SVG icons
     // These fail in Jest test environment since they're loaded via dynamic import
     // First the library logs a string message about the missing SVG file
@@ -627,6 +693,7 @@ global.console.warn = (...args) => {
 
 // eslint-disable-next-line jest/require-top-level-describe
 beforeEach(() => {
+    startDeprecationLog();
     hasActiveTest = true;
     consoleHasError = false;
     consoleHasWarning = false;
@@ -634,7 +701,24 @@ beforeEach(() => {
     warnArgs = null;
     warnTrace = null;
     unhandledRejectionError = null;
-    global.activeFeatureFlags = [];
+    global.activeFeatureFlags = global.activeFeatureFlagsForCurrentTest ?? [...getDefaultActiveFeatureFlags()];
+
+    if (typeof Shopware?.Service !== 'function' || typeof Shopware?.Application?.getContainer !== 'function') {
+        return;
+    }
+
+    Shopware.Service('cacheService')?.clear?.();
+
+    const registeredUserConfigService = Shopware.Service('userConfigService');
+    if (jest.isMockFunction(registeredUserConfigService?.search)) {
+        registeredUserConfigService.search.mockReset();
+        registeredUserConfigService.search.mockResolvedValue({ data: {} });
+    }
+
+    if (jest.isMockFunction(registeredUserConfigService?.upsert)) {
+        registeredUserConfigService.upsert.mockReset();
+        registeredUserConfigService.upsert.mockResolvedValue();
+    }
 });
 
 // eslint-disable-next-line jest/require-top-level-describe
@@ -676,6 +760,10 @@ afterEach(() => {
         throw new Error('A console.warn occurred without any arguments.');
     }
 });
+
+// A hook of its own, so a failing deprecation check never skips the console and rejection checks above.
+// eslint-disable-next-line jest/require-top-level-describe, jest/no-duplicate-hooks
+afterEach(endDeprecationLog);
 
 // eslint-disable-next-line listeners/no-inline-function-event-listener,listeners/no-missing-remove-event-listener
 process.on('unhandledRejection', (reason) => {

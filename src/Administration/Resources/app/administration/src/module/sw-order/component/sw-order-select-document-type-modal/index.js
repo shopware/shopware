@@ -2,10 +2,6 @@ import template from './sw-order-select-document-type-modal.html.twig';
 import './sw-order-select-document-type-modal.scss';
 import { DOCUMENT_TYPES, ZUGFERD_DOCUMENT_TYPES } from '../../order.types';
 
-/**
- * @sw-package checkout
- */
-
 const { Criteria } = Shopware.Data;
 
 /**
@@ -29,18 +25,21 @@ export const REQUIRES_CREDIT_ITEMS = [
     DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CREDIT_NOTE,
 ];
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @sw-package checkout
+ * @deprecated tag:v6.9.0 - Removed with document generation v1.
+ */
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-    ],
+    deprecated: {
+        version: 'v6.9.0.0',
+        comment: 'Removed with document generation v1.',
+    },
 
-    emits: [
-        'modal-close',
-        'update:value',
-    ],
+    inject: ['repositoryFactory'],
+
+    emits: ['modal-close', 'update:value'],
 
     props: {
         order: {
@@ -88,11 +87,17 @@ export default {
         },
 
         documentTypeCriteria() {
-            return new Criteria(1, 100).addSorting(Criteria.sort('name', 'ASC'));
+            return (
+                new Criteria(1, 100)
+                    .addSorting(Criteria.sort('name', 'ASC'))
+                    /** @deprecated tag:v6.9.0 - drop this filter when document_type is removed. */
+                    .addFilter(Criteria.not('AND', [Criteria.equals('technicalName', 'app_provided')]))
+            );
         },
 
         documentCriteria() {
-            const criteria = new Criteria(1, 100);
+            const criteria = new Criteria(1, 1);
+            criteria.setTotalCountMode(0);
             criteria.addFilter(Criteria.equals('order.id', this.order.id));
             criteria.addFilter(
                 Criteria.equalsAny('documentType.technicalName', [
@@ -124,8 +129,8 @@ export default {
         createdComponent() {
             this.isLoading = true;
 
-            this.documentRepository.searchIds(this.documentCriteria).then((documentCollection) => {
-                this.invoiceExists = documentCollection.total > 0;
+            this.documentRepository.searchIds(this.documentCriteria).then(({ data }) => {
+                this.invoiceExists = data.length > 0;
 
                 this.documentTypeRepository.search(this.documentTypeCriteria).then((response) => {
                     this.documentTypeCollection = response;

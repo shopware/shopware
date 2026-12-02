@@ -24,7 +24,7 @@ use Symfony\Component\Clock\NativeClock;
 /**
  * @internal
  */
-#[Package('framework')]
+#[Package('discovery')]
 #[CoversClass(ThemeRuntimeConfigService::class)]
 class ThemeRuntimeConfigServiceTest extends TestCase
 {
@@ -182,6 +182,14 @@ class ThemeRuntimeConfigServiceTest extends TestCase
             ->with($themeId)
             ->willReturn($technicalName);
 
+        $storage
+            ->expects($this->once())
+            ->method('getOwnThemeTechnicalName')
+            ->with($themeId)
+            ->willReturn($technicalName);
+
+        $this->mergedConfigBuilder->method('getPlainThemeConfigurations')->willReturn([$themeId => []]);
+
         $scriptFilesCollection = new FileCollection([
             new File('foo/file1.js', [], 'foo'),
             new File('foo/file2.js', [], 'foo'),
@@ -212,6 +220,58 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         static::assertSame(['js/foo/file1.js', 'js/foo/file2.js'], $result->scriptFiles);
     }
 
+    /**
+     * A theme copy must be persisted with a NULL technical name, not its parent's, so copies do not
+     * collide on the unique technical_name index.
+     */
+    public function testGenerateRuntimeConfigForCopyStoresNullTechnicalName(): void
+    {
+        $copyId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        $parentTechnicalName = 'zenitPlatformGravity';
+
+        $themeConfig = new StorefrontPluginConfiguration($parentTechnicalName);
+        $themeConfig->setIconSets(['set1' => 'path/to/icons']);
+
+        $pluginRegistry = static::createStub(StorefrontPluginRegistry::class);
+        $pluginRegistry
+            ->method('getConfigurations')
+            ->willReturn(new StorefrontPluginConfigurationCollection([$themeConfig]));
+
+        $storage = $this->createMock(ThemeRuntimeConfigStorage::class);
+        $storage->expects($this->exactly(2))->method('getById')->with($copyId)->willReturn(null);
+        // getThemeTechnicalName() inherits the parent's name; getOwnThemeTechnicalName() is NULL for the copy.
+        $storage->expects($this->once())->method('getThemeTechnicalName')->with($copyId)->willReturn($parentTechnicalName);
+        $storage->expects($this->once())->method('getOwnThemeTechnicalName')->with($copyId)->willReturn(null);
+        $storage->expects($this->once())->method('getCopiesIds')->with($copyId)->willReturn([]);
+
+        $this->mergedConfigBuilder->method('getPlainThemeConfigurations')->willReturn([$copyId => ['key' => 'value']]);
+        $this->themeFileResolver->method('resolveScriptFiles')->willReturn(new FileCollection());
+
+        $saved = null;
+        $storage
+            ->expects($this->once())
+            ->method('save')
+            ->willReturnCallback(static function (ThemeRuntimeConfig $config) use (&$saved): void {
+                $saved = $config;
+            });
+
+        $result = $this->createService(
+            pluginRegistry: $pluginRegistry,
+            storage: $storage,
+        )->getRuntimeConfig($copyId);
+
+        static::assertNotNull($saved);
+        static::assertNull($saved->technicalName, 'Theme copy must be stored with a NULL technical name');
+        static::assertSame($copyId, $saved->themeId);
+        static::assertSame(
+            ['set1' => ['path' => 'path/to/icons', 'namespace' => $parentTechnicalName]],
+            $saved->iconSets
+        );
+
+        static::assertNotNull($result);
+        static::assertNull($result->technicalName);
+    }
+
     public function testRefreshRuntimeConfig(): void
     {
         $themeId = '1234567890abcdef1234567890abcdef';
@@ -230,9 +290,9 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         $mergedConfigBuilder = $this->createMock(ThemeMergedConfigBuilder::class);
         $mergedConfigBuilder
             ->expects($this->once())
-            ->method('getPlainThemeConfiguration')
-            ->with($themeId, $context)
-            ->willReturn(['key' => 'value']);
+            ->method('getPlainThemeConfigurations')
+            ->with([$themeId], $context)
+            ->willReturn([$themeId => ['key' => 'value']]);
 
         $scriptFilesCollection = new FileCollection([
             new File('foo/file1.js', [], 'foo'),
@@ -249,12 +309,14 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         $storage = $this->createMock(ThemeRuntimeConfigStorage::class);
         // No existing config stored — getById called to check for preserved importMap.
         $storage->method('getById')->willReturn(null);
+        $storage->expects($this->once())->method('getOwnThemeTechnicalName')->with($themeId)->willReturn($technicalName);
 
         $storage
             ->expects($this->once())
             ->method('save')
-            ->willReturnCallback(static function ($config): void {
+            ->willReturnCallback(static function ($config) use ($technicalName): void {
                 static::assertInstanceOf(ThemeRuntimeConfig::class, $config);
+                static::assertSame($technicalName, $config->technicalName);
                 static::assertNotNull($config->scriptFiles);
                 static::assertSame(['js/foo/file1.js', 'js/foo/file2.js'], $config->scriptFiles);
                 static::assertNull($config->importMap);
@@ -275,6 +337,52 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         static::assertNull($result->importMap);
     }
 
+    public function testRefreshRuntimeConfigBuildsTheConfigsOfTheThemeAndItsCopiesTogether(): void
+    {
+        $themeId = '1234567890abcdef1234567890abcdef';
+        $copyIds = ['abcdef1234567890abcdef1234567890', 'fedcba0987654321fedcba0987654321'];
+        $context = Context::createDefaultContext();
+
+        $themeConfig = new StorefrontPluginConfiguration('test-theme');
+
+        // One theme load for the theme and all copies, instead of one per copy
+        $mergedConfigBuilder = $this->createMock(ThemeMergedConfigBuilder::class);
+        $mergedConfigBuilder->expects($this->never())->method('getPlainThemeConfiguration');
+        $mergedConfigBuilder
+            ->expects($this->once())
+            ->method('getPlainThemeConfigurations')
+            ->with([$themeId, ...$copyIds], $context)
+            ->willReturn([
+                $themeId => ['color' => 'theme'],
+                $copyIds[0] => ['color' => 'first copy'],
+                $copyIds[1] => ['color' => 'second copy'],
+            ]);
+
+        $this->themeFileResolver->method('resolveScriptFiles')->willReturn(new FileCollection());
+
+        $storage = $this->createMock(ThemeRuntimeConfigStorage::class);
+        $storage->method('getCopiesIds')->willReturn($copyIds);
+
+        $saved = [];
+        $storage
+            ->expects($this->exactly(3))
+            ->method('save')
+            ->willReturnCallback(static function (ThemeRuntimeConfig $config) use (&$saved): void {
+                $saved[$config->themeId] = $config->resolvedConfig;
+            });
+
+        $this->createService(
+            mergedConfigBuilder: $mergedConfigBuilder,
+            storage: $storage,
+        )->refreshRuntimeConfig($themeId, $themeConfig, $context);
+
+        static::assertSame([
+            $themeId => ['color' => 'theme'],
+            $copyIds[0] => ['color' => 'first copy'],
+            $copyIds[1] => ['color' => 'second copy'],
+        ], $saved);
+    }
+
     public function testRefreshRuntimeConfigStoresComponentImportMapWhenProvided(): void
     {
         $themeId = '1234567890abcdef1234567890abcdef';
@@ -291,7 +399,7 @@ class ThemeRuntimeConfigServiceTest extends TestCase
             ],
         ];
 
-        $this->mergedConfigBuilder->method('getPlainThemeConfiguration')->willReturn([]);
+        $this->mergedConfigBuilder->method('getPlainThemeConfigurations')->willReturn([$themeId => []]);
 
         $this->themeFileResolver->method('resolveScriptFiles')
             ->willReturn(new FileCollection());
@@ -336,7 +444,7 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         // Set importMap via `with()` since createThemeRuntimeConfig doesn't expose it as param.
         $existingConfig = $existingConfig->with(['importMap' => $existingImportMap]);
 
-        $this->mergedConfigBuilder->method('getPlainThemeConfiguration')->willReturn([]);
+        $this->mergedConfigBuilder->method('getPlainThemeConfigurations')->willReturn([$themeId => []]);
         $this->themeFileResolver->method('resolveScriptFiles')->willReturn(new FileCollection());
 
         $storage = $this->createMock(ThemeRuntimeConfigStorage::class);
@@ -379,9 +487,9 @@ class ThemeRuntimeConfigServiceTest extends TestCase
         $mergedConfigBuilder = $this->createMock(ThemeMergedConfigBuilder::class);
         $mergedConfigBuilder
             ->expects($this->once())
-            ->method('getPlainThemeConfiguration')
-            ->with($themeId, $context)
-            ->willReturn(['key' => 'value']);
+            ->method('getPlainThemeConfigurations')
+            ->with([$themeId], $context)
+            ->willReturn([$themeId => ['key' => 'value']]);
 
         $themeFileResolver = $this->createMock(ThemeFileResolver::class);
         $themeFileResolver

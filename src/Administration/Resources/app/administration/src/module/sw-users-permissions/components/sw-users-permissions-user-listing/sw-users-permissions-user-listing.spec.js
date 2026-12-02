@@ -6,7 +6,7 @@ import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import 'src/app/mixin/translate-with-fallback.mixin';
 
-async function createWrapper(privileges = [], isSso = { isSso: false }) {
+async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFunction = () => {}) {
     return mount(
         await wrapTestComponent('sw-users-permissions-user-listing', {
             sync: true,
@@ -25,6 +25,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }) {
                         },
                     },
                     userService: {},
+                    loginService: {},
                     repositoryFactory: {
                         create: () => ({
                             search: () => {
@@ -42,9 +43,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }) {
                                                 lastName: 'Mustermann',
                                                 email: 'max@mustermann.com',
                                                 active: false,
-                                                aclRoles: [
-                                                    { name: 'testRole' },
-                                                ],
+                                                aclRoles: [{ name: 'testRole' }],
                                             },
                                             {
                                                 id: '019bff8c86e773e79ec5538c7b1ed571',
@@ -53,19 +52,16 @@ async function createWrapper(privileges = [], isSso = { isSso: false }) {
                                                 lastName: 'admin',
                                                 email: 'info@shopware.com',
                                                 active: true,
-                                                aclRoles: [
-                                                    { name: 'adminRole' },
-                                                    { name: 'superUser' },
-                                                ],
+                                                aclRoles: [{ name: 'adminRole' }, { name: 'superUser' }],
                                             },
                                         ],
                                         1,
                                     ),
                                 );
                             },
+                            delete: deleteFunction,
                         }),
                     },
-                    loginService: {},
                     searchRankingService: {
                         isValidTerm: (term) => {
                             return term && term.trim().length >= 1;
@@ -85,13 +81,10 @@ async function createWrapper(privileges = [], isSso = { isSso: false }) {
                     'sw-context-menu-item': {
                         template:
                             '<div class="sw-context-menu-item-stub" :disabled="disabled ? \'true\' : undefined"><slot /></div>',
-                        props: [
-                            'disabled',
-                            'routerLink',
-                            'variant',
-                        ],
+                        props: ['disabled', 'routerLink', 'variant'],
                     },
                     'sw-user-sso-invitation-modal': true,
+                    'sw-verify-user-modal': true,
                     'sw-container': true,
                     'sw-simple-search-field': true,
                     'sw-avatar': true,
@@ -114,6 +107,12 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
 
     beforeEach(async () => {
         wrapper = await createWrapper();
+    });
+
+    it('should retain the deprecated password verification members', () => {
+        expect(wrapper.vm.loginService).toBeDefined();
+        expect(wrapper.vm.confirmPassword).toBe('');
+        expect(wrapper.vm.isConfirmingPassword).toBe(false);
     });
 
     it('the data-grid should show the right columns', async () => {
@@ -201,10 +200,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
                 lastName: 'admin',
                 email: 'info@shopware.com',
                 active: true,
-                aclRoles: [
-                    'adminRole',
-                    'superUser',
-                ],
+                aclRoles: ['adminRole', 'superUser'],
             },
         ];
 
@@ -250,10 +246,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
             {
                 email: 'info@shopware.com',
                 active: true,
-                aclRoles: [
-                    'adminRole',
-                    'superUser',
-                ],
+                aclRoles: ['adminRole', 'superUser'],
             },
         ];
 
@@ -289,7 +282,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
 
     it('the add user button should be enabled', async () => {
         wrapper = await createWrapper(['users_and_permissions.creator']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const addUser = wrapper.find('.sw-users-permissions-user-listing__add-user-button');
         expect(addUser.attributes().disabled).toBeUndefined();
@@ -351,6 +344,43 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(addUserButton.find('span').text()).toBe('sw-users-permissions.sso.inviteButtonLabel');
     });
 
+    /**
+     * Deleting a user asked for a password instead of using the verification modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17565
+     */
+    it('should open the verification modal before deleting a user', async () => {
+        const deleteFunction = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteFunction);
+        const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+
+        wrapper.vm.onDelete(user);
+        wrapper.vm.onConfirmDelete(user);
+        await flushPromises();
+
+        expect(wrapper.find('sw-verify-user-modal-stub').exists()).toBe(true);
+        expect(deleteFunction).not.toHaveBeenCalled();
+    });
+
+    it('should delete an SSO user without password verification', async () => {
+        const deleteFunction = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: true }, deleteFunction);
+        const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+
+        wrapper.vm.onDelete(user);
+        wrapper.vm.onConfirmDelete(user);
+        await flushPromises();
+
+        expect(deleteFunction).toHaveBeenCalledWith(user.id, Shopware.Context.api);
+    });
+
+    /**
+     * The user listing edit action skipped the password prompt and saving failed with 403.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13888
+     */
     it('should use the correct route for the Edit context menu item', async () => {
         wrapper = await createWrapper(['users_and_permissions.editor']);
 
@@ -366,48 +396,58 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
     });
 
-    it('should use the correct route for the Edit context menu item with SSO', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
+    /**
+     * With SSO enabled, the user edit links pointed to the non-SSO user detail page.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14586
+     */
+    describe('edit routes with SSO', () => {
+        /** @regression */
+        it('should use the correct route for the Edit context menu item with SSO', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
 
-        await flushPromises();
+            await flushPromises();
 
-        const contextMenuEdit = wrapper.findComponent('.sw-settings-user-list__user-view-action');
-        expect(contextMenuEdit.exists()).toBe(true);
+            const contextMenuEdit = wrapper.findComponent('.sw-settings-user-list__user-view-action');
+            expect(contextMenuEdit.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = contextMenuEdit.vm.$props.routerLink;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
-    });
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = contextMenuEdit.vm.$props.routerLink;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
 
-    it('should use the correct route for editing on the user name', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor']);
+        /** @regression */
+        it('should use the correct route for editing on the user name', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor']);
 
-        await flushPromises();
+            await flushPromises();
 
-        const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
-        expect(routerLink.exists()).toBe(true);
+            const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
+            expect(routerLink.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = routerLink.vm.$props.to;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
-    });
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = routerLink.vm.$props.to;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
 
-    it('should use the correct route for editing on the user name with SSO', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
+        /** @regression */
+        it('should use the correct route for editing on the user name with SSO', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
 
-        await flushPromises();
+            await flushPromises();
 
-        const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
-        expect(routerLink.exists()).toBe(true);
+            const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
+            expect(routerLink.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = routerLink.vm.$props.to;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = routerLink.vm.$props.to;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
     });
 });

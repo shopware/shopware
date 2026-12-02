@@ -17,12 +17,15 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Gateway\CheckoutGatewayInterface;
 use Shopware\Core\Checkout\Gateway\CheckoutGatewayResponse;
 use Shopware\Core\Checkout\Gateway\Command\Struct\CheckoutGatewayPayloadStruct;
+use Shopware\Core\Checkout\Gateway\Extension\CheckoutGatewayRouteExtension;
 use Shopware\Core\Checkout\Gateway\SalesChannel\CheckoutGatewayRoute;
+use Shopware\Core\Checkout\Gateway\SalesChannel\CheckoutGatewayRouteResponse;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodDefinition;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Payment\SalesChannel\AbstractPaymentMethodRoute;
 use Shopware\Core\Checkout\Payment\SalesChannel\PaymentMethodRouteResponse;
+use Shopware\Core\Checkout\Shipping\Cart\Error\ShippingMethodBlockedError;
 use Shopware\Core\Checkout\Shipping\SalesChannel\AbstractShippingMethodRoute;
 use Shopware\Core\Checkout\Shipping\SalesChannel\ShippingMethodRouteResponse;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
@@ -30,18 +33,20 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodDefinition;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\Test\Generator;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
  */
-#[CoversClass(CheckoutGatewayRoute::class)]
 #[Package('checkout')]
+#[CoversClass(CheckoutGatewayRoute::class)]
 class CheckoutGatewayRouteTest extends TestCase
 {
     public function testDecoratedThrows(): void
@@ -50,6 +55,7 @@ class CheckoutGatewayRouteTest extends TestCase
             static::createStub(AbstractPaymentMethodRoute::class),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(CheckoutGatewayInterface::class),
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $this->expectException(DecorationPatternException::class);
@@ -124,7 +130,7 @@ class CheckoutGatewayRouteTest extends TestCase
             ->with(static::equalTo($payload))
             ->willReturn($response);
 
-        $route = new CheckoutGatewayRoute($paymentMethodRoute, $shippingMethodRoute, $checkoutGateway);
+        $route = new CheckoutGatewayRoute($paymentMethodRoute, $shippingMethodRoute, $checkoutGateway, new ExtensionDispatcher(new EventDispatcher()));
         $result = $route->load($request, $cart, $context);
 
         static::assertSame($paymentMethods->getPaymentMethods(), $result->getPaymentMethods());
@@ -147,7 +153,8 @@ class CheckoutGatewayRouteTest extends TestCase
                     new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
                     $shippingMethod,
                     new ShippingLocation(new CountryEntity(), null, null),
-                    new CalculatedPrice(100.00, 100.00, new CalculatedTaxCollection(), new TaxRuleCollection())
+                    new CalculatedPrice(100.00, 100.00, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                    Delivery::DEFAULT_IDENTIFIER
                 ),
             ])
         );
@@ -213,6 +220,7 @@ class CheckoutGatewayRouteTest extends TestCase
             $paymentMethodRoute,
             $shippingMethodRoute,
             $checkoutGateway,
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $result = $route->load($request, $cart, $context);
@@ -230,6 +238,55 @@ class CheckoutGatewayRouteTest extends TestCase
         static::assertNotNull($error);
         static::assertSame('shipping-method-blocked', $error->getMessageKey());
         static::assertSame('Shipping method Foo not available. Reason: not allowed', $error->getMessage());
+    }
+
+    public function testBlockedShippingMethodErrorsReferenceTheirDeliveries(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+
+        $firstShippingMethod = $this->createShippingMethod('First shipping');
+        $cart = new Cart('hatoken');
+        $cart->setDeliveries(new DeliveryCollection([
+            $this->createDelivery($firstShippingMethod, 100.00, 'first'),
+            $this->createDelivery($this->createShippingMethod('Second shipping'), 100.00, 'second'),
+            $this->createDelivery($firstShippingMethod, 100.00, 'third'),
+            $this->createDelivery($firstShippingMethod, -100.00, 'first-discount'),
+            $this->createDelivery($this->createShippingMethod('Negative cost shipping'), -100.00, 'negative-cost'),
+        ]));
+
+        $paymentMethodRoute = static::createStub(AbstractPaymentMethodRoute::class);
+        $paymentMethodRoute->method('load')->willReturn(new PaymentMethodRouteResponse(
+            new EntitySearchResult(PaymentMethodDefinition::ENTITY_NAME, 0, new PaymentMethodCollection(), null, new Criteria(), $context->getContext())
+        ));
+
+        $shippingMethodRoute = static::createStub(AbstractShippingMethodRoute::class);
+        $shippingMethodRoute->method('load')->willReturn(new ShippingMethodRouteResponse(
+            new EntitySearchResult(ShippingMethodDefinition::ENTITY_NAME, 0, new ShippingMethodCollection(), null, new Criteria(), $context->getContext())
+        ));
+
+        $checkoutGateway = static::createStub(CheckoutGatewayInterface::class);
+        $checkoutGateway->method('process')->willReturn(
+            new CheckoutGatewayResponse(new PaymentMethodCollection(), new ShippingMethodCollection(), new ErrorCollection())
+        );
+
+        $route = new CheckoutGatewayRoute(
+            $paymentMethodRoute,
+            $shippingMethodRoute,
+            $checkoutGateway,
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $deliveryIdentifiers = [];
+        foreach ($route->load(new Request(), $cart, $context)->getErrors()->filterInstance(ShippingMethodBlockedError::class) as $error) {
+            static::assertInstanceOf(ShippingMethodBlockedError::class, $error);
+            $deliveryIdentifiers[$error->getName()] = $error->getDeliveryIdentifiers();
+        }
+
+        static::assertSame([
+            'First shipping' => ['first', 'third'],
+            'Second shipping' => ['second'],
+            'Negative cost shipping' => [],
+        ], $deliveryIdentifiers);
     }
 
     public function testOnlyAvailableFlagIsSet(): void
@@ -262,8 +319,55 @@ class CheckoutGatewayRouteTest extends TestCase
             $paymentMethodRoute,
             $shippingMethodRoute,
             $checkoutGateway,
+            new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $route->load(new Request(), new Cart('hatoken'), $context);
+    }
+
+    public function testPublishesExtension(): void
+    {
+        $request = new Request();
+        $cart = new Cart(Uuid::randomHex());
+        $context = Generator::generateSalesChannelContext();
+        $response = static::createStub(CheckoutGatewayRouteResponse::class);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('checkout-gateway-route.load.pre', static function (CheckoutGatewayRouteExtension $extension) use ($request, $cart, $context, $response): void {
+            static::assertSame(['request' => $request, 'cart' => $cart, 'context' => $context], $extension->getParams());
+
+            $extension->result = $response;
+            $extension->stopPropagation();
+        });
+
+        $route = new CheckoutGatewayRoute(
+            static::createStub(AbstractPaymentMethodRoute::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(CheckoutGatewayInterface::class),
+            new ExtensionDispatcher($dispatcher),
+        );
+
+        static::assertSame($response, $route->load($request, $cart, $context));
+    }
+
+    private function createShippingMethod(string $name): ShippingMethodEntity
+    {
+        $shippingMethod = new ShippingMethodEntity();
+        $shippingMethod->setId(Uuid::randomHex());
+        $shippingMethod->addTranslated('name', $name);
+
+        return $shippingMethod;
+    }
+
+    private function createDelivery(ShippingMethodEntity $shippingMethod, float $shippingCosts, string $identifier): Delivery
+    {
+        return new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            $shippingMethod,
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            $identifier
+        );
     }
 }

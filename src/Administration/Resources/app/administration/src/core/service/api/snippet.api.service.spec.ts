@@ -7,11 +7,10 @@ import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
 import LocaleFactory from 'src/core/factory/locale.factory';
 import MockAdapter from 'axios-mock-adapter';
-import type { AxiosInstance } from 'axios';
 
 function createSnippetApiService() {
     const context = Shopware.Context?.api || {};
-    const client = createHTTPClient(context) as AxiosInstance;
+    const client = createHTTPClient(context);
     const clientMock = new MockAdapter(client);
     const loginService = createLoginService(client, context);
     const snippetApiService = new SnippetApiService(client, loginService);
@@ -40,6 +39,11 @@ describe('core/service/api/snippet.api.service.ts', () => {
     });
 
     describe('getSnippets', () => {
+        /**
+         * Plugin translations added via Locale.extend were overwritten when snippets finished loading.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13848
+         */
         it('should load snippets and add them to locale registry', async () => {
             const { snippetApiService, clientMock } = createSnippetApiService();
 
@@ -159,6 +163,11 @@ describe('core/service/api/snippet.api.service.ts', () => {
             await expect(snippetApiService.getSnippets(LocaleFactory, 'en-GB')).resolves.not.toThrow();
         });
 
+        /**
+         * Loaded snippets were not pushed to i18n, so the view did not update.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13848
+         */
         it('should call setLocaleMessage when Shopware.Snippet is instantiated', async () => {
             const { snippetApiService, clientMock } = createSnippetApiService();
 
@@ -201,6 +210,11 @@ describe('core/service/api/snippet.api.service.ts', () => {
             });
         });
 
+        /**
+         * Snippet updates did not trigger a view refresh, leaving placeholders shown.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13848
+         */
         it('should set empty messages first to trigger reactivity update', async () => {
             const { snippetApiService, clientMock } = createSnippetApiService();
 
@@ -342,6 +356,11 @@ describe('core/service/api/snippet.api.service.ts', () => {
             await expect(snippetApiService.getSnippets(LocaleFactory, 'en-GB')).resolves.not.toThrow();
         });
 
+        /**
+         * Plugin translations added via Locale.extend were overwritten when snippets finished loading.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/13848
+         */
         it('should properly merge snippets with existing locale messages', async () => {
             const { snippetApiService, clientMock } = createSnippetApiService();
 
@@ -395,20 +414,14 @@ describe('core/service/api/snippet.api.service.ts', () => {
 
             clientMock.onGet('/_action/snippet/filter').reply(200, {
                 total: 2,
-                data: [
-                    'filter1',
-                    'filter2',
-                ],
+                data: ['filter1', 'filter2'],
             });
 
             const result = await snippetApiService.getFilter();
 
             expect(result).toEqual({
                 total: 2,
-                data: [
-                    'filter1',
-                    'filter2',
-                ],
+                data: ['filter1', 'filter2'],
             });
         });
     });

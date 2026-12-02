@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\AbstractCartPersister;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartCalculator;
 use Shopware\Core\Checkout\Cart\CartPersister;
+use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -28,6 +29,7 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -43,6 +45,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * @internal
  */
+#[Package('checkout')]
 #[CoversClass(StorefrontCartFacade::class)]
 class StorefrontCartFacadeTest extends TestCase
 {
@@ -239,6 +242,7 @@ class StorefrontCartFacadeTest extends TestCase
             'id' => $error->getShippingMethodId(),
             'name' => 'original-shipping-method-name',
             'reason' => 'reason',
+            'deliveryIdentifiers' => [Delivery::DEFAULT_IDENTIFIER],
         ], $error->getParameters());
 
         $controlCart = $this->getCart();
@@ -358,8 +362,8 @@ class StorefrontCartFacadeTest extends TestCase
         );
         $returnedCart = $cartFacade->get('', $salesChannelContext);
 
-        static::assertCount(0, $errorCollection->filterInstance(ShippingMethodChangedError::class));
-        $filtered = $errorCollection->filterInstance(ShippingMethodBlockedError::class);
+        static::assertCount(0, $returnedCart->getErrors()->filterInstance(ShippingMethodChangedError::class));
+        $filtered = $returnedCart->getErrors()->filterInstance(ShippingMethodBlockedError::class);
         static::assertCount(1, $filtered);
         $error = $filtered->first();
         static::assertInstanceOf(ShippingMethodBlockedError::class, $error);
@@ -367,10 +371,11 @@ class StorefrontCartFacadeTest extends TestCase
             'id' => $error->getShippingMethodId(),
             'name' => 'original-shipping-method-name',
             'reason' => 'reason',
+            'deliveryIdentifiers' => [Delivery::DEFAULT_IDENTIFIER],
         ], $error->getParameters());
 
-        static::assertCount(0, $errorCollection->filterInstance(PaymentMethodChangedError::class));
-        $filtered = $errorCollection->filterInstance(PaymentMethodBlockedError::class);
+        static::assertCount(0, $returnedCart->getErrors()->filterInstance(PaymentMethodChangedError::class));
+        $filtered = $returnedCart->getErrors()->filterInstance(PaymentMethodBlockedError::class);
         static::assertCount(1, $filtered);
         $error = $filtered->first();
         static::assertInstanceOf(PaymentMethodBlockedError::class, $error);
@@ -383,6 +388,41 @@ class StorefrontCartFacadeTest extends TestCase
         $controlCart = $this->getCart();
         $controlCart->setErrors($this->getCartErrorCollection(true, true));
         static::assertEquals($controlCart, $returnedCart);
+    }
+
+    public function testGetKeepsContextSwitchWhileAnotherDeliveryMethodStaysBlocked(): void
+    {
+        $otherDeliveryBlocked = new ShippingMethodBlockedError(
+            id: 'other-delivery-shipping-method-id',
+            name: 'other-delivery-shipping-method-name',
+            reason: 'reason',
+        );
+
+        $cart = $this->getCart();
+        $cart->setErrors($this->getCartErrorCollection(blockShippingMethod: true));
+        $cart->addErrors($otherDeliveryBlocked);
+
+        $recalculatedCart = $this->getCart();
+        $recalculatedCart->addErrors($otherDeliveryBlocked);
+
+        $cartCalculator = static::createStub(CartCalculator::class);
+        $cartCalculator->method('calculate')->willReturn($recalculatedCart);
+
+        $salesChannelContext = $this->getSalesChannelContextWithDefaults(
+            defaultPaymentMethodId: 'original-payment-method-id',
+            defaultShippingMethodId: 'fallback-shipping-method-id',
+        );
+
+        $cartFacade = $this->getStorefrontCartFacade(
+            cart: $cart,
+            shippingSwitcherCallbackMethod: $this->callbackShippingMethodSwitcherReturnFallbackMethod(...),
+            cartCalculator: $cartCalculator,
+        );
+
+        $returnedCart = $cartFacade->get('token', $salesChannelContext);
+
+        static::assertSame($recalculatedCart, $returnedCart);
+        static::assertSame('fallback-shipping-method-id', $salesChannelContext->getShippingMethod()->getId());
     }
 
     public function testCartServiceIsCalledTaxedAndWithNoCaching(): void
@@ -590,6 +630,112 @@ class StorefrontCartFacadeTest extends TestCase
         static::assertSame('original-payment-method-id', $salesChannelContext->getPaymentMethod()->getId());
     }
 
+    public function testGetWithCheckoutGatewayRestoresTheBlockedErrorWhenTheFallbackIsBlockedToo(): void
+    {
+        $cart = $this->getCart();
+        $cart->addErrors(new ShippingMethodBlockedError(
+            name: 'original-shipping-method-name',
+            id: 'original-shipping-method-id',
+            reason: 'rule not matching or inactive',
+            deliveryIdentifiers: ['warehouse-1'],
+        ));
+        $paymentMethods = new PaymentMethodCollection([
+            $this->createPaymentMethod('original-payment-method-id', 'Original payment method'),
+        ]);
+        $shippingMethods = new ShippingMethodCollection([
+            $this->createShippingMethod('fallback-shipping-method-id', 'Fallback shipping method'),
+        ]);
+
+        $checkoutGatewayRoute = static::createStub(AbstractCheckoutGatewayRoute::class);
+        $checkoutGatewayRoute->method('load')->willReturnCallback(static function (Request $request, Cart $loadedCart) use ($paymentMethods, $shippingMethods): CheckoutGatewayRouteResponse {
+            $loadedCart->getErrors()->add(new ShippingMethodBlockedError(
+                name: 'original-shipping-method-name',
+                id: 'original-shipping-method-id',
+                reason: 'not allowed',
+                deliveryIdentifiers: [Delivery::DEFAULT_IDENTIFIER],
+            ));
+
+            return new CheckoutGatewayRouteResponse($paymentMethods, $shippingMethods, $loadedCart->getErrors());
+        });
+
+        $recalculatedCart = $this->getCart();
+        $recalculatedCart->addErrors(new ShippingMethodBlockedError(
+            name: 'fallback-shipping-method-name',
+            id: 'fallback-shipping-method-id',
+            reason: 'not allowed',
+        ));
+        $cartCalculator = static::createStub(CartCalculator::class);
+        $cartCalculator->method('calculate')->willReturn($recalculatedCart);
+
+        $salesChannelContext = $this->getSalesChannelContextWithDefaults(
+            defaultPaymentMethodId: 'original-payment-method-id',
+            defaultShippingMethodId: 'fallback-shipping-method-id',
+        );
+
+        $cartFacade = $this->getStorefrontCartFacade(
+            cart: $cart,
+            cartCalculator: $cartCalculator,
+            checkoutGatewayRoute: $checkoutGatewayRoute,
+        );
+
+        $result = $cartFacade->getWithCheckoutGateway(new Request(), 'token', $salesChannelContext);
+
+        static::assertSame($cart, $result->cart);
+        static::assertSame('original-shipping-method-id', $salesChannelContext->getShippingMethod()->getId());
+
+        $errors = $result->gatewayResponse->getErrors();
+        static::assertCount(0, $errors->filterInstance(ShippingMethodChangedError::class));
+        $blockedError = $errors->get('shipping-method-blocked-original-shipping-method-id');
+        static::assertInstanceOf(ShippingMethodBlockedError::class, $blockedError);
+        static::assertSame(['warehouse-1', Delivery::DEFAULT_IDENTIFIER], $blockedError->getDeliveryIdentifiers());
+    }
+
+    public function testGetWithCheckoutGatewayKeepsBlockedMethodOfAnotherDelivery(): void
+    {
+        $cart = $this->getCart();
+        $paymentMethods = new PaymentMethodCollection([
+            $this->createPaymentMethod('original-payment-method-id', 'Original payment method'),
+        ]);
+        $shippingMethods = new ShippingMethodCollection([
+            $this->createShippingMethod('original-shipping-method-id', 'Original shipping method'),
+        ]);
+        $gatewayErrors = new ErrorCollection([
+            new ShippingMethodBlockedError(
+                id: 'other-delivery-shipping-method-id',
+                name: 'other-delivery-shipping-method-name',
+                reason: 'not allowed',
+            ),
+        ]);
+
+        $checkoutGatewayRoute = static::createStub(AbstractCheckoutGatewayRoute::class);
+        $checkoutGatewayRoute->method('load')->willReturn(new CheckoutGatewayRouteResponse($paymentMethods, $shippingMethods, $gatewayErrors));
+
+        $cartCalculator = $this->createMock(CartCalculator::class);
+        $cartCalculator
+            ->expects($this->never())
+            ->method('calculate');
+
+        $salesChannelContext = $this->getSalesChannelContextWithDefaults(
+            defaultPaymentMethodId: 'original-payment-method-id',
+            defaultShippingMethodId: 'original-shipping-method-id',
+        );
+
+        $cartFacade = $this->getStorefrontCartFacade(
+            cart: $cart,
+            cartCalculator: $cartCalculator,
+            checkoutGatewayRoute: $checkoutGatewayRoute,
+        );
+
+        $result = $cartFacade->getWithCheckoutGateway(new Request(), 'token', $salesChannelContext);
+
+        static::assertSame($cart, $result->cart);
+        $blockedErrors = $result->gatewayResponse->getErrors()->filterInstance(ShippingMethodBlockedError::class);
+        static::assertCount(1, $blockedErrors);
+        $blockedError = $blockedErrors->first();
+        static::assertInstanceOf(ShippingMethodBlockedError::class, $blockedError);
+        static::assertSame('other-delivery-shipping-method-id', $blockedError->getShippingMethodId());
+    }
+
     public function callbackShippingMethodSwitcherReturnOriginalMethod(ErrorCollection $errors, SalesChannelContext $salesChannelContext): ShippingMethodEntity
     {
         return $salesChannelContext->getShippingMethod();
@@ -733,6 +879,7 @@ class StorefrontCartFacadeTest extends TestCase
                     id: 'original-shipping-method-id',
                     name: 'original-shipping-method-name',
                     reason: 'reason',
+                    deliveryIdentifiers: [Delivery::DEFAULT_IDENTIFIER],
                 )
             );
         }
@@ -770,6 +917,7 @@ class StorefrontCartFacadeTest extends TestCase
         $blockedShippingMethodSwitcher->method('switch')->willReturnCallback(
             static fn (ErrorCollection $errors, SalesChannelContext $context, ?ShippingMethodCollection $methods = null): ShippingMethodEntity => $methods === null ? $shippingCallback($errors, $context) : $realShippingSwitcher->switch($errors, $context, $methods),
         );
+        $blockedShippingMethodSwitcher->method('isContextShippingMethodBlocked')->willReturnCallback($realShippingSwitcher->isContextShippingMethodBlocked(...));
 
         $paymentCallback = $paymentSwitcherCallbackMethod ?? $this->callbackPaymentMethodSwitcherReturnOriginalMethod(...);
         $realPaymentSwitcher = new BlockedPaymentMethodSwitcher(static::createStub(PaymentMethodRoute::class));

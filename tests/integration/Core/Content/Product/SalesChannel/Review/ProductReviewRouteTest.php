@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Util\FloatComparator;
@@ -16,6 +17,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 /**
  * @internal
  */
+#[Package('after-sales')]
 #[Group('store-api')]
 class ProductReviewRouteTest extends TestCase
 {
@@ -145,6 +147,7 @@ class ProductReviewRouteTest extends TestCase
                 'productId' => $this->ids->get('product'),
                 'title' => 'Test',
                 'content' => 'test',
+                'externalUser' => 'Test',
                 'points' => min(5, $i + $i / 5),
                 'status' => true,
             ];

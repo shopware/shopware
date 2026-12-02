@@ -21,18 +21,12 @@ const {
  * @private
  * @sw-package after-sales
  */
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'acl',
-        'repositoryFactory',
-    ],
+    inject: ['acl', 'repositoryFactory'],
 
-    mixins: [
-        Mixin.getByName('listing'),
-    ],
+    mixins: [Mixin.getByName('listing')],
 
     props: {
         searchTerm: {
@@ -72,8 +66,8 @@ export default Shopware.Component.wrapComponentConfig({
         flowTemplateCriteria(): CriteriaType {
             const criteria = new Criteria(1, 25);
 
-            if (this.searchTerm) {
-                criteria.setTerm(this.searchTerm);
+            if (this.term) {
+                criteria.setTerm(this.term);
             }
 
             criteria

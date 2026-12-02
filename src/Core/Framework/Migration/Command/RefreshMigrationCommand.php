@@ -12,11 +12,11 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
+#[Package('framework')]
 #[AsCommand(
     name: 'database:refresh-migration',
     description: 'Refreshes the migration state',
 )]
-#[Package('framework')]
 class RefreshMigrationCommand extends Command
 {
     /**
@@ -71,7 +71,7 @@ class RefreshMigrationCommand extends Command
 
     private function getCurrentTimestamp(string $filename): string
     {
-        if (!preg_match('/Migration(\d+).*?\.php$/i', $filename, $matches)) {
+        if (!preg_match('/Migration(\d+).*?\.php$/Di', $filename, $matches)) {
             throw MigrationException::couldNotDetermineTimestamp();
         }
 

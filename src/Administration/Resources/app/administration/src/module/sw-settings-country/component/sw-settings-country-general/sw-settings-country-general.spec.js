@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 
+const currencySearch = jest.fn(() => Promise.resolve([]));
+
 async function createWrapper(privileges = [], customPropsData = {}) {
     return mount(
         await wrapTestComponent('sw-settings-country-general', {
@@ -41,18 +43,26 @@ async function createWrapper(privileges = [], customPropsData = {}) {
 
                 provide: {
                     repositoryFactory: {
-                        create: () => ({
-                            get: () => {
-                                return Promise.resolve({});
-                            },
-                            search: () => {
-                                return Promise.resolve({
-                                    userConfigs: {
-                                        first: () => ({}),
-                                    },
-                                });
-                            },
-                        }),
+                        create: (entity) => {
+                            if (entity === 'currency') {
+                                return {
+                                    search: currencySearch,
+                                };
+                            }
+
+                            return {
+                                get: () => {
+                                    return Promise.resolve({});
+                                },
+                                search: () => {
+                                    return Promise.resolve({
+                                        userConfigs: {
+                                            first: () => ({}),
+                                        },
+                                    });
+                                },
+                            };
+                        },
                     },
                     acl: {
                         can: (identifier) => {
@@ -90,15 +100,31 @@ describe('module/sw-settings-country/component/sw-settings-country-general', () 
         Shopware.Store.get('session').setCurrentUser({});
     });
 
+    beforeEach(() => {
+        currencySearch.mockClear();
+    });
+
+    /**
+     * Only the first 25 currencies were loaded, silently hiding the rest.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16628
+     */
+    it('should load all currencies for the currency dependent tax free thresholds', async () => {
+        await createWrapper(['country.editor'], {
+            enabled: true,
+        });
+
+        await flushPromises();
+
+        expect(currencySearch).toHaveBeenCalledTimes(1);
+        expect(currencySearch.mock.calls[0][0].getLimit()).toBe(500);
+    });
+
     it('should be able to show the tax free from', async () => {
-        const wrapper = await createWrapper(
-            [
-                'country.editor',
-            ],
-            {
-                enabled: true,
-            },
-        );
+        const wrapper = await createWrapper(['country.editor'], {
+            enabled: true,
+            vatIdPattern: 'DE\\d{9}',
+        });
 
         await flushPromises();
 
@@ -138,9 +164,43 @@ describe('module/sw-settings-country/component/sw-settings-country-general', () 
         expect(countryIsEuField.attributes().disabled).toBeUndefined();
     });
 
+    it('should disable the VAT Reg.No. format check for a non-EU country without a pattern', async () => {
+        const wrapper = await createWrapper(['country.editor'], {
+            vatIdPattern: null,
+            isEu: false,
+        });
+        await flushPromises();
+
+        const checkVatIdFormatField = wrapper.find(
+            '.mt-switch input[aria-label="sw-settings-country.detail.labelCheckVatIdFormat"]',
+        );
+
+        expect(checkVatIdFormatField.attributes().disabled).toBeDefined();
+        expect(wrapper.findComponent('.sw-settings-country-general__field-check-vatid-format').props('helpText')).toBe(
+            'sw-settings-country.detail.helpTextCheckVatIdFormatNoPattern',
+        );
+    });
+
+    it('should keep the VAT Reg.No. format check editable for an EU country without a pattern', async () => {
+        const wrapper = await createWrapper(['country.editor'], {
+            vatIdPattern: null,
+            isEu: true,
+        });
+        await flushPromises();
+
+        const checkVatIdFormatField = wrapper.find(
+            '.mt-switch input[aria-label="sw-settings-country.detail.labelCheckVatIdFormat"]',
+        );
+
+        expect(checkVatIdFormatField.attributes().disabled).toBeUndefined();
+        expect(wrapper.findComponent('.sw-settings-country-general__field-check-vatid-format').props('helpText')).toBe(
+            'sw-settings-country.detail.helpTextCheckVatIdFormat',
+        );
+    });
+
     it('should not able to show the tax free from', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const countryNameField = wrapper.find('.mt-text-field input[aria-label="sw-settings-country.detail.labelName"]');
         const countryPositionField = wrapper.find('mt-number-field-stub[label="sw-settings-country.detail.labelPosition"]');

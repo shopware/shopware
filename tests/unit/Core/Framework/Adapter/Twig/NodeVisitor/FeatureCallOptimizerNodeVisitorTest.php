@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\Extension\FeatureFlagExtension;
 use Shopware\Core\Framework\Adapter\Twig\NodeVisitor\FeatureCallOptimizerNodeVisitor;
 use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
@@ -16,8 +17,8 @@ use Twig\Loader\ArrayLoader;
  *
  * @phpstan-import-type FeatureFlagConfig from Feature
  */
+#[Package('framework')]
 #[CoversClass(FeatureCallOptimizerNodeVisitor::class)]
-#[CoversClass(FeatureFlagExtension::class)]
 class FeatureCallOptimizerNodeVisitorTest extends TestCase
 {
     use EnvTestBehaviour;
@@ -56,21 +57,6 @@ class FeatureCallOptimizerNodeVisitorTest extends TestCase
     {
         Feature::resetRegisteredFeatures();
         Feature::registerFeatures($this->featureConfigBackup);
-    }
-
-    public function testFeatureFlagExtensionDoesNotRegisterVisitorWhenOptimizationIsInactive(): void
-    {
-        static::assertSame([], (new FeatureFlagExtension())->getNodeVisitors());
-    }
-
-    public function testFeatureFlagExtensionRegistersVisitorWhenOptimizationIsActive(): void
-    {
-        $this->setFeature(self::OPTIMIZATION_FLAG, true);
-
-        $nodeVisitors = (new FeatureFlagExtension())->getNodeVisitors();
-
-        static::assertCount(1, $nodeVisitors);
-        static::assertInstanceOf(FeatureCallOptimizerNodeVisitor::class, $nodeVisitors[0]);
     }
 
     public function testStaticFeatureCallStaysRuntimeCheckWhenOptimizationIsInactive(): void
@@ -180,7 +166,6 @@ class FeatureCallOptimizerNodeVisitorTest extends TestCase
 
             return true;
         }, \E_USER_WARNING);
-        $template = null;
 
         try {
             $template = $this->createTwig('{% if feature("UNREGISTERED_FEATURE_FLAG") %}active{% else %}inactive{% endif %}')

@@ -12,6 +12,10 @@ use Shopware\Core\Framework\Struct\Collection;
 
 /**
  * @extends Collection<Delivery>
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Checkout\Cart\CartSerializationCleanerTest
  */
 #[Package('checkout')]
 class DeliveryCollection extends Collection
@@ -69,6 +73,14 @@ class DeliveryCollection extends Collection
         return new PriceCollection(
             $this->map(static fn (Delivery $delivery) => $delivery->getShippingCosts())
         );
+    }
+
+    /**
+     * Returns the deliveries that are not shipping discounts, in collection order
+     */
+    public function getShipments(): self
+    {
+        return $this->filter(static fn (Delivery $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0);
     }
 
     public function getAddresses(): CustomerAddressCollection

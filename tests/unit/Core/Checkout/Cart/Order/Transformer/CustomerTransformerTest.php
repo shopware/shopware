@@ -12,8 +12,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  */
-#[CoversClass(CustomerTransformer::class)]
 #[Package('checkout')]
+#[CoversClass(CustomerTransformer::class)]
 class CustomerTransformerTest extends TestCase
 {
     public function testCustomerTransformationWithCustomFields(): void
@@ -36,6 +36,20 @@ class CustomerTransformerTest extends TestCase
             'remoteAddress' => 'Test street 123, NY',
             'customFields' => ['customerGroup' => 'premium', 'origin' => 'newsletter', 'active' => true],
         ], $customerData);
+    }
+
+    public function testTransformKeepsAnEmptyContactPersonEmpty(): void
+    {
+        $customer = $this->buildCustomerEntity(Uuid::randomHex());
+        $customer->setAccountType(CustomerEntity::ACCOUNT_TYPE_BUSINESS);
+        $customer->setFirstName('');
+        $customer->setLastName('');
+
+        $transformed = CustomerTransformer::transform($customer);
+
+        static::assertSame('', $transformed['firstName']);
+        static::assertSame('', $transformed['lastName']);
+        static::assertSame('Acme Inc.', $transformed['company']);
     }
 
     private function buildCustomerEntity(string $id): CustomerEntity

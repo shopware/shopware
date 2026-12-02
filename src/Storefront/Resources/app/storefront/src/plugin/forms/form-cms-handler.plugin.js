@@ -21,8 +21,12 @@ export default class FormCmsHandler extends Plugin {
     };
 
     init() {
+        this._deprecateOption('contentType', 'v6.8.0.0', 'The option was never effecting the actual request because the HttpClient automatically resets the Content-Type for FormData requests.');
+
         /** @deprecated tag:v6.8.0 - HttpClient is deprecated. Use native fetch API instead. */
-        this._client = new HttpClient();
+        if (!window.Feature.isActive('v6.8.0.0')) {
+            this._client = new HttpClient();
+        }
         this._getHiddenSubmit();
         this._getSubmitButton();
         this._registerEvents();
@@ -46,7 +50,14 @@ export default class FormCmsHandler extends Plugin {
     }
 
     _registerEvents() {
-        this.el.addEventListener('submit', this._handleSubmit.bind(this));
+        this._onSubmit = this._handleSubmit.bind(this);
+        this.el.addEventListener('submit', this._onSubmit);
+    }
+
+    destroy() {
+        if (this._onSubmit) {
+            this.el.removeEventListener('submit', this._onSubmit);
+        }
     }
 
     _getConfirmationText() {

@@ -64,7 +64,12 @@ describe('src/app/component/utils/sw-inherit-wrapper', () => {
         });
     });
 
-    it('should inherit on empty array', async () => {
+    /**
+     * An explicit empty array was shown as inherited, displaying the parent value instead.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20216
+     */
+    it('should not inherit on empty array', async () => {
         const wrapper = await createWrapper({
             propsData: {
                 value: [],
@@ -75,47 +80,61 @@ describe('src/app/component/utils/sw-inherit-wrapper', () => {
         });
 
         expect(wrapper.vm).toBeTruthy();
-        expect(wrapper.vm.isInherited).toBe(true);
+        expect(wrapper.vm.isInherited).toBe(false);
     });
 
-    it('should not re-inherit after the user clears a previously detached field with a truthy parent value', async () => {
-        const wrapper = await createWrapper({
-            propsData: {
-                value: null,
-                inheritedValue: 'parent-id',
-                hasParent: true,
-            },
-            global: createWrapperGlobalValue,
+    /**
+     * Clearing a field silently re-inherited the parent value.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4535
+     */
+    describe('clearing a field', () => {
+        /** @regression */
+        it('should not re-inherit after the user clears a previously detached field with a truthy parent value', async () => {
+            const wrapper = await createWrapper({
+                propsData: {
+                    value: null,
+                    inheritedValue: 'parent-id',
+                    hasParent: true,
+                },
+                global: createWrapperGlobalValue,
+            });
+
+            expect(wrapper.vm.isInherited).toBe(true);
+
+            wrapper.vm.removeInheritance();
+            await wrapper.setProps({ value: 'parent-id' });
+            expect(wrapper.vm.isInherited).toBe(false);
+
+            wrapper.vm.updateCurrentValue(null);
+            await wrapper.setProps({ value: null });
+            expect(wrapper.vm.isInherited).toBe(false);
         });
 
-        expect(wrapper.vm.isInherited).toBe(true);
+        /** @regression */
+        it('should not re-inherit after the user clears a field that already held its own value', async () => {
+            const wrapper = await createWrapper({
+                propsData: {
+                    value: 'own-id',
+                    inheritedValue: 'parent-id',
+                    hasParent: true,
+                },
+                global: createWrapperGlobalValue,
+            });
 
-        wrapper.vm.removeInheritance();
-        await wrapper.setProps({ value: 'parent-id' });
-        expect(wrapper.vm.isInherited).toBe(false);
+            expect(wrapper.vm.isInherited).toBe(false);
 
-        wrapper.vm.updateCurrentValue(null);
-        await wrapper.setProps({ value: null });
-        expect(wrapper.vm.isInherited).toBe(false);
-    });
-
-    it('should not re-inherit after the user clears a field that already held its own value', async () => {
-        const wrapper = await createWrapper({
-            propsData: {
-                value: 'own-id',
-                inheritedValue: 'parent-id',
-                hasParent: true,
-            },
-            global: createWrapperGlobalValue,
+            wrapper.vm.updateCurrentValue(null);
+            await wrapper.setProps({ value: null });
+            expect(wrapper.vm.isInherited).toBe(false);
         });
-
-        expect(wrapper.vm.isInherited).toBe(false);
-
-        wrapper.vm.updateCurrentValue(null);
-        await wrapper.setProps({ value: null });
-        expect(wrapper.vm.isInherited).toBe(false);
     });
 
+    /**
+     * Removing the last value of a detached multi-select restored the inherited value.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17643
+     */
     it('should not re-inherit a multi-select after removing the last value once it was detached', async () => {
         const wrapper = await createWrapper({
             propsData: {
@@ -126,8 +145,7 @@ describe('src/app/component/utils/sw-inherit-wrapper', () => {
             global: createWrapperGlobalValue,
         });
 
-        // starts inherited: own value is empty and the parent holds a value
-        expect(wrapper.vm.isInherited).toBe(true);
+        expect(wrapper.vm.isInherited).toBe(false);
 
         // user clicks unlink -> the inherited value is copied down
         wrapper.vm.removeInheritance();
@@ -143,24 +161,18 @@ describe('src/app/component/utils/sw-inherit-wrapper', () => {
         const wrapper = await createWrapper({
             propsData: {
                 value: [],
-                inheritedValue: [
-                    'parent-a',
-                    'parent-b',
-                ],
+                inheritedValue: ['parent-a', 'parent-b'],
                 hasParent: true,
             },
             global: createWrapperGlobalValue,
         });
 
-        expect(wrapper.vm.isInherited).toBe(true);
+        expect(wrapper.vm.isInherited).toBe(false);
 
         // unlink from the parent
         wrapper.vm.removeInheritance();
         await wrapper.setProps({
-            value: [
-                'parent-a',
-                'parent-b',
-            ],
+            value: ['parent-a', 'parent-b'],
         });
         expect(wrapper.vm.isInherited).toBe(false);
 

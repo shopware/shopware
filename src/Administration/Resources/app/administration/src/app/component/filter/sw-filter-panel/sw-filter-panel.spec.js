@@ -157,12 +157,12 @@ describe('components/sw-filter-panel', () => {
     it('should update filter with updated values', async () => {
         const wrapper = await createWrapper();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const booleanFilter = wrapper.find('.sw-boolean-filter');
         await selectMtSelectOptionByText(booleanFilter, 'sw-boolean-filter.active');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeFilters.filter1).toBeTruthy();
     });
@@ -187,10 +187,7 @@ describe('components/sw-filter-panel', () => {
         const wrapper = await createWrapper();
 
         await wrapper.setProps({
-            defaults: [
-                'filter1',
-                'filter2',
-            ],
+            defaults: ['filter1', 'filter2'],
         });
 
         expect(wrapper.find('.sw-boolean-filter').exists()).toBeTruthy();
@@ -235,11 +232,16 @@ describe('components/sw-filter-panel', () => {
 
         const wrapper = await createWrapper();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(Object.keys(wrapper.vm.activeFilters)).toHaveLength(1);
     });
 
+    /**
+     * Filter changes made while stored filters were loading were lost.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17641
+     */
     it('should keep filter changes while stored filters are still loading', async () => {
         let resolveStoredFilters;
         getStoredFiltersMock = () =>
@@ -263,7 +265,7 @@ describe('components/sw-filter-panel', () => {
         ];
 
         wrapper.vm.updateFilter('filter3', filterCriteria, filterValue);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         resolveStoredFilters({});
         await flushPromises();
@@ -275,15 +277,16 @@ describe('components/sw-filter-panel', () => {
         });
     });
 
+    /**
+     * The filter panel did not display the category path.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/11221
+     */
     it('should return breadcrumb path when item has breadcrumb array', async () => {
         const wrapper = await createWrapper();
 
         const itemWithBreadcrumb = {
-            breadcrumb: [
-                'Category 1',
-                'Category 2',
-                'Category 3',
-            ],
+            breadcrumb: ['Category 1', 'Category 2', 'Category 3'],
             name: 'Product Name',
             translated: {
                 name: 'Translated Product Name',

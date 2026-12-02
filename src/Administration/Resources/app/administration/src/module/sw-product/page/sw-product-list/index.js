@@ -21,11 +21,7 @@ export default {
         'filterFactory',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-        Mixin.getByName('listing'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('listing'), Mixin.getByName('placeholder')],
 
     data() {
         const data = {
@@ -43,19 +39,14 @@ export default {
             filterCriteria: [],
             // @deprecated tag:v6.8.0 - Will be removed
             productTypeOptions: [
-                {
-                    label: this.$t('sw-product.type.physical'),
-                    value: 'physical',
-                },
-                {
-                    label: this.$t('sw-product.type.digital'),
-                    value: 'digital',
-                },
+                { label: this.$t('sw-product.type.physical'), value: 'physical' },
+                { label: this.$t('sw-product.type.digital'), value: 'digital' },
             ],
             defaultFilters: [
                 'product-number-filter',
                 'active-filter',
                 'product-without-images-filter',
+                'product-documents-filter',
                 'release-date-filter',
                 'stock-filter',
                 'price-filter',
@@ -93,10 +84,6 @@ export default {
 
         productColumns() {
             return this.getProductColumns();
-        },
-
-        currencyRepository() {
-            return this.repositoryFactory.create('currency');
         },
 
         currenciesColumns() {
@@ -141,10 +128,6 @@ export default {
             return productCriteria;
         },
 
-        currencyCriteria() {
-            return new Criteria(1, 500);
-        },
-
         salesChannelCriteria() {
             const criteria = new Criteria(1, 25);
             criteria.addSorting(Criteria.sort('name'));
@@ -167,6 +150,14 @@ export default {
                     labelProperty: 'key',
                     criteriaFilterType: this.adminEsEnable ? 'equals' : 'contains',
                 },
+                'release-date-filter': {
+                    property: 'releaseDate',
+                    label: this.$t('sw-product.filters.releaseDateFilter.label'),
+                    dateType: 'datetime-local',
+                    fromFieldLabel: null,
+                    toFieldLabel: null,
+                    showTimeframe: true,
+                },
                 'active-filter': {
                     property: 'active',
                     label: this.$t('sw-product.filters.activeFilter.label'),
@@ -180,13 +171,8 @@ export default {
                     fromPlaceholder: this.$t('sw-product.filters.fromPlaceholder'),
                     toPlaceholder: this.$t('sw-product.filters.toPlaceholder'),
                 },
-                'product-without-images-filter': {
-                    property: 'media',
-                    label: this.$t('sw-product.filters.imagesFilter.label'),
-                    placeholder: this.$t('sw-product.filters.imagesFilter.placeholder'),
-                    optionHasCriteria: this.$t('sw-product.filters.imagesFilter.textHasCriteria'),
-                    optionNoCriteria: this.$t('sw-product.filters.imagesFilter.textNoCriteria'),
-                },
+                'product-without-images-filter': { property: 'media', ...this.getExistenceFilterTexts('imagesFilter') },
+                'product-documents-filter': { property: 'documents', ...this.getExistenceFilterTexts('documentsFilter') },
                 'manufacturer-filter': {
                     property: 'manufacturer',
                     label: this.$t('sw-product.filters.manufacturerFilter.label'),
@@ -251,14 +237,6 @@ export default {
                         value: type,
                     })),
                 },
-                'release-date-filter': {
-                    property: 'releaseDate',
-                    label: this.$t('sw-product.filters.releaseDateFilter.label'),
-                    dateType: 'datetime-local',
-                    fromFieldLabel: null,
-                    toFieldLabel: null,
-                    showTimeframe: true,
-                },
             };
 
             if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -291,6 +269,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-list.dateFilter is deprecated and will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 
@@ -307,10 +290,7 @@ export default {
         },
 
         productTypes() {
-            return [
-                'physical',
-                'digital',
-            ];
+            return ['physical', 'digital'];
         },
     },
 
@@ -327,6 +307,15 @@ export default {
     },
 
     methods: {
+        getExistenceFilterTexts(snippetKey) {
+            return {
+                label: this.$t(`sw-product.filters.${snippetKey}.label`),
+                placeholder: this.$t(`sw-product.filters.${snippetKey}.placeholder`),
+                optionHasCriteria: this.$t(`sw-product.filters.${snippetKey}.textHasCriteria`),
+                optionNoCriteria: this.$t(`sw-product.filters.${snippetKey}.textNoCriteria`),
+            };
+        },
+
         async getList() {
             this.isLoading = true;
 
@@ -349,11 +338,7 @@ export default {
             // Clone product query to its variant
             const variantCriteria = cloneDeep(criteria);
             criteria.addFilter(Criteria.equals('product.parentId', null));
-            variantCriteria.addFilter(
-                Criteria.not('AND', [
-                    Criteria.equals('product.parentId', null),
-                ]),
-            );
+            variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
             this.activeFilterNumber = criteria.filters.length - 1;
 
@@ -385,9 +370,15 @@ export default {
                     }
                 }
 
+                const currencyCriteria = new Criteria(1, 500);
+                currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
+
                 const result = await Promise.all([
                     this.productRepository.search(criteria),
-                    this.currencyRepository.search(this.currencyCriteria),
+                    this.repositoryFactory.create('currency').search(currencyCriteria, Shopware.Context.api, {
+                        cacheKey: ['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default'],
+                        ttl: 5 * 60 * 1000,
+                    }),
                 ]);
 
                 const products = result[0];
@@ -450,10 +441,7 @@ export default {
                     return filter;
                 }
 
-                return Criteria.multi('OR', [
-                    filter,
-                    Criteria.equalsAny('product.streams.categories.id', categoryIds),
-                ]);
+                return Criteria.multi('OR', [filter, Criteria.equalsAny('product.streams.categories.id', categoryIds)]);
             });
         },
 

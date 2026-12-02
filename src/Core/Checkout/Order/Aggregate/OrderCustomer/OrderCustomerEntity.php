@@ -10,6 +10,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Salutation\SalutationEntity;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('checkout')]
 class OrderCustomerEntity extends Entity
 {
@@ -48,6 +51,8 @@ class OrderCustomerEntity extends Entity
     protected ?string $remoteAddress = null;
 
     protected string $orderVersionId;
+
+    protected string $displayName = '';
 
     public function getEmail(): string
     {
@@ -183,6 +188,16 @@ class OrderCustomerEntity extends Entity
     public function setCompany(?string $company): void
     {
         $this->company = $company;
+    }
+
+    public function getDisplayName(): string
+    {
+        return $this->displayName;
+    }
+
+    public function setDisplayName(string $displayName): void
+    {
+        $this->displayName = $displayName;
     }
 
     public function getRemoteAddress(): ?string

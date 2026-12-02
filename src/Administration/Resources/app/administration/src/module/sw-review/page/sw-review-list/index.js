@@ -20,15 +20,9 @@ const DEFAULT_FILTERS = Object.freeze([
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'filterFactory',
-    ],
+    inject: ['repositoryFactory', 'acl', 'filterFactory'],
 
-    mixins: [
-        Mixin.getByName('listing'),
-    ],
+    mixins: [Mixin.getByName('listing')],
 
     data() {
         return {
@@ -144,7 +138,7 @@ export default {
                 },
                 {
                     property: 'user',
-                    dataIndex: 'customer.lastName,customer.firstName',
+                    dataIndex: 'customer.lastName,customer.firstName,customer.company',
                     label: 'sw-review.list.columnUser',
                 },
                 {
@@ -190,6 +184,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-review-list.dateFilter is deprecated. Will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
     },
@@ -199,6 +198,18 @@ export default {
     },
 
     methods: {
+        customerName(customer) {
+            const personName = [
+                customer.lastName,
+                customer.firstName,
+            ]
+                .map((part) => (part ?? '').trim())
+                .filter((part) => part)
+                .join(', ');
+
+            return personName || customer.displayName;
+        },
+
         createdComponent() {
             this.getList();
         },

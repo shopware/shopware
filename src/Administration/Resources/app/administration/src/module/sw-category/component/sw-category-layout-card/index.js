@@ -1,6 +1,8 @@
 import template from './sw-category-layout-card.html.twig';
 import './sw-category-layout-card.scss';
 
+const { CMS } = Shopware.Constants;
+
 /**
  * @sw-package discovery
  */
@@ -8,10 +10,7 @@ import './sw-category-layout-card.scss';
 export default {
     template,
 
-    inject: [
-        'acl',
-        'cmsPageTypeService',
-    ],
+    inject: ['acl', 'cmsPageTypeService'],
 
     props: {
         category: {
@@ -35,11 +34,7 @@ export default {
             type: Array,
             required: false,
             default() {
-                return [
-                    'page',
-                    'landingpage',
-                    'product_list',
-                ];
+                return [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING];
             },
         },
 

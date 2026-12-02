@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\MissingReleaseInfo;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubFile;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPlatform;
 use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPullRequest;
@@ -15,6 +16,7 @@ use Shopware\Tests\Unit\Core\DevOps\StaticAnalyze\Danger\Stub\StubPullRequest;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(MissingReleaseInfo::class)]
 class MissingReleaseInfoTest extends TestCase
 {
@@ -55,7 +57,7 @@ class MissingReleaseInfoTest extends TestCase
     /**
      * @param list<string> $touchedFiles
      */
-    #[TestDox('Pull requests confined to tests or static-analysis tooling are never relevant for external developers and skip the warning')]
+    #[TestDox('Pull requests confined to tests, static-analysis tooling or GitHub automation are never relevant for external developers and skip the warning')]
     #[DataProvider('neverExternallyRelevantFilesProvider')]
     public function testNeverExternallyRelevantPullRequests(array $touchedFiles, bool $expectWarning): void
     {
@@ -86,6 +88,20 @@ class MissingReleaseInfoTest extends TestCase
             ['src/Core/DevOps/StaticAnalyze/Danger/Rules/MissingReleaseInfo.php'],
             false,
         ];
+        yield 'GitHub automation change skips the warning' => [
+            [
+                '.github/workflows/integration-major.yml',
+                '.github/bin/js/auto-label-major-tests.ts',
+            ],
+            false,
+        ];
+        yield 'GitHub automation mixed with src changes still warns' => [
+            [
+                '.github/workflows/integration-major.yml',
+                'src/Core/Checkout/Cart/CartCalculator.php',
+            ],
+            true,
+        ];
         yield 'tests mixed with src changes still warn' => [
             [
                 'tests/unit/Core/Checkout/Cart/CartCalculatorTest.php',
@@ -105,10 +121,6 @@ class MissingReleaseInfoTest extends TestCase
                 'src/Core/DevOps/StaticAnalyze/PHPStan/Rules/SomeRule.php',
                 'src/Core/Checkout/Cart/CartCalculator.php',
             ],
-            true,
-        ];
-        yield 'sibling DevOps code outside StaticAnalyze still warns' => [
-            ['src/Core/DevOps/System/Command/SystemDumpDatabaseCommand.php'],
             true,
         ];
     }

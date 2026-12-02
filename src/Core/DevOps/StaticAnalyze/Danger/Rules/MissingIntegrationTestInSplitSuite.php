@@ -39,9 +39,11 @@ class MissingIntegrationTestInSplitSuite
             ->matches('phpunit.xml.dist')
             ->first();
 
+        $phpUnitConfigFromPullRequestContent = $phpUnitConfigFromPullRequest?->getContent();
         $phpUnitConfig = $phpUnitConfigFromPullRequest->name ?? $this->phpunitConfigPath;
-        $domLoad = $phpUnitConfigFromPullRequest
-            ? $dom->loadXML($phpUnitConfigFromPullRequest->getContent())
+        \assert($phpUnitConfig !== '');
+        $domLoad = $phpUnitConfigFromPullRequestContent !== null && $phpUnitConfigFromPullRequestContent !== ''
+            ? $dom->loadXML($phpUnitConfigFromPullRequestContent)
             : $dom->load($phpUnitConfig);
 
         if ($domLoad === false) {
@@ -78,7 +80,7 @@ class MissingIntegrationTestInSplitSuite
             }
         }
 
-        if (\count($missing) > 0) {
+        if ($missing !== []) {
             $context->failure(
                 'Please add the integration test(s) within one of the core-batch testsuite of phpunit.xml.dist: <br/><br/>'
                 . implode('<br/>', array_unique($missing))

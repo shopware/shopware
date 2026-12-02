@@ -69,7 +69,7 @@
             {% block sw_promotion_v2_list_empty_state %}
             <mt-empty-state
                 v-if="!isLoading && !total"
-                :centered="true"
+                centered
                 :icon="$route.meta.$module.icon"
                 :headline="isValidTerm(term) ? $t('sw-empty-state.messageNoResultTitle') : $t('sw-promotion-v2.list.titleEmpty')"
                 :description="isValidTerm(term) ? $t('sw-empty-state.messageNoResultSubline') : $t($route.meta.$module.description)"
@@ -91,6 +91,7 @@
             <sw-entity-listing
                 v-else-if="entitySearchable"
                 ref="listing"
+                identifier="sw-promotion-v2-list"
                 :repository="promotionRepository"
                 :columns="promotionColumns"
                 :data-source="promotions"

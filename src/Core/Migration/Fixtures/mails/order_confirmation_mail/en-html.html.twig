@@ -1,7 +1,7 @@
 <div style="font-family:arial; font-size:12px;">
 
     {% set currencyIsoCode = order.currency.isoCode %}
-    {% if order.orderCustomer.salutation %}{{ order.orderCustomer.salutation.translated.letterName ~ ' ' }}{% endif %}{{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},<br>
+    {{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.displayName|default(order.orderCustomer.firstName ~ ' ' ~ order.orderCustomer.lastName) }},<br>
     <br>
     We have received your order from {{ order.orderDateTime|format_datetime('medium', 'short', locale='en-GB') }}.<br>
     <br>
@@ -15,7 +15,7 @@
     <strong>Information on your order:</strong><br>
     <br>
 
-    <table border="0" style="font-family:Arial, Helvetica, sans-serif; font-size:12px;">
+    <table border="0" cellpadding="6" cellspacing="0" style="font-family:Arial, Helvetica, sans-serif; font-size:12px;">
         <tr>
             <td bgcolor="#F7F7F2" style="border-bottom:1px solid #cccccc;"><strong>Prod. no.</strong></td>
             <td bgcolor="#F7F7F2" style="border-bottom:1px solid #cccccc;"><strong>Product image</strong></td>
@@ -31,7 +31,7 @@
             {% block lineItem %}
                 <tr>
                     <td>{% if nestedItem.payload.productNumber is defined %}{{ nestedItem.payload.productNumber|u.wordwrap(80) }}{% endif %}</td>
-                    <td>{% if nestedItem.cover is defined and nestedItem.cover is not null %}<img src="{{ nestedItem.cover.url }}" alt="" width="75" height="auto"/>{% endif %}</td>
+                    <td>{% if nestedItem.cover is defined and nestedItem.cover is not null %}<img src="{{ nestedItem.cover.url }}" alt="{{ nestedItem.cover.alt }}" width="75" height="auto"/>{% endif %}</td>
                     <td>
                         {% if nestingLevel > 0 %}
                             {% for i in 1..nestingLevel %}
@@ -72,6 +72,22 @@
                                 </div>
                             {% endif %}
                         {% endif %}
+
+                        {% if nestedItem.productId is defined and nestedItem.productId %}
+                            {% set garanLabel = garanLabels[nestedItem.productId] ?? null %}
+                            {% if garanLabel %}
+                                <div style="padding-top: 5px;{% if nestingLevel > 0 %} padding-left: {{ (nestingLevel + 1) * 10 }}px;{% endif %}">
+                                    {% if garanLabel.cid %}
+                                        <img src="{{ garanLabel.cid }}" width="195" height="30" style="display:block; max-width:195px; height:auto;" alt="GARAN label: commercial guarantee of durability of {{ garanLabel.duration|replace({',': '.'}) }} years"/>
+                                    {% else %}
+                                        GARAN label: commercial guarantee of durability of {{ garanLabel.duration|replace({',': '.'}) }} years
+                                    {% endif %}
+                                    {% if garanLabel.termsUrl %}
+                                        <div><a href="{{ garanLabel.termsUrl }}" target="_blank">Guarantee terms</a></div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        {% endif %}
                     </td>
                     <td style="text-align: center">{{ nestedItem.quantity }}</td>
                     <td>{{ nestedItem.unitPrice|currency(currencyIsoCode) }}</td>
@@ -89,7 +105,8 @@
         {% endfor %}
     </table>
 
-    {% set delivery = order.deliveries.first %}
+    {% set shipments = order.deliveries|filter(delivery => delivery.shippingCosts.totalPrice >= 0)|sort((a, b) => [a.position|default(0), b.id == order.primaryOrderDeliveryId, b.shippingCosts.unitPrice, a.id] <=> [b.position|default(0), a.id == order.primaryOrderDeliveryId, a.shippingCosts.unitPrice, b.id]) %}
+    {% set delivery = shipments|first %}
 
     {% set displayRounded = order.totalRounding.interval != 0.01 or order.totalRounding.decimals != order.itemRounding.decimals %}
     {% set decimals = order.totalRounding.decimals %}
@@ -121,7 +138,20 @@
             <br>
         {% endif %}
 
-        {% if delivery %}
+        {% if shipments|length > 1 %}
+            {% for shipment in shipments %}
+                <strong>Shipment {{ loop.index }}:</strong> {{ shipment.shippingMethod.translated.name }}<br>
+                Shipping costs: {{ shipment.shippingCosts.totalPrice|currency(currencyIsoCode) }}<br>
+                Delivery period: {{ shipment.shippingDateEarliest|format_date('medium', locale='en-GB') }} - {{ shipment.shippingDateLatest|format_date('medium', locale='en-GB') }}<br>
+                Shipping address:<br>
+                {% if shipment.shippingOrderAddress.company %}{{ shipment.shippingOrderAddress.company }}<br>{% endif %}
+                {{ shipment.shippingOrderAddress.firstName }} {{ shipment.shippingOrderAddress.lastName }}<br>
+                {{ shipment.shippingOrderAddress.street }}<br>
+                {{ shipment.shippingOrderAddress.zipcode }} {{ shipment.shippingOrderAddress.city }}<br>
+                {{ shipment.shippingOrderAddress.country.translated.name }}<br>
+                <br>
+            {% endfor %}
+        {% elseif delivery %}
             <strong>Selected shipping type:</strong> {{ delivery.shippingMethod.translated.name }}<br>
             {{ delivery.shippingMethod.translated.description }}<br>
             <br>
@@ -136,7 +166,7 @@
         {{ billingAddress.country.translated.name }}<br>
         <br>
 
-        {% if delivery %}
+        {% if shipments|length == 1 %}
             <strong>Shipping address:</strong><br>
             {{ delivery.shippingOrderAddress.company }}<br>
             {{ delivery.shippingOrderAddress.firstName }} {{ delivery.shippingOrderAddress.lastName }}<br>
@@ -174,6 +204,11 @@
             </ul>
             For data protection reasons the HTML version requires a login. <br><br>
             In case of a guest order, you can use your email address and postal code of the billing address.<br>
+        {% endif %}
+
+        {% if config('core.cart.showLegalGuaranteeNotice') %}
+            <br>
+            Notice on your legal guarantee rights: <a href="{{ context.languageId|sw_legal_guarantee_notice_link }}" target="_blank">{{ context.languageId|sw_legal_guarantee_notice_link }}</a><br>
         {% endif %}
     </p>
     <br>

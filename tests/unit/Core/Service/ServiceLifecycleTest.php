@@ -3,25 +3,33 @@
 namespace Shopware\Tests\Unit\Core\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Exception\AppXmlParsingException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
+use Shopware\Core\Framework\App\Privileges\Privileges;
+use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\Event\ServiceInstalledEvent;
 use Shopware\Core\Service\Event\ServiceUpdatedEvent;
+use Shopware\Core\Service\Requirement\Gate;
 use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceClient;
 use Shopware\Core\Service\ServiceClientFactory;
@@ -29,6 +37,7 @@ use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceLifecycle;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
+use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
 use Shopware\Core\Service\ServiceSourceResolver;
 use Shopware\Core\Service\ServiceStorage;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -39,6 +48,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ServiceLifecycle::class)]
 class ServiceLifecycleTest extends TestCase
 {
@@ -58,25 +68,28 @@ class ServiceLifecycleTest extends TestCase
 
     private RequirementsValidator&MockObject $requirementsValidator;
 
-    private Client&MockObject $registryClient;
+    private Client&Stub $registryClient;
 
-    private ServiceClient&MockObject $serviceClient;
+    private ServiceClient&Stub $serviceClient;
 
-    private ServiceClientFactory&MockObject $serviceClientFactory;
+    private ServiceClientFactory&Stub $serviceClientFactory;
+
+    private Privileges $privileges;
 
     protected function setUp(): void
     {
         $this->appManager = $this->createMock(AppManager::class);
-        $this->entry = new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app');
+        $this->entry = new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app', true, ServiceStatus::ACTIVE);
         $this->appInfo = new AppInfo('MyCoolService', '6.6.0.0', 'a1bcd', '6.6.0.0-a1bcd', 'https://example.com/service/lifecycle/app-zip/6.6.0.0', ['service_consent'], 'sha256', '6.6.0.0');
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->manifestFactory = $this->createMock(ManifestFactory::class);
         $this->sourceResolver = $this->createMock(ServiceSourceResolver::class);
         $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $this->requirementsValidator = $this->createMock(RequirementsValidator::class);
-        $this->registryClient = $this->createMock(Client::class);
-        $this->serviceClient = $this->createMock(ServiceClient::class);
-        $this->serviceClientFactory = $this->createMock(ServiceClientFactory::class);
+        $this->registryClient = static::createStub(Client::class);
+        $this->serviceClient = static::createStub(ServiceClient::class);
+        $this->serviceClientFactory = static::createStub(ServiceClientFactory::class);
+        $this->privileges = static::createStub(Privileges::class);
     }
 
     public function testInstallInstallsWhenInstallationRequirementsAreMet(): void
@@ -117,6 +130,8 @@ class ServiceLifecycleTest extends TestCase
             ->method('dispatch')
             ->with(static::callback(static fn ($event) => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
 
+        $this->logger->expects($this->once())->method('debug');
+
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
     }
 
@@ -127,6 +142,9 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->never())->method('install');
         $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->logger->expects($this->never())->method('warning');
+        $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
+        $this->sourceResolver->expects($this->never())->method('filesystemForVersion');
 
         static::assertFalse($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
     }
@@ -135,11 +153,12 @@ class ServiceLifecycleTest extends TestCase
     {
         $client = static::createStub(ServiceClient::class);
         $client->method('latestAppInfo')->willThrowException(ServiceException::missingAppVersionInformation('app-version'));
-        $factory = $this->createMock(ServiceClientFactory::class);
+        $factory = static::createStub(ServiceClientFactory::class);
         $factory->method('newFor')->willReturn($client);
 
         $this->requirementsValidator->expects($this->never())->method('isSatisfied');
         $this->appManager->expects($this->never())->method('install');
+        $this->expectInstallMachineryIsNotUsed();
 
         static::assertFalse($this->createLifecycle($this->buildAppRepository(), $factory)->install($this->entry, Context::createDefaultContext()));
     }
@@ -162,12 +181,158 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willThrowException(AppException::notCompatible('MyCoolService'));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->logger
             ->expects($this->once())
             ->method('warning')
             ->with('Cannot install service "MyCoolService" because of error: "App MyCoolService is not compatible with this Shopware version"');
+
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->appManager->expects($this->never())->method('uninstall');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository([], []))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallRollsBackTheServiceWhenTheInstallFailedAfterActivation(): void
+    {
+        $context = Context::createDefaultContext();
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: true);
+
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->willReturn(new StaticFilesystem());
+
+        $this->manifestFactory->expects($this->once())
+            ->method('createFromXmlFile')
+            ->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())
+            ->method('install')
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
+
+        $this->appManager->expects($this->once())
+            ->method('uninstall')
+            ->with($app, static::callback($this->isSystemScope()), true);
+
+        $this->logger->expects($this->once())->method('warning');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository([], [$app], [$app]))->install($this->entry, $context));
+    }
+
+    public function testInstallDoesNotRollBackAServiceAnotherRunInstalled(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: true);
+
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->willReturn(new StaticFilesystem());
+
+        $this->manifestFactory->expects($this->once())
+            ->method('createFromXmlFile')
+            ->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())
+            ->method('install')
+            ->willThrowException(AppException::alreadyInstalled('MyCoolService'));
+
+        $this->appManager->expects($this->never())->method('uninstall');
+
+        $this->logger->expects($this->once())->method('warning');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository([], [$app], [$app]))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallLeavesAnInactiveAppAloneWhenTheInstallFailed(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: false);
+
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->willReturn(new StaticFilesystem());
+
+        $this->manifestFactory->expects($this->once())
+            ->method('createFromXmlFile')
+            ->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())
+            ->method('install')
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
+
+        $this->appManager->expects($this->never())->method('uninstall');
+
+        $this->logger->expects($this->once())->method('warning');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository([], [$app]))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallLogsWhenTheFailedInstallCannotBeRolledBack(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: true);
+
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->willReturn(new StaticFilesystem());
+
+        $this->manifestFactory->expects($this->once())
+            ->method('createFromXmlFile')
+            ->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->once())
+            ->method('install')
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
+
+        $this->appManager->expects($this->once())
+            ->method('uninstall')
+            ->willThrowException(AppException::cannotDeleteManaged('MyCoolService'));
+
+        $this->logger->expects($this->exactly(2))
+            ->method('warning')
+            ->with(static::callback(static fn (string $message): bool => str_contains($message, 'MyCoolService')));
+
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository([], [$app], [$app]))->install($this->entry, Context::createDefaultContext()));
+    }
+
+    public function testInstallReturnsFalseWhenManifestCannotBeParsed(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->with($this->appInfo)
+            ->willReturn(new StaticFilesystem());
+
+        $exception = AppXmlParsingException::cannotParseFile('/app-root/manifest.xml', 'Invalid manifest');
+        $this->manifestFactory
+            ->expects($this->once())
+            ->method('createFromXmlFile')
+            ->with('/app-root/manifest.xml')
+            ->willThrowException($exception);
+
+        $this->appManager->expects($this->never())->method('install');
+
+        $this->logger
+            ->expects($this->once())
+            ->method('warning')
+            ->with(\sprintf('Cannot install service "MyCoolService" because of invalid manifest: "%s"', $exception->getMessage()));
 
         $this->eventDispatcher->expects($this->never())->method('dispatch');
 
@@ -180,12 +345,11 @@ class ServiceLifecycleTest extends TestCase
         $this->fetchReturnsAppInfo();
         $this->requirementsMet(true);
         // the re-activation during the upgrade is requirement-driven, so it must succeed even for
-        // services whose state may not be changed manually
-        $this->stateChangePermitted(false);
+        // services whose state may not be changed manually (the policy may or may not be consulted)
+        $this->requirementsValidator->method('permitsStateChange')->willReturn(false);
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
-        /** @var StaticEntityRepository<AppCollection> $appRepo */
-        $appRepo = new StaticEntityRepository([
+        $appRepo = StaticEntityRepository::of(AppCollection::class, [
             static function (Criteria $criteria) use ($app) {
                 static::assertCount(2, $criteria->getFilters());
 
@@ -239,13 +403,15 @@ class ServiceLifecycleTest extends TestCase
             ->method('dispatch')
             ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
+        $this->logger->expects($this->once())->method('debug');
+
         static::assertTrue($this->createLifecycle($appRepo)->install($this->entry, $context));
         static::assertSame([[['id' => $app->getId(), 'selfManaged' => true]]], $appRepo->updates);
     }
 
     public function testInstallDoesNotActivateIfRegistryEntrySpecifiesNotTo(): void
     {
-        $entry = new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app', activateOnInstall: false);
+        $entry = new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app', false, ServiceStatus::ACTIVE);
         $this->fetchReturnsAppInfo();
         $this->requirementsMet(true);
 
@@ -265,6 +431,9 @@ class ServiceLifecycleTest extends TestCase
             ->willReturnCallback(static function (Manifest $manifest, AppInstallParameters $options): void {
                 static::assertFalse($options->activate);
             });
+
+        $this->eventDispatcher->expects($this->once())->method('dispatch');
+        $this->logger->expects($this->once())->method('debug');
 
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($entry, Context::createDefaultContext()));
     }
@@ -299,6 +468,8 @@ class ServiceLifecycleTest extends TestCase
             ->method('dispatch')
             ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
+        $this->logger->expects($this->once())->method('debug');
+
         $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
     }
 
@@ -309,11 +480,15 @@ class ServiceLifecycleTest extends TestCase
         $this->registryReturnsEntry();
         $this->fetchReturnsAppInfo();
         $this->requirementsMet(false);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->never())->method('update');
         $this->appManager->expects($this->once())->method('uninstall')->with($app, $context);
 
-        $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', $context);
+        // update() looks the service up, then uninstall() looks it up again by name
+        $appRepo = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app])]);
+
+        $this->createLifecycle($appRepo)->update('MyCoolService', $context);
     }
 
     public function testUpdateDoesNothingWhenTheServiceCannotBeFetched(): void
@@ -323,8 +498,32 @@ class ServiceLifecycleTest extends TestCase
         $this->requirementsValidator->expects($this->never())->method('isSatisfied');
         $this->appManager->expects($this->never())->method('update');
         $this->appManager->expects($this->never())->method('uninstall');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->createLifecycle($this->buildAppRepository())->update('MyCoolService', Context::createDefaultContext());
+    }
+
+    #[DataProvider('notActiveStatusProvider')]
+    public function testUpdateDoesNothingForAServiceThatIsNotActive(?ServiceStatus $status): void
+    {
+        $this->registryClient->method('get')->willReturn(
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app', true, $status)
+        );
+
+        $serviceClientFactory = $this->createMock(ServiceClientFactory::class);
+        $serviceClientFactory->expects($this->never())->method('newFor');
+        $this->requirementsValidator->expects($this->never())->method('isSatisfied');
+        $this->appManager->expects($this->never())->method('update');
+        $this->appManager->expects($this->never())->method('uninstall');
+        $this->expectInstallMachineryIsNotUsed();
+
+        $this->createLifecycle($this->buildAppRepository(), $serviceClientFactory)->update('MyCoolService', Context::createDefaultContext());
+    }
+
+    public static function notActiveStatusProvider(): \Generator
+    {
+        yield 'retired' => [ServiceStatus::RETIRED];
+        yield 'unknown' => [null];
     }
 
     public function testUpdateDoesNotPerformUpdateIfNoNewVersionIsAvailable(): void
@@ -332,11 +531,14 @@ class ServiceLifecycleTest extends TestCase
         $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign(['version' => '6.6.0.0-a1bcd']);
         $this->registryReturnsEntry();
         $this->fetchReturnsAppInfo();
-        $this->requirementsMet(true);
 
+        $this->requirementsValidator->expects($this->never())->method('isSatisfied');
         $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
         $this->appManager->expects($this->never())->method('update');
+        $this->appManager->expects($this->never())->method('uninstall');
         $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->sourceResolver->expects($this->never())->method('filesystemForVersion');
+        $this->logger->expects($this->never())->method('warning');
 
         $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
     }
@@ -351,10 +553,11 @@ class ServiceLifecycleTest extends TestCase
         $this->sourceResolver->expects($this->once())
             ->method('filesystemForVersion')
             ->with($this->appInfo)
-            ->willThrowException(AppException::notCompatible('MyCoolService'));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
         $this->appManager->expects($this->never())->method('update');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
 
         $this->logger
             ->expects($this->once())
@@ -384,7 +587,9 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('update')
-            ->willThrowException(AppException::notCompatible('MyCoolService'));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
+
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
 
         $this->logger
             ->expects($this->once())
@@ -394,17 +599,48 @@ class ServiceLifecycleTest extends TestCase
         $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
     }
 
+    public function testUpdateLogsErrorWhenManifestCannotBeParsed(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign(['version' => '8.0.0']);
+        $this->registryReturnsEntry();
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->with($this->appInfo)
+            ->willReturn(new StaticFilesystem());
+
+        $exception = AppXmlParsingException::cannotParseFile('/app-root/manifest.xml', 'Invalid manifest');
+        $this->manifestFactory
+            ->expects($this->once())
+            ->method('createFromXmlFile')
+            ->with('/app-root/manifest.xml')
+            ->willThrowException($exception);
+
+        $this->appManager->expects($this->never())->method('update');
+
+        $this->logger
+            ->expects($this->once())
+            ->method('warning')
+            ->with(\sprintf('Cannot update service "MyCoolService" because of invalid manifest: "%s"', $exception->getMessage()));
+
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+
+        $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
+    }
+
     public function testReevaluateInstalledUninstallsServicesWhoseInstallationRequirementsAreNoLongerMet(): void
     {
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $context = Context::createDefaultContext();
         $this->requirementsMet(false);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())->method('uninstall')->with($app, $context);
 
         // findAll() walks the installed services, then uninstall() looks the service up again by name
-        /** @var StaticEntityRepository<AppCollection> $appRepo */
-        $appRepo = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app])]);
+        $appRepo = StaticEntityRepository::of(AppCollection::class, [new AppCollection([$app]), new AppCollection([$app])]);
 
         $this->createLifecycle($appRepo)->reevaluateInstalled($context);
     }
@@ -413,10 +649,96 @@ class ServiceLifecycleTest extends TestCase
     {
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->requirementsMet(true);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->never())->method('uninstall');
+        $this->appManager->expects($this->never())->method('activate');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
 
         $this->createLifecycle($this->buildAppRepository([$app]))->reevaluateInstalled(Context::createDefaultContext());
+    }
+
+    #[DataProvider('inactiveServiceProvider')]
+    public function testReevaluateInstalledActivatesInactiveServicesOnlyWhenTheirStateMayNotBeChanged(bool $permitted): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService', active: false);
+        $context = new Context(new AdminApiSource(Uuid::randomHex()));
+        $this->requirementsMet(met: true);
+        $this->stateChangePermitted(allowed: $permitted);
+        $this->expectInstallMachineryIsNotUsed();
+
+        $this->appManager->expects($this->never())->method('uninstall');
+        $this->appManager->expects($permitted ? $this->never() : $this->once())
+            ->method('activate')
+            ->with($app, static::callback($this->isSystemScope()));
+
+        $this->createLifecycle($this->buildAppRepository([$app]))->reevaluateInstalled($context);
+    }
+
+    public static function inactiveServiceProvider(): \Generator
+    {
+        yield 'always-on service is activated' => [false];
+        yield 'deactivated service stays inactive' => [true];
+    }
+
+    #[DataProvider('privilegeDriftProvider')]
+    public function testReevaluateInstalledRepairsPrivilegeDrift(bool $satisfied, bool $granted): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService');
+        $role = new AclRoleEntity();
+        $role->setPrivileges($granted ? ['product:read'] : []);
+        $app->setAclRole($role);
+        $app->setRequestedPrivileges($granted ? [] : ['product:read']);
+        $this->requirementsValidator->expects($this->atLeastOnce())->method('isSatisfied')
+            ->willReturnCallback(static fn (array $names, Gate $gate): bool => $gate === Gate::INSTALLATION || $satisfied);
+        $privileges = $this->createMock(Privileges::class);
+        $privileges->expects($satisfied && !$granted ? $this->once() : $this->never())
+            ->method('acceptAllForApps')->with([$app->getId()]);
+        $privileges->expects(!$satisfied && $granted ? $this->once() : $this->never())
+            ->method('revokeAllForApps')->with([$app->getId()]);
+        $this->privileges = $privileges;
+
+        $this->appManager->expects($this->never())->method('activate');
+        $this->appManager->expects($this->never())->method('uninstall');
+        $this->expectInstallMachineryIsNotUsed();
+
+        $this->createLifecycle($this->buildAppRepository([$app]))->reevaluateInstalled(Context::createDefaultContext());
+    }
+
+    public static function privilegeDriftProvider(): \Generator
+    {
+        yield 'missed grant is repaired' => [true, false];
+        yield 'missed revocation is repaired' => [false, true];
+        yield 'granted privileges already match' => [true, true];
+        yield 'revoked privileges already match' => [false, false];
+    }
+
+    public function testReevaluateInstalledContinuesAfterPrivilegesFail(): void
+    {
+        $broken = AppFixture::createAppEntity(name: 'BrokenService');
+        $valid = AppFixture::createAppEntity(name: 'ValidService');
+        $broken->setRequestedPrivileges(['product:read']);
+        $valid->setRequestedPrivileges(['product:read']);
+        $this->requirementsMet(true);
+        $this->appManager->expects($this->never())->method('activate');
+        $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
+        $this->sourceResolver->expects($this->never())->method('filesystemForVersion');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $exception = AppException::notFoundByField($broken->getId(), 'id');
+        $privileges = $this->createMock(Privileges::class);
+        $privileges->expects($this->exactly(2))->method('acceptAllForApps')
+            ->willReturnCallback(static function (array $ids) use ($broken, $valid, $exception): void {
+                if ($ids === [$broken->getId()]) {
+                    throw $exception;
+                }
+
+                static::assertSame([$valid->getId()], $ids);
+            });
+        $this->privileges = $privileges;
+        $this->logger->expects($this->once())->method('warning')
+            ->with('Cannot reconcile service state', ['service' => 'BrokenService', 'exception' => $exception]);
+
+        $this->createLifecycle($this->buildAppRepository([$broken, $valid]))->reevaluateInstalled(Context::createDefaultContext());
     }
 
     public function testActivate(): void
@@ -424,6 +746,7 @@ class ServiceLifecycleTest extends TestCase
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(true);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())->method('activate')->with($app, $context);
 
@@ -437,6 +760,7 @@ class ServiceLifecycleTest extends TestCase
         $context = new Context(new AdminApiSource(Uuid::randomHex()));
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(true);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())
             ->method('activate')
@@ -450,6 +774,8 @@ class ServiceLifecycleTest extends TestCase
         static::expectExceptionObject(ServiceException::notFound('name', 'MyCoolService'));
 
         $this->appManager->expects($this->never())->method('activate');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->createLifecycle($this->buildAppRepository())->activate('MyCoolService', Context::createDefaultContext());
     }
@@ -460,6 +786,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(false);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->never())->method('activate');
 
@@ -471,6 +798,7 @@ class ServiceLifecycleTest extends TestCase
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(true);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())->method('deactivate')->with($app, $context);
 
@@ -482,6 +810,7 @@ class ServiceLifecycleTest extends TestCase
         $context = new Context(new AdminApiSource(Uuid::randomHex()));
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(true);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())
             ->method('deactivate')
@@ -495,6 +824,8 @@ class ServiceLifecycleTest extends TestCase
         static::expectExceptionObject(ServiceException::notFound('name', 'MyCoolService'));
 
         $this->appManager->expects($this->never())->method('deactivate');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->createLifecycle($this->buildAppRepository())->deactivate('MyCoolService', Context::createDefaultContext());
     }
@@ -505,6 +836,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $this->stateChangePermitted(false);
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->never())->method('deactivate');
 
@@ -515,6 +847,8 @@ class ServiceLifecycleTest extends TestCase
     {
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())
             ->method('uninstall')
@@ -527,6 +861,8 @@ class ServiceLifecycleTest extends TestCase
     {
         $context = new Context(new AdminApiSource(Uuid::randomHex()));
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->appManager->expects($this->once())
             ->method('uninstall')
@@ -540,6 +876,8 @@ class ServiceLifecycleTest extends TestCase
         static::expectExceptionObject(ServiceException::notFound('name', 'MyCoolService'));
 
         $this->appManager->expects($this->never())->method('uninstall');
+        $this->requirementsValidator->expects($this->never())->method('permitsStateChange');
+        $this->expectInstallMachineryIsNotUsed();
 
         $this->createLifecycle($this->buildAppRepository())->uninstall('MyCoolService', Context::createDefaultContext());
     }
@@ -557,12 +895,24 @@ class ServiceLifecycleTest extends TestCase
 
     private function requirementsMet(bool $met): void
     {
-        $this->requirementsValidator->method('isSatisfied')->willReturn($met);
+        $this->requirementsValidator->expects($this->atLeastOnce())->method('isSatisfied')->willReturn($met);
     }
 
     private function stateChangePermitted(bool $allowed): void
     {
-        $this->requirementsValidator->method('permitsStateChange')->willReturn($allowed);
+        $this->requirementsValidator->expects($this->atLeastOnce())->method('permitsStateChange')->willReturn($allowed);
+    }
+
+    /**
+     * The scenario must bail out (or operate on state only) before any manifest is fetched,
+     * parsed, logged about, or announced via an event.
+     */
+    private function expectInstallMachineryIsNotUsed(): void
+    {
+        $this->logger->expects($this->never())->method('warning');
+        $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
+        $this->sourceResolver->expects($this->never())->method('filesystemForVersion');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
     }
 
     private function isSystemScope(): \Closure
@@ -571,18 +921,20 @@ class ServiceLifecycleTest extends TestCase
     }
 
     /**
-     * @param array<AppEntity> $apps
+     * @param list<AppEntity> ...$searches one result set per search the code under test performs
      *
      * @return StaticEntityRepository<AppCollection>
      */
-    private function buildAppRepository(array $apps = []): StaticEntityRepository
+    private function buildAppRepository(array ...$searches): StaticEntityRepository
     {
-        /** @var StaticEntityRepository<AppCollection> $appRepository */
-        $appRepository = new StaticEntityRepository([
-            new AppCollection($apps),
-        ]);
+        if ($searches === []) {
+            $searches = [[]];
+        }
 
-        return $appRepository;
+        return new StaticEntityRepository(array_map(
+            static fn (array $apps) => new AppCollection($apps),
+            $searches
+        ));
     }
 
     /**
@@ -601,6 +953,7 @@ class ServiceLifecycleTest extends TestCase
             $this->requirementsValidator,
             $this->registryClient,
             $serviceClientFactory ?? $this->serviceClientFactory,
+            $this->privileges,
         );
     }
 

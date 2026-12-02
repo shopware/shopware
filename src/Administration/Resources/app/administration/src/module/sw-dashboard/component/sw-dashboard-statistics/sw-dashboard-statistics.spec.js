@@ -1,11 +1,9 @@
 import { mount } from '@vue/test-utils';
 import dictionary from 'src/module/sw-dashboard/snippet/en.json';
 
-const hasOrderTodayMock = [
-    {},
-];
+const hasOrderTodayMock = [{}];
 
-async function createWrapper(privileges = [], repository = {}) {
+async function createWrapper(privileges = [], repository = {}, stubs = {}) {
     const repositoryMock = {
         search: () => Promise.resolve([]),
         buildHeaders: () => {},
@@ -39,6 +37,7 @@ async function createWrapper(privileges = [], repository = {}) {
                 'sw-context-button': true,
                 'sw-inheritance-switch': true,
                 'sw-time-ago': true,
+                ...stubs,
             },
             mocks: {
                 $t: (...args) => JSON.stringify([...args]),
@@ -92,6 +91,21 @@ describe('module/sw-dashboard/component/sw-dashboard-statistics', () => {
 
     afterAll(() => {
         jest.useRealTimers();
+    });
+
+    it('should sort the customer column by the company after the person name', async () => {
+        const listing = {
+            props: ['columns'],
+            template: '<div></div>',
+        };
+        const wrapper = await createWrapper(['order.viewer'], {}, { 'sw-entity-listing': listing });
+        await flushPromises();
+        await wrapper.setData({ todayOrderData: hasOrderTodayMock });
+
+        const columns = wrapper.findComponent(listing).props('columns');
+        expect(columns.find((column) => column.property === 'orderCustomer.firstName').dataIndex).toBe(
+            'orderCustomer.lastName,orderCustomer.firstName,orderCustomer.company',
+        );
     });
 
     it('should not show the stats', async () => {
@@ -223,9 +237,15 @@ describe('module/sw-dashboard/component/sw-dashboard-statistics', () => {
         wrapper = await createWrapper(['order.viewer']);
         await flushPromises();
 
-        const dateRanges = wrapper.get('#sw-field--selectedRange').findAll('option');
+        const dateRanges = wrapper.getComponent({ name: 'mt-select' }).props('options');
 
-        expect(dateRanges.at(dateRanges.length - 2).text()).toBe('["sw-dashboard.monthStats.dateRanges.72Hours"]');
-        expect(dateRanges.at(dateRanges.length - 1).text()).toBe('["sw-dashboard.monthStats.dateRanges.90Days"]');
+        expect(dateRanges.at(dateRanges.length - 2)).toEqual({
+            value: '72Hours',
+            label: '["sw-dashboard.monthStats.dateRanges.72Hours"]',
+        });
+        expect(dateRanges.at(dateRanges.length - 1)).toEqual({
+            value: '90Days',
+            label: '["sw-dashboard.monthStats.dateRanges.90Days"]',
+        });
     });
 });

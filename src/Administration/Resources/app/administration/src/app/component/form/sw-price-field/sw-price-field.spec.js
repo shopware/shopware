@@ -46,10 +46,7 @@ const defaultPrice = {
 // initial component setup
 const setup = async (propOverride) => {
     const props = {
-        value: [
-            dollarPrice,
-            euroPrice,
-        ],
+        value: [dollarPrice, euroPrice],
         taxRate,
         currency,
         defaultPrice,
@@ -143,10 +140,7 @@ describe('components/form/sw-price-field', () => {
 
         expect(wrapper.vm.isInherited).toBeTruthy();
         await wrapper.setProps({
-            value: [
-                dollarPrice,
-                euroPrice,
-            ],
+            value: [dollarPrice, euroPrice],
         });
         expect(wrapper.vm.isInherited).toBeFalsy();
     });
@@ -247,32 +241,41 @@ describe('components/form/sw-price-field', () => {
         expect(convertGrossToNet).toHaveBeenCalled();
     });
 
-    it('should recalculate the net value when the gross number field emits an "input-change" event', async () => {
-        const wrapper = await setup({ allowEmpty: false });
-        const convertGrossToNet = jest.spyOn(wrapper.vm, 'convertGrossToNet');
-        await wrapper.setProps({
-            value: [euroPrice],
-            inherited: false,
+    /**
+     * Linked net and gross prices only recalculated on blur, so a quick save stored mismatched prices.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15121
+     */
+    describe('linked price recalculation on input', () => {
+        /** @regression */
+        it('should recalculate the net value when the gross number field emits an "input-change" event', async () => {
+            const wrapper = await setup({ allowEmpty: false });
+            const convertGrossToNet = jest.spyOn(wrapper.vm, 'convertGrossToNet');
+            await wrapper.setProps({
+                value: [euroPrice],
+                inherited: false,
+            });
+
+            await wrapper.findComponent('.sw-price-field__gross').vm.$emit('input-change', euroPrice.gross);
+            jest.runAllTimers();
+
+            expect(convertGrossToNet).toHaveBeenCalled();
         });
 
-        await wrapper.findComponent('.sw-price-field__gross').vm.$emit('input-change', euroPrice.gross);
-        jest.runAllTimers();
+        /** @regression */
+        it('should recalculate the gross value when the net number field emits an "input-change" event', async () => {
+            const wrapper = await setup({ allowEmpty: false });
+            const convertNetToGross = jest.spyOn(wrapper.vm, 'convertNetToGross');
+            await wrapper.setProps({
+                value: [euroPrice],
+                inherited: false,
+            });
 
-        expect(convertGrossToNet).toHaveBeenCalled();
-    });
+            await wrapper.findComponent('.sw-price-field__net').vm.$emit('input-change', euroPrice.net);
+            jest.runAllTimers();
 
-    it('should recalculate the gross value when the net number field emits an "input-change" event', async () => {
-        const wrapper = await setup({ allowEmpty: false });
-        const convertNetToGross = jest.spyOn(wrapper.vm, 'convertNetToGross');
-        await wrapper.setProps({
-            value: [euroPrice],
-            inherited: false,
+            expect(convertNetToGross).toHaveBeenCalled();
         });
-
-        await wrapper.findComponent('.sw-price-field__net').vm.$emit('input-change', euroPrice.net);
-        jest.runAllTimers();
-
-        expect(convertNetToGross).toHaveBeenCalled();
     });
 
     it('should not emit update:value event on price gross change', async () => {
@@ -301,32 +304,46 @@ describe('components/form/sw-price-field', () => {
         expect(wrapper.emitted('update:value')).toBeFalsy();
     });
 
-    it('should have the typed gross value after input change and after debounce time', async () => {
-        const wrapper = await setup({ allowEmpty: true });
-        await wrapper.setProps({
-            value: [euroPrice],
-            inherited: false,
+    /**
+     * The first price entered for a new product was cleared after typing.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3930
+     */
+    describe('first typed price', () => {
+        /** @regression */
+        it('should have the typed gross value after input change and after debounce time', async () => {
+            const wrapper = await setup({ allowEmpty: true });
+            await wrapper.setProps({
+                value: [euroPrice],
+                inherited: false,
+            });
+
+            wrapper.vm.onPriceGrossInputChange(euroPrice.gross);
+            jest.runAllTimers();
+
+            expect(wrapper.vm.priceForCurrency.gross).toBe(euroPrice.gross);
         });
 
-        wrapper.vm.onPriceGrossInputChange(euroPrice.gross);
-        jest.runAllTimers();
+        /** @regression */
+        it('should have the typed net value after input change and after debounce time', async () => {
+            const wrapper = await setup({ allowEmpty: true });
+            await wrapper.setProps({
+                value: [euroPrice],
+                inherited: false,
+            });
 
-        expect(wrapper.vm.priceForCurrency.gross).toBe(euroPrice.gross);
-    });
+            wrapper.vm.onPriceNetInputChange(euroPrice.net);
+            jest.runAllTimers();
 
-    it('should have the typed net value after input change and after debounce time', async () => {
-        const wrapper = await setup({ allowEmpty: true });
-        await wrapper.setProps({
-            value: [euroPrice],
-            inherited: false,
+            expect(wrapper.vm.priceForCurrency.net).toBe(euroPrice.net);
         });
-
-        wrapper.vm.onPriceNetInputChange(euroPrice.net);
-        jest.runAllTimers();
-
-        expect(wrapper.vm.priceForCurrency.net).toBe(euroPrice.net);
     });
 
+    /**
+     * Decimal input in price fields was lost when typing slower than the debounce.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3422
+     */
     it('should cancel the debounce timer when the number field emits "ends-with-decimal-separator" event', async () => {
         const wrapper = await setup();
 
@@ -334,7 +351,7 @@ describe('components/form/sw-price-field', () => {
         await wrapper.findByPlaceholder('sw-product.priceForm.placeholderPriceGross').setValue('123');
 
         // Wait for the debounce timer to start
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // Type a number with a decimal separator at the end
         await wrapper.findByPlaceholder('sw-product.priceForm.placeholderPriceGross').setValue('123.');
@@ -348,5 +365,85 @@ describe('components/form/sw-price-field', () => {
 
         // Check if the input field value still contains the decimal separator
         expect(wrapper.findByPlaceholder('sw-product.priceForm.placeholderPriceGross').element.value).toBe('123.');
+    });
+
+    describe('conversion of the value 0', () => {
+        let calculatePrice;
+
+        beforeEach(() => {
+            calculatePrice = jest.fn(({ price, output }) => {
+                const tax = output === 'gross' ? price - price / 1.07 : price * 0.07;
+
+                return Promise.resolve({ data: { calculatedTaxes: [{ tax }] } });
+            });
+
+            Shopware.Application.getContainer = () => ({
+                apiService: { getByName: () => ({ calculatePrice }) },
+            });
+        });
+
+        const nonZeroPrice = { gross: 10.7, net: 10 };
+
+        const setupWithPrice = (price) => setup({ value: [{ currencyId: currency.id, ...price }] });
+
+        const settle = async () => {
+            jest.runAllTimers();
+            await flushPromises();
+        };
+
+        /**
+         * Setting a linked price to 0 left the old counterpart value in place.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20259
+         */
+        it.each([
+            { changed: 'gross', converted: 'net' },
+            { changed: 'net', converted: 'gross' },
+        ])('should set the linked $converted value to 0 when 0 is typed into $changed', async ({ changed, converted }) => {
+            const wrapper = await setupWithPrice({ ...nonZeroPrice, linked: true });
+
+            await wrapper.find(`.sw-price-field__${changed} input`).setValue('0');
+            await settle();
+
+            expect(wrapper.vm.priceForCurrency[changed]).toBe(0);
+            expect(wrapper.vm.priceForCurrency[converted]).toBe(0);
+        });
+
+        it.each([
+            { changed: 'gross', converted: 'net', expectedAtStep: 0.01 / 1.07 },
+            { changed: 'net', converted: 'gross', expectedAtStep: 0.01 * 1.07 },
+        ])(
+            'should update the linked $converted value when $changed is stepped from 0.01 back to 0 with the arrow keys',
+            async ({ changed, converted, expectedAtStep }) => {
+                const wrapper = await setupWithPrice({ gross: 0, net: 0, linked: true });
+                const input = wrapper.find(`.sw-price-field__${changed} input`);
+
+                await input.trigger('keydown', { key: 'ArrowUp' });
+                await settle();
+
+                expect(wrapper.vm.priceForCurrency[changed]).toBe(0.01);
+                expect(wrapper.vm.priceForCurrency[converted]).toBeCloseTo(expectedAtStep, 10);
+
+                await input.trigger('keydown', { key: 'ArrowDown' });
+                await settle();
+
+                expect(wrapper.vm.priceForCurrency[changed]).toBe(0);
+                expect(wrapper.vm.priceForCurrency[converted]).toBe(0);
+            },
+        );
+
+        it.each([
+            { changed: 'gross', converted: 'net' },
+            { changed: 'net', converted: 'gross' },
+        ])('should keep the unlinked $converted value when $changed is set to 0', async ({ changed, converted }) => {
+            const wrapper = await setupWithPrice({ ...nonZeroPrice, linked: false });
+
+            await wrapper.find(`.sw-price-field__${changed} input`).setValue('0');
+            await settle();
+
+            expect(wrapper.vm.priceForCurrency[changed]).toBe(0);
+            expect(wrapper.vm.priceForCurrency[converted]).toBe(nonZeroPrice[converted]);
+            expect(calculatePrice).not.toHaveBeenCalled();
+        });
     });
 });

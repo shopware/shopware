@@ -7,6 +7,7 @@
 import VariantsGenerator from 'src/module/sw-product/helper/sw-products-variants-generator';
 import EntityFactory from 'src/core/data/entity-factory.data';
 import entitySchemaMock from 'src/../test/_mocks_/entity-schema.json';
+import { deprecations } from 'test/_helper_/deprecations';
 
 /** fixtures */
 import currencies from './_mocks/testCurriencies.json';
@@ -18,14 +19,9 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
     let variantsGenerator;
 
     beforeAll(() => {
-        Object.entries(entitySchemaMock).forEach(
-            ([
-                entityName,
-                entityDefinition,
-            ]) => {
-                Shopware.EntityDefinition.add(entityName, entityDefinition);
-            },
-        );
+        Object.entries(entitySchemaMock).forEach(([entityName, entityDefinition]) => {
+            Shopware.EntityDefinition.add(entityName, entityDefinition);
+        });
 
         Shopware.Service().register('syncService', () => {
             return {
@@ -42,11 +38,6 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
                 },
             };
         });
-        Shopware.Service().register('cacheApiService', () => {
-            return {
-                indexProducts() {},
-            };
-        });
         variantsGenerator = new VariantsGenerator();
     });
 
@@ -60,6 +51,21 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         return productEntity;
     }
 
+    function createProductEntityWithListingConfig(originConfig, variantListingConfig = originConfig) {
+        const productEntity = entityFactory.create('product', 'product-123');
+
+        productEntity.getOrigin().variantListingConfig = originConfig;
+        productEntity.getDraft().variantListingConfig = originConfig;
+        productEntity.variantListingConfig = variantListingConfig;
+
+        return productEntity;
+    }
+
+    /**
+     * Negative price surcharges in the variant generator were ignored.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8036
+     */
     it('should not filter variants with positive or negative prices', async () => {
         const expectedCreateQueue = [
             {
@@ -231,11 +237,7 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
     });
 
     it('should filter variants correctly', async () => {
-        const newVariations = [
-            [
-                'e10fed21a07149958427cb5339ee4c31',
-            ],
-        ];
+        const newVariations = [['e10fed21a07149958427cb5339ee4c31']];
 
         const variationOnServer = {
             '455ff20cec764a2aab42d2282d08456c': {
@@ -257,21 +259,17 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
 
         expect(variants).toEqual({
             createQueue: [],
-            deleteQueue: [
-                '455ff20cec764a2aab42d2282d08456c',
-            ],
+            deleteQueue: ['455ff20cec764a2aab42d2282d08456c'],
         });
     });
 
+    /**
+     * Regenerating variants ignored newly added exclusions and kept the excluded variants.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16589
+     */
     it('should delete existing variants matching newly added restrictions', async () => {
-        const newVariations = [
-            [
-                'd6e90b99fe4842d487b53b59e50491a4',
-            ],
-            [
-                'e10fed21a07149958427cb5339ee4c31',
-            ],
-        ];
+        const newVariations = [['d6e90b99fe4842d487b53b59e50491a4'], ['e10fed21a07149958427cb5339ee4c31']];
 
         const variationOnServer = {
             '455ff20cec764a2aab42d2282d08456c': {
@@ -308,9 +306,7 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
 
         expect(variants).toEqual({
             createQueue: [],
-            deleteQueue: [
-                'a6ebe32c706b4a16a69041b31df5d7fb',
-            ],
+            deleteQueue: ['a6ebe32c706b4a16a69041b31df5d7fb'],
         });
     });
 
@@ -318,27 +314,23 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         const mockCreateQueue = [
             {
                 parentId: 'parent1',
-                options: [
-                    { id: 'option1' },
-                    { id: 'option2' },
-                ],
+                options: [{ id: 'option1' }, { id: 'option2' }],
             },
             {
                 parentId: 'parent1',
-                options: [
-                    { id: 'option1' },
-                    { id: 'option3' },
-                ],
+                options: [{ id: 'option1' }, { id: 'option3' }],
             },
             {
                 parentId: 'parent1',
-                options: [
-                    { id: 'option2' },
-                    { id: 'option3' },
-                ],
+                options: [{ id: 'option2' }, { id: 'option3' }],
             },
         ];
 
+        /**
+         * Generating variants crashed when the stored variant restrictions were not an array.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/12985
+         */
         it('should return createQueue when variantRestrictions is not an array', () => {
             variantsGenerator.product = { variantRestrictions: null };
             expect(variantsGenerator.filterRestrictions(mockCreateQueue)).toEqual(mockCreateQueue);
@@ -358,14 +350,17 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
             expect(variantsGenerator.filterRestrictions(mockCreateQueue)).toEqual(mockCreateQueue);
         });
 
+        /**
+         * Restrictions with empty options broke variant generation instead of being ignored.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/12985
+         */
         it('should return createQueue when all restrictions have empty options', () => {
             variantsGenerator.product = {
                 variantRestrictions: [
                     {
                         id: 'restriction1',
-                        values: [
-                            { id: 'value1', group: 'group1', options: [] },
-                        ],
+                        values: [{ id: 'value1', group: 'group1', options: [] }],
                     },
                     {
                         id: 'restriction2',
@@ -376,6 +371,11 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
             expect(variantsGenerator.filterRestrictions(mockCreateQueue)).toEqual(mockCreateQueue);
         });
 
+        /**
+         * Malformed or empty restrictions broke variant generation instead of being ignored.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/12985
+         */
         it('should filter out malformed restrictions and process valid ones', () => {
             variantsGenerator.product = {
                 variantRestrictions: [
@@ -405,17 +405,11 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
             expect(result).toEqual([
                 {
                     parentId: 'parent1',
-                    options: [
-                        { id: 'option1' },
-                        { id: 'option3' },
-                    ],
+                    options: [{ id: 'option1' }, { id: 'option3' }],
                 },
                 {
                     parentId: 'parent1',
-                    options: [
-                        { id: 'option2' },
-                        { id: 'option3' },
-                    ],
+                    options: [{ id: 'option2' }, { id: 'option3' }],
                 },
             ]);
         });
@@ -438,17 +432,11 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
             expect(result).toEqual([
                 {
                     parentId: 'parent1',
-                    options: [
-                        { id: 'option1' },
-                        { id: 'option2' },
-                    ],
+                    options: [{ id: 'option1' }, { id: 'option2' }],
                 },
                 {
                     parentId: 'parent1',
-                    options: [
-                        { id: 'option2' },
-                        { id: 'option3' },
-                    ],
+                    options: [{ id: 'option2' }, { id: 'option3' }],
                 },
             ]);
         });
@@ -481,6 +469,11 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
             syncSpy.mockRestore();
         });
 
+        /**
+         * New variant exclusions were not saved, so the old exclusions came back.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/16589
+         */
         it('should upsert product variant restrictions', async () => {
             const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
             const variantRestrictions = [
@@ -514,7 +507,7 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
                     },
                 ],
                 {},
-                { 'single-operation': 1 },
+                { 'indexing-behavior': 'disable-indexing' },
             );
 
             const calledRestrictions = syncSpy.mock.calls[0][0][0].payload[0].variantRestrictions;
@@ -578,289 +571,146 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         });
     });
 
-    describe('saveConfiguratorSettings', () => {
-        it('should resolve immediately when configuratorSettings is null', async () => {
-            const result = await variantsGenerator.saveConfiguratorSettings(null);
-            expect(result).toBeUndefined();
+    describe('saveVariantListingConfig', () => {
+        it('should apply the main product default for completely new variant products', async () => {
+            const newProduct = JSON.parse(JSON.stringify(product));
+            newProduct.variantListingConfig = null;
+
+            await new Promise((resolve) => {
+                variantsGenerator.once('queues', resolve);
+                variantsGenerator.generateVariants(currencies, newProduct);
+            });
+
+            expect(newProduct.variantListingConfig).toEqual({ displayParent: true });
         });
 
-        it('should resolve immediately when configuratorSettings is empty', async () => {
-            const result = await variantsGenerator.saveConfiguratorSettings([]);
-            expect(result).toBeUndefined();
+        it('should apply the main product default when nothing was saved for a product created in the administration', async () => {
+            const newProduct = JSON.parse(JSON.stringify(product));
+            newProduct.variantListingConfig = { displayParent: null, mainVariantId: null, configuratorGroupConfig: null };
+
+            await new Promise((resolve) => {
+                variantsGenerator.once('queues', resolve);
+                variantsGenerator.generateVariants(currencies, newProduct);
+            });
+
+            expect(newProduct.variantListingConfig).toEqual({ displayParent: true });
         });
 
-        it('should call syncService.sync with upsert action and cloned settings', async () => {
+        /**
+         * Generating variants overwrote the saved variant listing presentation.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/21036
+         */
+        it.each([
+            ['a variant', { displayParent: false, mainVariantId: null, configuratorGroupConfig: null }],
+            ['a main variant', { displayParent: null, mainVariantId: 'variant-id', configuratorGroupConfig: null }],
+            ['expanded variants', { displayParent: null, mainVariantId: null, configuratorGroupConfig: [] }],
+        ])('should keep the saved presentation of %s when generating variants', async (_, variantListingConfig) => {
+            const existingProduct = JSON.parse(JSON.stringify(product));
+            existingProduct.variantListingConfig = { ...variantListingConfig };
+
+            await new Promise((resolve) => {
+                variantsGenerator.once('queues', resolve);
+                variantsGenerator.generateVariants(currencies, existingProduct);
+            });
+
+            expect(existingProduct.variantListingConfig).toEqual(variantListingConfig);
+        });
+
+        it('should resolve immediately when product is missing', async () => {
+            variantsGenerator.product = null;
+            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync');
+
+            const result = await variantsGenerator.saveVariantListingConfig();
+
+            expect(result).toBeUndefined();
+            expect(syncSpy).not.toHaveBeenCalled();
+
+            syncSpy.mockRestore();
+        });
+
+        it('should resolve immediately when the variant listing config is not set', async () => {
+            variantsGenerator.product = createProductEntityWithListingConfig(null);
+            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync');
+
+            const result = await variantsGenerator.saveVariantListingConfig();
+
+            expect(result).toBeUndefined();
+            expect(syncSpy).not.toHaveBeenCalled();
+
+            syncSpy.mockRestore();
+        });
+
+        /**
+         * The default listing config applied during variant generation was never saved.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/18535
+         */
+        it('should upsert the variant listing config default applied during the generation', async () => {
             const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
+            const variantListingConfig = { displayParent: true };
 
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
+            variantsGenerator.product = createProductEntityWithListingConfig(null, variantListingConfig);
 
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'option-1',
-                    mediaId: 'media-1',
-                    position: 1,
-                    price: { gross: 10, net: 8.4 },
-                    customFields: { foo: 'bar' },
-                    isNew: () => false,
-                },
-                {
-                    id: 'setting-2',
-                    optionId: 'option-2',
-                    isNew: () => false,
-                },
-            ];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings);
+            await variantsGenerator.saveVariantListingConfig();
 
             expect(syncSpy).toHaveBeenCalledWith(
                 [
                     {
-                        entity: 'product_configurator_setting',
+                        entity: 'product',
                         action: 'upsert',
-                        payload: expect.arrayContaining([
-                            expect.objectContaining({
-                                id: 'setting-1',
-                                productId: 'product-123',
-                                optionId: 'option-1',
-                            }),
-                            expect.objectContaining({
-                                id: 'setting-2',
-                                productId: 'product-123',
-                                optionId: 'option-2',
-                            }),
-                        ]),
+                        payload: [
+                            {
+                                id: 'product-123',
+                                variantListingConfig,
+                            },
+                        ],
                     },
                 ],
                 {},
-                { 'single-operation': 1 },
+                { 'indexing-behavior': 'use-queue-indexing' },
             );
 
-            syncSpy.mockRestore();
-        });
-
-        it('should always set productId to current product', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'current-product-id',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'option-1',
-                    productId: 'old-product-id', // Should be overwritten
-                    isNew: () => false,
-                },
-            ];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings);
-
-            const calledPayload = syncSpy.mock.calls[0][0][0].payload[0];
-            expect(calledPayload.productId).toBe('current-product-id');
+            const calledConfig = syncSpy.mock.calls[0][0][0].payload[0].variantListingConfig;
+            expect(calledConfig).not.toBe(variantListingConfig);
 
             syncSpy.mockRestore();
         });
 
-        it('should clone settings to avoid mutating original data', async () => {
+        it('should resolve immediately when the variant listing config did not change', async () => {
             const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
 
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
+            variantsGenerator.product = createProductEntityWithListingConfig({
+                displayParent: null,
+                mainVariantId: null,
+                configuratorGroupConfig: [
+                    {
+                        id: 'group-1',
+                        representation: 'box',
+                        expressionForListings: true,
+                    },
+                ],
+            });
 
-            const originalSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'option-1',
-                    productId: 'original-product-id',
-                    isNew: () => false,
-                },
-            ];
+            const result = await variantsGenerator.saveVariantListingConfig();
 
-            await variantsGenerator.saveConfiguratorSettings(originalSettings);
-
-            expect(originalSettings[0].productId).toBe('original-product-id');
-
-            syncSpy.mockRestore();
-        });
-
-        it('should always include existing settings (isNew returns false) regardless of createQueue', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'option-1',
-                    isNew: () => false,
-                },
-                {
-                    id: 'setting-2',
-                    optionId: 'option-2',
-                    isNew: () => false,
-                },
-            ];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings, []);
-
-            const calledPayload = syncSpy.mock.calls[0][0][0].payload;
-
-            expect(calledPayload).toHaveLength(2);
-            expect(calledPayload[0].optionId).toBe('option-1');
-            expect(calledPayload[1].optionId).toBe('option-2');
-
-            syncSpy.mockRestore();
-        });
-
-        it('should filter out falsely new settings not in createQueue', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'existing-option',
-                    isNew: () => true,
-                },
-                {
-                    id: 'setting-2',
-                    optionId: 'real-existing-option',
-                    isNew: () => false,
-                },
-            ];
-
-            const createQueue = [];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings, createQueue);
-
-            const calledPayload = syncSpy.mock.calls[0][0][0].payload;
-
-            expect(calledPayload).toHaveLength(1);
-            expect(calledPayload[0].optionId).toBe('real-existing-option');
-
-            syncSpy.mockRestore();
-        });
-
-        it('should include truly new settings that are in createQueue', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'new-option-1',
-                    isNew: () => true,
-                },
-                {
-                    id: 'setting-2',
-                    optionId: 'new-option-2',
-                    isNew: () => true,
-                },
-                {
-                    id: 'setting-3',
-                    optionId: 'existing-option',
-                    isNew: () => false,
-                },
-            ];
-
-            const createQueue = [
-                {
-                    options: [
-                        { id: 'new-option-1' },
-                        { id: 'new-option-2' },
-                    ],
-                },
-            ];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings, createQueue);
-
-            const calledPayload = syncSpy.mock.calls[0][0][0].payload;
-
-            expect(calledPayload).toHaveLength(3);
-
-            syncSpy.mockRestore();
-        });
-
-        it('should include existing and new-in-queue settings and filter out new-not-in-queue', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-existing',
-                    optionId: 'option-existing',
-                    isNew: () => false,
-                },
-                {
-                    id: 'setting-new-in-queue',
-                    optionId: 'option-new-in-queue',
-                    isNew: () => true,
-                },
-                {
-                    id: 'setting-new-not-in-queue',
-                    optionId: 'option-new-not-in-queue',
-                    isNew: () => true,
-                },
-            ];
-
-            const createQueue = [
-                {
-                    options: [{ id: 'option-new-in-queue' }],
-                },
-            ];
-
-            await variantsGenerator.saveConfiguratorSettings(mockSettings, createQueue);
-
-            const calledPayload = syncSpy.mock.calls[0][0][0].payload;
-
-            expect(calledPayload).toHaveLength(2);
-            expect(calledPayload.map((s) => s.optionId).sort()).toEqual([
-                'option-existing',
-                'option-new-in-queue',
-            ]);
-
-            syncSpy.mockRestore();
-        });
-
-        it('should resolve immediately when all settings are filtered out', async () => {
-            const syncSpy = jest.spyOn(variantsGenerator.syncService, 'sync').mockResolvedValue({});
-
-            variantsGenerator.product = {
-                id: 'product-123',
-            };
-
-            const mockSettings = [
-                {
-                    id: 'setting-1',
-                    optionId: 'existing-option',
-                    isNew: () => true,
-                },
-            ];
-
-            const createQueue = [];
-
-            const result = await variantsGenerator.saveConfiguratorSettings(mockSettings, createQueue);
-
-            expect(syncSpy).not.toHaveBeenCalled();
             expect(result).toBeUndefined();
+            expect(syncSpy).not.toHaveBeenCalled();
 
             syncSpy.mockRestore();
+        });
+    });
+
+    describe('indexProducts', () => {
+        // @deprecated tag:v6.8.0 - The test will be removed with indexProducts()
+        it.deprecated('v6.8.0.0')('should report the deprecation and still request the indexing', () => {
+            const generator = new VariantsGenerator();
+            generator.cacheService = { indexProducts: jest.fn() };
+
+            generator.indexProducts(['product-id']);
+
+            expect(deprecations).toHaveTriggered('VariantsGenerator.indexProducts() is deprecated');
+            expect(generator.cacheService.indexProducts).toHaveBeenCalledWith(['product-id']);
         });
     });
 });

@@ -8,12 +8,14 @@ use Shopware\Core\Content\Product\SalesChannel\Listing\Filter;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\ManufacturerListingFilterHandler;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\EntityAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(ManufacturerListingFilterHandler::class)]
 class ManufacturerFilterHandlerTest extends TestCase
 {
@@ -89,8 +91,8 @@ class ManufacturerFilterHandlerTest extends TestCase
         $criteriaFilter = $filter->getFilter();
         static::assertInstanceOf(EqualsAnyFilter::class, $criteriaFilter);
         static::assertSame('product.manufacturerId', $criteriaFilter->getField());
-        static::assertEmpty($criteriaFilter->getValue());
+        static::assertCount(0, $criteriaFilter->getValue());
 
-        static::assertEmpty($filter->getValues());
+        static::assertSame([], $filter->getValues());
     }
 }

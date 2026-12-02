@@ -10,15 +10,18 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\Snippet\SnippetService;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Translation\Formatter\MessageFormatter;
 use Symfony\Component\Translation\Formatter\MessageFormatterInterface;
 use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\Translator as SymfonyTranslator;
@@ -27,6 +30,7 @@ use Symfony\Contracts\Cache\CacheInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(Translator::class)]
 class TranslatorTest extends TestCase
 {
@@ -81,9 +85,8 @@ class TranslatorTest extends TestCase
             static::createStub(CacheTagCollector::class),
         );
 
-        $item = new CacheItem();
-        $property = new \ReflectionProperty(CacheItem::class, 'isTaggable');
-        $property->setValue($item, true);
+        // Items handed out by a tag-aware pool accept tags, which the catalogue loader adds
+        $item = (new TagAwareAdapter(new ArrayAdapter()))->getItem('translation');
 
         $cache->expects($expectedCacheKey ? $this->once() : $this->never())->method('get')->willReturnCallback(static function (string $key, callable $callback) use ($expectedCacheKey, $item) {
             static::assertSame($expectedCacheKey, $key);
@@ -94,9 +97,6 @@ class TranslatorTest extends TestCase
         if ($injectSalesChannelId) {
             $translator->injectSettings($injectSalesChannelId, Uuid::randomHex(), 'en-GB', Context::createDefaultContext());
         }
-
-        $snippetSetIdProp = new \ReflectionProperty(Translator::class, 'snippetSetId');
-        $snippetSetIdProp->setValue($translator, $snippetSetId);
 
         // No snippet is added
         if ($expectedCacheKey === null) {
@@ -190,6 +190,86 @@ class TranslatorTest extends TestCase
         static::assertSame($domainSnippetSetId, $translator->getSnippetSetId('en-GB'));
     }
 
+    public function testTranslationWithoutInjectionDoesNotLookLikeInjectedSettings(): void
+    {
+        $resolvedSnippetSetId = Uuid::randomHex();
+        $injectedSnippetSetId = Uuid::randomHex();
+
+        $decorated = static::createStub(SymfonyTranslator::class);
+        $decorated->method('getCatalogue')->willReturn(new MessageCatalogue('en-GB', [
+            'messages' => ['document.date' => 'Date %date%'],
+        ]));
+        $decorated->method('getLocale')->willReturn('en-GB');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$resolvedSnippetSetId]);
+
+        $snippetService = static::createStub(SnippetService::class);
+        $snippetService->method('findSnippetSetId')->willReturn($injectedSnippetSetId);
+        $snippetService->method('getStorefrontSnippets')->willReturn([]);
+
+        $cacheTagCollector = $this->createMock(CacheTagCollector::class);
+        $cacheTagCollector->expects($this->once())
+            ->method('addTag')
+            ->with(Translator::tag($resolvedSnippetSetId));
+
+        $translator = new Translator(
+            $decorated,
+            new RequestStack(),
+            new TagAwareAdapter(new ArrayAdapter()),
+            new MessageFormatter(),
+            'prod',
+            $connection,
+            static::createStub(LanguageLocaleCodeProvider::class),
+            $snippetService,
+            $cacheTagCollector,
+        );
+
+        // A plain translation, e.g. by an extension in CLI context, resolves the snippet set of the current locale
+        static::assertSame('Date 2000-01-01', $translator->trans('document.date', ['%date%' => '2000-01-01']));
+        static::assertNull($translator->getSnippetSetId(), 'A resolved snippet set must not be reported as injected setting');
+
+        $translator->injectSettings(TestDefaults::SALES_CHANNEL, Defaults::LANGUAGE_SYSTEM, 'de-DE', Context::createDefaultContext());
+        static::assertSame($injectedSnippetSetId, $translator->getSnippetSetId());
+
+        $translator->resetInjection();
+        static::assertNull($translator->getSnippetSetId());
+    }
+
+    public function testInjectedSnippetSetIsUsedAfterSameLocaleWasResolvedWithoutInjection(): void
+    {
+        $defaultSnippetSetId = Uuid::randomHex();
+        $injectedSnippetSetId = Uuid::randomHex();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$defaultSnippetSetId, $injectedSnippetSetId]);
+
+        $snippetService = static::createStub(SnippetService::class);
+        $snippetService->method('findSnippetSetId')->willReturn($injectedSnippetSetId);
+        $snippetService->method('getStorefrontSnippets')->willReturn([]);
+
+        $translator = new Translator(
+            static::createStub(SymfonyTranslator::class),
+            new RequestStack(),
+            new TagAwareAdapter(new ArrayAdapter()),
+            static::createStub(MessageFormatterInterface::class),
+            'prod',
+            $connection,
+            static::createStub(LanguageLocaleCodeProvider::class),
+            $snippetService,
+            static::createStub(CacheTagCollector::class),
+        );
+
+        // A plain translation resolves the first snippet set of the locale
+        static::assertSame($defaultSnippetSetId, $translator->getSnippetSetId('en-GB'));
+
+        $translator->injectSettings(TestDefaults::SALES_CHANNEL, Defaults::LANGUAGE_SYSTEM, 'en-GB', Context::createDefaultContext());
+        static::assertSame($injectedSnippetSetId, $translator->getSnippetSetId('en-GB'));
+
+        $translator->resetInjection();
+        static::assertSame($defaultSnippetSetId, $translator->getSnippetSetId('en-GB'));
+    }
+
     public function testResetRestoresConfiguredFallbackLocalesAndLocale(): void
     {
         $decorated = $this->createMock(SymfonyTranslator::class);
@@ -217,6 +297,49 @@ class TranslatorTest extends TestCase
         );
 
         $translator->reset();
+    }
+
+    public function testInjectedSalesChannelsWithTheSameSnippetSetGetTheirOwnThemeSnippets(): void
+    {
+        $snippetSetId = Uuid::randomHex();
+        $salesChannelA = Uuid::randomHex();
+        $salesChannelB = Uuid::randomHex();
+        $snippetLoads = [];
+        $translator = $this->createTranslatorWithSnippetsPerSalesChannel(
+            $snippetSetId,
+            [$salesChannelA => 'Label of theme A', $salesChannelB => 'Label of theme B'],
+            $snippetLoads,
+        );
+
+        $translator->injectSettings($salesChannelA, Defaults::LANGUAGE_SYSTEM, 'en-GB', Context::createDefaultContext());
+        static::assertSame('Label of theme A', $translator->trans('theme.label'));
+        $translator->resetInjection();
+
+        $translator->injectSettings($salesChannelB, Defaults::LANGUAGE_SYSTEM, 'en-GB', Context::createDefaultContext());
+        static::assertSame('Label of theme B', $translator->trans('theme.label'));
+        $translator->resetInjection();
+
+        static::assertSame([$salesChannelA, $salesChannelB], $snippetLoads);
+    }
+
+    public function testRepeatedInjectionOfTheSameSalesChannelReusesTheMergedCatalogue(): void
+    {
+        $snippetSetId = Uuid::randomHex();
+        $salesChannelId = Uuid::randomHex();
+        $snippetLoads = [];
+        $translator = $this->createTranslatorWithSnippetsPerSalesChannel(
+            $snippetSetId,
+            [$salesChannelId => 'Label of the theme'],
+            $snippetLoads,
+        );
+
+        for ($i = 0; $i < 3; ++$i) {
+            $translator->injectSettings($salesChannelId, Defaults::LANGUAGE_SYSTEM, 'en-GB', Context::createDefaultContext());
+            static::assertSame('Label of the theme', $translator->trans('theme.label'));
+            $translator->resetInjection();
+        }
+
+        static::assertSame([$salesChannelId], $snippetLoads);
     }
 
     /**
@@ -312,6 +435,44 @@ class TranslatorTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, string> $labelBySalesChannel
+     * @param list<string> $snippetLoads
+     */
+    private function createTranslatorWithSnippetsPerSalesChannel(string $snippetSetId, array $labelBySalesChannel, array &$snippetLoads): Translator
+    {
+        $decorated = static::createStub(SymfonyTranslator::class);
+        $decorated->method('getCatalogue')->willReturnCallback(
+            static fn (): MessageCatalogue => new MessageCatalogue('en-GB', ['messages' => ['theme.label' => 'core']])
+        );
+        $decorated->method('getLocale')->willReturn('en-GB');
+
+        $snippetService = static::createStub(SnippetService::class);
+        $snippetService->method('findSnippetSetId')->willReturn($snippetSetId);
+        $snippetService->method('getStorefrontSnippets')->willReturnCallback(
+            static function (MessageCatalogue $catalogue, string $setId, ?string $locale, string $salesChannelId) use ($labelBySalesChannel, &$snippetLoads): array {
+                $snippetLoads[] = $salesChannelId;
+
+                return ['theme.label' => $labelBySalesChannel[$salesChannelId] ?? 'unknown'];
+            }
+        );
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$snippetSetId]);
+
+        return new Translator(
+            $decorated,
+            new RequestStack(),
+            new TagAwareAdapter(new ArrayAdapter()),
+            new MessageFormatter(),
+            'prod',
+            $connection,
+            static::createStub(LanguageLocaleCodeProvider::class),
+            $snippetService,
+            static::createStub(CacheTagCollector::class),
+        );
+    }
+
     private static function createRequest(?string $salesChannelId, ?string $snippetSetId): Request
     {
         return new Request(
@@ -338,9 +499,11 @@ class ArrayCache implements CacheInterface
     }
 
     /**
+     * @param array<string, mixed>|null $metadata
+     *
      * @return array{}
      */
-    public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
+    public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): array
     {
         return $this->cacheItems[$key];
     }

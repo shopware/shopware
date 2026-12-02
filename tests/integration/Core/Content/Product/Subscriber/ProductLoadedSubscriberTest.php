@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\ListPrice;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CalculatedCheapestPrice;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPrice;
@@ -27,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -36,6 +38,7 @@ use Shopware\Core\Test\TestDefaults;
 /**
  * @internal
  */
+#[Package('inventory')]
 class ProductLoadedSubscriberTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -1123,7 +1126,6 @@ class ProductLoadedSubscriberTest extends TestCase
             ->getEntities()
             ->first();
 
-        /** @var PropertyGroupOptionCollection $options */
         $options = $productEntity->getOptions();
 
         static::assertInstanceOf(PropertyGroupOptionCollection::class, $options);
@@ -1136,7 +1138,7 @@ class ProductLoadedSubscriberTest extends TestCase
     }
 
     /**
-     * @return list<array{array<string, mixed>, list<array<string, string>>}>
+     * @return list<array{array<string, mixed>, list<array<string, string>>, Criteria}>
      */
     public static function optionCases(): array
     {
@@ -1278,6 +1280,12 @@ class ProductLoadedSubscriberTest extends TestCase
 
             // test different tax states
             $context->setTaxState($case->taxState);
+            $displayGross = $case->taxState === CartPrice::TAX_STATE_GROSS;
+            $context->assign(['currentCustomerGroup' => (new CustomerGroupEntity())->assign([
+                'id' => Uuid::randomHex(),
+                'displayGross' => $displayGross,
+                'priceBasis' => $displayGross ? CustomerGroupEntity::PRICE_BASIS_GROSS : CustomerGroupEntity::PRICE_BASIS_NET,
+            ])]);
 
             // create a new product for this case
             $id = $ids->create('product-' . $i);

@@ -3,6 +3,7 @@
 namespace Shopware\Storefront\Theme;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ConnectionException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -10,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Deprecation\BCChange\NewOptionalParameter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Notification\NotificationService;
@@ -30,11 +32,26 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
-#[Package('framework')]
+#[Package('discovery')]
 class ThemeService implements ResetInterface
 {
     public const CONFIG_THEME_COMPILE_ASYNC = 'core.storefrontSettings.asyncThemeCompilation';
     public const STATE_NO_QUEUE = 'state-no-queue';
+
+    /**
+     * Context state that defers applying a theme assignment until its background compile finished.
+     */
+    public const STATE_DEFER_ASSIGNMENT = 'theme-defer-assignment';
+
+    /**
+     * Per-sales-channel config key holding the latest requested theme, to detect superseded compiles.
+     */
+    public const CONFIG_KEY_PENDING_THEME = 'storefront.pendingThemeAssignment';
+
+    /**
+     * Context state that makes `updateTheme()` skip the theme compile, so a caller can compile after committing its transaction.
+     */
+    public const STATE_SKIP_COMPILE = 'theme-skip-compile';
 
     private bool $notified = false;
 
@@ -65,15 +82,19 @@ class ThemeService implements ResetInterface
      * Only compiles a single theme/saleschannel combination.
      * Use `compileThemeById` to compile all dependend saleschannels
      */
+    #[NewOptionalParameter(version: 'v6.8.0', parameterName: 'notifyOnAsyncCompletion', parameterType: 'bool', defaultValue: true, description: 'Whether the user is notified once the asynchronous compilation is completed. Callers compiling several themes or sales channels at once pass true only for the last one, so the user is notified once.')]
     public function compileTheme(
         string $salesChannelId,
         string $themeId,
         Context $context,
         ?StorefrontPluginConfigurationCollection $configurationCollection = null,
-        bool $withAssets = true
+        bool $withAssets = true/* , bool $notifyOnAsyncCompletion = true */
     ): void {
         if ($this->isAsyncCompilation($context)) {
-            $this->handleAsync($salesChannelId, $themeId, $withAssets, $context);
+            /** @deprecated tag:v6.8.0 - Remove next line as $notifyOnAsyncCompletion will become a part of method signature */
+            $notifyOnAsyncCompletion = (bool) (\func_get_args()[5] ?? true);
+
+            $this->handleAsync($salesChannelId, $themeId, $withAssets, $context, notifyOnCompletion: $notifyOnAsyncCompletion);
 
             return;
         }
@@ -88,17 +109,14 @@ class ThemeService implements ResetInterface
             $context
         );
 
-        // refresh the runtime config only if not using the StaticFileConfigLoader (no database)
-        if (!$this->configLoader instanceof StaticFileConfigLoader) {
-            $importMap = null;
-            if ($this->themeCompiler instanceof ThemeCompiler) {
-                $importMap = $this->themeCompiler->buildComponentImportMap(
-                    $configurationCollection ?? $this->extensionRegistry->getConfigurations()
-                );
+        $configurationCollection ??= $this->extensionRegistry->getConfigurations();
 
-                $importMap ??= ['imports' => []];
-            }
+        $importMap = null;
+        if ($this->themeCompiler instanceof ThemeCompiler) {
+            $importMap = $this->themeCompiler->buildComponentImportMap($configurationCollection) ?? ['imports' => []];
+        }
 
+        try {
             $this->themeRuntimeConfigService->refreshRuntimeConfig(
                 $themeId,
                 $themeConfig,
@@ -107,6 +125,12 @@ class ThemeService implements ResetInterface
                 $configurationCollection,
                 $importMap,
             );
+        } catch (ConnectionException $e) {
+            // Static file compilation is also used in database-less build environments; the theme can be compiled,
+            // but the persisted runtime configuration cannot be refreshed without a database connection.
+            if (!$this->configLoader instanceof StaticFileConfigLoader) {
+                throw $e;
+            }
         }
     }
 
@@ -116,7 +140,7 @@ class ThemeService implements ResetInterface
         Context $context,
         ?StorefrontPluginConfigurationCollection $configurationCollection = null
     ): void {
-        if ($this->configLoader instanceof StaticFileConfigLoader || !$this->themeCompiler instanceof ThemeCompiler) {
+        if (!$this->themeCompiler instanceof ThemeCompiler) {
             return;
         }
 
@@ -146,14 +170,17 @@ class ThemeService implements ResetInterface
         bool $withAssets = true
     ): array {
         $mappings = $this->getThemeDependencyMapping($themeId);
+        $lastMapping = $mappings->last();
         $compiledThemeIds = [];
         foreach ($mappings as $mapping) {
+            // like the start, the completion of an async compilation is notified only once
             $this->compileTheme(
                 $mapping->getSalesChannelId(),
                 $mapping->getThemeId(),
                 $context,
                 $configurationCollection ?? $this->extensionRegistry->getConfigurations(),
-                $withAssets
+                $withAssets,
+                $mapping === $lastMapping
             );
 
             $compiledThemeIds[] = $mapping->getThemeId();
@@ -199,12 +226,12 @@ class ThemeService implements ResetInterface
             $data['configValues'] = array_intersect_key($data['configValues'], array_flip($validFields));
         }
 
-        if (\array_key_exists('configValues', $data)) {
-            $this->dispatcher->dispatch(new ThemeConfigChangedEvent($themeId, $data['configValues'], $context));
-        }
+        // The event carries the submitted values, not the merged config built below.
+        $configValuesChanged = \array_key_exists('configValues', $data);
+        $changedConfig = $configValuesChanged ? $data['configValues'] : [];
 
         // This part is not executed if the theme was reset before, because the config values are then empty.
-        if (\array_key_exists('configValues', $data) && $theme->getConfigValues()) {
+        if ($configValuesChanged && $theme->getConfigValues()) {
             $submittedChanges = $data['configValues'];
             $currentConfig = $theme->getConfigValues();
             $data['configValues'] = array_replace_recursive($currentConfig, $data['configValues']);
@@ -221,38 +248,66 @@ class ThemeService implements ResetInterface
 
         $this->themeRepository->update([$data], $context);
 
-        if ($theme->getSalesChannels() === null) {
-            // refresh runtime config here as theme will not be compiled later
-            $this->themeRuntimeConfigService->refreshConfigValues($themeId, $context);
-
-            return;
+        // Dispatch after the write, because listeners such as StaticFileConfigDumper read the theme config from the database.
+        if ($configValuesChanged) {
+            $this->dispatcher->dispatch(new ThemeConfigChangedEvent($themeId, $changedConfig, $context));
         }
 
-        $this->compileThemeById($themeId, $context, null, false);
+        // Administration resets inherited values before saving. Replace that intermediate
+        // runtime configuration even for unassigned themes and descendants compiled asynchronously.
+        $this->themeRuntimeConfigService->refreshConfigValues($themeId, $context);
+
+        if (!$context->hasState(self::STATE_SKIP_COMPILE)) {
+            $this->compileThemeById($themeId, $context, null, false);
+        }
     }
 
     public function assignTheme(string $themeId, string $salesChannelId, Context $context, bool $skipCompile = false): bool
     {
-        RetryableTransaction::transactional($this->connection, function () use ($themeId, $salesChannelId, $context, $skipCompile): void {
-            if (!$skipCompile) {
-                $this->compileTheme($salesChannelId, $themeId, $context);
+        // Mark the requested theme as the sales channel's target for every switch, so a deferred
+        // compile finishing out of order detects it was superseded (also by a synchronous switch)
+        // and the admin can show an in-flight switch. On success it equals the now-live theme, so
+        // nothing shows as pending; on failure it is restored so it never outlives the switch.
+        $previousPendingTheme = $this->configService->getString(self::CONFIG_KEY_PENDING_THEME, $salesChannelId);
+        $this->configService->set(self::CONFIG_KEY_PENDING_THEME, $themeId, $salesChannelId, false);
+
+        try {
+            // Deferred switch: apply the mapping only after compiling, so the storefront keeps
+            // serving the current theme. Other callers apply synchronously.
+            if (!$skipCompile && $context->hasState(self::STATE_DEFER_ASSIGNMENT) && $this->isAsyncCompilation($context)) {
+                $this->handleAsync($salesChannelId, $themeId, true, $context, true);
+
+                return true;
             }
 
-            $this->themeSalesChannelRepository->upsert([[
-                'themeId' => $themeId,
-                'salesChannelId' => $salesChannelId,
-            ]], $context);
-        });
+            RetryableTransaction::transactional($this->connection, function () use ($themeId, $salesChannelId, $context, $skipCompile): void {
+                if (!$skipCompile) {
+                    $this->compileTheme($salesChannelId, $themeId, $context);
+                }
 
-        $this->dispatcher->dispatch(new ThemeAssignedEvent($themeId, $salesChannelId, $context));
+                $this->themeSalesChannelRepository->upsert([[
+                    'themeId' => $themeId,
+                    'salesChannelId' => $salesChannelId,
+                ]], $context);
+            });
 
-        return true;
+            $this->dispatcher->dispatch(new ThemeAssignedEvent($themeId, $salesChannelId, $context));
+
+            return true;
+        } catch (\Throwable $e) {
+            // The switch could not be started/applied: restore the marker, but only while it still
+            // points at this request, so a newer request's marker is never clobbered.
+            if ($this->configService->getString(self::CONFIG_KEY_PENDING_THEME, $salesChannelId) === $themeId) {
+                $this->configService->set(self::CONFIG_KEY_PENDING_THEME, $previousPendingTheme, $salesChannelId, false);
+            }
+
+            throw $e;
+        }
     }
 
     public function resetTheme(string $themeId, Context $context): void
     {
-        $theme = $this->themeRepository->search(new Criteria([$themeId]), $context)->getEntities()->first();
-        if (!$theme) {
+        if (!$this->themeRepository->searchIds(new Criteria([$themeId]), $context)->has($themeId)) {
             throw ThemeException::couldNotFindThemeById($themeId);
         }
 
@@ -394,24 +449,22 @@ class ThemeService implements ResetInterface
     {
         $mappings = new ThemeSalesChannelCollection();
         $themeData = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(theme.id)) as id, LOWER(HEX(childTheme.id)) as dependentId,
-            LOWER(HEX(tsc.sales_channel_id)) as saleschannelId,
-            LOWER(HEX(dtsc.sales_channel_id)) as dsaleschannelId
-            FROM theme
-            LEFT JOIN theme as childTheme ON childTheme.parent_theme_id = theme.id
-            LEFT JOIN theme_sales_channel as tsc ON theme.id = tsc.theme_id
-            LEFT JOIN theme_sales_channel as dtsc ON childTheme.id = dtsc.theme_id
-            WHERE theme.id = :id',
+            'WITH RECURSIVE dependent_themes AS (
+                SELECT id FROM theme WHERE id = :id
+                UNION DISTINCT
+                SELECT child.id
+                FROM theme AS child
+                INNER JOIN dependent_themes AS parent ON child.parent_theme_id = parent.id
+            )
+            SELECT LOWER(HEX(dependent_themes.id)) AS id,
+                   LOWER(HEX(tsc.sales_channel_id)) AS saleschannelId
+            FROM dependent_themes
+            INNER JOIN theme_sales_channel AS tsc ON tsc.theme_id = dependent_themes.id',
             ['id' => Uuid::fromHexToBytes($themeId)]
         );
 
         foreach ($themeData as $data) {
-            if (isset($data['id']) && isset($data['saleschannelId']) && $data['id'] === $themeId) {
-                $mappings->add(new ThemeSalesChannel($data['id'], $data['saleschannelId']));
-            }
-            if (isset($data['dependentId']) && isset($data['dsaleschannelId'])) {
-                $mappings->add(new ThemeSalesChannel($data['dependentId'], $data['dsaleschannelId']));
-            }
+            $mappings->add(new ThemeSalesChannel($data['id'], $data['saleschannelId']));
         }
 
         return $mappings;
@@ -426,14 +479,18 @@ class ThemeService implements ResetInterface
         string $salesChannelId,
         string $themeId,
         bool $withAssets,
-        Context $context
+        Context $context,
+        bool $assign = false,
+        bool $notifyOnCompletion = true
     ): void {
         $this->messageBus->dispatch(
             new CompileThemeMessage(
                 $salesChannelId,
                 $themeId,
                 $withAssets,
-                $context
+                $context,
+                $assign,
+                $notifyOnCompletion
             )
         );
 

@@ -6,6 +6,7 @@ use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryCollection;
 use Shopware\Core\Checkout\Cart\Order\IdStruct;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
+use Shopware\Core\Checkout\Cart\Order\PositionStruct;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -13,14 +14,35 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 
 /**
- * @phpstan-type DeliveryArray  array{id?: string, shippingDateEarliest: string, shippingDateLatest: string, shippingOrderAddress?: mixed, shippingCosts: CalculatedPrice, positions: array<array{price: CalculatedPrice}>, stateId: string}
+ * @phpstan-import-type TransformedAddressArray from AddressTransformer
+ *
+ * @phpstan-type DeliveryArray array{
+ *     id?: string,
+ *     identifier?: string,
+ *     shippingDateEarliest: string,
+ *     shippingDateLatest: string,
+ *     shippingMethodId: string,
+ *     shippingOrderAddress?: TransformedAddressArray,
+ *     shippingOrderAddressId?: string,
+ *     shippingOrderAddressVersionId?: string,
+ *     shippingCosts: CalculatedPrice,
+ *     payload: array<string, mixed>,
+ *     positions: list<array{
+ *         id: string|null,
+ *         price: CalculatedPrice,
+ *         orderLineItemId: string,
+ *         orderLineItemVersionId: string
+ *     }>,
+ *     stateId: string,
+ *     position?: int
+ * }
  */
 #[Package('checkout')]
 class DeliveryTransformer
 {
     /**
      * @param array<string, array<string, mixed>> $lineItems
-     * @param array<int|string, array<string, string|array<mixed>>> $addresses
+     * @param array<string, TransformedAddressArray> $addresses
      *
      * @return list<DeliveryArray>
      */
@@ -36,12 +58,20 @@ class DeliveryTransformer
             $output[] = self::transform($delivery, $lineItems, $stateId, $context, $addresses);
         }
 
+        $storedPositions = array_map(static fn (array $deliveryData): int => $deliveryData['position'] ?? \PHP_INT_MAX, $output);
+        asort($storedPositions);
+        $ranks = array_flip(array_keys($storedPositions));
+
+        foreach (array_keys($output) as $index) {
+            $output[$index]['position'] = $ranks[$index] + 1;
+        }
+
         return $output;
     }
 
     /**
      * @param array<string, array<string, mixed>> $lineItems
-     * @param array<int|string, array<string, string|array<mixed>>> $addresses
+     * @param array<string, TransformedAddressArray> $addresses
      *
      * @return DeliveryArray
      */
@@ -71,15 +101,20 @@ class DeliveryTransformer
             IdStruct::class
         )?->getId();
 
+        $originalPosition = $delivery->getExtensionOfType(OrderConverter::ORIGINAL_POSITION, PositionStruct::class)?->getPosition();
+
         $deliveryData = [
             'id' => self::getId($delivery),
+            'identifier' => $delivery->getIdentifier(),
             'shippingDateEarliest' => $delivery->getDeliveryDate()->getEarliest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
             'shippingDateLatest' => $delivery->getDeliveryDate()->getLatest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
             'shippingMethodId' => $delivery->getShippingMethod()->getId(),
             'shippingOrderAddress' => $shippingAddress,
             'shippingCosts' => $delivery->getShippingCosts(),
+            'payload' => $delivery->getPayload(),
             'positions' => [],
             'stateId' => $stateId,
+            'position' => $originalPosition,
         ];
 
         if ($originalAddressId !== null && $originalAddressVersionId !== null) {

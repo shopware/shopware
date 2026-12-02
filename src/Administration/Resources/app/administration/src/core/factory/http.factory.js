@@ -4,9 +4,8 @@
  * @module core/factory/http
  */
 import Axios from 'axios';
-import AxiosV1 from 'axios-v1';
 import cacheAdapterFactory from 'src/core/factory/cache-adapter.factory';
-import { createAxiosV0Adapter, createAxiosV1Adapter } from 'src/core/factory/http-client-adapter';
+import registerLegacyCompat from 'src/core/factory/http-legacy-compat';
 
 /**
  * Initializes the HTTP client with the provided context. The context provides the API end point and will be used as
@@ -15,7 +14,7 @@ import { createAxiosV0Adapter, createAxiosV1Adapter } from 'src/core/factory/htt
  * @method createHTTPClient
  * @memberOf module:core/factory/http
  * @param {Context} context Information about the environment
- * @returns {AxiosInstance}
+ * @returns {import('./http-client.types').HttpClient}
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default function createHTTPClient(context) {
@@ -23,45 +22,42 @@ export default function createHTTPClient(context) {
 }
 
 /**
- * Provides CancelToken so a request's promise from Http Client could be canceled.
+ * Detects cancelled requests, from an `AbortController` or a `CancelToken`.
  *
- * @returns { CancelToken, isCancel, Cancel}
+ * @public
  */
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
-export const { CancelToken, isCancel, Cancel } = Axios;
+export const { isCancel } = Axios;
+
+/**
+ * @deprecated tag:v6.8.0 - `CancelToken` and `Cancel` will be removed. Create an `AbortController`, pass its
+ * `signal` in the request config and detect cancellations with `httpClient.isCancel(error)`.
+ * @public
+ */
+export const { CancelToken, Cancel } = Axios;
 
 /**
  * Creates the HTTP client with the provided context.
  *
+ * The client is a single Axios 1.x instance. Axios picks the XHR adapter in the browser, which is what makes
+ * `onUploadProgress` work for media uploads. Do not force the fetch adapter here: fetch cannot report upload progress.
+ *
  * @param {Context} context Information about the environment
- * @returns {AxiosInstance}
+ * @returns {import('./http-client.types').HttpClient}
  */
 function createClient() {
-    const isV68 = Shopware?.Feature?.isActive('V6_8_0_0');
-    const baseConfig = {
+    const client = Axios.create({
         baseURL: Shopware.Context.api.apiPath,
         // Add request/response size limits to mitigate DoS vulnerability
         maxContentLength: 50 * 1024 * 1024, // 50MB limit
         maxBodyLength: 50 * 1024 * 1024, // 50MB limit
         timeout: 30000, // 30 second timeout
-    };
+    });
 
-    // Create both axios v0 and v1 instances
-    const axiosV0 = Axios.create(baseConfig);
-    const axiosV1 = AxiosV1.create(baseConfig);
-
-    // Apply all interceptors to both clients
-    refreshTokenInterceptor(axiosV0);
-    refreshTokenInterceptor(axiosV1);
-
-    globalErrorHandlingInterceptor(axiosV0);
-    globalErrorHandlingInterceptor(axiosV1);
-
-    storeSessionExpiredInterceptor(axiosV0);
-    storeSessionExpiredInterceptor(axiosV1);
-
-    tracingInterceptor(axiosV0);
-    tracingInterceptor(axiosV1);
+    registerLegacyCompat(client);
+    refreshTokenInterceptor(client);
+    globalErrorHandlingInterceptor(client);
+    storeSessionExpiredInterceptor(client);
+    tracingInterceptor(client);
 
     /**
      * Don´t use cache in unit tests because it is possible
@@ -69,80 +65,22 @@ function createClient() {
      * (e.g. error, success) in a short amount of time.
      * So in test cases we are using the originalAdapter directly
      * and skipping the caching mechanism.
-     *
-     * Note: Axios v1 uses a different adapter architecture (array of adapter names)
-     * that requires resolving to a function before wrapping with the cache adapter.
-     * The requestCacheAdapterInterceptorV1 function handles this resolution.
      */
     if (process?.env?.NODE_ENV !== 'test') {
-        requestCacheAdapterInterceptor(axiosV0);
-        requestCacheAdapterInterceptorV1(axiosV1);
+        requestCacheAdapterInterceptor(client);
     }
 
-    // Create adapters for both versions
-    const adapterV0 = createAxiosV0Adapter(axiosV0);
-    const adapterV1 = createAxiosV1Adapter(axiosV1);
+    // Matches `AbortController` and `CancelToken` cancellations alike.
+    client.isCancel = Axios.isCancel;
 
-    /**
-     * Dispatcher function that routes requests to the appropriate axios version
-     * based on the useAxiosV1 flag in the request config
-     *
-     * @param {Object} config - Axios request config
-     * @returns {Promise} - Promise that resolves with the response
-     */
-    const dispatcher = (config) => {
-        // Determine which axios version to use:
-        // 1. If useAxiosV1 is explicitly set (true/false), use that
-        // 2. Otherwise, check V6_8_0_0 feature flag (defaults to v1 when active)
-        // 3. Fall back to v0 for backward compatibility
-        const shouldUseV1 = config?.useAxiosV1 ?? isV68 ?? false;
-        const targetAdapter = shouldUseV1 ? adapterV1 : adapterV0;
-
-        return targetAdapter.runRequest(config);
-    };
-
-    // Add standard axios methods to the dispatcher
-    dispatcher.request = (config) => dispatcher(config);
-    dispatcher.get = (url, config = {}) => dispatcher({ ...config, method: 'get', url });
-    dispatcher.delete = (url, config = {}) => dispatcher({ ...config, method: 'delete', url });
-    dispatcher.head = (url, config = {}) => dispatcher({ ...config, method: 'head', url });
-    dispatcher.options = (url, config = {}) => dispatcher({ ...config, method: 'options', url });
-    dispatcher.post = (url, data, config = {}) => dispatcher({ ...config, method: 'post', url, data });
-    dispatcher.put = (url, data, config = {}) => dispatcher({ ...config, method: 'put', url, data });
-    dispatcher.patch = (url, data, config = {}) => dispatcher({ ...config, method: 'patch', url, data });
-    dispatcher.getUri = (config = {}) => {
-        const shouldUseV1 = config?.useAxiosV1 ?? isV68 ?? false;
-        return shouldUseV1 ? axiosV1.getUri(config) : axiosV0.getUri(config);
-    };
-
-    // Add isCancel method that checks both adapters
-    dispatcher.isCancel = (value) => {
-        return adapterV0.isCancel(value) || adapterV1.isCancel(value);
-    };
-
-    // Keep CancelToken for backward compatibility with axios v0
-    dispatcher.CancelToken = CancelToken;
-
-    // Add interceptors property to maintain compatibility
-    dispatcher.interceptors = isV68 ? axiosV1.interceptors : axiosV0.interceptors;
-    dispatcher.interceptorsV0 = axiosV0.interceptors;
-    dispatcher.interceptorsV1 = axiosV1.interceptors;
-
-    // Add defaults property to maintain compatibility
-    dispatcher.defaults = isV68 ? axiosV1.defaults : axiosV0.defaults;
-    dispatcher.defaultsV0 = axiosV0.defaults;
-    dispatcher.defaultsV1 = axiosV1.defaults;
-
-    // Expose underlying axios instances for testing/mocking purposes
-    dispatcher.axiosV0 = axiosV0;
-    dispatcher.axiosV1 = axiosV1;
-
-    return dispatcher;
+    return client;
 }
 
 /**
- * Sets up an interceptor to handle automatic cache of same requests in short time amount
- * for Axios v0.x
+ * Sets up an interceptor to handle automatic cache of same requests in short time amount.
+ *
+ * `config.adapter` is Axios' adapter preference list (e.g. `['xhr', 'http', 'fetch']`), so it has to be resolved
+ * to the actual adapter function before it can be wrapped by the cache adapter.
  *
  * @param {AxiosInstance} client
  * @returns {AxiosInstance}
@@ -150,38 +88,14 @@ function createClient() {
 function requestCacheAdapterInterceptor(client) {
     const requestCaches = {};
     client.interceptors.request.use((config) => {
-        const originalAdapter = config.adapter;
+        const originalAdapter = Axios.getAdapter(config.adapter);
 
         config.adapter = cacheAdapterFactory(originalAdapter, requestCaches);
 
         return config;
     });
-}
 
-/**
- * Sets up an interceptor to handle automatic cache of same requests in short time amount
- * for Axios v1.x
- *
- * In Axios v1, the adapter is an array of adapter names (e.g., ['xhr', 'http', 'fetch'])
- * that need to be resolved to an actual adapter function before wrapping.
- *
- * @param {AxiosInstance} client - The Axios v1 instance
- * @returns {AxiosInstance}
- */
-function requestCacheAdapterInterceptorV1(client) {
-    const requestCaches = {};
-    client.interceptors.request.use((config) => {
-        const originalAdapter = config.adapter;
-
-        // In Axios v1, config.adapter is an array of adapter names
-        // We need to resolve it to an actual adapter function
-        const resolvedAdapter = AxiosV1.getAdapter(originalAdapter);
-
-        // Now wrap the resolved adapter with the cache adapter
-        config.adapter = cacheAdapterFactory(resolvedAdapter, requestCaches);
-
-        return config;
-    });
+    return client;
 }
 
 /**
@@ -240,7 +154,7 @@ function globalErrorHandlingInterceptor(client) {
  * @param {Object} data
  */
 function handleErrorStates({ status, errors, error = null, data }) {
-    // Get $tc for translations and bind the Vue component scope to make it working
+    // The Vue root is needed for router navigation in notification actions
     const viewRoot = Shopware.Application.view.root;
 
     // Handle sync-api errors
@@ -287,29 +201,26 @@ function handleErrorStates({ status, errors, error = null, data }) {
                 system: true,
                 autoClose: false,
                 growl: true,
-                title: Shopware.Snippet.tc('global.error-codes.FRAMEWORK__MISSING_PRIVILEGE_ERROR'),
-                message: `${Shopware.Snippet.tc('sw-privileges.error.description')} <br> ${missingPrivilegesMessage}`,
+                title: Shopware.Snippet.t('global.error-codes.FRAMEWORK__MISSING_PRIVILEGE_ERROR'),
+                message: `${Shopware.Snippet.t('sw-privileges.error.description')} <br> ${missingPrivilegesMessage}`,
             });
         });
     }
 
     if (
         status === 403 &&
-        [
-            'FRAMEWORK__STORE_SESSION_EXPIRED',
-            'FRAMEWORK__STORE_SHOP_SECRET_INVALID',
-        ].includes(errors[0]?.code)
+        ['FRAMEWORK__STORE_SESSION_EXPIRED', 'FRAMEWORK__STORE_SHOP_SECRET_INVALID'].includes(errors[0]?.code)
     ) {
         Shopware.Store.get('notification').createNotification({
             variant: 'warning',
             system: true,
             autoClose: false,
             growl: true,
-            title: Shopware.Snippet.tc('sw-extension.errors.storeSessionExpired.title'),
-            message: Shopware.Snippet.tc('sw-extension.errors.storeSessionExpired.message'),
+            title: Shopware.Snippet.t('sw-extension.errors.storeSessionExpired.title'),
+            message: Shopware.Snippet.t('sw-extension.errors.storeSessionExpired.message'),
             actions: [
                 {
-                    label: Shopware.Snippet.tc('sw-extension.errors.storeSessionExpired.actionLabel'),
+                    label: Shopware.Snippet.t('sw-extension.errors.storeSessionExpired.actionLabel'),
                     method: () => {
                         viewRoot.$router.push({
                             name: 'sw.extension.my-extensions.account',
@@ -329,17 +240,17 @@ function handleErrorStates({ status, errors, error = null, data }) {
 
             blockingEntities = parameters.usages.reduce((message, usageObject) => {
                 const times = usageObject.count;
-                const timesSnippet = Shopware.Snippet.tc('global.default.xTimesIn', times);
-                const blockingEntitiesSnippet = Shopware.Snippet.tc(`global.entities.${usageObject.entityName}`, times[1]);
+                const timesSnippet = Shopware.Snippet.t('global.default.xTimesIn', times);
+                const blockingEntitiesSnippet = Shopware.Snippet.t(`global.entities.${usageObject.entityName}`, times[1]);
                 return `${message}<br>${timesSnippet} <b>${blockingEntitiesSnippet}</b>`;
             }, '');
 
             Shopware.Store.get('notification').createNotification({
                 variant: 'error',
-                title: Shopware.Snippet.tc('global.default.error'),
-                message: `${Shopware.Snippet.tc(
+                title: Shopware.Snippet.t('global.default.error'),
+                message: `${Shopware.Snippet.t(
                     'global.notification.messageDeleteFailed',
-                    { entityName: Shopware.Snippet.tc(`global.entities.${entityName}`) },
+                    { entityName: Shopware.Snippet.t(`global.entities.${entityName}`) },
                     0,
                 )}${blockingEntities}`,
             });
@@ -463,10 +374,7 @@ function storeSessionExpiredInterceptor(client) {
                 return Promise.reject(error);
             }
 
-            const errorCodes = [
-                'FRAMEWORK__STORE_SESSION_EXPIRED',
-                'FRAMEWORK__STORE_SHOP_SECRET_INVALID',
-            ];
+            const errorCodes = ['FRAMEWORK__STORE_SESSION_EXPIRED', 'FRAMEWORK__STORE_SHOP_SECRET_INVALID'];
 
             if (response?.status === 403 && errorCodes.includes(code)) {
                 if (typeof config.storeSessionRequestRetries === 'number') {

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -16,10 +17,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\Aggregate\VersionCommitData\VersionCommitDataDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\JsonDefinition;
+use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\ModifyJsonFieldExtension;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\NestedDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\CacheTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -29,6 +33,7 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 /**
  * @internal
  */
+#[Package('framework')]
 class JsonFieldTest extends TestCase
 {
     use CacheTestBehaviour;
@@ -43,8 +48,9 @@ class JsonFieldTest extends TestCase
     {
         $this->connection = static::getContainer()->get(Connection::class);
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `_test_nullable`');
+
         $nullableTable = <<<EOF
-DROP TABLE IF EXISTS `_test_nullable`;
 CREATE TABLE `_test_nullable` (
   `id` varbinary(16) NOT NULL,
   `data` longtext CHARACTER SET utf8mb4,
@@ -245,9 +251,9 @@ EOF;
         $this->getWriter()->insert($this->registerDefinition(VersionCommitDataDefinition::class), [$data], $context);
 
         $entityId = $this->connection->fetchOne('SELECT entity_id FROM version_commit_data WHERE id = :id', ['id' => Uuid::fromHexToBytes($id)]);
-        static::assertNotEmpty($entityId);
+        static::assertIsString($entityId);
 
-        $entityId = json_decode((string) $entityId, true, 512, \JSON_THROW_ON_ERROR);
+        $entityId = json_decode($entityId, true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertSame(
             $data['entityId'],
@@ -297,6 +303,75 @@ EOF;
         static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionThree);
         static::assertSame('/0/data/foo/baz', $fieldExceptionThree->getPath());
         static::assertSame('/deep', $fieldExceptionThree->getViolations()->get(0)->getPropertyPath());
+    }
+
+    public function testUndefinedJsonPropertyIsRejected(): void
+    {
+        $id = Uuid::randomHex();
+        $context = $this->createWriteContext();
+
+        $data = [
+            'id' => $id,
+            'data' => [
+                'gross' => 15.0,
+                'extended' => [
+                    'maxSuggestCount' => 10,
+                    'maxSearchCount' => 30,
+                ],
+            ],
+        ];
+
+        $ex = null;
+
+        try {
+            $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context);
+        } catch (WriteException $ex) {
+        }
+
+        static::assertInstanceOf(WriteException::class, $ex);
+        static::assertCount(1, $ex->getExceptions());
+        static::assertInstanceOf(UnexpectedFieldException::class, $ex->getExceptions()[0]);
+        static::assertSame('extended', $ex->getExceptions()[0]->getFieldName());
+    }
+
+    public function testModifyFieldsCanExtendJsonPropertyMapping(): void
+    {
+        $id = Uuid::randomHex();
+        $context = $this->createWriteContext();
+
+        $data = [
+            'id' => $id,
+            'data' => [
+                'gross' => 15.0,
+                'extended' => [
+                    'maxSuggestCount' => 10,
+                    'maxSearchCount' => 30,
+                ],
+            ],
+        ];
+
+        $this->getWriter()->insert(
+            $this->registerDefinitionWithExtensions(NestedDefinition::class, ModifyJsonFieldExtension::class),
+            [$data],
+            $context
+        );
+
+        $stored = $this->connection->fetchOne(
+            'SELECT `data` FROM `_test_nullable` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($id)]
+        );
+
+        static::assertIsString($stored);
+        static::assertSame(
+            [
+                'gross' => 15.0,
+                'extended' => [
+                    'maxSuggestCount' => 10,
+                    'maxSearchCount' => 30,
+                ],
+            ],
+            json_decode($stored, true, 512, \JSON_THROW_ON_ERROR)
+        );
     }
 
     public function testWriteUtf8(): void
@@ -364,6 +439,18 @@ EOF;
                 static::assertStringContainsString('Named parameter ', $e->getMessage());
             }
         }
+    }
+
+    public function testJsonPathWithCommentMarkerIsRejected(): void
+    {
+        $repo = $this->getRepository();
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('data.a*/b', 'bar'));
+
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidIdentifier('.a*/b'));
+
+        $repo->search($this->registerDefinition(JsonDefinition::class), $criteria, Context::createDefaultContext());
     }
 
     public function testNestedJsonFilter(): void

@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\App\Command;
 
-use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Lifecycle\AbstractAppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
@@ -17,6 +16,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Symfony\Component\Console\Question\Question;
+use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
 use function Symfony\Component\String\u;
@@ -26,8 +26,8 @@ use function Symfony\Component\String\u;
  *
  * @phpstan-type PropertyDefinitions array<string, array{name: string, description: string, prompt: string, default: string, validator?: callable(string): string, normaliser?: callable(string): string}>
  */
-#[AsCommand(name: 'app:create', description: 'Creates an app skeleton')]
 #[Package('framework')]
+#[AsCommand(name: 'app:create', description: 'Creates an app skeleton')]
 class CreateAppCommand extends Command
 {
     /**
@@ -52,7 +52,7 @@ class CreateAppCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new ShopwareStyle($input, $output);
+        $io = new SymfonyStyle($input, $output);
         $propertyDefinitions = self::getPropertyDefinitions();
 
         $details = $this->gatherDetails($propertyDefinitions, $io, $input);
@@ -103,7 +103,7 @@ class CreateAppCommand extends Command
      *
      * @return array<string, string>
      */
-    private function gatherDetails(array $propertyDefinitions, ShopwareStyle $io, InputInterface $input): array
+    private function gatherDetails(array $propertyDefinitions, SymfonyStyle $io, InputInterface $input): array
     {
         return array_map(
             static function (array $property) use ($io, $input) {
@@ -162,8 +162,8 @@ class CreateAppCommand extends Command
                 'description' => 'The name of your app. Used for the folder structure.',
                 'default' => 'MyExampleApp',
                 'validator' => self::makeRegexValidator(
-                    '/^[A-Za-z]\w{3,}$/',
-                    'The app name is too short (min 4 characters), contains invalid characters'
+                    '/^[A-Za-z]\w{3,}$/D',
+                    'The app name is too short (min 4 characters) or contains invalid characters'
                 ),
                 'normaliser' => static fn (string $name): string => u($name)->replace('_', ' ')->camel()->title()->toString(),
             ],
@@ -173,7 +173,7 @@ class CreateAppCommand extends Command
                 'description' => 'The label for your app.',
                 'default' => 'My Example App',
                 'validator' => self::makeRegexValidator(
-                    '/[\w\s]+$/',
+                    '/[\w\s]+$/D',
                     'The app label contains invalid characters. Only alphanumerics and whitespaces are allowed.'
                 ),
             ],
@@ -183,7 +183,7 @@ class CreateAppCommand extends Command
                 'description' => 'The description for your app.',
                 'default' => 'A description',
                 'validator' => self::makeRegexValidator(
-                    '/[\w\s]+$/',
+                    '/[\w\s]+$/D',
                     'The app description contains invalid characters. Only alphanumerics and whitespaces are allowed.'
                 ),
             ],
@@ -204,7 +204,7 @@ class CreateAppCommand extends Command
                 'prompt' => 'Please enter the version of your app',
                 'description' => 'The version of your app.',
                 'default' => '1.0.0',
-                'validator' => self::makeRegexValidator('/^\d+\.\d+\.\d+$/', 'App version must be a valid Semver string.'),
+                'validator' => self::makeRegexValidator('/^\d+\.\d+\.\d+$/D', 'App version must be a valid Semver string.'),
             ],
             [
                 'name' => 'icon',

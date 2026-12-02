@@ -20,14 +20,20 @@ use Shopware\Core\Framework\Plugin\Util\VersionSanitizer;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\Language\LanguageCollection;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
  */
 #[Package('framework')]
-class PluginService
+class PluginService implements ResetInterface
 {
     final public const COMPOSER_AUTHOR_ROLE_MANUFACTURER = 'Manufacturer';
+
+    /**
+     * @var array<string, string>
+     */
+    private array $languageIdsByLocale = [];
 
     /**
      * @param EntityRepository<PluginCollection> $pluginRepo
@@ -46,6 +52,7 @@ class PluginService
     public function refreshPlugins(Context $shopwareContext, IOInterface $composerIO): ExceptionCollection
     {
         $errors = new ExceptionCollection();
+        $this->reset();
         $pluginsFromFileSystem = $this->pluginFinder->findPlugins($this->pluginDir, $this->projectDir, $errors, $composerIO);
 
         $installedPlugins = $this->getPlugins(new Criteria(), $shopwareContext);
@@ -57,7 +64,7 @@ class PluginService
             $info = $pluginFromFileSystem->getComposerPackage();
 
             $autoload = $info->getAutoload();
-            if ($autoload === [] || (empty($autoload['psr-4']) && empty($autoload['psr-0']))) {
+            if ($autoload === [] || (($autoload['psr-4'] ?? []) === [] && ($autoload['psr-0'] ?? []) === [])) {
                 $errors->add(new PluginComposerJsonInvalidException(
                     $pluginPath . '/composer.json',
                     ['Neither a PSR-4 nor PSR-0 autoload information is given.']
@@ -118,13 +125,15 @@ class PluginService
         }
 
         if ($plugins !== []) {
-            foreach ($plugins as $plugin) {
-                try {
-                    $this->pluginRepo->upsert([$plugin], $shopwareContext);
-                } catch (ShopwareHttpException $exception) {
-                    $errors->set($plugin['name'], $exception);
+            $shopwareContext->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($plugins, $errors): void {
+                foreach ($plugins as $plugin) {
+                    try {
+                        $this->pluginRepo->upsert([$plugin], $context);
+                    } catch (ShopwareHttpException $exception) {
+                        $errors->set($plugin['name'], $exception);
+                    }
                 }
-            }
+            });
         }
 
         // delete plugins, which are in storage but not in filesystem anymore
@@ -134,10 +143,17 @@ class PluginService
             foreach ($deletePluginIds as $deletePluginId) {
                 $deletePlugins[] = ['id' => $deletePluginId];
             }
-            $this->pluginRepo->delete($deletePlugins, $shopwareContext);
+            $shopwareContext->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($deletePlugins): void {
+                $this->pluginRepo->delete($deletePlugins, $context);
+            });
         }
 
         return $errors;
+    }
+
+    public function reset(): void
+    {
+        $this->languageIdsByLocale = [];
     }
 
     /**
@@ -168,15 +184,14 @@ class PluginService
 
     private function getLanguageIdForLocale(string $locale, Context $context): string
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('language.translationCode.code', $locale));
-        $languageEntity = $this->languageRepo->search($criteria, $context)->getEntities()->first();
-
-        if ($languageEntity === null) {
-            return '';
+        if (\array_key_exists($locale, $this->languageIdsByLocale)) {
+            return $this->languageIdsByLocale[$locale];
         }
 
-        return $languageEntity->getId();
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('language.translationCode.code', $locale));
+
+        return $this->languageIdsByLocale[$locale] = $this->languageRepo->searchIds($criteria, $context)->firstId() ?? '';
     }
 
     private function getPluginIconRaw(string $pluginIconPath): ?string

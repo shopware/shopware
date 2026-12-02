@@ -18,9 +18,13 @@ use Shopware\Core\Content\Product\SalesChannel\Suggest\ProductSuggestRoute;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
@@ -41,6 +45,13 @@ class ProductListingLoader
      * when a product stream is configured to not display its variants as a group.
      */
     final public const STATE_SKIP_ADD_GROUPING = 'skipAddGrouping';
+
+    /**
+     * Criteria state that keeps inactive and sold-out closeout products in the listing, as long as they match
+     * the given criteria. Each group shows its configured variant, even if it is inactive or a sold-out closeout product.
+     * Used by the product stream preview in the Administration.
+     */
+    final public const STATE_INCLUDE_INACTIVE = 'includeInactive';
 
     /**
      * @deprecated tag:v6.8.0 - Will be removed. Reduced listing loading now uses Criteria::excludeFields()
@@ -216,12 +227,14 @@ class ProductListingLoader
 
     /**
      * @param array<string> $ids
+     * @param list<Filter> $postFilters
+     * @param list<ProductAvailableFilter>|null $availableFilters
      *
      * @throws \JsonException
      *
      * @return array<string>
      */
-    private function loadPreviews(array $ids, SalesChannelContext $context): array
+    private function loadPreviews(array $ids, SalesChannelContext $context, array $postFilters, ?array $availableFilters = null): array
     {
         $ids = array_combine($ids, $ids);
 
@@ -245,6 +258,7 @@ class ProductListingLoader
         );
 
         $mapping = [];
+        $mainVariantIds = [];
         foreach ($config as $item) {
             if ($item['variantListingConfig'] === null) {
                 continue;
@@ -253,10 +267,12 @@ class ProductListingLoader
 
             if (isset($variantListingConfig['mainVariantId']) && $variantListingConfig['mainVariantId']) {
                 $mapping[$item['id']] = $variantListingConfig['mainVariantId'];
+                $mainVariantIds[$item['id']] = $variantListingConfig['mainVariantId'];
             }
 
             if (isset($variantListingConfig['displayParent']) && $variantListingConfig['displayParent']) {
                 $mapping[$item['id']] = $item['parentId'];
+                unset($mainVariantIds[$item['id']]);
             }
         }
 
@@ -265,22 +281,39 @@ class ProductListingLoader
             return $ids;
         }
 
-        // filter inactive and not available variants
         $criteria = new Criteria(array_values($mapping));
-        $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()));
 
-        if ($this->systemConfigService->getBool(
-            'core.listing.hideCloseoutProductsWhenOutOfStock',
-            $context->getSalesChannelId()
-        )) {
-            $criteria->addFilter(
-                $this->productCloseoutFilterFactory->create($context)
-            );
+        if ($availableFilters !== null) {
+            $criteria->addFilter(...$availableFilters);
+        } else {
+            // filter inactive and not available variants
+            $criteria->addFilter(new ProductAvailableFilter($context->getSalesChannelId()));
+
+            if ($this->systemConfigService->getBool(
+                'core.listing.hideCloseoutProductsWhenOutOfStock',
+                $context->getSalesChannelId()
+            )) {
+                $criteria->addFilter(
+                    $this->productCloseoutFilterFactory->create($context)
+                );
+            }
         }
 
         $this->dispatcher->dispatch(
             new ProductListingPreviewCriteriaEvent($criteria, $context)
         );
+
+        // main variant is only used as preview if it matches the post filters
+        // parent is always kept, as it represents all of its variants
+        if ($postFilters !== [] && $mainVariantIds !== []) {
+            $matchesActiveFilters = new AndFilter($postFilters);
+            $parentIds = array_values(array_unique(array_diff($mapping, $mainVariantIds)));
+
+            $criteria->addFilter($parentIds === [] ? $matchesActiveFilters : new OrFilter([
+                new EqualsAnyFilter('id', $parentIds),
+                $matchesActiveFilters,
+            ]));
+        }
 
         $available = $this->productRepository->searchIds($criteria, $context);
 
@@ -297,7 +330,7 @@ class ProductListingLoader
             // get access to main variant id over the fetched config mapping
             $main = $mapping[$id];
 
-            // main variant is configured but not active/available - keep old id
+            // main variant is configured but not active/available or does not match the post filters - keep old id
             if (!$available->has($main)) {
                 $remapped[$id] = $id;
 
@@ -351,20 +384,15 @@ class ProductListingLoader
             $this->addGrouping($criteria);
         }
 
-        $isSearchRoute = $criteria->hasState(ResolvedCriteriaProductSearchRoute::STATE, ProductSuggestRoute::STATE);
-
-        if ($displayAsGroup && $isSearchRoute && $this->systemConfigService->getBool(
-            'core.listing.findBestVariant',
-            $context->getSalesChannelId()
-        )) {
+        if ($displayAsGroup && $this->findsBestVariant($criteria, $context)) {
             $criteria->addState(Criteria::STATE_SCORE_RANKED_GROUPING);
-            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
-                new EqualsFilter('childCount', 0),
-                new EqualsFilter('childCount', null),
-            ]));
+            $this->addVariantFilter($criteria);
+        } elseif ($displayAsGroup && $this->ignoresMainVariantOnPriceSorting($criteria, $context)) {
+            $criteria->addState(Criteria::STATE_SORTING_RANKED_GROUPING);
+            $this->addVariantFilter($criteria);
         }
 
-        if ($this->systemConfigService->getBool(
+        if (!$criteria->hasState(self::STATE_INCLUDE_INACTIVE) && $this->systemConfigService->getBool(
             'core.listing.hideCloseoutProductsWhenOutOfStock',
             $context->getSalesChannelId()
         )) {
@@ -384,42 +412,51 @@ class ProductListingLoader
     private function resolvePreviews(array $keys, Criteria $criteria, SalesChannelContext $context): array
     {
         $mapping = array_combine($keys, $keys);
-        $hasOptionFilter = $this->hasOptionFilter($criteria);
 
-        $shouldLoadPreviews = !$this->shouldSkipGrouping($criteria) && $this->shouldLoadPreviews($hasOptionFilter, $criteria, $context);
+        $shouldLoadPreviews = !$this->shouldSkipGrouping($criteria) && $this->shouldLoadPreviews($criteria, $context);
 
         if ($shouldLoadPreviews) {
+            $availableFilters = $this->getIncludeInactiveAvailableFilters($criteria);
+
             $mapping = $this->extensions->publish(
                 name: LoadPreviewExtension::NAME,
-                extension: new LoadPreviewExtension($keys, $context),
-                function: $this->loadPreviews(...)
+                extension: new LoadPreviewExtension($keys, $context, $criteria->getPostFilters()),
+                function: fn ($ids, $context, $postFilters): array => $this->loadPreviews($ids, $context, $postFilters, $availableFilters)
             );
         }
 
-        $event = new ProductListingResolvePreviewEvent($context, $criteria, $mapping, $hasOptionFilter);
+        $event = new ProductListingResolvePreviewEvent($context, $criteria, $mapping, $this->hasOptionFilter($criteria));
         $this->dispatcher->dispatch($event);
 
         return $event->getMapping();
     }
 
-    private function shouldLoadPreviews(bool $hasOptionFilter, Criteria $criteria, SalesChannelContext $context): bool
+    private function shouldLoadPreviews(Criteria $criteria, SalesChannelContext $context): bool
     {
-        $loadPreview = !$this->systemConfigService->getBool(
-            'core.listing.findBestVariant',
-            $context->getSalesChannelId()
-        );
+        return !$this->findsBestVariant($criteria, $context) && !$this->ignoresMainVariantOnPriceSorting($criteria, $context);
+    }
 
-        if ($hasOptionFilter === true) {
-            return $loadPreview;
-        }
+    private function findsBestVariant(Criteria $criteria, SalesChannelContext $context): bool
+    {
+        return $criteria->hasState(ResolvedCriteriaProductSearchRoute::STATE, ProductSuggestRoute::STATE)
+            && $this->systemConfigService->getBool('core.listing.findBestVariant', $context->getSalesChannelId());
+    }
 
-        $isSearchRoute = $criteria->hasState(ResolvedCriteriaProductSearchRoute::STATE, ProductSuggestRoute::STATE);
+    private function ignoresMainVariantOnPriceSorting(Criteria $criteria, SalesChannelContext $context): bool
+    {
+        $sorting = array_values($criteria->getSorting())[0] ?? null;
 
-        if ($loadPreview && $isSearchRoute) {
-            return true;
-        }
+        return $sorting !== null
+            && \in_array($sorting->getField(), ['cheapestPrice', 'product.cheapestPrice'], true)
+            && $this->systemConfigService->getBool('core.listing.ignoreMainVariantOnPriceSorting', $context->getSalesChannelId());
+    }
 
-        return !$isSearchRoute;
+    private function addVariantFilter(Criteria $criteria): void
+    {
+        $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+            new EqualsFilter('childCount', 0),
+            new EqualsFilter('childCount', null),
+        ]));
     }
 
     /**
@@ -432,7 +469,29 @@ class ProductListingLoader
         $read = $criteria->cloneForRead(array_values($mapping));
         $read->addAssociation('options.group');
 
+        $availableFilters = $this->getIncludeInactiveAvailableFilters($criteria);
+        if ($availableFilters !== null) {
+            $read->addFilter(...$availableFilters);
+        }
+
         return $this->productRepository->search($read, $context);
+    }
+
+    /**
+     * The sales channel adds its default available filter, which also requires active products, only if the criteria has none.
+     *
+     * @return list<ProductAvailableFilter>|null
+     */
+    private function getIncludeInactiveAvailableFilters(Criteria $criteria): ?array
+    {
+        if (!$criteria->hasState(self::STATE_INCLUDE_INACTIVE)) {
+            return null;
+        }
+
+        return array_values(array_filter(
+            $criteria->getFilters(),
+            static fn (Filter $filter): bool => $filter instanceof ProductAvailableFilter
+        ));
     }
 
     private function shouldSkipGrouping(Criteria $criteria): bool

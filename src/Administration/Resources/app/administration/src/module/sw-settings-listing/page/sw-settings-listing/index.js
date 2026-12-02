@@ -11,15 +11,9 @@ const { ShopwareError } = Shopware.Classes;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'systemConfigApiService',
-    ],
+    inject: ['repositoryFactory', 'systemConfigApiService'],
 
-    mixins: [
-        'notification',
-        'sw-inline-snippet',
-    ],
+    mixins: ['notification', 'sw-inline-snippet'],
 
     data() {
         return {
@@ -62,8 +56,6 @@ export default {
 
             criteria.addSorting(Criteria.sort('priority', 'DESC'));
 
-            criteria.addFilter(Criteria.equals('locked', false));
-
             return criteria;
         },
 
@@ -79,8 +71,6 @@ export default {
             const criteria = new Criteria(1, 25);
 
             criteria.addSorting(Criteria.sort('priority', 'DESC'));
-
-            criteria.addFilter(Criteria.equals('locked', false));
 
             criteria.addFilter(Criteria.contains('label', this.productSortingOptionsSearchTerm));
 
@@ -115,7 +105,13 @@ export default {
             ];
         },
 
+        /** @deprecated tag:v6.8.0 - Will be removed, use Shopware.Filter.getByName('asset') instead. */
         assetFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                "sw-settings-listing.assetFilter is deprecated. Use Shopware.Filter.getByName('asset') instead.",
+            );
+
             return Shopware.Filter.getByName('asset');
         },
 
@@ -398,10 +394,6 @@ export default {
             return fieldName.replace(/customFields\./, '');
         },
 
-        isProductSortingEditable(item) {
-            return !item.locked;
-        },
-
         onChangeLanguage() {
             this.fetchProductSortingOptions();
         },
@@ -410,16 +402,11 @@ export default {
             const defaultSortingId = this.$refs.systemConfig.actualConfigData.null['core.listing.defaultSorting'];
 
             if (defaultSortingId) {
-                Object.entries(this.productSortingOptions).forEach(
-                    ([
-                        ,
-                        productSorting,
-                    ]) => {
-                        if (productSorting.id === defaultSortingId) {
-                            productSorting.active = true;
-                        }
-                    },
-                );
+                Object.entries(this.productSortingOptions).forEach(([, productSorting]) => {
+                    if (productSorting.id === defaultSortingId) {
+                        productSorting.active = true;
+                    }
+                });
             }
         },
 
@@ -435,6 +422,21 @@ export default {
 
         onLoadingChanged(loading) {
             this.isLoading = loading;
+        },
+
+        allowProductSortingOptionDelete(productSortingOption) {
+            return !(productSortingOption.locked || this.isItemDefaultSorting(productSortingOption.id));
+        },
+
+        getProductSortingOptionDeleteTooltip(item) {
+            const state = item.locked ? 'locked' : 'default';
+            const snippetKey = `sw-settings-listing.index.productSorting.grid.deleteTooltip.${state}`;
+
+            return {
+                showDelay: 300,
+                message: this.$t(snippetKey),
+                disabled: this.allowProductSortingOptionDelete(item),
+            };
         },
     },
 };

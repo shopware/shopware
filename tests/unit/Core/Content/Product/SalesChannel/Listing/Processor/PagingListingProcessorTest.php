@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * @internal
  */
+#[Package('inventory')]
 #[CoversClass(PagingListingProcessor::class)]
 class PagingListingProcessorTest extends TestCase
 {
@@ -246,6 +248,8 @@ class PagingListingProcessorTest extends TestCase
             ])
         );
 
+        $processor->prepare($request, $criteria, $context);
+
         $result = new ProductListingResult('product', 20, new ProductCollection(), new AggregationResultCollection(), $criteria, Context::createDefaultContext());
 
         $processor->process($request, $result, $context);
@@ -264,6 +268,8 @@ class PagingListingProcessorTest extends TestCase
             new StaticSystemConfigService(['core.listing.productsPerPage' => 24])
         );
 
+        $processor->prepare($request, $criteria, $context);
+
         // total=50, limit=24 -> lastPage=3; p=99 must throw
         $result = new ProductListingResult(
             'product',
@@ -277,6 +283,43 @@ class PagingListingProcessorTest extends TestCase
         $this->expectExceptionObject(ProductException::pageOutOfRange(99, 3));
 
         $processor->process($request, $result, $context);
+    }
+
+    public function testProcessChecksThePageOfTheSearchedCriteria(): void
+    {
+        $request = new Request(['p' => 3, 'limit' => 24]);
+        $criteria = new Criteria();
+        $context = static::createStub(SalesChannelContext::class);
+
+        $processor = new PagingListingProcessor(new StaticSystemConfigService());
+        $processor->prepare($request, $criteria, $context);
+
+        // A criteria subscriber raises the limit after paging, so offset 48 is on page 2 of 2
+        $criteria->setLimit(48);
+
+        $result = new ProductListingResult('product', 60, new ProductCollection(), new AggregationResultCollection(), $criteria, Context::createDefaultContext());
+
+        $processor->process($request, $result, $context);
+
+        static::assertSame(2, $result->getPage());
+        static::assertSame(48, $result->getLimit());
+    }
+
+    public function testProcessDoesNotThrowWhenTheCriteriaIsPagedWithoutPageParameter(): void
+    {
+        // The Store API "page" parameter pages the criteria directly, without "p"
+        $criteria = (new Criteria())->setOffset(96)->setLimit(24);
+        $request = new Request();
+        $context = static::createStub(SalesChannelContext::class);
+
+        $processor = new PagingListingProcessor(new StaticSystemConfigService());
+        $processor->prepare($request, $criteria, $context);
+
+        $result = new ProductListingResult('product', 50, new ProductCollection(), new AggregationResultCollection(), $criteria, Context::createDefaultContext());
+
+        $processor->process($request, $result, $context);
+
+        static::assertSame(5, $result->getPage());
     }
 
     public static function provideOutOfRangeBoundaryCases(): \Generator
@@ -342,6 +385,8 @@ class PagingListingProcessorTest extends TestCase
             new StaticSystemConfigService(['core.listing.productsPerPage' => $limit])
         );
 
+        $processor->prepare($request, $criteria, $context);
+
         $result = new ProductListingResult(
             'product',
             $total,
@@ -381,6 +426,8 @@ class PagingListingProcessorTest extends TestCase
             new StaticSystemConfigService(['core.listing.productsPerPage' => 24])
         );
 
+        $processor->prepare($request, $criteria, $context);
+
         $result = new ProductListingResult(
             'product',
             0,
@@ -399,19 +446,20 @@ class PagingListingProcessorTest extends TestCase
 
     public function testProcessDoesNotThrowOnOnlyAggregationsRequestWithPageGreaterThanOne(): void
     {
-        // BehaviorListingProcessor::prepare() runs last (priority -1000) and overwrites
-        // the criteria limit to 0 when only-aggregations=1 is requested. By the time
-        // PagingListingProcessor::process() reads the criteria, limit is already 0.
-        // process() must not throw a 404 for these requests even when ?p=N (N > 1) is
-        // still present in the URL (Storefront filter-panel AJAX forwards the current page).
-        $criteria = (new Criteria())->setLimit(0);
-        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+        $criteria = new Criteria();
         $request = new Request(['p' => 3, 'only-aggregations' => 1]);
         $context = static::createStub(SalesChannelContext::class);
 
         $processor = new PagingListingProcessor(
             new StaticSystemConfigService(['core.listing.productsPerPage' => 24])
         );
+
+        $processor->prepare($request, $criteria, $context);
+
+        // BehaviorListingProcessor::prepare() runs last (priority -1000) and sets the criteria limit to 0 when
+        // only-aggregations=1 is requested, so no products are fetched.
+        $criteria->setLimit(0);
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
 
         $result = new ProductListingResult(
             'product',
@@ -422,9 +470,12 @@ class PagingListingProcessorTest extends TestCase
             Context::createDefaultContext()
         );
 
+        // Must not throw a 404 for these requests even when ?p=N (N > 1) is still present in the URL
+        // (the Storefront filter panel forwards the current page with its AJAX request).
         $processor->process($request, $result, $context);
 
-        static::assertSame(3, $result->getPage());
+        // The search fetched no products, so the result reports the single page it holds.
+        static::assertSame(1, $result->getPage());
         static::assertSame(0, $result->getLimit());
     }
 }

@@ -10,6 +10,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('checkout')]
 class OrderTransactionCaptureRefundPositionEntity extends Entity
 {
@@ -21,6 +24,8 @@ class OrderTransactionCaptureRefundPositionEntity extends Entity
     protected string $refundVersionId;
 
     protected string $orderLineItemId;
+
+    protected string $orderLineItemVersionId;
 
     protected ?string $reason = null;
 
@@ -122,5 +127,15 @@ class OrderTransactionCaptureRefundPositionEntity extends Entity
     public function setRefundVersionId(string $refundVersionId): void
     {
         $this->refundVersionId = $refundVersionId;
+    }
+
+    public function getOrderLineItemVersionId(): string
+    {
+        return $this->orderLineItemVersionId;
+    }
+
+    public function setOrderLineItemVersionId(string $orderLineItemVersionId): void
+    {
+        $this->orderLineItemVersionId = $orderLineItemVersionId;
     }
 }

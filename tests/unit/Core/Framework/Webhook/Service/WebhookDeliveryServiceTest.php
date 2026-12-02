@@ -31,6 +31,7 @@ use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
 use Shopware\Core\Framework\Webhook\Service\WebhookRequest;
 use Shopware\Core\Framework\Webhook\Service\WebhookSigningSecretResolver;
 use Shopware\Core\Framework\Webhook\WebhookFailureStrategy;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Symfony\Component\Clock\MockClock;
 
@@ -86,6 +87,9 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg2 = $this->createMessage();
 
         $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+        $this->appPayloadServiceHelper->expects($this->never())->method('createWebhookRequest');
+        $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
+        $this->logger->expects($this->never())->method('error');
 
         $service->process([$msg1, $msg2]);
 
@@ -100,10 +104,10 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('recordInflightOutboxEntry')
             ->with(static::isInstanceOf(OutboxInsert::class))
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
         $this->webhookOutboxStore->expects($this->never())->method('markRunning');
 
         $this->queueGuzzleResponse(new Response(200, ['Content-Type' => 'application/json'], '{"status":"ok"}'));
@@ -111,6 +115,7 @@ class WebhookDeliveryServiceTest extends TestCase
         $this->webhookOutboxStore->expects($this->once())->method('markSuccess')
             ->willReturn(true);
         $this->webhookHealthService->expects($this->once())->method('resetErrorCount');
+        $this->logger->expects($this->never())->method('error');
 
         $service = $this->createService(isAdminWorkerEnabled: true);
         $service->process([$msg]);
@@ -118,23 +123,27 @@ class WebhookDeliveryServiceTest extends TestCase
         static::assertCount(0, $this->bus->getMessages());
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testProcessDeliversBatchSynchronouslyWhenForceSynchronous(): void
     {
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('recordInflightOutboxEntry')
             ->with(static::isInstanceOf(OutboxInsert::class))
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
         $this->webhookOutboxStore->expects($this->never())->method('markRunning');
 
         $this->queueGuzzleResponse(new Response(200, [], '{"status":"ok"}'));
 
         $this->webhookOutboxStore->expects($this->once())->method('markSuccess')
             ->willReturn(true);
+        $this->webhookHealthService->expects($this->once())->method('resetErrorCount');
+        $this->logger->expects($this->never())->method('error');
 
         $service = $this->createService(isAdminWorkerEnabled: false);
+
         $service->process([$msg], forceSynchronous: true);
 
         static::assertCount(0, $this->bus->getMessages());
@@ -145,10 +154,10 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('markRunning')
             ->with($msg->getWebhookEventId())
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
 
         $this->queueGuzzleResponse(new Response(200, ['Content-Type' => 'application/json'], '{"status":"ok"}'));
 
@@ -159,6 +168,7 @@ class WebhookDeliveryServiceTest extends TestCase
             ->with($msg->getWebhookId());
         $this->webhookOutboxStore->expects($this->never())->method('markPendingRetry');
         $this->webhookOutboxStore->expects($this->never())->method('markFailed');
+        $this->logger->expects($this->never())->method('error');
 
         $service = $this->createService();
         $service->deliver($msg);
@@ -169,9 +179,9 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('markRunning')
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 2, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 2, deliveryStatus: 'running'));
 
         $this->queueGuzzleResponse(new Response(500, [], '{"error":"fail"}'));
 
@@ -180,6 +190,7 @@ class WebhookDeliveryServiceTest extends TestCase
             ->with(static::isInstanceOf(OutboxEntry::class), static::isInstanceOf(\DateTimeImmutable::class), static::anything())
             ->willReturn(true);
         $this->webhookOutboxStore->expects($this->never())->method('markFailed');
+        $this->logger->expects($this->never())->method('error');
 
         $service = $this->createService();
         $service->deliver($msg);
@@ -190,9 +201,9 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('markRunning')
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 6, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 6, deliveryStatus: 'running'));
 
         $this->queueGuzzleResponse(new Response(500, [], '{"error":"fail"}'));
 
@@ -203,6 +214,7 @@ class WebhookDeliveryServiceTest extends TestCase
         $this->webhookHealthService->expects($this->once())->method('recordFailure')
             ->with($msg->getWebhookId(), WebhookFailureStrategy::DisableOnThreshold);
         $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
+        $this->logger->expects($this->never())->method('error');
 
         $service = $this->createService();
         $service->deliver($msg);
@@ -222,9 +234,44 @@ class WebhookDeliveryServiceTest extends TestCase
         $this->webhookOutboxStore->expects($this->never())->method('markFailed');
         $this->webhookHealthService->expects($this->never())->method('recordFailure');
         $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
+        $this->logger->expects($this->once())->method('warning');
 
         $service = $this->createService();
         $service->deliver($msg);
+    }
+
+    public function testDeliverMarksFailedWithoutSendingWhenTheWebhookWasDeleted(): void
+    {
+        $msg = $this->createMessageWithoutApp();
+
+        $this->webhookOutboxStore->expects($this->once())->method('markRunning')
+            ->willReturn(new OutboxEntry(webhookId: null, webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+
+        $this->appPayloadServiceHelper->expects($this->never())->method('createWebhookRequest');
+        $this->webhookOutboxStore->expects($this->once())->method('markFailed')
+            ->with(static::isInstanceOf(OutboxEntry::class), null)
+            ->willReturn(true);
+        $this->webhookHealthService->expects($this->never())->method('recordFailure');
+        $this->logger->expects($this->once())->method('info');
+
+        $service = $this->createService();
+        $service->deliver($msg);
+    }
+
+    public function testDeliverBatchMarksFailedWithoutSendingWhenTheWebhookWasDeleted(): void
+    {
+        $this->webhookOutboxStore->expects($this->once())->method('recordInflightOutboxEntry')
+            ->willReturn(new OutboxEntry(webhookId: null, webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+
+        $this->appPayloadServiceHelper->expects($this->never())->method('createWebhookRequest');
+        $this->webhookOutboxStore->expects($this->once())->method('markFailed')
+            ->with(static::isInstanceOf(OutboxEntry::class), null)
+            ->willReturn(true);
+        $this->webhookHealthService->expects($this->never())->method('recordFailure');
+        $this->logger->expects($this->once())->method('info');
+
+        $service = $this->createService(isAdminWorkerEnabled: true);
+        $service->process([$this->createMessageWithoutApp()]);
     }
 
     public function testStaleSuccessDoesNotResetErrorCount(): void
@@ -232,9 +279,9 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('markRunning')
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'));
 
         $this->queueGuzzleResponse(new Response(200, ['Content-Type' => 'application/json'], '{"status":"ok"}'));
 
@@ -243,6 +290,7 @@ class WebhookDeliveryServiceTest extends TestCase
             ->willReturn(false);
         $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
         $this->webhookHealthService->expects($this->never())->method('recordFailure');
+        $this->logger->expects($this->once())->method('warning');
         $this->webhookOutboxStore->expects($this->never())->method('markPendingRetry');
         $this->webhookOutboxStore->expects($this->never())->method('markFailed');
 
@@ -258,13 +306,13 @@ class WebhookDeliveryServiceTest extends TestCase
         $webhookRequest1 = $this->createWebhookRequest();
         $webhookRequest2 = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')
+        $this->appPayloadServiceHelper->expects($this->exactly(2))->method('createWebhookRequest')
             ->willReturnOnConsecutiveCalls($webhookRequest1, $webhookRequest2);
 
         $this->webhookOutboxStore->method('recordInflightOutboxEntry')
             ->willReturnOnConsecutiveCalls(
-                new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 2, deliveryStatus: 'running'),
-                new OutboxEntry(webhookEventId: 'stub', sequence: 2, executionCount: 1, deliveryStatus: 'running'),
+                new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 2, deliveryStatus: 'running'),
+                new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 2, executionCount: 1, deliveryStatus: 'running'),
             );
         $this->webhookOutboxStore->expects($this->never())->method('markRunning');
 
@@ -297,13 +345,13 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg1 = $this->createMessage();
         $msg2 = $this->createMessage();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')
+        $this->appPayloadServiceHelper->expects($this->exactly(2))->method('createWebhookRequest')
             ->willReturnOnConsecutiveCalls($this->createWebhookRequest(), $this->createWebhookRequest());
 
         $this->webhookOutboxStore->method('recordInflightOutboxEntry')
             ->willReturnOnConsecutiveCalls(
-                new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'),
-                new OutboxEntry(webhookEventId: 'stub', sequence: 2, executionCount: 1, deliveryStatus: 'running'),
+                new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: 1, deliveryStatus: 'running'),
+                new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 2, executionCount: 1, deliveryStatus: 'running'),
             );
 
         $this->queueGuzzleResponse(new Response(200, [], '{"status":"ok"}'));
@@ -349,7 +397,11 @@ class WebhookDeliveryServiceTest extends TestCase
             'X-SHOPWARE-ATTEMPT' => 'spoofed-attempt',
             'X-Custom' => 'value',
         ]);
-        $entry = new OutboxEntry(webhookEventId: $msg->getWebhookEventId(), sequence: 42, executionCount: 3, deliveryStatus: 'running');
+        $entry = new OutboxEntry(webhookId: 'stub', webhookEventId: $msg->getWebhookEventId(), sequence: 42, executionCount: 3, deliveryStatus: 'running');
+
+        $this->webhookOutboxStore->expects($this->never())->method('markRunning');
+        $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
+        $this->logger->expects($this->never())->method('error');
 
         $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')
             ->with(
@@ -384,15 +436,17 @@ class WebhookDeliveryServiceTest extends TestCase
         $msg = $this->createMessage();
         $webhookRequest = $this->createWebhookRequest();
 
-        $this->appPayloadServiceHelper->method('createWebhookRequest')->willReturn($webhookRequest);
+        $this->appPayloadServiceHelper->expects($this->once())->method('createWebhookRequest')->willReturn($webhookRequest);
         $this->webhookOutboxStore->expects($this->once())->method('markRunning')
-            ->willReturn(new OutboxEntry(webhookEventId: 'stub', sequence: 1, executionCount: $executionCount, deliveryStatus: 'running'));
+            ->willReturn(new OutboxEntry(webhookId: 'stub', webhookEventId: 'stub', sequence: 1, executionCount: $executionCount, deliveryStatus: 'running'));
 
         $this->queueGuzzleResponse($response);
 
         $dbalException = new DBALInvalidArgumentException('Connection lost');
         $this->webhookOutboxStore->expects($this->once())->method($throwingMethod)
             ->willThrowException($dbalException);
+
+        $this->webhookHealthService->expects($this->never())->method('resetErrorCount');
 
         $this->logger->expects($this->once())->method('error')
             ->with(
@@ -461,6 +515,23 @@ class WebhookDeliveryServiceTest extends TestCase
             languageId: Uuid::randomHex(),
             userLocale: 'en-GB',
             webhookHeaders: $webhookHeaders,
+            partitionKey: 'test-partition',
+        );
+    }
+
+    private function createMessageWithoutApp(): WebhookEventMessage
+    {
+        return new WebhookEventMessage(
+            webhookEventId: Uuid::randomHex(),
+            payload: ['data' => 'test-payload'],
+            appId: null,
+            webhookId: Uuid::randomHex(),
+            shopwareVersion: '6.7.0',
+            url: 'https://example.com/webhook',
+            secret: null,
+            languageId: Uuid::randomHex(),
+            userLocale: 'en-GB',
+            webhookHeaders: [],
             partitionKey: 'test-partition',
         );
     }

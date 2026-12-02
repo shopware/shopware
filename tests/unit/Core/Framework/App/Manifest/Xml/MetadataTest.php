@@ -7,10 +7,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\Xml\Meta\Metadata;
 use Shopware\Core\Framework\App\Validation\Error\MissingTranslationError;
+use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(Metadata::class)]
 class MetadataTest extends TestCase
 {
@@ -76,8 +78,7 @@ class MetadataTest extends TestCase
         $error = $manifest->getMetadata()->validateTranslations();
 
         static::assertInstanceOf(MissingTranslationError::class, $error);
-        static::assertSame('Missing translations for "Metadata":
-- label: de-DE, fr-FR', $error->getMessage());
+        static::assertSame('Missing label translations: de-DE, fr-FR', $error->getMessage());
     }
 
     public function testValidateTranslationsReturnsNull(): void

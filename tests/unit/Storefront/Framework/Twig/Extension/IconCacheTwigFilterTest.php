@@ -9,9 +9,11 @@ use Shopware\Core\Content\Media\MediaUrlPlaceholderHandlerInterface;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -35,18 +37,15 @@ use Twig\Loader\FilesystemLoader;
 /**
  * @internal
  */
+#[Package('discovery')]
 #[CoversClass(IconCacheTwigFilter::class)]
-#[CoversClass(IconExtension::class)]
 class IconCacheTwigFilterTest extends TestCase
 {
     public function testStorefrontRenderIconCacheEnabled(): void
     {
-        $storefrontBundleFileName = (new \ReflectionClass(Storefront::class))->getFileName();
-        static::assertNotFalse($storefrontBundleFileName);
-
         $twig = $this->createFinder([
             new BundleFixture('StorefrontTest', __DIR__ . '/fixtures/Storefront/'),
-            new BundleFixture('Storefront', \dirname($storefrontBundleFileName)),
+            new BundleFixture('Storefront', (new Storefront())->getPath()),
         ]);
 
         $container = $this->buildContainer();
@@ -115,7 +114,6 @@ class IconCacheTwigFilterTest extends TestCase
     {
         $loader = new FilesystemLoader(__DIR__ . '/fixtures/Storefront/Resources/views');
 
-        /** @var BundleFixture $bundle */
         foreach ($bundles as $bundle) {
             $directory = $bundle->getPath() . '/Resources/views';
             $loader->addPath($directory);
@@ -144,9 +142,9 @@ class IconCacheTwigFilterTest extends TestCase
             $twig,
             $loader,
             sys_get_temp_dir() . '/' . uniqid('twig_test_', true),
-            new NamespaceHierarchyBuilder([
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 $builder,
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

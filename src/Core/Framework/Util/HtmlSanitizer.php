@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shopware\Core\Framework\Util;
 
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -12,7 +13,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *     name?: string,
  *     tags?: list<string>,
  *     attributes?: list<string>,
- *     options?: array<string, array{value?: mixed, values?: list<mixed>}>,
+ *     options?: array<string, bool|array{values: list<string>}>,
  *     custom_attributes?: list<array{tags: list<string>, attributes: list<string>}>,
  *     custom_tags?: list<array{tag: string, type: string, contents: string, attr_collections: list<string>, attributes: list<string>}>
  * }>
@@ -21,13 +22,27 @@ use Symfony\Contracts\Service\ResetInterface;
 class HtmlSanitizer implements ResetInterface
 {
     /**
+     * @deprecated tag:v6.8.0 - Will be removed together with the repair of double-encoded entities
+     *
+     * One or more `&amp;` directly followed by a named, decimal or hexadecimal entity, e.g. `&amp;ouml;` or `&amp;amp;#246;`
+     */
+    private const DOUBLE_ENCODED_ENTITY_PATTERN = '/&amp;(?:amp;)*(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i';
+
+    /**
      * @var \HTMLPurifier[]
      */
     private array $purifiers = [];
 
+    private ?\HTMLPurifier $plainTextPurifier = null;
+
     private readonly string $cacheDir;
 
     private readonly HtmlPurifierConfigProvider $configProvider;
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, double-encoded input is no longer repaired
+     */
+    private readonly bool $repairDoubleEncodedEntities;
 
     /**
      * @internal
@@ -45,6 +60,7 @@ class HtmlSanitizer implements ResetInterface
     ) {
         $this->cacheDir = (string) $cacheDir;
         $this->configProvider = $configProvider ?? new HtmlPurifierConfigProvider();
+        $this->repairDoubleEncodedEntities = !Feature::isActive('v6.8.0.0');
     }
 
     /**
@@ -56,10 +72,12 @@ class HtmlSanitizer implements ResetInterface
             return $text;
         }
 
-        /** Fix double encoding
-         * @see \Shopware\Tests\Unit\Core\Framework\Util\HtmlSanitizerTest::testSanitizeHtmlEntities()
+        /**
+         * @deprecated tag:v6.8.0 - Double-encoded entities are no longer repaired, the sender has to send single-encoded HTML
          */
-        $text = htmlspecialchars_decode($text, \ENT_QUOTES | \ENT_HTML5);
+        if ($this->repairDoubleEncodedEntities) {
+            $text = $this->collapseDoubleEncodedEntities($text);
+        }
 
         $options ??= [];
 
@@ -80,9 +98,56 @@ class HtmlSanitizer implements ResetInterface
         return $this->purifiers[$hash]->purify($text);
     }
 
+    /**
+     * Removes all HTML elements and attributes from the given text while keeping their text content, except for
+     * elements like `<script>` or `<style>`, whose content is dropped. A `<` that does not start a tag and any
+     * HTML entity are kept verbatim.
+     */
+    public function stripTags(string $text): string
+    {
+        if (!str_contains($text, '<')) {
+            return $text;
+        }
+
+        $this->plainTextPurifier ??= new \HTMLPurifier($this->getPlainTextConfig());
+
+        $purified = $this->plainTextPurifier->purify(str_replace('&', '&amp;', $text));
+
+        return htmlspecialchars_decode($purified, \ENT_NOQUOTES);
+    }
+
     public function reset(): void
     {
         $this->purifiers = [];
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, double-encoded input is no longer repaired
+     *
+     * Repairs double-encoded input from a sender, e.g. `&amp;ouml;`, to `&ouml;`.
+     * Only the extra `&amp;` layers in front of a known entity are removed, the entity itself is left to HTMLPurifier.
+     * The result never contains a decoded `<`, `>` or `"`, so escaped text like `&lt;b&gt;` can't turn into markup.
+     */
+    private function collapseDoubleEncodedEntities(string $text): string
+    {
+        if (!str_contains($text, '&amp;')) {
+            return $text;
+        }
+
+        return preg_replace_callback(
+            self::DOUBLE_ENCODED_ENTITY_PATTERN,
+            static function (array $match): string {
+                $entity = '&' . $match[1] . ';';
+
+                // An unknown name like in `AT&amp;T;` is plain text, not an entity
+                if (html_entity_decode($entity, \ENT_QUOTES | \ENT_HTML5, 'UTF-8') === $entity) {
+                    return $match[0];
+                }
+
+                return $entity;
+            },
+            $text
+        ) ?? $text;
     }
 
     private function getBaseConfig(): \HTMLPurifier_Config
@@ -98,6 +163,16 @@ class HtmlSanitizer implements ResetInterface
         }
 
         $config->set('Cache.SerializerPermissions', 0775 & ~umask());
+
+        return $config;
+    }
+
+    private function getPlainTextConfig(): \HTMLPurifier_Config
+    {
+        $config = $this->getBaseConfig();
+        $config->set('HTML.AllowedElements', []);
+        $config->set('HTML.AllowedAttributes', []);
+        $config->set('Core.NormalizeNewlines', false);
 
         return $config;
     }

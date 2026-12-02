@@ -43,10 +43,7 @@ export default {
         'domain-changed',
     ],
 
-    mixins: [
-        Mixin.getByName('notification'),
-        Mixin.getByName('placeholder'),
-    ],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
     props: {
         salesChannel: {
@@ -132,10 +129,7 @@ export default {
         },
 
         isDomainAware() {
-            const domainAware = [
-                Defaults.storefrontSalesChannelTypeId,
-                Defaults.apiSalesChannelTypeId,
-            ];
+            const domainAware = [Defaults.storefrontSalesChannelTypeId, Defaults.apiSalesChannelTypeId];
             return domainAware.includes(this.salesChannel.typeId);
         },
 
@@ -149,6 +143,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         isAgenticCommerce() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.isAgenticCommerce is deprecated. Will be removed.',
+            );
+
             return this.salesChannel && this.salesChannel.typeId === Defaults.agenticCommerceTypeId;
         },
 
@@ -162,6 +161,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         resolvedAgenticCommerceExportConfig() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.resolvedAgenticCommerceExportConfig is deprecated. Will be removed.',
+            );
+
             let entries = [];
 
             if (Array.isArray(this.agenticCommerceExportConfig) && this.agenticCommerceExportConfig.length > 0) {
@@ -186,6 +190,13 @@ export default {
 
         storefrontSalesChannelDomainCriteria() {
             const criteria = new Criteria(1, 25);
+            criteria.addAssociation('salesChannel');
+            criteria.addFilter(
+                Criteria.multi('or', [
+                    Criteria.not('and', [Criteria.equals('salesChannel.typeId', Defaults.apiSalesChannelTypeId)]),
+                    Criteria.equals('isExternalStorefront', true),
+                ]),
+            );
 
             return criteria.addFilter(Criteria.equals('salesChannelId', this.productExport.storefrontSalesChannelId));
         },
@@ -193,7 +204,12 @@ export default {
         storefrontSalesChannelCurrencyCriteria() {
             const criteria = new Criteria(1, 25);
 
-            criteria.addAssociation('salesChannels');
+            /**
+             * @deprecated tag:v6.8.0 - The currencies will be loaded without their sales channels.
+             */
+            if (!Shopware.Feature.isActive('v6.8.0.0')) {
+                criteria.addAssociation('salesChannels');
+            }
 
             return criteria.addFilter(Criteria.equals('salesChannels.id', this.productExport.storefrontSalesChannelId));
         },
@@ -303,12 +319,7 @@ export default {
 
         mainNavigationCriteria() {
             const criteria = new Criteria(1, 10);
-            return criteria.addFilter(
-                Criteria.equalsAny('type', [
-                    'page',
-                    'folder',
-                ]),
-            );
+            return criteria.addFilter(Criteria.equalsAny('type', ['page', 'folder']));
         },
 
         getIntervalOptions() {
@@ -468,11 +479,7 @@ export default {
             },
         },
 
-        ...mapPropertyErrors('salesChannel', [
-            'name',
-            'customerGroupId',
-            'navigationCategoryId',
-        ]),
+        ...mapPropertyErrors('salesChannel', ['name', 'customerGroupId', 'navigationCategoryId']),
 
         ...mapPropertyErrors('productExport', [
             'productStreamId',
@@ -568,6 +575,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.dateFilter is deprecated. Will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 
@@ -767,7 +779,10 @@ export default {
             this.productExport.salesChannelDomain = null;
             this.loadStorefrontDomains(storefrontSalesChannelId);
 
-            this.salesChannelRepository.get(storefrontSalesChannelId).then((entity) => {
+            const criteria = new Criteria(1, 1);
+            criteria.addAssociation('language');
+
+            this.salesChannelRepository.get(storefrontSalesChannelId, Context.api, criteria).then((entity) => {
                 if (!entity) {
                     return;
                 }
@@ -780,7 +795,22 @@ export default {
                 this.salesChannel.navigationCategoryId = entity.navigationCategoryId;
                 this.salesChannel.navigationCategoryVersionId = entity.navigationCategoryVersionId;
                 this.salesChannel.customerGroupId = entity.customerGroupId;
+
+                this.addLanguageToSalesChannel(entity.language);
             });
+        },
+
+        /**
+         * The server-side SalesChannelValidator rejects a languageId that is
+         * not part of the sales channel's language list, so the adopted
+         * storefront language has to be added to the language association.
+         */
+        addLanguageToSalesChannel(language) {
+            if (!language || this.salesChannel.languages?.has(language.id) !== false) {
+                return;
+            }
+
+            this.salesChannel.languages.add(language);
         },
 
         onStorefrontDomainSelectionChange(storefrontSalesChannelDomainId) {
@@ -818,19 +848,18 @@ export default {
             }
 
             const criteria = new Criteria(1, 1);
+            criteria.setTotalCountMode(0);
             criteria.addFilter(
                 Criteria.multi('AND', [
                     Criteria.equals('fileName', this.productExport.fileName),
-                    Criteria.not('AND', [
-                        Criteria.equals('id', this.productExport.id),
-                    ]),
+                    Criteria.not('AND', [Criteria.equals('id', this.productExport.id)]),
                 ]),
             );
 
             this.productExportRepository
-                .search(criteria)
-                .then(({ total }) => {
-                    this.invalidFileName = total > 0;
+                .searchIds(criteria)
+                .then(({ data }) => {
+                    this.invalidFileName = data.length > 0;
                     this.isFileNameChecking = false;
                 })
                 .catch(() => {
@@ -946,14 +975,14 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportElementBind(element) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportElementBind() is deprecated. Will be removed.',
+            );
+
             const bind = objectHelper.deepCopyObject(element);
 
-            if (
-                [
-                    'single-select',
-                    'multi-select',
-                ].includes(bind.type)
-            ) {
+            if (['single-select', 'multi-select'].includes(bind.type)) {
                 bind.config.labelProperty = 'name';
                 bind.config.valueProperty = 'id';
             }
@@ -967,6 +996,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportCardTitle(configEntry) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportCardTitle() is deprecated. Will be removed.',
+            );
+
             if (configEntry?.titleSnippet) {
                 return this.$t(configEntry.titleSnippet);
             }
@@ -976,6 +1010,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         getAgenticCommerceExportCardPositionIdentifier(configEntry) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.getAgenticCommerceExportCardPositionIdentifier() is deprecated. Will be removed.',
+            );
+
             if (configEntry?.positionIdentifier) {
                 return configEntry.positionIdentifier;
             }
@@ -984,6 +1023,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed */
         onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-sales-channel-detail-base.onAgenticCommerceExportFieldUpdate() is deprecated. Will be removed.',
+            );
+
             configEntry.values[fieldName] = value;
 
             if (configEntry.errors?.[fieldName]) {

@@ -7,8 +7,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\Event\CustomerLoginEvent;
-use Shopware\Core\Checkout\Order\Event\OrderStateMachineStateChangeEvent;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryDefinition;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
+use Shopware\Core\Checkout\Order\Event\OrderDeliveryStateMachineStateChangeEvent;
+use Shopware\Core\Checkout\Order\Event\OrderTransactionStateMachineStateChangeEvent;
 use Shopware\Core\Checkout\Order\OrderDefinition;
+use Shopware\Core\Content\Flow\Dispatching\Aware\OrderDeliveryAware;
+use Shopware\Core\Content\Flow\Dispatching\Aware\OrderTransactionAware;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
 use Shopware\Core\Content\Media\Event\MediaFileExtensionWhitelistEvent;
 use Shopware\Core\Defaults;
@@ -25,14 +30,15 @@ use Shopware\Core\Framework\Event\OrderAware;
 use Shopware\Core\Framework\Event\SalesChannelAware;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\LogAware;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\Stats\StatsService;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Kernel;
 use Shopware\Core\Test\AppSystemTestBehaviour;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
@@ -40,6 +46,7 @@ use Symfony\Component\Messenger\Envelope;
 /**
  * @internal
  */
+#[Package('framework')]
 class InfoControllerTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
@@ -81,6 +88,7 @@ class InfoControllerTest extends TestCase
                 'enableUrlFeature' => true,
                 'presignedUploadSupported' => false,
                 'appUrlReachable' => true,
+                'appUrlStatusCode' => null,
                 'appsRequireAppUrl' => false,
                 'firstMigrationDate' => null,
                 'private_allowed_extensions' => [
@@ -134,6 +142,7 @@ class InfoControllerTest extends TestCase
                 'enableHtmlSanitizer' => true,
                 'enableStagingMode' => false,
                 'disableExtensionManagement' => false,
+                'hideUpdateModule' => false,
                 'minSearchTermLength' => 2,
             ],
             'inAppPurchases' => [],
@@ -157,11 +166,13 @@ class InfoControllerTest extends TestCase
         static::assertArrayHasKey('private_allowed_mime_types_by_extension', $decodedResponse['settings']);
         static::assertIsArray($decodedResponse['settings']['private_allowed_mime_types_by_extension']);
         static::assertContains('application/pdf', $decodedResponse['settings']['private_allowed_mime_types_by_extension']['pdf']);
+        static::assertIsArray($decodedResponse['versionHistory']);
 
         // reset environment-based mismatch
         $decodedResponse['bundles'] = [];
         $decodedResponse['versionRevision'] = $expected['versionRevision'];
         $expected['settings']['firstMigrationDate'] = $decodedResponse['settings']['firstMigrationDate'];
+        $expected['versionHistory'] = $decodedResponse['versionHistory'];
         unset($decodedResponse['settings']['private_allowed_mime_types_by_extension']);
 
         static::assertSame($expected, $decodedResponse);
@@ -169,35 +180,26 @@ class InfoControllerTest extends TestCase
 
     public function testGetConfigIncludesMimeTypesForEventAddedPrivateExtensions(): void
     {
-        $eventDispatcher = static::getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
-
-        $listener = static function (MediaFileExtensionWhitelistEvent $event): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaFileExtensionWhitelistEvent::class, static function (MediaFileExtensionWhitelistEvent $event): void {
             $extensions = $event->getWhitelist();
             $extensions[] = 'epub';
 
             $event->setWhitelist($extensions);
-        };
+        });
 
-        $eventDispatcher->addListener(MediaFileExtensionWhitelistEvent::class, $listener);
+        $client = $this->getBrowser();
+        $client->request(Request::METHOD_GET, '/api/_info/config');
 
-        try {
-            $client = $this->getBrowser();
-            $client->request(Request::METHOD_GET, '/api/_info/config');
+        $content = $client->getResponse()->getContent();
+        static::assertNotFalse($content);
 
-            $content = $client->getResponse()->getContent();
-            static::assertNotFalse($content);
-
-            $decodedResponse = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
-            static::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
-            static::assertContains('epub', $decodedResponse['settings']['private_allowed_extensions']);
-            static::assertSame(
-                ['application/epub+zip'],
-                $decodedResponse['settings']['private_allowed_mime_types_by_extension']['epub']
-            );
-        } finally {
-            $eventDispatcher->removeListener(MediaFileExtensionWhitelistEvent::class, $listener);
-        }
+        $decodedResponse = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
+        static::assertContains('epub', $decodedResponse['settings']['private_allowed_extensions']);
+        static::assertSame(
+            ['application/epub+zip'],
+            $decodedResponse['settings']['private_allowed_mime_types_by_extension']['epub']
+        );
     }
 
     public function testGetConfigWithPermissions(): void
@@ -239,6 +241,7 @@ class InfoControllerTest extends TestCase
             'active' => true,
             'integrationId' => $ids->get('integration'),
             'type' => 'app',
+            'sourceType' => 'local',
             'baseUrl' => 'https://example.com',
             'permissions' => [
                 'create' => ['user'],
@@ -288,6 +291,71 @@ class InfoControllerTest extends TestCase
         static::assertSame($bundle, $bundles['PHPUnit']);
     }
 
+    public function testGetConfigWithServiceSourceType(): void
+    {
+        $ids = new IdsCollection();
+        $appRepository = static::getContainer()->get('app.repository');
+        $appRepository->create([
+            [
+                'name' => 'PHPUnitService',
+                'path' => '/foo/bar',
+                'active' => true,
+                'configurable' => false,
+                'version' => '1.0.0',
+                'label' => 'PHPUnitService',
+                'sourceType' => 'service',
+                // Service apps are self-managed; this excludes them from the automatic script
+                // refresh (ScriptLifecycleHandler::refresh) which would otherwise try to resolve
+                // the service filesystem and fail without a full source config.
+                'selfManaged' => true,
+                'integration' => [
+                    'id' => $ids->create('integration'),
+                    'label' => 'foo',
+                    'accessKey' => '123',
+                    'secretAccessKey' => '456',
+                ],
+                'aclRole' => [
+                    'name' => 'PHPUnitServiceRole',
+                    'privileges' => [
+                        'user:read',
+                    ],
+                ],
+                'baseAppUrl' => 'https://example.com',
+            ],
+        ], Context::createDefaultContext());
+
+        $bundle = [
+            'active' => true,
+            'integrationId' => $ids->get('integration'),
+            'type' => 'app',
+            'sourceType' => 'service',
+            'baseUrl' => 'https://example.com',
+            'permissions' => [
+                'read' => ['user'],
+            ],
+            'version' => '1.0.0',
+            'name' => 'PHPUnitService',
+        ];
+
+        $url = '/api/_info/config';
+        $client = $this->getBrowser();
+        $client->request(Request::METHOD_GET, $url);
+
+        $content = $client->getResponse()->getContent();
+        static::assertNotFalse($content);
+        static::assertJson($content);
+
+        $decodedResponse = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
+
+        $bundles = $decodedResponse['bundles'];
+        static::assertIsArray($bundles);
+        static::assertArrayHasKey('PHPUnitService', $bundles);
+        static::assertIsArray($bundles['PHPUnitService']);
+        static::assertSame($bundle, $bundles['PHPUnitService']);
+    }
+
     public function testGetShopwareVersion(): void
     {
         $expected = [
@@ -304,7 +372,7 @@ class InfoControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
 
         $version = mb_substr(json_encode($expected, \JSON_THROW_ON_ERROR), 0, -3);
-        static::assertNotEmpty($version);
+        static::assertNotSame('', $version);
         static::assertStringStartsWith($version, $content);
     }
 
@@ -324,7 +392,7 @@ class InfoControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $client->getResponse()->getStatusCode());
 
         $version = mb_substr(json_encode($expected, \JSON_THROW_ON_ERROR), 0, -3);
-        static::assertNotEmpty($version);
+        static::assertNotSame('', $version);
         static::assertStringStartsWith($version, $content);
     }
 
@@ -355,6 +423,7 @@ class InfoControllerTest extends TestCase
                     ],
                     'contextToken' => [
                         'type' => 'string',
+                        'hiddenFromWebhook' => true,
                     ],
                 ],
                 'aware' => [
@@ -399,15 +468,65 @@ class InfoControllerTest extends TestCase
             [
                 'extensions' => [],
                 'name' => 'state_enter.order_delivery.state.shipped_partially',
-                'class' => OrderStateMachineStateChangeEvent::class,
+                'class' => OrderDeliveryStateMachineStateChangeEvent::class,
                 'data' => [
                     'order' => [
                         'type' => 'entity',
                         'entityClass' => OrderDefinition::class,
                         'entityName' => 'order',
                     ],
+                    'orderDelivery' => [
+                        'type' => 'entity',
+                        'entityClass' => OrderDeliveryDefinition::class,
+                        'entityName' => 'order_delivery',
+                        'hiddenFromWebhook' => true,
+                    ],
+                    'orderDeliveryId' => [
+                        'type' => 'string',
+                    ],
                 ],
                 'aware' => [
+                    OrderDeliveryAware::class,
+                    lcfirst((new \ReflectionClass(OrderDeliveryAware::class))->getShortName()),
+                    ScalarValuesAware::class,
+                    lcfirst((new \ReflectionClass(ScalarValuesAware::class))->getShortName()),
+                    MailAware::class,
+                    lcfirst((new \ReflectionClass(MailAware::class))->getShortName()),
+                    SalesChannelAware::class,
+                    lcfirst((new \ReflectionClass(SalesChannelAware::class))->getShortName()),
+                    OrderAware::class,
+                    lcfirst((new \ReflectionClass(OrderAware::class))->getShortName()),
+                    CustomerAware::class,
+                    lcfirst((new \ReflectionClass(CustomerAware::class))->getShortName()),
+                    A11yRenderedDocumentAware::class,
+                    lcfirst((new \ReflectionClass(A11yRenderedDocumentAware::class))->getShortName()),
+                ],
+            ],
+            [
+                'extensions' => [],
+                'name' => 'state_enter.order_transaction.state.paid',
+                'class' => OrderTransactionStateMachineStateChangeEvent::class,
+                'data' => [
+                    'order' => [
+                        'type' => 'entity',
+                        'entityClass' => OrderDefinition::class,
+                        'entityName' => 'order',
+                    ],
+                    'orderTransaction' => [
+                        'type' => 'entity',
+                        'entityClass' => OrderTransactionDefinition::class,
+                        'entityName' => 'order_transaction',
+                        'hiddenFromWebhook' => true,
+                    ],
+                    'orderTransactionId' => [
+                        'type' => 'string',
+                    ],
+                ],
+                'aware' => [
+                    OrderTransactionAware::class,
+                    lcfirst((new \ReflectionClass(OrderTransactionAware::class))->getShortName()),
+                    ScalarValuesAware::class,
+                    lcfirst((new \ReflectionClass(ScalarValuesAware::class))->getShortName()),
                     MailAware::class,
                     lcfirst((new \ReflectionClass(MailAware::class))->getShortName()),
                     SalesChannelAware::class,
@@ -424,7 +543,7 @@ class InfoControllerTest extends TestCase
 
         foreach ($expected as $event) {
             $actualEvents = array_values(array_filter($response, static fn ($x) => $x['name'] === $event['name']));
-            static::assertNotEmpty($actualEvents, 'Event with name "' . $event['name'] . '" not found');
+            static::assertNotCount(0, $actualEvents, 'Event with name "' . $event['name'] . '" not found');
             sort($event['aware']);
             sort($actualEvents[0]['aware']);
             static::assertCount(1, $actualEvents);
@@ -459,7 +578,7 @@ class InfoControllerTest extends TestCase
 
         foreach ($expected as $action) {
             $actualActions = array_values(array_filter($response, static fn ($x) => $x['name'] === $action['name']));
-            static::assertNotEmpty($actualActions, 'Event with name "' . $action['name'] . '" not found');
+            static::assertNotCount(0, $actualActions, 'Event with name "' . $action['name'] . '" not found');
             static::assertCount(1, $actualActions);
             static::assertSame($action, $actualActions[0]);
         }
@@ -499,7 +618,7 @@ class InfoControllerTest extends TestCase
 
         foreach ($expected as $action) {
             $actualActions = array_values(array_filter($response, static fn ($x) => $x['name'] === $action['name']));
-            static::assertNotEmpty($actualActions, 'Event with name "' . $action['name'] . '" not found');
+            static::assertNotCount(0, $actualActions, 'Event with name "' . $action['name'] . '" not found');
             static::assertCount(1, $actualActions);
             static::assertSame($action, $actualActions[0]);
         }
@@ -569,7 +688,7 @@ class InfoControllerTest extends TestCase
                 return $x['name'] === $event['name'];
             }));
 
-            static::assertNotEmpty($actualEvent, 'Event with name "' . $event['name'] . '" not found');
+            static::assertNotCount(0, $actualEvent, 'Event with name "' . $event['name'] . '" not found');
             static::assertCount(1, $actualEvent);
             static::assertSame($event, $actualEvent[0]);
         }

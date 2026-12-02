@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -32,6 +33,7 @@ use Shopware\Core\Test\TestDefaults;
 /**
  * @internal
  */
+#[Package('framework')]
 class CheapestPriceTest extends TestCase
 {
     use KernelTestBehaviour;
@@ -486,6 +488,12 @@ class CheapestPriceTest extends TestCase
             ];
             static::getContainer()->get('currency.repository')
                 ->create([$currency], Context::createDefaultContext());
+            static::getContainer()->get('sales_channel_currency.repository')->create([
+                [
+                    'salesChannelId' => TestDefaults::SALES_CHANNEL,
+                    'currencyId' => $ids->get('currency'),
+                ],
+            ], Context::createDefaultContext());
 
             $products = [
                 // no rule = 70€

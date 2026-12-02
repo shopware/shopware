@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\CanonicalRedirectService;
 use Shopware\Core\Framework\Routing\Extension\CanonicalRedirectExtension;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(CanonicalRedirectService::class)]
 class CanonicalRedirectServiceTest extends TestCase
 {
@@ -143,7 +145,7 @@ class CanonicalRedirectServiceTest extends TestCase
         $dispatcher = new EventDispatcher();
 
         $canonicalRedirectService = new CanonicalRedirectService(
-            $this->getSystemConfigService(true),
+            $this->getSystemConfigService(true, read: false),
             new ExtensionDispatcher($dispatcher),
         );
 
@@ -204,14 +206,14 @@ class CanonicalRedirectServiceTest extends TestCase
         return $request;
     }
 
-    private function getSystemConfigService(bool $shouldRedirect): SystemConfigService
+    private function getSystemConfigService(bool $shouldRedirect, bool $read = true): SystemConfigService
     {
         $service = $this->getMockBuilder(SystemConfigService::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['get'])
             ->getMock();
 
-        $service->method('get')
+        $service->expects($read ? $this->once() : $this->never())->method('get')
             ->with(self::CONFIG_KEY)
             ->willReturn($shouldRedirect);
 

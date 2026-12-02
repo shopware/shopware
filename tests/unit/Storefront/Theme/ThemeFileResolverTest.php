@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Storefront\Theme;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Kernel;
 use Shopware\Core\Test\Stub\App\StaticSourceResolver;
@@ -30,6 +31,7 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * @internal
  */
+#[Package('discovery')]
 #[CoversClass(ThemeFileResolver::class)]
 class ThemeFileResolverTest extends TestCase
 {
@@ -861,7 +863,7 @@ class ThemeFileResolverTest extends TestCase
         $result = $resolver->resolveStyleFiles($config, $configCollection, false);
 
         $paths = $result->getFilepaths();
-        static::assertNotEmpty($paths);
+        static::assertNotCount(0, $paths);
         static::assertTrue(
             (bool) array_filter(
                 $paths,

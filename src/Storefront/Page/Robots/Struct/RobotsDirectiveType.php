@@ -7,7 +7,7 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @codeCoverageIgnore - Enum is tested indirectly through RobotsDirective and parser tests
  */
-#[Package('framework')]
+#[Package('discovery')]
 enum RobotsDirectiveType: string
 {
     case ALLOW = 'Allow';
@@ -18,6 +18,8 @@ enum RobotsDirectiveType: string
     case VISIT_TIME = 'Visit-time';
     case HOST = 'Host';
     case USER_AGENT = 'User-agent';
+    case CONTENT_USAGE = 'Content-usage';
+    case CONTENT_SIGNAL = 'Content-signal';
 
     /**
      * Returns whether this directive type is path-based (requires domain prefix).

@@ -10,7 +10,7 @@ const { Mixin, Feature } = Shopware;
 export default {
     template,
 
-    inject: ['acl'],
+    inject: ['acl', 'feature'],
 
     mixins: [
         /**
@@ -39,6 +39,23 @@ export default {
 
             return 'mail_template';
         },
+
+        mailTemplateTabs() {
+            const createRouteTab = (label, routeName) => {
+                return {
+                    label: this.$t(label),
+                    name: routeName,
+                    onClick: () => {
+                        void this.$router.push({ name: routeName });
+                    },
+                };
+            };
+
+            return [
+                createRouteTab('sw-mail-template.list.tabMailTemplates', 'sw.mail.template.index.templates'),
+                createRouteTab('sw-mail-template.list.tabHeaderFooter', 'sw.mail.template.index.header_footer'),
+            ];
+        },
     },
 
     metaInfo() {
@@ -63,6 +80,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed together with listing mixin.
          */
         getList() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.',
+            );
+
             // Required by listing mixin
         },
 

@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import ShopwareError from 'src/core/data/ShopwareError';
 
 /**
  * @sw-package checkout
@@ -15,7 +16,19 @@ const defaultCustomer = {
     },
 };
 
-async function createWrapper(privileges = [], editMode = false, customerResponse = defaultCustomer) {
+const customerRepositorySave = jest.fn(() => Promise.resolve());
+
+async function createWrapper(
+    privileges = [],
+    editMode = false,
+    customerResponse = defaultCustomer,
+    {
+        featureActive = false,
+        routeName = 'sw.customer.detail.base',
+        routerPush = jest.fn(),
+        contactPersonRequired = true,
+    } = {},
+) {
     return mount(
         await wrapTestComponent('sw-customer-detail', {
             sync: true,
@@ -43,9 +56,34 @@ async function createWrapper(privileges = [], editMode = false, customerResponse
                     'sw-field': true,
                     'sw-language-info': true,
                     'sw-tabs': {
-                        template: '<div><slot name="content"></slot></div>',
+                        name: 'sw-tabs',
+                        template: '<div class="sw-tabs"><slot></slot></div>',
+                        props: ['positionIdentifier'],
                     },
-                    'sw-tabs-item': true,
+                    'sw-tabs-item': {
+                        name: 'sw-tabs-item',
+                        template: '<div class="sw-tabs-item"><slot></slot></div>',
+                        props: ['route', 'title', 'hasError'],
+                    },
+                    'mt-tabs': {
+                        name: 'mt-tabs',
+                        template: '<div class="mt-tabs"></div>',
+                        props: {
+                            defaultItem: {
+                                type: String,
+                                required: false,
+                                default: undefined,
+                            },
+                            items: {
+                                type: Array,
+                                required: true,
+                            },
+                            positionIdentifier: {
+                                type: String,
+                                required: true,
+                            },
+                        },
+                    },
                     'router-view': true,
                     'sw-customer-card': {
                         template: '<div></div>',
@@ -58,7 +96,7 @@ async function createWrapper(privileges = [], editMode = false, customerResponse
                 },
                 mocks: {
                     $route: {
-                        name: 'sw.cusomter.detail',
+                        name: routeName,
                         query: {
                             edit: editMode,
                             page: 1,
@@ -66,14 +104,19 @@ async function createWrapper(privileges = [], editMode = false, customerResponse
                         },
                     },
                     $router: {
-                        push: jest.fn(),
+                        push: routerPush,
                     },
                 },
                 provide: {
+                    companyAccountNameFieldsService: {
+                        isContactPersonRequired: () => Promise.resolve(contactPersonRequired),
+                    },
                     repositoryFactory: {
                         create: () => {
                             return {
                                 get: () => Promise.resolve(customerResponse),
+
+                                save: customerRepositorySave,
 
                                 searchIds: () =>
                                     Promise.resolve({
@@ -97,11 +140,14 @@ async function createWrapper(privileges = [], editMode = false, customerResponse
                         decline: jest.fn().mockResolvedValue(true),
                     },
                     customerValidationService: {},
+                    feature: {
+                        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
+                    },
                 },
             },
 
             props: {
-                customerId: 'cusotmerId',
+                customerId: 'customerId',
             },
         },
     );
@@ -115,7 +161,54 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
     });
 
     beforeEach(async () => {
+        Shopware.Store.get('error').resetApiErrors();
+        customerRepositorySave.mockClear();
         wrapper = await createWrapper();
+    });
+
+    afterEach(() => {
+        Shopware.Store.get('error').resetApiErrors();
+        Shopware.Store.get('shopwareApps').selectedIds = [];
+        jest.restoreAllMocks();
+    });
+
+    it.each([
+        [
+            'a company customer saves without a contact person once the settings release the names',
+            'business',
+            false,
+            true,
+        ],
+        [
+            'a company customer keeps the contact person while the settings require it',
+            'business',
+            true,
+            false,
+        ],
+        [
+            'a private customer always needs a contact person',
+            'private',
+            false,
+            false,
+        ],
+    ])('%s', async (_name, accountType, companyNamesRequired, saved) => {
+        const customer = {
+            id: 'test',
+            salutationId: '1',
+            accountType,
+            company: 'Acme GmbH',
+            email: '',
+            firstName: '',
+            lastName: '',
+            defaultBillingAddress: { company: 'Acme GmbH' },
+        };
+        wrapper = await createWrapper(['customer.editor'], true, customer, { contactPersonRequired: companyNamesRequired });
+        await flushPromises();
+
+        await wrapper.find('.sw-customer-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(customerRepositorySave).toHaveBeenCalledTimes(saved ? 1 : 0);
     });
 
     it("should keep the customer's account type as private even when the company field is set", async () => {
@@ -139,9 +232,7 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
     });
 
     it('should be able to edit the customer', async () => {
-        const wrapperWithPrivileges = await createWrapper([
-            'customer.editor',
-        ]);
+        const wrapperWithPrivileges = await createWrapper(['customer.editor']);
 
         await flushPromises();
 
@@ -189,12 +280,7 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
     });
 
     it('should have company validation when customer type is commercial', async () => {
-        const wrapperWithPrivileges = await createWrapper(
-            [
-                'customer.editor',
-            ],
-            true,
-        );
+        const wrapperWithPrivileges = await createWrapper(['customer.editor'], true);
 
         await flushPromises();
 
@@ -264,6 +350,11 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
         notificationSpy.mockRestore();
     });
 
+    /**
+     * Customer addresses ignored the items-per-page limit on initial load.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15722
+     */
     it('should set the initial limit on the addresses association criteria', async () => {
         await flushPromises();
 
@@ -272,5 +363,112 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
 
         expect(addressesAssociation.limit).toBe(criteria.limit);
         expect(addressesAssociation.limit).toBe(25);
+    });
+
+    it('should render the deprecated tabs when the major feature flag is inactive', async () => {
+        expect(wrapper.findComponent({ name: 'sw-tabs' }).exists()).toBe(true);
+        expect(wrapper.findComponent({ name: 'mt-tabs' }).exists()).toBe(false);
+    });
+
+    it('should render meteor tabs when the major feature flag is active', async () => {
+        const wrapperWithMeteorTabs = await createWrapper([], false, defaultCustomer, {
+            featureActive: true,
+            routeName: 'sw.customer.detail.addresses',
+        });
+
+        const tabs = wrapperWithMeteorTabs.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('positionIdentifier')).toBe('sw-customer-detail-tabs');
+        expect(tabs.props('defaultItem')).toBe('sw.customer.detail.addresses');
+        expect(tabs.props('items')).toEqual([
+            expect.objectContaining({
+                label: 'sw-customer.detail.tabGeneral',
+                name: 'sw.customer.detail.base',
+                hasError: false,
+                onClick: expect.any(Function),
+            }),
+            expect.objectContaining({
+                label: 'sw-customer.detail.tabAddresses',
+                name: 'sw.customer.detail.addresses',
+                onClick: expect.any(Function),
+            }),
+            expect.objectContaining({
+                label: 'sw-customer.detailBase.labelOrderCard',
+                name: 'sw.customer.detail.order',
+                onClick: expect.any(Function),
+            }),
+        ]);
+        expect(wrapperWithMeteorTabs.findComponent({ name: 'sw-tabs' }).exists()).toBe(false);
+    });
+
+    it('should navigate when a meteor tab item is clicked', async () => {
+        const routerPush = jest.fn();
+        const wrapperWithMeteorTabs = await createWrapper([], true, defaultCustomer, {
+            featureActive: true,
+            routerPush,
+        });
+        const tabs = wrapperWithMeteorTabs.getComponent({ name: 'mt-tabs' });
+        const addressesTab = tabs.props('items').find((item) => item.name === 'sw.customer.detail.addresses');
+
+        addressesTab.onClick();
+
+        expect(routerPush).toHaveBeenCalledWith({
+            name: 'sw.customer.detail.addresses',
+            params: { id: 'customerId' },
+            query: { edit: true },
+        });
+    });
+
+    it('should pass the general tab error state to meteor tabs', async () => {
+        Shopware.Store.get('error').addApiError({
+            expression: 'customer.test.email',
+            error: new ShopwareError({
+                code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                detail: 'This value should not be blank.',
+                status: '400',
+                template: 'This value should not be blank.',
+            }),
+        });
+
+        const wrapperWithMeteorTabs = await createWrapper([], false, defaultCustomer, {
+            featureActive: true,
+        });
+        const tabs = wrapperWithMeteorTabs.getComponent({ name: 'mt-tabs' });
+
+        expect(tabs.props('items')[0]).toEqual(
+            expect.objectContaining({
+                hasError: true,
+            }),
+        );
+    });
+
+    it('should select the displayed customer for app action buttons', async () => {
+        await flushPromises();
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['customerId']);
+    });
+
+    /**
+     * App action buttons kept the previously opened customer's ID after navigating.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19396
+     */
+    it('should select the new customer for app action buttons when navigating to another customer', async () => {
+        await flushPromises();
+
+        await wrapper.setProps({ customerId: 'otherCustomerId' });
+        await flushPromises();
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['otherCustomerId']);
+    });
+
+    it('should deselect the customer for app action buttons when leaving the detail page', async () => {
+        await flushPromises();
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['customerId']);
+
+        wrapper.vm.$options.beforeRouteLeave.call(wrapper.vm);
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
     });
 });

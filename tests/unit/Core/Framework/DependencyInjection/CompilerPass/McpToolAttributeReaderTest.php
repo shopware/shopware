@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAttributeReader;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 
 /**
@@ -100,6 +101,46 @@ class McpToolAttributeReaderTest extends TestCase
         static::assertSame('reader-class-level-tool', $result['name']);
         static::assertNull($result['nonExistentField']);
     }
+
+    public function testResolveAttributeReturnsNullForNonExistentClass(): void
+    {
+        static::assertNull(McpToolAttributeReader::resolveAttribute('App\\NonExistent\\ToolClass', McpTool::class));
+    }
+
+    public function testResolveAttributeReturnsNullWhenAttributeAbsent(): void
+    {
+        static::assertNull(McpToolAttributeReader::resolveAttribute(McpAttributeReaderTestNoAttribute::class, McpTool::class));
+    }
+
+    public function testResolveAttributeReturnsNullWhenClassHasNoInvokeAndNoAttribute(): void
+    {
+        static::assertNull(McpToolAttributeReader::resolveAttribute(McpAttributeReaderTestNoInvokeNoAttribute::class, McpTool::class));
+    }
+
+    public function testResolveAttributeReturnsClassLevelInstance(): void
+    {
+        $tool = McpToolAttributeReader::resolveAttribute(McpAttributeReaderTestClassLevel::class, McpTool::class);
+
+        static::assertInstanceOf(McpTool::class, $tool);
+        static::assertSame('reader-class-level-tool', $tool->name);
+        static::assertSame('class-level description', $tool->description);
+    }
+
+    public function testResolveAttributeFallsBackToInvokeLevel(): void
+    {
+        $tool = McpToolAttributeReader::resolveAttribute(McpAttributeReaderTestMethodLevel::class, McpTool::class);
+
+        static::assertInstanceOf(McpTool::class, $tool);
+        static::assertSame('reader-method-level-tool', $tool->name);
+    }
+
+    public function testResolveAttributePrefersClassLevelOverInvokeLevel(): void
+    {
+        $tool = McpToolAttributeReader::resolveAttribute(McpAttributeReaderTestBothLevels::class, McpTool::class);
+
+        static::assertInstanceOf(McpTool::class, $tool);
+        static::assertSame('reader-class-wins', $tool->name);
+    }
 }
 
 /**
@@ -107,9 +148,9 @@ class McpToolAttributeReaderTest extends TestCase
  */
 class McpAttributeReaderTestNoAttribute
 {
-    public function __invoke(): string
+    public function __invoke(): McpToolResult
     {
-        return '';
+        return McpToolResult::success([]);
     }
 }
 
@@ -119,9 +160,9 @@ class McpAttributeReaderTestNoAttribute
 #[McpTool(name: 'reader-class-level-tool', description: 'class-level description')]
 class McpAttributeReaderTestClassLevel extends McpToolResponse
 {
-    public function __invoke(): string
+    public function __invoke(): McpToolResult
     {
-        return '';
+        return McpToolResult::success([]);
     }
 }
 
@@ -131,9 +172,9 @@ class McpAttributeReaderTestClassLevel extends McpToolResponse
 class McpAttributeReaderTestMethodLevel
 {
     #[McpTool(name: 'reader-method-level-tool', description: 'method-level description')]
-    public function __invoke(): string
+    public function __invoke(): McpToolResult
     {
-        return '';
+        return McpToolResult::success([]);
     }
 }
 
@@ -144,9 +185,9 @@ class McpAttributeReaderTestMethodLevel
 class McpAttributeReaderTestBothLevels extends McpToolResponse
 {
     #[McpTool(name: 'reader-method-loses', description: 'method description loses')]
-    public function __invoke(): string
+    public function __invoke(): McpToolResult
     {
-        return '';
+        return McpToolResult::success([]);
     }
 }
 
@@ -155,8 +196,8 @@ class McpAttributeReaderTestBothLevels extends McpToolResponse
  */
 class McpAttributeReaderTestNoInvokeNoAttribute
 {
-    public function doSomething(): string
+    public function doSomething(): McpToolResult
     {
-        return '';
+        return McpToolResult::success([]);
     }
 }

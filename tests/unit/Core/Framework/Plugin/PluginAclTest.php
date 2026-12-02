@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\Plugin\Subscriber\PluginAclPrivilegesSubscriber;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(PluginAclPrivilegesSubscriber::class)]
 class PluginAclTest extends TestCase
 {
@@ -73,8 +75,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read'], $enrichedAclRole->getPrivileges());
     }
@@ -93,8 +95,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read', 'swag_demo_data:read'], $enrichedAclRole->getPrivileges());
     }
@@ -113,8 +115,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame($enrichedAclRole->getPrivileges(), array_values($enrichedAclRole->getPrivileges()));
     }
@@ -133,8 +135,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read'], $enrichedAclRole->getPrivileges());
     }
@@ -153,8 +155,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read', 'open_to_all:read'], $enrichedAclRole->getPrivileges());
     }
@@ -176,8 +178,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[1];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.writer', 'product:write'], $enrichedAclRole->getPrivileges());
     }
@@ -199,8 +201,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read', 'swag_demo_data:read'], $enrichedAclRole->getPrivileges());
 
@@ -219,8 +221,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedAclRole */
         $enrichedAclRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedAclRole);
 
         static::assertSame(['product.viewer', 'product:read'], $enrichedAclRole->getPrivileges());
     }
@@ -243,11 +245,11 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedReaderRole */
         $enrichedReaderRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedReaderRole);
 
-        /** @var AclRoleEntity $enrichedWriterRole */
         $enrichedWriterRole = $event->getEntities()[1];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedWriterRole);
 
         static::assertSame(['product.viewer', 'product:read', 'swag_demo_data:read'], $enrichedReaderRole->getPrivileges());
         static::assertSame(['product.writer', 'product:write', 'swag_demo_data:write'], $enrichedWriterRole->getPrivileges());
@@ -268,8 +270,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedRole */
         $enrichedRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedRole);
 
         static::assertSame(['product.viewer', 'product:read', 'swag_demo_data:read'], $enrichedRole->getPrivileges());
     }
@@ -289,8 +291,8 @@ class PluginAclTest extends TestCase
 
         $this->pluginAclSubscriber->onAclRoleLoaded($event);
 
-        /** @var AclRoleEntity $enrichedRole */
         $enrichedRole = $event->getEntities()[0];
+        static::assertInstanceOf(AclRoleEntity::class, $enrichedRole);
 
         static::assertSame(['product.viewer', 'product:read', 'swag_demo_data:read'], $enrichedRole->getPrivileges());
     }

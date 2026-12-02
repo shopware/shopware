@@ -14,11 +14,11 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
+#[Package('framework')]
 #[AsCommand(
     name: 'database:create-migration',
     description: 'Creates a new migration file',
 )]
-#[Package('framework')]
 class CreateMigrationCommand extends Command
 {
     /**
@@ -55,7 +55,7 @@ class CreateMigrationCommand extends Command
         $name = $input->getOption('name') ?? '';
         $package = $input->getOption('package') ?? 'framework';
 
-        if (!preg_match('/^[a-zA-Z0-9\_]*$/', (string) $name)) {
+        if (!preg_match('/^[a-zA-Z0-9\_]*$/D', (string) $name)) {
             throw MigrationException::invalidArgument('Migration name contains forbidden characters!');
         }
 

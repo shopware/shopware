@@ -2,7 +2,6 @@
  * @sw-package inventory
  */
 
-import { CanceledError } from 'axios';
 import ApiService from '../api.service';
 
 /**
@@ -40,7 +39,7 @@ class SearchApiService extends ApiService {
                 return ApiService.handleResponse(response);
             })
             .catch((error) => {
-                if (error instanceof CanceledError) {
+                if (this.httpClient.isCancel(error)) {
                     return {};
                 }
                 throw error;
@@ -65,6 +64,10 @@ class SearchApiService extends ApiService {
             this.searchAbortController.abort();
         }
 
+        if (Object.keys(queries).length < 1) {
+            return Promise.resolve({ data: {} });
+        }
+
         this.searchAbortController = new AbortController();
 
         return this.httpClient
@@ -76,7 +79,7 @@ class SearchApiService extends ApiService {
                 return ApiService.handleResponse(response);
             })
             .catch((error) => {
-                if (error instanceof CanceledError) {
+                if (this.httpClient.isCancel(error)) {
                     return {};
                 }
                 throw error;

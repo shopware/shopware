@@ -8,16 +8,15 @@ const customer = {
     id: '1',
     email: null,
     boundSalesChannelId: null,
-    vatIds: [
-        '9f8f091c-db81-4ef3-862c-9c554a34cdc4',
-    ],
+    vatIds: ['9f8f091c-db81-4ef3-862c-9c554a34cdc4'],
 };
 
-async function createWrapper() {
+async function createWrapper(props = {}) {
     return mount(await wrapTestComponent('sw-customer-card', { sync: true }), {
         props: {
             customer: {},
             title: '',
+            ...props,
         },
         global: {
             provide: {
@@ -46,6 +45,12 @@ async function createWrapper() {
                 'sw-loader': true,
             },
         },
+    });
+}
+
+function nameFieldsRequired(wrapper) {
+    return ['firstName', 'lastName'].map((field) => {
+        return wrapper.find(`label[for="sw-field--customer-${field}"]`).classes('is--required');
     });
 }
 
@@ -101,5 +106,91 @@ describe('module/sw-customer/page/sw-customer-card', () => {
         });
 
         expect(wrapper.find('[label="sw-customer.card.labelVatId"]').exists()).toBeFalsy();
+    });
+
+    it('should keep the raw name fields for the avatar initials', async () => {
+        const wrapper = await createWrapper({
+            customer: {
+                ...customer,
+                accountType: 'business',
+                firstName: 'Ada',
+                lastName: 'van Halen',
+                company: 'Acme GmbH',
+            },
+        });
+
+        const avatar = wrapper.find('mt-avatar');
+        expect(avatar.attributes('first-name')).toBe('Ada');
+        expect(avatar.attributes('last-name')).toBe('van Halen');
+    });
+
+    it('should split the resolved name for the avatar of a nameless company account', async () => {
+        const wrapper = await createWrapper({
+            customer: {
+                ...customer,
+                accountType: 'business',
+                firstName: '',
+                lastName: '',
+                company: 'Acme GmbH',
+                displayName: 'Acme GmbH',
+            },
+        });
+
+        const avatar = wrapper.find('mt-avatar');
+        expect(avatar.attributes('first-name')).toBe('Acme');
+        expect(avatar.attributes('last-name')).toBe('GmbH');
+    });
+
+    it('should keep the contact person in the card title', async () => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'business', firstName: 'Ada', lastName: 'Lovelace', company: 'Acme GmbH' },
+        });
+
+        expect(wrapper.find('.sw-customer-card__metadata-customer-name span').text()).toBe('Ada Lovelace - Acme GmbH');
+    });
+
+    it('should use the resolved name as the card title without a contact person', async () => {
+        const wrapper = await createWrapper({
+            customer: {
+                ...customer,
+                accountType: 'business',
+                firstName: '',
+                lastName: '',
+                company: 'Acme GmbH',
+                displayName: 'Acme GmbH',
+                salutation: { translated: { displayName: 'Mr' } },
+            },
+        });
+
+        expect(wrapper.find('.sw-customer-card__metadata-customer-name span').text()).toBe('Acme GmbH');
+    });
+
+    it('should keep the contact person required for a private account', async () => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'private' },
+            companyNamesRequired: false,
+            editMode: true,
+        });
+
+        expect(nameFieldsRequired(wrapper)).toEqual([true, true]);
+    });
+
+    it('should make the contact person optional for a company account when the settings allow it', async () => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'business' },
+            companyNamesRequired: false,
+            editMode: true,
+        });
+
+        expect(nameFieldsRequired(wrapper)).toEqual([false, false]);
+    });
+
+    it('should keep the contact person required for a company account by default', async () => {
+        const wrapper = await createWrapper({
+            customer: { ...customer, accountType: 'business' },
+            editMode: true,
+        });
+
+        expect(nameFieldsRequired(wrapper)).toEqual([true, true]);
     });
 });

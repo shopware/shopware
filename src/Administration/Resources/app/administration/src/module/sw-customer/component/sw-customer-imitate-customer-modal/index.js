@@ -13,16 +13,11 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'contextStoreService',
-    ],
+    inject: ['repositoryFactory', 'contextStoreService'],
 
     emits: ['modal-close'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         customer: {
@@ -34,12 +29,15 @@ export default {
     data() {
         return {
             salesChannelDomains: [],
+            imitateCustomerTokens: {},
+            isLoading: false,
         };
     },
 
     computed: {
         modalTitle() {
             return this.$t('sw-customer.imitateCustomerModal.modalTitle', {
+                name: this.customer.displayName,
                 firstname: this.customer.firstName,
                 lastname: this.customer.lastName,
             });
@@ -47,6 +45,7 @@ export default {
 
         modalDescription() {
             return this.$t('sw-customer.imitateCustomerModal.modalDescription', {
+                name: this.customer.displayName,
                 firstname: this.customer.firstName,
                 lastname: this.customer.lastName,
             });
@@ -86,27 +85,39 @@ export default {
 
     methods: {
         async createdComponent() {
-            this.fetchSalesChannelDomains();
+            this.isLoading = true;
+
+            try {
+                await this.fetchSalesChannelDomains();
+                await this.fetchImitateCustomerTokens();
+            } finally {
+                this.isLoading = false;
+            }
         },
 
-        async onSalesChannelDomainMenuItemClick(salesChannelId, salesChannelDomainUrl) {
-            this.contextStoreService
-                .generateImitateCustomerToken(this.customer.id, salesChannelId)
-                .then((response) => {
-                    const handledResponse = ApiService.handleResponse(response);
+        onSalesChannelDomainMenuItemClick(salesChannelId, salesChannelDomainUrl) {
+            const token = this.imitateCustomerTokens[salesChannelId];
 
-                    this.contextStoreService.redirectToSalesChannelUrl(
-                        salesChannelDomainUrl,
-                        handledResponse.token,
-                        this.customer.id,
-                        this.currentUser?.id,
-                    );
-                })
-                .catch(() => {
-                    this.createNotificationError({
-                        message: this.$t('sw-customer.detail.notificationImitateCustomerErrorMessage'),
-                    });
+            if (!token) {
+                this.createNotificationError({
+                    message: this.$t('sw-customer.detail.notificationImitateCustomerErrorMessage'),
                 });
+
+                return;
+            }
+
+            this.contextStoreService.redirectToSalesChannelUrl(
+                salesChannelDomainUrl,
+                token,
+                this.customer.id,
+                this.currentUser?.id,
+            );
+        },
+
+        onModalRootChange(isOpen) {
+            if (!isOpen) {
+                this.onCancel();
+            }
         },
 
         onCancel() {
@@ -114,11 +125,26 @@ export default {
         },
 
         fetchSalesChannelDomains() {
-            this.salesChannelDomainRepository
+            return this.salesChannelDomainRepository
                 .search(this.salesChannelDomainCriteria, Shopware.Context.api)
                 .then((loadedDomains) => {
                     this.salesChannelDomains = loadedDomains;
                 });
+        },
+
+        fetchImitateCustomerTokens() {
+            const salesChannelIds = [...new Set(this.salesChannelDomains.map((domain) => domain.salesChannelId))];
+
+            return Promise.all(
+                salesChannelIds.map((salesChannelId) =>
+                    this.contextStoreService
+                        .generateImitateCustomerToken(this.customer.id, salesChannelId)
+                        .then((response) => {
+                            this.imitateCustomerTokens[salesChannelId] = ApiService.handleResponse(response).token;
+                        })
+                        .catch(() => {}),
+                ),
+            );
         },
     },
 };

@@ -26,8 +26,8 @@ use Shopware\Core\Test\Generator;
 /**
  * @internal
  */
-#[CoversClass(AddPaymentMethodCommandHandler::class)]
 #[Package('checkout')]
+#[CoversClass(AddPaymentMethodCommandHandler::class)]
 class AddPaymentMethodCommandHandlerTest extends TestCase
 {
     public function testSupportedCommands(): void
@@ -62,7 +62,6 @@ class AddPaymentMethodCommandHandlerTest extends TestCase
                     static function (Criteria $criteria): bool {
                         static::assertCount(1, $criteria->getFilters());
 
-                        /** @var EqualsFilter $filter */
                         $filter = $criteria->getFilters()[0];
 
                         static::assertInstanceOf(EqualsFilter::class, $filter);

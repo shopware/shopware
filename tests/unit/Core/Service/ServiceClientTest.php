@@ -5,10 +5,12 @@ namespace Shopware\Tests\Unit\Core\Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\Requirement\ServiceConsentRequirement;
 use Shopware\Core\Service\ServiceClient;
 use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
+use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -18,6 +20,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ServiceClient::class)]
 class ServiceClientTest extends TestCase
 {
@@ -76,7 +79,7 @@ class ServiceClientTest extends TestCase
         $client = new ServiceClient(
             $httpClient,
             '6.6.0.0',
-            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint')
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
         );
         $client->latestAppInfo();
     }
@@ -94,7 +97,7 @@ class ServiceClientTest extends TestCase
         $client = new ServiceClient(
             $httpClient,
             '6.6.0.0',
-            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint')
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
         );
         $client->latestAppInfo();
     }
@@ -109,7 +112,7 @@ class ServiceClientTest extends TestCase
         $client = new ServiceClient(
             $httpClient,
             '6.6.0.0',
-            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint')
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
         );
 
         $client->latestAppInfo();
@@ -131,7 +134,7 @@ class ServiceClientTest extends TestCase
         $client = new ServiceClient(
             $httpClient,
             '6.6.0.0',
-            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint')
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
         );
 
         $appInfo = $client->latestAppInfo();
@@ -159,7 +162,7 @@ class ServiceClientTest extends TestCase
         $client = new ServiceClient(
             $httpClient,
             '6.6.0.0',
-            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint')
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
         );
 
         $appInfo = $client->latestAppInfo();

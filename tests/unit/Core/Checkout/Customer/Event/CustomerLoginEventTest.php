@@ -15,8 +15,8 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 /**
  * @internal
  */
-#[CoversClass(CustomerLoginEvent::class)]
 #[Package('checkout')]
+#[CoversClass(CustomerLoginEvent::class)]
 class CustomerLoginEventTest extends TestCase
 {
     public function testRestoreScalarValuesCorrectly(): void
@@ -37,5 +37,12 @@ class CustomerLoginEventTest extends TestCase
 
         static::assertArrayHasKey('contextToken', $flow->data());
         static::assertSame('context-token', $flow->data()['contextToken']);
+    }
+
+    public function testTheMailRecipientCarriesTheResolvedName(): void
+    {
+        MailRecipientNameFixture::assertRecipientNames(
+            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerLoginEvent($context, $customer, 'context-token')
+        );
     }
 }

@@ -25,8 +25,10 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
@@ -34,6 +36,7 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * @internal
  */
+#[Package('discovery')]
 class FileSaverTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -103,7 +106,7 @@ SVG;
             }
         }
 
-        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->get($mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->getEntities()->get($mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
 
         $path = $media->getPath();
@@ -132,7 +135,7 @@ SVG;
             $filesystem->remove($tempFile);
         }
 
-        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->get($mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->getEntities()->get($mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
         static::assertTrue($this->getPublicFilesystem()->has($media->getPath()));
     }
@@ -202,7 +205,7 @@ SVG;
             }
         }
 
-        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->get($mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->getEntities()->get($mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
 
         $path = $media->getPath();
@@ -242,7 +245,7 @@ SVG;
                 unlink($tempFile);
             }
         }
-        $media = $this->mediaRepository->search(new Criteria([$media->getId()]), $context)->get($media->getId());
+        $media = $this->mediaRepository->search(new Criteria([$media->getId()]), $context)->getEntities()->get($media->getId());
         static::assertInstanceOf(MediaEntity::class, $media);
 
         $path = $media->getPath();
@@ -287,7 +290,7 @@ SVG;
             }
         }
 
-        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->get($mediaId);
+        $media = $this->mediaRepository->search(new Criteria([$mediaId]), $context)->getEntities()->get($mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
 
         $path = $media->getPath();
@@ -316,7 +319,7 @@ SVG;
         $this->getPublicFilesystem()->writeStream($pathName, $resource);
 
         static::assertIsString($png->getFileName());
-        static::assertNotEmpty($png->getFileName());
+        static::assertNotSame('', $png->getFileName());
 
         try {
             $this->fileSaver->persistFileToMedia(
@@ -331,7 +334,7 @@ SVG;
             }
         }
 
-        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $updatedMedia);
         static::assertIsString($updatedMedia->getFileName());
         static::assertStringEndsWith($png->getFileName(), $updatedMedia->getFileName());
@@ -339,8 +342,6 @@ SVG;
 
     public function testPersistFileToMediaThrowsExceptionOnDuplicateFileName(): void
     {
-        $this->expectExceptionObject(MediaException::duplicatedMediaFileName('pngFileWithExtension', 'png'));
-
         $context = Context::createDefaultContext();
 
         $this->setFixtureContext($context);
@@ -354,6 +355,8 @@ SVG;
         $fileSize = filesize($tempFile);
         static::assertIsInt($fileSize);
         $mediaFile = new MediaFile($tempFile, 'image/png', 'png', $fileSize);
+
+        $this->expectExceptionObject(MediaException::duplicatedMediaFileName('pngFileWithExtension', 'png'));
 
         try {
             $this->mediaRepository->create(
@@ -418,7 +421,7 @@ SVG;
             }
         }
 
-        $media = $this->mediaRepository->search(new Criteria([$newMediaId]), $context)->get($newMediaId);
+        $media = $this->mediaRepository->search(new Criteria([$newMediaId]), $context)->getEntities()->get($newMediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
 
         $path = $media->getPath();
@@ -534,7 +537,7 @@ SVG;
         $this->mediaRepository->create($data, $context);
 
         $png = $this->mediaRepository
-            ->search(new Criteria([$ids->get('png')]), $context)
+            ->search(new Criteria([$ids->get('png')]), $context)->getEntities()
             ->get($ids->get('png'));
 
         static::assertInstanceOf(MediaEntity::class, $png);
@@ -543,7 +546,7 @@ SVG;
         $this->fileSaver->renameMedia($ids->get('png'), 'txtFile', $context);
 
         $updatedMedia = $this->mediaRepository
-            ->search(new Criteria([$ids->get('png')]), $context)
+            ->search(new Criteria([$ids->get('png')]), $context)->getEntities()
             ->get($ids->get('png'));
 
         static::assertInstanceOf(MediaEntity::class, $updatedMedia);
@@ -587,7 +590,7 @@ SVG;
 
         $this->mediaRepository->create([$data], $context);
 
-        $png = $this->mediaRepository->search(new Criteria([$id]), $context)->get($id);
+        $png = $this->mediaRepository->search(new Criteria([$id]), $context)->getEntities()->get($id);
         static::assertInstanceOf(MediaEntity::class, $png);
 
         $thumbnailId = Uuid::randomHex();
@@ -617,7 +620,7 @@ SVG;
             new MediaIndexingMessage([$png->getId()])
         );
 
-        $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $png);
 
         static::assertNotNull($png->getThumbnails());
@@ -633,7 +636,7 @@ SVG;
 
         $this->fileSaver->renameMedia($png->getId(), 'new destination', $context);
 
-        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $updatedMedia);
         static::assertFalse($this->getPublicFilesystem()->has($oldMediaPath));
         static::assertTrue($this->getPublicFilesystem()->has($updatedMedia->getPath()));
@@ -687,7 +690,7 @@ SVG;
 
         $this->mediaRepository->create([$data], $context);
 
-        $png = $this->mediaRepository->search(new Criteria([$id]), $context)->get($id);
+        $png = $this->mediaRepository->search(new Criteria([$id]), $context)->getEntities()->get($id);
         static::assertInstanceOf(MediaEntity::class, $png);
 
         $dispatcher = static::getContainer()->get('event_dispatcher');
@@ -697,7 +700,7 @@ SVG;
 
         static::getContainer()->get(MediaIndexer::class)->handle(new MediaIndexingMessage([$png->getId()]));
 
-        $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        $png = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
         static::assertInstanceOf(MediaEntity::class, $png);
 
         static::assertNotNull($png->getThumbnails());
@@ -717,7 +720,7 @@ SVG;
 
         static::assertFalse($this->getPublicFilesystem()->has($oldThumbnailPath));
 
-        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
 
         static::assertNotNull($updatedMedia?->getThumbnails());
         static::assertCount(2, $updatedMedia->getThumbnails());
@@ -743,7 +746,7 @@ SVG;
         $this->setFixtureContext($context);
 
         $collection = new MediaCollection([$png]);
-        $searchResult = new EntitySearchResult('temp', 1, $collection, null, new Criteria(), $context);
+        $searchResult = new EntitySearchResult('media', 1, $collection, null, new Criteria(), $context);
 
         $repositoryMock = $this->createMock(EntityRepository::class);
         $repositoryMock->expects($this->exactly(2))
@@ -772,12 +775,15 @@ SVG;
         $mediaPath = $png->getPath();
         $this->getPublicFilesystem()->write($mediaPath, 'test file');
 
-        $fileSaverWithFailingRepository->renameMedia($png->getId(), 'new file name', $context);
-        $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->get($png->getId());
+        try {
+            $fileSaverWithFailingRepository->renameMedia($png->getId(), 'new file name', $context);
+        } finally {
+            $updatedMedia = $this->mediaRepository->search(new Criteria([$png->getId()]), $context)->getEntities()->get($png->getId());
 
-        static::assertInstanceOf(MediaEntity::class, $updatedMedia);
-        static::assertSame($png->getFileName(), $updatedMedia->getFileName());
-        static::assertTrue($this->getPublicFilesystem()->has($mediaPath));
+            static::assertInstanceOf(MediaEntity::class, $updatedMedia);
+            static::assertSame($png->getFileName(), $updatedMedia->getFileName());
+            static::assertTrue($this->getPublicFilesystem()->has($mediaPath));
+        }
     }
 
     public function testMaliciousFileExtension(): void
@@ -820,14 +826,12 @@ SVG;
 
     public function testWhitelistEvent(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-
         $eventDidRun = false;
         $listenerClosure = static function () use (&$eventDidRun): void {
             $eventDidRun = true;
         };
 
-        $this->addEventListener($dispatcher, MediaFileExtensionWhitelistEvent::class, $listenerClosure);
+        EventHookDispatcher::fromContainer(static::getContainer())->on(MediaFileExtensionWhitelistEvent::class, $listenerClosure);
 
         $tempFile = tempnam(sys_get_temp_dir(), '');
         static::assertIsString($tempFile);
@@ -862,8 +866,6 @@ SVG;
                 unlink($tempFile);
             }
         }
-
-        $dispatcher->removeListener(MediaFileExtensionWhitelistEvent::class, $listenerClosure);
 
         static::assertTrue($eventDidRun, 'The media_whitelist.before_filter event did not run');
     }

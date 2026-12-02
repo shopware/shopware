@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * @extends EntityCollection<OrderDeliveryEntity>
+ *
+ * @codeCoverageIgnore
  */
 #[Package('checkout')]
 class OrderDeliveryCollection extends EntityCollection
@@ -64,6 +66,19 @@ class OrderDeliveryCollection extends EntityCollection
         return new ShippingMethodCollection(
             $this->fmap(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingMethod())
         );
+    }
+
+    /**
+     * Returns the deliveries that are not shipping discounts, sorted by position.
+     * Deliveries with the same position list the primary delivery first, then the highest shipping costs first.
+     */
+    public function getShipments(?string $primaryOrderDeliveryId = null): self
+    {
+        $shipments = $this->filter(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getShippingCosts()->getTotalPrice() >= 0);
+        $shipments->sort(static fn (OrderDeliveryEntity $a, OrderDeliveryEntity $b) => [$a->getPosition(), $b->getId() === $primaryOrderDeliveryId, $b->getShippingCosts()->getUnitPrice(), $a->getId()]
+            <=> [$b->getPosition(), $a->getId() === $primaryOrderDeliveryId, $a->getShippingCosts()->getUnitPrice(), $b->getId()]);
+
+        return $shipments;
     }
 
     public function getApiAlias(): string

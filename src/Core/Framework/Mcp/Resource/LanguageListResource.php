@@ -3,6 +3,8 @@
 namespace Shopware\Core\Framework\Mcp\Resource;
 
 use Mcp\Capability\Attribute\McpResource;
+use Mcp\Schema\Result\ReadResourceResult;
+use Mcp\Server\RequestContext;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -11,10 +13,14 @@ use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\Language\LanguageCollection;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:MCP_SERVER
+ * @experimental stableVersion:v6.8.0
  */
-#[McpResource(uri: 'shopware://languages', name: 'shopware-languages', description: 'All configured languages with locale codes.')]
 #[Package('framework')]
+#[McpResource(
+    uri: 'shopware://languages',
+    name: 'shopware-languages',
+    description: 'All configured languages with locale codes.'
+)]
 class LanguageListResource
 {
     /**
@@ -27,10 +33,7 @@ class LanguageListResource
     ) {
     }
 
-    /**
-     * @return array{uri: string, mimeType: string, text: string}
-     */
-    public function __invoke(): array
+    public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
     {
         $criteria = new Criteria();
         $criteria->addAssociation('locale');
@@ -46,10 +49,10 @@ class LanguageListResource
             ];
         }
 
-        return [
+        return McpResourceCacheHint::read([
             'uri' => 'shopware://languages',
             'mimeType' => 'application/json',
             'text' => Json::encode($languages),
-        ];
+        ], $requestContext, McpResourceCacheHint::SHOP_CONFIGURATION_TTL_MS);
     }
 }

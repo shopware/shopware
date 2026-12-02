@@ -2,23 +2,27 @@
 
 namespace Shopware\Core\Content\Product\Cart;
 
-use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Connection;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
 use Shopware\Core\Content\Product\Exception\ProductLineItemDifferentIdException;
 use Shopware\Core\Content\Product\Exception\ProductLineItemInconsistentException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\SetNullOnDeleteCommand;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Tests\Integration\Core\Content\Product\Cart\ProductLineItemCommandValidatorTest;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see ProductLineItemCommandValidatorTest
  */
 #[Package('inventory')]
 class ProductLineItemCommandValidator implements EventSubscriberInterface
@@ -26,7 +30,7 @@ class ProductLineItemCommandValidator implements EventSubscriberInterface
     /**
      * @internal
      */
-    public function __construct(private readonly Connection $connection)
+    public function __construct(private readonly WriteOutcome $writeOutcome)
     {
     }
 
@@ -46,51 +50,34 @@ class ProductLineItemCommandValidator implements EventSubscriberInterface
             return;
         }
 
-        $products = $this->findProducts($event->getCommands());
+        $commands = array_values(array_filter(
+            $event->getCommandsForEntity(OrderLineItemDefinition::ENTITY_NAME),
+            static fn (WriteCommand $command): bool => !$command instanceof SetNullOnDeleteCommand
+        ));
 
-        foreach ($event->getCommands() as $command) {
-            if ($command->getEntityName() !== OrderLineItemDefinition::ENTITY_NAME) {
-                continue;
-            }
-            if ($command instanceof SetNullOnDeleteCommand) {
-                continue;
-            }
-
-            $payload = $command->getPayload();
-
-            $lineItemId = Uuid::fromBytesToHex($command->getPrimaryKey()['id']);
-
-            $productIdChanged = \array_key_exists('product_id', $payload);
-
-            $referenceIdChanged = \array_key_exists('referenced_id', $payload);
-
-            $lineItemPayload = isset($payload['payload']) ? json_decode((string) $payload['payload'], true, 512, \JSON_THROW_ON_ERROR) : [];
-            $orderNumberChanged = \array_key_exists('productNumber', $lineItemPayload);
-
-            if (!$this->isProduct($products, $payload, $lineItemId)) {
+        foreach ($this->writeOutcome->resultingRows($commands, ['type', 'product_id', 'referenced_id', 'payload']) as $lineItem) {
+            if ($lineItem->getResultingValue('type') !== LineItem::PRODUCT_LINE_ITEM_TYPE) {
                 continue;
             }
 
-            $somethingChanged = $productIdChanged || $referenceIdChanged || $orderNumberChanged;
+            $lineItemId = Uuid::fromBytesToHex($lineItem->primaryKey['id']);
 
-            $allChanged = $productIdChanged && $referenceIdChanged && $orderNumberChanged;
+            $productIdChanged = $lineItem->payloadContainsAny('product_id');
+            $referenceIdChanged = $lineItem->payloadContainsAny('referenced_id');
+            $orderNumberChanged = \array_key_exists('productNumber', $this->lineItemPayload($lineItem));
 
-            // has a field changed?
-            if (!$somethingChanged) {
+            if (!$productIdChanged && !$referenceIdChanged && !$orderNumberChanged) {
                 continue;
             }
 
-            $productId = isset($payload['product_id']) ? Uuid::fromBytesToHex($payload['product_id']) : null;
-            $referenceId = $payload['referenced_id'] ?? null;
-
-            if ($productId !== $referenceId) {
+            $productId = $lineItem->getPayloadValue('product_id');
+            if ((\is_string($productId) ? Uuid::fromBytesToHex($productId) : null) !== $lineItem->getPayloadValue('referenced_id')) {
                 $event->getExceptions()->add(
                     new ProductLineItemDifferentIdException($lineItemId)
                 );
             }
 
-            // all fields updated? everything is consistent
-            if ($allChanged) {
+            if ($productIdChanged && $referenceIdChanged && $orderNumberChanged) {
                 continue;
             }
 
@@ -101,50 +88,12 @@ class ProductLineItemCommandValidator implements EventSubscriberInterface
     }
 
     /**
-     * @param list<WriteCommand> $commands
-     *
-     * @return array<string, int>
+     * @return array<string, mixed>
      */
-    private function findProducts(array $commands): array
+    private function lineItemPayload(OutcomeRow $lineItem): array
     {
-        $ids = array_map(static function (WriteCommand $command) {
-            if ($command->getEntityName() !== OrderLineItemDefinition::ENTITY_NAME) {
-                return null;
-            }
+        $payload = $lineItem->getPayloadValue('payload');
 
-            if ($command instanceof UpdateCommand) {
-                return $command->getPrimaryKey()['id'];
-            }
-
-            return null;
-        }, $commands);
-
-        $ids = array_values(array_filter($ids));
-
-        if ($ids === []) {
-            return [];
-        }
-
-        /** @var array<string, int<0, max>> $products */
-        $products = \array_flip($this->connection->fetchFirstColumn(
-            'SELECT DISTINCT LOWER(HEX(id)) FROM order_line_item WHERE id IN (:ids) AND type = \'product\'',
-            ['ids' => $ids],
-            ['ids' => ArrayParameterType::BINARY]
-        ));
-
-        return $products;
-    }
-
-    /**
-     * @param array<string, mixed> $products
-     * @param array<string, mixed> $payload
-     */
-    private function isProduct(array $products, array $payload, string $lineItemId): bool
-    {
-        if (isset($payload['type'])) {
-            return $payload['type'] === LineItem::PRODUCT_LINE_ITEM_TYPE;
-        }
-
-        return isset($products[$lineItemId]);
+        return \is_string($payload) ? json_decode($payload, true, 512, \JSON_THROW_ON_ERROR) : [];
     }
 }

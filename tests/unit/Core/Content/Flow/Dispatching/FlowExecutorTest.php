@@ -4,10 +4,12 @@ namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PDO\Exception as DbalPdoException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\AbstractRuleLoader;
@@ -15,9 +17,11 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Rule\CustomerRequestedGroupRule;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Content\Flow\Dispatching\Action\AddCustomerTagAction;
 use Shopware\Core\Content\Flow\Dispatching\Action\AddOrderTagAction;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowAction;
+use Shopware\Core\Content\Flow\Dispatching\Action\SetOrderStateAction;
 use Shopware\Core\Content\Flow\Dispatching\Action\StopFlowAction;
 use Shopware\Core\Content\Flow\Dispatching\FlowExecutor;
 use Shopware\Core\Content\Flow\Dispatching\FlowState;
@@ -34,8 +38,11 @@ use Shopware\Core\Content\Flow\FlowException;
 use Shopware\Core\Content\Flow\Rule\FlowRuleScope;
 use Shopware\Core\Content\Flow\Rule\FlowRuleScopeBuilder;
 use Shopware\Core\Content\Flow\Rule\OrderTagRule;
+use Shopware\Core\Content\Flow\Telemetry\FlowMetricsInstrumentor;
+use Shopware\Core\Content\Flow\Telemetry\TriggerGroupResolver;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\App\Event\AppFlowActionEvent;
 use Shopware\Core\Framework\App\Flow\Action\AppFlowActionProvider;
 use Shopware\Core\Framework\Context;
@@ -46,9 +53,13 @@ use Shopware\Core\Framework\Event\SalesChannelContextAware;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
+use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\Tag\TagCollection;
 use Shopware\Core\System\Tag\TagEntity;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -72,7 +83,7 @@ class FlowExecutorTest extends TestCase
 
     private MockObject&AbstractRuleLoader $ruleLoaderMock;
 
-    private MockObject&FlowRuleScopeBuilder $scopeBuilderMock;
+    private Stub&FlowRuleScopeBuilder $scopeBuilderMock;
 
     private MockObject&Connection $connectionMock;
 
@@ -81,9 +92,10 @@ class FlowExecutorTest extends TestCase
     protected function setUp(): void
     {
         $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        $this->eventDispatcherMock->method('hasListeners')->willReturn(true);
         $this->appFlowActionProviderMock = $this->createMock(AppFlowActionProvider::class);
         $this->ruleLoaderMock = $this->createMock(AbstractRuleLoader::class);
-        $this->scopeBuilderMock = $this->createMock(FlowRuleScopeBuilder::class);
+        $this->scopeBuilderMock = static::createStub(FlowRuleScopeBuilder::class);
         $this->connectionMock = $this->createMock(Connection::class);
         $this->connectionMock->method('transactional')
             ->willReturnCallback(static fn (\Closure $func) => $func());
@@ -95,6 +107,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteFlowsSingleActionExecuted(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'seq-add-order';
@@ -122,6 +140,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteFlowsMultipleActionsExecuted(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
         $a1 = new ActionSequence();
         $a1->sequenceId = 'seq-a1';
@@ -159,6 +183,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteFlowsActionExecutedWithTrueCase(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
         $condition = new IfSequence();
         $condition->sequenceId = 'true_case';
@@ -195,6 +225,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteFlowsActionExecutedWithFalseCase(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
         $condition = new IfSequence();
         $condition->sequenceId = 'false_case';
@@ -228,6 +264,10 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteFlowsActionExecutedFromApp(): void
     {
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
         $appActionSequence = new ActionSequence();
         $appActionSequence->appFlowActionId = 'AppActionId';
@@ -269,6 +309,10 @@ class FlowExecutorTest extends TestCase
 
     public function testCallAppReturnsEarlyWhenAppFlowActionIdNotSet(): void
     {
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'no-app-sequence';
         $actionSequence->action = 'app.action';
@@ -293,7 +337,12 @@ class FlowExecutorTest extends TestCase
         $flow = new Flow('flowId', $actionSequences);
         $storableFlow = new StorableFlow('', Context::createCLIContext());
 
-        $this->eventDispatcherMock->method('dispatch')
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+
+        $this->eventDispatcherMock->expects($this->once())
+            ->method('dispatch')
             ->willThrowException($exception);
 
         $expected = 'Could not execute flow with error message:' . "\n"
@@ -334,6 +383,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteSingleActionExecuted(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
 
         $actionSequence = new ActionSequence();
@@ -360,6 +415,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteMultipleActionsExecuted(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
 
         $a1 = new ActionSequence();
@@ -393,6 +454,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteActionExecutedWithTrueCase(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
 
         $condition = new IfSequence();
@@ -428,6 +495,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteActionExecutedWithFalseCase(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
 
         $condition = new IfSequence();
@@ -460,6 +533,10 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteActionExecutedFromApp(): void
     {
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequences = [];
 
         $appActionSequence = new ActionSequence();
@@ -499,6 +576,11 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteIfWithRuleEvaluation(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $trueCaseSequence = new Sequence();
         $trueCaseSequence->assign(['sequenceId' => 'foobar']);
         $ruleId = Uuid::randomHex();
@@ -524,7 +606,7 @@ class FlowExecutorTest extends TestCase
         $ruleEntity->setId($ruleId);
         $ruleEntity->setPayload($rule);
         $ruleEntity->setAreas([RuleAreas::FLOW_AREA]);
-        $this->ruleLoaderMock->method('load')->willReturn(new RuleCollection([$ruleEntity]));
+        $this->ruleLoaderMock->expects($this->once())->method('load')->willReturn(new RuleCollection([$ruleEntity]));
 
         $this->flowExecutor->executeIf($ifSequence, $flow);
 
@@ -533,6 +615,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteIfWithNonEntityOrderFallsBackToContextRuleIds(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $ifSequence = new IfSequence();
         $ifSequence->assign(['ruleId' => 'ruleId']);
 
@@ -563,6 +651,11 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteIfWhenRuleMissingFallsBackToContextRuleIds(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $ruleId = 'ruleId';
 
         $ifSequence = new IfSequence();
@@ -585,7 +678,7 @@ class FlowExecutorTest extends TestCase
         $storableFlow->setData(OrderAware::ORDER, $order);
 
         // Simulate ruleLoader returning no rule for the given id
-        $this->ruleLoaderMock->method('load')->willReturn(new RuleCollection([]));
+        $this->ruleLoaderMock->expects($this->once())->method('load')->willReturn(new RuleCollection([]));
 
         $addOrderTagAction = $this->createMock(AddOrderTagAction::class);
         $addOrderTagAction->expects($this->once())->method('handleFlow')->with($storableFlow);
@@ -596,6 +689,11 @@ class FlowExecutorTest extends TestCase
 
     public function testActionExecutedInTransactionWhenItImplementsTransactional(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'test-sequence';
         $actionSequence->action = StubFlowAction::class;
@@ -618,8 +716,69 @@ class FlowExecutorTest extends TestCase
         static::assertTrue($stubFlowAction->handled);
     }
 
+    #[DataProvider('stateActionRetryProvider')]
+    public function testOnlyCoreLiveStateActionsRetryContention(string $versionId, bool $customAction, int $expectedAttempts): void
+    {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->loggerMock->expects($this->never())->method('error');
+        $this->connectionMock->expects($this->exactly($expectedAttempts))->method('transactional');
+
+        $orderId = Uuid::randomHex();
+        $context = Context::createCLIContext()->createWithVersionId($versionId);
+        $failure = new DeadlockException(new DbalPdoException('Deadlock found', '40001', 1213), null);
+        $attempts = $this->exactly($expectedAttempts);
+        $orderService = $this->createMock(OrderService::class);
+        $orderService->expects($attempts)
+            ->method('orderStateTransition')
+            ->with($orderId, 'cancel', static::anything(), $context)
+            ->willReturnCallback(static function () use ($attempts, $failure): StateMachineStateEntity {
+                if ($attempts->numberOfInvocations() === 1) {
+                    throw $failure;
+                }
+
+                return new StateMachineStateEntity();
+            });
+
+        $actionConnection = static::createStub(Connection::class);
+        $actionConnection->method('fetchOne')->willReturn(false);
+        $action = $customAction
+            ? new class($actionConnection, $orderService) extends SetOrderStateAction {}
+        : new SetOrderStateAction($actionConnection, $orderService);
+
+        $sequence = new ActionSequence();
+        $sequence->sequenceId = 'set-order-state';
+        $sequence->action = SetOrderStateAction::getName();
+        $sequence->config = ['order' => 'cancel'];
+        $flow = new StorableFlow('some-flow', $context);
+        $flow->setFlowState(new FlowState());
+        $flow->setData(OrderAware::ORDER_ID, $orderId);
+
+        if ($expectedAttempts === 1) {
+            $this->expectExceptionObject(FlowException::transactionFailed($failure));
+        }
+
+        $this->createFlowExecutor([SetOrderStateAction::getName() => $action])->executeAction($sequence, $flow);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, int}>
+     */
+    public static function stateActionRetryProvider(): iterable
+    {
+        yield 'core live-state action retries' => [Defaults::LIVE_VERSION, false, 2];
+        yield 'versioned core action does not retry' => ['11111111111111111111111111111111', false, 1];
+        yield 'custom state action does not retry' => [Defaults::LIVE_VERSION, true, 1];
+    }
+
     public function testTransactionCommitFailureExceptionIsWrapped(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $action = new StubFlowAction();
 
         $actionSequence = new ActionSequence();
@@ -649,6 +808,11 @@ class FlowExecutorTest extends TestCase
 
     public function testTransactionAbortExceptionIsWrapped(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $exception = TransactionFailedException::because(new \Exception('broken'));
         $action = new StubFlowAction($exception);
 
@@ -673,6 +837,12 @@ class FlowExecutorTest extends TestCase
 
     public function testTransactionWithUncaughtExceptionIsWrapped(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->once())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $exception = new \Exception('broken');
         $action = new StubFlowAction($exception);
 
@@ -693,6 +863,11 @@ class FlowExecutorTest extends TestCase
 
     public function testExtensionIsDispatched(): void
     {
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $flow = new Flow('test', []);
         $storableFlow = new StorableFlow('', Context::createCLIContext());
 
@@ -730,6 +905,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExitActionExecutionIfSequenceActionIsNotSet(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'test-sequence';
         $actionSequence->config = ['test' => 'value'];
@@ -740,11 +921,17 @@ class FlowExecutorTest extends TestCase
 
         $this->flowExecutor->executeAction($actionSequence, $flow);
 
-        static::assertEmpty($flow->getConfig());
+        static::assertCount(0, $flow->getConfig());
     }
 
     public function testExitActionExecutionIfFlowStopIsSet(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'test-sequence';
         $actionSequence->config = ['test' => 'value'];
@@ -756,11 +943,17 @@ class FlowExecutorTest extends TestCase
 
         $this->flowExecutor->executeAction($actionSequence, $flow);
 
-        static::assertEmpty($flow->getConfig());
+        static::assertCount(0, $flow->getConfig());
     }
 
     public function testExitActionExecutionIfFlowIsDelayed(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'test-sequence';
         $actionSequence->config = ['test' => 'value'];
@@ -784,11 +977,17 @@ class FlowExecutorTest extends TestCase
         $this->createFlowExecutor([self::ACTION_ADD_ORDER_TAG => $addOrderTagAction])
             ->executeAction($actionSequence, $flow);
 
-        static::assertNotEmpty($flow->getConfig());
+        static::assertNotCount(0, $flow->getConfig());
     }
 
     public function testExitActionExecutionIfNextActionIsNull(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'test-sequence';
         $actionSequence->config = ['test' => 'value'];
@@ -810,11 +1009,17 @@ class FlowExecutorTest extends TestCase
         $this->createFlowExecutor([self::ACTION_ADD_ORDER_TAG => $addOrderTagAction])
             ->executeAction($actionSequence, $flow);
 
-        static::assertNotEmpty($flow->getConfig());
+        static::assertNotCount(0, $flow->getConfig());
     }
 
     public function testSetCurrentSequenceInFlowStateForActionExecution(): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'first-sequence';
         $actionSequence->config = ['first' => 'value'];
@@ -860,11 +1065,17 @@ class FlowExecutorTest extends TestCase
         $this->createFlowExecutor([self::ACTION_ADD_ORDER_TAG => $addOrderTagAction])
             ->executeAction($actionSequence, $flow);
 
-        static::assertNotEmpty($flow->getConfig());
+        static::assertNotCount(0, $flow->getConfig());
     }
 
     public function testExecuteStopsOnFlowStateReachesStop(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $storableFlow = new StorableFlow('', Context::createCLIContext());
 
         $actionSequence = new ActionSequence();
@@ -884,6 +1095,12 @@ class FlowExecutorTest extends TestCase
 
     public function testExecuteWrapsSequenceException(): void
     {
+        $this->eventDispatcherMock->expects($this->atLeastOnce())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->ruleLoaderMock->expects($this->never())->method('load');
+        $this->connectionMock->expects($this->once())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $actionSequence = new ActionSequence();
         $actionSequence->sequenceId = 'throwing-sequence';
         $actionSequence->flowId = 'flowId';
@@ -911,6 +1128,11 @@ class FlowExecutorTest extends TestCase
     #[DataProvider('salesChannelContextCustomerDataProvider')]
     public function testExecuteIfWithCustomerRuleScopeEvaluation(?CustomerEntity $contextCustomer): void
     {
+        $this->eventDispatcherMock->expects($this->never())->method('dispatch');
+        $this->appFlowActionProviderMock->expects($this->never())->method('getWebhookPayloadAndHeaders');
+        $this->connectionMock->expects($this->never())->method('transactional');
+        $this->loggerMock->expects($this->never())->method('error');
+
         $trueCaseSequence = new Sequence();
         $trueCaseSequence->assign(['sequenceId' => 'foobar']);
         $ruleId = Uuid::randomHex();
@@ -969,6 +1191,7 @@ class FlowExecutorTest extends TestCase
             new ExtensionDispatcher($this->eventDispatcherMock),
             $this->loggerMock,
             $actions,
+            new FlowMetricsInstrumentor(new Telemetry(static::createStub(Meter::class), 'test'), new TriggerGroupResolver(new LabelMappingRegistry([], 'other'))),
         );
     }
 }

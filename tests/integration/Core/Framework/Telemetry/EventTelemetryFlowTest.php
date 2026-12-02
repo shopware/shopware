@@ -2,14 +2,12 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Telemetry;
 
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\MetricConfig;
-use Shopware\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 use Shopware\Core\Framework\Telemetry\Metrics\Metric\Metric;
 use Shopware\Core\Framework\Telemetry\Metrics\Metric\Type;
 use Shopware\Core\Framework\Telemetry\Metrics\Subscriber\TelemetryFlushListener;
@@ -31,7 +29,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * Rather a sanity check that the telemetry system is working as intended.
  */
 #[Package('framework')]
-#[Group('slow')]
 class EventTelemetryFlowTest extends TestCase
 {
     /** @use CustomKernelTestBehavior<TelemetryEnabledTestKernel> */
@@ -81,7 +78,7 @@ class EventTelemetryFlowTest extends TestCase
             'enabled' => true,
         ]);
         static::assertEquals(
-            Metric::fromConfigured(new ConfiguredMetric('cache.invalidate.count', 1), $metricConfig, []),
+            Metric::fromConfig($metricConfig, [], 1),
             $this->getEmittedMetricByName('cache.invalidate.count')
         );
     }
@@ -99,9 +96,9 @@ class EventTelemetryFlowTest extends TestCase
         ]);
 
         // search triggers EntitySearchedEvent, event is configured via attribute
-        $userRepository->search($criteria, Context::createDefaultContext())->first();
+        $userRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
         static::assertEquals(
-            Metric::fromConfigured(new ConfiguredMetric('dal.associations.count', 2), $metricConfig, []),
+            Metric::fromConfig($metricConfig, [], 2),
             $this->getEmittedMetricByName('dal.associations.count')
         );
     }
@@ -117,7 +114,8 @@ class EventTelemetryFlowTest extends TestCase
                 && ($listener[0] ?? null) instanceof TelemetryFlushListener
         );
 
-        static::assertNotEmpty(
+        static::assertNotCount(
+            0,
             $matchingListeners,
             \sprintf(
                 'TelemetryFlushListener must be subscribed to "%s" so push transports get a chance to flush '

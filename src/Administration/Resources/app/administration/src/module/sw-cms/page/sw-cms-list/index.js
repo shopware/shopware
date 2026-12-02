@@ -6,6 +6,7 @@ import './sw-cms-list.scss';
 
 const { Mixin, Context } = Shopware;
 const { Criteria } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -13,17 +14,14 @@ export default {
 
     inject: [
         'repositoryFactory',
+        'mediaDefaultFolderService',
         'acl',
         'feature',
         'systemConfigApiService',
         'cmsPageTypeService',
     ],
 
-    mixins: [
-        Mixin.getByName('listing'),
-        Mixin.getByName('notification'),
-        Mixin.getByName('user-settings'),
-    ],
+    mixins: [Mixin.getByName('listing'), Mixin.getByName('notification'), Mixin.getByName('user-settings')],
 
     data() {
         return {
@@ -48,17 +46,16 @@ export default {
             showDeleteModal: false,
             defaultMediaFolderId: null,
             listMode: 'grid',
-            assignablePageTypes: [
-                'categories',
-                'products',
-                'landingPages',
-            ],
+            assignablePageTypes: ['categories', 'products', 'landingPages'],
             searchConfigEntity: 'cms_page',
             showLayoutSetAsDefaultModal: false,
             defaultCategoryId: '',
             defaultProductId: '',
             newDefaultLayout: undefined,
             maxVisibleAssignedPages: 3,
+            isCompactLayout: false,
+            compactLayoutBreakpoint: 800,
+            layoutResizeObserver: null,
         };
     },
 
@@ -73,7 +70,13 @@ export default {
             return this.repositoryFactory.create('cms_page');
         },
 
+        /** @deprecated tag:v6.8.0 - Will be removed, use mediaDefaultFolderService.getDefaultFolderId() instead. */
         defaultFolderRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-list.defaultFolderRepository is deprecated. Use mediaDefaultFolderService.getDefaultFolderId() instead.',
+            );
+
             return this.repositoryFactory.create('media_default_folder');
         },
 
@@ -101,6 +104,28 @@ export default {
             );
         },
 
+        activePageTypeTab() {
+            return this.currentPageType || 'all-pages';
+        },
+
+        cmsListPageTypeTabs() {
+            return this.sortPageTypes.map((pageType) => {
+                const tab = {
+                    label: pageType.name,
+                    name: pageType.value || 'all-pages',
+                    onClick: () => {
+                        this.onSortPageType(pageType.value);
+                    },
+                };
+
+                if (pageType.disabled) {
+                    tab.disabled = pageType.disabled;
+                }
+
+                return tab;
+            });
+        },
+
         listCriteria() {
             const criteria = new Criteria(this.page, this.limit);
             criteria.getAssociation('categories').addSorting(Criteria.sort('name', 'ASC')).setLimit(this.associationLimit);
@@ -125,6 +150,11 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed, is not used anymore
          */
         associatedCategoryBuckets() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-list.associatedCategoryBuckets is deprecated. Will be removed, is not used anymore.',
+            );
+
             return this.pages.aggregations?.categories?.buckets || [];
         },
 
@@ -132,6 +162,11 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed, is not used anymore
          */
         associatedProductBuckets() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-list.associatedProductBuckets is deprecated. Will be removed, is not used anymore.',
+            );
+
             return this.pages.aggregations?.products?.buckets || [];
         },
 
@@ -146,9 +181,7 @@ export default {
                     type: 'multi',
                     operator: 'OR',
                     queries: this.assignablePageTypes.map((name) =>
-                        Criteria.not('OR', [
-                            Criteria.equals(`${name}.id`, null),
-                        ]),
+                        Criteria.not('OR', [Criteria.equals(`${name}.id`, null)]),
                     ),
                 },
             ];
@@ -158,6 +191,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-list.dateFilter is deprecated. Will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 
@@ -174,10 +212,45 @@ export default {
         this.createdComponent();
     },
 
-    methods: {
-        async createdComponent() {
-            Shopware.Store.get('adminMenu').collapseSidebar();
+    mounted() {
+        this.mountedComponent();
+    },
 
+    beforeUnmount() {
+        this.beforeUnmountComponent();
+    },
+
+    methods: {
+        mountedComponent() {
+            this.registerLayoutResizeObserver();
+        },
+
+        beforeUnmountComponent() {
+            if (this.layoutResizeObserver) {
+                this.layoutResizeObserver.disconnect();
+                this.layoutResizeObserver = null;
+            }
+        },
+
+        /**
+         * The page type navigation needs the width of the page, not of the viewport, because the
+         * admin menu takes a different share of the viewport depending on its collapsed state.
+         */
+        registerLayoutResizeObserver() {
+            if (!(this.$el instanceof HTMLElement) || typeof ResizeObserver === 'undefined') {
+                return;
+            }
+
+            this.layoutResizeObserver = new ResizeObserver((entries) => {
+                entries.forEach((entry) => {
+                    this.isCompactLayout = entry.contentRect.width < this.compactLayoutBreakpoint;
+                });
+            });
+
+            this.layoutResizeObserver.observe(this.$el);
+        },
+
+        async createdComponent() {
             if (this.acl.can('user_config:read')) {
                 await this.loadGridUserSettings().catch(() => {});
             }
@@ -277,16 +350,23 @@ export default {
             criteria.addAggregation(linkedLayoutsFilter);
         },
 
+        isDefaultLayout(page) {
+            return [
+                this.defaultProductId,
+                this.defaultCategoryId,
+            ].includes(page.id);
+        },
+
         showDefaultLayoutContextMenu(cmsPage) {
             if (!this.acl.can('system_config:read')) {
                 return false;
             }
 
-            if (cmsPage.type === 'product_list') {
+            if (cmsPage.type === CMS.PAGE_TYPES.LISTING) {
                 return this.defaultCategoryId !== cmsPage.id;
             }
 
-            if (cmsPage.type === 'product_detail') {
+            if (cmsPage.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return this.defaultProductId !== cmsPage.id;
             }
 
@@ -314,7 +394,7 @@ export default {
             let configKey = 'category_cms_page';
 
             const { id, type } = this.newDefaultLayout;
-            if (type === 'product_detail') {
+            if (type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 this.defaultProductId = id;
                 configKey = 'product_cms_page';
             } else {
@@ -346,18 +426,7 @@ export default {
         },
 
         getDefaultFolderId() {
-            const criteria = new Criteria(1, 1);
-            criteria.addAssociation('folder');
-            criteria.addFilter(Criteria.equals('entity', 'cms_page'));
-
-            return this.defaultFolderRepository.search(criteria).then((searchResult) => {
-                const defaultFolder = searchResult.first();
-                if (defaultFolder.folder?.id) {
-                    return defaultFolder.folder.id;
-                }
-
-                return null;
-            });
+            return this.mediaDefaultFolderService.getDefaultFolderId('cms_page');
         },
 
         onChangeLanguage(languageId) {
@@ -373,10 +442,7 @@ export default {
         },
 
         onSortingChanged(value) {
-            [
-                this.sortBy,
-                this.sortDirection,
-            ] = value.split(':');
+            [this.sortBy, this.sortDirection] = value.split(':');
             this.resetList();
             this.saveGridUserSettings();
         },
@@ -580,10 +646,10 @@ export default {
             let snippetKey;
 
             switch (page.type) {
-                case 'product_detail':
+                case CMS.PAGE_TYPES.PRODUCT_DETAIL:
                     snippetKey = 'sw-cms.general.deleteDisabledProductToolTip';
                     break;
-                case 'landingpage':
+                case CMS.PAGE_TYPES.LANDING:
                     snippetKey = 'sw-cms.general.deleteDisabledLandingPageToolTip';
                     break;
                 default:
@@ -598,10 +664,7 @@ export default {
         },
 
         getPageType(page) {
-            const isDefault = [
-                this.defaultProductId,
-                this.defaultCategoryId,
-            ].includes(page.id);
+            const isDefault = this.isDefaultLayout(page);
             const defaultText = this.$t('sw-cms.components.cmsListItem.defaultLayout');
             const typeLabel = this.$t(this.cmsPageTypeService.getType(page.type)?.title);
 

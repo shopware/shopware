@@ -4,7 +4,7 @@
 import { mount } from '@vue/test-utils';
 
 const mockCode = 'PREFIX_ABCD_SUFFIX';
-async function createWrapper(propsData = {}) {
+async function createWrapper(propsData = {}, apiService = {}) {
     return mount(
         await wrapTestComponent('sw-promotion-v2-generate-codes-modal', {
             sync: true,
@@ -68,7 +68,7 @@ async function createWrapper(propsData = {}) {
                     },
                     'sw-field-error': true,
                     'sw-modal': {
-                        template: '<div class="sw-modal"><slot /></div>',
+                        template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>',
                     },
                     'sw-button-process': true,
                 },
@@ -79,6 +79,7 @@ async function createWrapper(propsData = {}) {
                                 resolve(mockCode);
                             });
                         },
+                        ...apiService,
                     },
                 },
             },
@@ -97,7 +98,7 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-generate-codes-mo
 
     it('should generate a correct preview', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         jest.advanceTimersByTime(1000);
 
         expect(wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__prefix').props('modelValue')).toBe('PREFIX_');
@@ -106,8 +107,7 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-generate-codes-mo
         ).toBe('4');
         expect(wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__suffix').props('modelValue')).toBe('_SUFFIX');
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__preview').props('modelValue')).toBe(mockCode);
     });
@@ -117,10 +117,9 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-generate-codes-mo
             individualCodePattern: '%d%d%d',
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         jest.advanceTimersByTime(1000);
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('.sw-promotion-v2-generate-codes-modal__prefix').exists()).toBe(false);
         expect(wrapper.find('.sw-promotion-v2-generate-codes-modal__suffix').exists()).toBe(false);
@@ -132,9 +131,97 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-generate-codes-mo
         expect(inputPreview.props('modelValue')).toBe(mockCode);
 
         expect(wrapper.get('.sw-promotion-v2-generate-codes-modal__custom-pattern').isVisible()).toBe(true);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__preview').props('modelValue')).toBe(mockCode);
+    });
+
+    /**
+     * The generate-codes modal kept loading forever.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17884
+     */
+    describe('stuck preview loading', () => {
+        /**
+         * A custom code pattern without variables left the generate-codes modal loading forever.
+         * @regression
+         */
+        it('should not request a preview for a pattern without variables and show an inline error', async () => {
+            const generatePreview = jest.fn(() => Promise.resolve(mockCode));
+            const wrapper = await createWrapper(
+                {
+                    individualCodePattern: 'GTMTEST100',
+                },
+                { generatePreview },
+            );
+
+            jest.advanceTimersByTime(1000);
+            await flushPromises();
+
+            expect(generatePreview).not.toHaveBeenCalled();
+            expect(wrapper.vm.isGenerating).toBe(false);
+
+            const inputCustomPattern = wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__custom-pattern');
+            expect(inputCustomPattern.props('error')).toEqual({
+                detail: 'sw-promotion-v2.detail.base.codes.individual.generateModal.invalidPatternException',
+            });
+
+            expect(wrapper.get('.sw-promotion-v2-generate-codes-modal__button-generate').attributes('disabled')).toBe(
+                'true',
+            );
+        });
+
+        /**
+         * A failed preview request left the generate-codes modal loading forever.
+         * @regression
+         */
+        it('should reset the loading state when the preview request fails', async () => {
+            const generatePreview = jest.fn(() => Promise.reject(new Error('invalid pattern')));
+            const wrapper = await createWrapper(
+                {
+                    individualCodePattern: 'FAIL_%d%d',
+                },
+                { generatePreview },
+            );
+
+            jest.advanceTimersByTime(1000);
+            await flushPromises();
+
+            expect(generatePreview).toHaveBeenCalled();
+            expect(wrapper.vm.isGenerating).toBe(false);
+            expect(wrapper.getComponent('.sw-promotion-v2-generate-codes-modal__preview').props('modelValue')).toBe('');
+        });
+    });
+
+    it('should show an error notification when generating fails with an invalid pattern', async () => {
+        const replaceIndividualCodes = jest.fn().mockRejectedValue({
+            response: {
+                data: {
+                    errors: [{ code: 'CHECKOUT__INVALID_CODE_PATTERN' }],
+                },
+            },
+        });
+        const wrapper = await createWrapper(
+            {
+                individualCodePattern: '%d%d%d',
+            },
+            { replaceIndividualCodes },
+        );
+        wrapper.vm.createNotificationError = jest.fn();
+
+        jest.advanceTimersByTime(1000);
+        await flushPromises();
+
+        wrapper.vm.onGenerate();
+        await flushPromises();
+
+        expect(replaceIndividualCodes).toHaveBeenCalled();
+        expect(wrapper.vm.isGenerating).toBe(false);
+        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: 'sw-promotion-v2.detail.base.codes.individual.generateModal.invalidPatternException',
+            }),
+        );
     });
 
     it('should show or hide alert depends on existing individualCodes', async () => {
@@ -156,7 +243,7 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-generate-codes-mo
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         expect(wrapper.get(alertWarningClass).exists()).toBeTruthy();
     });
 });

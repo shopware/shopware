@@ -5,7 +5,10 @@ namespace Shopware\Core\Content\Media\File;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[Package('discovery')]
 class FileFetcher
@@ -16,9 +19,12 @@ class FileFetcher
     public function __construct(
         private readonly FileUrlValidatorInterface $fileUrlValidator,
         private readonly FileService $fileService,
+        private readonly TrustedUrlResolver $trustedUrlResolver,
+        private readonly HttpClientInterface $httpClient,
         private readonly bool $enableUrlUploadFeature = true,
         private readonly bool $enableUrlValidation = true,
-        private readonly int $maxFileSize = 0
+        private readonly int $maxFileSize = 0,
+        private readonly float $urlUploadTimeout = 0.0,
     ) {
     }
 
@@ -31,7 +37,7 @@ class FileFetcher
         $destStream = $this->openDestinationStream($fileName);
 
         try {
-            $bytesWritten = $this->copyStreams($inputStream, $destStream, 0);
+            $bytesWritten = $this->copyStreams($inputStream, $destStream);
         } finally {
             fclose($inputStream);
             fclose($destStream);
@@ -69,15 +75,7 @@ class FileFetcher
             throw MediaException::illegalUrl($url);
         }
 
-        $inputStream = $this->openSourceFromUrl($url);
-        $destStream = $this->openDestinationStream($fileName);
-
-        try {
-            $writtenBytes = $this->copyStreams($inputStream, $destStream, $this->maxFileSize);
-        } finally {
-            fclose($inputStream);
-            fclose($destStream);
-        }
+        $writtenBytes = $this->downloadToFile($url, $fileName);
 
         if ($writtenBytes === 0) {
             throw MediaException::emptyFile();
@@ -157,30 +155,125 @@ class FileFetcher
 
     /**
      * @throws MediaException
-     *
-     * @return resource
      */
-    private function openSourceFromUrl(string $url)
+    private function downloadToFile(string $url, string $fileName): int
     {
-        $streamContext = stream_context_create([
-            'http' => [
-                'follow_location' => 0,
-                'max_redirects' => 0,
-                'user_agent' => 'Shopware Remote File Fetcher',
-            ],
-        ]);
+        $resolved = $this->trustedUrlResolver->resolve($url);
+
+        if (strtolower((string) parse_url($url, \PHP_URL_SCHEME)) === 'ftp') {
+            return $this->downloadWithCurl($url, $fileName, $resolved);
+        }
+
+        $client = $this->httpClient;
+        $options = [
+            'max_redirects' => 0,
+            'headers' => ['User-Agent' => 'Shopware Remote File Fetcher'],
+            'resolve' => [$resolved->host => $resolved->ip],
+        ];
+
+        if ($this->urlUploadTimeout > 0) {
+            $options['max_duration'] = $this->urlUploadTimeout;
+        }
+
+        if ($this->enableUrlValidation) {
+            $client = new NoPrivateNetworkHttpClient($client, TrustedUrlResolver::BLOCKED_SUBNETS);
+        }
+
+        $destStream = $this->openDestinationStream($fileName);
+        $writtenBytes = 0;
 
         try {
-            $inputStream = @fopen($url, 'r', false, $streamContext);
-        } catch (\Throwable) {
+            $response = $client->request('GET', $url, $options);
+
+            foreach ($client->stream($response) as $chunk) {
+                $content = $chunk->getContent();
+                if ($content === '') {
+                    continue;
+                }
+
+                $bytes = @fwrite($destStream, $content);
+                if ($bytes === false) {
+                    throw MediaException::cannotCopyMedia();
+                }
+                $writtenBytes += $bytes;
+
+                if ($this->maxFileSize > 0 && $writtenBytes >= $this->maxFileSize) {
+                    throw MediaException::fileSizeLimitExceeded();
+                }
+            }
+        } catch (HttpClientExceptionInterface) {
+            throw MediaException::cannotOpenSourceStreamToRead($url);
+        } finally {
+            fclose($destStream);
+        }
+
+        return $writtenBytes;
+    }
+
+    /**
+     * @throws MediaException
+     */
+    private function downloadWithCurl(string $url, string $fileName, ResolvedUrl $resolved): int
+    {
+        // CURLOPT_CONNECT_TO separates fields by ":", so IPv6 needs brackets
+        $ip = str_contains($resolved->ip, ':') ? '[' . $resolved->ip . ']' : $resolved->ip;
+        $destStream = $this->openDestinationStream($fileName);
+        $writtenBytes = 0;
+        $error = null;
+
+        $handle = curl_init($url);
+        // curl_setopt_array() stops at the first option it fails to set
+        $optionsSet = curl_setopt_array($handle, [
+            \CURLOPT_PROTOCOLS => \CURLPROTO_FTP,
+            \CURLOPT_CONNECT_TO => ['::' . $ip . ':'],
+            // a proxy from the environment would bypass the pinned address
+            \CURLOPT_PROXY => '',
+            \CURLOPT_FTP_USE_EPSV => true,
+            \CURLOPT_FTP_SKIP_PASV_IP => true,
+            \CURLOPT_TIMEOUT_MS => (int) ($this->urlUploadTimeout * 1000),
+            // abort stalled transfers like HttpClient's idle timeout
+            \CURLOPT_LOW_SPEED_LIMIT => 1,
+            \CURLOPT_LOW_SPEED_TIME => max(0, (int) \ini_get('default_socket_timeout')),
+            \CURLOPT_WRITEFUNCTION => function (\CurlHandle $handle, string $data) use ($destStream, &$writtenBytes, &$error): int {
+                $bytes = @fwrite($destStream, $data);
+                if ($bytes === false) {
+                    $error = MediaException::cannotCopyMedia();
+
+                    return 0;
+                }
+                $writtenBytes += $bytes;
+
+                if ($this->maxFileSize > 0 && $writtenBytes >= $this->maxFileSize) {
+                    $error = MediaException::fileSizeLimitExceeded();
+
+                    return 0;
+                }
+
+                return $bytes;
+            },
+        ]);
+
+        if (!$optionsSet) {
+            fclose($destStream);
+
             throw MediaException::cannotOpenSourceStreamToRead($url);
         }
 
-        if ($inputStream === false) {
+        try {
+            $success = curl_exec($handle);
+        } finally {
+            fclose($destStream);
+        }
+
+        if ($error !== null) {
+            throw $error;
+        }
+
+        if ($success !== true || curl_getinfo($handle, \CURLINFO_PRIMARY_IP) !== $resolved->ip) {
             throw MediaException::cannotOpenSourceStreamToRead($url);
         }
 
-        return $inputStream;
+        return $writtenBytes;
     }
 
     /**
@@ -207,24 +300,11 @@ class FileFetcher
      * @param resource $sourceStream
      * @param resource $destStream
      */
-    private function copyStreams($sourceStream, $destStream, int $maxFileSize = 0): int
+    private function copyStreams($sourceStream, $destStream): int
     {
-        if ($maxFileSize === 0) {
-            $writtenBytes = stream_copy_to_stream($sourceStream, $destStream);
-            if ($writtenBytes === false) {
-                throw MediaException::cannotCopyMedia();
-            }
-
-            return $writtenBytes;
-        }
-
-        $writtenBytes = stream_copy_to_stream($sourceStream, $destStream, $maxFileSize, 0);
+        $writtenBytes = stream_copy_to_stream($sourceStream, $destStream);
         if ($writtenBytes === false) {
             throw MediaException::cannotCopyMedia();
-        }
-
-        if ($writtenBytes === $maxFileSize) {
-            throw MediaException::fileSizeLimitExceeded();
         }
 
         return $writtenBytes;

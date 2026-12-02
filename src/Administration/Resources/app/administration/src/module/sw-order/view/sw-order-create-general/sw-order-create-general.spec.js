@@ -63,7 +63,7 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.createNotificationSuccess).toHaveBeenCalled();
 
@@ -89,9 +89,72 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.createNotificationError).toHaveBeenCalled();
+
+        wrapper.vm.createNotificationError.mockRestore();
+    });
+
+    /**
+     * Cart errors in the Administration were always shown in English.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19736
+     */
+    it('should prefer the server translated cart error message', async () => {
+        const wrapper = await createWrapper();
+
+        wrapper.vm.createNotificationError = jest.fn();
+
+        Shopware.Store.get('swOrder').setCart({
+            token: null,
+            lineItems: [],
+            errors: {
+                'promotion-not-found': {
+                    code: 0,
+                    key: 'promotion-not-found',
+                    level: 20,
+                    message: 'Promotion with code SUMMER not found!',
+                    messageKey: 'promotion-not-found',
+                    translatedMessage: 'Gutscheincode "SUMMER" existiert nicht.',
+                },
+            },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
+            message: 'Gutscheincode "SUMMER" existiert nicht.',
+        });
+
+        wrapper.vm.createNotificationError.mockRestore();
+    });
+
+    it('should fall back to the untranslated cart error message', async () => {
+        const wrapper = await createWrapper();
+
+        wrapper.vm.createNotificationError = jest.fn();
+
+        Shopware.Store.get('swOrder').setCart({
+            token: null,
+            lineItems: [],
+            errors: {
+                'custom-plugin-error': {
+                    code: 0,
+                    key: 'custom-plugin-error',
+                    level: 20,
+                    message: 'Something went wrong',
+                    messageKey: 'custom-plugin-error',
+                    translatedMessage: 'checkout.custom-plugin-error',
+                },
+            },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
+            message: 'Something went wrong',
+        });
 
         wrapper.vm.createNotificationError.mockRestore();
     });
@@ -115,7 +178,7 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.createNotificationWarning).toHaveBeenCalled();
 
@@ -133,7 +196,7 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const orderSummary = wrapper.find('.sw-order-create-summary__data');
         expect(orderSummary.html()).not.toContain('sw-order.createBase.summaryLabelAmountWithoutTaxes');
@@ -149,7 +212,7 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             lineItems: [],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const orderSummary = wrapper.find('.sw-order-create-summary__data');
         expect(orderSummary.html()).toContain('sw-order.createBase.summaryLabelAmountWithoutTaxes');
@@ -176,7 +239,7 @@ describe('src/module/sw-order/view/sw-order-create-general', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const onShippingChargeEditedSpy = jest.spyOn(wrapper.vm, 'onShippingChargeEdited').mockImplementation(() => {});
 

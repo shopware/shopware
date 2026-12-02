@@ -21,6 +21,15 @@ class CachedSystemConfigLoader extends AbstractSystemConfigLoader
     ) {
     }
 
+    /**
+     * Tag of the cached config of one sales channel.
+     * The config of the global scope is inherited by all sales channels, invalidate `CACHE_TAG` for a change there.
+     */
+    public static function buildSalesChannelTag(string $salesChannelId): string
+    {
+        return self::CACHE_TAG . '-sales-channel-' . $salesChannelId;
+    }
+
     public function getDecorated(): AbstractSystemConfigLoader
     {
         return $this->decorated;
@@ -30,13 +39,26 @@ class CachedSystemConfigLoader extends AbstractSystemConfigLoader
     {
         $key = 'system-config-' . $salesChannelId;
 
-        $value = $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId) {
-            $config = $this->getDecorated()->load($salesChannelId);
+        $fresh = null;
 
-            $item->tag([self::CACHE_TAG]);
+        $value = $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, &$fresh) {
+            $fresh = $this->getDecorated()->load($salesChannelId);
 
-            return CacheValueCompressor::compress($config);
+            $tags = [self::CACHE_TAG];
+            if ($salesChannelId !== null && $salesChannelId !== '') {
+                $tags[] = self::buildSalesChannelTag($salesChannelId);
+            }
+
+            $item->tag($tags);
+
+            return CacheValueCompressor::compress($fresh);
         });
+
+        // the config was loaded in this call, return it directly instead of
+        // uncompressing the cache payload that was just compressed from it
+        if ($fresh !== null) {
+            return $fresh;
+        }
 
         return CacheValueCompressor::uncompress($value);
     }

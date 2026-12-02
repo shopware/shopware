@@ -15,7 +15,6 @@ const { Criteria } = Shopware.Data;
  * @component-example
  * <sw-language-switch></sw-language-switch>
  */
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
 
@@ -71,6 +70,10 @@ export default {
             criteria.addFilter(Criteria.equals('active', true));
 
             return criteria;
+        },
+
+        languageCacheKey() {
+            return ['shared-data', 'active-languages', Shopware.Context.api.languageId ?? 'default'];
         },
     },
 

@@ -2,8 +2,21 @@
  * @sw-package checkout
  */
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const { Criteria, EntityCollection } = Shopware.Data;
+
+const currencySearch = jest.fn((criteria) =>
+    Promise.resolve(
+        new EntityCollection('', 'currency', Shopware.Context.api, criteria, [
+            {
+                id: 'currencyId',
+                isSystemDefault: true,
+                factor: 3,
+            },
+        ]),
+    ),
+);
 
 async function createWrapper(propOverrides = {}) {
     return mount(
@@ -19,13 +32,11 @@ async function createWrapper(propOverrides = {}) {
                     'sw-select-field': {
                         template:
                             '<select class="sw-field sw-select-field" :value="value" @change="$emit(\'update:value\', $event.target.value)"><slot></slot></select>',
-                        props: [
-                            'value',
-                            'disabled',
-                        ],
+                        props: ['value', 'disabled'],
                     },
                     'sw-select-rule-create': {
                         template: '<div class="sw-select-rule-create"></div>',
+                        props: ['ruleFilter'],
                     },
                     'sw-loader': {
                         template: '<div class="sw-loader"></div>',
@@ -52,16 +63,7 @@ async function createWrapper(propOverrides = {}) {
                         create: (entity) => {
                             if (entity === 'currency') {
                                 return {
-                                    search: () =>
-                                        Promise.resolve(
-                                            new EntityCollection('', 'currency', Shopware.Context.api, new Criteria(1, 25), [
-                                                {
-                                                    id: 'currencyId',
-                                                    isSystemDefault: true,
-                                                    factor: 3,
-                                                },
-                                            ]),
-                                        ),
+                                    search: currencySearch,
                                 };
                             }
 
@@ -165,6 +167,24 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
         });
     });
 
+    beforeEach(() => {
+        currencySearch.mockClear();
+    });
+
+    /**
+     * Only the first 25 currencies were loaded, silently hiding the rest.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16628
+     */
+    it('should load all currencies for the advanced prices', async () => {
+        global.activeAclRoles = [];
+
+        await createWrapper();
+
+        expect(currencySearch).toHaveBeenCalledTimes(1);
+        expect(currencySearch.mock.calls[0][0].getLimit()).toBe(500);
+    });
+
     it('should have disabled form fields', async () => {
         global.activeAclRoles = [];
 
@@ -206,8 +226,7 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
         await wrapper
             .find('.mt-switch input[aria-label="sw-promotion.detail.main.discounts.flagProductScopeLabel"]')
             .setChecked(true);
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('.sw-promotion-discount-component__select-discount-rules').exists()).toBeTruthy();
     });
@@ -255,11 +274,7 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
             },
         });
 
-        expect(wrapper.vm.discountTypeOptions.map(({ value }) => value)).toEqual([
-            'absolute',
-            'percentage',
-            'fixed',
-        ]);
+        expect(wrapper.vm.discountTypeOptions.map(({ value }) => value)).toEqual(['absolute', 'percentage', 'fixed']);
     });
 
     it('should normalize fixed item price to fixed price for shipping costs discounts', async () => {
@@ -290,5 +305,68 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
         await flushPromises();
 
         expect(wrapper.vm.discount.type).toBe('fixed');
+    });
+
+    describe('rule filter of the discount rule select', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-promotion-discount-component');
+        });
+
+        // @deprecated tag:v6.8.0 - The test will be removed with the ruleFilter computed.
+        it.deprecated('v6.8.0.0')('passes ruleFilter to the rule select without reporting its deprecation', async () => {
+            global.activeAclRoles = ['promotion.editor'];
+
+            const wrapper = await createWrapper();
+            await wrapper
+                .find('.mt-switch input[aria-label="sw-promotion.detail.main.discounts.flagProductScopeLabel"]')
+                .setChecked(true);
+            await flushPromises();
+
+            expect(
+                wrapper
+                    .getComponent('.sw-promotion-discount-component__select-discount-rules')
+                    .props('ruleFilter')
+                    .hasAssociation('conditions'),
+            ).toBe(true);
+            expect(deprecations).not.toHaveTriggered('sw-promotion-discount-component.ruleFilter is deprecated');
+        });
+
+        // @deprecated tag:v6.8.0 - The test will be removed with the ruleFilter computed.
+        it.deprecated('v6.8.0.0')('passes an override of ruleFilter to the rule select', async () => {
+            global.activeAclRoles = ['promotion.editor'];
+
+            const overriddenCriteria = new Shopware.Data.Criteria(1, 5);
+            Shopware.Component.override('sw-promotion-discount-component', {
+                computed: {
+                    ruleFilter() {
+                        return overriddenCriteria;
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper();
+            await wrapper
+                .find('.mt-switch input[aria-label="sw-promotion.detail.main.discounts.flagProductScopeLabel"]')
+                .setChecked(true);
+            await flushPromises();
+
+            expect(wrapper.getComponent('.sw-promotion-discount-component__select-discount-rules').props('ruleFilter')).toBe(
+                overriddenCriteria,
+            );
+        });
+
+        it.activeFeatureFlags(['v6.8.0.0'])('leaves the rule filter to the default of the rule select', async () => {
+            global.activeAclRoles = ['promotion.editor'];
+
+            const wrapper = await createWrapper();
+            await wrapper
+                .find('.mt-switch input[aria-label="sw-promotion.detail.main.discounts.flagProductScopeLabel"]')
+                .setChecked(true);
+            await flushPromises();
+
+            expect(
+                wrapper.getComponent('.sw-promotion-discount-component__select-discount-rules').props('ruleFilter'),
+            ).toBeUndefined();
+        });
     });
 });

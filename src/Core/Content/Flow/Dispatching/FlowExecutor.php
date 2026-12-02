@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\Cart\AbstractRuleLoader;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowAction;
+use Shopware\Core\Content\Flow\Dispatching\Action\SetOrderStateAction;
 use Shopware\Core\Content\Flow\Dispatching\Struct\ActionSequence;
 use Shopware\Core\Content\Flow\Dispatching\Struct\Flow;
 use Shopware\Core\Content\Flow\Dispatching\Struct\IfSequence;
@@ -17,9 +18,12 @@ use Shopware\Core\Content\Flow\Extension\FlowExecutorExtension;
 use Shopware\Core\Content\Flow\FlowException;
 use Shopware\Core\Content\Flow\Rule\CustomerRuleScope;
 use Shopware\Core\Content\Flow\Rule\FlowRuleScopeBuilder;
+use Shopware\Core\Content\Flow\Telemetry\FlowMetricsInstrumentor;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\App\Event\AppFlowActionEvent;
 use Shopware\Core\Framework\App\Flow\Action\AppFlowActionProvider;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\Event\CustomerAware;
 use Shopware\Core\Framework\Event\OrderAware;
 use Shopware\Core\Framework\Event\SalesChannelContextAware;
@@ -55,7 +59,8 @@ class FlowExecutor
         private readonly Connection $connection,
         private readonly ExtensionDispatcher $extensions,
         private readonly LoggerInterface $logger,
-        $actions
+        $actions,
+        private readonly FlowMetricsInstrumentor $flowMetrics,
     ) {
         $this->actions = $actions instanceof \Traversable ? iterator_to_array($actions) : $actions;
     }
@@ -71,11 +76,7 @@ class FlowExecutor
             $name = $flowHolder['name'];
 
             try {
-                $this->extensions->publish(
-                    name: FlowExecutorExtension::NAME,
-                    extension: new FlowExecutorExtension($flow, $event),
-                    function: $this->_execute(...)
-                );
+                $this->runFlow($flow, $event);
             } catch (ExecuteSequenceException $e) {
                 $this->logger->error(
                     "Could not execute flow with error message:\n"
@@ -101,11 +102,7 @@ class FlowExecutor
 
     public function execute(Flow $flow, StorableFlow $event): void
     {
-        $this->extensions->publish(
-            name: FlowExecutorExtension::NAME,
-            extension: new FlowExecutorExtension($flow, $event),
-            function: $this->_execute(...)
-        );
+        $this->runFlow($flow, $event);
     }
 
     public function executeSequence(?Sequence $sequence, StorableFlow $event): void
@@ -164,6 +161,20 @@ class FlowExecutor
         $this->executeSequence($sequence->falseCase, $event);
     }
 
+    private function runFlow(Flow $flow, StorableFlow $event): void
+    {
+        // Metric covers extension too: an extension may stop propagation and replace _execute entirely - and
+        // every flow execution still will be covered, and the duration will include extension pre/post overhead.
+        $this->flowMetrics->measureExecution(
+            $event,
+            fn () => $this->extensions->publish(
+                name: FlowExecutorExtension::NAME,
+                extension: new FlowExecutorExtension($flow, $event),
+                function: $this->_execute(...)
+            ),
+        );
+    }
+
     private function _execute(Flow $flow, StorableFlow $event): void
     {
         $state = new FlowState();
@@ -220,9 +231,17 @@ class FlowExecutor
         }
 
         try {
-            RetryableTransaction::transactional($this->connection, static function () use ($action, $event): void {
+            $handle = static function () use ($action, $event): void {
                 $action->handleFlow($event);
-            });
+            };
+
+            // Only the core live-state action participates in the write callback retry boundary.
+            // Subclasses and decorators may add side effects that cannot safely be replayed.
+            if ($action::class === SetOrderStateAction::class && $event->getContext()->getVersionId() === Defaults::LIVE_VERSION) {
+                RetryableWriteTransaction::retryable($this->connection, $handle);
+            } else {
+                RetryableTransaction::transactional($this->connection, $handle);
+            }
         } catch (\Throwable $e) {
             throw FlowException::transactionFailed($e);
         }

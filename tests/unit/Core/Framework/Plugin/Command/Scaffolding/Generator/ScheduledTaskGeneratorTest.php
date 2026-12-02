@@ -5,15 +5,15 @@ namespace Shopware\Tests\Unit\Core\Framework\Plugin\Command\Scaffolding\Generato
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Command\Scaffolding\Generator\ScheduledTaskGenerator;
 use Shopware\Core\Framework\Plugin\Command\Scaffolding\PluginScaffoldConfiguration;
 use Shopware\Core\Framework\Plugin\Command\Scaffolding\StubCollection;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(ScheduledTaskGenerator::class)]
 class ScheduledTaskGeneratorTest extends TestCase
 {
@@ -21,54 +21,44 @@ class ScheduledTaskGeneratorTest extends TestCase
     {
         $generator = new ScheduledTaskGenerator();
 
-        static::assertTrue($generator->hasCommandOption());
-        static::assertNotEmpty($generator->getCommandOptionName());
-        static::assertNotEmpty($generator->getCommandOptionDescription());
+        $option = $generator->getCommandOption();
+        static::assertSame(ScheduledTaskGenerator::OPTION_NAME, $option->getName());
+        static::assertNotSame('', $option->getDescription());
+        static::assertSame('Scheduled Task', $generator->getCommandOptionTitle());
+        static::assertNotSame('', $generator->getCommandOptionDescriptionLong());
     }
 
     #[DataProvider('addScaffoldConfigProvider')]
-    public function testAddScaffoldConfig(
-        bool $getOptionResponse,
-        bool $confirmResponse,
-        bool $expectedHasOption
-    ): void {
+    public function testAddScaffoldConfig(bool $optionAlreadySet, string $answer, bool $expectedHasOption): void
+    {
         $configuration = $this->getConfig();
 
-        $input = static::createStub(InputInterface::class);
-        $input->method('getOption')->willReturn($getOptionResponse);
-
-        $io = static::createStub(SymfonyStyle::class);
-        $io->method('confirm')->willReturn($confirmResponse);
-
-        (new ScheduledTaskGenerator())
-            ->addScaffoldConfig($configuration, $input, $io);
+        (new ScheduledTaskGenerator())->addScaffoldConfig(
+            $configuration,
+            ScaffoldConsole::input(option: $optionAlreadySet, answer: $answer),
+            ScaffoldConsole::output(),
+        );
 
         static::assertSame($expectedHasOption, $configuration->hasOption(ScheduledTaskGenerator::OPTION_NAME));
     }
 
     public static function addScaffoldConfigProvider(): \Generator
     {
-        yield 'with command option and with confirm' => [
-            'getOptionResponse' => true,
-            'confirmResponse' => true,
+        yield 'cli option stores the scaffold option' => [
+            'optionAlreadySet' => true,
+            'answer' => '',
             'expectedHasOption' => true,
         ];
 
-        yield 'with command option and without confirm' => [
-            'getOptionResponse' => true,
-            'confirmResponse' => false,
+        yield 'answering yes stores the scaffold option' => [
+            'optionAlreadySet' => false,
+            'answer' => 'y',
             'expectedHasOption' => true,
         ];
 
-        yield 'without command option and with confirm' => [
-            'getOptionResponse' => false,
-            'confirmResponse' => true,
-            'expectedHasOption' => true,
-        ];
-
-        yield 'without command option and without confirm' => [
-            'getOptionResponse' => false,
-            'confirmResponse' => false,
+        yield 'answering no skips the scaffold option' => [
+            'optionAlreadySet' => false,
+            'answer' => 'n',
             'expectedHasOption' => false,
         ];
     }
@@ -106,8 +96,9 @@ class ScheduledTaskGeneratorTest extends TestCase
         yield 'Option true, stubs' => [
             'config' => self::getConfig([ScheduledTaskGenerator::OPTION_NAME => true]),
             'expected' => [
-                'src/Resources/config/services.xml',
+                'src/Resources/config/services.php',
                 'src/ScheduledTask/ExampleTask.php',
+                'src/ScheduledTask/ExampleTaskHandler.php',
             ],
         ];
     }

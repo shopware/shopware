@@ -8,6 +8,13 @@ import { mount } from '@vue/test-utils';
 import Entity from 'src/core/data/entity.data';
 import EntityCollection from 'src/core/data/entity-collection.data';
 
+const userConfigServiceMock = {
+    search: jest.fn(() => Promise.resolve({ data: {} })),
+    upsert: jest.fn(() => Promise.resolve()),
+};
+
+Shopware.Service().register('userConfigService', () => userConfigServiceMock);
+
 const defaultUserConfig = {
     createdAt: '2021-01-21T06:52:41.857+00:00',
     id: '021150d043ee49e18642daef58e92c96',
@@ -57,6 +64,15 @@ describe('components/data-grid/sw-data-grid', () => {
             props = { ...defaultProps, ...props };
         }
 
+        const configurationKey = `grid.setting.${(props ?? defaultProps).identifier}`;
+
+        userConfigServiceMock.search.mockResolvedValue({
+            data: {
+                [configurationKey]: (userConfig ?? defaultUserConfig).value,
+            },
+        });
+        userConfigServiceMock.upsert.mockResolvedValue();
+
         stubs = {
             'sw-data-grid-settings': await wrapTestComponent('sw-data-grid-settings', { sync: true }),
             'sw-context-button': await wrapTestComponent('sw-context-button', {
@@ -82,7 +98,10 @@ describe('components/data-grid/sw-data-grid', () => {
             'sw-ai-copilot-badge': true,
             'sw-help-text': true,
             'sw-loader': true,
-            'mt-floating-ui': true,
+            'mt-floating-ui': {
+                props: ['isOpened'],
+                template: '<div><slot v-if="isOpened"></slot></div>',
+            },
             'mt-switch': true,
             'sw-provide': true,
         };
@@ -102,9 +121,7 @@ describe('components/data-grid/sw-data-grid', () => {
                     repositoryFactory: {
                         create: () => ({
                             search: () => {
-                                return Promise.resolve([
-                                    userConfig ?? defaultUserConfig,
-                                ]);
+                                return Promise.resolve([userConfig ?? defaultUserConfig]);
                             },
                             save: () => {
                                 return Promise.resolve();
@@ -145,13 +162,19 @@ describe('components/data-grid/sw-data-grid', () => {
             'sw-ai-copilot-badge': true,
             'sw-help-text': true,
             'sw-loader': true,
-            'mt-floating-ui': true,
+            'mt-floating-ui': {
+                props: ['isOpened'],
+                template: '<div><slot v-if="isOpened"></slot></div>',
+            },
             'mt-switch': true,
         };
     });
 
     beforeEach(() => {
+        jest.restoreAllMocks();
         jest.clearAllMocks();
+        userConfigServiceMock.search.mockResolvedValue({ data: {} });
+        userConfigServiceMock.upsert.mockResolvedValue();
     });
 
     it('should be in compact mode by default', async () => {
@@ -243,14 +266,30 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.currentColumns[0].visible).toBe(valueChecked);
     });
 
+    it('should save user configuration through the admin user config store', async () => {
+        const wrapper = await createWrapper({
+            showSettings: true,
+        });
+
+        await flushPromises();
+
+        wrapper.vm.onChangePreviews(true);
+
+        expect(userConfigServiceMock.upsert).toHaveBeenCalledWith({
+            'grid.setting.sw-customer-list': {
+                columns: wrapper.vm.currentColumns,
+                compact: wrapper.vm.compact,
+                previews: true,
+            },
+        });
+    });
+
     it('remove property in client', async () => {
         const wrapper = await createWrapper(
             {
                 showSettings: true,
                 identifier: 'sw-customer-list',
-                columns: [
-                    { property: 'name', label: 'Name' },
-                ],
+                columns: [{ property: 'name', label: 'Name' }],
                 dataSource: [
                     { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
                     {
@@ -291,7 +330,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -355,7 +394,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -381,12 +420,8 @@ describe('components/data-grid/sw-data-grid', () => {
             {
                 showSettings: true,
                 identifier: 'sw-customer-list',
-                columns: [
-                    { property: 'name', label: 'Name', mockProperty: true },
-                ],
-                dataSource: [
-                    { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
-                ],
+                columns: [{ property: 'name', label: 'Name', mockProperty: true }],
+                dataSource: [{ id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' }],
             },
             {
                 createdAt: '2021-01-21T06:52:41.857+00:00',
@@ -419,7 +454,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -445,9 +480,7 @@ describe('components/data-grid/sw-data-grid', () => {
             {
                 showSettings: true,
                 identifier: 'sw-customer-list',
-                columns: [
-                    { property: 'name', label: 'Name' },
-                ],
+                columns: [{ property: 'name', label: 'Name' }],
                 dataSource: [
                     { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
                     {
@@ -483,7 +516,7 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(wrapper.vm.showSettings).toBe(true);
         expect(wrapper.findComponent(stubs['sw-context-menu']).exists()).toBe(false);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // find and click button setting
         const contextButtonSetting = wrapper.find('.sw-data-grid-settings__trigger');
@@ -564,109 +597,88 @@ describe('components/data-grid/sw-data-grid', () => {
     };
 
     // This test cases previously tested for console.warn calls. This was removed because vue compat emits too many warnings
-    Object.entries(cases).forEach(
-        ([
-            key,
-            testCase,
-        ]) => {
-            it(`should render columns with ${key}`, async () => {
-                jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation(() => {});
+    Object.entries(cases).forEach(([key, testCase]) => {
+        it(`should render columns with ${key}`, async () => {
+            jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation(() => {});
 
-                const wrapper = await createWrapper();
-                const grid = wrapper.vm;
+            const wrapper = await createWrapper();
+            const grid = wrapper.vm;
 
-                const data = {
-                    name: 'original',
-                    translated: {
-                        name: 'translated',
-                    },
-                    manufacturer: new Entity('test', 'product_manufacturer', {
-                        description: 'manufacturer-description',
-                        name: 'manufacturer',
-                        translated: { name: 'manufacturer-translated' },
-                    }),
-                    plainObject: {
-                        name: 'object',
-                    },
-                    transactions: new EntityCollection(
-                        '',
-                        'order_transaction',
-                        {},
-                        {},
-                        [
-                            { name: 'first' },
-                            { name: 'second' },
-                            { name: 'last' },
-                        ],
-                        1,
-                        null,
-                    ),
-                    arrayField: [
-                        1,
-                        2,
-                        3,
-                    ],
-                    payload: null,
-                    customer: { type: null },
-                };
+            const data = {
+                name: 'original',
+                translated: {
+                    name: 'translated',
+                },
+                manufacturer: new Entity('test', 'product_manufacturer', {
+                    description: 'manufacturer-description',
+                    name: 'manufacturer',
+                    translated: { name: 'manufacturer-translated' },
+                }),
+                plainObject: {
+                    name: 'object',
+                },
+                transactions: new EntityCollection(
+                    '',
+                    'order_transaction',
+                    {},
+                    {},
+                    [{ name: 'first' }, { name: 'second' }, { name: 'last' }],
+                    1,
+                    null,
+                ),
+                arrayField: [1, 2, 3],
+                payload: null,
+                customer: { type: null },
+            };
 
-                const entity = new Entity('123', 'test', data);
+            const entity = new Entity('123', 'test', data);
 
-                const column = { property: testCase.accessor };
-                const result = grid.renderColumn(entity, column);
+            const column = { property: testCase.accessor };
+            const result = grid.renderColumn(entity, column);
 
-                expect(result).toBe(testCase.expected);
-            });
+            expect(result).toBe(testCase.expected);
+        });
 
-            it(`should render different columns dynamically with ${key}`, async () => {
-                const wrapper = await createWrapper();
-                const grid = wrapper.vm;
+        it(`should render different columns dynamically with ${key}`, async () => {
+            const wrapper = await createWrapper();
+            const grid = wrapper.vm;
 
-                const data = {
-                    name: 'original',
-                    translated: {
-                        name: 'translated',
-                    },
-                    manufacturer: new Entity('test', 'product_manufacturer', {
-                        description: 'manufacturer-description',
-                        name: 'manufacturer',
-                        translated: { name: 'manufacturer-translated' },
-                    }),
-                    plainObject: {
-                        name: 'object',
-                    },
-                    transactions: new EntityCollection(
-                        '',
-                        'order_transaction',
-                        {},
-                        {},
-                        [
-                            { name: 'first' },
-                            { name: 'second' },
-                            { name: 'last' },
-                        ],
-                        1,
-                        null,
-                    ),
-                    arrayField: [
-                        1,
-                        2,
-                        3,
-                    ],
-                    payload: null,
-                    customer: { type: null },
-                };
+            const data = {
+                name: 'original',
+                translated: {
+                    name: 'translated',
+                },
+                manufacturer: new Entity('test', 'product_manufacturer', {
+                    description: 'manufacturer-description',
+                    name: 'manufacturer',
+                    translated: { name: 'manufacturer-translated' },
+                }),
+                plainObject: {
+                    name: 'object',
+                },
+                transactions: new EntityCollection(
+                    '',
+                    'order_transaction',
+                    {},
+                    {},
+                    [{ name: 'first' }, { name: 'second' }, { name: 'last' }],
+                    1,
+                    null,
+                ),
+                arrayField: [1, 2, 3],
+                payload: null,
+                customer: { type: null },
+            };
 
-                const entity = new Entity('123', 'test', data);
+            const entity = new Entity('123', 'test', data);
 
-                const column = { property: testCase.accessor };
+            const column = { property: testCase.accessor };
 
-                const result = grid.renderColumn(entity, column);
+            const result = grid.renderColumn(entity, column);
 
-                expect(result).toBe(testCase.expected);
-            });
-        },
-    );
+            expect(result).toBe(testCase.expected);
+        });
+    });
 
     it('should pre select grid using preSelection prop', async () => {
         const preSelection = {
@@ -714,7 +726,7 @@ describe('components/data-grid/sw-data-grid', () => {
         const checkbox = rows.at(0).find('.mt-field--checkbox__container input');
 
         await checkbox.setChecked(true);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const firstRow = defaultProps.dataSource[0];
 
@@ -790,7 +802,7 @@ describe('components/data-grid/sw-data-grid', () => {
         );
 
         await selectionAll.setChecked(false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selection).toEqual({});
     });
@@ -813,7 +825,7 @@ describe('components/data-grid/sw-data-grid', () => {
             selection: curentGridState,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.selectionCount).toBe(5);
     });
@@ -837,7 +849,7 @@ describe('components/data-grid/sw-data-grid', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const newRows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
         expect(newRows).toHaveLength(4);
@@ -846,12 +858,10 @@ describe('components/data-grid/sw-data-grid', () => {
 
         await newCheckbox.setChecked(true);
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setProps({
-            dataSource: [
-                { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
-            ],
+            dataSource: [{ id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' }],
         });
 
         const previousRows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
@@ -897,7 +907,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(false);
 
@@ -909,7 +919,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(true);
 
@@ -919,6 +929,11 @@ describe('components/data-grid/sw-data-grid', () => {
         expect(selectAll.attributes('data-tooltip-message')).toBeDefined();
     });
 
+    /**
+     * Select-all appeared checked once the maximum selection was reached.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/9364
+     */
     it('should disable the select-all header checkbox and keep it unchecked when the maximum selection is reached', async () => {
         const wrapper = await createWrapper({
             maximumSelectItems: 1,
@@ -928,7 +943,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.reachMaximumSelectionExceed).toBe(true);
         expect(wrapper.vm.isSelectAllDisabled).toBe(true);
@@ -951,7 +966,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.isSelectAllDisabled).toBe(false);
     });
@@ -966,7 +981,7 @@ describe('components/data-grid/sw-data-grid', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const rows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
 
@@ -991,7 +1006,7 @@ describe('components/data-grid/sw-data-grid', () => {
             ],
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const newRows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
 
@@ -1018,9 +1033,7 @@ describe('components/data-grid/sw-data-grid', () => {
                 },
                 { property: 'company', label: 'Company' },
             ],
-            dataSource: [
-                { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
-            ],
+            dataSource: [{ id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' }],
         });
         expect(wrapper.find('.sw-data-grid__cell--icon-label').exists()).toBe(true);
         expect(wrapper.find('.sw-data-grid__cell--icon-label .mt-icon').classes()).toContain('icon--regular-file-text');
@@ -1040,9 +1053,7 @@ describe('components/data-grid/sw-data-grid', () => {
                 },
                 { property: 'company', label: 'Company' },
             ],
-            dataSource: [
-                { id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' },
-            ],
+            dataSource: [{ id: 'uuid1', company: 'Wordify', name: 'Portia Jobson' }],
         });
 
         expect(wrapper.find('.sw-data-grid__cell--icon-label').exists()).toBe(true);
@@ -1249,6 +1260,11 @@ describe('components/data-grid/sw-data-grid', () => {
             expect(result).toBe('Name (DE)');
         });
 
+        /**
+         * Grid column headers showed raw snippet keys when the label existed only in the fallback locale.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/16824
+         */
         it('falls back to the fallback locale when the snippet is missing in the current locale', async () => {
             const wrapper = await createWrapperWithI18n({ locale: 'fr-FR' });
 

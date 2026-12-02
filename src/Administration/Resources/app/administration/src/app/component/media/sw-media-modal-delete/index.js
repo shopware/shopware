@@ -18,14 +18,9 @@ export default {
 
     inject: ['repositoryFactory'],
 
-    emits: [
-        'media-delete-modal-close',
-        'media-delete-modal-items-delete',
-    ],
+    emits: ['media-delete-modal-close', 'media-delete-modal-items-delete'],
 
-    mixins: [
-        Mixin.getByName('notification'),
-    ],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         itemsToDelete: {
@@ -64,11 +59,11 @@ export default {
                     modalTitle: this.$t('global.default.warning'),
                     deleteMessage: this.$t(
                         'global.sw-media-modal-delete.deleteMessage.mediaAndFolder',
-                        this.itemsToDelete.length,
                         {
                             mediaCount: this.mediaItems.length,
                             folderCount: this.folders.length,
                         },
+                        this.itemsToDelete.length,
                     ),
                 };
             }
@@ -114,6 +109,10 @@ export default {
 
             return this.mediaItems.filter((mediaItem) => this._checkInUsage(mediaItem));
         },
+
+        mediaIds() {
+            return this.mediaItems.map((mediaItem) => mediaItem.id);
+        },
     },
 
     created() {
@@ -128,6 +127,12 @@ export default {
 
             this.folders = this.itemsToDelete.filter((item) => {
                 return item.getEntityName() === 'media_folder';
+            });
+
+            Shopware.ExtensionAPI.publishData({
+                id: 'sw-media-modal-delete__mediaIds',
+                path: 'mediaIds',
+                scope: this,
             });
         },
 
@@ -163,12 +168,8 @@ export default {
                     const errorSnippet = 'global.sw-media-modal-delete.notification.errorSingle.message';
 
                     const message = isMedia
-                        ? this.$t(`${errorSnippet}.media`, 1, {
-                              name: this.mediaNameFilter(item),
-                          })
-                        : this.$t(`${errorSnippet}.folder`, 1, {
-                              name: item.name,
-                          });
+                        ? this.$t(`${errorSnippet}.media`, { name: this.mediaNameFilter(item) }, 1)
+                        : this.$t(`${errorSnippet}.folder`, { name: item.name }, 1);
 
                     this.createNotificationError({
                         message,
@@ -214,10 +215,14 @@ export default {
 
         async updateSuccessNotification(successAmount, failureAmount, totalAmount) {
             const notification = {
-                message: this.$t(this.snippets.successOverall, successAmount, {
-                    count: successAmount,
-                    total: totalAmount,
-                }),
+                message: this.$t(
+                    this.snippets.successOverall,
+                    {
+                        count: successAmount,
+                        total: totalAmount,
+                    },
+                    successAmount,
+                ),
                 growl: successAmount + failureAmount === totalAmount,
             };
 
@@ -252,6 +257,7 @@ export default {
             const mediaAssociations = [
                 'categories',
                 'productMedia',
+                'productDocumentTranslations',
                 'productManufacturers',
                 'mailTemplateMedia',
                 'documentBaseConfigs',
@@ -263,7 +269,7 @@ export default {
             ];
 
             return mediaAssociations.some((association) => {
-                return mediaItem[association].length > 0;
+                return (mediaItem[association]?.length ?? 0) > 0;
             });
         },
     },

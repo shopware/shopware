@@ -4,10 +4,11 @@ namespace Shopware\Core\Content\Mail\Transport;
 
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToRetrieveMetadata;
-use Shopware\Core\Checkout\Document\DocumentCollection;
+use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Content\Mail\Service\Mail;
 use Shopware\Core\Content\Mail\Service\MailAttachmentsBuilder;
 use Shopware\Core\Content\MailTemplate\Subscriber\MailSendSubscriberConfig;
+use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
@@ -18,6 +19,8 @@ use Symfony\Component\Mime\RawMessage;
 
 /**
  * @internal
+ *
+ * @phpstan-import-type MailAttachments from MailAttachmentsBuilder
  */
 #[Package('after-sales')]
 class MailerTransportDecorator implements \Stringable, TransportInterface
@@ -45,6 +48,10 @@ class MailerTransportDecorator implements \Stringable, TransportInterface
         }
 
         foreach ($message->getAttachmentUrls() as $url) {
+            if (MediaUploadService::isExternalUrl($url)) {
+                continue;
+            }
+
             try {
                 $mimeType = $this->filesystem->mimeType($url);
             } catch (UnableToRetrieveMetadata) {
@@ -84,22 +91,25 @@ class MailerTransportDecorator implements \Stringable, TransportInterface
     }
 
     /**
-     * @param array<int, array{id?: string, content: string, fileName: string, mimeType: string|null}> $attachments
+     * @param MailAttachments $attachments
      */
     private function setDocumentsSent(array $attachments, MailSendSubscriberConfig $extension, Context $context): void
     {
-        $documentAttachments = array_filter($attachments, static fn (array $attachment) => \in_array($attachment['id'] ?? null, $extension->getDocumentIds(), true));
+        $documentAttachments = array_filter(
+            $attachments,
+            static fn (array $attachment) => \in_array($attachment['documentId'] ?? null, $extension->getDocumentIds(), true)
+        );
 
-        $documentAttachments = array_column($documentAttachments, 'id');
+        $documentIds = array_values(array_unique(array_column($documentAttachments, 'documentId')));
 
-        if ($documentAttachments === []) {
+        if ($documentIds === []) {
             return;
         }
 
         $payload = array_map(static fn (string $documentId) => [
             'id' => $documentId,
             'sent' => true,
-        ], $documentAttachments);
+        ], $documentIds);
 
         $this->documentRepository->update($payload, $context);
     }

@@ -7,12 +7,28 @@ import { mount } from '@vue/test-utils';
 const { ShopwareError } = Shopware.Classes;
 
 async function createWrapper() {
+    // The grid pages server side, so it keeps its own records. This address sits on a later page
+    // and is therefore not part of the pre-loaded customer.addresses collection.
+    const addressOnLaterPage = {
+        id: 'address-on-later-page',
+        customerId: '1',
+        countryId: 'country-id',
+        lastName: 'Mustermann',
+        firstName: 'Max',
+        city: 'Schoeppingen',
+        street: 'Ebbinghoff 10',
+        zipcode: '48624',
+    };
+
     return mount(
         await wrapTestComponent('sw-customer-detail-addresses', {
             sync: true,
         }),
         {
             global: {
+                mocks: {
+                    $route: { query: {} },
+                },
                 stubs: {
                     'mt-card': {
                         template: `<div class="mt-card">
@@ -30,6 +46,22 @@ async function createWrapper() {
                     },
                     'sw-one-to-many-grid': {
                         props: ['collection'],
+                        data() {
+                            return {
+                                records: {
+                                    get: (id) => {
+                                        if (id === addressOnLaterPage.id) {
+                                            return addressOnLaterPage;
+                                        }
+
+                                        return this.collection.find((address) => address.id === id);
+                                    },
+                                },
+                            };
+                        },
+                        methods: {
+                            load() {},
+                        },
                         template: `
                     <table>
                         <tbody>
@@ -60,16 +92,18 @@ async function createWrapper() {
                 },
 
                 provide: {
+                    customFieldDataProviderService: { getCustomFieldSets: () => Promise.resolve([]) },
                     repositoryFactory: {
                         create: () => {
                             return {
                                 search: () => Promise.resolve([]),
-                                create: () => Promise.resolve({ id: '' }),
+                                create: () => ({ id: '' }),
                                 clone: jest.fn(() =>
                                     Promise.resolve({
                                         id: 'clone-address-id',
                                     }),
                                 ),
+                                save: jest.fn(() => Promise.resolve()),
                                 get: (id) => {
                                     if (id === 'clone-address-id') {
                                         return Promise.resolve({
@@ -173,6 +207,118 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(Shopware.Store.get('error').getApiError(entityMock, 'street')).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
+    it('should clear the error of a required field once it holds a value again', async () => {
+        const entityMock = {
+            getEntityName: () => 'customer_address',
+            id: '1',
+        };
+
+        await wrapper.setData({
+            currentAddress: {
+                id: '1',
+                lastName: 'Wiegand',
+                firstName: 'Daisha',
+                city: 'Lake Waldo',
+                customerId: '1',
+            },
+        });
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(Shopware.Store.get('error').getApiError(entityMock, 'street')).toBeInstanceOf(ShopwareError);
+
+        wrapper.vm.currentAddress.street = 'Stehr Divide';
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(Shopware.Store.get('error').getApiError(entityMock, 'street')).toBeNull();
+    });
+
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
+    it('should not leave any warnings on the customer page when closing the address modal', async () => {
+        const errorStore = Shopware.Store.get('error');
+
+        await wrapper.setData({
+            currentAddress: {
+                id: '1',
+                lastName: 'Wiegand',
+                firstName: 'Daisha',
+                city: 'Lake Waldo',
+                customerId: '1',
+            },
+        });
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(errorStore.getErrorsForEntity('customer_address', '1')).not.toBeNull();
+
+        wrapper.vm.onCloseAddressModal();
+        await flushPromises();
+
+        expect(errorStore.getErrorsForEntity('customer_address', '1')).toBeNull();
+        expect(wrapper.vm.currentAddress).toBeNull();
+    });
+
+    it('should keep a server reported error when closing the address modal', async () => {
+        const errorStore = Shopware.Store.get('error');
+        const entityMock = {
+            getEntityName: () => 'customer_address',
+            id: '2',
+        };
+
+        errorStore.addApiError({
+            expression: 'customer_address.2.additionalAddressLine1',
+            error: new ShopwareError({ code: 'ADDITIONAL_ADDR1_IS_TOO_LONG' }),
+        });
+
+        await wrapper.setData({ currentAddress: { id: '2' } });
+
+        wrapper.vm.onCloseAddressModal();
+        await flushPromises();
+
+        expect(errorStore.getApiError(entityMock, 'additionalAddressLine1')).toBeInstanceOf(ShopwareError);
+    });
+
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
+    it('should clear pending required field errors when the view is torn down', async () => {
+        const errorStore = Shopware.Store.get('error');
+        const entityMock = {
+            getEntityName: () => 'customer_address',
+            id: '3',
+        };
+
+        await wrapper.setData({
+            currentAddress: {
+                id: '3',
+                lastName: 'Wiegand',
+                firstName: 'Daisha',
+                city: 'Lake Waldo',
+                customerId: '1',
+            },
+        });
+
+        await wrapper.vm.onSaveAddress();
+
+        expect(errorStore.getApiError(entityMock, 'street')).toBeInstanceOf(ShopwareError);
+
+        wrapper.unmount();
+
+        expect(errorStore.getApiError(entityMock, 'street')).toBeNull();
+    });
+
     it('should clone address line correctly', async () => {
         await wrapper.setProps({
             customerEditMode: true,
@@ -198,6 +344,67 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(lines.at(1).text()).toContain('Thu');
     });
 
+    /**
+     * Addresses beyond the first 25 could not be edited.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18957
+     */
+    describe('addresses on a later grid page', () => {
+        /**
+         * Editing an address beyond the first 25 opened an empty modal.
+         * @regression
+         */
+        it('should edit an address that the grid loaded on a later page', async () => {
+            await wrapper.setProps({
+                customerEditMode: true,
+            });
+
+            expect(
+                wrapper.vm.activeCustomer.addresses.find((address) => address.id === 'address-on-later-page'),
+            ).toBeUndefined();
+
+            wrapper.vm.onEditAddress('address-on-later-page');
+
+            expect(wrapper.vm.currentAddress).toEqual(
+                expect.objectContaining({
+                    id: 'address-on-later-page',
+                    firstName: 'Max',
+                    lastName: 'Mustermann',
+                    street: 'Ebbinghoff 10',
+                }),
+            );
+        });
+
+        /**
+         * Saving an address beyond the first 25 failed because it was not found.
+         * @regression
+         */
+        it('should save an address that the grid loaded on a later page', async () => {
+            await wrapper.setProps({
+                customerEditMode: true,
+            });
+
+            wrapper.vm.onEditAddress('address-on-later-page');
+            wrapper.vm.currentAddress.city = 'Berlin';
+
+            wrapper.vm.onSaveAddress();
+            await flushPromises();
+
+            expect(wrapper.vm.customerAddressRepository.save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 'address-on-later-page',
+                    city: 'Berlin',
+                }),
+            );
+            expect(wrapper.vm.currentAddress).toBeNull();
+        });
+    });
+
+    /**
+     * Address custom fields and options stayed editable outside edit mode.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10061
+     */
     it('should disable address form options when edit mode is off', async () => {
         await wrapper.setData({
             currentAddress: {

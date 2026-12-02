@@ -11,10 +11,12 @@ use Shopware\Core\Framework\Adapter\Composer\ComposerPackage;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Manifest\Xml\Setup\Setup;
+use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
  */
+#[Package('framework')]
 #[CoversClass(AppLoader::class)]
 class AppLoaderTest extends TestCase
 {
@@ -50,7 +52,7 @@ class AppLoaderTest extends TestCase
         static::assertSame('1.0.0', $app->getMetadata()->getVersion());
 
         $this->expectExceptionObject(AppException::cannotDeleteManaged('test'));
-        $appLoader->deleteApp('test');
+        $appLoader->deleteApp($app);
     }
 
     public function testLoadAppByComposerWithInvalidAppManifest(): void

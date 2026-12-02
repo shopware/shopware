@@ -8,11 +8,13 @@ use Shopware\Core\Content\Cms\Aggregate\CmsBlock\CmsBlockCollection;
 use Shopware\Core\Content\Cms\Aggregate\CmsBlock\CmsBlockEntity;
 use Shopware\Core\Content\Cms\Aggregate\CmsSlot\CmsSlotCollection;
 use Shopware\Core\Content\Cms\Aggregate\CmsSlot\CmsSlotEntity;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
  */
+#[Package('discovery')]
 #[CoversClass(CmsBlockCollection::class)]
 class CmsBlockCollectionTest extends TestCase
 {
@@ -35,14 +37,14 @@ class CmsBlockCollectionTest extends TestCase
 
         $slots = $collection->getSlots();
 
-        /** @var CmsSlotEntity $slot */
         $slot = $slots->last();
+        static::assertInstanceOf(CmsSlotEntity::class, $slot);
         $slot->setConfig(['overwrite' => true]);
 
         $collection->setSlots($slots);
 
-        /** @var CmsSlotEntity $lastSlot */
         $lastSlot = $collection->getSlots()->last();
+        static::assertInstanceOf(CmsSlotEntity::class, $lastSlot);
 
         static::assertSame(['overwrite' => true], $lastSlot->getConfig());
     }

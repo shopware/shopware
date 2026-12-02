@@ -1,4 +1,5 @@
 import { test } from '@fixtures/AcceptanceTest';
+import { satisfies } from 'compare-versions';
 
 test(
     'The Storefront should implement accessibility best practices.',
@@ -12,6 +13,7 @@ test(
         ProceedFromCartToCheckout,
         ConfirmTermsAndConditions,
         SubmitOrder,
+        StorefrontCheckoutFinish,
         StorefrontProductDetail,
         StorefrontCategory,
         StorefrontAccountLogin,
@@ -20,6 +22,8 @@ test(
         StorefrontCheckoutCart,
         StorefrontAccountProfile,
         StorefrontAccountAddresses,
+        StorefrontPageNotFound,
+        InstanceMeta,
     }) => {
         test.slow();
 
@@ -62,6 +66,8 @@ test(
 
             await ShopCustomer.attemptsTo(ConfirmTermsAndConditions());
             await ShopCustomer.attemptsTo(SubmitOrder());
+            const orderId = StorefrontCheckoutFinish.getOrderId();
+            TestDataService.addCreatedRecord('order', orderId);
 
             await ShopCustomer.attemptsTo(ValidateAccessibility('Checkout Finish', true));
         });
@@ -80,5 +86,14 @@ test(
             await ShopCustomer.goesTo(StorefrontAccountAddresses.url());
             await ShopCustomer.attemptsTo(ValidateAccessibility('Account Addresses', true));
         });
+
+        // The 404 page title and landmark fixes are not available before version 6.7.14.0.
+        // eslint-disable-next-line playwright/no-conditional-in-test
+        if (!satisfies(InstanceMeta.version, '<6.7.14.0')) {
+            await test.step('Page Not Found Accessibility', async () => {
+                await ShopCustomer.goesTo(StorefrontPageNotFound.url());
+                await ShopCustomer.attemptsTo(ValidateAccessibility('Page Not Found', true));
+            });
+        }
     },
 );

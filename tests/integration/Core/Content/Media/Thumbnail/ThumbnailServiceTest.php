@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Content\Media\Thumbnail;
 
 use League\Flysystem\UnableToReadFile;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderEntity;
 use Shopware\Core\Content\Media\Aggregate\MediaFolderConfiguration\MediaFolderConfigurationEntity;
@@ -26,6 +25,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -34,7 +34,7 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 /**
  * @internal
  */
-#[Group('slow')]
+#[Package('discovery')]
 class ThumbnailServiceTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -97,22 +97,22 @@ class ThumbnailServiceTest extends TestCase
 
         $mediaResult = $this->mediaRepository->search($searchCriteria, $this->context);
 
-        /** @var MediaEntity $updatedMedia */
         $updatedMedia = $mediaResult->getEntities()->first();
+        static::assertInstanceOf(MediaEntity::class, $updatedMedia);
 
         $thumbnails = $updatedMedia->getThumbnails();
         static::assertInstanceOf(MediaThumbnailCollection::class, $thumbnails);
         static::assertCount(2, $thumbnails);
 
+        $folder = $updatedMedia->getMediaFolder();
+        static::assertInstanceOf(MediaFolderEntity::class, $folder);
+        static::assertInstanceOf(MediaFolderConfigurationEntity::class, $folder->getConfiguration());
+
+        $sizes = $folder->getConfiguration()->getMediaThumbnailSizes();
+        static::assertInstanceOf(MediaThumbnailSizeCollection::class, $sizes);
+
         foreach ($thumbnails as $thumbnail) {
             $thumbnailPath = $thumbnail->getPath();
-
-            $folder = $updatedMedia->getMediaFolder();
-            static::assertInstanceOf(MediaFolderEntity::class, $folder);
-            static::assertInstanceOf(MediaFolderConfigurationEntity::class, $folder->getConfiguration());
-
-            $sizes = $folder->getConfiguration()->getMediaThumbnailSizes();
-            static::assertInstanceOf(MediaThumbnailSizeCollection::class, $sizes);
 
             $filtered = $sizes->filter(
                 static fn (MediaThumbnailSizeEntity $size) => $size->getId() === $thumbnail->getMediaThumbnailSizeId()
@@ -292,8 +292,8 @@ class ThumbnailServiceTest extends TestCase
             $this->context
         );
 
-        /** @var MediaEntity $media */
         $media = $this->mediaRepository->search(new Criteria([$mediaId]), $this->context)->getEntities()->get($mediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
 
         $mediaUrl = $media->getPath();
 
@@ -435,7 +435,6 @@ class ThumbnailServiceTest extends TestCase
 
         static::assertCount(2, $filteredThumbnails);
 
-        /** @var MediaThumbnailEntity $thumbnail */
         foreach ($filteredThumbnails as $thumbnail) {
             static::assertTrue(
                 $this->getPublicFilesystem()->has($thumbnail->getPath()),
@@ -588,7 +587,6 @@ class ThumbnailServiceTest extends TestCase
 
         static::assertCount(2, $filteredThumbnails);
 
-        /** @var MediaThumbnailEntity $thumbnail */
         foreach ($filteredThumbnails as $thumbnail) {
             $path = $thumbnail->getPath();
             static::assertTrue(

@@ -14,7 +14,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
-use Shopware\Core\System\CustomField\Aggregate\CustomFieldSet\CustomFieldSetCollection;
 
 /**
  * @internal
@@ -65,7 +64,7 @@ class CustomFieldsSerializerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{field: Field, inputValue: mixed, expected: mixed}>
+     * @return iterable<string, array{mappings: array<int, Mapping>, field: Field, inputValue: mixed, expected: mixed}>
      */
     public static function serializeDataProvider(): iterable
     {
@@ -191,7 +190,7 @@ class CustomFieldsSerializerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{field: Field, inputValue: mixed, expected: mixed}>
+     * @return iterable<string, array{mappings: array<int, Mapping>, field: Field, inputValue: mixed, expected: mixed}>
      */
     public static function deserializeDataProvider(): iterable
     {
@@ -297,7 +296,6 @@ class CustomFieldsSerializerTest extends TestCase
 
     private function setupCustomFields(): void
     {
-        /** @var EntityRepository<CustomFieldSetCollection> $customFieldSetRepo */
         $customFieldSetRepo = static::getContainer()->get('custom_field_set.repository');
         static::assertInstanceOf(EntityRepository::class, $customFieldSetRepo);
 

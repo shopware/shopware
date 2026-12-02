@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -14,12 +15,16 @@ use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopware\Core\Framework\Webhook\Outbox\DeliveryResponse;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxEntry;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxInsert;
+use Shopware\Core\Framework\Webhook\Outbox\StreamLockService;
 use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
+use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
  */
+#[Package('framework')]
 class WebhookOutboxStoreTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -41,7 +46,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFullRetryCycle(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -64,7 +69,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testBackfillDeliveryCreatesDeliveryForQueuedEventLog(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
 
         $this->connection->insert('webhook_event_log', [
@@ -107,7 +112,7 @@ class WebhookOutboxStoreTest extends TestCase
     #[DataProvider('nonQueuedEventLogStatusProvider')]
     public function testBackfillDeliverySkipsWhenEventLogIsNotQueued(string $status): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
 
         $this->connection->insert('webhook_event_log', [
@@ -133,7 +138,7 @@ class WebhookOutboxStoreTest extends TestCase
     public function testBackfillDeliverySkipsWhenDeliveryAlreadyExists(): void
     {
         // Second backfill call is idempotent — first commit wins.
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
 
         $this->connection->insert('webhook_event_log', [
@@ -154,23 +159,25 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testSerializedWebhookMessageIsStoredInEventLog(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $entry = $this->toEntry($message);
         $this->store->recordOutboxEntry($entry);
 
-        $stored = $this->connection->fetchOne(
-            'SELECT serialized_webhook_message FROM webhook_event_log WHERE id = :id',
+        $stored = $this->connection->fetchAssociative(
+            'SELECT serialized_webhook_message, LOWER(HEX(webhook_id)) AS webhook_id FROM webhook_event_log WHERE id = :id',
             ['id' => $this->ids->getBytes('evt-1')]
         );
 
-        static::assertNotFalse($stored);
-        static::assertSame($entry->serializedMessage, $stored);
+        static::assertSame([
+            'serialized_webhook_message' => $entry->serializedMessage,
+            'webhook_id' => $this->ids->get('wh-1'),
+        ], $stored);
     }
 
     public function testEnsureOutboxEntryReturnsNullOnDuplicateInsert(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $insert = $this->toEntry($message);
 
@@ -222,7 +229,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkPendingRetrySchedulesWithGivenRetryAt(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -245,7 +252,7 @@ class WebhookOutboxStoreTest extends TestCase
         $this->assertEventLogStatus('evt-1', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
 
         // Test with a different retry time
-        $this->createWebhook('wh-2');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-2'))->insert($this->connection);
         $message2 = $this->createMessage('evt-2', 'wh-2');
         $this->store->recordOutboxEntry($this->toEntry($message2));
         $entry2 = $this->store->markRunning($this->ids->get('evt-2'));
@@ -265,7 +272,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkPendingRetryPersistsResponseData(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -295,7 +302,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkRunningReturnsExecutionInfo(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -308,7 +315,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkRunningReturnsNullAfterSuccess(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -322,7 +329,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkRunningReturnsNullOnSecondCall(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -342,7 +349,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testMarkRunningTransitionsDuePendingRetryToRunning(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -379,7 +386,7 @@ class WebhookOutboxStoreTest extends TestCase
      */
     public function testMarkRunningIgnoresStrayDeliveryRowForTerminalEventLog(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -443,7 +450,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFinalMessengerRetryOnRunningDeliveryIsNoop(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -456,7 +463,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFinalMessengerRetryOnFuturePendingRetryIsNoop(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -471,7 +478,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFinalMessengerRetryMarksFreshQueuedAsFailed(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -482,7 +489,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFinalMessengerRetryMarksDuePendingRetryAsFailed(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -497,7 +504,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testFinalMessengerRetryIgnoresTerminalEventLog(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -529,7 +536,7 @@ class WebhookOutboxStoreTest extends TestCase
      */
     public function testMarkFailedDoesNotRollBackTerminalEventLog(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -550,6 +557,7 @@ class WebhookOutboxStoreTest extends TestCase
 
         static::assertTrue($this->store->markFailed(
             new OutboxEntry(
+                webhookId: $this->ids->get('wh-1'),
                 webhookEventId: $this->ids->get('evt-1'),
                 sequence: $sequence,
                 executionCount: 1,
@@ -563,7 +571,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testUndeliverableFetchedEntryMarksQueuedDeliveryFailed(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -579,7 +587,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testStaleUndeliverableFetchedEntryDoesNotDeleteActiveAttempt(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -626,7 +634,7 @@ class WebhookOutboxStoreTest extends TestCase
     #[DataProvider('fetchDueSkippedRowsProvider')]
     public function testFetchDueSkipsRowsThatAreNotDue(\Closure $setupSkipped): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
 
         $dueMessage = $this->createMessage('evt-due', 'wh-1');
         $skippedMessage = $this->createMessage('evt-skipped', 'wh-1');
@@ -648,7 +656,7 @@ class WebhookOutboxStoreTest extends TestCase
 
     public function testResetRunningForPartitionOnTerminalEventLogIsNoop(): void
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -682,6 +690,39 @@ class WebhookOutboxStoreTest extends TestCase
         static::assertNull($this->store->markRunning($this->ids->get('evt-1')));
     }
 
+    public function testDeliveryWriteRestartsOrphanCleanupGracePeriod(): void
+    {
+        $clock = new MockClock(new \DateTimeImmutable('2024-01-01 12:00:00'));
+        $store = new WebhookOutboxStore($this->connection, $clock);
+        $streamLockService = new StreamLockService($this->connection, $clock);
+
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
+        $message = $this->createMessage('evt-1', 'wh-1');
+        $partitionKey = Hasher::hashBinary($message->getPartitionKey(), 'xxh128');
+
+        $this->connection->insert('webhook_stream', [
+            'id' => Uuid::randomBytes(),
+            'partition_key' => $partitionKey,
+            'created_at' => $clock->now()
+                ->modify(\sprintf('-%d seconds', StreamLockService::ORPHAN_GRACE_SECONDS + 1))
+                ->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        static::assertNotNull($store->recordOutboxEntry($this->toEntry($message)));
+
+        // Remove the delivery so cleanup must rely on the refreshed grace window.
+        $this->connection->executeStatement(
+            'DELETE FROM webhook_delivery WHERE partition_key = :pk',
+            ['pk' => $partitionKey]
+        );
+
+        $streamLockService->deleteOrphanedStreams(100);
+        static::assertNotFalse(
+            $this->connection->fetchOne('SELECT 1 FROM webhook_stream WHERE partition_key = :pk', ['pk' => $partitionKey]),
+            'a delivery write must restart the stream cleanup grace period'
+        );
+    }
+
     /**
      * First attempt is claimed (RUNNING, execution_count=1), then `resetRunningForPartition`
      * recovers it (back to PENDING_RETRY), then a second attempt is claimed (RUNNING,
@@ -691,7 +732,7 @@ class WebhookOutboxStoreTest extends TestCase
      */
     private function setUpStaleFirstAttempt(): OutboxEntry
     {
-        $this->createWebhook('wh-1');
+        WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $this->store->recordOutboxEntry($this->toEntry($message));
 
@@ -744,18 +785,6 @@ class WebhookOutboxStoreTest extends TestCase
             ['id' => $this->ids->getBytes($eventKey)]
         );
         static::assertFalse($exists, 'Expected delivery row to be deleted');
-    }
-
-    private function createWebhook(string $webhookKey, ?string $appId = null): void
-    {
-        $this->connection->insert('webhook', [
-            'id' => $this->ids->getBytes($webhookKey),
-            'name' => 'test-hook',
-            'event_name' => 'product.written',
-            'url' => 'https://example.com/webhook',
-            'app_id' => $appId !== null ? Uuid::fromHexToBytes($appId) : null,
-            'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-        ]);
     }
 
     private function createMessage(

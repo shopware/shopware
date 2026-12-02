@@ -7,6 +7,7 @@ use Shopware\Core\Checkout\Order\Exception\GuestNotAuthenticatedException;
 use Shopware\Core\Checkout\Order\Exception\WrongGuestCredentialsException;
 use Shopware\Core\Content\Flow\Exception\CustomerDeletedException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\AssociationNotFoundException;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
@@ -26,6 +27,8 @@ class OrderException extends HttpException
     final public const ORDER_MISSING_ORDER_NUMBER_CODE = 'CHECKOUT__ORDER_MISSING_ORDER_NUMBER';
     final public const ORDER_MISSING_TRANSACTIONS_CODE = 'CHECKOUT__ORDER_MISSING_TRANSACTIONS';
     final public const ORDER_ORDER_TRANSACTION_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_NOT_FOUND';
+    final public const ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND';
+    final public const ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND';
     final public const ORDER_PAYMENT_METHOD_UNAVAILABLE = 'CHECKOUT__ORDER_PAYMENT_METHOD_NOT_AVAILABLE';
     final public const ORDER_ORDER_ALREADY_PAID_CODE = 'CHECKOUT__ORDER_ORDER_ALREADY_PAID';
     final public const ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION_CODE = 'CHECKOUT__ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION';
@@ -35,12 +38,15 @@ class OrderException extends HttpException
     final public const ORDER_CUSTOMER_ADDRESS_NOT_FOUND = 'CHECKOUT__ORDER_CUSTOMER_ADDRESS_NOT_FOUND';
     final public const ORDER_INVALID_ORDER_ADDRESS_MAPPING = 'CHECKOUT__INVALID_ORDER_ADDRESS_MAPPING';
     final public const ORDER_DELIVERY_WITHOUT_ADDRESS = 'CHECKOUT__DELIVERY_WITHOUT_ADDRESS';
+    final public const ORDER_DUPLICATE_DELIVERY_IDENTIFIER = 'CHECKOUT__ORDER_DUPLICATE_DELIVERY_IDENTIFIER';
+    final public const ORDER_DUPLICATE_TRANSACTION_IDENTIFIER = 'CHECKOUT__ORDER_DUPLICATE_TRANSACTION_IDENTIFIER';
     final public const CHECKOUT_GUEST_NOT_AUTHENTICATED = 'CHECKOUT__GUEST_NOT_AUTHENTICATED';
     final public const CHECKOUT_GUEST_WRONG_CREDENTIALS = 'CHECKOUT__GUEST_WRONG_CREDENTIALS';
     final public const CHECKOUT_INVALID_UUID = 'CHECKOUT__INVALID_UUID';
     final public const ASSOCIATION_NOT_FOUND = 'CHECKOUT__ORDER_ASSOCIATION_NOT_FOUND';
     final public const INVALID_REQUEST_PARAMETER_CODE = 'FRAMEWORK__INVALID_REQUEST_PARAMETER';
     final public const STATE_MACHINE_STATE_NOT_FOUND = 'SYSTEM__STATE_MACHINE_STATE_NOT_FOUND';
+    final public const ORDER_RESTORATION_FAILED = 'CHECKOUT__ORDER_RESTORATION_FAILED';
 
     public static function missingAssociation(string $association): self
     {
@@ -79,6 +85,26 @@ class OrderException extends HttpException
             self::ORDER_ORDER_TRANSACTION_NOT_FOUND_CODE,
             self::$couldNotFindMessage,
             ['entity' => 'order transaction', 'field' => 'id', 'value' => $id]
+        );
+    }
+
+    public static function orderTransactionCaptureNotFound(string $id): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND_CODE,
+            self::$couldNotFindMessage,
+            ['entity' => 'order transaction capture', 'field' => 'id', 'value' => $id]
+        );
+    }
+
+    public static function orderTransactionCaptureRefundNotFound(string $id): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND_CODE,
+            self::$couldNotFindMessage,
+            ['entity' => 'order transaction capture refund', 'field' => 'id', 'value' => $id]
         );
     }
 
@@ -195,6 +221,26 @@ class OrderException extends HttpException
         );
     }
 
+    public static function duplicateDeliveryIdentifier(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ORDER_DUPLICATE_DELIVERY_IDENTIFIER,
+            'The cart holds more than one delivery with the identifier "{{ identifier }}".',
+            ['identifier' => $identifier]
+        );
+    }
+
+    public static function duplicateTransactionIdentifier(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ORDER_DUPLICATE_TRANSACTION_IDENTIFIER,
+            'The cart holds more than one transaction with the identifier "{{ identifier }}".',
+            ['identifier' => $identifier]
+        );
+    }
+
     public static function orderCancelled(string $orderId): self
     {
         return new self(
@@ -233,9 +279,7 @@ class OrderException extends HttpException
         );
     }
 
-    /**
-     * @deprecated tag:v6.8.0 - reason:return-type-change - Will return self
-     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function associationNotFound(string $association): self|AssociationNotFoundException
     {
         if (!Feature::isActive('v6.8.0.0')) {
@@ -270,6 +314,17 @@ class OrderException extends HttpException
                 'place' => $technicalPlaceName,
                 'stateMachine' => $stateMachineName,
             ]
+        );
+    }
+
+    public static function orderRestorationFailed(string $orderId, \Throwable $previous): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ORDER_RESTORATION_FAILED,
+            'Order with id "{{ orderId }}" could not be restored.',
+            ['orderId' => $orderId],
+            $previous
         );
     }
 }

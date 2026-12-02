@@ -16,8 +16,8 @@ use Shopware\Core\Test\Generator;
 /**
  * @internal
  */
-#[CoversClass(CustomerDoubleOptInRegistrationEvent::class)]
 #[Package('checkout')]
+#[CoversClass(CustomerDoubleOptInRegistrationEvent::class)]
 class CustomerDoubleOptInRegistrationEventTest extends TestCase
 {
     public function testRestoreScalarValuesCorrectly(): void
@@ -38,6 +38,7 @@ class CustomerDoubleOptInRegistrationEventTest extends TestCase
 
         static::assertArrayHasKey('confirmUrl', $flow->data());
         static::assertSame('my-confirm-url', $flow->data()['confirmUrl']);
+        static::assertTrue($flow->getData('sensitive'));
     }
 
     public function testCrud(): void
@@ -54,5 +55,12 @@ class CustomerDoubleOptInRegistrationEventTest extends TestCase
         static::assertSame($context->getSalesChannelId(), $event->getSalesChannelId());
         static::assertSame($context->getContext(), $event->getContext());
         static::assertSame('test-id', $event->getCustomerId());
+    }
+
+    public function testTheMailRecipientCarriesTheResolvedName(): void
+    {
+        MailRecipientNameFixture::assertRecipientNames(
+            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerDoubleOptInRegistrationEvent($customer, $context, 'https://example.com/confirm')
+        );
     }
 }

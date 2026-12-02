@@ -15,8 +15,10 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -26,7 +28,7 @@ use Shopware\Core\Test\TestDefaults;
 /**
  * @internal
  */
-#[Group('slow')]
+#[Package('framework')]
 class ProductRatingAverageIndexerTest extends TestCase
 {
     use IntegrationTestBehaviour;
@@ -50,7 +52,7 @@ class ProductRatingAverageIndexerTest extends TestCase
 
     private Connection $connection;
 
-    private ProductIndexer $productIndexer;
+    private EntityIndexer $productIndexer;
 
     protected function setUp(): void
     {
@@ -116,6 +118,37 @@ class ProductRatingAverageIndexerTest extends TestCase
 
         static::assertInstanceOf(ProductEntity::class, $product = $products->getEntities()->get($productId));
         static::assertSame($pointsOnBReview, $product->getRatingAverage());
+    }
+
+    #[Group('reviews')]
+    public function testReviewsWithoutRatingAreNotCalculated(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $this->createProduct($productId);
+
+        $this->createReviewWithoutRating($productId);
+        $this->createReview(Uuid::randomHex(), 4.0, $productId, true);
+
+        $products = $this->productRepository->search(new Criteria([$productId]), $this->salesChannel->getContext());
+
+        static::assertInstanceOf(ProductEntity::class, $product = $products->getEntities()->get($productId));
+        static::assertSame(4.0, $product->getRatingAverage());
+    }
+
+    #[Group('reviews')]
+    public function testProductWithOnlyReviewsWithoutRatingHasNoAverage(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $this->createProduct($productId);
+
+        $this->createReviewWithoutRating($productId);
+
+        $products = $this->productRepository->search(new Criteria([$productId]), $this->salesChannel->getContext());
+
+        static::assertInstanceOf(ProductEntity::class, $product = $products->getEntities()->get($productId));
+        static::assertNull($product->getRatingAverage());
     }
 
     /**
@@ -364,9 +397,26 @@ SQL;
             'points' => $points,
             'content' => 'Lorem',
             'title' => $title,
+            'externalUser' => 'Test',
         ];
 
         $this->reviewRepository->upsert([$data], $this->salesChannel->getContext());
+    }
+
+    /**
+     * creates a review in database that has no rating
+     */
+    private function createReviewWithoutRating(string $productId): void
+    {
+        $id = Uuid::randomHex();
+        $this->createReview($id, 1.0, $productId, true);
+
+        $this->connection->executeStatement(
+            'UPDATE product_review SET points = 0 WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($id)]
+        );
+
+        $this->productIndexer->handle(new EntityIndexingMessage([$productId]));
     }
 
     /**

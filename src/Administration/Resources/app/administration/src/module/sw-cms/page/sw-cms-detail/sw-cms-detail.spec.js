@@ -4,6 +4,7 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import { reactive } from 'vue';
 
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
@@ -184,13 +185,16 @@ async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425') {
                     },
                 },
                 mocks: {
-                    $route: { params: { id: '1a' } },
+                    $route: reactive({ params: { id: '1a' } }),
                     $device: {
                         getSystemKey: () => 'Strg',
                     },
                 },
 
                 provide: {
+                    mediaDefaultFolderService: {
+                        getDefaultFolderId: () => Promise.resolve('default-folder-id'),
+                    },
                     cmsPageTypeService,
                     cmsBlockFavorites: {
                         isFavorite() {
@@ -251,10 +255,7 @@ async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425') {
                                     };
                                 case 'product':
                                     return {
-                                        search: () =>
-                                            Promise.resolve([
-                                                { id: productID },
-                                            ]),
+                                        search: () => Promise.resolve([{ id: productID }]),
                                     };
                                 default:
                                     return repositoryFactoryDefaultMock;
@@ -279,6 +280,32 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         jest.clearAllMocks();
 
         global.activeAclRoles = [];
+    });
+
+    afterEach(() => {
+        Shopware.Store.get('shopwareApps').selectedIds = [];
+    });
+
+    it('should select the displayed layout for app action buttons', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['1a']);
+
+        wrapper.vm.$options.beforeRouteLeave.call(wrapper.vm);
+
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
+    });
+
+    it('should select the new layout for app action buttons when navigating to another layout', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        wrapper.vm.$route.params.id = '2b';
+        await flushPromises();
+
+        expect(wrapper.vm.pageId).toBe('2b');
+        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['2b']);
     });
 
     it('should disable all fields when ACL rights are missing', async () => {
@@ -308,9 +335,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
     });
 
     it('should enable all fields when ACL rights are missing', async () => {
-        global.activeAclRoles = [
-            'cms.editor',
-        ];
+        global.activeAclRoles = ['cms.editor'];
 
         const wrapper = await createWrapper();
         await flushPromises();
@@ -337,6 +362,39 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(cmsSidebar.attributes().disabled).toBeUndefined();
     });
 
+    /**
+     * Locked or loading CMS pages could still be saved via keyboard actions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18793
+     */
+    it.each([
+        ['missing ACL rights', [], false],
+        ['a locked page', ['cms.editor'], false],
+        ['a loading page', ['cms.editor'], false],
+    ])('should not save when %s', async (reason, aclRoles, expectedCanSave) => {
+        global.activeAclRoles = aclRoles;
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+        await wrapper.setData({
+            isLoading: reason === 'a loading page',
+            page: {
+                locked: reason === 'a locked page',
+            },
+        });
+
+        const saveSpy = jest.spyOn(wrapper.vm.pageRepository, 'save');
+
+        expect(wrapper.vm.canSave).toBe(expectedCanSave);
+        expect(wrapper.find('.sw-cms-detail__save-action').attributes().disabled).toBe('true');
+        expect(wrapper.vm.$options.shortcuts['SYSTEMKEY+S'].active.call(wrapper.vm)).toBe(false);
+
+        await wrapper.vm.onSave();
+        await wrapper.vm.onSaveEntity();
+
+        expect(saveSpy).not.toHaveBeenCalled();
+    });
+
     it('should have warning message if there are more than 1 product page element in product page layout', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -345,21 +403,16 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         await wrapper.setData({
             page: {
-                type: 'product_detail',
+                type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                 name: 'Product page',
                 sections: [
                     {
                         blocks: [
                             {
-                                slots: [
-                                    { type: 'buy-box' },
-                                    { type: 'buy-box' },
-                                ],
+                                slots: [{ type: 'buy-box' }, { type: 'buy-box' }],
                             },
                         ],
-                        visibility: [
-                            { mobile: true, tablet: true, desktop: true },
-                        ],
+                        visibility: [{ mobile: true, tablet: true, desktop: true }],
                     },
                 ],
             },
@@ -374,22 +427,20 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
     });
 
     it('should not show layout assignment when saving', async () => {
-        global.activeAclRoles = [
-            'cms.editor',
-        ];
+        global.activeAclRoles = ['cms.editor'];
 
         const wrapper = await createWrapper();
         await flushPromises();
         const openLayoutAssignmentModalSpy = jest.spyOn(wrapper.vm, 'openLayoutAssignmentModal');
         const SaveSpy = jest.spyOn(wrapper.vm.pageRepository, 'save');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         await wrapper.setData({
             isLoading: false,
             page: {
                 name: 'My custom layout',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 categories: new EntityCollection(null, null, null, new Criteria(1, 25)),
                 sections: [
                     {
@@ -401,9 +452,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
                                 slots: [],
                             },
                         ],
-                        visibility: [
-                            { mobile: true, tablet: true, desktop: true },
-                        ],
+                        visibility: [{ mobile: true, tablet: true, desktop: true }],
                     },
                 ],
             },
@@ -427,18 +476,17 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         await wrapper.setData({
             page: {
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             },
         });
 
         const State = Shopware.Store._rootState.state.value.cmsPage;
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onDemoEntityChange();
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(State.currentDemoEntity).toMatchObject({
             id: categoryID,
@@ -450,8 +498,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         wrapper.vm.onDemoEntityChange('TEST-ID');
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(State.currentDemoEntity).toMatchObject({
             id: categoryID,
@@ -470,26 +517,24 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         await wrapper.setData({
             page: {
-                type: 'product_detail',
+                type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
             },
         });
 
         const State = Shopware.Store._rootState.state.value.cmsPage;
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         wrapper.vm.onDemoEntityChange();
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(State.currentDemoEntity).toBeNull();
         expect(State.currentDemoProducts).toEqual([]);
 
         wrapper.vm.onDemoEntityChange('TEST-ID');
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(State.currentDemoEntity).toMatchObject({ id: productID });
         expect(State.currentDemoProducts).toEqual([]);
@@ -511,12 +556,12 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         expect(wrapper.vm.showLayoutAssignmentModal).toBe(false);
         wrapper.findComponent('.sw-cms-sidebar').vm.$emit('open-layout-set-as-default');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(true);
 
         wrapper.findComponent('.sw-cms-detail__confirm-set-as-default-modal').vm.$emit('confirm');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(false);
 
@@ -555,7 +600,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         expect(wrapper.vm.showLayoutAssignmentModal).toBe(false);
         wrapper.findComponent('.sw-cms-sidebar').vm.$emit('open-layout-set-as-default');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(true);
 
@@ -564,17 +609,17 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(confirmModal.props('text')).toBe('sw-cms.components.setDefaultLayoutModal.infoText');
 
         confirmModal.vm.$emit('close');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(false);
 
         wrapper.findComponent('.sw-cms-sidebar').vm.$emit('open-layout-set-as-default');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(true);
 
         wrapper.findComponent('.sw-cms-detail__confirm-set-as-default-modal').vm.$emit('cancel');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.showLayoutSetAsDefaultModal).toBe(false);
         expect(saveSpy).toHaveBeenCalledTimes(0);
@@ -654,7 +699,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         await wrapper.setData({
             page: {
                 name: 'Test layout',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 sections: new EntityCollection(null, 'cms_section', wrapper.vm.layoutVersionContext, new Criteria(1, 25), [
                     {
                         name: 'Section 1',
@@ -700,7 +745,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         expect(wrapper.vm.blockRepository.clone).toHaveBeenCalledWith(
             'main-block-id',
-            expect.any(Object),
+            { overwrites: { position: 1 }, cloneChildren: true },
             wrapper.vm.layoutVersionContext,
         );
 
@@ -719,7 +764,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         await wrapper.setData({
             page: {
                 name: 'Test layout',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 sections: new EntityCollection(null, 'cms_section', wrapper.vm.layoutVersionContext, new Criteria(1, 25), [
                     {
                         name: 'Section 1',
@@ -766,7 +811,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
 
         expect(wrapper.vm.sectionRepository.clone).toHaveBeenCalledWith(
             'main-section-id',
-            expect.any(Object),
+            { overwrites: { position: 1 }, cloneChildren: true },
             wrapper.vm.layoutVersionContext,
         );
 
@@ -810,6 +855,49 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(mockProductStore.$reset).toHaveBeenCalledTimes(1);
     });
 
+    it('detects removed CMS sections as unsaved changes', async () => {
+        const wrapper = await createWrapper();
+        const pageOriginSections = new EntityCollection(null, 'cms_section', Shopware.Context.api, null, [
+            {
+                id: 'section-id',
+                blocks: new EntityCollection(null, 'cms_block', Shopware.Context.api, null, []),
+            },
+        ]);
+
+        const page = {
+            _isDirty: false,
+            sections: new EntityCollection(null, 'cms_section', Shopware.Context.api, null, []),
+        };
+
+        expect(
+            wrapper.vm.$options.methods.hasUnsavedChanges.call({ page, pageOrigin: { sections: pageOriginSections } }),
+        ).toBeTruthy();
+    });
+
+    it('detects removed CMS blocks as unsaved changes', async () => {
+        const wrapper = await createWrapper();
+        const pageOriginSections = new EntityCollection(null, 'cms_section', Shopware.Context.api, null, [
+            {
+                id: 'section-id',
+                blocks: new EntityCollection(null, 'cms_block', Shopware.Context.api, null, [{ id: 'block-id', slots: [] }]),
+            },
+        ]);
+
+        const page = {
+            _isDirty: false,
+            sections: new EntityCollection(null, 'cms_section', Shopware.Context.api, null, [
+                {
+                    id: 'section-id',
+                    blocks: new EntityCollection(null, 'cms_block', Shopware.Context.api, null, []),
+                },
+            ]),
+        };
+
+        expect(
+            wrapper.vm.$options.methods.hasUnsavedChanges.call({ page, pageOrigin: { sections: pageOriginSections } }),
+        ).toBeTruthy();
+    });
+
     it('should handle stores that are not registered', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -842,6 +930,11 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         expect(resetSpy).toHaveBeenCalledTimes(1);
     });
 
+    /**
+     * Switching the language in the CMS designer was lost after a reload.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16701
+     */
     it('should set api language id on language change', async () => {
         const wrapper = await createWrapper();
         const defaultLanguageSpy = jest.spyOn(wrapper.vm.cmsPageState, 'setIsSystemDefaultLanguage');

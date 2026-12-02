@@ -27,7 +27,10 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                         'sw-container': true,
                         'sw-select-rule-create': true,
                         'sw-single-select': true,
-                        'sw-popover': true,
+                        'mt-floating-ui': {
+                            props: ['isOpened'],
+                            template: '<div><slot v-if="isOpened"></slot></div>',
+                        },
                         'sw-text-field': await wrapTestComponent('sw-text-field'),
                         'sw-text-field-deprecated': await wrapTestComponent('sw-text-field-deprecated', { sync: true }),
                         'sw-context-button': await wrapTestComponent('sw-context-button', {
@@ -36,10 +39,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                         'sw-data-grid': await wrapTestComponent('sw-data-grid'),
                         'mt-number-field': {
                             template: '<input type="number" v-model="modelValue" v-bind="$attrs" />',
-                            props: [
-                                'modelValue',
-                                'size',
-                            ],
+                            props: ['modelValue', 'size'],
                         },
                         'sw-context-menu': await wrapTestComponent('sw-context-menu'),
                         'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
@@ -164,10 +164,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         await flushPromises();
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '1' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '1' }],
         };
 
         await flushPromises();
@@ -182,10 +179,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         await flushPromises();
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '2' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '2' }],
         };
 
         await nextTick();
@@ -221,10 +215,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         await flushPromises();
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '2' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '2' }],
         };
 
         const addPriceMatrixButton = wrapper.findByText(

@@ -135,16 +135,11 @@ class AssetService
     {
         $assetDirectory = $this->getAssetDirectory($appName);
 
-        if ($assetDirectory === null || $this->findBundleByAssetDirectory($assetDirectory) !== null) {
+        if ($assetDirectory === null
+            || $this->findBundleByAssetDirectory($assetDirectory) !== null
+            || $this->findOtherAppByAssetDirectory($appName, $assetDirectory, $allAppNames) !== null
+        ) {
             return;
-        }
-
-        foreach ($allAppNames as $otherAppName) {
-            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
-                && $this->getAssetDirectory($otherAppName) === $assetDirectory
-            ) {
-                return;
-            }
         }
 
         $this->removeAssets($appName);
@@ -161,14 +156,10 @@ class AssetService
     {
         $appName = $manifest->getMetadata()->getName();
         $assetDirectory = $this->getAppAssetDirectory($appName);
+        $otherAppName = $this->findOtherAppByAssetDirectory($appName, $assetDirectory, $allAppNames);
 
-        foreach ($allAppNames as $otherAppName) {
-            // App names are unique regardless of case, so a different spelling of the same name is the app itself.
-            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
-                && $this->getAssetDirectory($otherAppName) === $assetDirectory
-            ) {
-                throw AdapterException::assetDirectoryInUse($appName, $otherAppName); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
-            }
+        if ($otherAppName !== null) {
+            throw AdapterException::assetDirectoryInUse($appName, $otherAppName); // @phpstan-ignore shopware.domainException (The same exception class and error codes as the fix in the 6.7 AssetService, which lives in Adapter\Asset)
         }
 
         $publicDirectory = $this->sourceResolver->filesystemForManifest($manifest)->path('Resources/public');
@@ -337,6 +328,9 @@ class AssetService
     }
 
     /**
+     * The owner of an asset directory is found by name and not by reading the directories below "bundles":
+     * a directory exists only after its owner published files, and the directory of the app itself exists on every update and removal.
+     *
      * `assets:install` publishes the Installer without it being a kernel bundle.
      * The additional bundles of inactive plugins stay out, as their classes may not load on this Shopware version.
      */
@@ -351,6 +345,23 @@ class AssetService
         foreach ($bundles as $bundle) {
             if ($this->getAssetDirectory($bundle->getName()) === $assetDirectory) {
                 return $bundle->getName();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<string> $allAppNames
+     */
+    private function findOtherAppByAssetDirectory(string $appName, string $assetDirectory, array $allAppNames): ?string
+    {
+        foreach ($allAppNames as $otherAppName) {
+            // App names are unique regardless of case, so a different spelling of the same name is the app itself.
+            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($otherAppName) === $assetDirectory
+            ) {
+                return $otherAppName;
             }
         }
 

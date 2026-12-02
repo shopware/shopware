@@ -2,6 +2,9 @@
 
 namespace Shopware\Core\Framework\Adapter;
 
+use Shopware\Core\Framework\Adapter\Asset\Exception\AssetDirectoryInUseException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetDirectoryException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetPathException;
 use Shopware\Core\Framework\Adapter\Twig\Exception\StringTemplateRenderingException;
 use Shopware\Core\Framework\Adapter\Twig\Exception\TwigMethodCallNotAllowedException;
 use Shopware\Core\Framework\Feature;
@@ -220,9 +223,9 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function invalidAssetDirectory(string $name): self
+    public static function invalidAssetDirectory(string $name): InvalidAssetDirectoryException
     {
-        return new self(
+        return new InvalidAssetDirectoryException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_ASSET_DIRECTORY,
             'The name "{{ name }}" does not resolve to an asset directory of its own.',
@@ -232,9 +235,9 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function assetDirectoryInUse(string $appName, string $bundleName): self
+    public static function assetDirectoryInUse(string $appName, string $bundleName): AssetDirectoryInUseException
     {
-        return new self(
+        return new AssetDirectoryInUseException(
             Response::HTTP_BAD_REQUEST,
             self::ASSET_DIRECTORY_IN_USE,
             'The app "{{ appName }}" cannot publish its assets, because its asset directory belongs to "{{ bundleName }}".',
@@ -245,9 +248,9 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function invalidAssetPath(string $directory, string $path): self
+    public static function invalidAssetPath(string $directory, string $path): InvalidAssetPathException
     {
-        return new self(
+        return new InvalidAssetPathException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_ASSET_PATH,
             'The asset "{{ path }}" lies outside of its asset directory "{{ directory }}".',

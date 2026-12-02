@@ -3,7 +3,9 @@
 namespace Shopware\Core\Framework\Adapter\Asset;
 
 use Composer\Console\Input\InputOption;
-use Shopware\Core\Framework\Adapter\AdapterException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\AssetDirectoryInUseException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetDirectoryException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetPathException;
 use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
@@ -22,12 +24,6 @@ use Symfony\Component\HttpKernel\KernelInterface;
 #[Package('framework')]
 class AssetInstallCommand extends Command
 {
-    private const ASSET_REFUSAL_CODES = [
-        AdapterException::INVALID_ASSET_DIRECTORY,
-        AdapterException::ASSET_DIRECTORY_IN_USE,
-        AdapterException::INVALID_ASSET_PATH,
-    ];
-
     /**
      * @internal
      */
@@ -58,11 +54,7 @@ class AssetInstallCommand extends Command
 
             try {
                 $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
-            } catch (AdapterException $e) {
-                if (!\in_array($e->getErrorCode(), self::ASSET_REFUSAL_CODES, true)) {
-                    throw $e;
-                }
-
+            } catch (InvalidAssetDirectoryException|AssetDirectoryInUseException|InvalidAssetPathException $e) {
                 $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
             }
         }

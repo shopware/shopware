@@ -3,8 +3,12 @@
 namespace Shopware\Core\Framework\App\ShopId;
 
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -26,13 +30,19 @@ class ShopIdProvider implements ResetInterface
     final public const SHOP_ID_SYSTEM_CONFIG_KEY = 'core.app.shopId';
     final public const SHOP_ID_SYSTEM_CONFIG_KEY_V2 = 'core.app.shopIdV2';
 
+    public const APP_SECRET_TYPE_RECOVERY = 'recovery';
+
+    private const APP_SECRET_RECOVERY_PERIOD = '+72 hours';
+
     private ?ShopId $shopId = null;
 
     public function __construct(
         private readonly SystemConfigService $systemConfigService,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly Connection $connection,
-        private readonly FingerprintGenerator $fingerprintGenerator
+        private readonly FingerprintGenerator $fingerprintGenerator,
+        private readonly AppSecretStore $appSecretStore,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -75,6 +85,8 @@ class ShopIdProvider implements ResetInterface
 
     public function deleteShopId(): void
     {
+        $this->storeAppSecretsForRecovery();
+
         $this->systemConfigService->delete(self::SHOP_ID_SYSTEM_CONFIG_KEY, null, true);
         $this->systemConfigService->delete(self::SHOP_ID_SYSTEM_CONFIG_KEY_V2, null, false);
 
@@ -114,12 +126,16 @@ class ShopIdProvider implements ResetInterface
         return (int) $this->connection->fetchOne('SELECT COUNT(id) FROM app WHERE app_secret IS NOT NULL') > 0;
     }
 
-    private function fetchShopIdFromSystemConfig(): ?ShopId
+    private function fetchShopIdFromSystemConfig(bool $migrateV1 = true): ?ShopId
     {
         /** @var ShopIdV2Config|null $shopIdV2 */
         $shopIdV2 = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY_V2);
         if (\is_array($shopIdV2)) {
             return ShopId::fromSystemConfig($shopIdV2);
+        }
+
+        if (!$migrateV1) {
+            return null;
         }
 
         /** @var ShopIdV1Config|null $shopIdV1 */
@@ -131,5 +147,34 @@ class ShopIdProvider implements ResetInterface
         }
 
         return null;
+    }
+
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\App\ShopId\ShopIdProviderTest::testStoresTheAppSecretsForRecoveryWhenDeletingTheShopId
+     */
+    private function storeAppSecretsForRecovery(): void
+    {
+        try {
+            $shopId = $this->fetchShopIdFromSystemConfig(migrateV1: false);
+        } catch (AppException) {
+            return;
+        }
+
+        if ($shopId === null || !$this->fingerprintGenerator->matchFingerprints($shopId->fingerprints)->isMatching()) {
+            return;
+        }
+
+        $expiresAt = $this->clock->now()->modify(self::APP_SECRET_RECOVERY_PERIOD);
+        foreach ($this->connection->fetchAllKeyValue('SELECT name, app_secret FROM app WHERE app_secret IS NOT NULL') as $appName => $appSecret) {
+            $unconfirmed = $this->appSecretStore->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, (string) $appName);
+            $secrets = [...array_map(static fn (AppSecret $secret): string => $secret->secret, $unconfirmed), (string) $appSecret];
+
+            foreach ($secrets as $secret) {
+                $this->appSecretStore->forget(self::APP_SECRET_TYPE_RECOVERY, (string) $appName, $secret);
+                $this->appSecretStore->add(self::APP_SECRET_TYPE_RECOVERY, new AppSecret((string) $appName, $secret, $expiresAt, ['shopId' => $shopId->id]));
+            }
+        }
     }
 }

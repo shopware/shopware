@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\Fingerprint\AppUrl;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\FingerprintGenerator;
@@ -17,6 +18,7 @@ use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -59,6 +61,8 @@ class ShopIdProviderTest extends TestCase
             $eventDispatcher = new CollectingEventDispatcher(),
             static::createStub(Connection::class),
             static::createStub(FingerprintGenerator::class),
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         $shopId = $provider->getShopId();
@@ -111,6 +115,8 @@ class ShopIdProviderTest extends TestCase
             $eventDispatcher = new CollectingEventDispatcher(),
             static::createStub(Connection::class),
             static::createStub(FingerprintGenerator::class),
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         $upgradedShopId = $provider->getShopId();
@@ -155,6 +161,8 @@ class ShopIdProviderTest extends TestCase
             new CollectingEventDispatcher(),
             $connection,
             $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         static::expectException(ShopIdChangeSuggestedException::class);
@@ -189,6 +197,8 @@ class ShopIdProviderTest extends TestCase
             new CollectingEventDispatcher(),
             $connection,
             $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         try {
@@ -244,6 +254,8 @@ class ShopIdProviderTest extends TestCase
             $eventDispatcher = new CollectingEventDispatcher(),
             $connection,
             $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         static::assertSame($shopId->id, $provider->getShopId()->id);
@@ -271,11 +283,62 @@ class ShopIdProviderTest extends TestCase
             $eventDispatcher = new CollectingEventDispatcher(),
             static::createStub(Connection::class),
             static::createStub(FingerprintGenerator::class),
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
         );
 
         $provider->deleteShopId();
 
         static::assertCount(1, $eventDispatcher->getEvents());
         static::assertInstanceOf(ShopIdDeletedEvent::class, $eventDispatcher->getEvents()[0]);
+    }
+
+    public function testStoresNothingWhenFingerprintsMismatch(): void
+    {
+        $systemConfigService = static::createStub(SystemConfigService::class);
+        $systemConfigService->method('get')->willReturn(ShopId::v2('stored-id')->toArray());
+
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')->willReturn(new FingerprintComparisonResult([], [
+            AppUrl::IDENTIFIER => new FingerprintMismatch(AppUrl::IDENTIFIER, 'https://other.test', 'https://shop.test', 100),
+        ], 0));
+
+        $appSecretStore = $this->createMock(AppSecretStore::class);
+        $appSecretStore->expects($this->never())->method('add');
+
+        $eventDispatcher = new CollectingEventDispatcher();
+        $provider = new ShopIdProvider(
+            $systemConfigService,
+            $eventDispatcher,
+            static::createStub(Connection::class),
+            $fingerprintGenerator,
+            $appSecretStore,
+            new MockClock(),
+        );
+
+        $provider->deleteShopId();
+
+        static::assertCount(1, $eventDispatcher->getEvents());
+    }
+
+    public function testDeletesUnreadableShopIdWithoutStoringSecrets(): void
+    {
+        $systemConfigService = $this->createMock(SystemConfigService::class);
+        $systemConfigService->method('get')->willReturn(['value' => 'broken']);
+        $systemConfigService->expects($this->exactly(2))->method('delete');
+
+        $appSecretStore = $this->createMock(AppSecretStore::class);
+        $appSecretStore->expects($this->never())->method('add');
+
+        $provider = new ShopIdProvider(
+            $systemConfigService,
+            new CollectingEventDispatcher(),
+            static::createStub(Connection::class),
+            static::createStub(FingerprintGenerator::class),
+            $appSecretStore,
+            new MockClock(),
+        );
+
+        $provider->deleteShopId();
     }
 }

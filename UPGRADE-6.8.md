@@ -2358,7 +2358,7 @@ computed: {
 ## `sw-loader`, `sw-skeleton-bar` and `sw-progress-bar` are replaced by `mt-*`
 
 Use `mt-loader`, `mt-skeleton-bar` and `mt-progress-bar` instead of the deprecated `sw-loader`, `sw-skeleton-bar` and `sw-progress-bar`.
-The `mt-*` components are available in 6.7 already, so an extension can switch before the update.
+The `mt-*` components are available in 6.7 already.
 
 Keep these differences in mind:
 
@@ -2470,12 +2470,10 @@ Each `sw-tabs-item` becomes an entry of the Meteor `TabItem` type:
 | `has-error` | `hasError` |
 | `disabled` | `disabled` |
 | `has-warning` | `badge: 'warning'` |
-| `v-if` | Add the entry conditionally, for example `...(condition ? [item] : [])` |
+| `v-if` | Add the entry conditionally, for example `...(condition ? [item] : [])`, because 6.7 ignores the `hidden` flag of `TabItem` |
 | `v-for` | Map the list to entries, for example in a computed property |
 | `@click` | `onClick` |
 | `active`, `active-tab`, `error-tooltip`, `warning-tooltip` | No replacement; `mt-tabs` tracks the active item itself |
-
-The `hidden` flag of `TabItem` is ignored by the Meteor Component Library version of 6.7, so add entries conditionally instead.
 
 Before:
 
@@ -2526,16 +2524,7 @@ Add `small` to keep the previous size.
 
 ### Keep the `content` slot
 
-The `content` slot still works with the Administration `mt-tabs`.
-It receives the name of the active item as `active`:
-
-```html
-<mt-tabs position-identifier="acme-tabs" default-item="general" :items="items">
-    <template #content="{ active }">
-        The current active item is {{ active }}
-    </template>
-</mt-tabs>
-```
+The `content` slot still works with the Administration `mt-tabs` and receives the name of the active item as `active`.
 
 ### Replace `is-vertical` and `align-right`
 
@@ -3017,7 +3006,6 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
 - `sw-order-detail-details`:
   - `sw_order_detail_details_shipping_costs` -> `sw_order_detail_general_line_items_summary_shipping_cost` in `sw-order-detail-general`
   - `sw_order_detail_details_order_promotion`, without replacement
-- `sw-order-user-card`: the component was no longer used and has been removed with all its blocks.
 
 ## Removed translation of import/export profile label
 
@@ -3332,7 +3320,7 @@ bin/console administration:upgrade-extensions -- --only=YourPlugin --target=6.8 
 
 The old options map to the new ones like this: `-p`/`--plugin-name` becomes `--only`, `-v`/`--shopware-version` becomes `--target`, `-r`/`--shopware-root` becomes `--project-root`, `--fix` becomes `--write`, and `-G`/`--ignore-git` becomes `--skip-git-check`.
 `-s`/`--src` has no replacement, because the command finds the Administration source folders of an extension itself.
-For 6.8, it also migrates the Administration components and Twig block overrides described in this file where it can, and writes a `TODO Codemod(6.8, <id>)` comment above every spot that needs manual work.
+For 6.8, it also migrates code affected by the Administration changes in this file where it can, and writes a `TODO Codemod(6.8, <id>)` comment above every spot that needs manual work.
 
 ## Removed `sw-cms-layout-modal` grid selection methods
 

@@ -20,6 +20,7 @@ use Shopware\Core\Content\Media\AiOrigin\ExifReader;
 use Shopware\Core\Content\Media\AiOrigin\Format\JpegReader;
 use Shopware\Core\Content\Media\AiOrigin\Format\PngReader;
 use Shopware\Core\Content\Media\AiOrigin\Format\WebpReader;
+use Shopware\Core\Content\Media\AiOrigin\MediaAiOriginIndexer;
 use Shopware\Core\Content\Media\AiOrigin\Processor\C2paProcessor;
 use Shopware\Core\Content\Media\AiOrigin\Processor\ComfyUiProcessor;
 use Shopware\Core\Content\Media\AiOrigin\Processor\GeneratorSoftwareProcessor;
@@ -451,6 +452,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.public'),
             service('shopware.filesystem.private'),
             service('http_client'),
+        ]);
+
+    $services->set(MediaAiOriginIndexer::class)
+        ->tag('shopware.entity_indexer')
+        ->args([
+            service(IteratorFactory::class),
+            service(MediaDefinition::class),
+            service(Connection::class),
+            service('media.repository'),
+            service(AiOriginDetector::class),
         ]);
 
     // region TypeDetector

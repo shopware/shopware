@@ -20,5 +20,8 @@ class Migration1795774112AddAiOriginToMedia extends MigrationStep
     public function update(Connection $connection): void
     {
         $this->addColumn($connection, 'media', 'ai_origin', 'VARCHAR(16)');
+
+        // detects the AI origin of the images uploaded before, on the message queue after the update
+        $this->registerIndexer($connection, 'media.ai_origin.indexer');
     }
 }

@@ -161,6 +161,14 @@ The request times out after 2 seconds without data and 5 seconds in total, and a
 Any failure means no signal.
 The fetch tells Adobe which manifest is looked up, but not the image itself.
 
+### Detection for existing media
+
+Images uploaded before the field existed are detected by `MediaAiOriginIndexer` (`media.ai_origin.indexer`).
+It reads each stored image that has no value yet and only fills an empty value.
+It does not react to writes, because uploads detect the value themselves.
+It is a post-update indexer: it runs once after the update that adds the field, registered by that migration, and not with `dal:refresh:index`.
+Its messages always go to the message queue, because it reads every image file from the storage.
+
 ### Processors
 
 Because providers do not agree on one mechanism, the decision is made by processors.
@@ -227,8 +235,8 @@ The only way to abuse a missing validation is to make one's own image look AI-ge
 - Images uploaded straight from a generator are labelled automatically when the provider marks them.
 - Detection is best effort.
   Screenshots, re-encoding, metadata stripping, self-hosted generators, Brotli-compressed C2PA manifests (they need `ext-brotli`) and remote manifests outside Adobe's cloud leave no signal.
-- Existing media keep `null` until their file is uploaded again.
-  A follow-up can add a command that runs the detector over existing originals.
+- Existing images are detected once after the update, on the message queue.
+  That reads every stored image without a value, and with remote storage such as S3 it downloads each of them once.
 - Presigned uploads read the file back from the storage once, because it never passed through Shopware.
 - Detection reads only the metadata of JPEG, PNG and WebP files, and skips the image data without reading it.
   For a 3 MB JPEG photo that is a few hundred bytes; a C2PA manifest with thumbnails can still be several hundred KB.

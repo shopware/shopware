@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\TableHelper;
 use Shopware\Core\Migration\V6_7\Migration1795774112AddAiOriginToMedia;
@@ -41,5 +42,19 @@ class Migration1795774112AddAiOriginToMediaTest extends TestCase
 
         static::assertTrue(TableHelper::columnExists($this->connection, 'media', 'ai_origin'));
         static::assertFalse(TableHelper::getColumnOfTable($this->connection, 'media', 'ai_origin')->isNotNull);
+    }
+
+    public function testQueuesTheIndexerForTheMediaUploadedBefore(): void
+    {
+        $queuer = new IndexerQueuer($this->connection);
+        $wasQueued = \array_key_exists('media.ai_origin.indexer', $queuer->getIndexers());
+
+        (new Migration1795774112AddAiOriginToMedia())->update($this->connection);
+
+        static::assertArrayHasKey('media.ai_origin.indexer', $queuer->getIndexers());
+
+        if (!$wasQueued) {
+            $queuer->finishIndexer(['media.ai_origin.indexer']);
+        }
     }
 }

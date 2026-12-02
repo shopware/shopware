@@ -56,7 +56,7 @@ class BacktraceDebugDataHolderTest extends TestCase
 
         $lastCall = $currentConn2['backtrace'][0];
         static::assertSame(self::class, $lastCall['class'] ?? '');
-        static::assertSame(__FUNCTION__, $lastCall['function'] ?? '');
+        static::assertSame(__FUNCTION__, $lastCall['function']);
     }
 
     private function funcForBacktraceGeneration(BacktraceDebugDataHolder $sut): void

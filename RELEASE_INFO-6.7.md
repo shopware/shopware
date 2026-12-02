@@ -24,6 +24,16 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Larger batches for dynamic product group rebuilds
+
+Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
+With OpenSearch enabled, batches are limited by the configured `elasticsearch.index_settings.max_result_window`, which defaults to 10,000.
+Larger batches reduce query round trips and increase peak memory per batch.
+
+### Rule Builder: new "Item with longest and shortest side" condition
+
+A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
 ### Company accounts can register without a contact person
 
 `Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.
@@ -85,6 +95,11 @@ Invalidate the tag instead.
 DAL writes avoid redundant database queries for versioned entities and translations.
 Local benchmarks on a catalogue with three million products showed approximately 20% lower write times without indexing on MySQL and MariaDB.
 
+### Import updates existing one-to-one associations without their id
+
+The import now updates the existing entity of a one-to-one association whose foreign key lives on the associated entity, for example `order.orderCustomer` or an entity extension referencing `product_id`, when the CSV contains the parent's id but leaves out the associated entity's id or leaves its column empty.
+Before, it tried to create a second associated entity and the row failed.
+
 ### Moving a category re-indexes its products
 
 Changing the `parentId` of a category now queues the product indexer for all products assigned to that category or one of its descendants.
@@ -130,6 +145,20 @@ Keywords with a ranking of 0 never added to the score, so for them the search re
 Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.
 This also applies to keyword rankings that a custom keyword analyzer writes.
 
+### PHPUnit 13 allowed
+
+The platform's development dependency on PHPUnit now allows version 13 next to version 11.
+A fresh `composer install` on PHP 8.4.1 or newer resolves PHPUnit 13, older PHP versions keep PHPUnit 11.
+If your extension's test pipeline runs the platform's `vendor/bin/phpunit`, make the tests pass on both versions, or require the PHPUnit version you expect in your extension and use that installation.
+
+Tests written for PHPUnit 11 typically break on PHPUnit 13 in three ways:
+
+- Docblock annotations such as `@dataProvider`, `@covers` or `@group` are ignored since PHPUnit 12.
+  Use the PHP attributes instead, which PHPUnit 11 supports as well.
+- Mock builder methods that PHPUnit 11 deprecated are removed, for example `addMethods()`, `getMockForAbstractClass()` and `getMockForTrait()`.
+- New notices, warnings and deprecations are reported, for example for a mock object without expectations, for `with()` without `expects()`, and for a data set with more arguments than the test method accepts.
+  PHPUnit 13 fails a run on its own warnings by default, and on notices and deprecations with `--fail-on-phpunit-notice` and `--fail-on-phpunit-deprecation`.
+
 ### Cart deliveries and transactions have an identifier
 
 `Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` take a new last constructor argument `identifier`, read through `getIdentifier()`.
@@ -144,6 +173,12 @@ Converting such an order to a cart names them by their order delivery or order t
 Recalculating the order stores that id as their identifier, for transactions only while the order is awaiting payment.
 Not passing an identifier is deprecated, it becomes required in 6.8.
 Converting a cart that holds two deliveries or two transactions with the same identifier to an order is deprecated too, it throws an `OrderException` in 6.8.
+
+### Google product export templates export the price of the minimum quantity
+
+The Google body templates now export the price of the first quantity tier in `<g:price>`, the price of the minimum purchase quantity, instead of the last tier.
+A migration updates stored Google templates that are unmodified shipped versions.
+If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
 
 ### `AbstractProductStreamBuilder` can be autowired
 
@@ -205,6 +240,19 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
 
+### Meteor Component Library updated to 5.12.0
+
+The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+
+Check your Administration extensions for these changes:
+
+- Icons in `mt-action-menu-item` switch from solid to regular.
+- `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
+- The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
+- The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
+- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
 With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.
@@ -218,7 +266,7 @@ Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.la
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
-`sw-context-button`, `sw-select-result-list` and `sw-multi-tag-select` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.
+`sw-context-button`, `sw-select-result-list`, `sw-multi-tag-select`, `sw-media-field` and `sw-condition-unit-menu` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.
 `sw-category-tree-field` renders its dropdown with `mt-floating-ui` instead of `sw-popover-deprecated`.
 An open select dropdown now follows its field while the page scrolls, instead of staying where it was when it opened.
 
@@ -235,6 +283,10 @@ Extensions have to be adjusted:
   Scope a rule with `.mt-floating-ui__content` to keep it on the popover.
 - The popovers stack at `$z-index-context-menu` (1100) through `.mt-floating-ui__content`.
   The private `zIndex` prop of `sw-context-button` was removed.
+- The `sw-media-field` picker is mounted to `<body>` also inside a modal, instead of into the modal.
+- The `.sw-media-field__popover` class is removed.
+  `.sw-media-field__expanded-content` matches two elements: the wrapper inside the field and the picker.
+  Scope a rule with `.mt-floating-ui__content` to keep it on the picker.
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
@@ -254,6 +306,12 @@ Shopware.Module.register('swag-example', {
 The Product module now lists `product_document` as a child entity.
 If two modules list the same child entity, the first registered module wins.
 The warning about it is only logged in development builds.
+
+### The order detail page no longer passes `isSaveSuccessful` to its tabs
+
+`sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
+Overrides of these tabs that read the prop get its default `false`.
+The prop is removed in 6.8 without replacement.
 
 ### Deprecated index request of the variant generator
 
@@ -297,6 +355,14 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
     showUsagesOf(mediaIds);
 });
 ```
+
+### More 6.8 codemods in `administration:upgrade-extensions`
+
+`administration:upgrade-extensions --target=6.8` now also covers Administration changes of Shopware 6.8.
+Where the result works on Shopware 6.7.17 and 6.8 alike, it rewrites the code, for example components that are replaced by `mt-*` components and renamed Twig blocks.
+Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot.
+The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
+`UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
 

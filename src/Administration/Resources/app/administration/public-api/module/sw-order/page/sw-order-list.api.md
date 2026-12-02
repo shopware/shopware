@@ -52,6 +52,7 @@ methods
   deprecatedGetDeliveryAddress(order: any): any  [deprecated tag:v6.8.0] [private]
   deprecatedGetDeliveryState(order: any): any  [deprecated tag:v6.8.0] [private]
   deprecatedGetTransactionState(order: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedUpdateCriteria(criteria: any): any  [deprecated tag:v6.8.0] [private]
   disableDeletion(order: any): any
   getList(): Promise<any>
   getOrderColumns(): any

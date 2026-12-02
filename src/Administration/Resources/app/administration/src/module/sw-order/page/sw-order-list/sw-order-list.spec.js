@@ -594,7 +594,8 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         );
     });
 
-    it('should consider criteria filters via updateCriteria', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria`.
+    it.deprecated('v6.8.0.0')('should consider criteria filters via updateCriteria', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -603,6 +604,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         await flushPromises();
 
         expect(wrapper.vm.filterCriteria).toContainEqual(filter);
+        expect(deprecations).toHaveTriggered('sw-order-list.updateCriteria() is deprecated');
     });
 
     it('should render the delivery address from primaryOrderDelivery', async () => {

@@ -520,6 +520,24 @@ export default {
             return Shopware.Feature.silence('V6_8_0_0', () => this.getTransactionState(order));
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `updateCriteria`, the filter panel then binds the listing mixin's `updateCriteria`
+         *
+         * Applies the filter panel's criteria: through `updateCriteria` silenced, so an override of it keeps working,
+         * and in the major through the listing mixin, as `updateCriteria` still names the deprecated method.
+         */
+        deprecatedUpdateCriteria(criteria) {
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.updateCriteria(criteria);
+                });
+                return;
+            }
+
+            Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
+        },
+
         onDelete(id) {
             this.showDeleteModal = id;
         },

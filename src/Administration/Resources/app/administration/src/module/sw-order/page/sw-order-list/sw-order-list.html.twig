@@ -554,13 +554,14 @@
             {% endblock %}
 
             {% block sw_order_list_sidebar_filter %}
+            {# @deprecated tag:v6.8.0 - The `@criteria-changed` binding will change from `deprecatedUpdateCriteria` to `updateCriteria`, routing to the listing mixin's implementation #}
             <sw-sidebar-filter-panel
                 entity="order"
                 :store-key="storeKey"
                 :filters="listFilters"
                 :defaults="defaultFilters"
                 :active-filter-number="activeFilterNumber"
-                @criteria-changed="updateCriteria"
+                @criteria-changed="deprecatedUpdateCriteria"
             />
             {% endblock %}
         </sw-sidebar>

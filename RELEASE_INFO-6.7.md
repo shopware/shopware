@@ -176,11 +176,6 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
-### The address list reports all matching addresses in `total` in 6.8
-
-A request to `/store-api/account/list-address` without `limit` returns at most `shopware.api.store.max_limit` addresses (100 by default), and `total` reports the number of returned addresses.
-With the `v6.8.0.0` feature flag, `total` is the number of all addresses that match the request's filters and search term, see `UPGRADE-6.8.md`.
-
 ### Legal guarantee notice text in the Store API
 
 `GET /store-api/legal-guarantee-notice` also returns `text`, the notice as HTML in the language of `svg`.
@@ -208,16 +203,10 @@ Apps that need such a section should require that version in `<compatibility>`.
 
 ### Address and canonical variant selects load their options page by page in 6.8
 
-With the `v6.8.0.0` feature flag, two selects of the Administration are based on `sw-entity-single-select`:
-the customer address select in order creation (`sw-order-customer-address-select`) and the "Variant for canonical URL" select of the product SEO form (`sw-product-seo-form`).
-They show the first 25 entries, load the next ones when the list is scrolled to its end and search on the server.
-Before, the address select loaded up to 500 addresses at once, and the variant select showed only the first 25 variants.
-The variant select still finds variants by their option names.
+With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
+They load their options page by page and search on the server.
+The old members and Twig blocks are deprecated, see `UPGRADE-6.8.md`.
 
-Without the flag, both components render the old `sw-single-select` unchanged.
-The new selects come with new Twig blocks: `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result`.
-The members that load the options for the old selects are deprecated, see `UPGRADE-6.8.md`.
-Change the loaded options through the new computed properties `customerAddressCriteria` and `canonicalVariantCriteria`.
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
 With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.

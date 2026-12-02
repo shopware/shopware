@@ -440,13 +440,6 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
-## `/store-api/account/list-address` reports all addresses in `total`
-
-A request to `/store-api/account/list-address` without `limit` returns at most `shopware.api.store.max_limit` addresses (100 by default).
-`total` is now the number of all addresses that match the request's filters and search term, also for `"total-count-mode": "none"`.
-Only `"total-count-mode": "next-pages"` is kept.
-Load the remaining addresses with `page` or `limit`.
-
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.
@@ -1826,17 +1819,11 @@ The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` d
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 
-The customer address select in order creation (`sw-order-customer-address-select`) and the "Variant for canonical URL" select of the product SEO form (`sw-product-seo-form`) are based on `sw-entity-single-select`.
-The old `sw-single-select` markup was removed, including the `result-item` slot content of the address select and the Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result`.
-Override the new blocks `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
-
-The members that loaded the options for the old selects were removed:
-
-- `sw-order-customer-address-select`: the computed properties `addressRepository` and `addressCriteria`, the methods `getCustomerAddresses()`, `searchAddress()`, `searchAddressResults()` and `getDisplayedCustomerAddresses()`, and the data properties `customerAddresses`, `isLoading` and `addressSearchTerm`.
-- `sw-product-seo-form`: the computed properties `variantCriteria`, `isCanonicalUrlSelectLoading` and `variantsWithResetOption`, the methods `fetchVariants()` and `onSearch()`, and the data properties `variants` and `searchTerm`.
-
-Use `customerAddressCriteria` instead of `addressCriteria` and `canonicalVariantCriteria` instead of `variantCriteria`.
-The other members have no replacement.
+The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.
+The members that loaded the options for the old `sw-single-select` were removed.
+Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
+The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
+Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
 
 ## Product indexing members removed from `sw-category-tree`
 

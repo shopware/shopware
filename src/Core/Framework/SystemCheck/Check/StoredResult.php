@@ -23,15 +23,15 @@ final readonly class StoredResult
      */
     public static function fromRow(array $row): ?self
     {
-        $status = Status::class . '::' . $row['status'];
-        if (!\defined($status)) {
+        $status = Status::tryFrom((string) $row['status']);
+        if ($status === null) {
             return null;
         }
 
         return new self(
             new Result(
                 name: (string) $row['name'],
-                status: \constant($status),
+                status: $status,
                 message: (string) $row['message'],
                 healthy: $row['healthy'] === null ? null : (bool) $row['healthy'],
                 extra: (array) json_decode((string) $row['extra'], true, flags: \JSON_THROW_ON_ERROR),

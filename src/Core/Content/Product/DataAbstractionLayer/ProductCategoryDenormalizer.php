@@ -114,7 +114,7 @@ class ProductCategoryDenormalizer
         $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $inserts = [];
-        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: 500);
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
         $deletes = [];
 
         foreach ($changes as $productId => $change) {

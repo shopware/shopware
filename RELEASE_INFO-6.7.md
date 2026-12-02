@@ -270,9 +270,11 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 
 ### More 6.8 codemods in `administration:upgrade-extensions`
 
-For Shopware 6.8, `administration:upgrade-extensions` now also migrates `sw-loader`, `sw-skeleton-bar`, `sw-progress-bar` and `sw-tabs` to their `mt-*` components, replaces `sw-select-number-field` and `sw-entity-many-to-many-select`, renames `resize-width` of `sw-popover`, removes the styling props of `sw-order-state-select-v2` and renames Twig blocks whose name changed.
-Where a change cannot be made safely, it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot, for example for `sw-text-editor` and for Twig blocks that are removed in 6.8.
+`administration:upgrade-extensions --target=6.8` now also covers Administration changes of Shopware 6.8.
+Where the result works on Shopware 6.7.17 and 6.8 alike, it rewrites the code, for example components that are replaced by `mt-*` components and renamed Twig blocks.
+Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot.
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
+`--list` shows the codemods per target, and `UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
 

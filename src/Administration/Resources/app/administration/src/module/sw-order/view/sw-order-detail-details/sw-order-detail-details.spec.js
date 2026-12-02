@@ -188,7 +188,8 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         Shopware.Store.get('swOrderDetail').setOrderAddressIds(null);
     });
 
-    it('should report the deprecated isSaveSuccessful prop the order detail page still passes', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should report the deprecated isSaveSuccessful prop', async () => {
         wrapper = await createWrapper({ isSaveSuccessful: true });
 
         expect(deprecations).toHaveTriggered(
@@ -298,6 +299,11 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with shipping-cost editing in the Details view.
+    /**
+     * Shipping costs edited while the field kept focus were not recalculated and failed to save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18696
+     */
     it.deprecated('v6.8.0.0')('should recalculate shipping cost while the field is not out of focus yet', async () => {
         jest.useFakeTimers();
         global.activeAclRoles = ['order.editor'];

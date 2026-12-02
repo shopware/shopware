@@ -50,18 +50,6 @@
             "major"
         ]
     },
-    "The prop \"isSaveSuccessful\" of the component \"sw-order-detail-details\" is deprecated and will be removed in Shopware v6.8.0.0.\nWill be removed without replacement.": {
-        "sw-order-detail-details": [
-            "default",
-            "major"
-        ]
-    },
-    "The prop \"isSaveSuccessful\" of the component \"sw-order-detail-general\" is deprecated and will be removed in Shopware v6.8.0.0.\nWill be removed without replacement.": {
-        "sw-order-detail-general": [
-            "default",
-            "major"
-        ]
-    },
     "The prop \"items\" of the component \"sw-entity-advanced-selection-modal-grid\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse \"dataSource\" instead. Migration: Change :items=\"data\" to :data-source=\"data\"": {
         "sw-entity-advanced-selection-modal > sw-entity-advanced-selection-modal-grid": [
             "default",

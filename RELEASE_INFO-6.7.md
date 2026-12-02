@@ -184,6 +184,18 @@ or a headless frontend must configure trusted proxies to keep the real client IP
 For a rolling deployment, apply the 6.7 database migrations before routing recovery requests to upgraded
 application processes or starting upgraded workers.
 
+### Administration sales channel proxy routes require order creation privileges
+
+The Administration Store API proxy at `/api/_proxy/store-api/{salesChannelId}/{_path}` now requires `sales_channel:read`.
+Creating an order through `/api/_proxy-order/{salesChannelId}` requires `order:create`.
+Both privileges are already part of the standard "Orders creator" permission.
+Integrations with custom ACL roles must add the corresponding privilege.
+
+When switching the customer for a manual order, requested checkout permissions are now restricted to the permissions supported by the Administration order flow.
+Unsupported permissions are ignored.
+
+Malformed permission values are treated as an empty list.
+
 # 6.7.17.0 (upcoming)
 
 ## Critical Fixes

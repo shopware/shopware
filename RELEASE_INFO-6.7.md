@@ -290,6 +290,11 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 });
 ```
 
+### `sw-mail-template-index` keeps the `listing` mixin in 6.8
+
+The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
+In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
 ## Storefront
 
 ### Production Vite builds generate JavaScript SBOMs

@@ -32,7 +32,7 @@ async function createWrapper(batchSave: jest.Mock) {
                 categories: emptyCollection('category'),
                 products: emptyCollection('product'),
                 landingPages: emptyCollection('landing_page'),
-                type: 'page',
+                type: Shopware.Constants.CMS.PAGE_TYPES.SHOP,
                 id: PAGE_ID,
                 getOrigin: () => origin,
             },

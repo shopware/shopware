@@ -17091,6 +17091,10 @@
             "file": "app/service/privileges.service",
             "visibility": "private"
         },
+        "productDocumentApiService": {
+            "file": "module/sw-product/service/product-document.api.service",
+            "visibility": "private"
+        },
         "productDocumentVariantService": {
             "file": "module/sw-product/service/product-document-variant.service",
             "visibility": "private"

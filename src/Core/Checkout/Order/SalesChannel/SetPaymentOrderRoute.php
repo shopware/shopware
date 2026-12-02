@@ -10,7 +10,6 @@ use Shopware\Core\Checkout\Cart\Order\RestoredOrder;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Gateway\SalesChannel\AbstractCheckoutGatewayRoute;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedCriteriaEvent;
 use Shopware\Core\Checkout\Order\Event\OrderPaymentMethodChangedEvent;
@@ -196,7 +195,11 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
             return false;
         }
 
-        $lastTransaction = $this->getLastTransaction($order);
+        $lastTransaction = $order->getPrimaryOrderTransaction();
+
+        if (!Feature::isActive('v6.8.0.0')) {
+            $lastTransaction = $transactions->last();
+        }
 
         if ($lastTransaction === null) {
             return false;
@@ -311,7 +314,13 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
 
     private function validatePromotions(OrderEntity $order, string $paymentMethodId, Context $context): void
     {
-        if ($this->getLastTransaction($order)?->getPaymentMethodId() === $paymentMethodId) {
+        $lastTransaction = $order->getPrimaryOrderTransaction();
+
+        if (!Feature::isActive('v6.8.0.0')) {
+            $lastTransaction = $order->getTransactions()?->last();
+        }
+
+        if ($lastTransaction?->getPaymentMethodId() === $paymentMethodId) {
             return;
         }
 
@@ -320,17 +329,6 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         }
 
         throw OrderException::paymentMethodNotChangeable();
-    }
-
-    private function getLastTransaction(OrderEntity $order): ?OrderTransactionEntity
-    {
-        $lastTransaction = $order->getPrimaryOrderTransaction();
-
-        if (!Feature::isActive('v6.8.0.0')) {
-            $lastTransaction = $order->getTransactions()?->last();
-        }
-
-        return $lastTransaction;
     }
 
     private function hasChangedAmount(CartPrice $original, CalculatedPrice $transactionAmount): bool

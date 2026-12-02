@@ -35,6 +35,12 @@ Component.override('sw-customer-list', {
     },
 
     methods: {
+        onChangeLanguage() {
+            this.loadExportChannelOptions();
+
+            return this.$super('onChangeLanguage');
+        },
+
         getCustomerColumns() {
             const columns = this.$super('getCustomerColumns');
 

@@ -348,7 +348,12 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
         it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() on load and after the type changed', async () => {
             const loadSalesChannels = jest.fn();
             Shopware.Component.override('sw-settings-number-range-detail', {
-                methods: { loadSalesChannels },
+                methods: {
+                    loadSalesChannels() {
+                        loadSalesChannels();
+                        return this.$super('loadSalesChannels');
+                    },
+                },
             });
 
             const wrapper = await createWrapper();

@@ -32,7 +32,12 @@ async function createWrapper(repositoryFactory = createMockRepositoryFactory()) 
     return mount(await wrapTestComponent('sw-customer-list', { sync: true }), {
         global: {
             stubs: {
-                'sw-page': { template: '<div><slot name="content" /></div>' },
+                'sw-page': { template: '<div><slot name="language-switch" /><slot name="content" /></div>' },
+                'sw-language-switch': {
+                    template:
+                        '<button class="sw-language-switch-test" @click="$emit(\'on-change\', \'language-id\')"></button>',
+                    emits: ['on-change'],
+                },
                 'sw-icon': true,
                 'sw-sidebar': true,
                 'sw-sidebar-item': true,
@@ -159,6 +164,28 @@ describe('sw-export-channel-tracking extension: sw-customer-list', () => {
 
             expect(wrapper.vm.defaultFilters).toContain('export-channel-filter');
             expect(wrapper.vm.exportChannelOptions).toEqual(mockExportChannels);
+        });
+    });
+
+    describe('onChangeLanguage', () => {
+        /** @characterization */
+        it('reloads the export channel options in the new language', async () => {
+            const salesChannelSearch = jest.fn().mockResolvedValue(mockExportChannels);
+            const repositoryFactory = createMockRepositoryFactory();
+            const createRepository = repositoryFactory.create;
+            repositoryFactory.create = (entity) =>
+                entity === 'sales_channel' ? { search: salesChannelSearch } : createRepository(entity);
+
+            Shopware.Service().register('filterService', () => ({
+                mergeWithStoredFilters: (storeKey, criteria) => Promise.resolve(criteria),
+            }));
+            wrapper = await createWrapper(repositoryFactory);
+            await flushPromises();
+
+            await wrapper.find('.sw-language-switch-test').trigger('click');
+            await flushPromises();
+
+            expect(salesChannelSearch).toHaveBeenCalledTimes(2);
         });
     });
 });

@@ -425,7 +425,12 @@ describe('module/sw-customer/page/sw-customer-list', () => {
             async () => {
                 const updateCriteria = jest.fn();
                 Shopware.Component.override('sw-customer-list', {
-                    methods: { updateCriteria },
+                    methods: {
+                        updateCriteria(criteria) {
+                            updateCriteria(criteria);
+                            return this.$super('updateCriteria', criteria);
+                        },
+                    },
                 });
 
                 const wrapper = await createWrapper([], null, interactiveStubs);
@@ -449,9 +454,14 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         it.deprecated('v6.8.0.0')(
             'runs an override of createdComponent() on creation and after the language changed',
             async () => {
-                const createdComponent = jest.fn(() => Promise.resolve());
+                const createdComponent = jest.fn();
                 Shopware.Component.override('sw-customer-list', {
-                    methods: { createdComponent },
+                    methods: {
+                        createdComponent() {
+                            createdComponent();
+                            return this.$super('createdComponent');
+                        },
+                    },
                 });
 
                 const wrapper = await createWrapper([], null, interactiveStubs);

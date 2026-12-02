@@ -219,7 +219,8 @@ An Administration module of an app requests a token with `sw.context.getAclToken
 const { token } = await sw.context.getAclToken();
 ```
 
-The token is a JWT signed with the app secret (HS256) and valid for five minutes.
+The token is a JWT signed with HS256 and valid for five minutes.
+The signing secret is the one the app backend returned during registration (the `shop-secret`), not the `app-secret` from the Shopware Account.
 Its `permissions` claim lists the ACL privileges the app and the user have in common, such as `product:read`.
 Verify the signature, `iss` (shop ID), `aud` (`app:<appName>`) and the expiry in the backend before trusting it.
 

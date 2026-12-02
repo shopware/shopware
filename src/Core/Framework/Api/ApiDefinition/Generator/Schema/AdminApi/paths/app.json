@@ -213,7 +213,7 @@
           "App System"
         ],
         "summary": "Generate a signed ACL token for an app",
-        "description": "Generates a short-lived JWT that is signed with the app secret and contains the ACL privileges the app and an Administration user have in common. An app backend verifies the token locally to authorize requests of its Administration modules, without calling the shop. The token is a permission snapshot and not a login credential.\n\nCall it as an Administration user who is an admin or has the `app.all` or `app.<appName>` privilege, or with the integration of the app itself together with the `sw-app-user-id` header. Other integrations and requests without a user are rejected.",
+        "description": "Generates a short-lived JWT that is signed with the secret the app backend returned during registration (the shop secret) and contains the ACL privileges the app and an Administration user have in common. An app backend verifies the token locally to authorize requests of its Administration modules, without calling the shop. The token is a permission snapshot and not a login credential.\n\nCall it as an Administration user who is an admin or has the `app.all` or `app.<appName>` privilege, or with the integration of the app itself together with the `sw-app-user-id` header. Other integrations and requests without a user are rejected.",
         "operationId": "generateAppAclToken",
         "parameters": [
           {
@@ -240,7 +240,7 @@
                   "properties": {
                     "token": {
                       "type": "string",
-                      "description": "JWT signed with the app secret (HS256). Its claims are `iss` (shop ID), `aud` (`app:<appName>`), `sub` (Administration user ID), `iat`, `nbf`, `exp`, `jti`, `shopId`, `shopUrl`, `appName`, `appVersion`, `integrationId` and `permissions`, the list of ACL privileges such as `product:read`."
+                      "description": "JWT signed with HS256 and the secret the app backend returned during registration (the shop secret). Its claims are `iss` (shop ID), `aud` (`app:<appName>`), `sub` (Administration user ID), `iat`, `nbf`, `exp`, `jti`, `shopId`, `shopUrl`, `appName`, `appVersion`, `integrationId` and `permissions`, the list of ACL privileges such as `product:read`."
                     },
                     "expiresAt": {
                       "type": "string",

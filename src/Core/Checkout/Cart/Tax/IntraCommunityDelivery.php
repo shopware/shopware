@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Log\Package;
  * What documents state about an order that is an intra-community delivery.
  *
  * @internal
+ *
+ * @codeCoverageIgnore plain data holder
  */
 #[Package('checkout')]
 final readonly class IntraCommunityDelivery

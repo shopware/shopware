@@ -23,6 +23,9 @@ use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Authorization\Policy\PolicyRegistry;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivatedEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookDegradedEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookSuspendedEvent;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\Hookable\HookableEventFactory;
@@ -41,6 +44,7 @@ use Shopware\Core\Kernel;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\Assert\Serialization;
 use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
 use Symfony\Component\Messenger\Envelope;
@@ -1025,6 +1029,179 @@ class WebhookDispatchEndToEndTest extends TestCase
             ['wid' => Uuid::fromHexToBytes($webhookId)],
         ));
         static::assertSame(EndpointState::Suspended->value, $this->connection->fetchOne(
+            'SELECT endpoint_state FROM webhook_health WHERE webhook_id = :id',
+            ['id' => Uuid::fromHexToBytes($webhookId)],
+        ));
+    }
+
+    /**
+     * Steps:
+     * 1. Register a webhook that already has two rejections in a row.
+     * 2. Dispatch the event; the endpoint answers `401`, the third rejection.
+     *
+     * Expected:
+     * - A listener on the suspended event finds the failed attempt already written to the event log.
+     */
+    public function testTheSuspendedEventIsSentAfterTheFailedAttemptIsWritten(): void
+    {
+        $webhookId = Uuid::randomHex();
+        $this->createWebhook($webhookId, 'test-webhook', CustomerBeforeLoginEvent::EVENT_NAME, 'https://example.com/webhook');
+        $this->connection->insert('webhook_health', [
+            'webhook_id' => Uuid::fromHexToBytes($webhookId),
+            'endpoint_state' => EndpointState::Healthy->value,
+            'consecutive_non_transient_failures' => 2,
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $this->appendNewResponse(new Response(401));
+
+        $manager = $this->getWebhookManager(isAdminWorkerEnabled: false);
+        $event = $this->createCustomerBeforeLoginEvent();
+
+        $seen = [];
+        $listener = function (WebhookSuspendedEvent $suspended) use (&$seen): void {
+            $row = $this->connection->fetchAssociative(
+                'SELECT delivery_status, response_status_code FROM webhook_event_log WHERE webhook_name = :name',
+                ['name' => 'test-webhook'],
+            );
+            static::assertIsArray($row);
+            $seen[] = [$row['delivery_status'], $row['response_status_code'] === null ? null : (int) $row['response_status_code']];
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookSuspendedEvent::class, $listener);
+
+        try {
+            Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($manager, $event): void {
+                $manager->dispatch($event);
+                $this->runWorker();
+            });
+        } finally {
+            $hooks->off(WebhookSuspendedEvent::class, $listener);
+        }
+
+        static::assertSame(
+            [[WebhookEventLogDefinition::STATUS_FAILED, 401]],
+            $seen,
+        );
+    }
+
+    /**
+     * Steps:
+     * 1. Register a DEGRADED webhook whose wait is over.
+     * 2. Dispatch the event (it is held), let the tick release it as the trial, and deliver it with a `200`.
+     *
+     * Expected:
+     * - A listener on the activated event finds the successful attempt already written to the event log.
+     */
+    public function testTheActivatedEventIsSentAfterTheSuccessfulTrialIsWritten(): void
+    {
+        $webhookId = Uuid::randomHex();
+        $this->createWebhook($webhookId, 'test-webhook', CustomerBeforeLoginEvent::EVENT_NAME, 'https://example.com/webhook');
+        $this->connection->insert('webhook_health', [
+            'webhook_id' => Uuid::fromHexToBytes($webhookId),
+            'endpoint_state' => EndpointState::Degraded->value,
+            'consecutive_transient_failures' => 5,
+            'cooldown_until' => (new \DateTimeImmutable('-1 minute'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $this->appendNewResponse(new Response(200));
+
+        $manager = $this->getWebhookManager(isAdminWorkerEnabled: false);
+        $event = $this->createCustomerBeforeLoginEvent();
+
+        $seen = [];
+        $listener = function (WebhookActivatedEvent $activated) use (&$seen): void {
+            $row = $this->connection->fetchAssociative(
+                'SELECT delivery_status, response_status_code FROM webhook_event_log WHERE webhook_name = :name',
+                ['name' => 'test-webhook'],
+            );
+            static::assertIsArray($row);
+            $seen[] = [$row['delivery_status'], $row['response_status_code'] === null ? null : (int) $row['response_status_code']];
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookActivatedEvent::class, $listener);
+
+        try {
+            Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($manager, $event): void {
+                $manager->dispatch($event);
+                static::getContainer()->get(WebhookHealthService::class)->tick();
+                $this->runWorker();
+            });
+        } finally {
+            $hooks->off(WebhookActivatedEvent::class, $listener);
+        }
+
+        static::assertSame(
+            [[WebhookEventLogDefinition::STATUS_SUCCESS, 200]],
+            $seen,
+        );
+    }
+
+    /**
+     * Steps:
+     * 1. Register a DEGRADED webhook and dispatch the event (it is held).
+     * 2. Suspend the webhook with its wait over, let the tick release the held event as the trial, and deliver it with a `200`.
+     *
+     * Expected:
+     * - A listener on the degraded event finds the successful attempt already written to the event log.
+     */
+    public function testTheDegradedEventOfARecoveringSuspendedWebhookIsSentAfterTheSuccessfulTrialIsWritten(): void
+    {
+        $webhookId = Uuid::randomHex();
+        $this->createWebhook($webhookId, 'test-webhook', CustomerBeforeLoginEvent::EVENT_NAME, 'https://example.com/webhook');
+        $this->connection->insert('webhook_health', [
+            'webhook_id' => Uuid::fromHexToBytes($webhookId),
+            'endpoint_state' => EndpointState::Degraded->value,
+            'consecutive_transient_failures' => 5,
+            'cooldown_until' => (new \DateTimeImmutable('+1 hour'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $this->appendNewResponse(new Response(200));
+
+        $manager = $this->getWebhookManager(isAdminWorkerEnabled: false);
+        $event = $this->createCustomerBeforeLoginEvent();
+
+        $seen = [];
+        $listener = function (WebhookDegradedEvent $degraded) use (&$seen): void {
+            $row = $this->connection->fetchAssociative(
+                'SELECT delivery_status, response_status_code FROM webhook_event_log WHERE webhook_name = :name',
+                ['name' => 'test-webhook'],
+            );
+            static::assertIsArray($row);
+            $seen[] = [$row['delivery_status'], $row['response_status_code'] === null ? null : (int) $row['response_status_code']];
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookDegradedEvent::class, $listener);
+
+        try {
+            Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($manager, $event, $webhookId): void {
+                $manager->dispatch($event);
+
+                $suspendedSince = (new \DateTimeImmutable('-1 hour'))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+                $this->connection->update('webhook_health', [
+                    'endpoint_state' => EndpointState::Suspended->value,
+                    'consecutive_transient_failures' => 0,
+                    'consecutive_non_transient_failures' => 3,
+                    'cooldown_until' => (new \DateTimeImmutable('-1 minute'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                    'suspended_since' => $suspendedSince,
+                    'suspension_started_at' => $suspendedSince,
+                ], ['webhook_id' => Uuid::fromHexToBytes($webhookId)]);
+                $this->connection->update('webhook', ['active' => 0], ['id' => Uuid::fromHexToBytes($webhookId)]);
+
+                static::getContainer()->get(WebhookHealthService::class)->tick();
+                $this->runWorker();
+            });
+        } finally {
+            $hooks->off(WebhookDegradedEvent::class, $listener);
+        }
+
+        static::assertSame(
+            [[WebhookEventLogDefinition::STATUS_SUCCESS, 200]],
+            $seen,
+        );
+        static::assertSame(EndpointState::Degraded->value, $this->connection->fetchOne(
             'SELECT endpoint_state FROM webhook_health WHERE webhook_id = :id',
             ['id' => Uuid::fromHexToBytes($webhookId)],
         ));

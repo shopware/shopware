@@ -22,8 +22,15 @@ final class HealthRow
         public ?string $disabledSince,
         public ?DisabledOrigin $disabledOrigin,
         public ?int $trialDeliveryId,
+        public ?string $suspensionStartedAt = null,
     ) {
     }
+
+    /**
+     * Why this decision suspended the webhook. Set by the branch that suspends and read once for the lifecycle
+     * event; it is not stored.
+     */
+    public ?SuspensionCause $suspensionCause = null;
 
     /**
      * @param array<string, mixed> $row
@@ -40,6 +47,7 @@ final class HealthRow
             \is_string($row['disabled_since']) ? $row['disabled_since'] : null,
             \is_string($row['disabled_origin']) ? DisabledOrigin::from($row['disabled_origin']) : null,
             $row['trial_delivery_id'] === null ? null : (int) $row['trial_delivery_id'],
+            \is_string($row['suspension_started_at']) ? $row['suspension_started_at'] : null,
         );
     }
 

@@ -2,12 +2,14 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Webhook\Health;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
+use Shopware\Core\Framework\Adapter\Storage\MySQLKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Webhook\Health\WebhookHealthTick;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
@@ -140,5 +142,47 @@ class WebhookHealthTickTest extends TestCase
         $tick->run();
         $clock->modify('+1 second');
         $tick->run();
+    }
+
+    #[DataProvider('heartbeatProvider')]
+    public function testStatusReportsTheHeartbeatAndWhetherItIsStale(mixed $storedHeartbeat, ?string $expectedLastTickAt, bool $expectedStale): void
+    {
+        $storage = static::createStub(AbstractKeyValueStorage::class);
+        $storage->method('get')->willReturn($storedHeartbeat);
+
+        $tick = new WebhookHealthTick($storage, new MockClock('2026-07-02 12:00:00'), new NullLogger(), static::createStub(WebhookHealthService::class));
+
+        static::assertSame(['lastTickAt' => $expectedLastTickAt, 'stale' => $expectedStale], $tick->status());
+    }
+
+    public function testStatusReportsAHeartbeatThatAnotherProcessWroteAfterTheFirstRead(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->exactly(2))
+            ->method('fetchAllKeyValue')
+            ->willReturnOnConsecutiveCalls([], [WebhookHealthTick::HEARTBEAT_STORAGE_KEY => '2026-07-02 11:59:30.000']);
+
+        $tick = new WebhookHealthTick(
+            new MySQLKeyValueStorage($connection),
+            new MockClock('2026-07-02 12:00:00'),
+            new NullLogger(),
+            static::createStub(WebhookHealthService::class),
+        );
+
+        static::assertSame(['lastTickAt' => null, 'stale' => true], $tick->status());
+        static::assertSame(['lastTickAt' => '2026-07-02 11:59:30.000', 'stale' => false], $tick->status());
+    }
+
+    /**
+     * @return \Generator<string, array{mixed, ?string, bool}>
+     */
+    public static function heartbeatProvider(): \Generator
+    {
+        yield 'no completed tick yet is stale' => [null, null, true];
+        yield 'a non-string stored value reads as no heartbeat' => [123, null, true];
+        yield 'an unparsable heartbeat is stale' => ['not a date', 'not a date', true];
+        yield 'a tick within the interval is fresh' => ['2026-07-02 11:59:30.000', '2026-07-02 11:59:30.000', false];
+        yield 'one missed interval is still fresh' => ['2026-07-02 11:58:00.000', '2026-07-02 11:58:00.000', false];
+        yield 'more than two intervals old is stale' => ['2026-07-02 11:57:59.000', '2026-07-02 11:57:59.000', true];
     }
 }

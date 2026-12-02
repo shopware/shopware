@@ -17,6 +17,9 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivatedEvent;
+use Shopware\Core\Framework\Webhook\Event\WebhookActivationTrigger;
+use Shopware\Core\Framework\Webhook\Event\WebhookDegradedEvent;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\Health\HealthConfig;
@@ -29,6 +32,7 @@ use Shopware\Core\Framework\Webhook\Service\WebhookClient;
 use Shopware\Core\Framework\Webhook\Service\WebhookDeliveryService;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
 use Shopware\Core\Framework\Webhook\Service\WebhookSigningSecretResolver;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 
@@ -105,6 +109,7 @@ class SuccessWriteRaceTest extends TestCase
             $this->outboxStore,
             new HealthConfig([300, 600, 1200, 2400, 3600, 14400], 5, 3, 7),
             $clock,
+            static::getContainer()->get('event_dispatcher'),
             new NullLogger(),
         );
 
@@ -151,10 +156,12 @@ class SuccessWriteRaceTest extends TestCase
         $this->service->tick();
         static::assertSame($this->fetchDeliveryId('evt-trial'), $this->fetchTrialDeliveryId('wh'));
 
+        $events = $this->captureLifecycleEvents();
         $this->tickGap = $gap;
         $this->deliverSuccessfully('evt-trial', 'wh');
         $this->tickGap = null;
         $this->service->tick();
+        $emitted = $events();
 
         static::assertCount(1, $this->trialMarksSeenByTheTick, 'the tick ran in the gap');
         $this->assertState('wh', EndpointState::Healthy);
@@ -162,6 +169,9 @@ class SuccessWriteRaceTest extends TestCase
         static::assertNull($this->fetchTrialDeliveryId('wh'));
         $this->assertDeliveryDeleted('evt-trial');
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
+        static::assertCount(1, $emitted, 'one recovery, one lifecycle event');
+        static::assertInstanceOf(WebhookActivatedEvent::class, $emitted[0]);
+        static::assertSame(WebhookActivationTrigger::Trial, $emitted[0]->trigger, 'the trial proved the recovery, not idleness');
     }
 
     #[DataProvider('gaps')]
@@ -177,9 +187,11 @@ class SuccessWriteRaceTest extends TestCase
         $heldId = $this->fetchDeliveryId('evt-held');
         static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
 
+        $events = $this->captureLifecycleEvents();
         $this->tickGap = $gap;
         $this->deliverSuccessfully('evt-trial', 'wh');
         $this->tickGap = null;
+        $emitted = $events();
 
         static::assertCount(1, $this->trialMarksSeenByTheTick, 'the tick ran in the gap');
         static::assertNotSame($heldId, $this->trialMarksSeenByTheTick[0], 'the tick released no second trial');
@@ -188,6 +200,9 @@ class SuccessWriteRaceTest extends TestCase
         $this->assertDeliveryDeleted('evt-trial');
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
         $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        static::assertCount(1, $emitted);
+        static::assertInstanceOf(WebhookActivatedEvent::class, $emitted[0]);
+        static::assertSame(WebhookActivationTrigger::Trial, $emitted[0]->trigger);
     }
 
     #[DataProvider('gaps')]
@@ -200,10 +215,12 @@ class SuccessWriteRaceTest extends TestCase
         static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
         $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PAUSED);
 
+        $events = $this->captureLifecycleEvents();
         $this->tickGap = $gap;
         $this->deliverSuccessfully('evt-trial', 'wh');
         $this->tickGap = null;
         $this->service->tick();
+        $emitted = $events();
 
         static::assertCount(1, $this->trialMarksSeenByTheTick, 'the tick ran in the gap');
         static::assertSame($trialId, $this->trialMarksSeenByTheTick[0], 'the tick released no second trial');
@@ -212,15 +229,18 @@ class SuccessWriteRaceTest extends TestCase
         static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'), 'the trial mark did not move to a second release');
         $this->assertDeliveryDeleted('evt-trial');
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
+        static::assertCount(1, $emitted);
+        static::assertInstanceOf(WebhookDegradedEvent::class, $emitted[0]);
     }
 
-    public function testAWorkerThatDiesAfterTheHealthUpdateOfADegradedTrialRedeliversIt(): void
+    public function testAWorkerThatDiesAfterTheHealthUpdateOfADegradedTrialRedeliversItWithoutASecondEvent(): void
     {
         $this->seedWebhook('wh', active: true, errorCount: 5);
         $this->seedHealth('wh', EndpointState::Degraded, cooldownUntil: self::storageTime('-1 hour'), ctf: 5);
         $this->createDelivery('evt-trial', 'wh', WebhookEventLogDefinition::STATUS_PAUSED);
         $this->service->tick();
 
+        $events = $this->captureLifecycleEvents();
         $this->service->recordSuccess($this->ids->get('wh'), $this->claimRunningEntry('evt-trial'));
 
         $this->assertState('wh', EndpointState::Healthy);
@@ -231,10 +251,14 @@ class SuccessWriteRaceTest extends TestCase
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
 
         $this->deliverSuccessfully('evt-trial', 'wh');
+        $emitted = $events();
 
         $this->assertState('wh', EndpointState::Healthy);
         $this->assertDeliveryDeleted('evt-trial');
         $this->assertEventLogStatus('evt-trial', WebhookEventLogDefinition::STATUS_SUCCESS);
+        static::assertCount(1, $emitted, 'the redelivery finds a clean HEALTHY webhook and sends no second event');
+        static::assertInstanceOf(WebhookActivatedEvent::class, $emitted[0]);
+        static::assertSame(WebhookActivationTrigger::Trial, $emitted[0]->trigger);
     }
 
     public function testAWorkerThatDiesAfterTheHealthUpdateOfASuspendedTrialHoldsItAgainAsTheNextTrial(): void
@@ -243,6 +267,7 @@ class SuccessWriteRaceTest extends TestCase
         $this->service->tick();
         $trialId = $this->fetchDeliveryId('evt-trial');
 
+        $events = $this->captureLifecycleEvents();
         $this->service->recordSuccess($this->ids->get('wh'), $this->claimRunningEntry('evt-trial'));
         $this->assertState('wh', EndpointState::Degraded);
 
@@ -263,10 +288,61 @@ class SuccessWriteRaceTest extends TestCase
         static::assertSame($trialId, $this->fetchTrialDeliveryId('wh'));
 
         $this->deliverSuccessfully('evt-trial', 'wh');
+        $emitted = $events();
 
         $this->assertState('wh', EndpointState::Healthy);
         $this->assertDeliveryDeleted('evt-trial');
         $this->assertDeliveryStatus('evt-held', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        static::assertCount(2, $emitted, 'one event per state entry, none repeated');
+        static::assertInstanceOf(WebhookDegradedEvent::class, $emitted[0]);
+        static::assertInstanceOf(WebhookActivatedEvent::class, $emitted[1]);
+        static::assertSame(WebhookActivationTrigger::Trial, $emitted[1]->trigger);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function successesThatChangeNoState(): iterable
+    {
+        yield 'no health row' => ['no health row'];
+        yield 'clean HEALTHY row' => ['clean HEALTHY row'];
+        yield 'HEALTHY row with a streak' => ['HEALTHY row with a streak'];
+        yield 'stale attempt' => ['stale attempt'];
+    }
+
+    #[DataProvider('successesThatChangeNoState')]
+    public function testASuccessThatChangesNoStateWritesTheRowExactlyOnce(string $case): void
+    {
+        $this->seedWebhook('wh', active: true);
+        if ($case === 'clean HEALTHY row') {
+            $this->seedHealth('wh', EndpointState::Healthy);
+        } elseif ($case === 'HEALTHY row with a streak') {
+            $this->seedHealth('wh', EndpointState::Healthy, ctf: 2);
+        } elseif ($case === 'stale attempt') {
+            $this->seedHealth('wh', EndpointState::Degraded, ctf: 5, cooldownUntil: self::storageTime('+1 hour'));
+        }
+        $this->createDelivery('evt', 'wh', WebhookEventLogDefinition::STATUS_QUEUED);
+        $entry = $this->claimRunningEntry('evt');
+        if ($case === 'stale attempt') {
+            $this->outboxStore->resetRunningForPartition(Hasher::hashBinary(WebhookEventMessage::DEFAULT_PARTITION_KEY, 'xxh128'), 0);
+        }
+
+        $events = $this->captureLifecycleEvents();
+        $writes = 0;
+        $this->service->recordSuccess($this->ids->get('wh'), $entry, static function () use (&$writes): void {
+            ++$writes;
+        });
+        $emitted = $events();
+
+        static::assertSame(1, $writes, 'the row is written exactly once');
+        static::assertSame([], $emitted);
+        if ($case === 'stale attempt') {
+            $this->assertState('wh', EndpointState::Degraded);
+            static::assertSame(5, $this->fetchCtf('wh'), 'a stale attempt changes no health');
+        } elseif ($case === 'HEALTHY row with a streak') {
+            $this->assertState('wh', EndpointState::Healthy);
+            static::assertSame(0, $this->fetchCtf('wh'), 'the success still clears the streak');
+        }
     }
 
     private function seedSuspendedWithATrialAndAHeldRow(): void
@@ -298,5 +374,27 @@ class SuccessWriteRaceTest extends TestCase
         );
 
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', fn () => $this->delivery->deliver($message));
+    }
+
+    /**
+     * @return \Closure(): list<object>
+     */
+    private function captureLifecycleEvents(): \Closure
+    {
+        /** @var \ArrayObject<int, object> $captured */
+        $captured = new \ArrayObject();
+        $listener = static function (object $event) use ($captured): void {
+            $captured->append($event);
+        };
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on(WebhookActivatedEvent::class, $listener);
+        $hooks->on(WebhookDegradedEvent::class, $listener);
+
+        return static function () use ($captured, $listener, $hooks): array {
+            $hooks->off(WebhookActivatedEvent::class, $listener);
+            $hooks->off(WebhookDegradedEvent::class, $listener);
+
+            return array_values($captured->getArrayCopy());
+        };
     }
 }

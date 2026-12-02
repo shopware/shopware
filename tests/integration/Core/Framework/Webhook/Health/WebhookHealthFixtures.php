@@ -74,10 +74,11 @@ trait WebhookHealthFixtures
         string $eventKey,
         string $webhookKey,
         string $deliveryStatus,
+        ?string $createdAt = null,
         int $previousAttempts = 0,
         ?string $lastAttemptAt = null,
     ): void {
-        $createdAt = $this->fixtureNow();
+        $createdAt ??= $this->fixtureNow();
 
         $this->connection->insert('webhook_event_log', [
             'id' => $this->ids->getBytes($eventKey),

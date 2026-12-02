@@ -38,6 +38,7 @@ class HealthRowTest extends TestCase
             'disabled_since' => null,
             'disabled_origin' => null,
             'trial_delivery_id' => null,
+            'suspension_started_at' => null,
         ]);
 
         static::assertNull($healthRow->cooldownUntil);
@@ -101,6 +102,7 @@ class HealthRowTest extends TestCase
             'disabled_since' => null,
             'disabled_origin' => null,
             'trial_delivery_id' => '17',
+            'suspension_started_at' => null,
         ]);
 
         static::assertSame(17, $healthRow->trialDeliveryId);
@@ -119,6 +121,7 @@ class HealthRowTest extends TestCase
             'disabled_since' => null,
             'disabled_origin' => $disabledOriginColumn,
             'trial_delivery_id' => null,
+            'suspension_started_at' => null,
         ]);
 
         static::assertSame($expectedDisabledOrigin, $healthRow->disabledOrigin);

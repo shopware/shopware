@@ -400,19 +400,6 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(customerGroupColumn.dataIndex).toBe('group.name');
     });
 
-    /** @characterization */
-    it.activeFeatureFlags(['v6.8.0.0'])('reloads the customers after the language changed', async () => {
-        const wrapper = await createWrapper([], null, interactiveStubs);
-        await flushPromises();
-        const mergeWithStoredFilters = jest.spyOn(Shopware.Service('filterService'), 'mergeWithStoredFilters');
-
-        await wrapper.find('.sw-language-switch-test').trigger('click');
-        await flushPromises();
-
-        expect(mergeWithStoredFilters).toHaveBeenCalledTimes(1);
-        mergeWithStoredFilters.mockRestore();
-    });
-
     describe('core use of the deprecated updateCriteria() member', () => {
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
@@ -444,37 +431,35 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         );
     });
 
-    describe('core use of the deprecated createdComponent() member', () => {
+    describe('createdComponent() hook', () => {
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `createdComponent()`.
-        /** @characterization */
-        it.deprecated('v6.8.0.0')(
-            'runs an override of createdComponent() on creation and after the language changed',
-            async () => {
-                const createdComponent = jest.fn();
-                Shopware.Component.override('sw-customer-list', {
-                    methods: {
-                        createdComponent() {
-                            createdComponent();
-                            return this.$super('createdComponent');
-                        },
+        /**
+         * Overrides hook into the creation of the list through `createdComponent()`, since they cannot replace `created()`.
+         * @characterization
+         */
+        it('runs an override of createdComponent() on creation and after the language changed', async () => {
+            const createdComponent = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    createdComponent() {
+                        createdComponent();
+                        return this.$super('createdComponent');
                     },
-                });
+                },
+            });
 
-                const wrapper = await createWrapper([], null, interactiveStubs);
-                await flushPromises();
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
 
-                expect(createdComponent).toHaveBeenCalledTimes(1);
+            expect(createdComponent).toHaveBeenCalledTimes(1);
 
-                await wrapper.find('.sw-language-switch-test').trigger('click');
-                await flushPromises();
+            await wrapper.find('.sw-language-switch-test').trigger('click');
+            await flushPromises();
 
-                expect(createdComponent).toHaveBeenCalledTimes(2);
-                expect(deprecations).not.toHaveTriggered('sw-customer-list.createdComponent() is deprecated');
-            },
-        );
+            expect(createdComponent).toHaveBeenCalledTimes(2);
+        });
     });
 });

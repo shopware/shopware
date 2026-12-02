@@ -211,12 +211,7 @@ export default {
     },
 
     created() {
-        // @deprecated tag:v6.8.0 - Will be removed, `createdComponent()` has nothing left to load
-        if (!Shopware.Feature.isActive('V6_8_0_0')) {
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                this.createdComponent();
-            });
-        }
+        this.createdComponent();
     },
 
     methods: {
@@ -236,15 +231,7 @@ export default {
             return personName || customer.displayName;
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - will be removed without replacement
-         */
         createdComponent() {
-            Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-customer-list.createdComponent() is deprecated. Will be removed without replacement.',
-            );
-
             return Promise.resolve();
         },
 
@@ -340,16 +327,7 @@ export default {
         },
 
         async onChangeLanguage() {
-            // @deprecated tag:v6.8.0 - Will be removed, `createdComponent()` has nothing left to load
-            if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
-                let componentCreating;
-                Shopware.Feature.silence('V6_8_0_0', () => {
-                    componentCreating = this.createdComponent();
-                });
-                await componentCreating;
-            }
-
+            await this.createdComponent();
             await this.getList();
         },
 

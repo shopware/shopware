@@ -29,16 +29,12 @@ Component.override('sw-customer-list', {
         },
     },
 
-    created() {
-        this.defaultFilters.push('export-channel-filter');
-        this.loadExportChannelOptions();
-    },
-
     methods: {
-        onChangeLanguage() {
+        createdComponent() {
+            this.defaultFilters.push('export-channel-filter');
             this.loadExportChannelOptions();
 
-            return this.$super('onChangeLanguage');
+            return this.$super('createdComponent');
         },
 
         getCustomerColumns() {

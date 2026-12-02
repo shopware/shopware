@@ -95,7 +95,7 @@
             <sw-entity-advanced-selection-modal-grid
                 v-if="entities && entities.length"
                 class="sw-entity-advanced-selection-modal__grid"
-                :items="entities"
+                :data-source="entities"
                 :columns="entityColumns"
                 :repository="entityRepository"
                 :full-page="true"

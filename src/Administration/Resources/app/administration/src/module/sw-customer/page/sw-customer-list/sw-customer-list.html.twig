@@ -394,7 +394,7 @@
             {% endblock %}
 
             {% block sw_customer_list_sidebar_filter %}
-            {# @deprecated tag:v6.8.0 - The `@criteria-changed` binding will become `updateCriteria`, `sw-customer-list.updateCriteria()` is removed in favour of the listing mixin's implementation #}
+            {# @deprecated tag:v6.8.0 - The `@criteria-changed` binding will change from `deprecatedUpdateCriteria` to `updateCriteria`, routing to the listing mixin's implementation #}
             <sw-sidebar-filter-panel
                 entity="customer"
                 :store-key="storeKey"

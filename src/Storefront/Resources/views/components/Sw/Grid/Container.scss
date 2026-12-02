@@ -209,6 +209,9 @@
     // A wide element, such as a product slider, would then stick out of the grid.
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
+    // Aligns the element instead of the wrapper, so percentage widths keep the width of the grid area.
+    justify-self: stretch;
+    justify-items: inherit;
 
     @each $breakpoint, $value in $grid-breakpoints {
         @include media-breakpoint-only($breakpoint) {
@@ -218,9 +221,10 @@
         }
     }
 
+    // `justify-items` has no `auto`, so it inherits the container alignment instead.
     @each $value in (auto, start, center, end, stretch, baseline) {
         &.align-self-#{$value} {
-            align-self: $value;
+            align-self: if($value == auto, inherit, $value);
         }
     }
 
@@ -240,7 +244,7 @@
 
             @each $value in (auto, start, center, end, stretch) {
                 &.justify-self-#{$breakpoint}-#{$value} {
-                    justify-self: $value;
+                    justify-self: if($value == auto, inherit, $value);
                 }
             }
         }

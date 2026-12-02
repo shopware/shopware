@@ -48,6 +48,9 @@ class AdapterException extends HttpException
     final public const CIRCULAR_REFERENCE_ESI = 'FRAMEWORK__CIRCULAR_REFERENCE_ESI';
     final public const CACHE_CLEARER_LOCKED = 'FRAMEWORK__CACHE_CLEARER_LOCKED';
     final public const INVALID_CACHE_POLICY_CONFIGURATION = 'FRAMEWORK__INVALID_CACHE_POLICY_CONFIGURATION';
+    final public const INVALID_ASSET_DIRECTORY = 'FRAMEWORK__INVALID_ASSET_DIRECTORY';
+    final public const ASSET_DIRECTORY_IN_USE = 'FRAMEWORK__ASSET_DIRECTORY_IN_USE';
+    final public const INVALID_ASSET_PATH = 'FRAMEWORK__INVALID_ASSET_PATH';
 
     #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function unsupportedOperator(string $operator, string $class): self|UnsupportedOperatorException
@@ -368,6 +371,44 @@ class AdapterException extends HttpException
             'Used cache policy configuration is invalid: {{ error }}',
             [
                 'error' => $error,
+            ]
+        );
+    }
+
+    public static function invalidAssetDirectory(string $name): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_DIRECTORY,
+            'The name "{{ name }}" does not resolve to an asset directory of its own.',
+            [
+                'name' => $name,
+            ]
+        );
+    }
+
+    public static function assetDirectoryInUse(string $appName, string $bundleName): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ASSET_DIRECTORY_IN_USE,
+            'The app "{{ appName }}" cannot publish its assets, because its asset directory belongs to "{{ bundleName }}".',
+            [
+                'appName' => $appName,
+                'bundleName' => $bundleName,
+            ]
+        );
+    }
+
+    public static function invalidAssetPath(string $directory, string $path): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_PATH,
+            'The asset "{{ path }}" lies outside of its asset directory "{{ directory }}".',
+            [
+                'directory' => $directory,
+                'path' => $path,
             ]
         );
     }

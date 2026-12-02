@@ -6,6 +6,7 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\UnableToCheckExistence;
 use League\Flysystem\UnableToCreateDirectory;
 use League\Flysystem\UnableToDeleteDirectory;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Installer;
@@ -24,6 +25,12 @@ use Symfony\Component\HttpKernel\KernelInterface;
 )]
 class AssetInstallCommand extends Command
 {
+    private const ASSET_REFUSAL_CODES = [
+        AdapterException::INVALID_ASSET_DIRECTORY,
+        AdapterException::ASSET_DIRECTORY_IN_USE,
+        AdapterException::INVALID_ASSET_PATH,
+    ];
+
     /**
      * @internal
      */
@@ -46,6 +53,7 @@ class AssetInstallCommand extends Command
      * @throws UnableToCreateDirectory
      * @throws UnableToCheckExistence
      * @throws FilesystemException
+     * @throws AdapterException if a bundle resolves to no asset directory of its own or one of its asset file paths escapes it
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -59,7 +67,16 @@ class AssetInstallCommand extends Command
 
         foreach ($this->activeAppsLoader->getActiveApps() as $app) {
             $io->writeln(\sprintf('Copying files for app: %s', $app['name']));
-            $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+
+            try {
+                $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+            } catch (AdapterException $e) {
+                if (!\in_array($e->getErrorCode(), self::ASSET_REFUSAL_CODES, true)) {
+                    throw $e;
+                }
+
+                $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
+            }
         }
 
         $io->writeln('Copying files for bundle: Installer');

@@ -15,6 +15,42 @@ A plugin that still needs an unrouted template call tags that controller service
 That call does not pass through the route's access checks, and the template cannot supply the context, cart, sales channel, OAuth, or maintenance attributes of that request, so only tag an action that is safe to render from any template.
 A rejected reference fails template rendering with `FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED`.
 
+### Apps publish assets only to their own asset directory
+
+Shopware now publishes the assets of an App only to the App's own directory below `public/bundles`.
+Installing or updating an App fails with status code `400` in these cases:
+
+- `FRAMEWORK__INVALID_ASSET_DIRECTORY`: the App name does not resolve to a directory of its own.
+- `FRAMEWORK__ASSET_DIRECTORY_IN_USE`: a bundle, a plugin or another App already uses that directory.
+  A plugin counts even when it is not installed, so remove it from the shop to install or update the App.
+- `FRAMEWORK__INVALID_ASSET_PATH`: a file in `Resources/public` resolves to a path outside that directory.
+
+`bin/console assets:install` skips an App in these cases and prints a warning.
+
+### App asset validation
+
+Fixed an app vulnerability that could publish executable files and web server configuration to the public filesystem.
+App assets are now validated before publication.
+Apps may publish stylesheets, scripts, source maps, JSON, WebAssembly, web manifests and fonts, and every file type of `shopware.filesystem.allowed_extensions`, which also limits public media uploads.
+Script and server configuration files are rejected regardless of this configuration, also when the script extension is not the last one of the file name.
+Unsupported files are skipped and logged; regenerating the assets of active apps also removes previously published copies.
+Theme asset directories of apps must be located inside the app; other directories are skipped and logged.
+
+App authors must use supported file types.
+HTML is not allowed by default, so apps that ship HTML pages, for example a bundled PDF viewer or an iframe page, must serve them from their own server.
+A shop that changed `shopware.filesystem.allowed_extensions` changes what apps may publish as well.
+Extensions added through `MediaFileExtensionWhitelistEvent` do not apply to app assets.
+If your shop needs HTML files from apps, add `html` to `shopware.filesystem.allowed_extensions` and serve the public filesystem from a separate domain or with a `Content-Security-Policy: sandbox` header.
+
+Operators must clean up files that were published before the update:
+
+- Run `bin/console assets:install --force` and `bin/console theme:compile` without `--keep-assets` after the update.
+- Delete unsupported files from the `bundles/` directories of inactive or removed apps.
+  Asset installation only regenerates active apps.
+- Delete directories in `theme/` that no sales channel uses anymore.
+  Compiling a theme writes a new directory, and the scheduled task `theme.delete_files` removes the old one only after a grace period.
+- Apply the cleanup to every storage that serves the public filesystem, for example a remote bucket, and purge CDN and proxy caches.
+
 ### Store API base URL and domain verification are hardened
 
 The system config key `core.store.apiUri` is now part of the static configuration in `shopware.system_config.default`, with the value `https://api.shopware.com`.

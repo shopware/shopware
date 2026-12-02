@@ -65,6 +65,7 @@ class StorefrontPluginConfigurationFactoryTest extends TestCase
         );
         static::assertEmpty($config->getThemeConfig());
         static::assertTrue($config->getIsTheme());
+        static::assertFalse($config->isApp());
         static::assertCount(3, $config->getStyleFiles());
         static::assertCount(2, $config->getScriptFiles());
         static::assertFalse($config->hasAdditionalBundles());
@@ -94,6 +95,7 @@ class StorefrontPluginConfigurationFactoryTest extends TestCase
         $config = $configurationFactory->createFromApp('test', __DIR__ . '/fixtures/Apps/test');
 
         static::assertFalse($config->getIsTheme());
+        static::assertTrue($config->isApp());
     }
 
     public function testFactorySetsConfigurationWithAppSourceAsTheme(): void
@@ -106,5 +108,6 @@ class StorefrontPluginConfigurationFactoryTest extends TestCase
         $config = $configurationFactory->createFromApp('SwagTheme', __DIR__ . '/fixtures/Apps/theme');
 
         static::assertTrue($config->getIsTheme());
+        static::assertTrue($config->isApp());
     }
 }

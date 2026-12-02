@@ -129,6 +129,8 @@ class AppLifecycle extends AbstractAppLifecycle
             throw AppException::alreadyInstalled($manifest->getMetadata()->getName());
         }
 
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
+
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
         $appId = Uuid::randomHex();
@@ -152,6 +154,8 @@ class AppLifecycle extends AbstractAppLifecycle
     {
         $this->ensureIsCompatible($manifest);
 
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
+
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
         $appEntity = $this->updateApp($manifest, $metadata, $app['id'], $app['roleId'], $defaultLocale, $context, false);
@@ -169,8 +173,10 @@ class AppLifecycle extends AbstractAppLifecycle
             $this->appStateService->deactivateApp($appEntity->getId(), $context);
         }
 
+        $allAppNames = $this->loadAllAppNames($context);
+
         $this->removeAppAndRole($appEntity, $context, $keepUserData, true);
-        $this->assetService->removeAssets($appEntity->getName());
+        $this->assetService->removeAssetsOfApp($appEntity->getName(), $allAppNames);
         $this->customEntitySchemaUpdater->update();
     }
 
@@ -484,6 +490,24 @@ class AppLifecycle extends AbstractAppLifecycle
         $criteria->addFilter(new EqualsFilter('name', $name));
 
         return $this->appRepository->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function loadAllAppNames(Context $context): array
+    {
+        $criteria = new Criteria();
+        $criteria->addFields(['name']);
+
+        $names = [];
+        foreach ($this->appRepository->search($criteria, $context)->getEntities() as $app) {
+            $name = $app->get('name');
+            \assert(\is_string($name));
+            $names[] = $name;
+        }
+
+        return $names;
     }
 
     private function updateModules(Manifest $manifest, string $id, string $defaultLocale, Context $context): void

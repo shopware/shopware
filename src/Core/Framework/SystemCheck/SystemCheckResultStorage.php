@@ -35,7 +35,7 @@ class SystemCheckResultStorage implements CacheClearerInterface
             foreach ($results as $result) {
                 $queue->addInsert('system_check_result', [
                     'name' => $result->name,
-                    'status' => $result->status->name,
+                    'status' => $result->status->value,
                     'healthy' => $result->healthy === null ? null : (int) $result->healthy,
                     'message' => $result->message,
                     'extra' => json_encode($result->extra, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION),

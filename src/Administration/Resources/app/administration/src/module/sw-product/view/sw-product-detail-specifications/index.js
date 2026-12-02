@@ -88,11 +88,7 @@ export default {
         showCustomFieldsCard() {
             // @deprecated tag:v6.8.0 - Will be removed, the product detail page always shows all cards since the advanced mode was removed
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                return (
-                    Shopware.Feature.silence('V6_8_0_0', () => this.showProductCard('custom_fields')) &&
-                    !this.isLoading &&
-                    this.customFieldsExists
-                );
+                return this.deprecatedShowProductCard('custom_fields') && !this.isLoading && this.customFieldsExists;
             }
 
             return !this.isLoading && this.customFieldsExists;

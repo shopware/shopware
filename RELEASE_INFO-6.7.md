@@ -274,7 +274,7 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 Where the result works on Shopware 6.7.17 and 6.8 alike, it rewrites the code, for example components that are replaced by `mt-*` components and renamed Twig blocks.
 Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot.
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
-`--list` shows the codemods per target, and `UPGRADE-6.8.md` describes the changes they cover.
+`UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
 

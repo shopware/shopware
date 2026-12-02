@@ -779,24 +779,6 @@ class AssetServiceTest extends TestCase
         $assetService->copyAssetsFromApp('Framework', '');
     }
 
-    public function testCopyAssetsFromAppWithoutPublicDirectoryKeepsTheAssetDirectoryOfAKernelBundle(): void
-    {
-        $kernel = $this->createMock(KernelInterface::class);
-        $kernel->method('getBundles')->willReturn(['FrameworkBundle' => new FrameworkBundle()]);
-        $filesystem = $this->createMock(Filesystem::class);
-        $filesystem->method('directoryExists')->willReturn(true);
-        $filesystem->expects($this->never())->method('deleteDirectory');
-        $assetService = $this->createAssetService(
-            $filesystem,
-            kernel: $kernel,
-            staticSourceResolver: new StaticSourceResolver(['Framework' => new ThemeFilesystem(__DIR__ . '/_fixtures/AppWithoutPublicFiles')]),
-        );
-
-        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('Framework', 'FrameworkBundle'));
-
-        $assetService->copyAssetsFromApp('Framework', '');
-    }
-
     public function testCopyAssetsFromAppRejectsTheAssetDirectoryOfAnInactivePlugin(): void
     {
         $assetService = $this->createAssetService(

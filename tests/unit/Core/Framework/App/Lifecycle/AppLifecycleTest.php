@@ -134,6 +134,73 @@ class AppLifecycleTest extends TestCase
         $appLifecycle->install($manifest, false, Context::createDefaultContext());
     }
 
+    public function testUpdateIsRefusedWhenTheAppAssetDirectoryIsInvalid(): void
+    {
+        $appRepository = $this->getAppRepositoryMock([
+            [
+                ['id' => Uuid::randomHex(), 'name' => 'InstalledApp'],
+            ],
+        ]);
+
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $refusal = AdapterException::invalidAssetDirectory('test');
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects($this->once())
+            ->method('validateAppAssetDirectory')
+            ->with($manifest, ['InstalledApp'])
+            ->willThrowException($refusal);
+
+        $appLifecycle = $this->getAppLifecycle(
+            $appRepository,
+            new StaticEntityRepository([]),
+            null,
+            new StaticSourceResolver(),
+            assetService: $assetService,
+        );
+
+        $this->expectExceptionObject($refusal);
+
+        $appLifecycle->update($manifest, ['id' => Uuid::randomHex(), 'roleId' => Uuid::randomHex()], Context::createDefaultContext());
+    }
+
+    public function testDeleteRemovesTheAppAssetsWithTheNamesOfAllAppsInstalledBeforeTheRemoval(): void
+    {
+        $appId = Uuid::randomHex();
+        $appRepository = $this->getAppRepositoryMock([
+            [
+                [
+                    'id' => $appId,
+                    'name' => 'test',
+                    'active' => false,
+                    'integrationId' => Uuid::randomHex(),
+                    'aclRoleId' => Uuid::randomHex(),
+                ],
+            ],
+            [
+                ['id' => $appId, 'name' => 'test'],
+                ['id' => Uuid::randomHex(), 'name' => 'InstalledApp'],
+            ],
+        ]);
+
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects($this->once())
+            ->method('removeAssetsOfApp')
+            ->with('test', ['test', 'InstalledApp']);
+
+        $appLifecycle = $this->getAppLifecycle(
+            $appRepository,
+            new StaticEntityRepository([]),
+            null,
+            new StaticSourceResolver(),
+            assetService: $assetService,
+        );
+
+        $appLifecycle->delete('test', ['id' => $appId], Context::createDefaultContext());
+
+        static::assertSame([[['id' => $appId]]], $appRepository->deletes);
+    }
+
     public function testInstallSavesSnippetsGiven(): void
     {
         $languageRepository = new StaticEntityRepository([$this->getLanguageCollection([

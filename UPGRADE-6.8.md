@@ -132,8 +132,6 @@ Nothing is removed from the `Shopware.Component` global — generated component 
 Write native setup SFCs instead. The build-time transform emits these calls for you: a base component (`sw-thing.vue`) keeps its `<script setup>` body and gains a generated `attachOverrides(...)` footer, and an override (`sw-thing.override.vue`) registers its callback through `overrideComponentSetup()`. Extension points are declared with `swDefinePublic({ ... })` in the base and consumed with `swDefineOverride({ ... })` in the override.
 
 `Shopware.Component.override()` and `Shopware.Component.extend()` are not affected.
-No core component is a native setup SFC in 6.8, so existing Options API overrides keep working.
-To write an override with the Composition API anyway, see "Migrating Options API overrides to the Composition API Extension System".
 
 See `src/Administration/Resources/app/administration/technical-docs/03-extensibility/07-native-setup-authoring.md` for the authoring rules.
 
@@ -352,10 +350,8 @@ The Agentic Commerce parts of the sales channel module were removed from the Adm
 - `sw-sales-channel-modal-grid`: the methods `isAgenticCommerceSalesChannelType()` and `showAgenticCommerceType()`
 - `sw-sales-channel-create-base`: the method `prefillAgenticCommerceDefaults()`
 - `sw-sales-channel-detail-product-comparison`: the computed property `isAgenticCommerce`
-
-The integration view `sw-sales-channel-detail-agentic-commerce-integration` with its route `sw.sales.channel.detail.agenticCommerceIntegration` is only reachable for Agentic Commerce sales channels.
-SwagAgenticCommerce registers it, and `Shopware.Defaults.agenticCommerceTypeId`, when the core does not.
-The agentic files views `sw-sales-channel-detail-agentic-files` and `sw-sales-channel-detail-agentic-file` are a separate feature and stay in the core.
+- the view `sw-sales-channel-detail-agentic-commerce-integration` with its route `sw.sales.channel.detail.agenticCommerceIntegration`
+- `Shopware.Defaults.agenticCommerceTypeId`
 
 ## Document rendering no longer falls back to the Storefront browser timezone
 
@@ -1806,24 +1802,6 @@ The deprecated snippet key `sw-import-export.profile.addNewProfileTooltipLanguag
 
 The deprecated data property `config` in `sw-system-config` component with the legacy card structure was removed. Please use the new data property `schema` with the tab structure instead.
 
-`systemConfigApiService.getConfig(domain)` was removed together with its route `GET /api/_action/system-config/schema`.
-Use `systemConfigApiService.getSchema(domain)` and the route `GET /api/_action/system-config/get-schema`, both available since 6.7.16.0.
-They take the same parameters but return tabs instead of cards: `[{ name, title, cards }]`, where `cards` holds the cards `getConfig()` returned.
-To keep working with the flat list, use `(await systemConfigApiService.getSchema(domain)).flatMap((tab) => tab.cards)`.
-
-`sw-system-config` no longer merges the cards of a decorated or replaced `systemConfigApiService.getConfig()` into its schema.
-Extensions that add cards that way must decorate `getSchema()` and return the tab structure.
-
-These members of `sw-system-config`, which kept `config` and `schema` in sync, were removed without replacement:
-
-- data `isSyncingFromSchema` and `isSyncingFromConfig`
-- the watchers `schema` and `config`
-- methods `assignConfigIds()`, `schemaToConfig()`, `getTabIndexByElementOverlap()` and `configToSchema()`
-- method `getSchemaForDomain()`; use `this.systemConfigApiService.getSchema(this.domain)`
-
-The template no longer wraps block `sw_system_config_content_card` in `<template v-for="config in [tab.cards]">`.
-Overrides of that block or its inner blocks that read `config` must iterate `tab.cards` instead.
-Slot props named `config` (`beforeElements`, `card-element` and `afterElements`) carry the config values and stay.
 Removed together with it:
 * the data properties `isSyncingFromSchema` and `isSyncingFromConfig`
 * the `schema` and `config` watchers that kept both structures in sync
@@ -1832,6 +1810,16 @@ Removed together with it:
 
 `systemConfigApiService.getConfig()` was removed as well; use `systemConfigApiService.getSchema()` instead.
 `sw-system-config` loads its schema only from `getSchema()`, so a decorated or overwritten `getConfig()` is no longer merged into the form.
+
+The route `GET /api/_action/system-config/schema` of `getConfig()` was removed as well.
+`getSchema()` and its route `GET /api/_action/system-config/get-schema` are available since 6.7.16.0.
+They take the same parameters but return tabs instead of cards: `[{ name, title, cards }]`.
+To keep working with the flat list, use `(await systemConfigApiService.getSchema(domain)).flatMap((tab) => tab.cards)`.
+Extensions that add cards by decorating `getConfig()` must decorate `getSchema()` and return the tab structure.
+Instead of `getSchemaForDomain()`, call `this.systemConfigApiService.getSchema(this.domain)`.
+
+Overrides of block `sw_system_config_content_card` or its inner blocks that read `config` must iterate `tab.cards` instead.
+Slot props named `config` (`beforeElements`, `card-element` and `afterElements`) carry the config values and stay.
 
 ## Rule select filters removed from promotion and shipping components
 
@@ -1939,13 +1927,12 @@ These order components were removed without replacement, because the core no lon
 
 - `sw-order-create-base`, `sw-order-create-details-header`, `sw-order-create-details-body`, `sw-order-create-details-footer` and `sw-order-create-address-modal`; the order create page consists of `sw-order-create-initial`, `sw-order-create-general` and `sw-order-create-details`
 - `sw-order-state-history-card` and `sw-order-state-history-card-entry`; the order detail page shows the state history in `sw-order-state-history-modal`
-- `sw-order-user-card`; the order detail page shows the customer in `sw-order-general-info` and `sw-order-detail-details`
 
 ## Shipping costs are edited in the general order view
 
 `sw-order-detail-details` no longer edits shipping costs.
-Its computed properties `shippingCosts` and `currency`, its method `onShippingChargeEdited(amount)` and its blocks `sw_order_detail_details_shipping_costs` and `sw_order_detail_details_order_promotion` were removed.
-Shipping costs are edited in `sw-order-detail-general`: the data `shippingCosts`, the methods `onShippingChargeUpdated(amount)` and `onShippingChargeEdited()` and the block `sw_order_detail_general_line_items_summary_shipping_cost`.
+Its computed properties `shippingCosts` and `currency` and its method `onShippingChargeEdited(amount)` were removed.
+Shipping costs are edited in `sw-order-detail-general`: the data `shippingCosts` and the methods `onShippingChargeUpdated(amount)` and `onShippingChargeEdited()`.
 Read the currency from `order.currency`.
 
 ## Product detail advanced mode is removed
@@ -1957,7 +1944,6 @@ These parts were removed:
 
 - `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
 - the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
-- the component `sw-product-settings-mode` with its blocks `sw_product_settings_mode*`
 - the user config `mode.setting.advancedModeSettings`, which is no longer read or written
 
 The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
@@ -1985,7 +1971,6 @@ These members of the settings module were removed:
 |---|---|---|
 | `sw-settings-index` | data `hideSettingRenameBanner`, methods `getUserConfig()` and `onCloseSettingRenameBanner()`, the user config `settings.hideRenameBanner` | The rename notice comes from the computed `changeNotices` and `sw-dismissible-notices` |
 | `sw-settings-customer-group-detail` | computed `seoUrlRepository` and `seoUrlCriteria`, methods `loadSeoUrls()` and `getSeoUrl()` | The template builds the SEO URLs from `salesChannel.seoUrls` and `domain.url` |
-| `sw-settings-shipping-price-matrix` | computed `shippingRuleFilterCriteria` | Computed `ruleFilterCriteria` |
 | `sw-settings-number-range-detail` | computed `selectedNumberRangeSalesChannels`, method `loadSalesChannels()` | Data `selectedSalesChannelsCollection`, method `buildSelectedSalesChannelsCollection()` |
 | `sw-settings-listing-option-base` | computed `productSortingEntityCriteria` | Nothing, it was not used |
 | `sw-settings-language-list` | data `filterSidebarItem`, methods `registerFilterSidebarItem()` and `openFilterSidebar()` | Nothing, the list has no filter sidebar anymore |
@@ -2010,15 +1995,8 @@ These members of the promotion module were removed:
 
 | Component | Removed |
 |---|---|
-| `sw-promotion-v2-cart-condition-form`, `sw-promotion-discount-component` | computed `ruleFilter` |
-| `sw-promotion-v2-settings-rule-selection`, `sw-promotion-v2-settings-trigger` | computed `ruleCriteria` |
-| `sw-promotion-v2-conditions` | computed `personaRuleFilter`, `cartConditionsRuleFilter` and `orderConditionsFilter` |
 | `sw-promotion-discount-component` | computed `maxValueAdvancedPricesTooltip` |
 | `sw-promotion-detail-discounts` | data `deleteDiscountId` and `repository` |
-| `sw-promotion-v2-empty-state-hero` | the component; the promotion list uses `mt-empty-state` |
-
-The removed rule criteria equal the default `ruleFilter` of `sw-select-rule-create`.
-Templates that pass them with `:rule-filter` can drop the binding.
 
 ## Behaviour changes behind the `v6.8.0.0` flag in the Administration
 
@@ -2091,7 +2069,7 @@ The Administration no longer ships Vuex.
 All core stores are Pinia stores, which you reach through `Shopware.Store`.
 The following APIs are removed:
 
-* `Shopware.State` and its factory `src/core/factory/state.factory.ts`, with `get()`, `getters`, `commit()`, `dispatch()`, `watch()`, `subscribe()`, `subscribeAction()`, `registerModule()`, `unregisterModule()`, `list()` and `_store`
+* `Shopware.State` and its factory `src/core/factory/state.factory.ts`
 * the `state` factory of the container, `Shopware.Application.getContainer('factory').state`
 * `$store` on components
 * the component helpers `mapVuexState`, `mapVuexGetters`, `mapVuexMutations` and `mapVuexActions` of `Shopware.Component.getComponentHelper()`
@@ -2117,9 +2095,7 @@ Replace them like this:
 `mapState` and `mapActions` come from `Shopware.Component.getComponentHelper()` as well.
 All of these Pinia APIs already exist in Shopware 6.7.
 
-The core Vuex modules became Pinia stores in 6.6 and 6.7.
-Most of them kept their id, for example `session`, `context` and `swProductDetail`.
-These ids changed:
+These core stores have a different id in Pinia; all others kept their Vuex id:
 
 | Vuex module | Pinia store |
 |---|---|
@@ -2188,10 +2164,8 @@ Override the blocks listed below instead.
 
 ## Migrating Options API overrides to the Composition API Extension System
 
-Earlier versions of this guide recommended `Shopware.Component.overrideComponentSetup()`, which is private now, see "Composition API extension system is no longer a public entry point".
-Overrides with `Shopware.Component.override()` keep working, so none of them has to change.
-Move calls of `overrideComponentSetup()` to an override SFC (`<component>.override.vue`), which is experimental (`@experimental stableVersion:v6.9.0 feature:ADMIN_COMPOSITION_API_EXTENSION_SYSTEM`).
-`src/Administration/Resources/app/administration/technical-docs/03-extensibility/08-native-overrides-on-twig-components.md` describes how to write one.
+`Shopware.Component.overrideComponentSetup()` is private now, see "Composition API extension system is no longer a public entry point".
+Move its calls to an experimental override SFC (`<component>.override.vue`) as described in `src/Administration/Resources/app/administration/technical-docs/03-extensibility/08-native-overrides-on-twig-components.md`.
 
 ## Removal of `loadConfigSettingGroups()` in `sw-product-detail-variants`
 
@@ -3192,8 +3166,6 @@ Changes in `sw-mail-template-index`:
 * `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
-The two lists read the search term from the route through the `listing` mixin (`this.term`).
-
 ## Removal of increment-based message queue notifications
 
 The indexing progress notifications in the Administration notification center have been removed without replacement.
@@ -3273,7 +3245,7 @@ The following APIs of the old preview are removed as well:
 
 - `mailService.testMailTemplate()`.
   Call `mailService.sendMailTemplate(recipient, recipient, mailTemplate, mailTemplateMedia, salesChannelId, true, documentIds, templateData, mailTemplateTypeId, mailTemplateId)` instead.
-  Pass the template data explicitly, at least `{}`, because `sendMailTemplate()` no longer falls back to `mailTemplate.mailTemplateType.templateData`.
+  Pass `templateData` explicitly, at least `{}`.
 - `mailService.buildRenderPreview()` and the route `/api/_action/mail-template/build`.
   Use `mailService.previewMailTemplate(mailTemplateId, entities, templateData, salesChannelId)` for a saved template or `mailService.simulateMailTemplate(templateParts, eventName, salesChannelId)` for unsaved content.
 - the computed `hasTemplateData` and the methods `mailPreviewContent()` and `replaceContent()` of `sw-mail-template-detail`, without replacement.

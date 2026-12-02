@@ -24,6 +24,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Larger batches for dynamic product group rebuilds
+
+Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
+With OpenSearch enabled, batches are limited by the configured `elasticsearch.index_settings.max_result_window`, which defaults to 10,000.
+Larger batches reduce query round trips and increase peak memory per batch.
+
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
@@ -315,12 +321,6 @@ The format comes from the new snippet `general.pagination.metaPageSuffix`, set i
 The notice SVGs are now `aria-hidden`, and the notice link is described by the notice's text, visually hidden and rendered by the new Twig filter `sw_legal_guarantee_notice_text`.
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
-
-### Larger batches for dynamic product group rebuilds
-
-Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
-With OpenSearch enabled, batches are limited by the configured `elasticsearch.index_settings.max_result_window`, which defaults to 10,000.
-Larger batches reduce query round trips and increase peak memory per batch.
 
 ### Modals and offcanvas move the keyboard focus to their first focusable element
 

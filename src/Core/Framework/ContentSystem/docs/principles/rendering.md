@@ -31,6 +31,7 @@ In code:
 - `WiringPlanner::plan()` validates `prePruneForest`.
 - `ContentRouteRenderingTest` pins that a wiring defect fails the render in FULL and in SKELETON.
 - `ProductListingComponentTest` pins that each item of the `product-card` slot marks its top-level elements with the item index and renders that item's values.
+- `ProductSliderComponentTest` pins the same for the slider's `product-card` slot, which loops over the whole loaded `products` collection in its iteration order.
 - See [pipeline-steps.md](../pipeline-steps.md).
 
 ## Structure is a function independent of rendering mode

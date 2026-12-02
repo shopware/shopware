@@ -417,6 +417,25 @@ class InlineMappingExpanderTest extends TestCase
         ], $expanded);
     }
 
+    /**
+     * On a product page the root source and the item source are both `product`, so only the token's own syntax
+     * tells the page's product from the current item.
+     */
+    #[TestDox('expands a root token against the page product and an item token of the same path against each item')]
+    public function testRootAndItemTokensOfTheSamePathResolveAgainstTheirOwnScope(): void
+    {
+        $element = $this->element(['text' => StoredValue::ofString('{{map:product.name}} / {{map:item@product.name}}')]);
+
+        $expanded = $this->expandForItems(
+            $element,
+            [new StubPathStruct(name: 'A'), new StubPathStruct(name: 'B')],
+            ['product' => new StubPathStruct(name: 'Page')],
+            'product',
+        );
+
+        static::assertSame([['text' => 'Page / A'], ['text' => 'Page / B']], $expanded);
+    }
+
     #[TestDox('removes only the token of an item whose value is missing, null or has no text form, and substitutes an empty string')]
     public function testAnItemValueWithoutTextRemovesOnlyItsToken(): void
     {

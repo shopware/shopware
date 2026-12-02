@@ -48,7 +48,7 @@ class ProductCardComponentTest extends TestCase
 
     /**
      * Only the type's `defaultMapping` makes a card in the listing's repeated `product-card` slot show the product of
-     * its own listing entry without configuration.
+     * its own listing item without configuration.
      */
     public function testTakesItsProductFromTheCurrentItemOrThePageByDefault(): void
     {

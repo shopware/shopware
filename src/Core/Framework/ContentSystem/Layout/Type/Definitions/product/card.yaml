@@ -9,9 +9,9 @@ meta:
   copilot:
     summary: "Standard product card of one product, with slots to add or replace its parts."
     hints:
-      - "Place it in the product-card slot of a Product Listing; each card then shows the product of its own listing entry without configuration."
+      - "Place it in the product-card slot of a Product Listing or a Product Slider; each card then shows the product of its own listing item or slider item without configuration."
       - "On a product detail page the card shows the page's product. Elsewhere select the product manually."
-      - "Fill a slot such as footer-bottom to add content to the card. Inside a product listing, a Text with an item token like {{map:item@product.productNumber}} there shows the value of each card's product."
+      - "Fill a slot such as footer-bottom to add content to the card. Inside a product listing or a product slider, a Text with an item token like {{map:item@product.productNumber}} there shows the value of each card's product."
       - "The card keeps its own layout setting when the shopper switches the listing to the list view."
       - "Without a product the card renders a placeholder and none of its slots."
 
@@ -21,7 +21,7 @@ properties:
     required: false
     title: "Product"
     titleSnippet: "sw-experience-studio.elements.product-card.product.title"
-    description: "Hydrated product the card shows. Defaults to the current item inside the product-card slot of a product listing and to the page's product on a product detail page, and can be mapped or selected manually. A card inserted as a Product Card loads a manually selected product with the groups of its variant options, which the variant summary names; a card that replaced another element keeps that element's data requirement and may show no variant summary. Optional because a product may be unavailable; without a product, the component renders a placeholder card and none of its slots."
+    description: "Hydrated product the card shows. Defaults to the current item inside the product-card slot of a product listing or a product slider and to the page's product on a product detail page, and can be mapped or selected manually. A card inserted as a Product Card loads a manually selected product with the groups of its variant options, which the variant summary names. Optional because a product may be unavailable; without a product, the component renders a placeholder card and none of its slots."
     resolvedBy:
       loader: entity
       config:
@@ -59,7 +59,7 @@ properties:
 
   showTaxInfo:
     type: boolean
-    title: "Show Tax Info"
+    title: "Show tax info"
     titleSnippet: "sw-experience-studio.elements.product-card.showTaxInfo.title"
     description: "Render the tax/shipping information link below the price of the default price content."
     default: false
@@ -68,7 +68,7 @@ properties:
 
   border:
     type: boolean
-    title: "Show Border"
+    title: "Show border"
     titleSnippet: "sw-experience-studio.elements.product-card.border.title"
     description: "Draw a border around the card and pad its content."
     default: false
@@ -77,7 +77,7 @@ properties:
 
   rounded:
     type: boolean
-    title: "Rounded Corners"
+    title: "Rounded corners"
     titleSnippet: "sw-experience-studio.elements.product-card.rounded.title"
     description: "Round the corners of the card and of its buttons."
     default: false

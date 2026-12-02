@@ -947,6 +947,12 @@ class InfoControllerTest extends TestCase
             array_map(static fn (array $slot): array => [$slot['name'], $slot['repeat']], $typesByName['Sw:Product:Listing']['slots']),
         );
 
+        static::assertArrayHasKey('Sw:Product:Slider', $typesByName);
+        static::assertSame(
+            [['product-card', ['over' => 'products', 'as' => 'product']]],
+            array_map(static fn (array $slot): array => [$slot['name'], $slot['repeat']], $typesByName['Sw:Product:Slider']['slots']),
+        );
+
         // A type with no registered specification carries an empty map, encoded as {} on the wire.
         static::assertArrayHasKey('Sw:Content:Text', $typesByName);
         static::assertSame([], $typesByName['Sw:Content:Text']['bindingSpecifications']);

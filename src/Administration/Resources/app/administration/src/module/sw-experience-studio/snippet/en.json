@@ -787,13 +787,13 @@
           }
         },
         "showTaxInfo": {
-          "title": "Show Tax Info"
+          "title": "Show tax info"
         },
         "border": {
-          "title": "Show Border"
+          "title": "Show border"
         },
         "rounded": {
-          "title": "Rounded Corners"
+          "title": "Rounded corners"
         },
         "slots": {
           "header-top": {
@@ -1040,6 +1040,12 @@
         },
         "showScrollbar": {
           "title": "Show Scrollbar"
+        },
+        "slots": {
+          "product-card": {
+            "title": "Product card",
+            "description": "Replaces the default product card of each product in the slider with your own elements."
+          }
         }
       },
       "product-variant-selection": {

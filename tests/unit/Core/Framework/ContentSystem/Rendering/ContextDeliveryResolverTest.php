@@ -14,6 +14,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaEntity;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -966,6 +967,67 @@ class ContextDeliveryResolverTest extends TestCase
             [['title' => 'A'], ['title' => 'B']],
             array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('box')->itemDeliveries),
         );
+    }
+
+    /**
+     * The product slider's loader resolves its products as an entity collection keyed by id, and its template loops
+     * over that collection, so item `i` must be the `i`-th entity of its iteration, not of any id order.
+     */
+    #[TestDox('takes the items of a loaded entity collection in its iteration order')]
+    public function testItemsOfALoadedEntityCollectionFollowItsIterationOrder(): void
+    {
+        $products = new SalesChannelProductCollection();
+        foreach (['ff' => 'Last id', '00' => 'First id'] as $idDigits => $name) {
+            $product = new SalesChannelProductEntity();
+            $product->setId(str_repeat($idDigits, 16));
+            $product->setName($name);
+            $products->add($product);
+        }
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('box', 'product.name')])],
+            ['listing' => ['products' => $products]],
+            [],
+            new RenderingCacheContext(),
+            null,
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(
+            [['title' => 'Last id'], ['title' => 'First id']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('box')->itemDeliveries),
+        );
+    }
+
+    /**
+     * On a product page the root source and the item source are both `product` and offer the same source, so only
+     * the stored scope tells the page's product from the current item.
+     */
+    #[TestDox('resolves an item mapping against each item and a root mapping in the same slot against the page product')]
+    public function testRootAndItemMappingsOfTheSameSourceResolveAgainstTheirOwnScope(): void
+    {
+        $rootMapped = StoredElementBuilder::create('Sw:Box', 'root-box')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+
+        $index = $this->itemResolver()->resolve(
+            [$this->listing([$this->itemMappedBox('item-box', 'product.name'), $rootMapped])],
+            ['listing' => ['products' => [new StubPathStruct(name: 'A'), new StubPathStruct(name: 'B')]]],
+            ['product' => new StubPathStruct(name: 'Page')],
+            new RenderingCacheContext(),
+            'product',
+            inlineMappings: new InlineMappingMetadata(),
+            expansionBudget: new InlineMappingExpansionBudget(),
+        );
+
+        static::assertSame(
+            [['title' => 'A'], ['title' => 'B']],
+            array_map(static fn (ItemDelivery $delivery): array => $delivery->context, $index->deliveryFor('item-box')->itemDeliveries),
+        );
+        static::assertSame([], $index->deliveryFor('item-box')->context);
+        static::assertSame(['title' => 'Page'], $index->deliveryFor('root-box')->context);
+        static::assertSame([], $index->deliveryFor('root-box')->itemDeliveries);
     }
 
     #[TestDox('walks no collection for a repeated slot whose content reads no item')]

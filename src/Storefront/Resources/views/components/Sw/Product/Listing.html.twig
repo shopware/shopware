@@ -87,6 +87,7 @@
                     :margin="{ xs: '0 0 24px 0', sm: '0 0 24px 0', md: '0 0 24px 0', lg: '0 0 24px 0', xl: '0 0 24px 0', xxl: '0 0 24px 0' }"
                     :gridLayout="listingGrid"
                     gap="16">
+                    {#~ SYNC-WITH: ContextDeliveryResolver::itemSequence() builds the product-card item sequence from `listing`, which this loop must walk unfiltered. #}
                     {% for product in listing.entities.elements %}
                         {% set productCard %}
                             <twig:Slot name="product-card" :itemIndex="loop.index0">

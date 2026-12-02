@@ -1040,6 +1040,12 @@
         },
         "showScrollbar": {
           "title": "Scrollleiste anzeigen"
+        },
+        "slots": {
+          "product-card": {
+            "title": "Produktkarte",
+            "description": "Ersetzt die Standard-Produktkarte jedes Produkts im Slider durch Deine eigenen Elemente."
+          }
         }
       },
       "product-variant-selection": {

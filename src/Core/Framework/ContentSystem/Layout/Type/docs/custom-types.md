@@ -159,15 +159,16 @@ slots:
 ```
 
 `over` names a top-level property of the same type that holds the collection.
+The element may receive that value as context, as `Sw:Product:Listing` receives its `listing` from the page, or load it through the property's own `resolvedBy` loader, as `Sw:Product:Slider` loads its `products`.
 `as` names the item source inside the slot: the source whose [mapping catalogue](../../../Mapping/README.md#item-mappings) applies to the current item, such as `product` for the candidates `ProductMappingCandidateProvider` offers.
 An `as` for which no provider offers candidates offers nothing inside the slot; it is not a load error.
 Both are required, non-blank and free of dots, and the type load fails with `ELEMENT_TYPE_LOAD_FAILED` otherwise.
 
 `repeat` only describes the loop.
 The template performs it, so the declaration and the template must agree.
-The items are the entries of the element's value under `over`, in iteration order: the entities of an `EntitySearchResult` through `getEntities()`, the values of an array, or the iteration of any other `Traversable`.
+The items are the entries of the element's value under `over` after loading and delivery, in iteration order: the entities of an `EntitySearchResult` through `getEntities()`, the values of an array, or the iteration of any other `Traversable`, such as an `EntityCollection` keyed by id.
 Any other value has no items.
-The template loops over the same sequence in the same order, renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
+The template loops over the same sequence in the same order, without skipping or slicing items, renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
 
 ```twig
 {% for product in listing.entities.elements %}
@@ -199,11 +200,20 @@ A placed card renders its authored `layout`: in the list view the grid has one c
 A card's declared binding loads a manually selected product with `options.group`, which the variant summary needs.
 A card created by [replacing](../../../Mutation/docs/replace-element.md#the-default-overlay) an element whose data requirement already wires `product`, such as a `Sw:Product:PriceDisplay` with a selected product, keeps that carried requirement without the association, so its variant summary stays empty.
 
+`Sw:Product:Slider` is the reference for a collection the element loads itself.
+Its `product-card` slot repeats over `products`, which the `entity_collection` loader resolves from the selected `productIds`, so the item sequence follows the loaded collection.
+A partial render of slot content that reads the current item, through an item mapping or an item token, keeps the slider and runs its loader.
+The template renders the slot inside each slider item, so everything placed there forms one slider item per product, whatever the number of top-level elements.
+An empty slot renders the slider's default card.
+
 An item carries only what the element's collection loaded; neither an item mapping nor an element inside the slot loads more.
 The category page loads the listing's products with the associations of the default product card: the cover with its media and thumbnails, and the manufacturer.
 Inside a listing item, `product.media` therefore resolves to no value, a `Sw:Product:Manufacturer` shows no logo, and a `Sw:Product:Properties` shows no properties.
+The slider's loader loads the scalars, the cover with its media and the calculated prices of each product.
+It loads neither the manufacturer, nor `media`, nor the properties, nor the option groups, so inside a slider item `product.media` resolves to no value, a `Sw:Product:Manufacturer` shows nothing, a `Sw:Product:Properties` shows no properties, and a Product Card, like the slider's default card, shows no variant summary.
 With `core.listing.partialDataLoading` on, the category listing loads no description and no keywords, so `product.description` and `product.keywords` resolve to null inside a listing item.
 A property mapped to either then renders empty instead of its authored value, and an item token for either is removed.
+The slider loads both regardless of that setting.
 
 `Sw:Product:VariantSelection` inside a repeated slot renders without configurator options, because the variant options are loaded for the product of the shared properties only.
 

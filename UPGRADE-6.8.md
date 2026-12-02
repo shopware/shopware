@@ -2079,19 +2079,7 @@ Set `integration.admin` on the entity before you save it; the repository needs t
 
 `Shopware.Service('validationService').email()` is removed.
 Use `Shopware.Service('validationApiService').validateEmailAddress(value)` instead.
-It returns a promise and validates the address on the server through `POST /api/_action/validation/email`, so the calling code has to become async:
-
-```javascript
-// Before
-if (!this.validationService.email(this.email)) {
-    return;
-}
-
-// After
-if (!(await Shopware.Service('validationApiService').validateEmailAddress(this.email))) {
-    return;
-}
-```
+It returns a promise and validates the address on the server through `POST /api/_action/validation/email`, so the calling code has to become async.
 
 The `email` rule of the `validation` mixin goes away with the method.
 A component that uses the mixin, like `sw-vector-field`, and gets `validation="email"` then always reports the value as invalid.
@@ -2200,123 +2188,10 @@ Override the blocks listed below instead.
 
 ## Migrating Options API overrides to the Composition API Extension System
 
-`Shopware.Component.override()` keeps working in 6.8.
-No core component is a native setup SFC in 6.8, so no override has to change.
-Earlier versions of this guide recommended `Shopware.Component.overrideComponentSetup()`.
-That function is private now, see "Composition API extension system is no longer a public entry point".
-Move calls of it to an override SFC as shown below.
-
-If you want to write an override with the Composition API, write a native override SFC.
-A file named `<component>.override.vue` below the `src` folder of your Administration code overrides the component `<component>`.
-The build registers the file, so you do not import it anywhere.
-It works for components that are registered with the component factory, like every core component, and for native setup components.
-
-> **Note:** Native setup SFCs and override SFCs are experimental (`@experimental stableVersion:v6.9.0 feature:ADMIN_COMPOSITION_API_EXTENSION_SYSTEM`).
-
-### Before: Options API override
-
-```javascript
-Shopware.Component.override('sw-product-list', {
-    computed: {
-        productColumns() {
-            return [...this.$super('productColumns'), { property: 'manufacturerNumber', label: 'Manufacturer number' }];
-        },
-    },
-
-    methods: {
-        async getList() {
-            await this.$super('getList');
-            await this.loadAcmeRatings();
-        },
-
-        async loadAcmeRatings() {
-            // ...
-        },
-    },
-});
-```
-
-### After: override SFC
-
-```vue
-<!-- src/extension/sw-product-list/sw-product-list.override.vue -->
-<script setup>
-import { computed } from 'vue';
-
-const previousState = useSwPreviousState();
-
-// data and computed properties of the component arrive as read-only refs
-const productColumns = computed(() => [
-    ...previousState.productColumns.value,
-    { property: 'manufacturerNumber', label: 'Manufacturer number' },
-]);
-
-// methods arrive as functions
-async function getList() {
-    await previousState.getList();
-    await loadAcmeRatings();
-}
-
-async function loadAcmeRatings() {
-    // ...
-}
-
-// only the bindings listed here replace the ones of the component
-swDefineOverride({ productColumns, getList });
-</script>
-```
-
-### Key differences
-
-| Concept | `Shopware.Component.override()` | `<component>.override.vue` |
-|---|---|---|
-| Original computed or data | `this.$super('productColumns')` | `previousState.productColumns.value` |
-| Original method | `this.$super('getList')` | `previousState.getList()` |
-| Replacing a member | Same key in `computed` or `methods` | List the binding in `swDefineOverride({ … })` |
-| Own state | `data()` | `ref()` / `reactive()` |
-| Accessing props | `this.myProp` | `useSwProps().myProp` |
-| Emitting events | `this.$emit(...)` | `useSwContext().emit(...)` |
-| Changing the template | Twig `{% block %}` | `<sw-block extends="…">` in the `<template>` of the SFC |
-
-`previousState` is read-only.
-To change a value, return a new binding through `swDefineOverride()` instead of writing to `previousState`.
-
-### TypeScript: typing the override
-
-`useSwPreviousState()` takes the type of the previous state as a type argument:
-
-```vue
-<script setup lang="ts">
-import { computed, type ComputedRef } from 'vue';
-
-type Column = { property: string; label: string };
-
-const previousState = useSwPreviousState<{
-    productColumns: ComputedRef<Column[]>;
-    getList: () => Promise<void>;
-}>();
-
-const productColumns = computed(() => [
-    ...previousState.productColumns.value,
-    { property: 'manufacturerNumber', label: 'Manufacturer number' },
-]);
-
-swDefineOverride({ productColumns });
-</script>
-```
-
-### Unsupported Options API patterns
-
-The following patterns have no direct equivalent in an override SFC and must be restructured:
-
-| Pattern | Alternative |
-|---|---|
-| `provide` | Not supported in overrides; move `provide` into the component itself |
-| `components` / `directives` | Register globally via `Shopware.Component.register()` / `Shopware.Directive.register()` |
-| `render()` function | Not supported in overrides |
-| Dot-notation watch paths (`'a.b.c'`) | Use a `computed` to extract the nested value, then `watch` the computed ref |
-
-See `src/Administration/Resources/app/administration/technical-docs/03-extensibility/07-native-setup-authoring.md` and `08-native-overrides-on-twig-components.md` for the details.
+Earlier versions of this guide recommended `Shopware.Component.overrideComponentSetup()`, which is private now, see "Composition API extension system is no longer a public entry point".
+Overrides with `Shopware.Component.override()` keep working, so none of them has to change.
+Move calls of `overrideComponentSetup()` to an override SFC (`<component>.override.vue`), which is experimental (`@experimental stableVersion:v6.9.0 feature:ADMIN_COMPOSITION_API_EXTENSION_SYSTEM`).
+`src/Administration/Resources/app/administration/technical-docs/03-extensibility/08-native-overrides-on-twig-components.md` describes how to write one.
 
 ## Removal of `loadConfigSettingGroups()` in `sw-product-detail-variants`
 

@@ -68,12 +68,6 @@
             "major"
         ]
     },
-    "orderApiService.toggleAutomaticPromotions() is deprecated. Use `applyAutomaticPromotions` instead.": {
-        "src/module/sw-order/component/sw-order-promotion-field/index.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.": {
         "sw-bulk-edit-save-modal-process": [
             "default"
@@ -176,56 +170,6 @@
     },
     "sw-order-list.updateCriteria() is deprecated. Use listing mixin implementation directly.": {
         "src/module/sw-order/page/sw-order-list/sw-order-list.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.automaticPromotions is deprecated. Will be removed without replacement.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
-            "default",
-            "major"
-        ],
-        "sw-order-promotion-field": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.createdComponent() is deprecated. Will be removed without replacement.": {
-        "sw-order-promotion-field": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.deleteAutomaticPromotions() is deprecated. Will be removed without replacement. See `applyAutomaticPromotions` for an alternative.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.emitLoadingChange() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.handleUnsavedOrderChangesResponse() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.hasAutomaticPromotions is deprecated. Will be removed without replacement.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
-            "default",
-            "major"
-        ],
-        "sw-order-promotion-field": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-promotion-field.toggleAutomaticPromotions() is deprecated. Will be removed without replacement. See `applyAutomaticPromotions` for an alternative.": {
-        "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": [
             "default",
             "major"
         ]

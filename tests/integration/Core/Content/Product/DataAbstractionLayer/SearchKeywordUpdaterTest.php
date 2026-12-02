@@ -295,6 +295,39 @@ class SearchKeywordUpdaterTest extends TestCase
         $this->assertKeywords($ids->get('1000'), $ids->get('language'), []);
     }
 
+    public function testLongKeywordsCanBeWrittenThroughDal(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $keyword = str_repeat('ä', 499) . 'b';
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('Product')->build(),
+        ], $context);
+
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+
+        static::getContainer()->get('product_search_keyword.repository')->create([[
+            'id' => $ids->get('keyword'),
+            'productId' => $ids->get('product'),
+            'languageId' => Defaults::LANGUAGE_SYSTEM,
+            'keyword' => $keyword,
+            'ranking' => 100,
+        ]], $context);
+
+        static::getContainer()->get('product_keyword_dictionary.repository')->create([[
+            'id' => $ids->get('dictionary'),
+            'languageId' => Defaults::LANGUAGE_SYSTEM,
+            'keyword' => $keyword,
+        ]], $context);
+
+        static::assertSame($keyword, $this->connection->fetchOne('SELECT keyword FROM product_search_keyword WHERE id = ?', [Uuid::fromHexToBytes($ids->get('keyword'))]));
+        $dictionary = static::getContainer()->get('product_keyword_dictionary.repository')->search(new Criteria([['id' => $ids->get('dictionary'), 'languageId' => Defaults::LANGUAGE_SYSTEM]]), $context)->first();
+        static::assertNotNull($dictionary);
+        static::assertSame($keyword, $dictionary->get('keyword'));
+        static::assertSame('b' . str_repeat('ä', 499), $dictionary->get('reversed'));
+    }
+
     public function testReindexUsesFallbackAfterTranslationIsDeleted(): void
     {
         $ids = new IdsCollection();

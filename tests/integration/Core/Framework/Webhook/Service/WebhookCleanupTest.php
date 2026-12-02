@@ -174,6 +174,44 @@ class WebhookCleanupTest extends TestCase
         );
     }
 
+    public function testRemoveOldLogsAlsoRemovesTheDeliveryRowLeftBehindByAFinishedLog(): void
+    {
+        $this->connection = static::getContainer()->get(Connection::class);
+
+        $mockedDate = new \DateTimeImmutable('2026-04-15 12:00:00');
+        $systemConfigService = new StaticSystemConfigService([
+            'core.webhook.entryLifetimeSeconds' => 3600,
+        ]);
+
+        $webhookId = Uuid::fromHexToBytes(WebhookBuilder::withoutOwner()->insert($this->connection));
+        $eventLogId = Uuid::randomBytes();
+        $finishedAt = $mockedDate->modify('-2 hours')->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $this->connection->insert('webhook_event_log', [
+            'id' => $eventLogId,
+            'delivery_status' => WebhookEventLogDefinition::STATUS_SUCCESS,
+            'event_name' => 'product.written',
+            'webhook_name' => 'finished-hook',
+            'url' => 'https://example.com/webhook',
+            'created_at' => $finishedAt,
+        ]);
+        $this->connection->insert('webhook_delivery', [
+            'webhook_event_log_id' => $eventLogId,
+            'webhook_id' => $webhookId,
+            'partition_key' => Hasher::hashBinary('finished-leftover', 'xxh128'),
+            'delivery_status' => WebhookEventLogDefinition::STATUS_QUEUED,
+            'execution_count' => 0,
+            'created_at' => $finishedAt,
+        ]);
+
+        $cleanup = new WebhookCleanup($systemConfigService, $this->connection, static::getContainer()->get(StreamLockService::class), new MockClock($mockedDate));
+        $cleanup->removeOldLogs();
+
+        static::assertFalse(
+            (bool) $this->connection->fetchOne('SELECT 1 FROM webhook_delivery WHERE webhook_event_log_id = :id', ['id' => $eventLogId]),
+            'the event-log cleanup cascades to the delivery row'
+        );
+    }
+
     private function insertLog(string $name, string $createdAt, string $status): void
     {
         $this->connection->insert('webhook_event_log', [

@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\AppLocaleProvider;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Hmac\RequestSigner;
@@ -315,6 +316,26 @@ class WebhookClientTest extends TestCase
         static::assertSame('Connection refused', $results['hook1']->errorMessage);
         static::assertTrue($results['hook2']->successful());
         static::assertSame(200, $results['hook2']->statusCode);
+    }
+
+    public function testSendBatchTurnsARefusedRequestIntoAFailedResultForThatWebhookOnly(): void
+    {
+        $mockHandler = new MockHandler([new Response(200, [], '{}')]);
+        $client = $this->createClient($mockHandler);
+
+        $results = $client->sendBatch([
+            'refused' => $this->createWebhookRequest(url: 'https://10.0.0.10/webhook'),
+            'allowed' => $this->createWebhookRequest(url: 'https://example.com/webhook'),
+        ]);
+
+        static::assertCount(2, $results);
+        static::assertFalse($results['refused']->successful());
+        static::assertNull($results['refused']->statusCode);
+        static::assertInstanceOf(AppException::class, $results['refused']->exception);
+        static::assertSame(AppException::APP_SYSTEM_REQUEST_NOT_ALLOWED, $results['refused']->exception->getErrorCode());
+        static::assertTrue($results['allowed']->successful());
+        static::assertSame(200, $results['allowed']->statusCode);
+        static::assertCount(0, $mockHandler, 'only the allowed request is sent');
     }
 
     public function testSendBatchWithEmptyListDoesNothing(): void

@@ -85,7 +85,30 @@ async function createWrapper(criteria, repository) {
 }
 
 describe('components/sw-entity-single-select load selected', () => {
-    it('should load a value set from outside without the search term and page of the last search', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should load a value set from outside without the search term and page of the last search',
+        async () => {
+            const criteria = new Criteria(1, 25);
+            const repository = createRepository();
+            const wrapper = await createWrapper(criteria, repository);
+            await flushPromises();
+
+            criteria.setTerm('Entity 3');
+            criteria.setPage(2);
+
+            await wrapper.setProps({ value: 'entity28' });
+            await flushPromises();
+
+            expect(wrapper.emitted('update:value')).toBeUndefined();
+            expect(wrapper.get('.sw-entity-single-select__selection-text').text()).toBe('Entity 28');
+            expect(repository.requestedCriteria.at(-1)).not.toBe(criteria);
+            expect(criteria.term).toBe('Entity 3');
+            expect(criteria.page).toBe(2);
+            expect(criteria.ids).toEqual([]);
+        },
+    );
+
+    it.deprecated('v6.8.0.0')('should load a value set from outside with the criteria of the last search', async () => {
         const criteria = new Criteria(1, 25);
         const repository = createRepository();
         const wrapper = await createWrapper(criteria, repository);
@@ -97,11 +120,8 @@ describe('components/sw-entity-single-select load selected', () => {
         await wrapper.setProps({ value: 'entity28' });
         await flushPromises();
 
-        expect(wrapper.emitted('update:value')).toBeUndefined();
-        expect(wrapper.get('.sw-entity-single-select__selection-text').text()).toBe('Entity 28');
-        expect(repository.requestedCriteria.at(-1)).not.toBe(criteria);
-        expect(criteria.term).toBe('Entity 3');
-        expect(criteria.page).toBe(2);
-        expect(criteria.ids).toEqual([]);
+        expect(repository.requestedCriteria.at(-1).term).toBe('Entity 3');
+        expect(repository.requestedCriteria.at(-1).page).toBe(2);
+        expect(wrapper.emitted('update:value')).toEqual([[null]]);
     });
 });

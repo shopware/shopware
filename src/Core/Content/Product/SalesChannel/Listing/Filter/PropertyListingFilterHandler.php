@@ -152,7 +152,9 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             );
         }
 
-        $groupOrFilters = $this->buildGroupOrFilters($ids);
+        $reduceAggregations = RequestParamHelper::get($request, 'reduce-aggregations') !== null;
+        $selectedOptions = $this->fetchSelectedOptions($ids, $reduceAggregations);
+        $groupOrFilters = $this->buildGroupOrFilters($selectedOptions);
         $postFilter = new AndFilter(array_values($groupOrFilters));
 
         /*
@@ -161,7 +163,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
          * — initial page load, deep-linked URL with `properties=...`, search API consumer — we
          * keep the legacy unconstrained aggregations so the full property tree renders.
          */
-        if (RequestParamHelper::get($request, 'reduce-aggregations') === null) {
+        if (!$reduceAggregations) {
             return new Filter(
                 'properties',
                 true,
@@ -182,7 +184,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         return new Filter(
             'properties',
             true,
-            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->fetchGroupsToSkip(array_keys($groupOrFilters))),
+            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->collectGroupsToSkip($selectedOptions)),
             $postFilter,
             $ids,
             true
@@ -226,21 +228,13 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      * OR-within-group filter per group. The map is keyed by property-group-id so callers can
      * cheaply look up "the filter for group X" when building group-aware aggregations.
      *
-     * @param list<string> $ids
+     * @param list<array<string, mixed>> $selectedOptions
      *
      * @return array<string, OrFilter>
      */
-    private function buildGroupOrFilters(array $ids): array
+    private function buildGroupOrFilters(array $selectedOptions): array
     {
-        $grouped = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id
-             FROM property_group_option
-             WHERE id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($ids)],
-            ['ids' => ArrayParameterType::BINARY]
-        );
-
-        $grouped = FetchModeHelper::group($grouped, static fn ($row): string => (string) $row['id']);
+        $grouped = FetchModeHelper::group($selectedOptions, static fn ($row): string => (string) $row['id']);
 
         $groupOrFilters = [];
         foreach ($grouped as $propertyGroupId => $optionIds) {
@@ -251,6 +245,37 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         }
 
         return $groupOrFilters;
+    }
+
+    /**
+     * @param list<string> $ids
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchSelectedOptions(array $ids, bool $withGroupUsage): array
+    {
+        $groupUsage = '';
+        if ($withGroupUsage) {
+            $groupUsage = ',
+                NOT EXISTS (
+                    SELECT 1 FROM property_group_option AS group_option
+                    INNER JOIN product_property ON product_property.property_group_option_id = group_option.id
+                    WHERE group_option.property_group_id = property_group_option.property_group_id
+                ) AS without_properties,
+                NOT EXISTS (
+                    SELECT 1 FROM property_group_option AS group_option
+                    INNER JOIN product_option ON product_option.property_group_option_id = group_option.id
+                    WHERE group_option.property_group_id = property_group_option.property_group_id
+                ) AS without_options';
+        }
+
+        return $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupUsage . '
+             FROM property_group_option
+             WHERE id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($ids)],
+            ['ids' => ArrayParameterType::BINARY]
+        );
     }
 
     /**
@@ -288,7 +313,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         $optionWhitelist = $groupIdWhitelist
             ? [new EqualsAnyFilter('product.options.groupId', $groupIdWhitelist)]
             : [];
-        $whitelistedGroups = $groupIdWhitelist ? array_flip(array_map(strtolower(...), $groupIdWhitelist)) : null;
 
         $aggregations = [
             new FilterAggregation(
@@ -304,10 +328,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         ];
 
         foreach ($groupOrFilters as $propertyGroupId => $_) {
-            if ($whitelistedGroups !== null && !isset($whitelistedGroups[$propertyGroupId])) {
-                continue;
-            }
-
             $otherGroupFilters = $groupOrFilters;
             unset($otherGroupFilters[$propertyGroupId]);
             $otherGroupFilters = array_values($otherGroupFilters);
@@ -341,41 +361,22 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     }
 
     /**
-     * @param list<string> $groupIds
+     * @param list<array<string, mixed>> $selectedOptions
      *
      * @return array{properties: array<string, true>, options: array<string, true>}
      */
-    private function fetchGroupsToSkip(array $groupIds): array
+    private function collectGroupsToSkip(array $selectedOptions): array
     {
-        $rows = $this->connection->fetchAllAssociativeIndexed(
-            'SELECT LOWER(HEX(property_group.id)) AS id,
-                property_group.filterable,
-                NOT EXISTS (
-                    SELECT 1 FROM property_group_option
-                    INNER JOIN product_property ON product_property.property_group_option_id = property_group_option.id
-                    WHERE property_group_option.property_group_id = property_group.id
-                ) AS without_properties,
-                NOT EXISTS (
-                    SELECT 1 FROM property_group_option
-                    INNER JOIN product_option ON product_option.property_group_option_id = property_group_option.id
-                    WHERE property_group_option.property_group_id = property_group.id
-                ) AS without_options
-             FROM property_group
-             WHERE property_group.id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($groupIds)],
-            ['ids' => ArrayParameterType::BINARY]
-        );
-
         $skip = ['properties' => [], 'options' => []];
-        foreach ($rows as $groupId => $row) {
-            $filterable = (bool) $row['filterable'];
+        foreach ($selectedOptions as $option) {
+            $groupId = (string) $option['property_group_id'];
 
-            if (!$filterable || (bool) $row['without_properties']) {
-                $skip['properties'][(string) $groupId] = true;
+            if ((bool) $option['without_properties']) {
+                $skip['properties'][$groupId] = true;
             }
 
-            if (!$filterable || (bool) $row['without_options']) {
-                $skip['options'][(string) $groupId] = true;
+            if ((bool) $option['without_options']) {
+                $skip['options'][$groupId] = true;
             }
         }
 

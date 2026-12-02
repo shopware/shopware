@@ -343,8 +343,10 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
             Shopware.Component.getOverrideRegistry().delete('sw-settings-number-range-detail');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
-        /** @characterization */
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() on load and after the type changed', async () => {
             const loadSalesChannels = jest.fn();
             Shopware.Component.override('sw-settings-number-range-detail', {
@@ -367,8 +369,10 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
             expect(deprecations).not.toHaveTriggered('sw-settings-number-range-detail.loadSalesChannels() is deprecated');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
-        /** @characterization */
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')('waits for an asynchronous override of loadSalesChannels() while loading', async () => {
             let resolveSalesChannels;
             Shopware.Component.override('sw-settings-number-range-detail', {

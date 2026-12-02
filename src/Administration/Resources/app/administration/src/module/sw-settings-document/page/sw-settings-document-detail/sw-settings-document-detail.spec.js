@@ -939,8 +939,10 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
             Shopware.Component.getOverrideRegistry().delete('sw-settings-document-detail');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `documentBaseConfigSalesChannelRepository`.
-        /** @characterization */
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `documentBaseConfigSalesChannelRepository`.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')(
             'loads and creates the sales channel options through an override of the repository',
             async () => {

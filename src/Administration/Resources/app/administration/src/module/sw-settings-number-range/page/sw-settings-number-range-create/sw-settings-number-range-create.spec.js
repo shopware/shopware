@@ -270,8 +270,10 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-crea
             Shopware.Component.getOverrideRegistry().delete('sw-settings-number-range-create');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
-        /** @characterization */
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() after the type changed', async () => {
             const loadSalesChannels = jest.fn();
             Shopware.Component.override('sw-settings-number-range-create', {

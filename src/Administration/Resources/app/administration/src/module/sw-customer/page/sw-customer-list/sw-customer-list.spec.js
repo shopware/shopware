@@ -405,8 +405,10 @@ describe('module/sw-customer/page/sw-customer-list', () => {
             Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria()`.
-        /** @characterization */
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria()`.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')(
             'passes the criteria of the sidebar filter panel to an override of updateCriteria()',
             async () => {

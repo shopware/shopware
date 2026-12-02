@@ -42,12 +42,6 @@
     "The old usage of \"sw-popover\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-floating-ui\" instead.": {
         "sw-colorpicker-deprecated > sw-popover": [
             "default"
-        ],
-        "sw-condition-unit-menu > sw-popover": [
-            "default"
-        ],
-        "sw-media-field > sw-popover": [
-            "default"
         ]
     },
     "The old usage of \"sw-skeleton-bar\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-skeleton-bar\" instead.": {
@@ -581,10 +575,6 @@
     },
     "systemConfigApiService.getConfig() is deprecated. Use `getSchema` instead.": {
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/index.js": [
-            "default",
-            "major"
-        ],
-        "sw-media-quickinfo": [
             "default",
             "major"
         ]

@@ -1108,6 +1108,13 @@ The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## Persistent search configuration cache removed
+
+`CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Its service registration was removed; move existing service references and decorators to `SearchConfigLoader`.
+Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
+Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
+
 ## Removal of default value for `serializer` parameter in `#[Serialized]`field attribute
 
 The default value for the `serializer` parameter in the `#[Serialized]` field attribute was removed.
@@ -1847,6 +1854,11 @@ Its sync requests queue the indexing of the products they write, so extensions s
 ## Deprecated `sw-media-upload-v2.getUploadFailureMessage()`
 
 The `getUploadFailureMessage()` method on `sw-media-upload-v2` is deprecated and will be removed without replacement. Upload failure notifications are handled centrally by `sw-upload-status`; extensions should stop calling or overriding this method.
+
+## Removed `sw-media-field.popoverConfig`
+
+The `popoverConfig` computed property of `sw-media-field` was removed without replacement.
+The media picker renders in `mt-floating-ui`, which positions itself and does not read a popover configuration.
 
 ## Deprecated state select styling members in the order module
 

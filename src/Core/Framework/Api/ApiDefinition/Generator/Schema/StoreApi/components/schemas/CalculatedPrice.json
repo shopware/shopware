@@ -43,6 +43,7 @@
                         }
                     },
                     "referencePrice": {
+                        "type": "object",
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/CartPriceReference"
@@ -51,6 +52,7 @@
                         "nullable": true
                     },
                     "listPrice": {
+                        "type": "object",
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/CartListPrice"

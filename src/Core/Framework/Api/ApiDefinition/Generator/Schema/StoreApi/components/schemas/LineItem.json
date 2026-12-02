@@ -91,6 +91,7 @@
                                 }
                             },
                             "listPrice": {
+                                "type": "object",
                                 "allOf": [
                                     {
                                         "$ref": "#/components/schemas/CartListPrice"
@@ -102,6 +103,7 @@
                                 "type": "number"
                             },
                             "referencePrice": {
+                                "type": "object",
                                 "allOf": [
                                     {
                                         "$ref": "#/components/schemas/CartPriceReference"

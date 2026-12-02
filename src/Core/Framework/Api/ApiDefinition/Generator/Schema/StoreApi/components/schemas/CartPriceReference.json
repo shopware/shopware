@@ -24,6 +24,7 @@
                         "enum": ["cart_price_reference"]
                     },
                     "listPrice": {
+                        "type": "object",
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/CartListPrice"

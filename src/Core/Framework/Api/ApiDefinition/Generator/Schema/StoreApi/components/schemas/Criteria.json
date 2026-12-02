@@ -415,7 +415,8 @@
                     "value": {
                         "oneOf": [
                             {
-                                "type": "string"
+                                "type": "string",
+                                "nullable": true
                             },
                             {
                                 "type": "number"
@@ -423,8 +424,7 @@
                             {
                                 "type": "boolean"
                             }
-                        ],
-                        "nullable": true
+                        ]
                     }
                 },
                 "required": ["type", "field", "value"]

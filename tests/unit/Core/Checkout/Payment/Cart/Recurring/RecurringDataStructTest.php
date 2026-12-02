@@ -23,6 +23,13 @@ class RecurringDataStructTest extends TestCase
         static::assertSame(['foo', 'bar'], $struct->jsonSerialize()['subscriptionIds']);
     }
 
+    public function testSubscriptionIdsFallBackToTheSubscriptionId(): void
+    {
+        $struct = new RecurringDataStruct('foo', new \DateTime());
+
+        static::assertSame(['foo'], $struct->getSubscriptionIds());
+    }
+
     /**
      * @deprecated tag:v6.8.0 - Will be removed
      */

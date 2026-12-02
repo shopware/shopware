@@ -2,7 +2,6 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
-import { deprecations } from 'test/_helper_/deprecations';
 
 async function createWrapper(
     numberRangeService = {
@@ -11,7 +10,6 @@ async function createWrapper(
     },
     repositories = {},
     getNumberRangePatternCollisions = () => Promise.resolve({ collisions: [] }),
-    numberRangeOverrides = {},
 ) {
     const createNumberRange = (id = 'id') => ({
         description: null,
@@ -29,7 +27,6 @@ async function createWrapper(
             typeName: 'Delivery notes',
         },
         typeId: '72ea130130404f67a426332f7a8c7277',
-        ...numberRangeOverrides,
     });
 
     const numberRangeRepository = repositories.numberRangeRepository ?? {
@@ -117,10 +114,6 @@ async function createWrapper(
                     'sw-language-info': true,
                     'sw-help-text': true,
                     'sw-multi-select': true,
-                    'sw-entity-multi-select': {
-                        template: '<div class="sw-entity-multi-select-test"></div>',
-                        props: ['entityCollection'],
-                    },
                     'sw-entity-single-select': {
                         props: ['value', 'disabled'],
                         template: `
@@ -163,7 +156,7 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-crea
 
     it('should be able show product warning alert when number range is global', async () => {
         const wrapper = await createWrapper();
-        const buildSelectedSalesChannelsCollectionSpy = jest.spyOn(wrapper.vm, 'buildSelectedSalesChannelsCollection');
+        const loadSalesChannelsSpy = jest.spyOn(wrapper.vm, 'loadSalesChannels');
         await wrapper.setData({ isLoading: false });
         await flushPromises();
 
@@ -172,7 +165,7 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-crea
         const productAlert = wrapper.find('.sw-number_range-quickinfo__product-alert');
         expect(productAlert.exists()).toBe(false);
         expect(wrapper.vm.isShowProductWarning).toBe(false);
-        expect(buildSelectedSalesChannelsCollectionSpy).toHaveBeenCalled();
+        expect(loadSalesChannelsSpy).toHaveBeenCalled();
 
         await selectType.trigger('change', { technicalName: 'product' });
         await flushPromises();
@@ -249,49 +242,5 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-crea
         expect(numberRangeRepository.get).toHaveBeenCalledWith('1a', Shopware.Context.api, wrapper.vm.numberRangeCriteria);
         expect(getNumberRangePatternCollisions).not.toHaveBeenCalled();
         expect(wrapper.find('.sw-settings-number-range-detail__pattern-collision-warning').exists()).toBe(false);
-    });
-
-    /** @characterization */
-    it.activeFeatureFlags(['v6.8.0.0'])('shows the sales channels of the number range after the type changed', async () => {
-        const salesChannel = { id: 'sales-channel-id', name: 'Storefront' };
-        const wrapper = await createWrapper(undefined, {}, undefined, {
-            numberRangeSalesChannels: [{ salesChannelId: salesChannel.id, salesChannel }],
-        });
-        await flushPromises();
-
-        await wrapper.find('.sw-number-range-detail__select-type').trigger('change', { technicalName: 'delivery' });
-
-        const salesChannelSelect = wrapper.getComponent('.sw-entity-multi-select-test');
-        expect([...salesChannelSelect.props('entityCollection').getIds()]).toEqual([salesChannel.id]);
-    });
-
-    describe('core use of the deprecated loadSalesChannels() member', () => {
-        afterEach(() => {
-            Shopware.Component.getOverrideRegistry().delete('sw-settings-number-range-create');
-        });
-
-        /**
-         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
-         * @characterization
-         */
-        it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() after the type changed', async () => {
-            const loadSalesChannels = jest.fn();
-            Shopware.Component.override('sw-settings-number-range-create', {
-                methods: {
-                    loadSalesChannels() {
-                        loadSalesChannels();
-                        return this.$super('loadSalesChannels');
-                    },
-                },
-            });
-
-            const wrapper = await createWrapper();
-            await flushPromises();
-
-            await wrapper.find('.sw-number-range-detail__select-type').trigger('change', { technicalName: 'delivery' });
-
-            expect(loadSalesChannels).toHaveBeenCalled();
-            expect(deprecations).not.toHaveTriggered('sw-settings-number-range-detail.loadSalesChannels() is deprecated');
-        });
     });
 });

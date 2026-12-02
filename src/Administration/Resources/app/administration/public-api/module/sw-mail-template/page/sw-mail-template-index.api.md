@@ -18,14 +18,14 @@ inject
   feature
 
 data
-  term: any
+  term: any  [deprecated tag:v6.8.0]
 
 computed
   mailTemplateTabs: any
   searchType: any
 
 methods
-  getList(): any
+  getList(): any  [deprecated tag:v6.8.0]
   onChangeLanguage(languageId: any): any
   onCreateMailTemplate(): any
 

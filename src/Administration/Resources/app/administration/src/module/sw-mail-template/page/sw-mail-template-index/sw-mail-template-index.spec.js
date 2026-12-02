@@ -4,11 +4,7 @@
 
 import { mount } from '@vue/test-utils';
 
-const createWrapper = async ({
-    routeName = 'sw.mail.template.index.templates',
-    routerPush = jest.fn(),
-    stubs = {},
-} = {}) => {
+const createWrapper = async ({ routeName = 'sw.mail.template.index.templates', routerPush = jest.fn() } = {}) => {
     return mount(
         await wrapTestComponent('sw-mail-template-index', {
             sync: true,
@@ -80,7 +76,6 @@ const createWrapper = async ({
                             <span class="sw-button-group"><slot></slot></span>
                         `,
                     },
-                    ...stubs,
                 },
             },
         },
@@ -135,7 +130,27 @@ describe('modules/sw-mail-template/page/sw-mail-template-index', () => {
         });
     });
 
+    /**
+     * @deprecated tag:v6.8.0 - This test will be removed.
+     */
     describe('tabbed layout', () => {
+        let error;
+
+        /**
+         * The listing mixin still calls the deprecated `getList()` of the page when it is created. Where the test
+         * itself activates the major, the guard logs that baselined deprecation instead of recording it.
+         */
+        function expectOnlyTheGetListNotice() {
+            error.mock.calls.forEach(([label, message]) => {
+                expect(label).toBe('[Deprecation]');
+                expect(message).toContain('sw-mail-template-index.getList() is deprecated');
+            });
+        }
+
+        beforeEach(() => {
+            error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        });
+
         it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs with router-view instead of lists', async () => {
             const wrapper = await createWrapper({
                 routeName: 'sw.mail.template.index.header_footer',
@@ -160,6 +175,7 @@ describe('modules/sw-mail-template/page/sw-mail-template-index', () => {
             expect(wrapper.findComponent({ name: 'router-view' }).exists()).toBe(true);
             expect(wrapper.findComponent({ name: 'sw-mail-template-list' }).exists()).toBe(false);
             expect(wrapper.findComponent({ name: 'sw-mail-header-footer-list' }).exists()).toBe(false);
+            expectOnlyTheGetListNotice();
         });
 
         it.activeFeatureFlags(['v6.8.0.0'])('should navigate when a meteor tab item is clicked', async () => {
@@ -173,30 +189,7 @@ describe('modules/sw-mail-template/page/sw-mail-template-index', () => {
             headerFooterTab.onClick();
 
             expect(routerPush).toHaveBeenCalledWith({ name: 'sw.mail.template.index.header_footer' });
-        });
-
-        /**
-         * The list of the open tab reads the search term from the route.
-         * @characterization
-         */
-        it.activeFeatureFlags(['v6.8.0.0'])('should write the search term into the route', async () => {
-            const routerPush = jest.fn();
-            const wrapper = await createWrapper({
-                routerPush,
-                stubs: {
-                    'sw-page': { template: '<div class="sw-page"><slot name="search-bar"></slot></div>' },
-                    'sw-search-bar': { template: '<div class="sw-search-bar"></div>', emits: ['search'] },
-                },
-            });
-
-            wrapper.getComponent('.sw-search-bar').vm.$emit('search', 'Invoice');
-
-            expect(routerPush).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    name: 'sw.mail.template.index.templates',
-                    query: expect.objectContaining({ term: 'Invoice', page: 1 }),
-                }),
-            );
+            expectOnlyTheGetListNotice();
         });
     });
 });

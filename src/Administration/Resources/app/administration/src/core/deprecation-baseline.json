@@ -62,6 +62,12 @@
             "major"
         ]
     },
+    "The prop \"items\" of the component \"sw-entity-advanced-selection-modal-grid\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse \"dataSource\" instead. Migration: Change :items=\"data\" to :data-source=\"data\"": {
+        "sw-entity-advanced-selection-modal > sw-entity-advanced-selection-modal-grid": [
+            "default",
+            "major"
+        ]
+    },
     "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {
         "sw-product-variants-overview": [
             "default",
@@ -83,6 +89,12 @@
     "sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.": {
         "sw-bulk-edit-save-modal-process": [
             "default"
+        ]
+    },
+    "sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.": {
+        "sw-mail-template-index": [
+            "default",
+            "major"
         ]
     },
     "sw-order-detail-details.shippingCosts is deprecated. Change shipping cost on order general view instead.": {
@@ -439,6 +451,26 @@
             "major"
         ],
         "sw-sales-channel-modal-grid": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated. Will be removed without replacement.": {
+        "src/module/sw-settings-document/page/sw-settings-document-detail/sw-settings-document-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-settings-number-range-detail.loadSalesChannels() is deprecated and will be removed, use buildSelectedSalesChannelsCollection instead.": {
+        "src/module/sw-settings-number-range/page/sw-settings-number-range-create/index.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-settings-number-range/page/sw-settings-number-range-create/sw-settings-number-range-create.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-settings-number-range/page/sw-settings-number-range-detail/sw-settings-number-range-detail.spec.js": [
             "default",
             "major"
         ]

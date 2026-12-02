@@ -13,12 +13,17 @@ export default {
     inject: ['acl', 'feature'],
 
     mixins: [
-        // Keeps the search term in the route, where the list of the open 6.8 tab reads it.
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed.
+         */
         Mixin.getByName('listing'),
     ],
 
     data() {
         return {
+            /**
+             * @deprecated tag:v6.8.0 - Will be removed together with listing mixin.
+             */
             term: '',
         };
     },
@@ -71,8 +76,16 @@ export default {
             }
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed together with listing mixin.
+         */
         getList() {
-            // Required by the listing mixin, the lists load their own data
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.',
+            );
+
+            // Required by listing mixin
         },
 
         onCreateMailTemplate() {

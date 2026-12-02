@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Customer\Subscriber;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Framework\Context;
@@ -10,7 +9,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\TestDefaults;
 
@@ -30,11 +28,8 @@ class CustomerVatIdCountrySubscriberTest extends TestCase
      */
     private EntityRepository $customerRepository;
 
-    private Connection $connection;
-
     protected function setUp(): void
     {
-        $this->connection = KernelLifecycleManager::getConnection();
         $this->customerRepository = static::getContainer()->get('customer.repository');
     }
 
@@ -42,7 +37,7 @@ class CustomerVatIdCountrySubscriberTest extends TestCase
     {
         $id = $this->createCustomer(['NL123456789B01']);
 
-        static::assertSame($this->getCountryIdByIso('NL'), $this->getVatIdCountryId($id));
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->getVatIdCountryId($id));
     }
 
     public function testUpdatingTheVatIdsThroughTheDalUpdatesTheMemberState(): void
@@ -54,7 +49,7 @@ class CustomerVatIdCountrySubscriberTest extends TestCase
             Context::createDefaultContext()
         );
 
-        static::assertSame($this->getCountryIdByIso('AT'), $this->getVatIdCountryId($id));
+        static::assertSame($this->getCountryIdByIsoCode('AT'), $this->getVatIdCountryId($id));
     }
 
     public function testClearingTheVatIdsThroughTheDalClearsTheMemberState(): void
@@ -85,7 +80,7 @@ class CustomerVatIdCountrySubscriberTest extends TestCase
             Context::createDefaultContext()
         );
 
-        static::assertSame($this->getCountryIdByIso('NL'), $this->getVatIdCountryId($id));
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->getVatIdCountryId($id));
     }
 
     /**
@@ -133,16 +128,5 @@ class CustomerVatIdCountrySubscriberTest extends TestCase
         static::assertNotNull($customer);
 
         return $customer->getVatIdCountryId();
-    }
-
-    private function getCountryIdByIso(string $iso): string
-    {
-        $countryId = $this->connection->fetchOne(
-            'SELECT LOWER(HEX(`id`)) FROM `country` WHERE `iso` = :iso',
-            ['iso' => $iso]
-        );
-        static::assertIsString($countryId);
-
-        return $countryId;
     }
 }

@@ -119,8 +119,7 @@ final class InvoiceRenderer extends AbstractDocumentRenderer
                     $config->merge([
                         'documentDate' => $operation->getConfig()['documentDate'] ?? $now,
                         'documentNumber' => $number,
-                        'intraCommunityDelivery' => ($config->jsonSerialize()['displayAdditionalNoteDelivery'] ?? false) !== false
-                            && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order),
+                        ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                         'custom' => [
                             'invoiceNumber' => $number,
                         ],

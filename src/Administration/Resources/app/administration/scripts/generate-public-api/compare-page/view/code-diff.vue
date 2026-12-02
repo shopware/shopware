@@ -23,7 +23,7 @@
         <div class="code-diff__scroll">
             <div
                 class="code-diff__lines"
-                :class="{ 'is--numbered': numbered, 'is--wrapped': wrapped }"
+                :class="{ 'is--numbered': numbered }"
             >
                 <div
                     v-for="(line, index) in block.lines"
@@ -53,14 +53,13 @@
  *
  * A block of code with its changes: removed and added lines are tinted and signed, and both line numbers stand
  * beside a line. `marked` is the index of a line that the block points out, as the line of a plugin that breaks.
- * A block of a few lines that the reader should see in full wraps them instead of scrolling sideways.
  */
 import { computed } from 'vue';
 import type { CodeBlock } from './findings';
 
 type LineType = CodeBlock['lines'][number]['type'];
 
-const props = defineProps<{ block: CodeBlock; marked?: number; wrapped?: boolean; fileLink?: string }>();
+const props = defineProps<{ block: CodeBlock; marked?: number; fileLink?: string }>();
 
 const SIGN: Record<LineType, string> = { ' ': '', '-': '−', '+': '+', '…': '⋯' };
 const LINE_CLASS: Record<LineType, string> = { ' ': '', '-': 'is--removed', '+': 'is--added', '…': 'is--left-out' };
@@ -149,16 +148,6 @@ const indent = computed(() =>
     --first-column: 49px;
 
     grid-template-columns: var(--first-column) var(--second-column) 20px auto;
-}
-
-.code-diff__lines.is--wrapped {
-    grid-template-columns: var(--first-column) minmax(0, 1fr);
-    width: auto;
-}
-
-.code-diff__lines.is--wrapped .code-diff__text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
 .code-diff__line {

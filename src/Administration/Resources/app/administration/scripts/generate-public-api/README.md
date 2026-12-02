@@ -180,9 +180,9 @@ Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/uni
 
 The page shows the report of the break check for a pull request, or for two branches, tags or commits.
 On the left is a tree of the changed units with a search, on the right the summary or the picked entry.
-A break says in a sentence what changed and has three tabs: the changed code, plugin code that breaks, and a possible fix with the line where its comment goes.
+A break says in a sentence what changed and has three tabs: the changed code, plugin code that breaks, and a hint how to fix it with the places it is about.
 The file name of the changed code links to that change in the GitHub diff of the two commits.
-The code under "Possible fix" shows what to bring back and where. It is a hint, not code to paste, because the head commit may need more changes around it, so only the comment of the marker has a copy button.
+The hint is text only, because no generated code fits every change. Its marker has a copy button.
 It runs at https://public-admin-api-compare.shopware-team.workers.dev.
 
 `?pr=23448` shows the latest report that the pipeline stored for the pull request.
@@ -303,7 +303,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/store-rules.spec.ts` | What the break check reports for a store that is gone, new or private, and for a change to its state, getters and actions |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
 | `break-check/break-check.spec/finding-details.spec.ts` | What the break check says about a finding beyond the summary: the headline, the line at the base commit, the comment of the fix and the plugin code |
-| `break-check/finding-code.spec.ts` | The changed code and the code of the fix for findings of two example trees |
+| `break-check/finding-code.spec.ts` | The changed code for findings of two example trees |
 | `break-check/commit-check.spec.ts` | The break check on the commits of a repository that `testing/example-repository.ts` creates |
 | `break-check/check-command.spec.ts` | The options and exit codes of `check.ts`, its output for GitHub Actions and the JSON report |
 | `break-check/report.spec.ts` | Which stored reports the page reads |

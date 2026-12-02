@@ -5,7 +5,7 @@ import { explainSourceTrees } from './break-check';
 import type { ExplainedFinding } from './finding';
 import type { SourceTree } from '../source/source-tree';
 import { cardTree, OPTIONS } from '../testing/example-components';
-import { changedCode, fixCode } from './finding-code';
+import { changedCode } from './finding-code';
 import type { CodeBlock } from './finding-code';
 
 const SCRIPT = 'src/module/sw-example/component/sw-example-card/index.js';
@@ -18,11 +18,6 @@ function printed(block: CodeBlock | undefined): string[] | undefined {
     );
 }
 
-/** One line per line of the fix, as a diff prints it: the sign and the text. */
-function fixed(block: CodeBlock | undefined): string[] | undefined {
-    return block?.lines.map(({ type, text }) => `${type} ${text}`.trimEnd());
-}
-
 /** The code of the one finding of `rule` for the change from `base` to `head`. */
 function codeOf(rule: string, base: SourceTree, head: SourceTree) {
     const findings = explainSourceTrees(base, head, OPTIONS.majorFlags).filter((finding) => finding.rule === rule);
@@ -31,7 +26,7 @@ function codeOf(rule: string, base: SourceTree, head: SourceTree) {
 
     const [finding]: ExplainedFinding[] = findings;
 
-    return { finding, changed: changedCode(finding, base, head), fix: fixCode(finding, base, head) };
+    return { finding, changed: changedCode(finding, base, head) };
 }
 
 function methods(...declarations: string[]): SourceTree {
@@ -175,234 +170,6 @@ describe('scripts/generate-public-api/compare-page/finding-code', () => {
 
             expect(scope.rule).toBe('block_scope_missing');
             expect(changedCode(scope, base, head)).toBeUndefined();
-        });
-    });
-
-    /**
-     * The fix only put the comment above the line of the element as it reads at the head commit. So it showed the
-     * code without what the change removed, while the fix is to keep it until the major.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/23495
-     */
-    describe('the code of the fix', () => {
-        /** @regression */
-        it('brings back what the change removed from the line of the element and puts the comment above it', () => {
-            const { fix } = codeOf('param_missing', methods('    load(id, force) {},'), methods('    load(id) {},'));
-
-            expect(fix?.file).toBe(SCRIPT);
-            expect(fixed(fix)).toEqual([
-                '  export default { template, methods: {',
-                '-     load(id) {},',
-                '+     /** @bc-change ParameterRemoval version:v6.8.0 parameter:force */',
-                '+     load(id, force) {},',
-                '  } };',
-            ]);
-        });
-
-        /** @regression */
-        it('keeps a change beside the element that does not name it', () => {
-            const { fix } = codeOf(
-                'param_missing',
-                methods('    load(id, force) {', '        return id;', '    },'),
-                methods('    load(id) {', '        return id + 1;', '    },'),
-            );
-
-            expect(fixed(fix)).toEqual([
-                '  export default { template, methods: {',
-                '-     load(id) {',
-                '+     /** @bc-change ParameterRemoval version:v6.8.0 parameter:force */',
-                '+     load(id, force) {',
-                '          return id + 1;',
-                '      },',
-            ]);
-        });
-
-        /** @regression */
-        it('brings back a template variable where it went away, with the comment above the block that lost it', () => {
-            const item = '    {% block sw_example_card_item %}{{ item.name }}{% endblock %}';
-            const { fix } = codeOf(
-                'block_scope_missing',
-                template('<li v-for="(item, index) in items">', item, '</li>'),
-                template('<li v-for="item in items">', item, '</li>'),
-            );
-
-            expect(fix?.file).toBe(TEMPLATE);
-            expect(fixed(fix)).toEqual([
-                '  {% block sw_example_card %}',
-                '- <li v-for="item in items">',
-                '+ <li v-for="(item, index) in items">',
-                '+     {# @bc-change ScopeVariableRemoval version:v6.8.0 variable:index #}',
-                `  ${item}`,
-                '  </li>',
-            ]);
-        });
-
-        /** @regression */
-        it('brings back the closest changes that name the element when its own lines did not change', () => {
-            const item = '{% block sw_example_card_item %}{{ item.name }}{% endblock %}';
-            const filler = Array.from({ length: 8 }, (_, index) => `<p>${index}</p>`);
-            const { fix } = codeOf(
-                'block_scope_missing',
-                template('<li v-for="(item, index) in items">', ...filler, item, ...filler, '<i>{{ index }}</i>', '</li>'),
-                template('<li v-for="item in items">', ...filler, item, ...filler, '<i>{{ item.id }}</i>', '</li>'),
-            );
-
-            expect(fixed(fix)).toEqual([
-                '  {% block sw_example_card %}',
-                '- <li v-for="item in items">',
-                '+ <li v-for="(item, index) in items">',
-                '  <p>0</p>',
-                '  <p>1</p>',
-                '…',
-                '  <p>6</p>',
-                '  <p>7</p>',
-                '+ {# @bc-change ScopeVariableRemoval version:v6.8.0 variable:index #}',
-                `  ${item}`,
-                '  <p>0</p>',
-                '…',
-                '  <p>6</p>',
-                '  <p>7</p>',
-                '- <i>{{ item.id }}</i>',
-                '+ <i>{{ index }}</i>',
-                '  </li>',
-                '  {% endblock %}',
-            ]);
-        });
-
-        /** @regression */
-        it('brings back a change that names the element also when another change is right beside it', () => {
-            const item = '{% block sw_example_card_item %}{{ item.name }}{% endblock %}';
-            const filler = Array.from({ length: 5 }, (_, index) => `<p>${index}</p>`);
-            const { fix } = codeOf(
-                'block_scope_missing',
-                template('<li v-for="(item, index) in items">', ...filler, '<b>old</b>', item, '</li>'),
-                template('<li v-for="item in items">', ...filler, '<b>new</b>', item, '</li>'),
-            );
-
-            expect(fixed(fix)).toEqual([
-                '  {% block sw_example_card %}',
-                '- <li v-for="item in items">',
-                '+ <li v-for="(item, index) in items">',
-                '  <p>0</p>',
-                '  <p>1</p>',
-                '…',
-                '  <p>4</p>',
-                '  <b>new</b>',
-                '+ {# @bc-change ScopeVariableRemoval version:v6.8.0 variable:index #}',
-                `  ${item}`,
-                '  </li>',
-            ]);
-        });
-
-        /** @regression */
-        it('brings a moved block back to where it was and takes it out of where it went', () => {
-            const moved = '{% block sw_example_card_moved %}x{% endblock %}';
-            const { fix } = codeOf(
-                'block_moved_parent',
-                template(
-                    '{% block sw_example_card_from %}',
-                    moved,
-                    '{% endblock %}',
-                    '{% block sw_example_card_to %}',
-                    '{% endblock %}',
-                ),
-                template(
-                    '{% block sw_example_card_from %}',
-                    '{% endblock %}',
-                    '{% block sw_example_card_to %}',
-                    moved,
-                    '{% endblock %}',
-                ),
-            );
-
-            expect(fixed(fix)).toEqual([
-                '  {% block sw_example_card %}',
-                '  {% block sw_example_card_from %}',
-                '+ {# @bc-change BlockMoved version:v6.8.0 parent:sw_example_card_to #}',
-                `+ ${moved}`,
-                '  {% endblock %}',
-                '  {% block sw_example_card_to %}',
-                `- ${moved}`,
-                '  {% endblock %}',
-                '  {% endblock %}',
-            ]);
-        });
-
-        /** @regression */
-        it('brings a moved block back whole after the block it followed, also when its new place is wrapped and indented', () => {
-            const { fix } = codeOf(
-                'block_moved_parent',
-                template(
-                    '{% block sw_example_card_state %}',
-                    '    {% block sw_example_card_state_select %}',
-                    '    <sw-select />',
-                    '    {% endblock %}',
-                    '',
-                    '    {% block sw_example_card_history %}',
-                    '    <p>history</p>',
-                    '    {% endblock %}',
-                    '{% endblock %}',
-                ),
-                template(
-                    '{% block sw_example_card_state %}',
-                    '    {% block sw_example_card_state_select %}',
-                    '    <sw-select>',
-                    '        <template #hint>',
-                    '            {% block sw_example_card_history %}',
-                    '            <p>history</p>',
-                    '            {% endblock %}',
-                    '        </template>',
-                    '    </sw-select>',
-                    '    {% endblock %}',
-                    '{% endblock %}',
-                ),
-            );
-
-            expect(fixed(fix)).toEqual([
-                '      <sw-select>',
-                '          <template #hint>',
-                '-             {% block sw_example_card_history %}',
-                '-             <p>history</p>',
-                '-             {% endblock %}',
-                '          </template>',
-                '      </sw-select>',
-                '      {% endblock %}',
-                '+     {# @bc-change BlockMoved version:v6.8.0 parent:sw_example_card_state_select #}',
-                '+     {% block sw_example_card_history %}',
-                '+     <p>history</p>',
-                '+     {% endblock %}',
-                '  {% endblock %}',
-                '  {% endblock %}',
-            ]);
-        });
-
-        /** @regression */
-        it('brings back an element that is gone, with the comment above it', () => {
-            const { finding, fix } = codeOf(
-                'method_missing',
-                methods('    load() {},', '    reset() {},'),
-                methods('    reset() {},'),
-            );
-
-            expect(finding.at).toBe(`${SCRIPT}:3`);
-            expect(fixed(fix)).toEqual([
-                '  export default { template, methods: {',
-                '+     /** @deprecated tag:v6.8.0 - Will be removed. */',
-                '+     load() {},',
-                '      reset() {},',
-                '  } };',
-            ]);
-        });
-
-        /** @characterization */
-        it('is missing for a break that no comment announces', () => {
-            const { fix } = codeOf(
-                'method_signature_changed',
-                methods('    load() { return 1; },'),
-                methods('    async load() { return 1; },'),
-            );
-
-            expect(fix).toBeUndefined();
         });
     });
 });

@@ -761,7 +761,7 @@ Each has a `detail` beside what the summary prints:
 Only a break has a headline, a marker and an example, and each only when there is one.
 A break that no marker announces has no marker, and a mixin has no example, because a plugin uses its members in no one way.
 
-`check-public-api --json` writes the findings with their detail, and for breaks and announced changes also the changed code and the code of the fix.
+`check-public-api --json` writes the findings with their detail, and for breaks and announced changes also the changed code.
 The compare page shows them, see `scripts/generate-public-api/README.md`.
 
 ## Fixtures

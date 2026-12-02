@@ -93,12 +93,12 @@
 
             <template v-else>
                 <section
-                    v-if="first.fix || first.code?.fix"
+                    v-if="first.fix"
                     class="detail__section"
                 >
-                    <p v-if="first.fix">
+                    <p>
                         <template v-if="parts.length === 1">
-                            <strong>Possible fix:</strong>{{ ' ' }}
+                            <strong>Hint:</strong>{{ ' ' }}
                         </template>
                         <fix-text
                             :fix="first.fix"
@@ -106,11 +106,6 @@
                             :names="names"
                         />
                     </p>
-                    <code-diff
-                        v-if="first.code?.fix"
-                        :block="first.code.fix"
-                        wrapped
-                    />
                 </section>
                 <section
                     v-if="hasPlaces"
@@ -136,7 +131,7 @@
  * @sw-package framework
  *
  * The detail side of the report for one entry. A break says what changed in a sentence, and shows the changed
- * code, plugin code that it breaks and a possible fix one at a time, each only when the break check has it.
+ * code, plugin code that it breaks and a hint how to fix it one at a time, each only when the break check has it.
  */
 import { MtButton, MtIcon, MtTabs } from '@shopware-ag/meteor-component-library';
 import { computed, ref, watch } from 'vue';
@@ -204,7 +199,7 @@ watch(
     { immediate: true },
 );
 
-const LABELS: Record<Part, string> = { changed: 'What changed', plugin: 'In a plugin', fix: 'Possible fix' };
+const LABELS: Record<Part, string> = { changed: 'What changed', plugin: 'In a plugin', fix: 'Hint' };
 
 const tabs = computed(() =>
     parts.value.map((name) => ({ name, label: name === 'fix' && !first.value?.fix ? 'Where' : LABELS[name] })),

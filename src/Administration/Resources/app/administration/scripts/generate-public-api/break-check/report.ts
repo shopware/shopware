@@ -129,7 +129,7 @@ function isCodeBlock(value: unknown): boolean {
 }
 
 function isCode(value: unknown): boolean {
-    return isFields(value) && isOptional(value.changed, isCodeBlock) && isOptional(value.fix, isCodeBlock);
+    return isFields(value) && isOptional(value.changed, isCodeBlock);
 }
 
 function isFinding(value: unknown): value is DetailedFinding {

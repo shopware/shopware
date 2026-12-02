@@ -8,16 +8,16 @@ import { majorFlagsOf, parseFeatureConfig } from '../../feature-flags';
 import type { SourceTree } from '../source/source-tree';
 import { explainSourceTrees } from './break-check';
 import type { ExplainedFinding, FindingGroup } from './finding';
-import { changedCode, fixCode } from './finding-code';
+import { changedCode } from './finding-code';
 import type { CodeBlock } from './finding-code';
 
 /**
  * @private
  *
- * A finding with what the page shows about it in full: the detail of the break check, and the code that changed
- * and the one the fix goes to, cut out of both commits.
+ * A finding with what the page shows about it in full: the detail of the break check, and the code that changed,
+ * cut out of both commits.
  */
-export type DetailedFinding = ExplainedFinding & { code?: { changed?: CodeBlock; fix?: CodeBlock } };
+export type DetailedFinding = ExplainedFinding & { code?: { changed?: CodeBlock } };
 
 /**
  * @private
@@ -54,7 +54,7 @@ export function compareCommitTrees(
             WITH_DETAIL.includes(finding.group)
                 ? {
                       ...finding,
-                      code: { changed: changedCode(finding, baseTree, headTree), fix: fixCode(finding, baseTree, headTree) },
+                      code: { changed: changedCode(finding, baseTree, headTree) },
                   }
                 : { ...finding, detail: {} },
     );

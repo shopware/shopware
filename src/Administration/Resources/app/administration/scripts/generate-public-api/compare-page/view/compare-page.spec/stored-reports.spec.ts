@@ -66,7 +66,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         );
         expect(page.wrapper.find('.detail__explanation').text()).toContain('so plugin overrides of');
 
-        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Possible fix');
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Hint');
 
         expect(fixTab).toBeDefined();
         await fixTab!.trigger('click');
@@ -84,7 +84,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await page.wrapper.find('.tree__row.is--unit').trigger('click');
         await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
 
-        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Possible fix');
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Hint');
 
         expect(fixTab).toBeDefined();
         await fixTab!.trigger('click');
@@ -105,17 +105,17 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await again.finished();
 
         expect(again.wrapper.find('.detail__title').text()).toBe(page.wrapper.find('.detail__title').text());
-        expect(again.wrapper.find('.mt-tabs__item--active').text()).toBe('Possible fix');
+        expect(again.wrapper.find('.mt-tabs__item--active').text()).toBe('Hint');
         expect(again.wrapper.find('.fix-text').exists()).toBe(true);
     });
 
     /**
-     * The code of a fix showed a button that copied its new lines. They are not code to paste, because the head
-     * commit may need more changes around them, and the button left out the lines between them.
+     * The tab showed the code as the fix would leave it. That code was wrong whenever the change needed more than
+     * bringing back the lines it removed, as for a block that moved twice or a prop that also changed its type.
      * @regression
      * @see https://github.com/shopware/shopware/pull/23495
      */
-    it('shows the code of a fix as a hint without a copy button, and copies only its marker', async () => {
+    it('gives the fix as a hint without code, and copies only its marker', async () => {
         const writeText = jest.fn(() => Promise.resolve());
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const page = open(
@@ -125,8 +125,8 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
 
         await page.finished();
 
-        expect(page.wrapper.find('.detail .code-diff').exists()).toBe(true);
-        expect(page.wrapper.findAll('.detail .code-diff button')).toHaveLength(0);
+        expect(page.wrapper.find('.mt-tabs__item--active').text()).toBe('Hint');
+        expect(page.wrapper.find('.detail .code-diff').exists()).toBe(false);
 
         await page.wrapper.find('.fix-text__copy').trigger('click');
 
@@ -161,7 +161,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
     });
 
     /** @characterization */
-    it('shows the fix of a break without tabs when it has neither code nor a plugin example', async () => {
+    it('shows the hint of a break without tabs when it has neither code nor a plugin example', async () => {
         const [first, ...others] = STORED_REPORT.findings.filter(({ group }) => group === 'Break');
         const bare = {
             ...first,
@@ -181,7 +181,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
 
         expect(page.wrapper.find('.detail__tabs').exists()).toBe(false);
-        expect(page.wrapper.find('.detail__section').text()).toBe('Possible fix: Keep the block.');
+        expect(page.wrapper.find('.detail__section').text()).toBe('Hint: Keep the block.');
     });
 
     /** @characterization */

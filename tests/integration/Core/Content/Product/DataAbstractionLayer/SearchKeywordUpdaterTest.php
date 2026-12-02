@@ -295,6 +295,55 @@ class SearchKeywordUpdaterTest extends TestCase
         $this->assertKeywords($ids->get('1000'), $ids->get('language'), []);
     }
 
+    public function testReindexUsesFallbackAfterTranslationIsDeleted(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $productId = $ids->get('product');
+
+        $this->connection->executeStatement('UPDATE product_search_config_field SET searchable = 0 WHERE field <> ?', ['name']);
+        $germanId = $this->getDeDeLanguageId();
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('English name')->translation($germanId, 'name', 'Deutscher name')->build(),
+        ], $context);
+
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $updater->reset();
+        $updater->update([$productId], $context);
+        $this->assertKeywords($productId, $germanId, ['deutscher', 'deutscher name', 'name']);
+
+        $translationRepository = static::getContainer()->get('product_translation.repository');
+        $translationRepository->delete([[
+            'productId' => $productId,
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'languageId' => $germanId,
+        ]], $context);
+
+        $updater->update([$productId], $context);
+        $this->assertKeywords($productId, $germanId, ['english', 'english name', 'name']);
+    }
+
+    public function testReindexAfterProductDeletionLeavesNoKeywords(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $productId = $ids->get('product');
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'product'))->price(10)->name('Deleted product')->build(),
+        ], $context);
+
+        $updater = static::getContainer()->get(SearchKeywordUpdater::class);
+        $updater->update([$productId], $context);
+        static::assertGreaterThan(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
+
+        $this->productRepository->delete([['id' => $productId]], $context);
+        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
+
+        $updater->update([$productId], $context);
+        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($productId)]));
+    }
+
     /**
      * Regression test for #13330: a sales channel language (de-CH) that inherits from a parent
      * language (de-DE) which is itself not assigned to any sales channel. Products that only have a

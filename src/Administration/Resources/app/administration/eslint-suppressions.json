@@ -9784,9 +9784,6 @@
     }
   },
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "sw-test-rules/no-vm-access": {
       "count": 26
     }

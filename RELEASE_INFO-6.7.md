@@ -268,6 +268,14 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 });
 ```
 
+### More 6.8 codemods in `administration:upgrade-extensions`
+
+For Shopware 6.8, `administration:upgrade-extensions` now also migrates `sw-loader`, `sw-skeleton-bar`, `sw-progress-bar` and `sw-tabs` to their `mt-*` components, replaces `sw-select-number-field` and `sw-entity-many-to-many-select`, renames `resize-width` of `sw-popover`, removes the styling props of `sw-order-state-select-v2` and renames Twig blocks whose name changed.
+In scripts and templates, it adds the removed `dateFilter` and `assetFilter` computeds to overrides that still read them, replaces the delivery and transaction helpers of `sw-order-list` with `primaryOrderDelivery` and `primaryOrderTransaction`, and points removed `.png`/`.jpg` images and snippet keys to their replacements.
+It also removes the `snippets` property of `Shopware.Module.register()`, which throws with the `v6.8.0.0` feature flag, when the server loads these snippet files already.
+Where a change cannot be made safely, it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot, for example for `sw-text-editor` and for Twig blocks that are removed in 6.8.
+The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
+
 ## Storefront
 
 ### Production Vite builds generate JavaScript SBOMs
@@ -1514,12 +1522,6 @@ bin/console administration:upgrade-extensions -- --only=MyPlugin --target=6.8 --
 `--write` refuses extensions that are not committed to git, and outside an interactive terminal it needs `--only` or `--all`.
 `--only` also finds plugins in `custom/plugins` that are not installed or activated.
 `--with=sfc-migration` additionally converts Options API components into native setup SFCs.
-
-For Shopware 6.8, it also migrates `sw-loader`, `sw-skeleton-bar`, `sw-progress-bar` and `sw-tabs` to their `mt-*` components, replaces `sw-select-number-field` and `sw-entity-many-to-many-select`, renames `resize-width` of `sw-popover`, removes the styling props of `sw-order-state-select-v2` and renames Twig blocks whose name changed.
-In scripts and templates, it adds the removed `dateFilter` and `assetFilter` computeds to overrides that still read them, replaces the delivery and transaction helpers of `sw-order-list` with `primaryOrderDelivery` and `primaryOrderTransaction`, and points removed `.png`/`.jpg` images and snippet keys to their replacements.
-It also removes the `snippets` property of `Shopware.Module.register()`, which throws with the `v6.8.0.0` feature flag, when the server loads these snippet files already.
-Where a change cannot be made safely, it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot, for example for `sw-text-editor` and for Twig blocks that are removed in 6.8.
-The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 
 `composer run admin:code-mods` is deprecated and will be removed with Shopware 6.8.
 It now prints a deprecation warning.

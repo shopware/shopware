@@ -12,12 +12,14 @@ use Shopware\Core\Content\ProductStream\Aggregate\ProductStreamFilter\ProductStr
 use Shopware\Core\Content\ProductStream\DataAbstractionLayer\ProductStreamWriteResultHelper;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException as DeprecatedUnmappedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
@@ -121,7 +123,8 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $context = $message->getContext();
 
         try {
-            $this->syncMappings($binaryStreamId, $criteria, $criteria === null ? [] : $this->getLanguageContexts($context), $context);
+            $languageContexts = $criteria === null ? [] : $this->getSearchedLanguageContexts($this->getLanguageContexts($context), $criteria);
+            $this->syncMappings($binaryStreamId, $criteria, $languageContexts, $context);
         } catch (UnmappedFieldException|DeprecatedUnmappedFieldException) {
             // @deprecated tag:v6.8.0 - drop DeprecatedUnmappedFieldException, unmappedField() only returns UnmappedFieldException then
             // invalid filter, remove all mappings
@@ -471,7 +474,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         /** @var array<string, true> $matches */
         $matches = [];
 
-        foreach ($languageContexts as $languageContext) {
+        foreach ($this->getSearchedLanguageContexts($languageContexts, $criteria) as $languageContext) {
             $languageMatches = $languageContext->enableInheritance(
                 fn (Context $context): array => $this->repository->searchIds($criteria, $context)->getIds()
             );
@@ -482,6 +485,50 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         }
 
         return array_keys($matches);
+    }
+
+    /**
+     * @param list<Context> $languageContexts
+     *
+     * @return list<Context>
+     */
+    private function getSearchedLanguageContexts(array $languageContexts, Criteria $criteria): array
+    {
+        if (\count($languageContexts) > 1 && !$this->hasLanguageDependentFilters($criteria)) {
+            return [$languageContexts[0]];
+        }
+
+        return $languageContexts;
+    }
+
+    private function hasLanguageDependentFilters(Criteria $criteria): bool
+    {
+        try {
+            foreach ($criteria->getFilters() as $filter) {
+                foreach ($filter->getFields() as $accessor) {
+                    $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($this->productDefinition, $accessor, false);
+                    $path = EntityDefinitionQueryHelper::removeExtensionPathSegments($accessor, $this->productDefinition);
+                    $segments = explode('.', $path);
+                    if ($segments[0] === ProductDefinition::ENTITY_NAME) {
+                        array_shift($segments);
+                    }
+                    // An unresolved segment may use a custom accessor. Preserve the per-language search.
+                    if (\count($fields) !== \count($segments)) {
+                        return true;
+                    }
+                    foreach ($fields as $field) {
+                        if ($field instanceof TranslatedField) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Let the searcher resolve extension fields or report the original error.
+            return true;
+        }
+
+        return false;
     }
 
     /**

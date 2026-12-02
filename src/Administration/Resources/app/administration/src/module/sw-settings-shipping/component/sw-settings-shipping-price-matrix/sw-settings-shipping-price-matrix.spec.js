@@ -294,6 +294,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
      * Clearing a rule select in a price matrix fetched the rule with an empty id, which the API rejects with a 400.
      * A cleared custom rule left the matrix loading forever.
      * @regression
+     * @see https://github.com/shopware/shopware/pull/23684
      */
     describe('clearing a rule', () => {
         /** @regression */

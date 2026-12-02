@@ -48,4 +48,7 @@ methods
 
 blocks
   sw_settings_units_detail  [private]
+
+position-ids
+  sw-settings-units-content  card  host=mt-card  block=sw_settings_units_detail  [public]
 ```

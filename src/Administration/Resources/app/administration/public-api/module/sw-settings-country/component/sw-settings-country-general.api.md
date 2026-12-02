@@ -81,4 +81,8 @@ blocks
       sw_settings_country_general_content_show_company_tax_free_currency_dependent_values
       sw_settings_country_general_content_show_currency_dependent_modal  [after v-if]
       sw_settings_country_general_content_show_tax_free_currency_dependent_values
+
+position-ids
+  sw-settings-country-detail-general  card  host=mt-card  block=sw_settings_country_general_card
+  sw-settings-country-general  card  host=mt-card  block=sw_settings_country_general_options_card
 ```

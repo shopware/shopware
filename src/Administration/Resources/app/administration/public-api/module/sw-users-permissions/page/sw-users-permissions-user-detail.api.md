@@ -168,4 +168,15 @@ blocks
 
 crossings
   v-if  sw_settings_user_detail_detail_modal_inner_field_help_text -> sw_settings_user_detail_detail_modal_inner_help_text
+
+position-ids
+  sw-users-permissions-user-detail  card  host=mt-card  block=sw_setting_user_detail_card_basic_information
+  sw-users-permissions-user-detail-integrations  card  host=mt-card  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-mcp-allowlist  card  host=mt-card  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-roles-permissions  card  host=mt-card  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-user-interface  card  host=mt-card  block=sw_setting_user_detail_card_user_interface
+
+data-sets
+  sw-users-permissions-user-detail__currentUser  path=currentUser
+  sw-users-permissions-user-detail__user  path=user
 ```

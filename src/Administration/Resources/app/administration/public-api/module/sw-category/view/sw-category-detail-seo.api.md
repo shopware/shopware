@@ -23,4 +23,7 @@ blocks
   sw_category_detail_seo
     sw_category_detail_seo_config
     sw_category_detail_seo_list
+
+position-ids
+  sw-category-detail-seo  card  host=mt-card  block=sw_category_detail_seo_config
 ```

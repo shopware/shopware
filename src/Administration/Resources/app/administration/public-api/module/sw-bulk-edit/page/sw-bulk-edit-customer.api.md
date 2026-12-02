@@ -65,4 +65,9 @@ blocks
       sw_bulk_edit_customer_actions_save
     sw_bulk_edit_customer_search_bar
     sw_bulk_edit_customer_smart_bar_header
+
+position-ids
+  sw-bulk-edit-customer-account  card  host=mt-card  block=sw_bulk_edit_customer_content_account_card
+  sw-bulk-edit-customer-custom-field  card  host=mt-card  block=sw_bulk_edit_customer_custom_field_card
+  sw-bulk-edit-customer-tags  card  host=mt-card  block=sw_bulk_edit_customer_tags_card
 ```

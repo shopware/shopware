@@ -107,4 +107,9 @@ blocks
       sw_settings_number_range_detail_language_info
     sw_settings_number_range_detail_header
     sw_settings_number_range_detail_language_switch
+
+position-ids
+  sw-settings-number-range-detail-assignment  card  host=mt-card  block=sw_settings_number_range_detail_assignment_card
+  sw-settings-number-range-detail-content  card  host=mt-card  block=sw_settings_number_range_detail_content_card
+  sw-settings-number-range-detail-custom-field-sets  card  host=mt-card  block=sw_settings_number_range_detail_custom_field_sets
 ```

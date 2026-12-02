@@ -21,6 +21,10 @@ blocks
       sw_import_export_view_export_activity_title  [deprecated tag:v6.8.0] [private]
     sw_import_export_view_export_exporter  [private]
 
+position-ids
+  sw-import-export-view-export  card  host=mt-card  block=sw_import_export_view_export_exporter  [public]
+  sw-import-export-view-export-activity  card  host=mt-card  block=sw_import_export_view_export_activity  [public]
+
 refs
   activityGrid  -> sw-import-export-activity  block=sw_import_export_view_export_activity_grid  [private]
 ```

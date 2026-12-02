@@ -48,4 +48,7 @@ blocks
         sw_category_detail_layout_desc_info_subheadline
     sw_category_detail_layout_modal
     sw_category_detail_layout_preview
+
+position-ids
+  sw-category-layout  card  host=mt-card  block=sw_category_layout_card
 ```

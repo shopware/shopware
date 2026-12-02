@@ -37,4 +37,7 @@ methods
 
 blocks
   sw_settings_message_stats  [private]
+
+position-ids
+  sw-settings-message-stats-overview  card  host=mt-card  block=sw_settings_message_stats  [public]
 ```

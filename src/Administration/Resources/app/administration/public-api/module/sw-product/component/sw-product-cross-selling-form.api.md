@@ -93,6 +93,9 @@ blocks
         sw_product_detail_cross_selling_form_modal_delete_action_delete
         sw_product_detail_cross_selling_modal_delete_action_cancel
 
+position-ids
+  sw-product-cross-selling-form  card  host=mt-card  block=sw_prduct_cross_selling_form_card
+
 refs
   modalPreview  -> sw-product-stream-modal-preview  block=sw_product_detail_cross_selling_modal_preview_modal
 ```

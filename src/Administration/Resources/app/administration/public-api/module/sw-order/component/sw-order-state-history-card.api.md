@@ -77,4 +77,7 @@ blocks
       sw_order_state_history_card_delivery
       sw_order_state_history_card_order
       sw_order_state_history_card_transaction
+
+position-ids
+  sw-order-state-history-card  card  host=mt-card  block=sw_order_state_history_card
 ```

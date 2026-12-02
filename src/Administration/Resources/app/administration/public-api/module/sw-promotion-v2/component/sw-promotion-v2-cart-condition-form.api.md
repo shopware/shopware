@@ -54,4 +54,7 @@ blocks
       sw_promotion_v2_cart_condition_setgroup_rules_field  [scope: group, index]
       sw_promotion_v2_cart_condition_setgroup_sorting_field  [scope: group, index]
       sw_promotion_v2_cart_condition_setgroup_value_field  [scope: group, index]
+
+position-ids
+  sw-promotion-cart-condition-setgroup  card  host=mt-card  block=sw_promotion_v2_cart_condition_setgroup_card
 ```

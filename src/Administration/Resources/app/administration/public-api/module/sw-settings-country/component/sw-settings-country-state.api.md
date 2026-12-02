@@ -58,6 +58,9 @@ blocks
     sw_settings_country_state_list_toolbar_add
     sw_settings_country_state_list_toolbar_delete
 
+position-ids
+  sw-settings-country-state  card  host=mt-card  block=sw_settings_country_state_list_card
+
 refs
   countryStateGrid  -> sw-one-to-many-grid  block=sw_settings_country_state_list_listing
 ```

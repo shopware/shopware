@@ -13,6 +13,7 @@ import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
 import { componentCalls, markupOf } from './component-registry';
+import { readDataSets } from './data-sets';
 import { Declarations } from './declarations';
 import { globalUnits } from './globals/global-units';
 import type { ComponentCalls, Override } from './component-registry';
@@ -160,7 +161,11 @@ function componentUnit(
 ): ComponentUnit {
     const template = renderTemplate(tree);
     const { contexts, crossings } = readStructure(template);
-    const members = mergeMembers(declaredMembers(registration, sources), readTemplateMembers(template, flags));
+    const members = mergeMembers(
+        declaredMembers(registration, sources),
+        readDataSets(registration, sources),
+        readTemplateMembers(template, flags),
+    );
 
     return {
         ...registration,

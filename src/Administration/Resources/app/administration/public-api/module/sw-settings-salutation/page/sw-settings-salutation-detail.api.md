@@ -72,4 +72,8 @@ blocks
     sw_settings_salutation_detail_smart_bar_header
       sw_settings_salutation_detail_smart_bar_header_title
         sw_settings_salutation_detail_smart_bar_header_title_text
+
+position-ids
+  sw-settings-salutation-detail-content  card  host=mt-card  block=sw_settings_salutation_detail_content_card
+  sw-settings-salutation-detail-custom-fields  card  host=mt-card  block=sw_settings_salutation_detail_custom_field_sets
 ```

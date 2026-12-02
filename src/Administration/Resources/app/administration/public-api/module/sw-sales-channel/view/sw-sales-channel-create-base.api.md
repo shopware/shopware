@@ -79,6 +79,16 @@ blocks
       sw_sales_channel_detail_base_general_input_payments_methods  [inherited] [after v-if]
       sw_sales_channel_detail_base_general_input_shipping_methods  [inherited] [after v-if]
 
+position-ids
+  sw-sales-channel-detail-base-agentic-commerce-export-config-provider  card  host=mt-card  block=sw_sales_channel_detail_base
+  sw-sales-channel-detail-base-custom-field-sets  card  host=mt-card  block=sw_sales_channel_detail_custom_field_sets
+  sw-sales-channel-detail-base-general  card  host=mt-card  block=sw_sales_channel_detail_base_general
+  sw-sales-channel-detail-base-general-input-product-comparison-settings  card  host=mt-card  block=sw_sales_channel_detail_base_general_input_product_comparison_settings
+  sw-sales-channel-detail-base-general-input-product-comparison-storefront  card  host=mt-card  block=sw_sales_channel_detail_base_general_input_product_comparison_storefront
+  sw-sales-channel-detail-base-options-api  card  host=mt-card  block=sw_sales_channel_detail_base_options_api
+  sw-sales-channel-detail-base-options-status  card  host=mt-card  block=sw_sales_channel_detail_base_options_status
+  sw-sales-channel-detail-base-shipping-payment  card  host=mt-card  block=sw_sales_channel_shipping_payment
+
 refs
   salesChannelDomains  -> sw-sales-channel-detail-domains  block=sw_sales_channel_detail_base_options_domains
 ```

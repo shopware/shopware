@@ -48,4 +48,7 @@ blocks
       sw_category_detail_entry_point_navigation_list_link
     sw_category_entry_point_card_sales_channel_selection  [after v-if]
     sw_category_entry_point_card_selection
+
+position-ids
+  sw-category-entry-point  card  host=mt-card  block=sw_category_entry_point_card
 ```

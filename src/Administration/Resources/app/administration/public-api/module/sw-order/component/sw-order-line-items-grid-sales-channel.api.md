@@ -121,4 +121,7 @@ crossings
 refs
   dataGrid  -> sw-data-grid  block=sw_order_line_items_grid_sales_channel_grid_item_table
   itemFilter  -> sw-card-filter  block=sw_order_line_items_grid_sales_channel_line_item_filter
+
+notes
+  dynamic-position-identifier positionIdentifier
 ```

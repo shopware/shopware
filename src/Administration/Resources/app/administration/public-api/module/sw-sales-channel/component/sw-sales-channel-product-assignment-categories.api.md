@@ -84,6 +84,9 @@ crossings
   v-if  sw_sales_channel_product_assignment_categories_search_results_item_folder -> sw_category_tree_field_input_results_search_results_item_endpoint
   v-if  sw_sales_channel_product_assignment_categories_tree_result -> sw_sales_channel_product_assignment_categories_search_results
 
+position-ids
+  sw-sales-channel-product-assignment-categories  card  host=mt-card  block=sw_sales_channel_product_assignment_categories_content
+
 refs
   alert  -> mt-banner  block=sw_sales_channel_product_assignment_categories_info
   cardSectionSecondary  -> sw-card-section  block=sw_sales_channel_products_assignment_single_products_secondary

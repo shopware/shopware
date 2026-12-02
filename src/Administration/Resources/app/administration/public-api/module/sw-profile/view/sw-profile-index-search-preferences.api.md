@@ -51,4 +51,9 @@ blocks
           sw_profile_index_search_preferences_searchable_elements_button_deselect
           sw_profile_index_search_preferences_searchable_elements_button_reset
           sw_profile_index_search_preferences_searchable_elements_button_select
+
+position-ids
+  sw-card-elasticsearch-enabled  card  host=mt-card  block=sw_profile_index_search_preferences
+  sw-profile-index-search-preferences  card  host=mt-card  block=sw_profile_index_search_preferences_searchable_elements
+  sw-profile-index-search-preferences-search-behavior  card  host=mt-card  block=sw_profile_index_search_preferences_search_behavior
 ```

@@ -2,9 +2,9 @@
  * @sw-package framework
  *
  * The members of a unit: what the options object of a component declares, what its template offers to
- * `this.$refs` and to slots, and what the object behind a service holds. Every kind is a list of named
- * members, so the printers and the rules of the break check treat them alike and only differ in the details
- * of a kind.
+ * `this.$refs`, to slots and to apps, the data sets its script publishes, and what the object behind a service
+ * holds. Every kind is a list of named members, so the printers and the rules of the break check treat them
+ * alike and only differ in the details of a kind.
  */
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagStates } from './flag-states';
@@ -102,14 +102,25 @@ export interface TemplatePlace {
 
 /**
  * What a kind of the template knows besides the name and its place. `ref.list` says that the ref sits inside a
- * `v-for`, so Vue fills it with an array.
+ * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier.
+ * `positionKind` says what an app can add there.
  */
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
     ref: TemplatePlace & { target: string; list: boolean };
+    position: TemplatePlace & { host: string };
 }
 
-type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails;
+/**
+ * What the script of a component hands to apps while it runs. `dataset` is a data set that the script publishes
+ * with `publishData`, named by its id. `dataset.path` is where the component keeps the data, as the source writes
+ * it, `null` when the call names no path.
+ */
+interface PublishedDetails {
+    dataset: { path: string | null };
+}
+
+type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails;
 
 /** @private */
 export type OptionKind = keyof OptionDetails;
@@ -118,7 +129,10 @@ export type OptionKind = keyof OptionDetails;
 export type TemplateKind = keyof TemplateDetails;
 
 /** @private */
-export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind;
+export type PublishedKind = keyof PublishedDetails;
+
+/** @private */
+export type MemberKind = OptionKind | keyof ObjectDetails | TemplateKind | PublishedKind;
 
 /**
  * @private
@@ -155,6 +169,8 @@ export const MEMBER_KINDS: {
     property: { heading: 'properties', label: 'property', placement: 'beforeBlocks', fromTemplate: false },
     method: { heading: 'methods', label: 'method', placement: 'beforeBlocks', fromTemplate: false },
     action: { heading: 'actions', label: 'action', placement: 'beforeBlocks', fromTemplate: false },
+    position: { heading: 'position-ids', label: 'position identifier', placement: 'afterBlocks', fromTemplate: true },
+    dataset: { heading: 'data-sets', label: 'data set', placement: 'afterBlocks', fromTemplate: false },
     ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true },
 };
 
@@ -173,6 +189,32 @@ export const CALLABLE_KINDS = [
 
 /** @private */
 export type CallableKind = (typeof CALLABLE_KINDS)[number];
+
+/**
+ * @private
+ *
+ * The kinds an extension reaches through the Extension SDK by a name alone, each with the key that holds its
+ * names in `index.json`.
+ */
+export const SDK_KINDS = {
+    position: 'positionIdentifiers',
+    dataset: 'dataSets',
+} as const satisfies Partial<Record<MemberKind, string>>;
+
+/**
+ * @private
+ *
+ * An extension that uses a member of the kind cannot see whether the component behind it is `@private`. Such a
+ * member is public API in every component, and private only when its own comment says so.
+ */
+export function isPublicInPrivateUnit(kind: MemberKind): boolean {
+    return kind in SDK_KINDS;
+}
+
+/** @private */
+export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
+    return !isPrivate && (unit === 'public' || isPublicInPrivateUnit(kind));
+}
 
 /**
  * @private
@@ -228,6 +270,26 @@ export function isKind<Kind extends MemberKind>(kind: Kind): (member: Member) =>
     return (member): member is Extract<Member, { kind: Kind }> => member.kind === kind;
 }
 
+const POSITION_KINDS: Record<string, string | undefined> = {
+    'extension-component-section': 'componentSection',
+    card: 'card',
+    tabs: 'tabs',
+    'extension-teaser-popover': 'teaserPopover',
+};
+
+/**
+ * @private
+ *
+ * What an app can add at the host of a position identifier, whatever a migration calls the element: `sw-tabs`,
+ * `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other element, which renders nothing for
+ * an app by itself.
+ */
+export function positionKind(host: string): string {
+    const element = host.replace(/^(?:sw|mt)-/, '').replace(/-deprecated$/, '');
+
+    return POSITION_KINDS[element] ?? 'attribute';
+}
+
 /** @private */
 export function isTemplateMember(member: Member): member is Member<TemplateKind> {
     return MEMBER_KINDS[member.kind].fromTemplate;
@@ -247,8 +309,8 @@ export function memberId({ kind, name }: Pick<Member, 'kind' | 'name'>): string 
  *
  * The members of a unit with what the generator could not read. A note is a line of the `notes` section of the
  * report, so a member the snapshot misses is visible there. `sections` holds the line of the place that declares
- * the members of a kind, where a finding about a removed member points to: an option of a component, or the
- * class or object behind a service.
+ * the members of a kind, where a finding about a removed member points to: an option of a component, the class
+ * or object behind a service, or the script that publishes the data sets.
  */
 export interface UnitMembers {
     members: Member[];

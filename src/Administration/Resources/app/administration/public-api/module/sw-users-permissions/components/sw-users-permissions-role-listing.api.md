@@ -69,4 +69,7 @@ blocks
 
 crossings
   v-if  sw_users_permissions_role_listing_grid -> sw_users_permissions_role_listing_empty_state
+
+position-ids
+  sw-users-permissions-role-listing  card  host=mt-card  block=sw_users_permissions_role_listing
 ```

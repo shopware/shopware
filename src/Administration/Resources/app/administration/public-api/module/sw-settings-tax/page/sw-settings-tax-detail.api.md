@@ -72,4 +72,8 @@ blocks
       sw_settings_tax_detail_custom_field_sets  [after v-if]
       sw_settings_tax_detail_rule_card
     sw_settings_tax_detail_header
+
+position-ids
+  sw-settings-tax-detail-content  card  host=mt-card  block=sw_settings_tax_detail_content_card
+  sw-settings-tax-detail-custom-field-sets  card  host=mt-card  block=sw_settings_tax_detail_custom_field_sets
 ```

@@ -31,4 +31,7 @@ blocks
       sw_sales_channel_detail_agentic_commerce_integration_feed_url
       sw_sales_channel_detail_agentic_commerce_integration_introduction
       sw_sales_channel_detail_agentic_commerce_integration_steps
+
+position-ids
+  sw-sales-channel-detail-agentic-commerce-integration  card  host=mt-card  block=sw_sales_channel_detail_agentic_commerce_integration_card
 ```

@@ -35,4 +35,8 @@ blocks
       sw_property_detail_smart_bar_actions_save  [inherited]
     sw_property_detail_smart_bar_header  [inherited]
       sw_property_detail_smart_bar_header_title  [inherited]
+
+position-ids
+  sw-property-create-empty-state  card  host=mt-card  block=sw_property_detail_content_option_list
+  sw-property-detail  card  host=mt-card  block=sw_property_detail_custom_field_sets
 ```

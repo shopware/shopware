@@ -77,4 +77,7 @@ blocks
         sw_seo_url_template_card_entries_preview_label  [scope: index, seoUrlTemplate]
       sw_seo_url_template_card_entries_variables  [scope: index, seoUrlTemplate]
     sw_seo_url_template_card_info_box
+
+position-ids
+  sw-seo-url-template-card  card  host=mt-card  block=sw_seo_url_template_card
 ```

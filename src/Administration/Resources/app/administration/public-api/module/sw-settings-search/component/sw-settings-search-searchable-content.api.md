@@ -74,4 +74,9 @@ blocks
         sw_settings_search_searchable_content_mt_general_tab_item  [from v6.8.0]
       sw_settings_search_searchable_content_mt_tabs  [from v6.8.0]
     sw_settings_search_searchable_content_title
+
+position-ids
+  sw-settings-search-searchable-content  card  host=mt-card  block=sw_settings_search_searchable_content
+  sw-settings-search-searchable-content  tabs  host=sw-tabs  block=sw_settings_search_searchable_content_tabs  [until v6.8.0]
+  sw-settings-search-searchable-content  tabs  host=mt-tabs  block=sw_settings_search_searchable_content_mt_tabs  [from v6.8.0]
 ```

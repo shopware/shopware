@@ -62,4 +62,7 @@ blocks
       sw_sales_channel_list_smart_bar_header_title
         sw_sales_channel_list_smart_bar_header_amount
         sw_sales_channel_list_smart_bar_header_title_text
+
+position-ids
+  sw-sales-channel-list  card  host=mt-card  block=sw_sales_channel_list_content_card
 ```

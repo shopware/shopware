@@ -107,6 +107,10 @@ blocks
       sw_order_create_details_header
     sw_order_create_promotion_modal  [after v-if]
 
+position-ids
+  sw-order-create-base-details  card  host=mt-card  block=sw_order_create_details
+  sw-order-create-base-line-items  card  host=mt-card  block=sw_order_create_base_line_items_card
+
 refs
   sw-order-line-item-grid-sales-channel  -> sw-order-line-items-grid-sales-channel  block=sw_order_create_base_line_items_grid
 ```

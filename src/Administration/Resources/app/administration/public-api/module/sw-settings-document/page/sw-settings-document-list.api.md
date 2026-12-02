@@ -55,4 +55,7 @@ blocks
         sw_settings_document_list_smart_bar_header_title
           sw_settings_document_list_smart_bar_header_amount
           sw_settings_document_list_smart_bar_header_title_text
+
+position-ids
+  sw-settings-document-list-content  card  host=mt-card  block=sw_settings_document_list_content_card
 ```

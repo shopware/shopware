@@ -77,6 +77,11 @@ blocks
       sw_product_detail_variants_sw_card_generated_variants_overview  [after v-if]
     sw_product_properties_add_properties_modal  [after v-if]
 
+position-ids
+  sw-product-detail-variants-generated-variants  card  host=mt-card  block=sw_product_detail_variants_sw_card_generated_variants
+  sw-variant-card-tabs  tabs  host=sw-tabs  block=sw_product_detail_variants_sw_card_generated_variants  [until v6.8.0]
+  sw-variant-card-tabs  tabs  host=mt-tabs  block=sw_product_detail_variants_sw_card_generated_variants  [from v6.8.0]
+
 refs
   generatedVariants  -> sw-product-variants-overview  block=sw_product_detail_variants_sw_card_generated_variants_overview
 ```

@@ -83,4 +83,7 @@ blocks
           sw_settings_shopware_updates_wizard_methods_headline  [private]
           sw_settings_shopware_updates_wizard_web_installer  [private]
     sw_settings_shopware_updates_wizard_smart_bar_header  [private]
+
+position-ids
+  sw-settings-shopware-updates-version  card  host=mt-card  block=sw_settings_shopware_updates_wizard_version_card  [public]
 ```

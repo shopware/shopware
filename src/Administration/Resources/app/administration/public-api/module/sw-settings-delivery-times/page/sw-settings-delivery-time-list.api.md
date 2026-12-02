@@ -45,4 +45,7 @@ blocks
     sw_settings_delivery_time_list_smart_bar_header
       sw_settings_delivery_time_list_smart_bar_header_title
         sw_settings_delivery_time_list_smart_bar_header_title_text
+
+position-ids
+  sw-settings-delivery-time-list-grid-wrapper  card  host=mt-card  block=sw_settings_delivery_time_list_grid_wrapper
 ```

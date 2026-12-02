@@ -133,6 +133,9 @@ blocks
 crossings
   <template>  sw_sales_channel_detail_domains -> sw_sales_channel_detail_domains_grid
 
+position-ids
+  sw-sales-channel-detail-domains  card  host=mt-card  block=sw_sales_channel_detail_domains
+
 refs
   gridDomains  -> sw-data-grid  block=sw_sales_channel_detail_domains_grid
 ```

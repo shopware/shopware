@@ -104,6 +104,10 @@ crossings
   v-if  sw_promotion_v2_individual_codes_behavior_card -> sw_promotion_v2_individual_codes_behavior
   v-if  sw_promotion_v2_individual_codes_behavior_grid_redeemed_icon_true -> sw_promotion_v2_individual_codes_behavior_grid_redeemed_icon_false
 
+position-ids
+  sw-promotion-individual-codes-behavior  card  host=mt-card  block=sw_promotion_v2_individual_codes_behavior_card
+  sw-promotion-individual-codes-behavior-empty-state  card  host=mt-card  block=sw_promotion_v2_individual_codes_behavior
+
 refs
   individualCodesGrid  -> sw-one-to-many-grid  block=sw_promotion_v2_individual_codes_behavior_grid
 ```

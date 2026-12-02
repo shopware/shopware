@@ -80,4 +80,9 @@ methods
   resetTemplateOverride(): any
   writeConfigurationToSalesChannel(configuration: any): any
   writeCustomNotesToSalesChannelFile(customNotes: any): any
+
+position-ids
+  sw-sales-channel-detail-agentic-file-details  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-file-empty  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-file-templates  card  host=mt-card  block=(root)
 ```

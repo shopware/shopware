@@ -53,6 +53,9 @@ blocks
       sw_mail_header_footer_list_grid_columns_actions_duplicate  [scope: item]
       sw_mail_template_list_columns_sales_channels_label  [scope: item]
 
+position-ids
+  sw-mail-header-footer-list  card  host=mt-card  block=sw_mail_header_footer_list_grid
+
 refs
   listing  -> sw-entity-listing  block=sw_mail_template_list_grid
 ```

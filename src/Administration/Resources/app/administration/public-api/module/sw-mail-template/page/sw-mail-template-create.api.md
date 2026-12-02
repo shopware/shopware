@@ -55,6 +55,11 @@ blocks
                 sw_mail_template_available_variables_tree_items_item_actions  [inherited] [scope: disableContextMenu, draggedItem, item, onChangeRoute, sortable, treeItems]
                 sw_mail_template_available_variables_tree_items_item_grip  [inherited] [scope: disableContextMenu, draggedItem, item, onChangeRoute, sortable, treeItems]
 
+position-ids
+  sw-mail-template-detail-basic-info  card  host=mt-card  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-options-info  card  host=mt-card  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-text-info  card  host=mt-card  block=sw_mail_template_detail_mail_text_info
+
 refs
   htmlEditor  -> sw-code-editor  block=sw_mail_template_mail_text_form_content_html_field
   mediaSidebarItem  -> sw-sidebar-media-item  block=sw_mail_template_detail_sidebar_inner_media

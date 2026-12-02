@@ -105,4 +105,8 @@ blocks
       sw_profile_index_mt_tabs  [from v6.8.0]
       sw_profile_index_tabs_item_general  [until v6.8.0]
       sw_profile_index_tabs_item_search_preferences  [until v6.8.0]
+
+position-ids
+  sw-profile-index  tabs  host=sw-tabs  block=sw_profile_index_tabs  [until v6.8.0]
+  sw-profile-index  tabs  host=mt-tabs  block=sw_profile_index_mt_tabs  [from v6.8.0]
 ```

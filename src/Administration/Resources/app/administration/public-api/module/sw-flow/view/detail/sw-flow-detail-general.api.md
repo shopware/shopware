@@ -33,4 +33,7 @@ blocks
       sw_flow_detail_general_information_description  [private]
       sw_flow_detail_general_information_name  [private]
       sw_flow_detail_general_information_priority  [private]
+
+position-ids
+  sw-flow-detail-general  card  host=mt-card  block=sw_flow_detail_general_information  [public]
 ```

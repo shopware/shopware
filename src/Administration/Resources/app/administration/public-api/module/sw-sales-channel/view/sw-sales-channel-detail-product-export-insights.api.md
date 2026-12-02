@@ -80,4 +80,9 @@ methods
 
 blocks
   sw_sales_channel_detail_product_export_insights
+
+position-ids
+  sw-sales-channel-detail-product-export-insights__customers  attribute  host=sw-chart-card  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__orders  attribute  host=sw-chart-card  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__turnover  attribute  host=sw-chart-card  block=sw_sales_channel_detail_product_export_insights
 ```

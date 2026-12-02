@@ -39,4 +39,7 @@ blocks
     sw_category_detail_menu_description  [after v-if]
     sw_category_detail_menu_media
     sw_category_detail_menu_media_modal
+
+position-ids
+  sw-category-detail-menu  card  host=mt-card  block=sw_category_detail_menu
 ```

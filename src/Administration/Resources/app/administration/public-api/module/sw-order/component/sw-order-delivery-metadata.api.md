@@ -40,4 +40,7 @@ blocks
         sw_order_delivery_metadata_slot
       sw_order_delivery_metadata_shipping_address
         sw_order_delivery_metadata_delivery_phone_number
+
+position-ids
+  sw-order-delivery-metadata  card  host=mt-card  block=sw_order_delivery_metadata
 ```

@@ -70,4 +70,7 @@ blocks
 
 crossings
   v-if  sw_product_detail_cross_selling_items_wrapper -> sw_product_detail_cross_selling_empty_state_card
+
+position-ids
+  sw-product-detail-cross-selling-empty-state  card  host=mt-card  block=sw_product_detail_cross_selling_empty_state_card
 ```

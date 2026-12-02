@@ -81,6 +81,9 @@ blocks
           sw_product_properties_filled_state_header_button  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_header_form_control  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
 
+position-ids
+  sw-product-properties  card  host=mt-card  block=sw_product_properties_card
+
 refs
   entityListing  -> sw-entity-listing  block=sw_product_properties_filled_state_body_filled_state
 ```

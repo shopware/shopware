@@ -26,4 +26,8 @@ blocks
           sw_settings_snippet_set_detail_card_snippets_fields  [inherited]
     sw_settings_snippet_detail_header  [inherited]
     sw_settings_snippet_detail_smart_bar  [inherited]
+
+position-ids
+  sw-settings-snippet-detail-information  card  host=mt-card  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-snippets  card  host=mt-card  block=sw_settings_snippet_set_detail_card_snippets
 ```

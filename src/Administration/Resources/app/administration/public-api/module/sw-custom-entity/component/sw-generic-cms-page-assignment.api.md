@@ -49,4 +49,7 @@ methods
 
 blocks
   sw_generic_cms_page_assignment  [private]
+
+position-ids
+  sw-generic-cms-page-assignment  card  host=mt-card  block=sw_generic_cms_page_assignment  [public]
 ```

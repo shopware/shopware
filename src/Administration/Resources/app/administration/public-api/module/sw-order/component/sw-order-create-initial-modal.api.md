@@ -81,4 +81,8 @@ blocks
       sw_order_create_modal_tabs_extension  [scope: active] [until v6.8.0]
       sw_order_create_modal_tabs_options  [scope: active] [until v6.8.0]
       sw_order_create_modal_tabs_products  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-order-create-initial-modal  tabs  host=sw-tabs  block=sw_order_create_modal_tabs  [until v6.8.0]
+  sw-order-create-initial-modal  tabs  host=mt-tabs  block=sw_order_create_modal_mt_tabs  [from v6.8.0]
 ```

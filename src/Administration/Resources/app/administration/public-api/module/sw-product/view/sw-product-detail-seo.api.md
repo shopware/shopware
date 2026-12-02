@@ -41,6 +41,9 @@ blocks
         sw_product_detail_seo_urls_content_seo_additional  [scope: props]
           sw_product_detail_seo_urls_content_seo_additional_edit  [scope: currentValue, isInherited, props]
 
+position-ids
+  sw-product-detail-seo  card  host=mt-card  block=sw_product_detail_seo_general
+
 refs
   seoForm  -> sw-product-seo-form  block=sw_product_detail_seo_general_content
 ```

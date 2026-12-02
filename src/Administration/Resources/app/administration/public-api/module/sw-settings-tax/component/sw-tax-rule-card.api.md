@@ -81,4 +81,7 @@ blocks
       sw_tax_rule_card_header_filter
         sw_tax_rule_card_header_create_rule_button
           sw_tax_rule_card_header_create_document_button_label
+
+position-ids
+  sw-tax-rule  card  host=mt-card  block=sw_tax_rule_card
 ```

@@ -31,4 +31,7 @@ blocks
     sw_payment_card_link
     sw_payment_card_preview
     sw_payment_card_toggle
+
+position-ids
+  sw-payment-card  card  host=mt-card  block=sw_payment_card
 ```

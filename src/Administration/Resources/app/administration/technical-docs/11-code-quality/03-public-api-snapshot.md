@@ -11,6 +11,7 @@ The grammar of the markers is in `eslint-rules/deprecation-rules/utils/api-marke
 
 The snapshot is committed in `public-api/`.
 It lists every component that core registers, with the members its options object declares and the blocks of the template it renders.
+A component also lists what extensions reach through the Extension SDK: the position identifiers of its template and the data sets its script publishes.
 It also lists every service that core registers, with the properties and methods of the object behind it, and every store with its state, getters and actions.
 The global `Shopware` object is listed with the objects below it.
 A pull request that adds, renames, moves or removes a block, a prop, a method, a service or a store therefore shows that change in its diff.
@@ -22,7 +23,7 @@ composer admin:generate-public-api
 ```
 
 `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails while the committed files differ from the sources.
-When a block of the committed snapshot is gone from the templates, it reports that as a breaking change and names the block.
+When a block, a position identifier or a data set of the committed snapshot is gone from the sources, it reports that as a breaking change and names it.
 Regenerating the snapshot makes both tests pass, because they compare files and judge no change.
 The break check judges a change, see "Break check".
 It runs on demand so far and blocks nothing.
@@ -40,7 +41,7 @@ The `Shopware` object and the objects below it share the report of the file that
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores and the objects of the `Shopware` object with their file and visibility, for tools such as ESLint rules |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores and the objects of the `Shopware` object with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -163,6 +164,7 @@ The files do not contain them, so an edit to a condition changes no file.
 ### Members
 
 The report lists what a plugin reaches besides the blocks: the members of the options object, and the slots and template refs of the template.
+It also lists what an app or a plugin reaches through the Extension SDK, see "Position identifiers and data sets".
 CSS classes are no public API, so the report does not list them.
 
 ```text
@@ -194,6 +196,14 @@ methods
   onDeleteItem(item: any, itemIndex?: any): any  [bc-change ParameterRemoval v6.8.0 itemIndex]
   onSave(): Promise<any>  [deprecated tag:v6.8.0]
 
+position-ids
+  sw-example-card  card  host=mt-card  block=sw_example_card
+  sw-example-card-tabs  tabs  host=sw-tabs  block=sw_example_card_tabs  [until v6.8.0]
+  sw-example-card-tabs  tabs  host=mt-tabs  block=sw_example_card_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-example-card__item  path=item
+
 refs
   grid  -> sw-data-grid  block=sw_example_card_grid
   rows  -> sw-data-grid-row  list  block=sw_example_card_grid
@@ -213,10 +223,13 @@ notes
 | `data` | The key, and the keys of a nested object literal indented below it |
 | `computed` | The name and the type its getter declares |
 | `methods` | The signature. A parameter with a default is optional and shows its default, a destructured one is named `arg<position>`, and a method that returns a promise returns `Promise<any>` |
+| `position-ids` | The position identifier, what an extension can add there, the element that carries it, and the block around it |
+| `data-sets` | The id of the data set and the path of the data in the component |
 | `refs` | The ref, the tag it sits on, with `list` for a ref inside a `v-for`, and the block around it |
 | `notes` | What the generator could not read, see below |
 
-The sections stand in this order, with `blocks` and `crossings` between `methods` and `refs`.
+The sections stand in this order, with `blocks` and `crossings` between `methods` and `position-ids`.
+A name that has one line in each flag state lists the line of the current state first.
 
 - A component lists its own members.
   The members of its mixins and of the component it extends are in their units.
@@ -245,9 +258,37 @@ A note says that a section may miss members, with the start of the source the ge
 | `unresolved <section> <source>` | A spread, a computed key or a name that is no literal in that section |
 | `unresolved options <source>` | A spread into the options object, a `setup` function, or a source without an options object, such as a native component |
 | `dynamic-ref <expression>`, `dynamic-slot <expression>` | A bound `:ref` or a `<slot :name>` |
+| `dynamic-position-identifier <expression>`, `dynamic-data-set <expression>` | A position identifier or a data set id that gets its value at runtime |
 
 `scripts/generate-public-api/read/options/option-members.spec/runtime.spec.ts` loads every component of the Administration and compares the names with the options object at runtime.
 A section with a note may hold fewer names than the runtime, every other section has to hold the same.
+
+### Position identifiers and data sets
+
+An app or a plugin names a position identifier or a data set through the Extension SDK, without naming the component that offers it.
+`ui.componentSection.add({ positionId })` and `ui.tabs(id).addTabItem()` render into a position, and `data.get({ id })`, `data.subscribe()` and `data.update()` use a data set.
+
+- A position identifier is a static `position-identifier` attribute in the template, or a bound one that holds a plain string.
+  An empty one and `null` are placeholders and are not listed.
+- The second column says what an extension can add there, by the element that carries the id.
+
+  | Kind | Element |
+  |---|---|
+  | `card` | `mt-card`, `sw-card`, `sw-card-deprecated` |
+  | `tabs` | `mt-tabs`, `sw-tabs`, `sw-tabs-deprecated` |
+  | `componentSection` | `sw-extension-component-section` |
+  | `teaserPopover` | `sw-extension-teaser-popover` |
+  | `attribute` | Every other element, which renders nothing for an extension by itself |
+
+  A card also renders the positions `<id>__before` and `<id>__after`, which the report does not list.
+- A position identifier is read from the template after the merge along the extend chain, like a slot or a ref, and has one line per element and block that carries it.
+- A data set is a `publishData({ id, path, scope })` call anywhere in the script of the component, also in the `<script setup>` of a `.vue` file.
+  The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal, and `/** @private */` makes it private.
+- A position identifier carries no comment of its own.
+  It goes away with a deprecated block around it, like a slot or a ref.
+
+`scripts/generate-public-api/read/extension-sdk.spec/sources.spec.ts` searches the text of every source file for both and compares the ids with the snapshot.
+The snapshot replaces `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which listed the ids without their component.
 
 ### Services
 
@@ -392,6 +433,10 @@ A break behind the major flag would be invisible in a single state.
 Everything without `@private` is public.
 A component is private when the comment directly above its `export default`, or directly above its registration, has an `@private` tag.
 A private component stays in the snapshot, and its report marks every line `[private]`.
+A position identifier and a data set are the exception.
+An extension that uses one cannot see whether the component behind it is `@private`, so both are public API in every component.
+Their lines in the report of a private component are marked `[public]`, and the break check reports a change to them like one in a public component.
+Only a data set with `@private` in the comment above its call is private.
 A key inside a `@private` data object is private too.
 A service is private when the comment directly above its class, above the function that returns its object, or above the constant that holds that object has an `@private` tag.
 The comment above an `export default` of that class, function or constant below it counts too.
@@ -434,6 +479,11 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A native component declares its members in `<script setup>`, which is not read yet.
   Its report has the note `unresolved options` instead.
 - A mixin has no unit of its own, so a member that a mixin loses is not reported.
+- The position identifiers and data sets of a component that is removed as a whole are not reported by the break check, which compares the components of both commits.
+  `committed-snapshot.spec.ts` names them.
+- The positions `<id>__before` and `<id>__after` of a card are not listed, and neither is a position identifier or a data set id that gets its value at runtime.
+- `index.json` lists no position identifier with a runtime value.
+- A changed `path` of a data set shows in the report and is no finding.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -599,6 +649,7 @@ The rules below those are about what only one kind has.
 | Rule | Group | Reported when | A plugin notices |
 |---|---|---|---|
 | `<kind>_missing` | Break | A mixin, injection, provided value, prop, event, slot, data key, computed property, method or template ref is gone, or a member of a service or a store | Its override reads `undefined`, or `$super` throws |
+| `position_missing`, `dataset_missing` | Break | A position identifier or a data set is gone | What it adds there is no longer rendered, or it receives no data |
 | `<kind>_added` | Addition | A new member, except a ref | Nothing, plugins can rely on it from now on |
 | `prop_now_required` | Break | An optional prop became required | Templates that do not pass it fail prop validation |
 | `param_missing` | Break | A method lost a parameter | Overrides that read the parameter get `undefined`, and the parameters behind it receive the wrong values |
@@ -607,6 +658,7 @@ The rules below those are about what only one kind has.
 | `method_signature_changed` | Break | A method starts or stops returning a promise, its parameters changed their order, or a new parameter stands in front of an existing one | The return value is a Promise, or values arrive in the wrong place |
 | `method_param_renamed` | Info | A parameter has another name at the same position | Nothing |
 | `ref_target_changed` | Break | A ref sits on another tag, or moved into or out of a `v-for` | Methods it calls on the ref are gone |
+| `position_kind_changed` | Break | A position identifier moved to another kind of element, for example from tabs to a card | What it adds for the old kind is no longer rendered |
 | `type_changed` | Break | The declared type of a prop, a property or a state property changed | Values it passes or reads may no longer fit |
 | `return_type_changed` | Break | The declared type of a computed property or a getter, or the return type of a method or an action changed | Code that uses the value may no longer fit |
 | `type_widened` | Info | An untyped member got a type, a typed one lost it, or a prop got a `PropType` on the constructors it had | Nothing |
@@ -638,7 +690,9 @@ The rules below those are about what only one kind has.
 - A removed member with exactly one new member of the same kind that differs in the name only gets a `Possible rename`.
 - A removed member has no line in the head commit.
   The finding points to the option that held it, and for a slot or a ref to the closest block around it that is left.
-- The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action` and `ref`.
+- `position_kind_changed` compares the kinds of "Position identifiers and data sets", so a migration from `sw-tabs` to `mt-tabs` or from `sw-card` to `mt-card` is no finding.
+- A data set that another method publishes is the same data set, and a removed one points to the start of the script.
+- The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action`, `position`, `dataset` and `ref`.
   A nested data key is named by its path, `data:pagination.limit`, and a parameter below its method, `method:onDeleteItem/param:itemIndex`.
 - The arguments of an event and the props of a slot are not compared yet.
 - The break check does not validate markers yet: a `@bc-change` that names a parameter the method does not have is reported as `bc_change_added`.
@@ -805,9 +859,9 @@ The members have three unit kinds:
 
 | Unit kind | Compares |
 |---|---|
-| `component-members` | The sections `inject`, `props`, `emits`, `slots`, `data`, `computed`, `methods` and `refs` in the reports |
+| `component-members` | The sections `inject`, `props`, `emits`, `slots`, `data`, `computed`, `methods`, `position-ids`, `data-sets` and `refs` in the reports |
 | `member-contract` | The members of a component besides its blocks in the `.d.ts` contracts |
-| `member-findings` | The findings on props, computed properties, methods and refs |
+| `member-findings` | The findings on props, computed properties, methods, position identifiers, data sets and refs |
 
 A service, a store and an object of the `Shopware` object have two unit kinds each:
 

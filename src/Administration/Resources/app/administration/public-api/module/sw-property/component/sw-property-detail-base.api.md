@@ -40,4 +40,7 @@ blocks
       sw_property_detail_display_type
       sw_property_detail_position
       sw_property_detail_sorting_type
+
+position-ids
+  sw-property-detail-base  card  host=mt-card  block=sw_property_detail_base
 ```

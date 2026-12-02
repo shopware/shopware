@@ -181,6 +181,9 @@ crossings
   v-if  sw_cms_detail_stage_empty_stage -> sw_cms_detail_stage  [private]
   v-if  sw_cms_detail_stage_form_view -> sw_cms_detail_stage_wrapper  [private]
 
+data-sets
+  sw-cms-detail__page  path=page  [public]
+
 refs
   cmsSidebar  -> sw-cms-sidebar  block=sw_cms_detail_sidebar  [private]
 ```

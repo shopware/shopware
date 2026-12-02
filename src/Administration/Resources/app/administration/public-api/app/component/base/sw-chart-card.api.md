@@ -50,4 +50,7 @@ blocks
     sw_chart_card_title  [private]
       sw_chart_card_title_help_text  [private]
       sw_chart_card_title_slot  [private]
+
+notes
+  dynamic-position-identifier positionIdentifier  [private]
 ```

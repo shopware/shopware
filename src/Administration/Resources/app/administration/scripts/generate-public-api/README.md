@@ -40,8 +40,9 @@ flowchart TD
         chain["template/extend-chain.ts<br/>merges the trees along the extend chains and applies the overrides"]
         rendered["template/rendered-template.ts<br/>the merged template of a component as HTML, parsed once"]
         structure["template/block-structure.ts<br/>reads the v-if chains, variables and crossings of a merged template"]
-        templateMembers["template/template-members.ts<br/>reads the slots and refs of a merged template"]
+        templateMembers["template/template-members.ts<br/>reads the slots, refs and position identifiers of a merged template"]
         options["options/component-options.ts, options/option-members.ts<br/>find the options object and read the members it declares"]
+        dataSets["data-sets.ts<br/>reads the data sets the script of a component publishes"]
         flags["flag-conditions.ts<br/>current state, major state or both"]
         services["services/, stores/, globals/<br/>find the registered services and stores and the objects of the Shopware object, and read what is behind each one"]
         build["build-model.ts<br/>puts one unit per component together and adds the other units"]
@@ -59,6 +60,7 @@ flowchart TD
     tree --> blocks --> chain --> rendered --> structure --> build
     rendered --> templateMembers --> build
     registry --> options --> build
+    registry --> dataSets --> build
     tree --> services --> build
     flags -.-> registry
     flags -.-> blocks
@@ -93,9 +95,11 @@ Every kind is a list of named members with a few details of its own, so the prin
 A new kind needs its details and its entry in `MEMBER_KINDS`, a reader, a line format in `snapshot/print-members.ts` and an entry in `COMING_AND_GOING` in `break-check/rules/member-rules.ts`.
 The compiler reports each of these while it is missing, and also a kind with a type that `TYPED` in `member-rules.ts` does not list.
 A kind that plugin code calls has to join `CALLABLE_KINDS` in `model/members.ts` by hand, which gives it the rules for parameters and results.
+A kind that extensions reach through the Extension SDK has to join `SDK_KINDS` there, which makes it public API in a private component and lists its names in `index.json`.
 `read/options/option-members.ts` reads the kinds of the options object from the syntax tree, with one reader per option in `SECTIONS`, and never runs the source.
 `read/options/option-helpers.ts` lists the helpers that components spread into `computed` and `methods`, with the names each call adds.
 What the reader cannot resolve becomes a note in the report, because a member that silently goes missing would look like a removed API.
+`read/data-sets.ts` reads the data sets a component publishes from every `publishData` call in its script, whichever method holds the call.
 `read/script-nodes.ts` holds the node helpers for scripts, as `template-nodes.ts` does for templates.
 
 `read/declarations.ts` finds what a name in a script stands for: a `const`, a function or a class of an enclosing scope or of the file, or what an import brings in.
@@ -303,11 +307,14 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `read/template/block-structure.spec/compiler.spec.ts` | The context and the crossings against the Vue compiler, for every block of the real Administration |
 | `read/options/option-members.spec/snapshot.spec.ts` | How the snapshot shows each kind of member, in every form the sources write one |
 | `read/options/option-members.spec/runtime.spec.ts` | The member names against the options objects at runtime, for every component of the real Administration |
+| `read/extension-sdk.spec/snapshot.spec.ts` | How the snapshot shows a position identifier and a data set, also in a private component and in the index |
+| `read/extension-sdk.spec/sources.spec.ts` | The position identifiers and data sets against a text search of the sources, for every file of the real Administration |
 | `read/services/service-units.spec.ts` | How the snapshot shows a service, for every way the sources register and declare one, and the registrations the generator rejects |
 | `read/stores/store-units.spec.ts` | How the snapshot shows an options store and a setup store, and the registrations the generator rejects |
 | `read/globals/global-units.spec.ts` | How the snapshot shows the `Shopware` object and the objects below it, with their visibility |
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
+| `break-check/break-check.spec/extension-sdk-rules.spec.ts` | What the break check reports for a change to a position identifier or a data set, also in a private component |
 | `break-check/break-check.spec/method-rules.spec.ts` | What each rule of the break check reports for a change to the parameters, the result and the return type of a method |
 | `break-check/break-check.spec/service-rules.spec.ts` | What the break check reports for a service that is gone, new or private, and for a change to its members |
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |

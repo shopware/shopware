@@ -10,12 +10,14 @@ import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
+    isPublicInPrivateUnit,
     isTemplateMember,
     KINDS,
     MEMBER_KINDS,
     memberId,
     namePath,
     parameterId,
+    positionKind,
     propType,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
@@ -86,15 +88,18 @@ function onlyIn<Kind extends MemberKind>(facts: UnitFacts, other: UnitFacts, kin
     );
 }
 
+function ownParameters({ parameters }: Pick<Member, 'kind'> & { parameters?: Parameter[] | null }): Parameter[] | null {
+    return parameters ?? null;
+}
+
 /** How plugin code uses the member, a method with the parameters that the source names for it. */
-function usageOf({
-    kind,
-    name,
-    parameters,
-}: Pick<Member, 'kind' | 'name'> & { parameters?: Parameter[] | null }): ElementExample {
+function usageOf<Kind extends MemberKind>(
+    member: Member<Kind>,
+    parameters: Parameter[] | null = ownParameters(member),
+): ElementExample {
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
-    return (use) => use.memberExample({ kind, name, parameters: named });
+    return (use) => use.memberExample({ member, parameters: named });
 }
 
 /** The member as the element of a change, or something `below` it such as `/param:item`. */
@@ -102,7 +107,15 @@ function memberElement<Kind extends MemberKind>(member: Member<Kind>, below = ''
     const { name, at, isPrivate } = member;
     const kind: Kind = member.kind;
 
-    return { element: `${memberId({ kind, name })}${below}`, at, isPrivate, kind, name, example: usageOf(member) };
+    return {
+        element: `${memberId({ kind, name })}${below}`,
+        at,
+        isPrivate,
+        isPublicInPrivateUnit: isPublicInPrivateUnit(kind),
+        kind,
+        name,
+        example: usageOf(member),
+    };
 }
 
 /**
@@ -169,14 +182,24 @@ const IN_SCRIPT: RemovalPolicy = {
     additionFix: ADDITION_FIX,
 };
 
+function goneByName(kind: MemberKind, name: string): string {
+    return `The ${label(kind)} ${name} is gone`;
+}
+
 /** The line of a finding about a member of the template is that of a block, so the finding names the member. */
 const IN_TEMPLATE: RemovalPolicy = {
     markers: enclosingDeprecations,
-    gone: (kind, name) => `The ${label(kind)} ${name} is gone`,
+    gone: goneByName,
     marker: (_rename, flags) => twigComment(removalTag(flags)),
     fix: ({ kind }, marker) =>
         `keep the ${label(kind)}, or remove it with the block around it once that block is marked ${marker}.`,
 };
+
+/**
+ * A call inside a method can stay, with a marker in the comment above it. The line of a finding about it is the
+ * start of the script, so the finding names the member.
+ */
+const IN_CALL: RemovalPolicy = { ...IN_SCRIPT, gone: goneByName };
 
 /**
  * How the break check treats a member that comes or goes, per kind. `effect` is what a plugin notices when the
@@ -250,6 +273,16 @@ const COMING_AND_GOING: Record<
     action: {
         effect: (name, use) => use.withoutMethod(name),
         removal: IN_SCRIPT,
+        isAddition: true,
+    },
+    position: {
+        effect: (name) => `what extensions add at ${name} through the Extension SDK is no longer rendered`,
+        removal: IN_TEMPLATE,
+        isAddition: true,
+    },
+    dataset: {
+        effect: (name) => `extensions that get, subscribe to or update ${name} through the Extension SDK receive no data`,
+        removal: IN_CALL,
         isAddition: true,
     },
     ref: {
@@ -738,7 +771,7 @@ function parameterElement(method: Kept<CallableKind>, parameter: Parameter) {
 function callWithout({ was }: Kept<CallableKind>, parameter: Parameter): ElementExample {
     const parameters = was.parameters ?? [];
 
-    return usageOf({ ...was, parameters: parameters.slice(0, parameters.indexOf(parameter)) });
+    return usageOf(was, parameters.slice(0, parameters.indexOf(parameter)));
 }
 
 /** A change to how a method is called or what it returns, which every call notices. */
@@ -955,6 +988,35 @@ const refTargetChanged = rule({
     }),
 });
 
+/** The elements that carry the position identifier in all its places. */
+function positionHosts(facts: UnitFacts, name: string): string[] {
+    return [...new Set((facts.members.position.get(name) ?? []).map(({ host }) => host))].sort();
+}
+
+/** What an app can add at the hosts. A migration renames a host without changing that. */
+function positionKinds(hosts: string[]): string {
+    return [...new Set(hosts.map(positionKind))].sort().join();
+}
+
+const positionKindChanged = rule({
+    id: 'position_kind_changed',
+    group: 'Break',
+    changes: (base, head) =>
+        inBoth(base, head, 'position')
+            .map((position) => ({
+                ...keptElement(position),
+                from: positionHosts(base, position.was.name),
+                to: positionHosts(head, position.now.name),
+            }))
+            .filter(({ from, to }) => positionKinds(from) !== positionKinds(to))
+            .map(({ from, to, ...position }) => ({ ...position, from: from.join(' or '), to: to.join(' or ') })),
+    texts: ({ name, from, to }) => ({
+        headline: `The position identifier ${name} now sits on ${to}`,
+        explanation: `The position identifier ${name} now sits on ${to} instead of ${from}, so what extensions add there for ${from} is no longer rendered.`,
+        fix: `pattern "Rename". Keep the position identifier ${name} on ${from} and give ${to} another one.`,
+    }),
+});
+
 function markerText(marker: Marker): string {
     return marker.tag === 'deprecated'
         ? `@deprecated tag:${marker.version}`
@@ -1018,6 +1080,7 @@ export const MEMBER_RULES: readonly Rule[] = [
     paramAdded,
     methodParamRenamed,
     refTargetChanged,
+    positionKindChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

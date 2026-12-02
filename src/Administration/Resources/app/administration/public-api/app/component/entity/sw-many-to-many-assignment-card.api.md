@@ -113,6 +113,9 @@ blocks
 crossings
   v-if  sw_entity_many_to_many_assignment_card_grid_footer_remote_mode -> sw_entity_many_to_many_assignment_card_grid_footer_local_mode  [private]
 
+position-ids
+  sw-many-to-many-assignment  card  host=mt-card  block=sw_entity_many_to_many_assignment_card  [public]
+
 refs
   searchInput  -> input  block=sw_entity_many_to_many_assignment_card_search_field  [private]
   selectBase  -> sw-select-base  block=sw_entity_many_to_many_assignment_card_select  [private]

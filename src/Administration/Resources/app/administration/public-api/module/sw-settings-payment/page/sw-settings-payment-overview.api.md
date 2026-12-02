@@ -54,4 +54,10 @@ blocks
       sw_settings_payment_overview_smart_bar_actions_add
     sw_settings_payment_overview_smart_bar_header
       sw_settings_payment_overview_smart_bar_header_title
+
+position-ids
+  sw-settings-payment-overview-sorting-modal-card  card  host=mt-card  block=sw_settings_payment_overview_sorting_modal_card
+
+notes
+  dynamic-position-identifier card.positionId
 ```

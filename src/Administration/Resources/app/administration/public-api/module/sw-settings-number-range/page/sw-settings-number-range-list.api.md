@@ -69,6 +69,9 @@ blocks
           sw_settings_number_range_list_smart_bar_header_amount
           sw_settings_number_range_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-number-range-list-content  card  host=mt-card  block=sw_settings_number_range_list_content_card
+
 refs
   swSettingsNumberRangeGrid  -> sw-entity-listing  block=sw_settings_number_range_list_grid_inner
 ```

@@ -1,0 +1,262 @@
+/**
+ * @sw-package framework
+ *
+ * What the break check reports for a change to what extensions reach through the Extension SDK: the position
+ * identifiers of a template and the data sets a script publishes.
+ */
+import { CARD_FILE, MAJOR } from '../../testing/example-components';
+import type { Card, ExampleSources } from '../../testing/example-components';
+import { check, explain, memberSummary, methods, template } from './sources';
+
+const SCRIPT_FILE = 'src/module/sw-example/component/sw-example-card/index.js';
+
+function position(id: string, host = 'mt-card'): string {
+    return `<${host} position-identifier="${id}"></${host}>`;
+}
+
+/** The statements of the method that publishes the data sets of the card. A comment belongs to the call below it. */
+function publishing(...statements: string[]): Card {
+    return methods(`createdComponent() {\n${statements.join('\n')}\n}`);
+}
+
+function publish(id: string): string {
+    return `Shopware.ExtensionAPI.publishData({ id: '${id}', path: 'item', scope: this });`;
+}
+
+function privateCard(card: Card): Card {
+    return { ...card, preamble: '/** @private */' };
+}
+
+describe('scripts/generate-public-api/break-check/break-check Extension SDK rules', () => {
+    describe('position identifiers', () => {
+        it('reports a removed position identifier as a break and a new one as an addition', () => {
+            const one = template(position('sw-example-card'));
+            const two = template(`${position('sw-example-card')}${position('sw-example-card-footer')}`);
+
+            expect(check(two, one)).toMatchObject([
+                {
+                    group: 'Break',
+                    rule: 'position_missing',
+                    element: 'component:sw-example-card/position:sw-example-card-footer',
+                    explanation:
+                        'The position identifier sw-example-card-footer is gone, so what extensions add at ' +
+                        'sw-example-card-footer through the Extension SDK is no longer rendered.',
+                    at: `${CARD_FILE}:1`,
+                },
+            ]);
+            expect(memberSummary(check(one, two))).toEqual(['Addition  position_added  position:sw-example-card-footer']);
+        });
+
+        it('reports nothing when the element only gets the name of its Meteor or deprecated twin', () => {
+            const before = template(`${position('sw-example-tabs', 'sw-tabs')}${position('sw-example-card', 'sw-card')}`);
+            const after = template(
+                `${position('sw-example-tabs', 'mt-tabs')}${position('sw-example-card', 'sw-card-deprecated')}`,
+            );
+
+            expect(check(before, after)).toEqual([]);
+        });
+
+        it('reports a position identifier that moves to another kind of element', () => {
+            const before = template(position('sw-example-card', 'sw-tabs'));
+            const after = template(position('sw-example-card', 'mt-card'));
+
+            expect(check(before, after)).toMatchObject([
+                {
+                    group: 'Break',
+                    rule: 'position_kind_changed',
+                    element: 'component:sw-example-card/position:sw-example-card',
+                    explanation:
+                        'The position identifier sw-example-card now sits on mt-card instead of sw-tabs, so what ' +
+                        'extensions add there for sw-tabs is no longer rendered.',
+                },
+            ]);
+        });
+
+        it('reports a position identifier that loses one of its kinds of element', () => {
+            const tabs = position('sw-example-card', 'mt-tabs');
+            const before = template(`${tabs}${position('sw-example-card', 'mt-card')}`);
+
+            expect(memberSummary(check(before, template(tabs)))).toEqual([
+                'Break  position_kind_changed  position:sw-example-card',
+            ]);
+        });
+
+        it('reports a position identifier that only the major state loses in that state', () => {
+            const before = template(position('sw-example-card'));
+            const after = template(`<template v-if="!${MAJOR}">${position('sw-example-card')}</template>`);
+
+            expect(check(before, after)).toMatchObject([{ rule: 'position_missing', states: ['major'] }]);
+        });
+
+        it('allows a position identifier to go away in the major state with a deprecated block around it', () => {
+            const block = `{# @deprecated tag:v6.8.0 - Will be removed. #}\n{% block sw_example_card_footer %}${position('sw-example-card-footer')}{% endblock %}`;
+            const before = template(block);
+            const after = template(`<template v-if="!${MAJOR}">${block}</template>`);
+
+            expect(memberSummary(check(before, after))).toEqual([
+                'Allowed  deprecated_removal  block:sw_example_card_footer',
+                'Allowed  deprecated_removal  position:sw-example-card-footer',
+            ]);
+        });
+
+        it('reports a position identifier that the parent loses once, with the child that renders it too', () => {
+            const tile: ExampleSources = {
+                card: `{% block sw_example_card %}${position('sw-example-card')}{% endblock %}`,
+                tile: '{% block sw_example_card %}{% parent %}{% endblock %}',
+            };
+
+            expect(check(tile, { ...tile, card: '{% block sw_example_card %}{% endblock %}' })).toMatchObject([
+                {
+                    rule: 'position_missing',
+                    element: 'component:sw-example-card/position:sw-example-card',
+                    alsoAffects: ['sw-example-tile'],
+                },
+            ]);
+        });
+    });
+
+    describe('data sets', () => {
+        it('reports a removed data set as a break and a new one as an addition', () => {
+            const one = publishing(publish('sw-example-card__item'));
+            const two = publishing(publish('sw-example-card__item'), publish('sw-example-card__price'));
+
+            expect(check(two, one)).toMatchObject([
+                {
+                    group: 'Break',
+                    rule: 'dataset_missing',
+                    element: 'component:sw-example-card/dataset:sw-example-card__price',
+                    explanation:
+                        'The data set sw-example-card__price is gone, so extensions that get, subscribe to or update ' +
+                        'sw-example-card__price through the Extension SDK receive no data.',
+                    fix: 'pattern "Removal". Keep the data set and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.',
+                    at: `${SCRIPT_FILE}:1`,
+                },
+            ]);
+            expect(memberSummary(check(one, two))).toEqual(['Addition  dataset_added  dataset:sw-example-card__price']);
+        });
+
+        it('reports only the methods when another method publishes the data set', () => {
+            const before = publishing(publish('sw-example-card__item'));
+            const after = methods(`onReload() {\n${publish('sw-example-card__item')}\n}`);
+
+            expect(memberSummary(check(before, after))).toEqual([
+                'Break  method_missing  method:createdComponent',
+                'Addition  method_added  method:onReload',
+            ]);
+        });
+
+        it('names the new id when a data set looks renamed', () => {
+            const before = publishing(publish('sw-example-card__item'));
+            const after = publishing(publish('sw-example-card__entity'));
+
+            expect(check(before, after)).toMatchObject([
+                { rule: 'dataset_missing', possibleRename: 'sw-example-card__entity' },
+                { rule: 'dataset_added' },
+            ]);
+        });
+
+        it('allows the removal of a data set once the @deprecated version above its call is released', () => {
+            const deprecated = (version: string) =>
+                publishing(`/** @deprecated tag:${version} - Will be removed. */`, publish('sw-example-card__item'));
+
+            expect(memberSummary(check(deprecated('v6.7.0'), publishing()))).toEqual([
+                'Allowed  deprecated_removal  dataset:sw-example-card__item',
+            ]);
+            expect(memberSummary(check(deprecated('v6.8.0'), publishing()))).toEqual([
+                'Break  dataset_missing  dataset:sw-example-card__item',
+            ]);
+        });
+
+        it('reports a new marker above the call of a data set as a hint', () => {
+            const before = publishing(publish('sw-example-card__item'));
+            const after = publishing('/** @deprecated tag:v6.8.0 - Will be removed. */', publish('sw-example-card__item'));
+
+            expect(memberSummary(check(before, after))).toEqual(['Info  deprecation_added  dataset:sw-example-card__item']);
+        });
+    });
+
+    describe('in a private component', () => {
+        it('keeps a removed position identifier and a removed data set a break, unlike a removed method', () => {
+            const before = privateCard({
+                ...publishing(publish('sw-example-card__item')),
+                ...template(position('sw-example-card')),
+            });
+            const after = privateCard({ ...methods(), ...template('') });
+
+            expect(memberSummary(check(before, after))).toEqual([
+                'Break  dataset_missing  dataset:sw-example-card__item',
+                'Break  position_missing  position:sw-example-card',
+                'Private  method_missing  method:createdComponent',
+            ]);
+        });
+
+        it('reports a data set as private when the comment above its call says so', () => {
+            const before = privateCard(publishing('/** @private */', publish('sw-example-card__item')));
+            const after = privateCard(publishing());
+
+            expect(memberSummary(check(before, after))).toEqual(['Private  dataset_missing  dataset:sw-example-card__item']);
+        });
+    });
+
+    describe('the detail of a finding', () => {
+        it('shows the Extension SDK call of an extension that adds a component section at the position', () => {
+            const [finding] = explain(template(position('sw-example-card')), template(''));
+
+            expect(finding.detail).toMatchObject({
+                headline: 'The position identifier sw-example-card is gone',
+                atBase: { file: CARD_FILE, line: 1 },
+                example: {
+                    language: 'javascript',
+                    lines: [
+                        "import { ui } from '@shopware-ag/meteor-admin-sdk';",
+                        '',
+                        'ui.componentSection.add({',
+                        "    component: 'card',",
+                        "    positionId: 'sw-example-card',",
+                        "    props: { title: 'My extension', locationId: 'my-extension-card' },",
+                        '});',
+                    ],
+                    broken: 4,
+                },
+            });
+        });
+
+        it('shows the call that adds a tab when the position is on tabs', () => {
+            const before = template(position('sw-example-card', 'sw-tabs'));
+            const [finding] = explain(before, template(position('sw-example-card', 'mt-card')));
+
+            expect(finding.detail).toMatchObject({
+                headline: 'The position identifier sw-example-card now sits on mt-card',
+                example: {
+                    lines: [
+                        "import { ui } from '@shopware-ag/meteor-admin-sdk';",
+                        '',
+                        "ui.tabs('sw-example-card').addTabItem({",
+                        "    label: 'My extension',",
+                        "    componentSectionId: 'my-extension-tab',",
+                        '});',
+                    ],
+                    broken: 2,
+                },
+            });
+        });
+
+        it('shows the Extension SDK call of an extension that reads the data set', () => {
+            const [finding] = explain(publishing(publish('sw-example-card__item')), publishing());
+
+            expect(finding.detail).toMatchObject({
+                headline: 'The data set sw-example-card__item is gone',
+                atBase: { file: SCRIPT_FILE, line: 5 },
+                marker: '/** @deprecated tag:v6.8.0 - Will be removed. */',
+                example: {
+                    lines: [
+                        "import { data } from '@shopware-ag/meteor-admin-sdk';",
+                        '',
+                        "const value = await data.get({ id: 'sw-example-card__item' });",
+                    ],
+                    broken: 2,
+                },
+            });
+        });
+    });
+});

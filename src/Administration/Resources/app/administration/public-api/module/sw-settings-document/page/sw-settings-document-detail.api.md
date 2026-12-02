@@ -120,6 +120,14 @@ blocks
 crossings
   v-if  sw_settings_document_detail_content_form_field_renderer_multi_select -> sw_settings_document_detail_content_form_field_renderer
 
+position-ids
+  sw-settings-document-detail-assignment  card  host=mt-card  block=sw_settings_document_detail_assignment_card
+  sw-settings-document-detail-company  card  host=mt-card  block=sw_settings_document_detail_company_card  [until v6.8.0]
+  sw-settings-document-detail-content  card  host=mt-card  block=sw_settings_document_detail_content_card
+  sw-settings-document-detail-custom-field-sets  card  host=mt-card  block=sw_settings_document_detail_custom_field_sets
+  sw-settings-document-detail-displayed-content  card  host=mt-card  block=sw_settings_document_detail_displayed_content_card
+  sw-settings-document-detail-filename  card  host=mt-card  block=sw_settings_document_detail_filename_card
+
 notes
   unresolved data ...DOCUMENT_CONFIG_DEFAULTS
 ```

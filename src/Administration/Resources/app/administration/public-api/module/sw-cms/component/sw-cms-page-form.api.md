@@ -56,4 +56,8 @@ blocks
 
 crossings
   v-if  sw_cms_page_form_section_empty_state_block -> sw_cms_page_form_section  [private]
+
+position-ids
+  sw-cms-page-form-block  card  host=mt-card  block=sw_cms_page_form_card  [public]
+  sw-cms-page-form-empty  card  host=mt-card  block=sw_cms_page_form_section_empty_state_block  [public]
 ```

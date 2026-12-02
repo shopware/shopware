@@ -95,4 +95,8 @@ blocks
 crossings
   <template>  sw_integration_list_content -> sw_integration_list
   v-if  sw_integration_list_grid -> sw_product_list_empty_state
+
+position-ids
+  sw-integration-list-introduction  componentSection  host=sw-extension-component-section  block=sw_integration_list_introduction
+  sw-integration-list-overview  card  host=mt-card  block=sw_integration_list_overview
 ```

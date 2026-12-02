@@ -72,4 +72,12 @@ blocks
       sw_profile_index_general_information_module_icon_colors
       sw_profile_index_general_information_theme
       sw_profile_index_general_information_timezone
+
+position-ids
+  sw-profile-index-general  card  host=mt-card  block=sw_profile_index_general_information
+  sw-profile-index-general-image  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
+  sw-profile-index-general-image__after  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
+  sw-profile-index-general-image__before  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
+  sw-profile-index-general-password  card  host=mt-card  block=sw_profile_index_general_password
+  sw-profile-index-general-user-interface  card  host=mt-card  block=sw_profile_index_general_user_interface
 ```

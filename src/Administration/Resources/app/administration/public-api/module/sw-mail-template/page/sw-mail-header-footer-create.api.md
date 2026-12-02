@@ -35,4 +35,9 @@ blocks
       sw_mail_header_footer_detail_content_language_info  [inherited]
     sw_mail_header_footer_detail_header  [inherited]
     sw_mail_header_footer_detail_language_switch  [replaced]
+
+position-ids
+  sw-mail-header-footer-detail-basic-info  card  host=mt-card  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-content-footer  card  host=mt-card  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-header  card  host=mt-card  block=sw_mail_header_footer_detail_content_header
 ```

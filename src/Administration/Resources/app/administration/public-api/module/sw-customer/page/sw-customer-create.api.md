@@ -67,4 +67,9 @@ blocks
       sw_customer_create_custom_field_sets
     sw_customer_create_header
     sw_customer_create_language_switch
+
+position-ids
+  sw-customer-create-address-form  card  host=mt-card  block=sw_customer_create_adress_form
+  sw-customer-create-base-form  card  host=mt-card  block=sw_customer_create_base_form
+  sw-customer-create-custom-field-sets  card  host=mt-card  block=sw_customer_create_custom_field_sets
 ```

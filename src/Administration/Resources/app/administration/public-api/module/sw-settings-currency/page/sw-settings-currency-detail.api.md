@@ -102,4 +102,10 @@ blocks
 
 crossings
   v-if  sw_settings_currency_detail_content_card_country_price_rounding_listing -> sw_settings_currency_detail_content_card_country_price_rounding_empty
+
+position-ids
+  sw-settings-currency-detail-content  card  host=mt-card  block=sw_settings_currency_detail_content_card
+  sw-settings-currency-detail-country-price-rounding  card  host=mt-card  block=sw_settings_currency_detail_content_card_country_price_rounding
+  sw-settings-currency-detail-custom-field-sets  card  host=mt-card  block=sw_settings_currency_detail_custom_field_sets
+  sw-settings-currency-detail-price-rounding  card  host=mt-card  block=sw_settings_currency_detail_content_card_price_rounding
 ```

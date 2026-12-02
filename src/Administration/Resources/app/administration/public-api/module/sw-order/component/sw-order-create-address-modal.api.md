@@ -78,4 +78,7 @@ blocks
         sw_order_create_address_modal_empty_state_content  [deprecated tag:v6.8.0]
       sw_order_create_address_modal_toolbar
         sw_order_create_address_modal_add_button
+
+position-ids
+  sw-order-create-address-modal  card  host=mt-card  block=sw_order_create_address_modal_content
 ```

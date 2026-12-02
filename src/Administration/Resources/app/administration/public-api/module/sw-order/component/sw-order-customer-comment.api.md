@@ -17,4 +17,7 @@ props
 blocks
   sw_order_customer_comment
     sw_order_customer_comment_content
+
+position-ids
+  sw-order-customer-comment  card  host=mt-card  block=sw_order_customer_comment
 ```

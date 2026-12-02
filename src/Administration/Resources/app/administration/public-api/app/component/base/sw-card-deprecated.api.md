@@ -58,4 +58,8 @@ blocks
     sw_card_toolbar  [after v-if] [private]
       sw_card_toolbar_inner  [private]
         sw_card_slot_toolbar  [private]
+
+notes
+  dynamic-position-identifier positionIdentifier + '__after'  [private]
+  dynamic-position-identifier positionIdentifier + '__before'  [private]
 ```

@@ -97,6 +97,9 @@ blocks
 crossings
   <div>  sw_customer_card_metadata -> sw_customer_card_metadata_customer_email
 
+position-ids
+  sw-customer  card  host=mt-card  block=sw_customer_card
+
 notes
   unresolved computed ...mapPropertyErrors('customer', [...errorConfig['sw.customer.detail.base'].cust...
 ```

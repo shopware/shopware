@@ -99,4 +99,10 @@ blocks
             sw_settings_sso_user_detail_grid_columns_actions_delete  [scope: item] [private]
             sw_settings_sso_user_detail_grid_columns_actions_edit  [scope: item] [private]
     sw_settings_sso_user_detail_header  [private]
+
+position-ids
+  sw-settings-sso-user-detail-content-card-information  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-integrations  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-rolesAndPermission  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-userinterface  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
 ```

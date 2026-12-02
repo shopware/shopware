@@ -48,4 +48,8 @@ blocks
       sw_promotion_v2_rule_conditions_rule_select_cart_conditions  [after v-if]
       sw_promotion_v2_rule_conditions_rule_select_customer
       sw_promotion_v2_rule_conditions_rule_select_order_conditions
+
+position-ids
+  sw-promotion-conditions-pre-conditions  card  host=mt-card  block=sw_promotion_v2_conditions_pre_conditions_card
+  sw-promotion-conditions-rules  card  host=mt-card  block=sw_promotion_v2_rule_conditions_card
 ```

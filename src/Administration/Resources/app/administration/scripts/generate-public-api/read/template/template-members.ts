@@ -1,9 +1,10 @@
 /**
  * @sw-package framework
  *
- * Reads what the template of a component offers besides its blocks: the slots it renders and the template refs
- * plugin code reaches through `this.$refs`. Both are read from the template the component renders after the
- * merge, so an extend child lists what its parent renders too. CSS classes are no public API.
+ * Reads what the template of a component offers besides its blocks: the slots it renders, the template refs
+ * plugin code reaches through `this.$refs`, and the position identifiers that apps add their content at. All of
+ * them are read from the template the component renders after the merge, so an extend child lists what its
+ * parent renders too. CSS classes are no public API.
  */
 import { NodeTypes } from '@vue/compiler-dom';
 import type { DirectiveNode, ElementNode, TemplateChildNode } from '@vue/compiler-dom';
@@ -28,6 +29,21 @@ type Found = TemplateMember extends infer Each
 
 const SLOT_TAG = 'slot';
 
+// Vue takes a prop in both spellings.
+const POSITION_ATTRIBUTES = [
+    'position-identifier',
+    'positionIdentifier',
+];
+
+// An expression that is one string without a placeholder, in any of the three quotes.
+const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`$\\]*)`)$/;
+
+const NO_VALUE = [
+    '',
+    'null',
+    'undefined',
+];
+
 /** The `v-bind` of the element for the attribute `name`, as `:ref="..."` is for `ref`. */
 function binding(element: ElementNode, name: string): DirectiveNode | undefined {
     return element.props.find(
@@ -38,6 +54,12 @@ function binding(element: ElementNode, name: string): DirectiveNode | undefined 
 
 function onOneLine(expression: string | undefined): string {
     return (expression ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function stringLiteral(expression: string): string | undefined {
+    return STRING_LITERAL.exec(expression)
+        ?.slice(1)
+        .find((text) => text !== undefined);
 }
 
 /** The props a `<slot>` passes to its content: its attributes and bindings besides the name of the slot. */
@@ -59,16 +81,27 @@ function slotScope(slot: ElementNode): string[] {
 
 /**
  * What makes two places of a member differ for a plugin. A ref points to one kind of target, a slot passes one
- * scope, and both are rendered inside one block, which a plugin replaces when it overrides that block.
+ * scope, a position identifier sits on one host, and all are rendered inside one block, which a plugin replaces
+ * when it overrides that block.
  */
-function placeKey(member: TemplateMember): string {
-    const details = {
-        block: member.block,
-        target: member.kind === 'ref' ? [member.target, member.list] : null,
-        slot: member.kind === 'slot' ? member.scope : null,
-    };
+const PLACE_DETAILS: { [Kind in TemplateKind]: (member: Member<Kind>) => unknown } = {
+    slot: ({ scope }) => scope,
+    ref: ({ target, list }) => [
+        target,
+        list,
+    ],
+    position: ({ host }) => host,
+};
 
-    return JSON.stringify([member.kind, member.name, details]);
+function placeKey<Kind extends TemplateKind>(member: Member<Kind>): string {
+    const details = (PLACE_DETAILS[member.kind] as (member: Member<Kind>) => unknown)(member);
+
+    return JSON.stringify([
+        member.kind,
+        member.name,
+        member.block,
+        details,
+    ]);
 }
 
 class TemplateMemberReader {
@@ -121,6 +154,7 @@ class TemplateMemberReader {
         this.loops += isLoop ? 1 : 0;
         this.readRef(element);
         this.readSlot(element);
+        this.readPosition(element);
         this.visit(element.children);
         this.loops -= isLoop ? 1 : 0;
     }
@@ -152,6 +186,22 @@ class TemplateMemberReader {
         this.add(element, { kind: 'slot', name: staticAttribute(element, 'name') ?? 'default', scope: slotScope(element) });
     }
 
+    /**
+     * A bound identifier that is a plain string names the position like an attribute does. Any other expression
+     * gets its value at runtime, and one without a value declares no position.
+     */
+    private readPosition(element: ElementNode): void {
+        const named = POSITION_ATTRIBUTES.map((name) => staticAttribute(element, name)).find(Boolean);
+        const bound = onOneLine(POSITION_ATTRIBUTES.map((name) => contentOf(binding(element, name)?.exp)).find(Boolean));
+        const id = named ?? stringLiteral(bound);
+
+        if (id) {
+            this.add(element, { kind: 'position', name: id, host: element.tag });
+        } else if (id === undefined && !NO_VALUE.includes(bound)) {
+            this.notes.add(`dynamic-position-identifier ${bound}`);
+        }
+    }
+
     /** A member renders where its block does, unless a conditional element between the two leaves a state out. */
     private add(element: ElementNode, found: Found): void {
         const place = this.open.at(-1);
@@ -170,8 +220,8 @@ class TemplateMemberReader {
 /**
  * @private
  *
- * The slots and template refs of the rendered `template`, each once per place that differs in what a plugin
- * sees of it.
+ * The slots, template refs and position identifiers of the rendered `template`, each once per place that differs
+ * in what a plugin sees of it.
  */
 export function readTemplateMembers(template: RenderedTemplate, flags: FlagContext): UnitMembers {
     return new TemplateMemberReader(template, flags).read();

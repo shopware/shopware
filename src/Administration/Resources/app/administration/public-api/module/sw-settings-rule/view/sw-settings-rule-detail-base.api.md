@@ -56,4 +56,10 @@ blocks
       sw_settings_rule_detail_base_content_card_field_tags  [after v-if] [private]
       sw_settings_rule_detail_base_content_card_field_type  [private]
     sw_settings_rule_detail_custom_field_sets  [private]
+
+position-ids
+  sw-settings-rule-detail-base-conditions  card  host=mt-card  block=sw_settings_rule_detail_base_conditions_card  [public]
+  sw-settings-rule-detail-base-content  card  host=mt-card  block=sw_settings_rule_detail_base_content_card  [public]
+  sw-settings-rule-detail-base-custom-field-sets  card  host=mt-card  block=sw_settings_rule_detail_custom_field_sets  [public]
+  sw-settings-rule-preview-mode-switch  teaserPopover  host=sw-extension-teaser-popover  block=sw_settings_rule_detail_base_conditions_card  [public]
 ```

@@ -29,4 +29,7 @@ blocks
     sw_agentic_commerce_tracking_config_affiliate
     sw_agentic_commerce_tracking_config_campaign
     sw_agentic_commerce_tracking_config_description
+
+position-ids
+  sw-agentic-commerce-tracking-config  card  host=mt-card  block=sw_agentic_commerce_tracking_config
 ```

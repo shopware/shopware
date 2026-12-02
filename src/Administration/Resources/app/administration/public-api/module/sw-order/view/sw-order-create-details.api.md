@@ -80,4 +80,9 @@ blocks
     sw_order_create_details_payment  [after v-if]
     sw_order_create_details_promotion_modal  [after v-if]
     sw_order_create_details_shipping
+
+position-ids
+  sw-order-create-details-order  card  host=mt-card  block=sw_order_create_details_order
+  sw-order-create-details-payment  card  host=mt-card  block=sw_order_create_details_payment
+  sw-order-create-details-shipping  card  host=mt-card  block=sw_order_create_details_shipping
 ```

@@ -44,4 +44,11 @@ methods
 
 blocks
   sw_settings_tax_provider  [private]
+
+position-ids
+  sw-settings-tax-tax-provider-detail-availability  card  host=mt-card  block=sw_settings_tax_provider  [public]
+  sw-settings-tax-tax-provider-detail-settings  card  host=mt-card  block=sw_settings_tax_provider  [public]
+
+notes
+  dynamic-position-identifier positionIdentifier  [private]
 ```

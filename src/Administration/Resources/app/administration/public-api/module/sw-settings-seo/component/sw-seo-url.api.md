@@ -63,6 +63,9 @@ blocks
         sw_seo_url_card_seo_path_edit  [scope: props]
       sw_seo_url_card_toolbar
 
+position-ids
+  sw-seo-url  card  host=mt-card  block=sw_seo_url
+
 refs
   salesChannelSwitch  -> sw-sales-channel-switch  block=sw_seo_url_card_toolbar
 ```

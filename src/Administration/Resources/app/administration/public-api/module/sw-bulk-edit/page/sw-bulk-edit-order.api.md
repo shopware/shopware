@@ -80,6 +80,13 @@ blocks
     sw_bulk_edit_order_search_bar
     sw_bulk_edit_order_smart_bar_header
 
+position-ids
+  sw-bulk-edit-order-custom-fields  card  host=mt-card  block=sw_bulk_edit_order_custom_field_card
+  sw-bulk-edit-order-documents  card  host=mt-card  block=sw_bulk_edit_order_content_documents
+  sw-bulk-edit-order-restricted-fields  card  host=mt-card  block=sw_bulk_edit_order_content
+  sw-bulk-edit-order-status  card  host=mt-card  block=sw_bulk_edit_order_content_order_status_card
+  sw-bulk-edit-order-tags  card  host=mt-card  block=sw_bulk_edit_order_tags_card
+
 notes
   unresolved computed ...deprecatedComputed
 ```

@@ -53,4 +53,7 @@ blocks
 
 crossings
   v-if  sw_settings_salutation_list_grid_columns_position_inline_edit -> sw_settings_salutation_list_grid_columns_position_display
+
+position-ids
+  sw-settings-salutation-list-content  card  host=mt-card  block=sw_settings_salutation_list_card_content
 ```

@@ -74,4 +74,9 @@ blocks
 
 crossings
   v-if  sw_promotion_v2_detail_base_codes_type_fixed -> sw_promotion_v2_detail_base_codes_type_individual
+
+position-ids
+  sw-promotion-detail-base-codes  card  host=mt-card  block=sw_promotion_v2_detail_base_codes_card
+  sw-promotion-detail-base-custom-field-sets  card  host=mt-card  block=sw_promotion_detail_custom_field_sets
+  sw-promotion-detail-base-general  card  host=mt-card  block=sw_promotion_v2_detail_base_general_card
 ```

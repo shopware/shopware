@@ -66,7 +66,7 @@ export interface Announcement {
  * One change a rule found in one flag state. `element` is the element id below the unit, for example
  * `block:sw_card_title/scope:item`. Two flag states with the same `element` and `variant` are one finding,
  * so `variant` holds everything the texts are made of. `isPrivate` says that the element itself is `@private`
- * inside a public unit. `atBase` is the line of the element at the base commit, and `isGone` says that it has
+ * inside a public unit, and `isPublicInPrivateUnit` that it is public API whatever its unit is. `atBase` is the line of the element at the base commit, and `isGone` says that it has
  * none at the head commit. The texts come with the plugin code that uses the element, and `comparison.ts` decides
  * which findings keep it.
  */
@@ -76,6 +76,7 @@ export interface Detection {
     atBase?: SourceLine;
     isGone?: true;
     isPrivate?: boolean;
+    isPublicInPrivateUnit?: boolean;
     variant: string;
     texts: (context: TextContext) => Omit<Judgement, 'group' | 'rule'>;
     announcement?: Announcement;
@@ -101,7 +102,9 @@ export function worded<Change>(phrase: Worded<Change>, change: Change): string {
 }
 
 /** The element a change is about, with how plugin code uses it. */
-type Element = Pick<Detection, 'element' | 'at' | 'atBase' | 'isGone' | 'isPrivate'> & { example?: ElementExample };
+type Element = Pick<Detection, 'element' | 'at' | 'atBase' | 'isGone' | 'isPrivate' | 'isPublicInPrivateUnit'> & {
+    example?: ElementExample;
+};
 
 /**
  * @private
@@ -135,7 +138,7 @@ export function rule<Change, Group extends FindingGroup>({
         group,
         detect: (base, head) =>
             changes(base, head).map((change) => {
-                const { element, at, atBase, isGone, isPrivate, example, ...detail } = change;
+                const { element, at, atBase, isGone, isPrivate, isPublicInPrivateUnit, example, ...detail } = change;
 
                 return {
                     element,
@@ -143,6 +146,7 @@ export function rule<Change, Group extends FindingGroup>({
                     atBase,
                     isGone,
                     isPrivate,
+                    isPublicInPrivateUnit,
                     variant: JSON.stringify(detail),
                     texts: (context) => ({
                         ...texts(change, context),

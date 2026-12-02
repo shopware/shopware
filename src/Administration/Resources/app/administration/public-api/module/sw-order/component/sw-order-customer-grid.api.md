@@ -86,6 +86,9 @@ blocks
       sw_order_customer_grid_search_input
         sw_order_customer_grid_add_new_customer
 
+position-ids
+  sw-order-customer-grid  card  host=mt-card  block=sw_order_customer_grid
+
 refs
   customerFilter  -> sw-card-filter  block=sw_order_customer_grid_search_input
 ```

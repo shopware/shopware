@@ -43,4 +43,8 @@ blocks
         sw_category_detail_information_type_select
     sw_category_detail_link  [after v-if]
     sw_category_detail_menu
+
+position-ids
+  sw-category-detail-attribute-sets  card  host=mt-card  block=sw_category_detail_attribute_sets
+  sw-category-detail-base  card  host=mt-card  block=sw_category_detail_information
 ```

@@ -43,4 +43,9 @@ blocks
         sw_landing_page_detail_base_seo_form_meta_description
         sw_landing_page_detail_base_seo_form_meta_title
         sw_landing_page_detail_base_seo_form_url
+
+position-ids
+  sw-landing-page-detail-attribute-sets  card  host=mt-card  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-base  card  host=mt-card  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-seo  card  host=mt-card  block=sw_landing_page_detail_base_seo
 ```

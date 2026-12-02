@@ -27,4 +27,7 @@ blocks
       sw_settings_custom_field_set_detail_content_detail_base  [inherited]
       sw_settings_custom_field_set_detail_content_detail_custom_field_list  [replaced]
         sw_settings_custom_field_set_detail_content_detail_custom_field_list_empty_state
+
+position-ids
+  sw-settings-custom-field-set-create  card  host=mt-card  block=sw_settings_custom_field_set_detail_content_detail_custom_field_list
 ```

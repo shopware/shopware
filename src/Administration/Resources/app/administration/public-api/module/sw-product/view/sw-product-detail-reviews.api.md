@@ -61,6 +61,9 @@ blocks
         sw_product_detail_reviews_modal_delete_button_cancel
         sw_product_detail_reviews_modal_delete_button_confirm
 
+position-ids
+  sw-product-detail-reviews  card  host=mt-card  block=sw_product_detail_reviews
+
 refs
   gridReview  -> sw-data-grid  block=sw_product_detail_reviews_data
 ```

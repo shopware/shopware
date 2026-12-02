@@ -90,6 +90,9 @@ crossings
   v-if  sw_custom_field_list_grid -> sw_custom_field_list_empty_state
   v-if  sw_custom_field_list_grid_column_actions_reset_delete -> sw_custom_field_list_grid_column_actions_delete
 
+position-ids
+  sw-custom-field-list  card  host=mt-card  block=sw_custom_field_list
+
 refs
   grid  -> sw-grid  block=sw_custom_field_list_grid
 ```

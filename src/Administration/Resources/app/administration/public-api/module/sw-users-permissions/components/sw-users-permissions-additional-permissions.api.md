@@ -41,4 +41,7 @@ blocks
       sw_users_permissions_additional_permissions_app_privileges_switches  [scope: privilege]
         sw_users_permissions_additional_permissions_app_privileges_switches_content  [scope: privilege]
           sw_users_permissions_additional_permissions_app_privileges_switches_content_switch  [scope: key, privilege, roleName]
+
+position-ids
+  sw-users-permissions-additional-permissions  card  host=mt-card  block=sw_users_permissions_additional_permissions
 ```

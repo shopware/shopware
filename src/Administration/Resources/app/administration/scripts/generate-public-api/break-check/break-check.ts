@@ -76,10 +76,13 @@ function foundBy(rule: Rule, { base, head, baseFacts, headFacts }: ComparedUnit)
 
 /**
  * A unit that becomes private in the change was public API until then, so its changes still break plugins.
- * A private element of a public unit never was public API.
+ * A private element of a public unit never was public API. An element that extensions reach through the
+ * Extension SDK is public API in a private unit too.
  */
 function isPrivate({ base }: ComparedUnit, detection: Detection): boolean {
-    return base.visibility === 'private' || detection.isPrivate === true;
+    const inPrivateUnit = base.visibility === 'private' && detection.isPublicInPrivateUnit !== true;
+
+    return inPrivateUnit || detection.isPrivate === true;
 }
 
 function findingOf(result: Found, change: ComparedUnit, flags: FlagContext): ExplainedFinding {

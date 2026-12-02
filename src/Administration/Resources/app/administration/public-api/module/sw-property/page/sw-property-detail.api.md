@@ -62,6 +62,12 @@ blocks
     sw_property_detail_smart_bar_header
       sw_property_detail_smart_bar_header_title
 
+position-ids
+  sw-property-detail  card  host=mt-card  block=sw_property_detail_custom_field_sets
+
+data-sets
+  sw-property-group-detail__propertyGroup  path=propertyGroup
+
 refs
   optionListing  -> sw-property-option-list  block=sw_property_detail_content_option_list
 ```

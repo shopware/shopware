@@ -100,7 +100,7 @@ function createTranslateMocks() {
         messages: { 'en-GB': productSnippets },
     });
 
-    return { $t: i18n.global.t, $te: i18n.global.te };
+    return { $t: i18n.global.t };
 }
 
 function createQueueItem() {
@@ -240,7 +240,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         },
         {
             expected: 'general',
-            failure: 'the error code has no snippet',
+            failure: 'the server returns another error',
             error: createBadRequestError({
                 status: '400',
                 code: 'FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE',

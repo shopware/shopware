@@ -409,12 +409,13 @@ export default {
                     this.maxProgress = 0;
 
                     const apiError = error?.response?.data?.errors?.[0];
-                    const messageKey = `global.error-codes.${apiError?.code}`;
 
                     this.createNotificationError({
                         message:
-                            apiError && this.$te(messageKey)
-                                ? this.$t(messageKey, apiError.meta?.parameters ?? {})
+                            apiError?.code === 'CONTENT__DUPLICATE_PRODUCT_NUMBER'
+                                ? this.$t('sw-product.notification.notificationSaveErrorProductNoAlreadyExists', {
+                                      productNo: apiError.meta?.parameters?.number,
+                                  })
                                 : this.$t('sw-product.variations.generatedListMessageGenerateError'),
                     });
                 });

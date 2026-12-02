@@ -1,9 +1,4 @@
 {
-  "global": {
-    "error-codes": {
-      "CONTENT__DUPLICATE_PRODUCT_NUMBER": "Product No. \"{number}\" is already assigned."
-    }
-  },
   "sw-product": {
     "type": {
       "physical": "Physical",

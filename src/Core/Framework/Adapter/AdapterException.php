@@ -357,7 +357,7 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function invalidAssetDirectory(string $name): InvalidAssetDirectoryException
+    public static function invalidAssetDirectory(string $name): self
     {
         return new InvalidAssetDirectoryException(
             Response::HTTP_BAD_REQUEST,
@@ -369,7 +369,7 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function assetDirectoryInUse(string $appName, string $bundleName): AssetDirectoryInUseException
+    public static function assetDirectoryInUse(string $appName, string $bundleName): self
     {
         return new AssetDirectoryInUseException(
             Response::HTTP_BAD_REQUEST,
@@ -382,7 +382,7 @@ class AdapterException extends HttpException
         );
     }
 
-    public static function invalidAssetPath(string $directory, string $path): InvalidAssetPathException
+    public static function invalidAssetPath(string $directory, string $path): self
     {
         return new InvalidAssetPathException(
             Response::HTTP_BAD_REQUEST,

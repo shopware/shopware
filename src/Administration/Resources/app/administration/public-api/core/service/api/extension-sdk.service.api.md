@@ -20,6 +20,7 @@ properties
   type: any
 
 methods
+  getAclToken(appName: string): Promise<{ token: string; expiresAt: string }>
   getApiBasePath(id?: string | number, prefix?: any = ''): string
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
   runAction(action: action, entityIdList: string[]): Promise<unknown>

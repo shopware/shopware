@@ -207,6 +207,77 @@
         ]
       }
     },
+    "/app-system/{appName}/acl-token": {
+      "post": {
+        "tags": [
+          "App System"
+        ],
+        "summary": "Generate a signed ACL token for an app",
+        "description": "Generates a short-lived JWT that is signed with the app secret and contains the ACL privileges the app and an Administration user have in common. An app backend verifies the token locally to authorize requests of its Administration modules, without calling the shop. The token is a permission snapshot and not a login credential.\n\nCall it as an Administration user who is an admin or has the `app.all` or `app.<appName>` privilege, or with the integration of the app itself together with the `sw-app-user-id` header. Other integrations and requests without a user are rejected.",
+        "operationId": "generateAppAclToken",
+        "parameters": [
+          {
+            "name": "appName",
+            "in": "path",
+            "description": "Technical name of the app the token is generated for.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the signed token and its expiry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "description": "JWT signed with the app secret (HS256). Its claims are `iss` (shop ID), `aud` (`app:<appName>`), `sub` (Administration user ID), `iat`, `nbf`, `exp`, `jti`, `shopId`, `shopUrl`, `appName`, `appVersion`, `integrationId` and `permissions`, the list of ACL privileges such as `product:read`."
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Point in time at which the token expires."
+                    }
+                  }
+                },
+                "example": {
+                  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzaG9wLWlkIn0.c2lnbmF0dXJl",
+                  "expiresAt": "2026-12-02T10:05:00+00:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The app has no secret to sign the token with."
+          },
+          "401": {
+            "description": "Unauthorized Access."
+          },
+          "403": {
+            "description": "Forbidden. The user lacks access to the app, the integration does not belong to the app or the request has no Administration user."
+          },
+          "404": {
+            "description": "App not found or not active."
+          }
+        },
+        "security": [
+          {
+            "oAuth": [
+              "admin"
+            ]
+          }
+        ]
+      }
+    },
     "/_action/app-system/secret/rotate": {
       "post": {
         "tags": [

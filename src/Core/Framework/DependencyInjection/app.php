@@ -35,6 +35,7 @@ use Shopware\Core\Framework\App\Aggregate\CmsBlockTranslation\AppCmsBlockTransla
 use Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionDefinition;
 use Shopware\Core\Framework\App\Aggregate\FlowActionTranslation\AppFlowActionTranslationDefinition;
 use Shopware\Core\Framework\App\Aggregate\FlowEvent\AppFlowEventDefinition;
+use Shopware\Core\Framework\App\Api\AppAclTokenController;
 use Shopware\Core\Framework\App\Api\AppActionController;
 use Shopware\Core\Framework\App\Api\AppCmsController;
 use Shopware\Core\Framework\App\Api\AppJWTGenerateRoute;
@@ -770,6 +771,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ShopIdProvider::class),
             service(InAppPurchase::class),
             service(ClockInterface::class),
+        ]);
+
+    $services->set(AppAclTokenController::class)
+        ->public()
+        ->args([
+            service('app.repository'),
+            service(ShopIdProvider::class),
+            service(ClockInterface::class),
+            env('APP_URL'),
         ]);
 
     $services->set(AppSecretRotationController::class)

@@ -288,7 +288,7 @@ class SetPaymentOrderRouteTest extends TestCase
 
     public function testPaymentMethodChangeIsRejectedWhenAPromotionDependsOnThePaymentMethod(): void
     {
-        $this->expectExceptionObject(OrderException::paymentMethodNotChangeable());
+        $this->expectExceptionObject(OrderException::paymentMethodLockedByPromotion());
 
         $requestedPaymentMethod = new PaymentMethodEntity();
         $requestedPaymentMethod->setId(Uuid::randomHex());

@@ -328,7 +328,7 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
             return;
         }
 
-        throw OrderException::paymentMethodNotChangeable();
+        throw OrderException::paymentMethodLockedByPromotion();
     }
 
     private function hasChangedAmount(CartPrice $original, CalculatedPrice $transactionAmount): bool

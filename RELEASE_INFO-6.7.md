@@ -2,6 +2,19 @@
 
 ## Security Fixes
 
+### Twig templates can no longer render arbitrary controllers
+
+Twig `controller()` now accepts only controllers that are explicitly allowed for a template sub-request.
+A template can no longer use `render(controller(...))` to call a PHP function, a service method, or a controller action and thereby skip that action's route checks.
+`render()`, `render_*()`, and `fragment_uri()` check every controller reference again, also one passed as the `alt` option.
+A fragment URL passed to `render()` or `render_esi()`, directly or as the `alt` option, is rejected with `FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED`.
+
+Embed a real route with `render_esi(path('route_name'))` or `render(url('route_name'))` instead.
+The profiler query explain action and the Symfony Web Profiler panels remain available in development.
+A plugin that still needs an unrouted template call tags that controller service with `shopware.twig.allowed_controller` and sets the `controller` attribute to `ClassName::method`.
+That call does not pass through the route's access checks, and the template cannot supply the context, cart, sales channel, OAuth, or maintenance attributes of that request, so only tag an action that is safe to render from any template.
+A rejected reference fails template rendering with `FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED`.
+
 ### Apps publish assets only to their own asset directory
 
 Shopware now publishes the assets of an App only to the App's own directory below `public/bundles`.
@@ -52,6 +65,7 @@ shopware:
 ```
 
 The license domain verification of the First Run Wizard now only writes a verification file with a plain `.html` or `.txt` file name and short alphanumeric content; other files fail the verification.
+
 ### Twig restricts unsafe object methods
 
 Twig templates can no longer call magic methods starting with `__`, or `unserialize()`, on objects.

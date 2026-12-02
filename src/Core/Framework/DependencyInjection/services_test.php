@@ -47,6 +47,7 @@ use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
 use Shopware\Core\Test\Integration\App\TestAppServer;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
+use Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Messenger\TraceableMessageBus;
@@ -283,6 +284,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(AclTestController::class)
         ->public();
+
+    $services->set(AllowedFragmentController::class)
+        ->tag('controller.service_arguments')
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderAction',
+        ])
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderContextAction',
+        ])
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderNamedContextArgumentAction',
+        ]);
 
     $services->set('test_payment_decoration', AppPaymentHandler::class)
         ->decorate(AppPaymentHandler::class)

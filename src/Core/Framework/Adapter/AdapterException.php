@@ -37,6 +37,8 @@ class AdapterException extends HttpException
     final public const CURRENCY_FILTER_ERROR = 'FRAMEWORK__CURRENCY_FILTER_ERROR';
     final public const SECURITY_FUNCTION_NOT_ALLOWED = 'FRAMEWORK__SECURITY_FUNCTION_NOT_ALLOWED';
     final public const TWIG_METHOD_CALL_NOT_ALLOWED = 'FRAMEWORK__TWIG_METHOD_CALL_NOT_ALLOWED';
+    final public const TWIG_CONTROLLER_NOT_ALLOWED = 'FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED';
+    final public const TWIG_FRAGMENT_URI_NOT_ALLOWED = 'FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED';
     final public const CACHE_COMPRESSION_ERROR = 'FRAMEWORK__CACHE_COMPRESSION_ERROR';
     final public const PCRE_FUNCTION_ERROR = 'FRAMEWORK__PCRE_FUNCTION_ERROR';
     final public const CACHE_DIRECTORY_ERROR = 'FRAMEWORK__CACHE_DIRECTORY_ERROR';
@@ -216,6 +218,25 @@ class AdapterException extends HttpException
             self::SECURITY_FUNCTION_NOT_ALLOWED,
             'Function "{{ function }}" is not allowed',
             ['function' => $function]
+        );
+    }
+
+    public static function twigControllerNotAllowed(string $controller): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_CONTROLLER_NOT_ALLOWED,
+            'Twig controller "{{ controller }}" is not allowed',
+            ['controller' => $controller]
+        );
+    }
+
+    public static function twigFragmentUriNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_FRAGMENT_URI_NOT_ALLOWED,
+            'Passing a fragment URL to a Twig render function is not allowed. Use controller() for an allowed action.',
         );
     }
 

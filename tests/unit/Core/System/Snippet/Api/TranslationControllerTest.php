@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\System\Snippet\Api;
 
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -15,12 +16,16 @@ use Shopware\Core\System\Snippet\DataTransfer\Metadata\MetadataCollection;
 use Shopware\Core\System\Snippet\DataTransfer\Metadata\MetadataEntry;
 use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMappingCollection;
 use Shopware\Core\System\Snippet\Request\InstallTranslationRequest;
+use Shopware\Core\System\Snippet\Request\TranslationSourceRequest;
 use Shopware\Core\System\Snippet\Service\AbstractTranslationLoader;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
 use Shopware\Core\System\Snippet\Service\TranslationRemover;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\Service\TranslationUpdater;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -31,6 +36,8 @@ use Symfony\Component\HttpFoundation\Response;
 class TranslationControllerTest extends TestCase
 {
     private TranslationConfig $config;
+
+    private StaticSystemConfigService $systemConfigService;
 
     protected function setUp(): void
     {
@@ -50,7 +57,9 @@ class TranslationControllerTest extends TestCase
             'sw-settings-language.addModal.docsUrl',
             ['ach-UG'],
             90,
+            packageFilesUrl: new Uri('http://localhost:8000/packages'),
         );
+        $this->systemConfigService = new StaticSystemConfigService();
     }
 
     public function testListWrapsTheItemsBuiltByTheMetadataStore(): void
@@ -79,6 +88,88 @@ class TranslationControllerTest extends TestCase
         static::assertSame('https://translate.shopware.com', $content['communityTranslationsUrl']);
         static::assertSame('sw-settings-language.addModal.docsUrl', $content['documentationUrlSnippetKey']);
         static::assertSame(90, $content['completenessThreshold']);
+        static::assertSame(
+            ['package' => null, 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => false, 'enforced' => false],
+            $content['source'],
+        );
+    }
+
+    public function testMetaReturnsTheReleasePackageWhenItIsEnforced(): void
+    {
+        $content = $this->decode($this->createController(releasePackageEnforced: true)->meta());
+
+        static::assertSame(
+            ['package' => 'v6.7.16.2', 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => true, 'enforced' => true],
+            $content['source'],
+        );
+    }
+
+    public function testSourceSwitchesToTheReleasePackageAndUpdatesInstalledTranslations(): void
+    {
+        $metadata = $this->metadataCollection(['fr-FR' => true, 'es-ES' => false]);
+        $metadataStore = static::createStub(TranslationMetadataStore::class);
+        $metadataStore->method('getLocalMetadata')->willReturn($metadata);
+        $metadataStore->method('getUpdatedLocalMetadata')->willReturn($metadata);
+
+        $translationLoader = $this->createMock(AbstractTranslationLoader::class);
+        $translationLoader->expects($this->once())->method('load')->with('fr-FR');
+
+        $controller = $this->createController($metadataStore, $translationLoader);
+        $content = $this->decode($controller->source(new TranslationSourceRequest(useReleasePackage: true), $this->context()));
+
+        static::assertSame(['fr-FR'], $content['updated']);
+        static::assertSame(['es-ES'], $content['skipped']);
+        static::assertTrue($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+        static::assertSame('v6.7.16.2', $this->decode($controller->meta())['source']['package']);
+    }
+
+    public function testSourceSwitchesBackToTheNewestTranslations(): void
+    {
+        $this->systemConfigService->set(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG, true);
+
+        $this->createController()->source(new TranslationSourceRequest(useReleasePackage: false), $this->context());
+
+        static::assertFalse($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+    }
+
+    public function testSourceKeepsThePreviousSourceWhenTheUpdateFails(): void
+    {
+        $metadata = $this->metadataCollection(['fr-FR' => true]);
+        $metadataStore = static::createStub(TranslationMetadataStore::class);
+        $metadataStore->method('getLocalMetadata')->willReturn($metadata);
+        $metadataStore->method('getUpdatedLocalMetadata')->willThrowException(new \RuntimeException('Not reachable'));
+
+        try {
+            $this->createController($metadataStore)->source(new TranslationSourceRequest(useReleasePackage: true), $this->context());
+            static::fail('The failed update is expected to be reported.');
+        } catch (\RuntimeException $e) {
+            static::assertSame('Not reachable', $e->getMessage());
+        }
+
+        static::assertFalse($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+    }
+
+    public function testSourceThrowsWhenTheInstalledVersionHasNoReleasePackage(): void
+    {
+        $controller = $this->createController(shopwareVersion: '6.7.9999999.9999999-dev');
+
+        try {
+            $controller->source(new TranslationSourceRequest(useReleasePackage: true), $this->context());
+            static::fail('A version without a release package is expected to be rejected.');
+        } catch (SnippetException $e) {
+            static::assertSame(SnippetException::SNIPPET_TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE, $e->getErrorCode());
+        }
+
+        static::assertNull($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+    }
+
+    public function testSourceThrowsWhenTheReleasePackageIsEnforced(): void
+    {
+        $controller = $this->createController(releasePackageEnforced: true);
+
+        $this->expectExceptionObject(SnippetException::translationReleasePackageEnforced());
+
+        $controller->source(new TranslationSourceRequest(useReleasePackage: false), $this->context());
     }
 
     public function testInstallLoadsRequestedLocalesAndSavesMetadata(): void
@@ -325,6 +416,8 @@ class TranslationControllerTest extends TestCase
         ?TranslationMetadataStore $metadataStore = null,
         ?AbstractTranslationLoader $translationLoader = null,
         ?TranslationRemover $translationRemover = null,
+        string $shopwareVersion = '6.7.16.2',
+        bool $releasePackageEnforced = false,
     ): TranslationController {
         $metadataStore ??= static::createStub(TranslationMetadataStore::class);
         $translationLoader ??= static::createStub(AbstractTranslationLoader::class);
@@ -334,6 +427,14 @@ class TranslationControllerTest extends TestCase
             $metadataStore,
             new TranslationUpdater($translationLoader, $metadataStore),
             $translationRemover ?? static::createStub(TranslationRemover::class),
+            new TranslationSourceResolver(
+                $this->config,
+                static::createStub(ClientInterface::class),
+                new ArrayAdapter(),
+                $shopwareVersion,
+                $releasePackageEnforced,
+                $this->systemConfigService,
+            ),
         );
     }
 

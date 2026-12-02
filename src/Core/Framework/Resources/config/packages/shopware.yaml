@@ -473,6 +473,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        use_release_package: false
         scheduled_task:
             enabled: true
 

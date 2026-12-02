@@ -36,6 +36,7 @@ use Shopware\Core\System\Snippet\Service\TranslationFilesystemFactory;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
 use Shopware\Core\System\Snippet\Service\TranslationRemover;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\Service\TranslationUpdater;
 use Shopware\Core\System\Snippet\SnippetDefinition;
 use Shopware\Core\System\Snippet\SnippetFileHandler;
@@ -45,6 +46,7 @@ use Shopware\Core\System\Snippet\SnippetValidatorInterface;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\System\Snippet\Subscriber\CustomFieldSubscriber;
 use Shopware\Core\System\Snippet\Subscriber\LanguageDeletionSubscriber;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
@@ -170,6 +172,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->factory([service(TranslationConfigLoader::class), 'load']);
 
+    $services->set(TranslationSourceResolver::class)
+        ->args([
+            service(TranslationConfig::class),
+            service('shopware.translation.client'),
+            service('cache.object'),
+            param('kernel.shopware_version'),
+            param('shopware.translation.use_release_package'),
+            service(SystemConfigService::class),
+        ]);
+
     $services->set(TranslationLoader::class)
         ->args([
             service('shopware.filesystem.translation'),
@@ -179,6 +191,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.translation.client'),
             service(TranslationConfig::class),
             service('event_dispatcher'),
+            service(TranslationSourceResolver::class),
         ]);
 
     $services->alias(AbstractTranslationLoader::class, TranslationLoader::class);
@@ -191,6 +204,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TranslationConfig::class),
             service('filesystem'),
             param('kernel.cache_dir'),
+            service(TranslationSourceResolver::class),
         ]);
 
     $services->set(TranslationMetadataStore::class)
@@ -199,6 +213,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.translation.client'),
             service('shopware.filesystem.translation'),
             service('cache.object'),
+            service(TranslationSourceResolver::class),
         ]);
 
     $services->set(TranslationUpdater::class)

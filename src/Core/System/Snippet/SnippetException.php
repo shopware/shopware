@@ -50,6 +50,10 @@ class SnippetException extends HttpException
 
     final public const SNIPPET_TRANSLATIONS_UNAVAILABLE = 'SYSTEM__TRANSLATIONS_UNAVAILABLE';
 
+    final public const SNIPPET_TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE = 'SYSTEM__TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE';
+
+    final public const SNIPPET_TRANSLATION_RELEASE_PACKAGE_ENFORCED = 'SYSTEM__TRANSLATION_RELEASE_PACKAGE_ENFORCED';
+
     final public const SNIPPET_LANGUAGE_NOT_AVAILABLE_IN_SALES_CHANNEL = 'SYSTEM__SNIPPET_LANGUAGE_NOT_AVAILABLE_IN_SALES_CHANNEL';
 
     final public const SNIPPET_TOO_MANY_PREFIXES = 'SYSTEM__SNIPPET_TOO_MANY_PREFIXES';
@@ -264,6 +268,24 @@ class SnippetException extends HttpException
             self::SNIPPET_TRANSLATIONS_UNAVAILABLE,
             'No translations are available for the requested locale(s): "{{ locales }}".',
             ['locales' => implode(', ', $locales)],
+        );
+    }
+
+    public static function translationReleasePackageUnavailable(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SNIPPET_TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE,
+            'There is no translation package for the installed Shopware version.',
+        );
+    }
+
+    public static function translationReleasePackageEnforced(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SNIPPET_TRANSLATION_RELEASE_PACKAGE_ENFORCED,
+            'The translation package of the installed Shopware version is set by "shopware.translation.use_release_package" and cannot be changed.',
         );
     }
 

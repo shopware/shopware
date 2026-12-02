@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\Snippet\Service;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -22,8 +23,11 @@ use Shopware\Core\System\Snippet\DataTransfer\Language\LanguageCollection;
 use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMappingCollection;
 use Shopware\Core\System\Snippet\Service\AbstractTranslationLoader;
 use Shopware\Core\System\Snippet\Service\TranslationArchiveLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
@@ -52,6 +56,10 @@ class TranslationArchiveLoaderTest extends TestCase
 
     private ?Uri $manifestUrl;
 
+    private ?Uri $packagesUrl;
+
+    private string $shopwareVersion = '6.7.9999999.9999999-dev';
+
     protected function setUp(): void
     {
         $this->filesystem = new Filesystem();
@@ -60,6 +68,7 @@ class TranslationArchiveLoaderTest extends TestCase
         $this->translationWriter = new FlySystem(new InMemoryFilesystemAdapter());
         $this->responses = new MockHandler();
         $this->manifestUrl = new Uri(self::MANIFEST_URL);
+        $this->packagesUrl = new Uri('https://example.com/releases/download/');
     }
 
     protected function tearDown(): void
@@ -161,6 +170,96 @@ class TranslationArchiveLoaderTest extends TestCase
         $this->expectExceptionObject(SnippetException::translationArchiveUnavailable('no archive manifest is configured'));
 
         $this->createLoader()->download(['es-ES']);
+    }
+
+    public function testDownloadPackageReadsTheManifestOfTheRequestedPackage(): void
+    {
+        $archive = $this->createArchive(['translations/es-ES/Platform/Storefront/storefront.json' => '{"storefront":"es"}']);
+        $this->respondWithArchive($archive);
+
+        $this->createLoader()->downloadPackage(['es-ES'], 'v6.7.16.2');
+
+        static::assertSame(['translation/locale/es-ES/Platform/storefront.json' => '{"storefront":"es"}'], $this->writtenFiles());
+        static::assertSame(
+            [
+                'https://example.com/releases/download/v6.7.16.2/manifest.json',
+                'https://example.com/releases/download/v6.7.16.2/translations.zip',
+            ],
+            $this->requestedUrls,
+        );
+    }
+
+    public function testDownloadReadsThePackageTheInstallationReadsFrom(): void
+    {
+        $this->shopwareVersion = '6.7.16.2';
+        $archive = $this->createArchive(['translations/es-ES/Platform/Storefront/storefront.json' => '{"storefront":"es"}']);
+        $this->respondWithArchive($archive, committedAt: '2026-10-19T09:59:26+02:00');
+
+        $this->createLoader()->download(['es-ES'], new \DateTimeImmutable('2026-12-01T00:00:00+00:00'));
+
+        static::assertSame(['translation/locale/es-ES/Platform/storefront.json' => '{"storefront":"es"}'], $this->writtenFiles());
+        static::assertSame(
+            [
+                'https://example.com/releases/download/v6.7.16.2/manifest.json',
+                'https://example.com/releases/download/v6.7.16.2/translations.zip',
+            ],
+            $this->requestedUrls,
+        );
+    }
+
+    public function testDownloadPackageIgnoresTheAgeOfThePackage(): void
+    {
+        $archive = $this->createArchive(['translations/es-ES/Platform/Storefront/storefront.json' => '{"storefront":"es"}']);
+        $this->respondWithArchive($archive, committedAt: '2025-08-22T10:00:00+02:00');
+
+        $this->createLoader()->downloadPackage(['es-ES'], 'v6.7.2.0');
+
+        static::assertSame(['translation/locale/es-ES/Platform/storefront.json' => '{"storefront":"es"}'], $this->writtenFiles());
+    }
+
+    #[DataProvider('provideInvalidPackageNames')]
+    public function testDownloadPackageRejectsAnInvalidPackageName(string $package): void
+    {
+        $this->expectExceptionObject(SnippetException::translationArchiveUnavailable(\sprintf('"%s" is no valid package name', $package)));
+
+        try {
+            $this->createLoader()->downloadPackage(['es-ES'], $package);
+        } finally {
+            static::assertSame([], $this->requestedUrls);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideInvalidPackageNames(): iterable
+    {
+        yield 'empty name' => [''];
+        yield 'path traversal' => ['../latest'];
+        yield 'nested path' => ['v6.7.16.2/other'];
+        yield 'query string' => ['v6.7.16.2?x=1'];
+        yield 'leading dot' => ['.hidden'];
+        yield 'trailing newline' => ["v6.7.16.2\n"];
+    }
+
+    public function testDownloadPackageFailsWithoutAConfiguredPackagesUrl(): void
+    {
+        $this->packagesUrl = null;
+
+        $this->expectExceptionObject(SnippetException::translationArchiveUnavailable('no archive packages URL is configured'));
+
+        $this->createLoader()->downloadPackage(['es-ES'], 'v6.7.16.2');
+    }
+
+    public function testDownloadPackageRejectsALocaleThatIsNotConfigured(): void
+    {
+        $this->expectExceptionObject(SnippetException::languageDoesNotExist('xx-XX'));
+
+        try {
+            $this->createLoader()->downloadPackage(['xx-XX'], 'v6.7.16.2');
+        } finally {
+            static::assertSame([], $this->requestedUrls);
+        }
     }
 
     public function testDownloadRejectsALocaleThatIsNotConfigured(): void
@@ -277,22 +376,34 @@ class TranslationArchiveLoaderTest extends TestCase
         $translationLoader->method('getLocalePath')
             ->willReturnCallback(static fn (string $locale): string => Path::join(AbstractTranslationLoader::TRANSLATION_DIR, AbstractTranslationLoader::TRANSLATION_LOCALE_SUB_DIR, $locale));
 
+        $config = new TranslationConfig(
+            new Uri('https://example.com/translations'),
+            ['es-ES', 'it-IT'],
+            ['SwagPublisher'],
+            new LanguageCollection([new Language('es-ES', 'Español'), new Language('it-IT', 'Italiano')]),
+            new PluginMappingCollection(),
+            new Uri('https://example.com/metadata.json'),
+            [],
+            archiveManifestUrl: $this->manifestUrl,
+            archivePackagesUrl: $this->packagesUrl,
+            packageFilesUrl: new Uri('https://example.com/files'),
+        );
+
         return new TranslationArchiveLoader(
             new Client(['handler' => $handler]),
             $this->translationWriter,
             $translationLoader,
-            new TranslationConfig(
-                new Uri('https://example.com/translations'),
-                ['es-ES', 'it-IT'],
-                ['SwagPublisher'],
-                new LanguageCollection([new Language('es-ES', 'Español'), new Language('it-IT', 'Italiano')]),
-                new PluginMappingCollection(),
-                new Uri('https://example.com/metadata.json'),
-                [],
-                archiveManifestUrl: $this->manifestUrl,
-            ),
+            $config,
             $this->filesystem,
             $this->cacheDir,
+            new TranslationSourceResolver(
+                $config,
+                static::createStub(ClientInterface::class),
+                new ArrayAdapter(),
+                $this->shopwareVersion,
+                releasePackageEnforced: true,
+                systemConfigService: new StaticSystemConfigService(),
+            ),
         );
     }
 

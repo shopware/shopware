@@ -26,6 +26,7 @@ data
   filterSidebarItem: any  [deprecated tag:v6.8.0]
   isDeleting: any
   isLoading: any
+  isSwitchingTranslationSource: any
   languages: any
   parentLanguages: any
   showAddLanguageModal: any
@@ -35,6 +36,7 @@ data
   sortDirection: any
   total: any
   translationMetadata: any
+  translationSource: any
   updatingLocales: any
 
 computed
@@ -52,9 +54,12 @@ computed
   listingCriteria: any
   selectedLanguages: any
   selectedUpdatableLocales: any
+  showTranslationSource: any
   snackbar: any
   snippetStatusConfig: any
   sortedDeleteCandidates: any
+  translationSourceDescription: any
+  translationSourceDisabled: any
   updatableLocales: any
 
 methods
@@ -71,6 +76,7 @@ methods
   loadTranslationMetadata(): Promise<any>
   localeLabel(item: any): any
   onAddLanguage(): any
+  onChangeTranslationSource(useReleasePackage: any): Promise<any>
   onInlineEditSave(promise: any): any
   onLanguageAdded(locale: any): Promise<any>
   onRefresh(): any
@@ -107,6 +113,7 @@ blocks
         sw_settings_language_list_delete_modal  [after v-if]
           sw_settings_language_list_delete_modal_content
           sw_settings_language_list_delete_modal_footer  [after v-if]
+        sw_settings_language_list_translation_source
       sw_settings_language_list_grid_sidebar
         sw_settings_language_list_grid_sidebar_filter  [deprecated tag:v6.8.0]
         sw_settings_language_list_grid_sidebar_filter_content  [deprecated tag:v6.8.0]

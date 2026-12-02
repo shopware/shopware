@@ -40,6 +40,8 @@ export default {
             deleteCandidates: [],
             deleteTranslationFiles: true,
             isDeleting: false,
+            translationSource: null,
+            isSwitchingTranslationSource: false,
         };
     },
 
@@ -180,6 +182,24 @@ export default {
             return `${this.$t('sw-settings-language.list.cardTitle')} (${this.total})`;
         },
 
+        showTranslationSource() {
+            return Boolean(this.translationSource?.releasePackage);
+        },
+
+        translationSourceDisabled() {
+            return !this.allowEdit || this.translationSource?.enforced || this.isSwitchingTranslationSource;
+        },
+
+        translationSourceDescription() {
+            if (this.translationSource?.package) {
+                return this.$t('sw-settings-language.list.translationSource.currentPackage', {
+                    package: this.translationSource.package,
+                });
+            }
+
+            return this.$t('sw-settings-language.list.translationSource.currentNewest');
+        },
+
         snippetStatusConfig() {
             return {
                 updateAvailable: {
@@ -275,6 +295,25 @@ export default {
             }, {});
 
             this.builtInLocales = metaResponse?.builtInLocales ?? this.builtInLocales;
+            this.translationSource = metaResponse?.source ?? this.translationSource;
+        },
+
+        async onChangeTranslationSource(useReleasePackage) {
+            this.isSwitchingTranslationSource = true;
+
+            try {
+                await this.translationService.setSource(useReleasePackage);
+                this.createNotificationSuccess({
+                    message: this.$t('sw-settings-language.list.translationSource.switchSuccess'),
+                });
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('sw-settings-language.list.translationSource.switchError'),
+                });
+            } finally {
+                this.isSwitchingTranslationSource = false;
+                await this.loadTranslationMetadata();
+            }
         },
 
         salesChannelLabel(item) {

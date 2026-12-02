@@ -35,6 +35,7 @@ use Shopware\Core\System\Snippet\Files\SnippetFileCollection;
 use Shopware\Core\System\Snippet\Files\SnippetFileLoader;
 use Shopware\Core\System\Snippet\Files\StorefrontSnippetStorage;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetDefinition;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -782,6 +783,7 @@ class SnippetFileLoaderTest extends TestCase
             client: static::createStub(ClientInterface::class),
             config: $this->config,
             eventDispatcher: new EventDispatcher(),
+            sourceResolver: static::createStub(TranslationSourceResolver::class),
         );
     }
 }

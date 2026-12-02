@@ -7,95 +7,16 @@
                 "tags": [
                     "System Info & Health Check"
                 ],
-                "summary": "List the system checks with their last result",
+                "summary": "List the system checks with their result",
                 "description": "Runs the checks that are fast enough for a web request. Every other check shows its last stored result, flagged as stale when it is older than the check allows. Stored results are removed on a cache clear.",
                 "operationId": "systemCheckResults",
                 "responses": {
                     "200": {
-                        "description": "Every registered system check with its last result",
+                        "description": "Every registered system check with its result",
                         "content": {
                             "application\/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "checks": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "required": [
-                                                    "name",
-                                                    "category",
-                                                    "result"
-                                                ],
-                                                "properties": {
-                                                    "name": {
-                                                        "type": "string"
-                                                    },
-                                                    "category": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "SYSTEM",
-                                                            "FEATURE",
-                                                            "EXTERNAL",
-                                                            "AUXILIARY"
-                                                        ]
-                                                    },
-                                                    "result": {
-                                                        "oneOf": [
-                                                            {
-                                                                "type": "null"
-                                                            },
-                                                            {
-                                                                "type": "object",
-                                                                "required": [
-                                                                    "status",
-                                                                    "healthy",
-                                                                    "message",
-                                                                    "extra",
-                                                                    "checkedAt",
-                                                                    "stale"
-                                                                ],
-                                                                "properties": {
-                                                                    "status": {
-                                                                        "type": "string",
-                                                                        "enum": [
-                                                                            "OK",
-                                                                            "UNKNOWN",
-                                                                            "SKIPPED",
-                                                                            "WARNING",
-                                                                            "ERROR",
-                                                                            "FAILURE"
-                                                                        ]
-                                                                    },
-                                                                    "healthy": {
-                                                                        "type": [
-                                                                            "boolean",
-                                                                            "null"
-                                                                        ]
-                                                                    },
-                                                                    "message": {
-                                                                        "type": "string"
-                                                                    },
-                                                                    "extra": {
-                                                                        "type": "object",
-                                                                        "additionalProperties": true
-                                                                    },
-                                                                    "checkedAt": {
-                                                                        "type": "string",
-                                                                        "format": "date-time"
-                                                                    },
-                                                                    "stale": {
-                                                                        "type": "boolean",
-                                                                        "description": "The result is older than the check allows. Run the check again for a current one."
-                                                                    }
-                                                                }
-                                                            }
-                                                        ]
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    "$ref": "#\/components\/schemas\/SystemCheckResults"
                                 }
                             }
                         }
@@ -108,8 +29,8 @@
                 "tags": [
                     "System Info & Health Check"
                 ],
-                "summary": "Run the system checks in the background",
-                "description": "Queues all system checks, or the one named in `check`. Their results can be read from `\/_info\/system-check\/results` once a worker ran them.",
+                "summary": "Run the system checks",
+                "description": "Runs the checks that are fast enough for a web request and answers with every check, like `\/_info\/system-check\/results`. The other checks are queued, all of them or the one named in `check`. Their results show up in `\/_info\/system-check\/results` once a worker ran them.",
                 "operationId": "runSystemChecks",
                 "parameters": [
                     {
@@ -124,10 +45,103 @@
                 ],
                 "responses": {
                     "202": {
-                        "description": "The checks are queued"
+                        "description": "The slow checks are queued. Every registered system check with its result, the fast ones just ran",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/SystemCheckResults"
+                                }
+                            }
+                        }
                     },
                     "400": {
                         "description": "No check has this name"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "SystemCheckResults": {
+                "type": "object",
+                "properties": {
+                    "checks": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "category",
+                                "result"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "category": {
+                                    "type": "string",
+                                    "enum": [
+                                        "SYSTEM",
+                                        "FEATURE",
+                                        "EXTERNAL",
+                                        "AUXILIARY"
+                                    ]
+                                },
+                                "result": {
+                                    "oneOf": [
+                                        {
+                                            "type": "null"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "status",
+                                                "healthy",
+                                                "message",
+                                                "extra",
+                                                "checkedAt",
+                                                "stale"
+                                            ],
+                                            "properties": {
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "OK",
+                                                        "UNKNOWN",
+                                                        "SKIPPED",
+                                                        "WARNING",
+                                                        "ERROR",
+                                                        "FAILURE"
+                                                    ]
+                                                },
+                                                "healthy": {
+                                                    "type": [
+                                                        "boolean",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "extra": {
+                                                    "type": "object",
+                                                    "additionalProperties": true
+                                                },
+                                                "checkedAt": {
+                                                    "type": "string",
+                                                    "format": "date-time"
+                                                },
+                                                "stale": {
+                                                    "type": "boolean",
+                                                    "description": "The result is older than the check allows. Run the check again for a current one."
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     }
                 }
             }

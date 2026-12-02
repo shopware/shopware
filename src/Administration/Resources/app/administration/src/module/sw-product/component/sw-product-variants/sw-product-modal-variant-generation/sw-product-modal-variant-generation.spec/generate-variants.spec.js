@@ -5,7 +5,7 @@ import { shallowMount } from '@vue/test-utils';
 import { AxiosError } from 'axios';
 import { createI18n } from 'vue-i18n';
 import EntityCollection from 'src/core/data/entity-collection.data';
-import globalSnippets from 'src/app/snippet/en.json';
+import productSnippets from 'src/module/sw-product/snippet/en.json';
 
 function createConfiguratorSettings(settings = []) {
     return new EntityCollection(
@@ -97,7 +97,7 @@ function createTranslateMocks() {
         legacy: false,
         locale: 'en-GB',
         missingWarn: false,
-        messages: { 'en-GB': globalSnippets },
+        messages: { 'en-GB': productSnippets },
     });
 
     return { $t: i18n.global.t, $te: i18n.global.te };
@@ -247,13 +247,13 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
                 title: 'Bad Request',
                 detail: 'The field "optionId" on "product_option" references a missing "property_group_option" entity or version.',
             }),
-            message: 'sw-product.variations.generatedListMessageGenerateError',
+            message: 'An unexpected error occurred. Please refresh the page to try again.',
         },
         {
             expected: 'general',
             failure: 'the request times out',
             error: new AxiosError('timeout of 30000ms exceeded', AxiosError.ECONNABORTED),
-            message: 'sw-product.variations.generatedListMessageGenerateError',
+            message: 'An unexpected error occurred. Please refresh the page to try again.',
         },
     ])('should show the $expected error notification when $failure', async ({ error, message }) => {
         const wrapper = await createWrapper(createConfiguratorSettings(), createTranslateMocks());

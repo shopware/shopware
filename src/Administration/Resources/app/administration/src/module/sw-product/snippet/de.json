@@ -1,4 +1,9 @@
 {
+  "global": {
+    "error-codes": {
+      "CONTENT__DUPLICATE_PRODUCT_NUMBER": "Die Produktnummer \"{number}\" ist bereits vergeben."
+    }
+  },
   "sw-product": {
     "type": {
       "physical": "Physisch",

@@ -142,12 +142,16 @@ export default Shopware.Component.wrapComponentConfig({
             });
 
             try {
-                await this.systemHealthApiService.run(name);
-                this.schedulePoll();
+                // the fast checks run in this request, only the slow ones need polling
+                this.checks = await this.systemHealthApiService.run(name);
             } catch {
                 this.running = {};
                 this.notifyError();
+
+                return;
             }
+
+            this.settleRunning();
         },
 
         schedulePoll(): void {
@@ -167,7 +171,11 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            // a check is done once its result is newer than the one it had when it was started
+            this.settleRunning();
+        },
+
+        // a check is done once its result is newer than the one it had when it was started
+        settleRunning(): void {
             this.running = Object.fromEntries(
                 Object.entries(this.running).filter(([name, previous]) => {
                     const check = this.checks.find((candidate) => candidate.name === name);

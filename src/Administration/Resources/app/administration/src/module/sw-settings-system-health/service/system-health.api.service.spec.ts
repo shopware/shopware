@@ -24,18 +24,18 @@ describe('module/sw-settings-system-health/service/system-health.api.service', (
         expect(await service.getChecks()).toEqual(checks);
     });
 
-    it('should queue all checks without a name', async () => {
+    it('should run all checks without a name and answer with the checks', async () => {
         const { service, mock } = createService();
-        mock.onPost('/_action/system-check/run').reply(202);
+        const checks = [{ name: 'AppUrlVerification', category: 'EXTERNAL', result: null }];
+        mock.onPost('/_action/system-check/run').reply(202, { checks });
 
-        await service.run();
-
+        expect(await service.run()).toEqual(checks);
         expect(mock.history.post[0].params).toEqual({});
     });
 
     it('should queue one check by its name', async () => {
         const { service, mock } = createService();
-        mock.onPost('/_action/system-check/run').reply(202);
+        mock.onPost('/_action/system-check/run').reply(202, { checks: [] });
 
         await service.run('AppUrlVerification');
 

@@ -62,6 +62,17 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
 
+## Administration
+
+### Listings reset their search when the same route is opened again
+
+Opening the current listing again, for example by clicking its menu item, now resets the listing to page 1 and clears its search term.
+Browser Back to the same route without a search term clears the term as well.
+
+In both cases `sw-search-bar` now emits `search` with an empty term, so pages that keep the term themselves and pass it to a listing component are reset too.
+The `onSearch()` method of the listing mixin and of `useListing()` ignores an empty term while no term is set.
+Make your own `@search` handlers of `sw-search-bar` safe to call with an empty term when no search is active.
+
 ## Storefront
 
 ### Production Vite builds generate JavaScript SBOMs

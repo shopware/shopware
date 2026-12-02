@@ -245,6 +245,10 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     }
 
     function onSearch(value: string | undefined): void {
+        if (!value && !term.value && !disableRouteParams.value) {
+            return;
+        }
+
         term.value = value;
 
         if (disableRouteParams.value) {

@@ -265,6 +265,41 @@ describe('src/app/composables/use-listing', () => {
         expect(listTerms).toEqual(['']);
     });
 
+    it('keeps the route and the forward history on an empty search after the browser went back', async () => {
+        const { listing, router } = await mountListing({}, { name: 'sw.product.index' }, createMemoryHistory());
+
+        listing.onSearch('shirt');
+        await flushPromises();
+
+        router.back();
+        await flushPromises();
+
+        const pathAfterBack = router.currentRoute.value.fullPath;
+
+        listing.onSearch('');
+        await flushPromises();
+
+        expect(router.currentRoute.value.fullPath).toBe(pathAfterBack);
+
+        router.forward();
+        await flushPromises();
+
+        expect(router.currentRoute.value.query.term).toBe('shirt');
+    });
+
+    it('clears a set search term on an empty search', async () => {
+        const { listing, router } = await mountListing();
+
+        listing.onSearch('shirt');
+        await flushPromises();
+
+        listing.onSearch('');
+        await flushPromises();
+
+        expect(listing.term.value).toBe('');
+        expect(router.currentRoute.value.query.term).toBe('');
+    });
+
     it('keeps the search term when the browser goes back to the same route with the term', async () => {
         const { listing, router } = await mountListing({}, { name: 'sw.product.index' }, createMemoryHistory());
 

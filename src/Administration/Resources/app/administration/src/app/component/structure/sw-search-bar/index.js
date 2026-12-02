@@ -247,6 +247,10 @@ export default {
             ) {
                 this.searchTerm = '';
 
+                void this.$nextTick(() => {
+                    this.$emit('search', '');
+                });
+
                 return;
             }
 

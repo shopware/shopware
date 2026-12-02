@@ -521,6 +521,27 @@ describe('src/app/component/structure/sw-search-bar', () => {
             expect(wrapper.find('.sw-search-bar__input').element.value).toBe('');
         });
 
+        it('should emit an empty search when the same route drops its term', async () => {
+            await router.push({ name: 'sw.product.index' });
+            await flushPromises();
+
+            expect(wrapper.emitted('search')).toEqual([['']]);
+        });
+
+        it('should not emit a search when another route has no term', async () => {
+            await router.push({ name: 'sw.order.index' });
+            await flushPromises();
+
+            expect(wrapper.emitted('search')).toBeUndefined();
+        });
+
+        it('should not emit a search when the same route has an empty term', async () => {
+            await router.push({ name: 'sw.product.index', query: { term: '' } });
+            await flushPromises();
+
+            expect(wrapper.emitted('search')).toBeUndefined();
+        });
+
         it('should clear the search term when the same route drops its term while the field is focused', async () => {
             await wrapper.find('.sw-search-bar__input').trigger('focus');
             await router.push({ name: 'sw.product.index' });

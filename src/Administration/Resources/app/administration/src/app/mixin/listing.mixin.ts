@@ -294,6 +294,10 @@ export default Shopware.Mixin.register(
             },
 
             onSearch(value: string | undefined) {
+                if (!value && !this.term && !this.disableRouteParams) {
+                    return;
+                }
+
                 this.term = value;
 
                 if (this.disableRouteParams) {

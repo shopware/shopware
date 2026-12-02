@@ -403,13 +403,20 @@ export default {
 
                     this.swProductDetailLoadAll();
                 })
-                .catch(() => {
+                .catch((error) => {
                     this.isLoading = false;
                     this.actualProgress = 0;
                     this.maxProgress = 0;
 
+                    const apiError = error?.response?.data?.errors?.[0];
+
                     this.createNotificationError({
-                        message: this.$t('sw-product.variations.generatedListMessageGenerateError'),
+                        message:
+                            apiError?.code === 'CONTENT__DUPLICATE_PRODUCT_NUMBER'
+                                ? this.$t('sw-product.notification.notificationSaveErrorProductNoAlreadyExists', {
+                                      productNo: apiError.meta?.parameters?.number,
+                                  })
+                                : this.$t('sw-product.variations.generatedListMessageGenerateError'),
                     });
                 });
         },

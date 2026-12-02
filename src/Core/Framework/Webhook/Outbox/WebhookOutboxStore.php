@@ -30,6 +30,8 @@ class WebhookOutboxStore
 
     public const CANCEL_REASON_ORPHANED = 'webhook_deleted';
 
+    public const DROP_REASON_DISABLED = 'webhook_disabled';
+
     /**
      * Held deliveries older than this are cancelled before they can be released.
      */
@@ -387,7 +389,7 @@ class WebhookOutboxStore
     /**
      * Resets RUNNING rows in the partition with `last_attempt_at` older than
      * `$staleAfterSeconds` back to PENDING_RETRY, except for DEGRADED webhooks, whose rows are held again, and
-     * SUSPENDED webhooks, whose rows are cancelled. Return value is the multi-table affected count of the
+     * SUSPENDED and DISABLED webhooks, whose rows are cancelled. Return value is the multi-table affected count of the
      * PENDING_RETRY reset; assertions should check row state, not the count.
      */
     public function resetRunningForPartition(string $partitionKey, int $staleAfterSeconds): int
@@ -417,7 +419,7 @@ class WebhookOutboxStore
                  JOIN webhook_health wh ON wh.webhook_id = d.webhook_id
                  WHERE d.partition_key = :pk AND d.delivery_status = :running
                    AND d.last_attempt_at <= :cutoff AND wh.endpoint_state IN (:states)',
-                [...$stale, 'states' => [EndpointState::Degraded->value, EndpointState::Suspended->value]],
+                [...$stale, 'states' => [EndpointState::Degraded->value, EndpointState::Suspended->value, EndpointState::Disabled->value]],
                 ['states' => ArrayParameterType::STRING]
             );
 
@@ -468,6 +470,16 @@ class WebhookOutboxStore
                     'd.partition_key = :pk AND d.delivery_status = :running AND d.last_attempt_at <= :cutoff AND d.webhook_id IN (:ids)',
                     [...$stale, 'ids' => $suspendedIds],
                     self::CANCEL_REASON_SUSPENDED,
+                    ['ids' => ArrayParameterType::BINARY]
+                );
+            }
+
+            $disabledIds = $lockedIdsIn(EndpointState::Disabled);
+            if ($disabledIds !== []) {
+                $this->cancelDeliveries(
+                    'd.partition_key = :pk AND d.delivery_status = :running AND d.last_attempt_at <= :cutoff AND d.webhook_id IN (:ids)',
+                    [...$stale, 'ids' => $disabledIds],
+                    self::DROP_REASON_DISABLED,
                     ['ids' => ArrayParameterType::BINARY]
                 );
             }
@@ -564,6 +576,24 @@ class WebhookOutboxStore
         $this->flipDeliveryStatus('d.id = :deliveryId', ['deliveryId' => $deliveryId], WebhookEventLogDefinition::STATUS_PENDING_RETRY);
 
         return (int) $deliveryId;
+    }
+
+    /**
+     * Cancels every undelivered row of the webhook. Runs in the caller's transaction.
+     */
+    public function cancelUndeliveredRows(string $webhookId): void
+    {
+        $this->cancelDeliveries(
+            'd.webhook_id = :id AND d.delivery_status IN (:queued, :pendingRetry, :paused, :running)',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+            ],
+            self::DROP_REASON_DISABLED
+        );
     }
 
     /**

@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Framework\Webhook\Service;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as DriverException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -58,6 +60,29 @@ class WebhookHealthServiceTest extends TestCase
         $logger->expects($this->never())->method('error');
 
         static::assertTrue($this->createService($outboxStore, $logger)->tick());
+    }
+
+    public function testPausingTheSuspensionClocksRetriesALostDeadlock(): void
+    {
+        $executions = 0;
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$executions): int {
+            static::assertStringContainsString('SET wh.updated_at = :now', $sql);
+            if (++$executions === 1) {
+                throw new DeadlockException(new DriverException('Deadlock found when trying to get lock'), null);
+            }
+
+            return 1;
+        });
+
+        $outboxStore = static::createStub(WebhookOutboxStore::class);
+        $logger = static::createStub(LoggerInterface::class);
+
+        $this->createService($outboxStore, $logger, $connection)->pauseSuspensionClockForApp('0123456789abcdef0123456789abcdef');
+
+        static::assertSame(2, $executions);
     }
 
     private function createService(WebhookOutboxStore $outboxStore, LoggerInterface $logger, ?Connection $connection = null): WebhookHealthService

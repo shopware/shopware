@@ -13,6 +13,7 @@ use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppRemovalContext;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\Xml\Webhook\Webhook;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -82,6 +83,11 @@ class WebhookLifecycleHandler extends AbstractLifecycleHandler
 
             if ($id = array_search($webhook['name'], $existingWebhooks, true)) {
                 unset($existingWebhooks[$id]);
+                // Under the rework the health model owns both columns; its reset after the update decides
+                // which webhooks switch back on, so an operator's off switch is never written over.
+                if (Feature::isActive('WEBHOOKS_REWORK')) {
+                    unset($payload['active'], $payload['error_count']);
+                }
                 $updates[$id] = $payload;
                 continue;
             }

@@ -73,6 +73,15 @@ class WebhookExceptionTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
     }
 
+    public function testWebhookOperatorDisabled(): void
+    {
+        $e = WebhookException::webhookOperatorDisabled('webhookId');
+
+        static::assertSame('Webhook "webhookId" was switched off by an operator and can only be switched back on by an admin user with the privilege "system.plugin_maintain".', $e->getMessage());
+        static::assertSame('FRAMEWORK__WEBHOOK_OPERATOR_DISABLED', $e->getErrorCode());
+        static::assertSame(Response::HTTP_FORBIDDEN, $e->getStatusCode());
+    }
+
     public function testWebhookEventNotPermitted(): void
     {
         $e = WebhookException::webhookEventNotPermitted('order.written');

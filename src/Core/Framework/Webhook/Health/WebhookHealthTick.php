@@ -42,6 +42,11 @@ class WebhookHealthTick
         $this->nextAttemptAt = $now->modify(\sprintf('+%d seconds', self::INTERVAL_SECONDS));
 
         try {
+            $lastTickAt = $this->keyValueStorage->get(self::HEARTBEAT_STORAGE_KEY);
+            if ($this->isStale(\is_string($lastTickAt) ? $lastTickAt : null)) {
+                $this->healthService->followActiveColumn();
+            }
+
             if (!$this->healthService->tick()) {
                 return;
             }
@@ -54,5 +59,23 @@ class WebhookHealthTick
             // Health maintenance must not stop the delivery worker.
             $this->logger->error('Webhook health tick failed', ['exception' => $e]);
         }
+    }
+
+    /**
+     * Allows one missed interval; missing or invalid heartbeats are stale.
+     */
+    private function isStale(?string $lastTickAt): bool
+    {
+        if ($lastTickAt === null) {
+            return true;
+        }
+
+        try {
+            $lastTick = new \DateTimeImmutable($lastTickAt);
+        } catch (\Exception) {
+            return true;
+        }
+
+        return $lastTick->getTimestamp() + 2 * self::INTERVAL_SECONDS < $this->clock->now()->getTimestamp();
     }
 }

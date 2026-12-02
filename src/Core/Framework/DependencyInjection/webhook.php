@@ -51,7 +51,9 @@ use Shopware\Core\Framework\Webhook\Service\WebhookLoader;
 use Shopware\Core\Framework\Webhook\Service\WebhookManager;
 use Shopware\Core\Framework\Webhook\Service\WebhookSigningSecretResolver;
 use Shopware\Core\Framework\Webhook\Service\WebhookStore;
+use Shopware\Core\Framework\Webhook\Subscriber\AppLifecycleWebhookHealthSubscriber;
 use Shopware\Core\Framework\Webhook\Subscriber\RetryWebhookMessageFailedSubscriber;
+use Shopware\Core\Framework\Webhook\Subscriber\WebhookActiveFlipSubscriber;
 use Shopware\Core\Framework\Webhook\Subscriber\WebhookSubscriber;
 use Shopware\Core\Framework\Webhook\Transport\MySQLWebhookReceiver;
 use Shopware\Core\Framework\Webhook\Transport\WebhookTransportFactory;
@@ -290,6 +292,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SubscriptionValidator::class),
             service(AclRoleLoader::class),
             service(WriteOutcome::class),
+            service(Connection::class),
         ]);
 
     $services->set(SubscriptionValidator::class)
@@ -356,6 +359,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(WebhookOutboxStore::class),
             param('shopware.webhook.failure_strategy'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(AppLifecycleWebhookHealthSubscriber::class)
+        ->args([
+            service(WebhookHealthService::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(WebhookActiveFlipSubscriber::class)
+        ->args([
+            service(WebhookHealthService::class),
         ])
         ->tag('kernel.event_subscriber');
 

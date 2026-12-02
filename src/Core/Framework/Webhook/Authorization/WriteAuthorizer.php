@@ -2,6 +2,8 @@
 
 namespace Shopware\Core\Framework\Webhook\Authorization;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
 use Shopware\Core\Framework\Api\Acl\AclRoles;
 use Shopware\Core\Framework\Api\Acl\ApiCaller;
@@ -11,6 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Json;
@@ -19,6 +22,8 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Framework\Webhook\AclPrivilegeCollection;
 use Shopware\Core\Framework\Webhook\Authorization\Subscription\Subscriber;
 use Shopware\Core\Framework\Webhook\Authorization\Subscription\SubscriptionValidator;
+use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
+use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\WebhookException;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -31,12 +36,15 @@ use Symfony\Component\Validator\ConstraintViolationList;
 #[Package('framework')]
 class WriteAuthorizer
 {
-    private const COLUMNS = ['event_name', 'acl_role_ids', 'app_id', 'owner_integration_id', 'owner_user_id', 'owner_type', 'secret'];
+    private const COLUMNS = ['event_name', 'acl_role_ids', 'app_id', 'owner_integration_id', 'owner_user_id', 'owner_type', 'secret', 'active'];
+
+    private const OPERATOR_PRIVILEGE = 'system.plugin_maintain';
 
     public function __construct(
         private readonly SubscriptionValidator $subscriptionValidator,
         private readonly AclRoleLoader $aclRoleLoader,
         private readonly WriteOutcome $writeOutcome,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -59,8 +67,10 @@ class WriteAuthorizer
             $rows[Uuid::fromBytesToHex($row->primaryKey['id'])] = $row;
         }
 
-        $violations = $this->getModificationViolations(array_filter($rows, $this->changesStoredWebhook(...)), $context);
+        $stored = array_filter($rows, $this->changesStoredWebhook(...));
+        $violations = $this->getModificationViolations($stored, $context);
         $violations += $this->getSecretViolations(array_diff_key($rows, $violations));
+        $violations += $this->getOperatorSwitchOnViolations(array_diff_key($stored, $violations), $context);
 
         $written = array_filter($rows, static fn (OutcomeRow $row): bool => $row->payloadContainsAny('event_name', 'acl_role_ids'));
         $violations += $this->getAclRoleIdsViolations(array_diff_key($written, $violations));
@@ -122,6 +132,49 @@ class WriteAuthorizer
                     'Webhooks of an app are signed with the app secret, so secret can\'t be set.'
                 );
             }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * A webhook an operator switched off is switched back on only by an admin user who may maintain plugins, the
+     * same rule as the operator's deactivate route.
+     *
+     * @param array<string, OutcomeRow> $rows the stored webhooks the write changes or deletes, keyed by webhook id
+     *
+     * @return array<string, HttpException> keyed by webhook id
+     */
+    private function getOperatorSwitchOnViolations(array $rows, Context $context): array
+    {
+        $source = $context->getSource();
+        if (!$source instanceof AdminApiSource || ($source->getUserId() !== null && $source->isAllowed(self::OPERATOR_PRIVILEGE))) {
+            return [];
+        }
+
+        $switchedOn = array_keys(array_filter(
+            $rows,
+            static fn (OutcomeRow $row): bool => !$row->isDeleted && (bool) $row->getPayloadValue('active')
+        ));
+        if ($switchedOn === [] || !Feature::isActive('WEBHOOKS_REWORK')) {
+            return [];
+        }
+
+        /** @var list<string> $operatorDisabled */
+        $operatorDisabled = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(webhook_id)) FROM webhook_health
+             WHERE webhook_id IN (:ids) AND endpoint_state = :disabled AND disabled_origin = :operator',
+            [
+                'ids' => Uuid::fromHexToBytesList($switchedOn),
+                'disabled' => EndpointState::Disabled->value,
+                'operator' => DisabledOrigin::Operator->value,
+            ],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $violations = [];
+        foreach ($operatorDisabled as $webhookId) {
+            $violations[$webhookId] = WebhookException::webhookOperatorDisabled($webhookId);
         }
 
         return $violations;

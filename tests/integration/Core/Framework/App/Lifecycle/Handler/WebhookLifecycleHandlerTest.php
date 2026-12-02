@@ -14,6 +14,7 @@ use Shopware\Core\Framework\App\Manifest\Xml\Webhook\Webhook;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
@@ -148,6 +149,37 @@ class WebhookLifecycleHandlerTest extends TestCase
         static::assertSame(
             ['https://example.com/new-url', 'https://example.com/new-url-2', 'https://example.com/new-url-3'],
             array_column($fromDb, 'url')
+        );
+    }
+
+    public function testUpdateLeavesActiveAndErrorCountToTheHealthModelUnderTheRework(): void
+    {
+        $manifest = ManifestFixture::empty()->withWebhooks(
+            Webhook::fromArray(['name' => 'hook1', 'url' => 'https://example.com/event/product-changed', 'event' => 'product.written', 'onlyLiveVersion' => false]),
+        );
+        $app = $this->appFixture->createApp($manifest);
+        $context = new AppPersistContext($manifest, $app, Context::createDefaultContext(), new StaticFilesystem(), 'en-GB');
+        $this->handler->install($context);
+        $this->connection->executeStatement('UPDATE webhook SET active = 0, error_count = 3 WHERE name = :name', ['name' => 'hook1']);
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', function () use ($context): void {
+            $this->handler->update($context);
+        });
+
+        static::assertSame(
+            ['active' => 0, 'error_count' => 3],
+            array_map(intval(...), (array) $this->connection->fetchAssociative('SELECT active, error_count FROM webhook WHERE name = :name', ['name' => 'hook1'])),
+            'under the rework the health reset decides what an app update switches back on'
+        );
+
+        Feature::withFeatureDisabled('WEBHOOKS_REWORK', function () use ($context): void {
+            $this->handler->update($context);
+        });
+
+        static::assertSame(
+            ['active' => 1, 'error_count' => 0],
+            array_map(intval(...), (array) $this->connection->fetchAssociative('SELECT active, error_count FROM webhook WHERE name = :name', ['name' => 'hook1'])),
+            'with the flag off an app update switches its webhooks back on, as on trunk'
         );
     }
 

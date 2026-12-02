@@ -22,6 +22,7 @@ class WebhookException extends HttpException
     public const WEBHOOK_OWNER_MISSING = 'FRAMEWORK__WEBHOOK_OWNER_MISSING';
     public const APP_WEBHOOK_NOT_MODIFIABLE = 'FRAMEWORK__APP_WEBHOOK_NOT_MODIFIABLE';
     public const WEBHOOK_NOT_OWNED = 'FRAMEWORK__WEBHOOK_NOT_OWNED';
+    public const WEBHOOK_OPERATOR_DISABLED = 'FRAMEWORK__WEBHOOK_OPERATOR_DISABLED';
     public const WEBHOOK_EVENT_NOT_PERMITTED = 'FRAMEWORK__WEBHOOK_EVENT_NOT_PERMITTED';
     public const WEBHOOK_EVENT_PRIVILEGES_MISSING = 'FRAMEWORK__WEBHOOK_EVENT_PRIVILEGES_MISSING';
     public const ACL_ROLE_USED_BY_WEBHOOK = 'FRAMEWORK__WEBHOOK_ACL_ROLE_USED_BY_WEBHOOK';
@@ -132,6 +133,16 @@ class WebhookException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::WEBHOOK_NOT_OWNED,
             'Webhook "{{ webhookId }}" can only be changed by its owner.',
+            ['webhookId' => $webhookId]
+        );
+    }
+
+    public static function webhookOperatorDisabled(string $webhookId): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::WEBHOOK_OPERATOR_DISABLED,
+            'Webhook "{{ webhookId }}" was switched off by an operator and can only be switched back on by an admin user with the privilege "system.plugin_maintain".',
             ['webhookId' => $webhookId]
         );
     }

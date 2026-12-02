@@ -82,13 +82,17 @@ class SystemCheckControllerTest extends TestCase
         static::assertFalse($checks['SalesChannelsReadiness']['stale']);
     }
 
-    public function testQueuesAllChecks(): void
+    public function testQueuesAllChecksAndAnswersWithTheFastOnesThatJustRan(): void
     {
         $this->systemChecker->expects($this->once())->method('queueCheck')->with(null);
+        $this->systemChecker->method('check')->willReturn([new Result('ShopId', Status::OK, 'Shop identity unchanged', true)]);
 
         $response = $this->controller->run(new Request());
+        $checks = array_column(json_decode((string) $response->getContent(), true)['checks'], 'result', 'name');
 
         static::assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
+        static::assertSame('2026-11-24T12:00:00+00:00', $checks['ShopId']['checkedAt']);
+        static::assertSame('2026-11-24T10:00:00+00:00', $checks['AppUrlVerification']['checkedAt']);
     }
 
     public function testQueuesOneCheck(): void

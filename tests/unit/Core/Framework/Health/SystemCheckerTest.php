@@ -140,6 +140,35 @@ class SystemCheckerTest extends TestCase
         static::assertEquals(new RunSystemChecks('AppUrlVerification'), $messageBus->getMessages()[0]->getMessage());
     }
 
+    public function testQueuesNothingForACheckFastEnoughForAWebRequest(): void
+    {
+        $messageBus = new CollectingMessageBus();
+        $checker = new SystemChecker(
+            [$this->check('ShopId', SystemCheckExecutionContext::WEB), $this->check('AppUrlVerification', SystemCheckExecutionContext::CLI)],
+            static::createStub(SystemCheckResultStorage::class),
+            $messageBus,
+        );
+
+        $checker->queueCheck('ShopId');
+
+        static::assertSame([], $messageBus->getMessages());
+    }
+
+    public function testQueuesAllChecksWhenOneOfThemIsSlow(): void
+    {
+        $messageBus = new CollectingMessageBus();
+        $checker = new SystemChecker(
+            [$this->check('ShopId', SystemCheckExecutionContext::WEB), $this->check('AppUrlVerification', SystemCheckExecutionContext::CLI)],
+            static::createStub(SystemCheckResultStorage::class),
+            $messageBus,
+        );
+
+        $checker->queueCheck();
+
+        static::assertCount(1, $messageBus->getMessages());
+        static::assertEquals(new RunSystemChecks(null), $messageBus->getMessages()[0]->getMessage());
+    }
+
     public function testRejectsQueueingAnUnknownCheck(): void
     {
         $messageBus = new CollectingMessageBus();

@@ -2913,29 +2913,6 @@ The canonical `Shopware\Core\Framework\Adapter\Asset\AssetService` is now intern
 The server already loads the Administration snippets of an active plugin in 6.7, so remove the property and the imports only it used.
 It finds JSON files named after the language (`de.json`) or the locale (`de-DE.json`) in any folder below `Resources/app/administration/src` and `Resources/app/meteor-app`, except `node_modules` and hidden folders.
 
-Before:
-
-```js
-import deDE from './snippet/de-DE.json';
-import enGB from './snippet/en-GB.json';
-
-Shopware.Module.register('acme-example', {
-    type: 'plugin',
-    snippets: {
-        'de-DE': deDE,
-        'en-GB': enGB,
-    },
-});
-```
-
-After:
-
-```js
-Shopware.Module.register('acme-example', {
-    type: 'plugin',
-});
-```
-
 The snippets go missing after removing the property when they are:
 
 - inline objects, JS modules or files with other names, such as `de_DE.json` or `messages.de-DE.json`,

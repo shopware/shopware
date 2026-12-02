@@ -45,8 +45,8 @@ Apps that need such a section should require that version in `<compatibility>`.
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.
-The `Product` and `ProductGroup` identifiers also use technical URLs, so renaming an entity does not change its `@id`.
-Extensions referencing these entities in structured data should use the same technical URL and fragment, while `url` continues to expose the page address.
+With `JSON_LD_DATA` enabled, the `@id` of the `WebPage` node on product, category, and landing pages now uses the technical URL instead of the SEO URL.
+The `Product` and `ProductGroup` identifiers use technical URLs as well, so renaming an entity does not change its `@id`.
 
 ### Production Vite builds generate JavaScript SBOMs
 

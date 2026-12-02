@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Preset\Loader;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemLayoutPreset\AppContentSystemLayoutPresetCollection;
@@ -27,6 +28,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     use AdminFunctionalTestBehaviour;
 
     #[TestDox('serves the presets of active apps and leaves out the presets of inactive apps')]
+    #[Group('spec:ES-PRESETS-009')]
     public function testLoadServesPresetsOfActiveAppsOnly(): void
     {
         $ids = new IdsCollection();

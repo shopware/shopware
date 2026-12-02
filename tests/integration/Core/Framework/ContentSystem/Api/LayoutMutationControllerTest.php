@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Api;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -188,6 +189,8 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('inserts a core preset subtree at the root in a single mutation with server-minted ids')]
+    #[Group('spec:ES-PRESETS-003')]
+    #[Group('spec:ES-PRESETS-005')]
     public function testInsertPreset(): void
     {
         $body = $this->mutate('insert-preset', [
@@ -216,6 +219,7 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('rejects an unknown preset id with a 404')]
+    #[Group('spec:ES-PRESETS-015')]
     public function testInsertPresetRejectsUnknownPreset(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-preset', [
@@ -291,6 +295,7 @@ class LayoutMutationControllerTest extends TestCase
     }
 
     #[TestDox('inserts a core preset subtree into a container slot')]
+    #[Group('spec:ES-PRESETS-004')]
     public function testInsertPresetIntoContainerSlot(): void
     {
         $body = $this->mutate('insert-preset', [

@@ -284,6 +284,7 @@ class DocumentV2ControllerTest extends TestCase
         $orderVersionId = Uuid::randomHex();
 
         $this->documentTypeRepository->searches[] = [$documentTypeId];
+        $this->documentRepository->searches[] = [];
         $this->documentRepository->searches[] = $this->createUploadedDocumentSearch();
 
         $rendererRegistry = new DocumentRendererRegistry([
@@ -334,6 +335,7 @@ class DocumentV2ControllerTest extends TestCase
                 'orderId' => $orderId,
                 'orderVersionId' => $orderVersionId,
                 'documentTypeId' => $documentTypeId,
+                'typeName' => DocumentType::INVOICE->value,
                 'documentMediaFileId' => $mediaId,
                 'referencedDocumentId' => null,
                 'static' => true,
@@ -473,6 +475,7 @@ class DocumentV2ControllerTest extends TestCase
 
         $this->documentTypeRepository->searches[] = [];
         $this->documentTypeRepository->searches[] = [$sentinelId];
+        $this->documentRepository->searches[] = [];
         $this->documentRepository->searches[] = $this->createUploadedDocumentSearch();
 
         $rendererRegistry = new DocumentRendererRegistry([
@@ -514,6 +517,7 @@ class DocumentV2ControllerTest extends TestCase
 
         static::assertSame(200, $response->getStatusCode());
         static::assertSame($sentinelId, $this->documentRepository->creates[0][0]['documentTypeId']);
+        static::assertSame('swag_warranty', $this->documentRepository->creates[0][0]['typeName']);
     }
 
     public function testUploadRequiresMediaReadWhenExistingMediaIdIsProvided(): void
@@ -574,6 +578,7 @@ class DocumentV2ControllerTest extends TestCase
         $mediaFile = new MediaFile('invoice.pdf', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, \strlen($content));
 
         $this->documentTypeRepository->searches[] = [$documentTypeId];
+        $this->documentRepository->searches[] = [];
         $this->documentRepository->searches[] = $this->createUploadedDocumentSearch();
 
         $tempFile = null;
@@ -1354,7 +1359,7 @@ class DocumentV2ControllerTest extends TestCase
         ?MediaService $mediaService = null,
     ): DocumentUploader {
         return new DocumentUploader(
-            $this->createDocumentPersister(documentTypeRegistry: $documentTypeRegistry),
+            $this->createDocumentPersister($mediaService, $fileNameProvider, $documentTypeRegistry),
             new StaticEntityRepository([new DocumentBaseConfigCollection([])]),
             StaticEntityRepository::of(OrderCollection::class, [
                 static function (Criteria $criteria, Context $context): OrderCollection {
@@ -1366,8 +1371,6 @@ class DocumentV2ControllerTest extends TestCase
                     return new OrderCollection([$order]);
                 },
             ]),
-            $mediaService ?? static::createStub(MediaService::class),
-            $fileNameProvider ?? static::createStub(FileNameProvider::class),
             $mediaRepository ?? $this->mediaRepository,
             $this->createDocumentMediaGuard(),
         );
@@ -1375,6 +1378,7 @@ class DocumentV2ControllerTest extends TestCase
 
     private function createDocumentPersister(
         ?MediaService $mediaService = null,
+        ?FileNameProvider $fileNameProvider = null,
         ?DocumentTypeRegistry $documentTypeRegistry = null,
     ): DocumentPersister {
         return new DocumentPersister(
@@ -1383,7 +1387,7 @@ class DocumentV2ControllerTest extends TestCase
             $this->documentTypeRepository,
             $mediaService ?? static::createStub(MediaService::class),
             $documentTypeRegistry ?? $this->createEmptyDocumentTypeRegistry(),
-            static::createStub(FileNameProvider::class),
+            $fileNameProvider ?? static::createStub(FileNameProvider::class),
             static::createStub(EventDispatcherInterface::class),
         );
     }

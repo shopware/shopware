@@ -98,35 +98,6 @@ class DocumentUploaderTest extends TestCase
         );
     }
 
-    public function testUploadStoresTheFileInTheDocumentFolder(): void
-    {
-        $mediaId = Uuid::randomHex();
-        $file = new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10);
-        $documentRepository = $this->createDocumentRepository();
-
-        $fileNameProvider = $this->createMock(FileNameProvider::class);
-        $fileNameProvider->expects($this->once())
-            ->method('provide')
-            ->with('1000', DocumentFormat::PDF->value, null, static::isInstanceOf(Context::class))
-            ->willReturn('1000_(1)');
-
-        $mediaService = $this->createMock(MediaService::class);
-        $mediaService->expects($this->once())
-            ->method('saveMediaFile')
-            ->with($file, '1000_(1)', static::isInstanceOf(Context::class), DocumentPersister::MEDIA_FOLDER)
-            ->willReturn($mediaId);
-
-        $uploader = $this->createUploader(
-            documentRepository: $documentRepository,
-            mediaService: $mediaService,
-            fileNameProvider: $fileNameProvider,
-        );
-
-        $uploader->upload($this->createUploadRequest(), $file, Context::createDefaultContext());
-
-        static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
-    }
-
     /**
      * @return iterable<string, array{0: bool}>
      */
@@ -169,20 +140,6 @@ class DocumentUploaderTest extends TestCase
         }
     }
 
-    public function testUploadRequiresMediaIdOrFile(): void
-    {
-        $documentRepository = $this->createDocumentRepository();
-        $uploader = $this->createUploader(documentRepository: $documentRepository);
-
-        $this->expectExceptionObject(DocumentV2Exception::invalidRequestParameter('mediaId'));
-
-        try {
-            $uploader->upload($this->createUploadRequest(), null, Context::createDefaultContext());
-        } finally {
-            static::assertSame([], $documentRepository->creates);
-        }
-    }
-
     private function createUploadRequest(
         ?string $orderId = null,
         ?string $orderVersionId = null,
@@ -208,7 +165,6 @@ class DocumentUploaderTest extends TestCase
         ?StaticEntityRepository $baseConfigRepository = null,
         ?StaticEntityRepository $orderRepository = null,
         ?MediaService $mediaService = null,
-        ?FileNameProvider $fileNameProvider = null,
     ): DocumentUploader {
         $media = new MediaEntity();
         $media->setId(Uuid::randomHex());
@@ -221,7 +177,7 @@ class DocumentUploaderTest extends TestCase
                 $documentRepository,
                 StaticEntityRepository::of(DocumentFileCollection::class, [], new DocumentFileDefinition()),
                 StaticEntityRepository::of(DocumentTypeCollection::class, [[Uuid::randomHex()]], new DocumentTypeDefinition()),
-                static::createStub(MediaService::class),
+                $mediaService ?? static::createStub(MediaService::class),
                 $documentTypeRegistry,
                 static::createStub(FileNameProvider::class),
                 static::createStub(EventDispatcherInterface::class),
@@ -237,19 +193,20 @@ class DocumentUploaderTest extends TestCase
                     return new OrderCollection([$order]);
                 },
             ]),
-            $mediaService ?? static::createStub(MediaService::class),
-            $fileNameProvider ?? static::createStub(FileNameProvider::class),
             new StaticEntityRepository([new MediaCollection([$media])]),
             new DocumentMediaGuard(StaticEntityRepository::of(MediaFolderCollection::class, [[]])),
         );
     }
 
     /**
+     * @param list<string> $existingDocumentIds
+     *
      * @return StaticEntityRepository<DocumentCollection>
      */
-    private function createDocumentRepository(): StaticEntityRepository
+    private function createDocumentRepository(array $existingDocumentIds = []): StaticEntityRepository
     {
         return StaticEntityRepository::of(DocumentCollection::class, [
+            $existingDocumentIds,
             static function (Criteria $criteria, Context $context, StaticEntityRepository $repository): DocumentCollection {
                 $document = new DocumentEntity();
                 $document->setId($repository->creates[0][0]['id']);

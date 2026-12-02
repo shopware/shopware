@@ -23,6 +23,7 @@ use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
 use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
 use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\DocumentMetaRenderData;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
 use Shopware\Core\Checkout\DocumentV2\Struct\ReferencedDocument;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderResult;
@@ -30,6 +31,7 @@ use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Media\File\FileNameProvider;
+use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
@@ -362,7 +364,7 @@ class DocumentPersisterTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{documentNumber: string, displayInCustomerAccount: bool, expectedConfig: array<string, mixed>}>
+     * @return iterable<string, array{documentNumber: ?string, displayInCustomerAccount: bool, expectedConfig: array<string, mixed>}>
      */
     public static function persistUploadedProvider(): iterable
     {
@@ -373,7 +375,7 @@ class DocumentPersisterTest extends TestCase
         ];
 
         yield 'hidden and without a document number' => [
-            'documentNumber' => '',
+            'documentNumber' => null,
             'displayInCustomerAccount' => false,
             'expectedConfig' => ['displayInCustomerAccount' => false],
         ];
@@ -383,7 +385,7 @@ class DocumentPersisterTest extends TestCase
      * @param array<string, mixed> $expectedConfig
      */
     #[DataProvider('persistUploadedProvider')]
-    public function testPersistUploaded(string $documentNumber, bool $displayInCustomerAccount, array $expectedConfig): void
+    public function testPersistUploaded(?string $documentNumber, bool $displayInCustomerAccount, array $expectedConfig): void
     {
         $documentTypeId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
@@ -391,6 +393,7 @@ class DocumentPersisterTest extends TestCase
         $orderVersionId = Uuid::randomHex();
 
         $documentRepository = StaticEntityRepository::of(DocumentCollection::class, [
+            ...($documentNumber === null ? [] : [[]]),
             static function (
                 Criteria $criteria,
                 Context $context,
@@ -423,7 +426,7 @@ class DocumentPersisterTest extends TestCase
                 static::assertSame($orderVersionId, $event->orderVersionId);
                 static::assertSame($documentRepository->creates[0][0]['id'], $event->documentId);
                 static::assertSame(self::DOCUMENT_TYPE, $event->documentType);
-                static::assertSame($documentNumber, $event->documentNumber);
+                static::assertSame($documentNumber ?? '', $event->documentNumber);
 
                 return $event;
             });
@@ -439,12 +442,12 @@ class DocumentPersisterTest extends TestCase
         );
 
         $document = $persister->persistUploaded(
-            self::DOCUMENT_TYPE,
-            $orderId,
-            $orderVersionId,
-            $documentNumber,
-            self::FORMAT,
-            $mediaId,
+            $this->createUploadRequest(
+                orderId: $orderId,
+                orderVersionId: $orderVersionId,
+                documentNumber: $documentNumber,
+                mediaId: $mediaId,
+            ),
             null,
             $displayInCustomerAccount,
             $this->context,
@@ -455,6 +458,7 @@ class DocumentPersisterTest extends TestCase
         static::assertSame($orderId, $documentRepository->creates[0][0]['orderId']);
         static::assertSame($orderVersionId, $documentRepository->creates[0][0]['orderVersionId']);
         static::assertSame($documentTypeId, $documentRepository->creates[0][0]['documentTypeId']);
+        static::assertSame(self::DOCUMENT_TYPE, $documentRepository->creates[0][0]['typeName']);
         static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
         static::assertTrue($documentRepository->creates[0][0]['static']);
         static::assertSame($expectedConfig, $documentRepository->creates[0][0]['config']);
@@ -462,6 +466,77 @@ class DocumentPersisterTest extends TestCase
         static::assertCount(1, $documentFileRepository->creates);
         static::assertSame(self::FORMAT, $documentFileRepository->creates[0][0]['documentFormat']);
         static::assertSame($mediaId, $documentFileRepository->creates[0][0]['mediaId']);
+    }
+
+    public function testPersistUploadedStoresTheFileInTheDocumentFolder(): void
+    {
+        $mediaId = Uuid::randomHex();
+        $file = new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10);
+
+        $fileNameProvider = $this->createMock(FileNameProvider::class);
+        $fileNameProvider->expects($this->once())
+            ->method('provide')
+            ->with('12345', DocumentFormat::PDF->value, null, static::isInstanceOf(Context::class))
+            ->willReturn('12345_(1)');
+
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->once())
+            ->method('saveMediaFile')
+            ->with($file, '12345_(1)', static::isInstanceOf(Context::class), DocumentPersister::MEDIA_FOLDER)
+            ->willReturn($mediaId);
+
+        [$persister, $documentRepository, $documentFileRepository] = $this->createPersister(
+            Uuid::randomHex(),
+            mediaService: $mediaService,
+            fileNameProvider: $fileNameProvider,
+        );
+
+        $persister->persistUploaded($this->createUploadRequest(), $file, false, $this->context);
+
+        static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
+        static::assertSame($mediaId, $documentFileRepository->creates[0][0]['mediaId']);
+    }
+
+    /**
+     * @return iterable<string, array{existingDocumentIds: list<string>, file: ?MediaFile, exception: DocumentV2Exception}>
+     */
+    public static function persistUploadedRejectionProvider(): iterable
+    {
+        yield 'document number already exists' => [
+            'existingDocumentIds' => [Uuid::randomHex()],
+            'file' => new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10),
+            'exception' => DocumentV2Exception::documentNumberAlreadyExists('12345', self::DOCUMENT_TYPE),
+        ];
+
+        yield 'neither media id nor file' => [
+            'existingDocumentIds' => [],
+            'file' => null,
+            'exception' => DocumentV2Exception::invalidRequestParameter('mediaId'),
+        ];
+    }
+
+    /**
+     * @param list<string> $existingDocumentIds
+     */
+    #[DataProvider('persistUploadedRejectionProvider')]
+    public function testPersistUploadedRejectsBeforeStoringAnything(array $existingDocumentIds, ?MediaFile $file, DocumentV2Exception $exception): void
+    {
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->never())->method('saveMediaFile');
+
+        [$persister, $documentRepository] = $this->createPersister(
+            Uuid::randomHex(),
+            existingDocumentIds: $existingDocumentIds,
+            mediaService: $mediaService,
+        );
+
+        $this->expectExceptionObject($exception);
+
+        try {
+            $persister->persistUploaded($this->createUploadRequest(), $file, false, $this->context);
+        } finally {
+            static::assertSame([], $documentRepository->creates);
+        }
     }
 
     #[DataProvider('persistExceptionProvider')]
@@ -678,6 +753,22 @@ class DocumentPersisterTest extends TestCase
             $documentRepository,
             $documentFileRepository,
         ];
+    }
+
+    private function createUploadRequest(
+        ?string $orderId = null,
+        ?string $orderVersionId = null,
+        ?string $documentNumber = '12345',
+        ?string $mediaId = null,
+    ): DocumentUploadRequest {
+        return new DocumentUploadRequest(
+            orderId: $orderId ?? Uuid::randomHex(),
+            orderVersionId: $orderVersionId ?? Uuid::randomHex(),
+            documentType: self::DOCUMENT_TYPE,
+            format: self::FORMAT,
+            documentNumber: $documentNumber,
+            mediaId: $mediaId,
+        );
     }
 
     private function createMetaRenderData(bool $displayInCustomerAccount = false): DocumentMetaRenderData

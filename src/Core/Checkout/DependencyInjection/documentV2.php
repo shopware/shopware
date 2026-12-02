@@ -278,8 +278,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentPersister::class),
             service('document_base_config.repository'),
             service('order.repository'),
-            service(MediaService::class),
-            service(FileNameProvider::class),
             service('media.repository'),
             service(DocumentMediaGuard::class),
         ]);

@@ -7,17 +7,14 @@ use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
 use Shopware\Core\Checkout\Order\OrderCollection;
-use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaCollection;
-use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -34,8 +31,6 @@ final readonly class DocumentUploader
         private DocumentPersister $documentPersister,
         private EntityRepository $documentBaseConfigRepository,
         private EntityRepository $orderRepository,
-        private MediaService $mediaService,
-        private FileNameProvider $fileNameProvider,
         private EntityRepository $mediaRepository,
         private DocumentMediaGuard $documentMediaGuard,
     ) {
@@ -50,19 +45,10 @@ final readonly class DocumentUploader
             $this->assertMediaIsUsable($uploadRequest->mediaId, $context);
         }
 
-        $displayInCustomerAccount = $this->loadDisplayInCustomerAccount($uploadRequest, $context);
-
-        $mediaId = $uploadRequest->mediaId ?? $this->storeFile($file, $uploadRequest, $context);
-
         return $this->documentPersister->persistUploaded(
-            $uploadRequest->documentType,
-            $uploadRequest->orderId,
-            $uploadRequest->orderVersionId,
-            $uploadRequest->documentNumber ?? '',
-            $uploadRequest->format,
-            $mediaId,
-            $uploadRequest->referencedDocumentId,
-            $displayInCustomerAccount,
+            $uploadRequest,
+            $file,
+            $this->loadDisplayInCustomerAccount($uploadRequest, $context),
             $context,
         );
     }
@@ -100,30 +86,6 @@ final readonly class DocumentUploader
         return $configs->filterByProperty('global', false)->first()?->getDisplayInCustomerAccount()
             ?? $configs->filterByProperty('global', true)->first()?->getDisplayInCustomerAccount()
             ?? false;
-    }
-
-    /**
-     * @throws DocumentV2Exception
-     */
-    private function storeFile(?MediaFile $file, DocumentUploadRequest $uploadRequest, Context $context): string
-    {
-        if ($file === null) {
-            throw DocumentV2Exception::invalidRequestParameter('mediaId');
-        }
-
-        $fileName = $uploadRequest->fileName ?? $uploadRequest->documentNumber ?? Uuid::randomHex();
-
-        // Media is written under system scope because the route-level document:create
-        // ACL check already authorizes the caller to create document media.
-        return $context->scope(
-            Context::SYSTEM_SCOPE,
-            fn (Context $scopedContext): string => $this->mediaService->saveMediaFile(
-                $file,
-                $this->fileNameProvider->provide($fileName, $file->getFileExtension(), null, $scopedContext),
-                $scopedContext,
-                DocumentPersister::MEDIA_FOLDER,
-            ),
-        );
     }
 
     /**

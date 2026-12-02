@@ -14,7 +14,7 @@
     {
         "group": "Break",
         "rule": "position_kind_changed",
-        "explanation": "The position identifier sw-example-card-details now sits on mt-card instead of sw-tabs, so what extensions add there for sw-tabs is no longer rendered.",
+        "explanation": "The position identifier sw-example-card-details now sits on mt-card and no longer on sw-tabs, so what extensions add there for sw-tabs is no longer rendered.",
         "fix": "pattern \"Rename\". Keep the position identifier sw-example-card-details on sw-tabs and give mt-card another one.",
         "element": "component:sw-example-card/position:sw-example-card-details",
         "states": [

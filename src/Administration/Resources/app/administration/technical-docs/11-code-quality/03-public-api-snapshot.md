@@ -280,10 +280,14 @@ An app or a plugin names a position identifier or a data set through the Extensi
   | `teaserPopover` | `sw-extension-teaser-popover` |
   | `attribute` | Every other element, which renders nothing for an extension by itself |
 
+  The kind is read from the name of the element alone.
+  A core component that hands its `positionIdentifier` prop on to a card inside it, such as `sw-chart-card`, is therefore an `attribute` host too.
+
   A card also renders the positions `<id>__before` and `<id>__after`, which the report does not list.
 - A position identifier is read from the template after the merge along the extend chain, like a slot or a ref, and has one line per element and block that carries it.
 - A data set is a `publishData({ id, path, scope })` call anywhere in the script of the component, also in the `<script setup>` of a `.vue` file.
   The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal, and `/** @private */` makes it private.
+  A data set that several calls publish has the markers of all of them, and is private only when every call says so.
 - A position identifier carries no comment of its own.
   It goes away with a deprecated block around it, like a slot or a ref.
 
@@ -658,7 +662,7 @@ The rules below those are about what only one kind has.
 | `method_signature_changed` | Break | A method starts or stops returning a promise, its parameters changed their order, or a new parameter stands in front of an existing one | The return value is a Promise, or values arrive in the wrong place |
 | `method_param_renamed` | Info | A parameter has another name at the same position | Nothing |
 | `ref_target_changed` | Break | A ref sits on another tag, or moved into or out of a `v-for` | Methods it calls on the ref are gone |
-| `position_kind_changed` | Break | A position identifier moved to another kind of element, for example from tabs to a card | What it adds for the old kind is no longer rendered |
+| `position_kind_changed` | Break | A position identifier no longer sits on a kind of element it sat on, for example after a move from tabs to a card | What it adds for that kind is no longer rendered |
 | `type_changed` | Break | The declared type of a prop, a property or a state property changed | Values it passes or reads may no longer fit |
 | `return_type_changed` | Break | The declared type of a computed property or a getter, or the return type of a method or an action changed | Code that uses the value may no longer fit |
 | `type_widened` | Info | An untyped member got a type, a typed one lost it, or a prop got a `PropType` on the constructors it had | Nothing |
@@ -691,6 +695,7 @@ The rules below those are about what only one kind has.
 - A removed member has no line in the head commit.
   The finding points to the option that held it, and for a slot or a ref to the closest block around it that is left.
 - `position_kind_changed` compares the kinds of "Position identifiers and data sets", so a migration from `sw-tabs` to `mt-tabs` or from `sw-card` to `mt-card` is no finding.
+  A position identifier that only gains a kind is no finding either, and neither is one that leaves an `attribute` element.
 - A data set that another method publishes is the same data set, and a removed one points to the start of the script.
 - The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action`, `position`, `dataset` and `ref`.
   A nested data key is named by its path, `data:pagination.limit`, and a parameter below its method, `method:onDeleteItem/param:itemIndex`.

@@ -49,7 +49,7 @@ describe('scripts/generate-public-api/snapshot/committed-snapshot', () => {
         committed = readCommittedSnapshot().files;
     });
 
-    it.each(NAMES)('still has every $names of the committed snapshot', ({ names, of, goneFrom, consequence }) => {
+    it.each(NAMES)('still has all $names of the committed snapshot', ({ names, of, goneFrom, consequence }) => {
         const current = new Set(of(indexOf(files)));
         const removed = [...new Set(of(indexOf(committed)))].filter((name) => !current.has(name)).sort();
 

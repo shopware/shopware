@@ -6,7 +6,7 @@ Break (3)
     Fix: pattern "Removal". Keep the data set and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
     At: src/app/component/base/sw-example-card/index.js:1
   position_kind_changed  component:sw-example-card/position:sw-example-card-details  current, major
-    The position identifier sw-example-card-details now sits on mt-card instead of sw-tabs, so what extensions add there for sw-tabs is no longer rendered.
+    The position identifier sw-example-card-details now sits on mt-card and no longer on sw-tabs, so what extensions add there for sw-tabs is no longer rendered.
     Fix: pattern "Rename". Keep the position identifier sw-example-card-details on sw-tabs and give mt-card another one.
     At: src/app/component/base/sw-example-card/sw-example-card.html.twig:14
   position_missing  component:sw-example-card/position:sw-example-card-footer  current, major

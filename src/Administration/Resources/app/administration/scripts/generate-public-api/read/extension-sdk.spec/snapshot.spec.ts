@@ -3,6 +3,7 @@
  *
  * How the snapshot shows what extensions reach through the Extension SDK: the position identifiers of a template
  * and the data sets a script publishes. `sources.spec.ts` checks the ids against the text of the real sources.
+ * Two readers share these specs: `read/template/template-members.ts` and `read/data-sets.ts`.
  */
 import { snapshotOf } from '../../snapshot/snapshot';
 import { cardTree, exampleTree, MAJOR, OPTIONS, treeOf } from '../../testing/example-components';
@@ -134,6 +135,21 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
                 'sw-example-card__internal  path=internal  [private]',
                 'sw-example-card__old  path=old  [deprecated tag:v6.8.0]',
             ]);
+        });
+
+        it('takes the markers of a data set from all its calls, and its visibility only when all agree', () => {
+            const options = `methods: {
+                createdComponent() {
+                    /** @private */
+                    Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__item', path: 'item', scope: this });
+                },
+                onReload() {
+                    /** @deprecated tag:v6.8.0 - Will be removed. */
+                    Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__item', path: 'item', scope: this });
+                },
+            }`;
+
+            expect(section('data-sets', { options })).toEqual(['sw-example-card__item  path=item  [deprecated tag:v6.8.0]']);
         });
 
         it('reads the data sets of a component that keeps its script in a .vue file', () => {

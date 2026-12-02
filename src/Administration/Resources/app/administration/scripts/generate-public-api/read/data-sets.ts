@@ -118,6 +118,25 @@ function readScript({ file, text }: Script): { members: Member<'dataset'>[]; not
     return { members, notes: reading.notes };
 }
 
+function placeKey({ name, path }: Member<'dataset'>): string {
+    return JSON.stringify([name, path]);
+}
+
+/**
+ * One data set per id and path. The comment above any of its calls can carry a marker, and the data set is
+ * private only when every call says so.
+ */
+function mergeCalls(calls: Member<'dataset'>[]): Member<'dataset'>[] {
+    return mergeStates(calls, placeKey).map((dataSet) => {
+        const same = calls.filter((call) => placeKey(call) === placeKey(dataSet));
+        const markers = new Map(
+            same.flatMap(({ markers: ofCall }) => ofCall).map((marker) => [JSON.stringify(marker), marker]),
+        );
+
+        return { ...dataSet, markers: [...markers.values()], isPrivate: same.every(({ isPrivate }) => isPrivate) };
+    });
+}
+
 /**
  * @private
  *
@@ -125,16 +144,13 @@ function readScript({ file, text }: Script): { members: Member<'dataset'>[]; not
  * gone points to the start of the script, because the call that published it has no line any more.
  */
 export function readDataSets({ sfc, source }: Registration, tree: SourceTree): UnitMembers {
-    const sources = scriptsOf(sfc ?? source, tree);
-    const scripts = sources.map(readScript);
-    const [first] = sources;
+    const scripts = scriptsOf(sfc ?? source, tree);
+    const readings = scripts.map(readScript);
+    const [first] = scripts;
 
     return {
-        members: mergeStates(
-            scripts.flatMap(({ members }) => members),
-            ({ name, path }) => JSON.stringify([name, path]),
-        ),
-        notes: [...new Set(scripts.flatMap(({ notes }) => notes))].sort(byCodePoint),
+        members: mergeCalls(readings.flatMap(({ members }) => members)),
+        notes: [...new Set(readings.flatMap(({ notes }) => notes))].sort(byCodePoint),
         sections: first === undefined ? {} : { dataset: { file: first.file, line: first.firstLine } },
     };
 }

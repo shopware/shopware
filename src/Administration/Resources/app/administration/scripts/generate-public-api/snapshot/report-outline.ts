@@ -16,13 +16,13 @@ const FORMAT_DOCUMENT = 'technical-docs/11-code-quality/03-public-api-snapshot.m
 /**
  * @private
  *
- * A line of the outline. Its markers follow the text in brackets, without the brackets here. `inPrivateUnit` are
- * the markers a private unit adds to the line, when that is not `private`.
+ * A line of the outline. Its markers follow the text in brackets, without the brackets here. `privateUnitMarkers`
+ * are the markers a private unit adds to the line, when that is not `private`.
  */
 export interface Line {
     text: string;
     markers: string[];
-    inPrivateUnit?: string[];
+    privateUnitMarkers?: string[];
 }
 
 /** @private */
@@ -87,10 +87,10 @@ export function notesSection(notes: string[]): Section {
  * to no element, so they carry none.
  */
 export function printOutline(header: Line[], sections: Section[], isPrivate: boolean): string[] {
-    const print = ({ text, markers, inPrivateUnit = ['private'] }: Line): string => {
+    const print = ({ text, markers, privateUnitMarkers = ['private'] }: Line): string => {
         const shown = [
             ...markers,
-            ...(isPrivate ? inPrivateUnit : []),
+            ...(isPrivate ? privateUnitMarkers : []),
         ];
 
         return shown.length > 0 ? `${text}  ${shown.map((marker) => `[${marker}]`).join(' ')}` : text;

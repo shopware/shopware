@@ -66,19 +66,34 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
                     rule: 'position_kind_changed',
                     element: 'component:sw-example-card/position:sw-example-card',
                     explanation:
-                        'The position identifier sw-example-card now sits on mt-card instead of sw-tabs, so what ' +
-                        'extensions add there for sw-tabs is no longer rendered.',
+                        'The position identifier sw-example-card now sits on mt-card and no longer on sw-tabs, so ' +
+                        'what extensions add there for sw-tabs is no longer rendered.',
+                    fix: 'pattern "Rename". Keep the position identifier sw-example-card on sw-tabs and give mt-card another one.',
                 },
             ]);
         });
 
-        it('reports a position identifier that loses one of its kinds of element', () => {
+        it('names only the kind of element that a position identifier loses, and reports no kind it gains', () => {
             const tabs = position('sw-example-card', 'mt-tabs');
-            const before = template(`${tabs}${position('sw-example-card', 'mt-card')}`);
+            const both = template(`${tabs}${position('sw-example-card', 'mt-card')}`);
 
-            expect(memberSummary(check(before, template(tabs)))).toEqual([
-                'Break  position_kind_changed  position:sw-example-card',
+            expect(check(both, template(tabs))).toMatchObject([
+                {
+                    rule: 'position_kind_changed',
+                    explanation:
+                        'The position identifier sw-example-card now sits on mt-tabs and no longer on mt-card, so ' +
+                        'what extensions add there for mt-card is no longer rendered.',
+                    fix: 'pattern "Rename". Keep the position identifier sw-example-card on mt-card.',
+                },
             ]);
+            expect(check(template(tabs), both)).toEqual([]);
+        });
+
+        it('reports nothing when a position identifier moves away from an element that renders nothing for it', () => {
+            const before = template(position('sw-example-card', 'div'));
+            const after = template(position('sw-example-card', 'mt-card'));
+
+            expect(check(before, after)).toEqual([]);
         });
 
         it('reports a position identifier that only the major state loses in that state', () => {
@@ -226,7 +241,7 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             const [finding] = explain(before, template(position('sw-example-card', 'mt-card')));
 
             expect(finding.detail).toMatchObject({
-                headline: 'The position identifier sw-example-card now sits on mt-card',
+                headline: 'The position identifier sw-example-card no longer sits on sw-tabs',
                 example: {
                     lines: [
                         "import { ui } from '@shopware-ag/meteor-admin-sdk';",

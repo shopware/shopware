@@ -107,12 +107,12 @@ function inSectionOrder(a: Member, b: Member): number {
 }
 
 /** What a private unit adds to the line of a member that is public API there, unless its own comment says private. */
-function inPrivateUnit({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>): Pick<Line, 'inPrivateUnit'> {
+function privateUnitMarkers({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>): Pick<Line, 'privateUnitMarkers'> {
     if (!isPublicInPrivateUnit(kind)) {
         return {};
     }
 
-    return { inPrivateUnit: isPrivate ? [] : ['public'] };
+    return { privateUnitMarkers: isPrivate ? [] : ['public'] };
 }
 
 function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line {
@@ -125,7 +125,7 @@ function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagCo
             ...markerLabels(member.markers),
             member.isPrivate ? 'private' : null,
         ),
-        ...inPrivateUnit(member),
+        ...privateUnitMarkers(member),
     };
 }
 

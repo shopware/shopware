@@ -80,9 +80,9 @@ function foundBy(rule: Rule, { base, head, baseFacts, headFacts }: ComparedUnit)
  * Extension SDK is public API in a private unit too.
  */
 function isPrivate({ base }: ComparedUnit, detection: Detection): boolean {
-    const inPrivateUnit = base.visibility === 'private' && detection.isPublicInPrivateUnit !== true;
+    const privateByUnit = base.visibility === 'private' && detection.isPublicInPrivateUnit !== true;
 
-    return inPrivateUnit || detection.isPrivate === true;
+    return privateByUnit || detection.isPrivate === true;
 }
 
 function findingOf(result: Found, change: ComparedUnit, flags: FlagContext): ExplainedFinding {

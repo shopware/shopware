@@ -12,7 +12,7 @@ rules:
 
 ## Why this guide exists
 
-Administration flags and deprecations decide whether extension developers can test against the next major and whether core can delete the legacy path cleanly. Unlike PHP, no PHPStan rule checks flag nesting or deprecation guards in Administration code, and two generated records (the block trees in `public-api/` and `position-identifiers.json`) are the only record of what extensions may rely on. This guide covers flags, the deletable legacy branch and those two registries; the component API, the deprecation format and runtime guard, the Meteor migration path and intended public breaks belong to the bc-admin guide. Removed entries in those records were the most frequent Administration BC comment between August and October 2026 (12 comments).
+Administration flags and deprecations decide whether extension developers can test against the next major and whether core can delete the legacy path cleanly. Unlike PHP, no PHPStan rule checks flag nesting or deprecation guards in Administration code, and the generated snapshot in `public-api/`, with the block trees, the position identifiers and the data sets, is the only record of what extensions may rely on. This guide covers flags, the deletable legacy branch and that snapshot; the component API, the deprecation format and runtime guard, the Meteor migration path and intended public breaks belong to the bc-admin guide. Removed entries in it and in the lists it replaced were the most frequent Administration BC comment between August and October 2026 (12 comments).
 
 ## Check
 

@@ -270,12 +270,15 @@ export function isKind<Kind extends MemberKind>(kind: Kind): (member: Member) =>
     return (member): member is Extract<Member, { kind: Kind }> => member.kind === kind;
 }
 
-const POSITION_KINDS: Record<string, string | undefined> = {
+const POSITION_KINDS = {
     'extension-component-section': 'componentSection',
     card: 'card',
     tabs: 'tabs',
     'extension-teaser-popover': 'teaserPopover',
-};
+} as const;
+
+/** @private */
+export type PositionKind = (typeof POSITION_KINDS)[keyof typeof POSITION_KINDS] | 'attribute';
 
 /**
  * @private
@@ -284,10 +287,10 @@ const POSITION_KINDS: Record<string, string | undefined> = {
  * `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other element, which renders nothing for
  * an app by itself.
  */
-export function positionKind(host: string): string {
+export function positionKind(host: string): PositionKind {
     const element = host.replace(/^(?:sw|mt)-/, '').replace(/-deprecated$/, '');
 
-    return POSITION_KINDS[element] ?? 'attribute';
+    return Object.hasOwn(POSITION_KINDS, element) ? POSITION_KINDS[element as keyof typeof POSITION_KINDS] : 'attribute';
 }
 
 /** @private */

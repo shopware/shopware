@@ -993,27 +993,38 @@ function positionHosts(facts: UnitFacts, name: string): string[] {
     return [...new Set((facts.members.position.get(name) ?? []).map(({ host }) => host))].sort();
 }
 
-/** What an app can add at the hosts. A migration renames a host without changing that. */
-function positionKinds(hosts: string[]): string {
-    return [...new Set(hosts.map(positionKind))].sort().join();
+/**
+ * The hosts that render something for an extension, of a kind that none of `others` has. A migration renames a
+ * host without changing its kind.
+ */
+function hostsOfOtherKinds(hosts: string[], others: string[]): string[] {
+    const kinds = new Set<string>(others.map(positionKind)).add('attribute');
+
+    return hosts.filter((host) => !kinds.has(positionKind(host)));
 }
 
+/** A position identifier that only gains a kind of element still renders what extensions add for the others. */
 const positionKindChanged = rule({
     id: 'position_kind_changed',
     group: 'Break',
     changes: (base, head) =>
         inBoth(base, head, 'position')
-            .map((position) => ({
-                ...keptElement(position),
-                from: positionHosts(base, position.was.name),
-                to: positionHosts(head, position.now.name),
-            }))
-            .filter(({ from, to }) => positionKinds(from) !== positionKinds(to))
-            .map(({ from, to, ...position }) => ({ ...position, from: from.join(' or '), to: to.join(' or ') })),
-    texts: ({ name, from, to }) => ({
-        headline: `The position identifier ${name} now sits on ${to}`,
-        explanation: `The position identifier ${name} now sits on ${to} instead of ${from}, so what extensions add there for ${from} is no longer rendered.`,
-        fix: `pattern "Rename". Keep the position identifier ${name} on ${from} and give ${to} another one.`,
+            .map((position) => {
+                const from = positionHosts(base, position.was.name);
+                const to = positionHosts(head, position.now.name);
+
+                return {
+                    ...keptElement(position),
+                    lost: hostsOfOtherKinds(from, to).join(' or '),
+                    added: hostsOfOtherKinds(to, from).join(' or '),
+                    to: to.join(' or '),
+                };
+            })
+            .filter(({ lost }) => lost !== ''),
+    texts: ({ name, lost, added, to }) => ({
+        headline: `The position identifier ${name} no longer sits on ${lost}`,
+        explanation: `The position identifier ${name} now sits on ${to} and no longer on ${lost}, so what extensions add there for ${lost} is no longer rendered.`,
+        fix: `pattern "Rename". Keep the position identifier ${name} on ${lost}${added === '' ? '' : ` and give ${added} another one`}.`,
     }),
 });
 

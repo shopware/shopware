@@ -12,8 +12,7 @@ import { repositoryOf } from '../source/git-source-tree';
 import { featureRegistryYaml } from './feature-registry';
 import type { GitRepository } from '../source/git-source-tree';
 
-/** @private */
-export const ADMINISTRATION = 'src/Administration/Resources/app/administration';
+const ADMINISTRATION = 'src/Administration/Resources/app/administration';
 
 /** @private */
 export const CARD = 'src/module/sw-example/component/sw-example-card';

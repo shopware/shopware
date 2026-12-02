@@ -223,6 +223,7 @@ Apps that need such a section should require that version in `<compatibility>`.
 With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
 They load their options page by page and search on the server.
 The old members and Twig blocks are deprecated, see `UPGRADE-6.8.md`.
+
 ### Meteor Component Library updated to 5.12.0
 
 The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.

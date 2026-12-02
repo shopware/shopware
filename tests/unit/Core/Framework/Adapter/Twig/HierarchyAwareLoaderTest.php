@@ -1,0 +1,121 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Twig\Error\LoaderError;
+use Twig\Loader\ArrayLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\Source;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(HierarchyAwareLoader::class)]
+class HierarchyAwareLoaderTest extends TestCase
+{
+    /**
+     * @var array<string, int|string>
+     */
+    private array $hierarchy = ['Theme' => 1, 'Storefront' => 0];
+
+    private RequestStack $requestStack;
+
+    private CurrentNamespaceHierarchy $currentNamespaceHierarchy;
+
+    private ArrayLoader $innerLoader;
+
+    private HierarchyAwareLoader $loader;
+
+    protected function setUp(): void
+    {
+        $hierarchyBuilder = static::createStub(NamespaceHierarchyBuilder::class);
+        $hierarchyBuilder->method('buildHierarchy')->willReturnCallback(fn (): array => $this->hierarchy);
+        $this->requestStack = new RequestStack();
+        $this->currentNamespaceHierarchy = new CurrentNamespaceHierarchy($hierarchyBuilder, new TemplateScopeDetector($this->requestStack));
+        $this->innerLoader = new ArrayLoader(['page.html.twig' => 'page', 'other.html.twig' => 'other']);
+        $this->loader = new HierarchyAwareLoader($this->innerLoader, $this->currentNamespaceHierarchy);
+    }
+
+    public function testCacheKeyIsTheInnerCacheKeyFollowedByTheCompileKey(): void
+    {
+        static::assertSame(
+            $this->innerLoader->getCacheKey('page.html.twig') . ':' . $this->currentNamespaceHierarchy->getCompileKey(),
+            $this->loader->getCacheKey('page.html.twig'),
+        );
+    }
+
+    public function testSameTemplateInTheSameContextKeepsItsCacheKey(): void
+    {
+        $cacheKey = $this->loader->getCacheKey('page.html.twig');
+        $this->currentNamespaceHierarchy->reset();
+
+        static::assertSame($cacheKey, $this->loader->getCacheKey('page.html.twig'));
+        static::assertNotSame($cacheKey, $this->loader->getCacheKey('other.html.twig'));
+    }
+
+    /**
+     * @param array<string, int|string> $hierarchy
+     * @param list<string> $scopes
+     */
+    #[DataProvider('otherContextProvider')]
+    public function testCacheKeyChangesWithTheContext(array $hierarchy, array $scopes): void
+    {
+        $cacheKey = $this->loader->getCacheKey('page.html.twig');
+        $this->currentNamespaceHierarchy->reset();
+
+        $this->hierarchy = $hierarchy;
+        $this->requestStack->push(new Request(attributes: [TemplateScopeDetector::SCOPES_ATTRIBUTE => $scopes]));
+
+        static::assertNotSame($cacheKey, $this->loader->getCacheKey('page.html.twig'));
+    }
+
+    public function testDelegatesToTheInnerLoader(): void
+    {
+        $source = new Source('page', 'page.html.twig');
+        $inner = $this->createMock(LoaderInterface::class);
+        $inner->expects($this->once())->method('getSourceContext')->with('page.html.twig')->willReturn($source);
+        $inner->expects($this->once())->method('isFresh')->with('page.html.twig', 42)->willReturn(false);
+        $inner->expects($this->once())->method('exists')->with('missing.html.twig')->willReturn(false);
+        $loader = new HierarchyAwareLoader($inner, $this->currentNamespaceHierarchy);
+
+        static::assertSame($source, $loader->getSourceContext('page.html.twig'));
+        static::assertFalse($loader->isFresh('page.html.twig', 42));
+        static::assertFalse($loader->exists('missing.html.twig'));
+        static::assertSame($inner, $loader->getInnerLoader());
+    }
+
+    public function testMissingTemplateThrowsWithoutBuildingTheHierarchy(): void
+    {
+        $hierarchyBuilder = $this->createMock(NamespaceHierarchyBuilder::class);
+        $hierarchyBuilder->expects($this->never())->method('buildHierarchy');
+        $loader = new HierarchyAwareLoader(
+            new ArrayLoader(),
+            new CurrentNamespaceHierarchy($hierarchyBuilder, new TemplateScopeDetector($this->requestStack)),
+        );
+
+        $this->expectException(LoaderError::class);
+
+        $loader->getCacheKey('missing.html.twig');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|string>, list<string>}>
+     */
+    public static function otherContextProvider(): iterable
+    {
+        yield 'another hierarchy gets another cache key' => [['Storefront' => 0], ['default']];
+
+        yield 'other template scopes get another cache key' => [['Theme' => 1, 'Storefront' => 0], ['subscope']];
+    }
+}

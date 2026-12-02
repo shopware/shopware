@@ -124,6 +124,7 @@ A member that names a declaration of another file gets the comments of that decl
 flowchart TD
     git["source/git-source-tree.ts<br/>reads the sources of a commit out of git"]
     subgraph check["break-check/"]
+        command["check-command.ts<br/>reads the arguments of check.ts and decides the exit code"]
         commits["commit-check.ts<br/>builds the models of two commits"]
         units["units.ts<br/>the components, services, stores and Shopware objects of a model as units, and what the check knows per kind"]
         facts["facts/<br/>what the rules compare about a unit in one flag state"]
@@ -133,10 +134,13 @@ flowchart TD
         announced["announcements.ts<br/>decides whether a marker announced a change"]
         use["plugin-use.ts<br/>how plugin code uses a unit of each kind, for the texts"]
         print["print-findings.ts<br/>prints the summary"]
+        github["github-report.ts<br/>prints the annotations and the job summary for GitHub Actions"]
     end
 
+    command --> commits
     git --> commits --> units --> classify
     facts --> rules --> classify --> print
+    print --> github
     units --> whole --> classify
     announced --> classify
     announced --> whole
@@ -194,10 +198,11 @@ Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/uni
 | `break-check/break-check.spec/store-rules.spec.ts` | What the break check reports for a store that is gone, new or private, and for a change to its state, getters and actions |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
 | `break-check/commit-check.spec.ts` | The break check on the commits of a repository that the spec creates |
+| `break-check/check-command.spec.ts` | The options and exit codes of `check.ts`, and its output for GitHub Actions |
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |
 
-`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts` and `testing/example-globals.ts` build the small source trees that the specs share.
+`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts` and `testing/example-globals.ts` build the small source trees that the specs share, and `testing/example-repository.ts` the git repository for the specs that compare commits.
 
 Run them in the Administration folder:
 

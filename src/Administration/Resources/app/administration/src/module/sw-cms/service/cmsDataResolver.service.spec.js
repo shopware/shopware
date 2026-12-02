@@ -6,7 +6,7 @@ import './cmsDataResolver.service';
 function createPageMock(debugProperty = 'associations') {
     return {
         name: 'TEST Page',
-        type: 'page',
+        type: Shopware.Constants.CMS.PAGE_TYPES.SHOP,
         id: '02218e0fb5e344bcbc6b89ce47bf7e7f',
         sections: [
             {

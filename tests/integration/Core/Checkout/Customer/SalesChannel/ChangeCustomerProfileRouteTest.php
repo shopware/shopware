@@ -860,7 +860,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
 
         $this->changeProfileWithVatIds(['NL123456789B01']);
 
-        static::assertSame($this->getCountryIdByIso('NL'), $this->getCustomer()->getVatIdCountryId());
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->getCustomer()->getVatIdCountryId());
     }
 
     public function testSwitchingBackToAPrivateAccountClearsTheResolvedMemberState(): void
@@ -894,17 +894,6 @@ class ChangeCustomerProfileRouteTest extends TestCase
 
         $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertTrue($response['success'] ?? false, (string) $this->browser->getResponse()->getContent());
-    }
-
-    private function getCountryIdByIso(string $iso): string
-    {
-        $countryId = static::getContainer()->get(Connection::class)->fetchOne(
-            'SELECT LOWER(HEX(`id`)) FROM `country` WHERE `iso` = :iso',
-            ['iso' => $iso]
-        );
-        static::assertIsString($countryId);
-
-        return $countryId;
     }
 
     /**

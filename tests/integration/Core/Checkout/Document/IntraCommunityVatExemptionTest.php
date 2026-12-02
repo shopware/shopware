@@ -4,9 +4,6 @@ namespace Shopware\Tests\Integration\Core\Checkout\Document;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Cart\LineItem\LineItem;
-use Shopware\Core\Checkout\Cart\Order\RecalculationService;
-use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
@@ -34,8 +31,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -440,7 +435,7 @@ class IntraCommunityVatExemptionTest extends TestCase
             'companyStreet' => 'Example Street 1',
             'companyZipcode' => '12345',
             'companyCity' => 'Berlin',
-            'companyCountryId' => static::getContainer()->get(SystemConfigService::class)->getString('core.basicInformation.sellerCountryId', TestDefaults::SALES_CHANNEL),
+            'companyCountryId' => static::getContainer()->get(SystemConfigService::class)->getString(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, TestDefaults::SALES_CHANNEL),
         ]), 'invoice');
         static::getContainer()->get(DocumentConfigLoader::class)->reset();
 
@@ -457,28 +452,6 @@ class IntraCommunityVatExemptionTest extends TestCase
             Uuid::randomHex(),
             documentDate: '2026-05-05T12:00:00+00:00',
         )), $this->context)->intraCommunityDelivery;
-    }
-
-    private function sellFrom(?string $iso): void
-    {
-        $countryId = null;
-
-        if ($iso !== null) {
-            /** @var EntityRepository<CountryCollection> $countryRepository */
-            $countryRepository = static::getContainer()->get('country.repository');
-
-            $criteria = new Criteria();
-            $criteria->addFilter(new EqualsFilter('iso', $iso));
-
-            $countryId = $countryRepository->searchIds($criteria, Context::createDefaultContext())->firstId();
-            static::assertIsString($countryId);
-        }
-
-        static::getContainer()->get(SystemConfigService::class)
-            ->set('core.basicInformation.sellerCountryId', $countryId);
-
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }
 
     /**
@@ -615,21 +588,18 @@ class IntraCommunityVatExemptionTest extends TestCase
         return $document->getContent();
     }
 
-    private function addCreditItemToOrder(string $orderId): void
+    /**
+     * @param string|null $iso null for a shop that has not configured its member state yet, which then supplies
+     *                         from its sales channel's default country
+     */
+    private function sellFrom(?string $iso): void
     {
-        /** @var EntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = static::getContainer()->get('order.repository');
+        static::getContainer()->get(SystemConfigService::class)->set(
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
+            $iso === null ? null : $this->getCountryIdByIsoCode($iso)
+        );
 
-        $versionId = $orderRepository->createVersion($orderId, $this->context, 'DRAFT');
-
-        $creditLineItem = new LineItem(Uuid::randomHex(), LineItem::CREDIT_LINE_ITEM_TYPE, null, 1);
-        $creditLineItem->setLabel('credit');
-        $creditLineItem->setPriceDefinition(new AbsolutePriceDefinition(-10));
-
-        static::getContainer()->get(RecalculationService::class)
-            ->addCustomLineItem($orderId, $creditLineItem, $this->context->createWithVersionId($versionId));
-
-        static::getContainer()->get(VersionManager::class)
-            ->merge($versionId, WriteContext::createFromContext($this->context));
+        static::getContainer()->get(VatIdPatternProvider::class)->reset();
+        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }
 }

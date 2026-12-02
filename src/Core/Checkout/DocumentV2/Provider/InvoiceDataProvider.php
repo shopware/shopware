@@ -14,6 +14,7 @@ use Shopware\Core\Checkout\DocumentV2\Template\View\LineItemView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\MonetarySummationView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\PaymentMeansView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TaxBreakdownView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TradePartyView;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -93,25 +94,26 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             $context,
         );
 
-        $displayAdditionalNoteDelivery = (bool) ($bundle->legacyConfig['displayAdditionalNoteDelivery'] ?? false);
-
-        $isIntraCommunityDelivery = $displayAdditionalNoteDelivery && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order);
+        $notes = $this->intraCommunityTaxResolver->getDocumentNotes($order, $bundle->legacyConfig);
 
         $allowNegative = $this->documentTypeRegistry
             ->getDocumentType($generationRequest->documentType)
             ->allowsNegativeLineItems();
 
-        $lineItems = LineItemView::listFromOrder($order, $allowNegative);
-        $allowanceCharges = AllowanceChargeView::listFromOrder($order);
+        $taxExemption = TaxExemptionView::fromOrder($order, $this->intraCommunityTaxResolver, $bundle->company->vatId);
+
+        $lineItems = LineItemView::listFromOrder($order, $allowNegative, $taxExemption);
+        $allowanceCharges = AllowanceChargeView::listFromOrder($order, $taxExemption);
+        $taxBreakdown = TaxBreakdownView::listFromOrder($order, $taxExemption);
 
         return new InvoiceRenderData(
             typeCode: TypeCode::INVOICE,
             buyerReference: $order->getOrderNumber() ?? '',
-            buyer: TradePartyView::buyerFromOrder($order),
+            buyer: TradePartyView::buyerFromOrder($order, $taxExemption?->buyerVatId),
             deliveryDate: $this->resolveDeliveryDate($order),
             lineItems: $lineItems,
             allowanceCharges: $allowanceCharges,
-            taxBreakdown: TaxBreakdownView::listFromOrder($order),
+            taxBreakdown: $taxBreakdown,
             monetarySummation: MonetarySummationView::fromOrder(
                 $order,
                 $lineItems,
@@ -126,7 +128,9 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
                 $generationRequest->documentDate,
                 $bundle->legacyConfig
             ),
-            intraCommunityDelivery: $isIntraCommunityDelivery,
+            intraCommunityDelivery: $notes['intraCommunityDelivery'],
+            taxExemption: $taxExemption,
+            reverseCharge: $notes['reverseCharge'],
             custom: ['invoiceNumber' => $documentNumber],
         );
     }

@@ -748,7 +748,7 @@ class InvoiceRendererTest extends TestCase
             'vatIds' => ['NL123456789B01'],
         ]], Context::createDefaultContext());
         static::getContainer()->get(SystemConfigService::class)->set(
-            'core.basicInformation.sellerCountryId',
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
             $this->getAnotherEuCountryId('NL')
         );
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
@@ -888,7 +888,7 @@ class InvoiceRendererTest extends TestCase
         // A supply that stays inside the shop's own member state is domestic and never carries the note,
         // so every cross-border case has to supply from another member state
         static::getContainer()->get(SystemConfigService::class)->set(
-            'core.basicInformation.sellerCountryId',
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
             $sellsFromTheDeliveryCountry ? $countryId : $this->getAnotherEuCountryId('DE')
         );
 

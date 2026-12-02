@@ -39,7 +39,6 @@ computed
   addressRepository: any
   billingAddress: any
   contactPersonRequired: any
-  countryRepository: any
   customerRepository: any
   isSameBilling: any
   isVatIdRequired: any

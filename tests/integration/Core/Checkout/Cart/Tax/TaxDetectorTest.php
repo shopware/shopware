@@ -537,35 +537,6 @@ class TaxDetectorTest extends TestCase
         static::assertFalse($detector->isNetDelivery($context));
     }
 
-    /**
-     * @param string|null $iso null for a shop that has not configured its member state yet, which then supplies
-     *                         from its sales channel's default country
-     */
-    private function sellFrom(?string $iso): void
-    {
-        $countryId = null;
-
-        if ($iso !== null) {
-            $criteria = new Criteria();
-            $criteria->addFilter(new EqualsFilter('iso', $iso));
-            $criteria->setLimit(1);
-
-            /** @var EntityRepository<CountryCollection> $countryRepository */
-            $countryRepository = static::getContainer()->get('country.repository');
-
-            $country = $countryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
-            static::assertNotNull($country);
-
-            $countryId = $country->getId();
-        }
-
-        static::getContainer()->get(SystemConfigService::class)
-            ->set('core.basicInformation.sellerCountryId', $countryId);
-
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
-    }
-
     private function enableCompanyTaxFree(string $iso): CountryEntity
     {
         /** @var EntityRepository<CountryCollection> $countryRepository */
@@ -597,5 +568,20 @@ class TaxDetectorTest extends TestCase
         static::assertNotNull($country);
 
         return $country;
+    }
+
+    /**
+     * @param string|null $iso null for a shop that has not configured its member state yet, which then supplies
+     *                         from its sales channel's default country
+     */
+    private function sellFrom(?string $iso): void
+    {
+        static::getContainer()->get(SystemConfigService::class)->set(
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
+            $iso === null ? null : $this->getCountryIdByIsoCode($iso)
+        );
+
+        static::getContainer()->get(VatIdPatternProvider::class)->reset();
+        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }
 }

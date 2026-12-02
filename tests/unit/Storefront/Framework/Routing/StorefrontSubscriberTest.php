@@ -37,7 +37,6 @@ class StorefrontSubscriberTest extends TestCase
     {
         $expected = [
             KernelEvents::REQUEST => [
-                ['removeLoginRouteFromRouteParameters', 1],
                 ['maintenanceResolver'],
             ],
             KernelEvents::EXCEPTION => [
@@ -243,9 +242,9 @@ class StorefrontSubscriberTest extends TestCase
         $loginRoute = 'frontend.checkout.register.page';
         $request = new Request(attributes: [
             SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
-            '_route' => 'frontend.checkout.finish.page',
+            '_route' => 'frontend.checkout.confirm.page',
             '_route_params' => [
-                'orderId' => 'order-id',
+                'XmlHttpRequest' => true,
                 StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE => $loginRoute,
             ],
             StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE => $loginRoute,
@@ -255,25 +254,12 @@ class StorefrontSubscriberTest extends TestCase
         $router->expects($this->once())
             ->method('generate')
             ->with($loginRoute, [
-                'redirectTo' => 'frontend.checkout.finish.page',
-                'redirectParameters' => '{"orderId":"order-id"}',
+                'redirectTo' => 'frontend.checkout.confirm.page',
+                'redirectParameters' => '{"XmlHttpRequest":true}',
             ])
             ->willReturn('/checkout/register');
 
-        $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new StorefrontSubscriber($router, static::createStub(MaintenanceModeResolver::class), $dispatcher));
-        $kernel = static::createStub(HttpKernelInterface::class);
-
-        $dispatcher->dispatch(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST), KernelEvents::REQUEST);
-
-        static::assertSame(['orderId' => 'order-id'], $request->attributes->get('_route_params'));
-        static::assertSame($loginRoute, $request->attributes->get(StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE));
-
-        $event = new ExceptionEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, RoutingException::customerNotLoggedIn());
-        $dispatcher->dispatch($event, KernelEvents::EXCEPTION);
-
-        $response = $event->getResponse();
-        static::assertInstanceOf(RedirectResponse::class, $response);
+        $response = $this->handleCustomerNotLoggedIn($router, $request);
         static::assertSame('/checkout/register', $response->getTargetUrl());
     }
 
@@ -384,7 +370,7 @@ class StorefrontSubscriberTest extends TestCase
         ];
     }
 
-    private function handleCustomerNotLoggedIn(RouterInterface $router, Request $request): void
+    private function handleCustomerNotLoggedIn(RouterInterface $router, Request $request): RedirectResponse
     {
         $event = new ExceptionEvent(
             static::createStub(HttpKernelInterface::class),
@@ -399,6 +385,9 @@ class StorefrontSubscriberTest extends TestCase
             new EventDispatcher(),
         ))->customerNotLoggedInHandler($event);
 
-        static::assertInstanceOf(RedirectResponse::class, $event->getResponse());
+        $response = $event->getResponse();
+        static::assertInstanceOf(RedirectResponse::class, $response);
+
+        return $response;
     }
 }

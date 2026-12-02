@@ -43,7 +43,6 @@ class StorefrontSubscriber implements EventSubscriberInterface
     {
         return [
             KernelEvents::REQUEST => [
-                ['removeLoginRouteFromRouteParameters', 1],
                 ['maintenanceResolver'],
             ],
             KernelEvents::EXCEPTION => [
@@ -54,19 +53,6 @@ class StorefrontSubscriber implements EventSubscriberInterface
                 ['preventPageLoadingFromXmlHttpRequest', KernelListenerPriorities::KERNEL_CONTROLLER_EVENT_SCOPE_VALIDATE],
             ],
         ];
-    }
-
-    public function removeLoginRouteFromRouteParameters(RequestEvent $event): void
-    {
-        $attributes = $event->getRequest()->attributes;
-        $routeParams = $attributes->get('_route_params');
-
-        if (!\is_array($routeParams) || !\array_key_exists(StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE, $routeParams)) {
-            return;
-        }
-
-        unset($routeParams[StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE]);
-        $attributes->set('_route_params', $routeParams);
     }
 
     public function customerNotLoggedInHandler(ExceptionEvent $event): void
@@ -174,7 +160,7 @@ class StorefrontSubscriber implements EventSubscriberInterface
         if (\is_array($routeParams)) {
             foreach ($routeParams as $key => $value) {
                 // we don't want any default route parameter, e.g. _httpCache or _store
-                if (\in_array($key, PlatformRequest::ATTRIBUTE_INTERNAL_ROUTE_PARAMS, true)) {
+                if ($key === StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE || \in_array($key, PlatformRequest::ATTRIBUTE_INTERNAL_ROUTE_PARAMS, true)) {
                     continue;
                 }
 

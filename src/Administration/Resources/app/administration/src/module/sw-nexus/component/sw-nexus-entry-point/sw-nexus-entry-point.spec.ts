@@ -14,8 +14,12 @@ const NEXUS_EXTENSION: Extension = {
 
 async function createWrapper(
     props: Record<string, unknown> = {},
-    { privileges = ['sw-nexus.editor', 'product.editor'] }: { privileges?: string[] } = {},
+    { privileges = ['app.ShopwareNexusIngestionService', 'product.editor'] }: { privileges?: string[] } = {},
 ) {
+    // The extensions store reads the app privilege through the ACL service
+    // @ts-expect-error - global test helper
+    global.activeAclRoles = privileges;
+
     const wrapper = mount(await wrapTestComponent('sw-nexus-entry-point', { sync: true }), {
         props: {
             entryPoint: 'low-stock-alert',
@@ -54,7 +58,7 @@ describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
         const wrapper = await createWrapper(
             { entryPoint: 'order-sync', requiredPrivilege: 'order.viewer' },
             {
-                privileges: ['sw-nexus.editor', 'order.viewer'],
+                privileges: ['app.ShopwareNexusIngestionService', 'order.viewer'],
             },
         );
 
@@ -101,9 +105,16 @@ describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
     });
 
     /** @characterization */
+    it('should render for a role that may use all apps', async () => {
+        const wrapper = await createWrapper({}, { privileges: ['app.all', 'product.editor'] });
+
+        expect(wrapper.find('.sw-nexus-entry-point').exists()).toBe(true);
+    });
+
+    /** @characterization */
     it.each([
-        ['the Nexus privilege', ['product.editor']],
-        ['the privilege of the page', ['sw-nexus.editor']],
+        ['the app privilege', ['product.editor']],
+        ['the privilege of the page', ['app.ShopwareNexusIngestionService']],
     ])('should not render without %s', async (_, privileges) => {
         const wrapper = await createWrapper({}, { privileges });
 
@@ -136,7 +147,7 @@ describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
                 requiredPrivilege: 'promotion.viewer',
                 source: 'promotion',
             },
-            { privileges: ['sw-nexus.editor', 'promotion.viewer'] },
+            { privileges: ['app.ShopwareNexusIngestionService', 'promotion.viewer'] },
         );
 
         await wrapper.find('.sw-nexus-entry-point--marketing-sync').trigger('click');

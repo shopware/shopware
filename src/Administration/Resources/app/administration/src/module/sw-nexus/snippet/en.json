@@ -16,12 +16,5 @@
                 "label": "Sync with your marketing tool"
             }
         }
-    },
-    "sw-privileges": {
-        "permissions": {
-            "sw-nexus": {
-                "label": "Nexus"
-            }
-        }
     }
 }

@@ -3,7 +3,6 @@ import type { Extension } from 'src/app/store/extensions.store';
 import template from './sw-nexus-entry-point.html.twig';
 import {
     NEXUS_APP_NAME,
-    NEXUS_ENTRY_POINT_PRIVILEGE,
     NEXUS_ENTRY_POINTS,
     type NexusEntryPoint,
     type NexusEntryPointName,
@@ -15,7 +14,8 @@ import {
 
 /**
  * Renders an entry point that opens a Nexus wizard in a modal of the Nexus service app.
- * It shows only while the app is active and the user has the privileges for it.
+ * It shows only while the app is active, the user's role may use it (`app.all` or the app's own privilege)
+ * and has the privilege of the page.
  * The wizard location tells the app which entry point and page opened it.
  *
  * @private
@@ -34,7 +34,7 @@ export default Shopware.Component.wrapComponentConfig({
             },
         },
 
-        // The privilege the page needs on top of the Nexus one, e.g. `product.editor`
+        // The privilege the page needs on top of the app privilege, e.g. `product.editor`
         requiredPrivilege: {
             type: String,
             required: true,
@@ -66,22 +66,17 @@ export default Shopware.Component.wrapComponentConfig({
             return this.source ? `${this.config.locationId}-${this.source}` : this.config.locationId;
         },
 
+        // Active apps the user's role may use, with the same rule as the app modules in the menu
         nexusExtension(): Extension | null {
-            const extension = Shopware.Store.get('extensions').extensionsState[NEXUS_APP_NAME];
-
-            if (!extension || extension.type !== 'app' || extension.active === false) {
-                return null;
-            }
-
-            return extension;
+            return (
+                Shopware.Store.get('extensions').privilegedExtensions.find(
+                    (extension) => extension.name === NEXUS_APP_NAME && extension.type === 'app',
+                ) ?? null
+            );
         },
 
         isVisible(): boolean {
-            return (
-                this.nexusExtension !== null &&
-                this.acl.can(NEXUS_ENTRY_POINT_PRIVILEGE) &&
-                this.acl.can(this.requiredPrivilege)
-            );
+            return this.nexusExtension !== null && this.acl.can(this.requiredPrivilege);
         },
 
         tooltip(): { message: string; disabled: boolean } {

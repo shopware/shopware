@@ -200,7 +200,7 @@ Apps that need such a section should require that version in `<compatibility>`.
 ### Nexus entry points on the product, order, newsletter recipient and promotion lists
 
 When the Nexus service is active, the lists of products, orders, newsletter recipients and promotions show entry points that open a Nexus wizard in a modal.
-They show only for users with the new `sw-nexus.editor` privilege and the privilege of the list, for example `product.editor`.
+They show only for roles that may use the Nexus app, through *All apps* or the app itself, and have the privilege of the list, for example `product.editor`.
 The Nexus app renders each wizard under its own location, for example `nexus-wizard-low-stock-alert`, or `nexus-wizard-marketing-sync-promotion` when the entry point is on several lists.
 The product list publishes the ids of the selected products as the data set `sw-nexus-selection__ids`.
 The newsletter recipient list gains the block `sw_newsletter_recipient_list_smart_bar_actions`.

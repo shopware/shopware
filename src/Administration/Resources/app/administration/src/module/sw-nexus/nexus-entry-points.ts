@@ -13,11 +13,6 @@ export const NEXUS_APP_NAME = 'ShopwareNexusIngestionService';
 /**
  * @private
  */
-export const NEXUS_ENTRY_POINT_PRIVILEGE = 'sw-nexus.editor';
-
-/**
- * @private
- */
 export type NexusEntryPointName = 'low-stock-alert' | 'pim-sync' | 'order-sync' | 'marketing-sync';
 
 /**

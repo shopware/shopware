@@ -1,7 +1,6 @@
 /**
  * @sw-package framework
  */
-import './acl';
 
 /**
  * @private

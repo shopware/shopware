@@ -16,12 +16,5 @@
                 "label": "Mit deinem Marketing-Tool synchronisieren"
             }
         }
-    },
-    "sw-privileges": {
-        "permissions": {
-            "sw-nexus": {
-                "label": "Nexus"
-            }
-        }
     }
 }

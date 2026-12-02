@@ -75,6 +75,15 @@
         </input-field>
 
         <input-field type="bool">
+            <name>redirectMainProductToVariant</name>
+            <label>Redirect main product to displayed variant</label>
+            <label lang="de-DE">Hauptprodukt auf angezeigte Variante weiterleiten</label>
+            <helpText>Activate to redirect the detail page of a main product to the URL of the variant it displays, for example the main variant selected in the product's "Storefront presentation &gt; Product Listing" configuration. Query parameters are kept.</helpText>
+            <helpText lang="de-DE">Wenn aktiviert, wird die Detailseite eines Hauptprodukts auf die URL der angezeigten Variante weitergeleitet, z. B. auf die unter "Storefront-Darstellung &gt; Produktliste" gewählte Hauptvariante. Query-Parameter bleiben erhalten.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
             <name>showReview</name>
             <label>Show reviews</label>
             <label lang="de-DE">Bewertungen anzeigen</label>

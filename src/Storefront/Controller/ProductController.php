@@ -11,6 +11,7 @@ use Shopware\Core\Content\Product\SalesChannel\PurchaseLimit\AbstractProductPurc
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewLoader;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewSaveRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewsWidgetLoadedHook;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\Feature;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Controller\Exception\StorefrontException;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
@@ -28,6 +30,7 @@ use Shopware\Storefront\Page\Product\ProductPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\MinimalQuickViewPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\ProductQuickViewWidgetLoadedHook;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -52,6 +55,7 @@ class ProductController extends StorefrontController
         private readonly AbstractProductReviewLoader $productReviewLoader,
         private readonly AbstractProductPurchaseLimitRoute $productPurchaseLimitRoute,
         private readonly AbstractGaranLabelRoute $garanLabelRoute,
+        private readonly SystemConfigService $systemConfigService,
     ) {
     }
 
@@ -64,6 +68,11 @@ class ProductController extends StorefrontController
     public function index(SalesChannelContext $context, Request $request): Response
     {
         $page = $this->productPageLoader->load($request, $context);
+
+        $variantRedirect = $this->getDisplayedVariantRedirect($page->getProduct(), $request, $context);
+        if ($variantRedirect !== null) {
+            return $variantRedirect;
+        }
 
         $this->hook(new ProductPageLoadedHook($page, $context));
 
@@ -114,20 +123,8 @@ class ProductController extends StorefrontController
             // nth
         }
 
-        $host = $request->attributes->get(RequestTransformer::SALES_CHANNEL_ABSOLUTE_BASE_URL)
-            . $request->attributes->get(RequestTransformer::SALES_CHANNEL_BASE_URL);
-
-        $url = $this->seoUrlPlaceholderHandler->replace(
-            $this->seoUrlPlaceholderHandler->generate(
-                ProductPageSeoUrlRoute::ROUTE_NAME,
-                ['productId' => $productId]
-            ),
-            $host,
-            $salesChannelContext
-        );
-
         return new JsonResponse([
-            'url' => $url,
+            'url' => $this->generateProductUrl($productId, $request, $salesChannelContext),
             'productId' => $productId,
         ]);
     }
@@ -272,5 +269,41 @@ class ProductController extends StorefrontController
         }
 
         return $this->renderStorefront('@Storefront/storefront/component/product/garan-label-modal.html.twig', ['garanLabel' => $garanLabel]);
+    }
+
+    private function getDisplayedVariantRedirect(SalesChannelProductEntity $product, Request $request, SalesChannelContext $context): ?RedirectResponse
+    {
+        $parentId = $product->getParentId();
+        if ($parentId === null || $parentId !== $request->attributes->get('productId')) {
+            return null;
+        }
+
+        if (!$this->systemConfigService->getBool('core.listing.redirectMainProductToVariant', $context->getSalesChannelId())) {
+            return null;
+        }
+
+        $url = $this->generateProductUrl($product->getId(), $request, $context);
+
+        $queryString = $request->getQueryString();
+        if ($queryString !== null) {
+            $url .= (str_contains($url, '?') ? '&' : '?') . $queryString;
+        }
+
+        return new RedirectResponse($url);
+    }
+
+    private function generateProductUrl(string $productId, Request $request, SalesChannelContext $context): string
+    {
+        $host = $request->attributes->get(RequestTransformer::SALES_CHANNEL_ABSOLUTE_BASE_URL)
+            . $request->attributes->get(RequestTransformer::SALES_CHANNEL_BASE_URL);
+
+        return $this->seoUrlPlaceholderHandler->replace(
+            $this->seoUrlPlaceholderHandler->generate(
+                ProductPageSeoUrlRoute::ROUTE_NAME,
+                ['productId' => $productId]
+            ),
+            $host,
+            $context
+        );
     }
 }

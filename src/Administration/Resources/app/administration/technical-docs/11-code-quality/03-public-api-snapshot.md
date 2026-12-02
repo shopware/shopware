@@ -543,12 +543,19 @@ The break check compares the snapshot of a base commit with that of a head commi
 It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- [--report-only] [--json <file>] <base> <head>
+composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
-`--report-only` keeps the exit code at 0 with breaks, and `--json` also writes the report that the compare page reads.
-On pull requests into trunk, the pipeline stores that report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
+`--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
+`--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
+`--json` also writes the report that the compare page reads.
+A commit the check cannot read still fails the command.
+
+The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with both options on every pull request, between the merge commit and its first parent.
+This is the shadow mode of the check: it shows its findings on live pull requests, but it fails no pull request, and `admin-check` does not wait for it.
+On pull requests into trunk, the pipeline also stores the report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
+
 A commit can hold templates that no component uses.
 The generator rejects those for the committed snapshot, and the check leaves them out, because it prints no snapshot.
 

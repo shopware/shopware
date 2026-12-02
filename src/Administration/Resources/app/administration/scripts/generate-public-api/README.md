@@ -125,6 +125,7 @@ A member that names a declaration of another file gets the comments of that decl
 flowchart TD
     git["source/git-source-tree.ts<br/>reads the sources of a commit out of git"]
     subgraph check["break-check/"]
+        command["check-command.ts<br/>reads the arguments of check.ts and decides the exit code"]
         commits["commit-check.ts<br/>builds the models of two commits"]
         units["units.ts<br/>the components, services, stores and Shopware objects of a model as units, and what the check knows per kind"]
         facts["facts/<br/>what the rules compare about a unit in one flag state"]
@@ -134,10 +135,13 @@ flowchart TD
         announced["announcements.ts<br/>decides whether a marker announced a change"]
         use["plugin-use.ts<br/>how plugin code uses a unit of each kind, for the texts"]
         print["print-findings.ts<br/>prints the summary"]
+        github["github-report.ts<br/>prints the annotations and the job summary for GitHub Actions"]
     end
 
+    command --> commits
     git --> commits --> units --> classify
     facts --> rules --> classify --> print
+    print --> github
     units --> whole --> classify
     announced --> classify
     announced --> whole
@@ -300,7 +304,8 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
 | `break-check/break-check.spec/finding-details.spec.ts` | What the break check says about a finding beyond the summary: the headline, the line at the base commit, the comment of the fix and the plugin code |
 | `break-check/finding-code.spec.ts` | The changed code and the code of the fix for findings of two example trees |
-| `break-check/commit-check.spec.ts`, `break-check/check-command.spec.ts` | The break check and the command on the commits of a repository that `testing/example-repository.ts` creates |
+| `break-check/commit-check.spec.ts` | The break check on the commits of a repository that `testing/example-repository.ts` creates |
+| `break-check/check-command.spec.ts` | The options and exit codes of `check.ts`, its output for GitHub Actions and the JSON report |
 | `break-check/report.spec.ts` | Which stored reports the page reads |
 | `compare-page/remote-source-tree.spec.ts`, `compare-page/github.spec.ts`, `compare-page/repository.spec.ts` | The break check on two commits that a stand-in for GitHub serves from a fixture case, what the page asks GitHub for, and the links to source lines |
 | `compare-page/view/compare-page.spec/`, `compare-page/content-cache.spec.ts`, `compare-page/browser-report-store.spec.ts` | The page from the address or the field to the stored, computed or kept report and the detail of a break, and the caches. `page.ts` mounts the page for the specs there |
@@ -308,7 +313,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |
 
-`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts` and `testing/example-globals.ts` build the small source trees that the specs share.
+`testing/example-components.ts`, `testing/example-services.ts`, `testing/example-stores.ts` and `testing/example-globals.ts` build the small source trees that the specs share, and `testing/example-repository.ts` the git repository for the specs that compare commits.
 
 Run them in the Administration folder:
 

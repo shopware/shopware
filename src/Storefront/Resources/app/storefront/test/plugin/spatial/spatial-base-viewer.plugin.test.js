@@ -603,9 +603,9 @@ describe('SpatialBaseViewerPlugin animation tests', () => {
 describe('SpatialBaseViewerPlugin viewer creation', () => {
     let canvas;
 
-    function createPlugin(options) {
+    function createPlugin(options, ViewerPlugin = SpatialBaseViewerPlugin) {
         const initSpy = jest.spyOn(SpatialBaseViewerPlugin.prototype, 'init').mockResolvedValue(undefined);
-        const plugin = new SpatialBaseViewerPlugin(canvas, options);
+        const plugin = new ViewerPlugin(canvas, options);
         initSpy.mockRestore();
 
         return plugin;
@@ -685,5 +685,155 @@ describe('SpatialBaseViewerPlugin viewer creation', () => {
         await plugin.initViewer();
 
         expect(plugin.dive).toBeUndefined();
+    });
+
+    describe('scene state', () => {
+        const sceneStateUrl = 'https://state.example.com/shop/scene.json';
+        const sceneState = {
+            name: 'Living room',
+            backgroundColor: '#ffffff',
+            objects: [{ id: 'chair', uri: 'https://shop.example.com/media/chair.glb' }],
+        };
+
+        function stateResponse(body, status = 200) {
+            return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) };
+        }
+
+        function respondWith(response) {
+            global.fetch = jest.fn().mockResolvedValue(response);
+        }
+
+        afterEach(() => {
+            delete global.fetch;
+        });
+
+        test('has no state url unless one is given', () => {
+            const plugin = createPlugin({ modelUrl: 'http://test/file.glb', sliderPosition: 0 });
+
+            expect(plugin.options.sceneStateUrl).toBeNull();
+        });
+
+        test('builds the viewer from the scene state behind the state url', async () => {
+            respondWith(stateResponse(sceneState));
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            await plugin.initViewer();
+
+            expect(global.fetch).toHaveBeenCalledWith(sceneStateUrl, expect.anything());
+            expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledWith(
+                sceneState,
+                { autoStart: false, canvas },
+            );
+        });
+
+        test.each([
+            ['without a state url', {}],
+            ['with an empty state url', { sceneStateUrl: null }],
+        ])('builds the viewer from the model url %s', async (_, stateOptions) => {
+            respondWith(stateResponse(sceneState));
+            const plugin = createPlugin({ modelUrl: 'http://test/file.glb', sliderPosition: 0, ...stateOptions });
+
+            await plugin.initViewer();
+
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledWith(
+                'http://test/file.glb',
+                { autoStart: false, canvas },
+            );
+        });
+
+        test('requests the state once when an extension builds the viewer from it itself', async () => {
+            respondWith(stateResponse(sceneState));
+            class OwnSceneViewerPlugin extends SpatialBaseViewerPlugin {
+                async createQuickView(modelUrl) {
+                    if (!this.options.sceneStateUrl) {
+                        return super.createQuickView(modelUrl);
+                    }
+
+                    const response = await fetch(this.options.sceneStateUrl);
+
+                    return window.DIVEQuickViewPlugin.QuickView(await response.json(), { autoStart: false, canvas: this.canvas });
+                }
+            }
+            const plugin = createPlugin({ sceneStateUrl, sliderPosition: 0 }, OwnSceneViewerPlugin);
+
+            await plugin.initViewer();
+
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledTimes(1);
+        });
+
+        test('builds the viewer from the scene state an extension fetches its own way', async () => {
+            respondWith(stateResponse(sceneState));
+            const ownState = { name: 'Showroom', objects: [] };
+            class OwnStateLoaderPlugin extends SpatialBaseViewerPlugin {
+                async loadSceneState(url) {
+                    expect(url).toBe(sceneStateUrl);
+
+                    return ownState;
+                }
+            }
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 }, OwnStateLoaderPlugin);
+
+            await plugin.initViewer();
+
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(window.DIVEQuickViewPlugin.QuickView).toHaveBeenCalledWith(ownState, { autoStart: false, canvas });
+        });
+
+        test.each([
+            ['the state url cannot be reached', async () => {
+                throw new TypeError('Failed to fetch');
+            }],
+            ['the state url answers with an error', async () => stateResponse({ message: 'Not Found' }, 404)],
+            ['the state url answers with something other than JSON', async () => ({
+                ok: true,
+                status: 200,
+                json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+            })],
+            ['the state is a string instead of a scene', async () => stateResponse('https://shop.example.com/media/chair.glb')],
+            ['the state is a list instead of a scene', async () => stateResponse([sceneState])],
+            ['the state is null instead of a scene', async () => stateResponse(null)],
+        ])('rejects without building a viewer when %s', async (_, fetchState) => {
+            global.fetch = jest.fn(fetchState);
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            await expect(plugin.initViewer()).rejects.toThrow();
+
+            expect(plugin.dive).toBeUndefined();
+            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
+        });
+
+        test('rejects without building a viewer when the state url does not answer within 15 seconds', async () => {
+            jest.useFakeTimers();
+            global.fetch = jest.fn((url, { signal }) => new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+            }));
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            try {
+                const viewer = expect(plugin.initViewer()).rejects.toThrow('did not load within 15000 ms');
+                await jest.advanceTimersByTimeAsync(14999);
+                expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(false);
+                await jest.advanceTimersByTimeAsync(1);
+                await viewer;
+            } finally {
+                jest.useRealTimers();
+            }
+
+            expect(window.DIVEQuickViewPlugin.QuickView).not.toHaveBeenCalled();
+        });
+
+        test('stops waiting for the state once it is loaded', async () => {
+            respondWith(stateResponse(sceneState));
+            const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
+            const plugin = createPlugin({ modelUrl: null, sceneStateUrl, sliderPosition: 0 });
+
+            await plugin.initViewer();
+
+            expect(clearTimeoutSpy).toHaveBeenCalled();
+            expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(false);
+            clearTimeoutSpy.mockRestore();
+        });
     });
 });

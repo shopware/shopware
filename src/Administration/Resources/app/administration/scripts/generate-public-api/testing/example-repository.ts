@@ -38,9 +38,18 @@ export function featureRegistry(released: readonly string[], next: string): Reco
     };
 }
 
+/**
+ * @private
+ *
+ * The path of a file of the card in the repository.
+ */
+export function cardFile(name: string): string {
+    return `${ADMINISTRATION}/${CARD}/${name}`;
+}
+
 /** @private */
 export function cardTemplate(content: string): Record<string, string> {
-    return { [`${ADMINISTRATION}/${CARD}/sw-example-card.html.twig`]: content };
+    return { [cardFile('sw-example-card.html.twig')]: content };
 }
 
 /** @private */

@@ -14,6 +14,6 @@ describe('src/module/sw-cms/blocks/commerce/product-heading', () => {
     it('is only allowed on the product detail page', () => {
         const blockConfig = Shopware.Service('cmsService').getCmsBlockConfigByName('product-heading');
 
-        expect(blockConfig.allowedPageTypes).toEqual(['product_detail']);
+        expect(blockConfig.allowedPageTypes).toEqual([Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL]);
     });
 });

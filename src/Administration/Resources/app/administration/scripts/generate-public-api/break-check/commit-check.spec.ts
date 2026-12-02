@@ -6,10 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-    ADMINISTRATION,
     CARD,
     WITHOUT_TITLE,
     WITH_TITLE,
+    cardFile,
     cardTemplate,
     createExampleRepository,
     featureRegistry,
@@ -39,7 +39,7 @@ describe('scripts/generate-public-api/break-check/commit-check', () => {
         const base = example.git('rev-parse', 'HEAD');
         const head = example.commit('feat: remove the title', cardTemplate(WITHOUT_TITLE));
 
-        fs.writeFileSync(path.join(example.root, ADMINISTRATION, CARD, 'sw-example-card.html.twig'), WITH_TITLE);
+        fs.writeFileSync(path.join(example.root, cardFile('sw-example-card.html.twig')), WITH_TITLE);
 
         expect(compare(base, head)).toEqual([
             expect.objectContaining({
@@ -111,8 +111,8 @@ describe('scripts/generate-public-api/break-check/commit-check', () => {
     it('ignores specs and a template that no component uses', () => {
         const base = example.git('rev-parse', 'HEAD');
         const head = example.commit('test: add a spec and an unused template', {
-            [`${ADMINISTRATION}/${CARD}/sw-example-card.spec.js`]: "Shopware.Component.register('sw-spec-only', {});",
-            [`${ADMINISTRATION}/${CARD}/unused.html.twig`]: '{% block sw_example_unused %}{% endblock %}',
+            [cardFile('sw-example-card.spec.js')]: "Shopware.Component.register('sw-spec-only', {});",
+            [cardFile('unused.html.twig')]: '{% block sw_example_unused %}{% endblock %}',
         });
 
         expect(compare(base, head)).toEqual([]);

@@ -62,9 +62,10 @@ test(
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
 
-        // Reload to confirm the rename persisted.
+        // Reload to confirm the rename persisted. Assert the full grid so the check waits for the
+        // document data to load, consistent with the other post-reload assertions below.
         await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
-        await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([renamedDocumentName]);
 
         // Replacing the file must point the document at a different media.
         const mediaIdBeforeReplace = await getDocumentMediaId(TestDataService, product.id);
@@ -131,6 +132,13 @@ test(
         await ShopAdmin.attemptsTo(AddDocumentLanguageVersion(documentNameEN, documentNameDE, 'German'));
         await ShopAdmin.attemptsTo(SaveProduct());
 
+        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameDE)).toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).not.toBeVisible();
+
+        // Reload and re-enter German to confirm the override persisted (the page returns to the
+        // default language on reload, so switch back before asserting).
+        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        await ShopAdmin.attemptsTo(SwitchAdminLanguage('de-DE'));
         await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameDE)).toBeVisible();
         await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).not.toBeVisible();
 
@@ -207,7 +215,7 @@ test(
         await ShopAdmin.goesTo(AdminProductDetail.url(variantProduct.id));
         await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible();
         await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
-        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([documentNameEN]);
     },
 );
 

@@ -18,7 +18,7 @@ class MajorMatrixTest extends TestCase
 
         static::assertArrayNotHasKey('major', $matrix);
         static::assertNotCount(0, $matrix['test']);
-        static::assertSame(['8.2'], $matrix['php']);
+        static::assertSame(['8.5'], $matrix['php']);
     }
 
     public function testAcceptanceMatrixHasOneMajorVariant(): void
@@ -29,11 +29,7 @@ class MajorMatrixTest extends TestCase
 
         $majorOnly = $this->generateMatrix('generate-acceptance-matrix.php', 'nightly', 'false', 'only');
         static::assertSame(['major'], $majorOnly['major']);
-        static::assertCount(3, $majorOnly['include']);
-
-        foreach ($majorOnly['include'] as $variant) {
-            static::assertSame('major', $variant['major']);
-        }
+        static::assertSame([], $majorOnly['include']);
     }
 
     /**

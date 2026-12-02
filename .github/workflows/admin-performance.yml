@@ -59,6 +59,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           install: true
           install-admin: true
           env: prod

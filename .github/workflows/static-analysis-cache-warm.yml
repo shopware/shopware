@@ -26,6 +26,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           keep-composer-tools: "true"
@@ -63,6 +64,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           keep-composer-tools: "true"

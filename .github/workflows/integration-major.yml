@@ -118,6 +118,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
 
@@ -153,6 +154,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           mysql-version: skip
           npm-version: 11.8.0
           shopware-version: ${{ github.ref }}

@@ -62,6 +62,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           env: prod
           mysql-version: "builtin"
           shopware-version: ${{ github.ref }}

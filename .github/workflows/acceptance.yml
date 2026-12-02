@@ -249,6 +249,7 @@ jobs:
         env:
           COMPOSER_ROOT_VERSION: 6.7.9999999-dev
         with:
+          php-version: "8.5"
           npm-version: 11.8.0
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}

@@ -35,8 +35,7 @@ export function browserReportStore(storage: BrowserCaches | undefined, checker: 
     }
 
     const opened = quietly(() => storage.open(CACHE_NAME));
-    const keyOf = (base: string, head: string): string =>
-        cacheAddress('public-api-reports', `${checker}/${base}..${head}`);
+    const keyOf = (base: string, head: string): string => cacheAddress('public-api-reports', `${checker}/${base}..${head}`);
 
     return {
         async reportOf(base, head) {

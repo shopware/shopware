@@ -35,10 +35,16 @@ describe('scripts/generate-public-api/compare-page/repository', () => {
         const kept = { type: ' ', before: 6, after: 6, text: '' } as const;
 
         await expect(
-            changeUrl(commits, { file, lines: [kept, { type: '+', after: 7, text: '' }, { type: '-', before: 9, text: '' }] }),
+            changeUrl(commits, {
+                file,
+                lines: [kept, { type: '+', after: 7, text: '' }, { type: '-', before: 9, text: '' }],
+            }),
         ).resolves.toBe(`${diff}R7`);
         await expect(
-            changeUrl(commits, { file, lines: [kept, { type: '-', before: 7, text: '' }, { type: '+', after: 7, text: '' }] }),
+            changeUrl(commits, {
+                file,
+                lines: [kept, { type: '-', before: 7, text: '' }, { type: '+', after: 7, text: '' }],
+            }),
         ).resolves.toBe(`${diff}L7`);
         await expect(changeUrl(commits, { file, lines: [kept] })).resolves.toBeUndefined();
     });

@@ -277,9 +277,7 @@ async function storedOutcome(request: CompareRequest, sources: Sources, live: bo
             return await liveOutcome(request, sources.github);
         }
 
-        return await ('pullRequest' in request
-            ? pullRequestOutcome(request, sources)
-            : revisionsOutcome(request, sources));
+        return await ('pullRequest' in request ? pullRequestOutcome(request, sources) : revisionsOutcome(request, sources));
     } catch (error) {
         if (error instanceof ReportError) {
             return { show: 'notice', notice: { text: error.message, failed: true, compareHere: true } };

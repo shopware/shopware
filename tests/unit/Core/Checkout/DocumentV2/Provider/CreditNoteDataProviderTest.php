@@ -129,6 +129,7 @@ class CreditNoteDataProviderTest extends TestCase
         $shippingAddress = new OrderAddressEntity();
         $shippingAddress->setZipcode('75001');
         $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getDocumentNotes')->willReturn(['intraCommunityDelivery' => false, 'reverseCharge' => false]);
         $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($shippingAddress, 'FR12345678901'));
 
         $order = self::createOrder(withCredit: true);
@@ -217,7 +218,7 @@ class CreditNoteDataProviderTest extends TestCase
         return new InvoiceDataProvider(
             $configLoader,
             $documentTypeRegistry,
-            $intraCommunityTaxResolver ?? static::createStub(IntraCommunityTaxResolver::class),
+            $intraCommunityTaxResolver ?? static::createConfiguredStub(IntraCommunityTaxResolver::class, ['getDocumentNotes' => ['intraCommunityDelivery' => false, 'reverseCharge' => false]]),
         );
     }
 

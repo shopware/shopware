@@ -23,9 +23,9 @@ const euPatterns = [
     'DE\\d{9}',
 ];
 
-function createService(search: jest.Mock = jest.fn(() => Promise.resolve([]))) {
+function createService(search: jest.Mock = jest.fn(() => Promise.resolve([])), get: jest.Mock = jest.fn()) {
     const repositoryFactory = {
-        create: jest.fn(() => ({ search })),
+        create: jest.fn(() => ({ search, get })),
     };
 
     return {
@@ -367,5 +367,42 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
         ).resolves.toBe(true);
 
         expect(search).not.toHaveBeenCalled();
+    });
+
+    it('requires a VAT ID only for a business customer in a country that requires one', () => {
+        const { service } = createService();
+        const business = { accountType: Shopware.Constants.CUSTOMER.ACCOUNT_TYPE_BUSINESS };
+
+        expect(service.isVatIdRequired(business, germany)).toBe(true);
+        expect(service.isVatIdRequired(business, switzerland)).toBe(false);
+        expect(service.isVatIdRequired(business, null)).toBe(false);
+        expect(service.isVatIdRequired({ accountType: Shopware.Constants.CUSTOMER.ACCOUNT_TYPE_PRIVATE }, germany)).toBe(
+            false,
+        );
+    });
+
+    it('loads a country by its id and none without an id', async () => {
+        const get = jest.fn(() => Promise.resolve(germany));
+        const { service } = createService(undefined, get);
+
+        await expect(service.loadCountry('country-id')).resolves.toBe(germany);
+        await expect(service.loadCountry(null)).resolves.toBeNull();
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(get).toHaveBeenCalledWith('country-id');
+    });
+
+    it('validates the VAT IDs against the country of the given id', async () => {
+        const { service } = createService(
+            searchReturning(euPatterns),
+            jest.fn(() => Promise.resolve(germany)),
+        );
+        const customer = {
+            id: 'customer-id',
+            accountType: Shopware.Constants.CUSTOMER.ACCOUNT_TYPE_BUSINESS,
+            vatIds: [],
+        };
+
+        await expect(service.validateVatIdsByCountryId(customer, 'country-id')).resolves.toBe(false);
+        await expect(service.validateVatIdsByCountryId(customer, null)).resolves.toBe(true);
     });
 });

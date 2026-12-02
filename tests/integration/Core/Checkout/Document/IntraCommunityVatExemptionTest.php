@@ -435,7 +435,7 @@ class IntraCommunityVatExemptionTest extends TestCase
             'companyStreet' => 'Example Street 1',
             'companyZipcode' => '12345',
             'companyCity' => 'Berlin',
-            'companyCountryId' => static::getContainer()->get(SystemConfigService::class)->getString('core.basicInformation.sellerCountryId', TestDefaults::SALES_CHANNEL),
+            'companyCountryId' => static::getContainer()->get(SystemConfigService::class)->getString(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, TestDefaults::SALES_CHANNEL),
         ]), 'invoice');
         static::getContainer()->get(DocumentConfigLoader::class)->reset();
 
@@ -452,28 +452,6 @@ class IntraCommunityVatExemptionTest extends TestCase
             Uuid::randomHex(),
             documentDate: '2026-05-05T12:00:00+00:00',
         )), $this->context)->intraCommunityDelivery;
-    }
-
-    private function sellFrom(?string $iso): void
-    {
-        $countryId = null;
-
-        if ($iso !== null) {
-            /** @var EntityRepository<CountryCollection> $countryRepository */
-            $countryRepository = static::getContainer()->get('country.repository');
-
-            $criteria = new Criteria();
-            $criteria->addFilter(new EqualsFilter('iso', $iso));
-
-            $countryId = $countryRepository->searchIds($criteria, Context::createDefaultContext())->firstId();
-            static::assertIsString($countryId);
-        }
-
-        static::getContainer()->get(SystemConfigService::class)
-            ->set('core.basicInformation.sellerCountryId', $countryId);
-
-        static::getContainer()->get(VatIdPatternProvider::class)->reset();
-        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }
 
     /**
@@ -608,5 +586,20 @@ class IntraCommunityVatExemptionTest extends TestCase
         static::assertInstanceOf(RenderedDocument::class, $document);
 
         return $document->getContent();
+    }
+
+    /**
+     * @param string|null $iso null for a shop that has not configured its member state yet, which then supplies
+     *                         from its sales channel's default country
+     */
+    private function sellFrom(?string $iso): void
+    {
+        static::getContainer()->get(SystemConfigService::class)->set(
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
+            $iso === null ? null : $this->getCountryIdByIsoCode($iso)
+        );
+
+        static::getContainer()->get(VatIdPatternProvider::class)->reset();
+        static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
     }
 }

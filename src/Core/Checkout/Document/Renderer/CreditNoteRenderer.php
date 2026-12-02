@@ -172,8 +172,7 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
                         'creditNoteNumber' => $number,
                         'invoiceNumber' => $referenceDocumentNumber,
                     ],
-                    'intraCommunityDelivery' => ($config->jsonSerialize()['displayAdditionalNoteDelivery'] ?? false) !== false
-                        && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order),
+                    ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                 ]);
 
                 // create version of order to ensure the document stays the same even if the order changes

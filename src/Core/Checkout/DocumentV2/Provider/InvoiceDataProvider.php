@@ -94,20 +94,13 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
             $context,
         );
 
-        $displayAdditionalNoteDelivery = (bool) ($bundle->legacyConfig['displayAdditionalNoteDelivery'] ?? false);
-
-        $delivery = $this->intraCommunityTaxResolver->getIntraCommunityDelivery($order);
-        $isIntraCommunityDelivery = $displayAdditionalNoteDelivery && $delivery !== null;
+        $notes = $this->intraCommunityTaxResolver->getDocumentNotes($order, $bundle->legacyConfig);
 
         $allowNegative = $this->documentTypeRegistry
             ->getDocumentType($generationRequest->documentType)
             ->allowsNegativeLineItems();
 
-        $taxExemption = TaxExemptionView::fromIntraCommunitySupply(
-            $delivery?->buyerVatId,
-            $delivery?->shippingAddress,
-            $bundle->company->vatId,
-        );
+        $taxExemption = TaxExemptionView::fromOrder($order, $this->intraCommunityTaxResolver, $bundle->company->vatId);
 
         $lineItems = LineItemView::listFromOrder($order, $allowNegative, $taxExemption);
         $allowanceCharges = AllowanceChargeView::listFromOrder($order, $taxExemption);
@@ -135,8 +128,9 @@ final readonly class InvoiceDataProvider extends AbstractDocumentDataProvider
                 $generationRequest->documentDate,
                 $bundle->legacyConfig
             ),
-            intraCommunityDelivery: $isIntraCommunityDelivery,
+            intraCommunityDelivery: $notes['intraCommunityDelivery'],
             taxExemption: $taxExemption,
+            reverseCharge: $notes['reverseCharge'],
             custom: ['invoiceNumber' => $documentNumber],
         );
     }

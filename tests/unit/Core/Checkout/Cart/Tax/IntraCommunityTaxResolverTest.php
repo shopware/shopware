@@ -7,21 +7,31 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Extension\ResolveDispatchCountryExtension;
 use Shopware\Core\Checkout\Cart\Extension\ResolveVatIdsExtension;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -53,6 +63,10 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     private const FOREIGN_VAT = 'NL123456789B01';
 
+    private const ORDER_ID = 'dddddddddddddddddddddddddddddddd';
+
+    private const ORDER_VERSION_ID = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
     private CountryCollection $countries;
 
     private StaticSystemConfigService $systemConfig;
@@ -60,6 +74,16 @@ class IntraCommunityTaxResolverTest extends TestCase
     private IntraCommunityTaxResolver $resolver;
 
     private EventDispatcher $dispatcher;
+
+    /**
+     * The product line items saved on the order, physical unless a test says otherwise
+     */
+    private OrderLineItemCollection $products;
+
+    /**
+     * @var StaticEntityRepository<OrderLineItemCollection>
+     */
+    private StaticEntityRepository $orderLineItemRepository;
 
     /**
      * @var list<ResolveDispatchCountryExtension|ResolveVatIdsExtension>
@@ -85,13 +109,16 @@ class IntraCommunityTaxResolverTest extends TestCase
         }
 
         $euCountries = $this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu());
-        $this->systemConfig = new StaticSystemConfigService(['core.basicInformation.sellerCountryId' => self::DE_ID]);
+        $this->systemConfig = new StaticSystemConfigService([IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY => self::DE_ID]);
         $this->dispatcher = new EventDispatcher();
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_PHYSICAL)]);
+        $this->orderLineItemRepository = StaticEntityRepository::of(OrderLineItemCollection::class, [fn (): OrderLineItemCollection => $this->products]);
         $this->resolver = new IntraCommunityTaxResolver(
             new VatIdPatternProvider(new StaticEntityRepository([$euCountries])),
             $this->systemConfig,
             StaticEntityRepository::of(CountryCollection::class, [[self::DE_ID]]),
             new ExtensionDispatcher($this->dispatcher),
+            $this->orderLineItemRepository,
         );
     }
 
@@ -178,6 +205,34 @@ class IntraCommunityTaxResolverTest extends TestCase
         yield 'missing customer' => [null];
     }
 
+    #[DataProvider('billingCountryProvider')]
+    public function testDigitalProductsReadTheBillingCountryOfABusinessCustomerOfAnEuSeller(?CustomerEntity $customer, string $billingCountryId, bool $companyTaxFree, string $sellerCountryId, bool $expected): void
+    {
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, $sellerCountryId);
+        $country = $this->country($billingCountryId);
+        $country->setCompanyTax(new TaxFreeConfig($companyTaxFree));
+
+        static::assertSame($expected, $this->resolver->isTaxedByBillingCountry($customer, $country, self::CHANNEL_ID));
+    }
+
+    /**
+     * @return iterable<string, array{CustomerEntity|null, string, bool, string, bool}>
+     */
+    public static function billingCountryProvider(): iterable
+    {
+        $private = new CustomerEntity();
+        $private->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
+
+        yield 'business customer billed in another member state with Tax-free (B2B)' => [self::business(null), self::FR_ID, true, self::DE_ID, true];
+        yield 'business customer billed in the seller country with Tax-free (B2B)' => [self::business(null), self::DE_ID, true, self::DE_ID, true];
+        yield 'business customer billed in the seller country without Tax-free (B2B)' => [self::business(null), self::DE_ID, false, self::DE_ID, true];
+        yield 'billing country without Tax-free (B2B)' => [self::business(null), self::FR_ID, false, self::DE_ID, true];
+        yield 'billing country outside the EU' => [self::business(null), self::CH_ID, true, self::DE_ID, true];
+        yield 'seller outside the EU' => [self::business(null), self::FR_ID, true, self::CH_ID, false];
+        yield 'private customer' => [$private, self::FR_ID, true, self::DE_ID, false];
+        yield 'missing customer, for example of an order whose customer was deleted' => [null, self::FR_ID, true, self::DE_ID, false];
+    }
+
     public function testDisabledCompanyTaxKeepsDestinationRules(): void
     {
         $country = $this->country(self::FR_ID);
@@ -189,7 +244,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     public function testConfiguredSellerOverridesTheSalesChannelDefault(): void
     {
-        $this->systemConfig->set('core.basicInformation.sellerCountryId', self::NL_ID);
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, self::NL_ID);
         $country = $this->country(self::FR_ID);
 
         static::assertFalse($this->resolver->isExempt(self::business([self::FOREIGN_VAT]), $country, self::CHANNEL_ID));
@@ -198,7 +253,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     public function testMissingSellerConfigurationUsesTheSalesChannelDefault(): void
     {
-        $this->systemConfig->set('core.basicInformation.sellerCountryId', '');
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, '');
         $country = $this->country(self::FR_ID);
 
         static::assertSame(self::DE_ID, $this->resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID));
@@ -207,7 +262,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     public function testAnUppercaseSellerCountryIdStillNamesTheSellersMemberState(): void
     {
-        $this->systemConfig->set('core.basicInformation.sellerCountryId', strtoupper(self::DE_ID));
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, strtoupper(self::DE_ID));
         $country = $this->country(self::FR_ID);
 
         static::assertSame(self::DE_ID, $this->resolver->getTaxCountryId(self::business([self::SELLER_VAT]), $country, self::CHANNEL_ID));
@@ -223,6 +278,7 @@ class IntraCommunityTaxResolverTest extends TestCase
             $systemConfig,
             StaticEntityRepository::of(CountryCollection::class),
             new ExtensionDispatcher(new EventDispatcher()),
+            StaticEntityRepository::of(OrderLineItemCollection::class),
         );
         $country = $this->country(self::FR_ID);
 
@@ -232,13 +288,14 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     public function testTheSalesChannelsDefaultCountryIsReadOncePerSalesChannelUntilReset(): void
     {
-        $this->systemConfig->set('core.basicInformation.sellerCountryId', '');
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, '');
         $countryRepository = StaticEntityRepository::of(CountryCollection::class, [[self::DE_ID], [self::DE_ID]]);
         $resolver = new IntraCommunityTaxResolver(
             new VatIdPatternProvider(new StaticEntityRepository([$this->countries->filter(static fn (CountryEntity $country) => $country->getIsEu())])),
             $this->systemConfig,
             $countryRepository,
             new ExtensionDispatcher(new EventDispatcher()),
+            StaticEntityRepository::of(OrderLineItemCollection::class),
         );
         $country = $this->country(self::FR_ID);
 
@@ -254,7 +311,7 @@ class IntraCommunityTaxResolverTest extends TestCase
 
     public function testUnknownSellerDoesNotGrantAnIntraCommunityExemption(): void
     {
-        $this->systemConfig->set('core.basicInformation.sellerCountryId', 'ffffffffffffffffffffffffffffffff');
+        $this->systemConfig->set(IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY, 'ffffffffffffffffffffffffffffffff');
         $country = $this->country(self::FR_ID);
 
         static::assertFalse($this->resolver->isExempt(self::business([self::FOREIGN_VAT]), $country, self::CHANNEL_ID));
@@ -393,6 +450,8 @@ class IntraCommunityTaxResolverTest extends TestCase
             $extension->result = [self::FOREIGN_VAT];
         });
 
+        // The extensions answer once per customer object
+        $customer = clone $customer;
         static::assertTrue($this->resolver->isExempt($customer, $country, self::CHANNEL_ID));
         static::assertSame(self::NL_ID, $this->resolver->getTaxCountryId($customer, $country, self::CHANNEL_ID));
     }
@@ -466,6 +525,227 @@ class IntraCommunityTaxResolverTest extends TestCase
         static::assertSame(self::FOREIGN_VAT, $this->resolver->getIntraCommunityDelivery($order)?->buyerVatId);
     }
 
+    #[DataProvider('digitalOrderBillingCountryProvider')]
+    public function testADigitalOnlyOrderIsNoIntraCommunityDelivery(string $billingCountryId, bool $billingCompanyTaxFree): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $billingCountry = $this->country($billingCountryId);
+        $billingCountry->setCompanyTax(new TaxFreeConfig($billingCompanyTaxFree));
+        $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT], billingCountry: $billingCountry);
+
+        static::assertFalse($this->resolver->isIntraCommunityDelivery($order));
+        static::assertNull($this->resolver->getIntraCommunityDelivery($order));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function digitalOrderBillingCountryProvider(): iterable
+    {
+        yield 'billed in the shipping country' => [self::FR_ID, true];
+        yield 'billed outside the EU' => [self::CH_ID, true];
+        yield 'billing country without Tax-free (B2B)' => [self::NL_ID, false];
+    }
+
+    /**
+     * @param list<string>|null $vatIds
+     */
+    #[DataProvider('reverseChargeProvider')]
+    public function testReverseChargeAppliesTheIntraCommunityRulesToTheBillingAddress(string $billingCountryId, ?array $vatIds, bool $expected): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), $vatIds, billingCountry: $this->country($billingCountryId));
+
+        static::assertSame($expected, $this->resolver->isReverseCharge($order));
+        static::assertFalse($this->resolver->isIntraCommunityDelivery($order));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>|null, bool}>
+     */
+    public static function reverseChargeProvider(): iterable
+    {
+        yield 'a VAT ID of another member state billed to a third member state' => [self::FR_ID, [self::FOREIGN_VAT], true];
+        yield 'a VAT ID of the billing country' => [self::FR_ID, ['FR12345678901'], true];
+        yield 'billed to the seller country' => [self::DE_ID, [self::FOREIGN_VAT], false];
+        yield 'billed outside the EU' => [self::CH_ID, [self::FOREIGN_VAT], false];
+        yield 'the seller VAT ID' => [self::FR_ID, [self::SELLER_VAT], false];
+        yield 'no VAT ID' => [self::FR_ID, null, false];
+        yield 'a VAT ID of no member state' => [self::FR_ID, ['INVALID'], false];
+    }
+
+    #[DataProvider('taxedOrderStateProvider')]
+    public function testATaxedDigitalOnlyOrderIsNoReverseCharge(string $taxState): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], $taxState, $this->country(self::FR_ID));
+
+        static::assertFalse($this->resolver->isReverseCharge($order));
+        static::assertNull($this->resolver->getReverseChargeVatId($order));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function taxedOrderStateProvider(): iterable
+    {
+        yield 'net order' => [CartPrice::TAX_STATE_NET];
+        yield 'gross order' => [CartPrice::TAX_STATE_GROSS];
+    }
+
+    public function testAPrivateCustomerGetsNoReverseCharge(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $this->country(self::FR_ID));
+        $order->getOrderCustomer()?->getCustomer()?->setAccountType(CustomerEntity::ACCOUNT_TYPE_PRIVATE);
+
+        static::assertFalse($this->resolver->isReverseCharge($order));
+    }
+
+    /**
+     * @param list<OrderLineItemEntity> $products
+     */
+    #[DataProvider('productsProvider')]
+    public function testOnlyAnOrderWhoseProductsAreAllDigitalIsDecidedByTheBillingAddress(array $products, bool $isDigitalOnly): void
+    {
+        $this->products = new OrderLineItemCollection($products);
+        $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT]);
+
+        static::assertSame($isDigitalOnly, $this->resolver->isReverseCharge($order));
+        static::assertSame(!$isDigitalOnly, $this->resolver->isIntraCommunityDelivery($order));
+    }
+
+    /**
+     * @return iterable<string, array{list<OrderLineItemEntity>, bool}>
+     */
+    public static function productsProvider(): iterable
+    {
+        yield 'every product is digital' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_DIGITAL)], true];
+        yield 'a digital and a physical product' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_PHYSICAL)], false];
+        yield 'a product without type counts as physical' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(null)], false];
+        yield 'a digital product and a shipped custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(null, LineItem::CUSTOM_LINE_ITEM_TYPE)], false];
+        yield 'a digital product and a digital custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL), self::product(ProductDefinition::TYPE_DIGITAL, LineItem::CUSTOM_LINE_ITEM_TYPE)], true];
+        yield 'only a digital custom line item' => [[self::product(ProductDefinition::TYPE_DIGITAL, LineItem::CUSTOM_LINE_ITEM_TYPE)], false];
+        yield 'an order without products' => [[], false];
+    }
+
+    public function testTheProductsAreReadWithTheirNestedOnesFromTheOrdersVersion(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $versionIds = [];
+        $this->orderLineItemRepository->searches = [function (Criteria $criteria, Context $context) use (&$versionIds): OrderLineItemCollection {
+            $versionIds[] = $context->getVersionId();
+
+            return $this->products;
+        }];
+
+        $this->resolver->isReverseCharge($this->order($this->country(self::FR_ID), [self::FOREIGN_VAT]));
+
+        static::assertSame([self::ORDER_VERSION_ID], $versionIds);
+        static::assertEquals(
+            [new EqualsFilter('orderId', self::ORDER_ID), new EqualsAnyFilter('type', IntraCommunityTaxResolver::GOODS_LINE_ITEM_TYPES)],
+            $this->orderLineItemRepository->searchedCriteria[0]->getFilters()
+        );
+    }
+
+    public function testTheProductsAreReadOncePerOrderVersionUntilReset(): void
+    {
+        $this->orderLineItemRepository->searches[] = fn (): OrderLineItemCollection => $this->products;
+        $order = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT]);
+
+        // The renderers, the e-invoice and the note ask several times per document
+        $this->resolver->isIntraCommunityDelivery($order);
+        $this->resolver->getIntraCommunityDelivery($order);
+        $this->resolver->isReverseCharge($order);
+        static::assertCount(1, $this->orderLineItemRepository->searchedCriteria);
+
+        $this->resolver->reset();
+        $this->resolver->isIntraCommunityDelivery($order);
+        static::assertCount(2, $this->orderLineItemRepository->searchedCriteria);
+    }
+
+    public function testReverseChargePassesTheBillingCountryAndTheOrderToBothExtensions(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $this->captureExtensions();
+        $billingCountry = $this->country(self::FR_ID);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $billingCountry);
+
+        $this->resolver->isReverseCharge($order);
+
+        // The billing opt-in reads the dispatch country first, the exemption reads it again
+        $this->assertPublished($billingCountry, $order->getOrderCustomer()?->getCustomer(), $order, [
+            ResolveDispatchCountryExtension::class,
+            ResolveVatIdsExtension::class,
+            ResolveDispatchCountryExtension::class,
+        ]);
+    }
+
+    public function testTheDocumentNotesFollowTheIntraCommunityDeliveryLabel(): void
+    {
+        $delivery = $this->order($this->country(self::FR_ID), [self::FOREIGN_VAT]);
+        $on = ['displayAdditionalNoteDelivery' => true];
+
+        static::assertSame(['intraCommunityDelivery' => true, 'reverseCharge' => false], $this->resolver->getDocumentNotes($delivery, $on));
+        static::assertSame(['intraCommunityDelivery' => false, 'reverseCharge' => false], $this->resolver->getDocumentNotes($delivery, []));
+        static::assertSame(['intraCommunityDelivery' => false, 'reverseCharge' => false], $this->resolver->getDocumentNotes($delivery, ['displayAdditionalNoteDelivery' => false]));
+    }
+
+    public function testTheDocumentNotesStateReverseChargeForADigitalOnlyOrder(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $this->country(self::FR_ID));
+
+        static::assertSame(['intraCommunityDelivery' => false, 'reverseCharge' => true], $this->resolver->getDocumentNotes($order, ['displayAdditionalNoteDelivery' => true]));
+        static::assertSame(['intraCommunityDelivery' => false, 'reverseCharge' => false], $this->resolver->getDocumentNotes($order, []));
+    }
+
+    public function testADispatchCountryInTheBuyersMemberStateIsNoReverseCharge(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $this->country(self::FR_ID));
+        static::assertTrue($this->resolver->isReverseCharge($order));
+
+        $this->dispatcher->addListener(ResolveDispatchCountryExtension::onPost(), static function (ResolveDispatchCountryExtension $extension): void {
+            $extension->result = self::FR_ID;
+        });
+
+        static::assertFalse($this->resolver->isReverseCharge($order));
+    }
+
+    /**
+     * @param list<string> $vatIds
+     */
+    #[DataProvider('intraCommunityVatIdProvider')]
+    public function testTheReverseChargeVatIdIsTheFirstVatIdWithTheCodeOfAMemberState(array $vatIds, ?string $expected): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $billingCountry = $this->country(self::FR_ID);
+        $billingCountry->setCheckVatIdPattern(false);
+
+        static::assertSame($expected, $this->resolver->getReverseChargeVatId($this->order($this->country(self::DE_ID), $vatIds, billingCountry: $billingCountry)));
+    }
+
+    public function testAnOrderWithAPhysicalProductHasNoReverseChargeVatId(): void
+    {
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $this->country(self::FR_ID));
+
+        static::assertNull($this->resolver->getReverseChargeVatId($order));
+    }
+
+    public function testReverseChargeReadsTheBillingAddressAmongTheOrderAddresses(): void
+    {
+        $this->products = new OrderLineItemCollection([self::product(ProductDefinition::TYPE_DIGITAL)]);
+        $order = $this->order($this->country(self::DE_ID), [self::FOREIGN_VAT], billingCountry: $this->country(self::FR_ID));
+        $billingAddress = $order->getBillingAddress();
+        static::assertNotNull($billingAddress);
+        $order->assign(['billingAddress' => null]);
+        $order->setBillingAddressId($billingAddress->getId());
+        $order->setAddresses(new OrderAddressCollection([$billingAddress]));
+
+        static::assertTrue($this->resolver->isReverseCharge($order));
+    }
+
     public function testTheShippingAddressIsThatOfThePrimaryDelivery(): void
     {
         $order = $this->orderWithTwoDeliveries();
@@ -504,12 +784,19 @@ class IntraCommunityTaxResolverTest extends TestCase
         return $order;
     }
 
-    private function assertPublished(CountryEntity $country, ?CustomerEntity $customer, ?OrderEntity $order): void
-    {
-        static::assertSame([ResolveVatIdsExtension::class, ResolveDispatchCountryExtension::class], array_map(get_class(...), $this->published));
+    /**
+     * @param list<class-string> $extensions
+     */
+    private function assertPublished(
+        CountryEntity $country,
+        ?CustomerEntity $customer,
+        ?OrderEntity $order,
+        array $extensions = [ResolveVatIdsExtension::class, ResolveDispatchCountryExtension::class],
+    ): void {
+        static::assertSame($extensions, array_map(get_class(...), $this->published));
         foreach ($this->published as $extension) {
             static::assertSame(self::CHANNEL_ID, $extension->salesChannelId);
-            static::assertSame($country, $extension->deliveryCountry);
+            static::assertSame($country, $extension->taxCountry);
             static::assertSame($customer, $extension->customer);
             static::assertSame($order, $extension->order);
         }
@@ -547,7 +834,7 @@ class IntraCommunityTaxResolverTest extends TestCase
     /**
      * @param list<string>|null $vatIds
      */
-    private function order(CountryEntity $country, ?array $vatIds, string $taxState = CartPrice::TAX_STATE_FREE): OrderEntity
+    private function order(CountryEntity $country, ?array $vatIds, string $taxState = CartPrice::TAX_STATE_FREE, ?CountryEntity $billingCountry = null): OrderEntity
     {
         $orderCustomer = new OrderCustomerEntity();
         $orderCustomer->setCustomer(self::business(null));
@@ -559,13 +846,31 @@ class IntraCommunityTaxResolverTest extends TestCase
         $delivery = new OrderDeliveryEntity();
         $delivery->setId('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
         $delivery->setShippingOrderAddress($address);
+        $billingAddress = new OrderAddressEntity();
+        $billingAddress->setId('ffffffffffffffffffffffffffffffff');
+        $billingAddress->setCountry($billingCountry ?? $country);
         $order = new OrderEntity();
+        $order->setId(self::ORDER_ID);
+        $order->setVersionId(self::ORDER_VERSION_ID);
         $order->setSalesChannelId(self::CHANNEL_ID);
+        $order->setBillingAddress($billingAddress);
         $order->setOrderCustomer($orderCustomer);
         $order->setPrice(new CartPrice(50.0, 50.0, 50.0, new CalculatedTaxCollection(), new TaxRuleCollection(), $taxState));
         $order->setPrimaryOrderDelivery($delivery);
         $order->setDeliveries(new OrderDeliveryCollection([$delivery]));
 
         return $order;
+    }
+
+    private static function product(?string $productType, string $type = LineItem::PRODUCT_LINE_ITEM_TYPE): OrderLineItemEntity
+    {
+        $product = new OrderLineItemEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setType($type);
+        if ($productType !== null) {
+            $product->setPayload([LineItem::PAYLOAD_PRODUCT_TYPE => $productType]);
+        }
+
+        return $product;
     }
 }

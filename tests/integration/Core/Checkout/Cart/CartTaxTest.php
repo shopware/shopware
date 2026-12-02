@@ -603,7 +603,7 @@ class CartTaxTest extends TestCase
 
         // The exemption is only granted against a member state the shop does not supply from itself
         static::getContainer()->get(SystemConfigService::class)->set(
-            'core.basicInformation.sellerCountryId',
+            IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
             Uuid::fromBytesToHex($this->getCountryIdByIso('DE'))
         );
 

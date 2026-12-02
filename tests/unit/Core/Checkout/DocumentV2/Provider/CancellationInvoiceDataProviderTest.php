@@ -137,7 +137,7 @@ class CancellationInvoiceDataProviderTest extends TestCase
         return new InvoiceDataProvider(
             $configLoader,
             $documentTypeRegistry,
-            static::createStub(IntraCommunityTaxResolver::class),
+            static::createConfiguredStub(IntraCommunityTaxResolver::class, ['getDocumentNotes' => ['intraCommunityDelivery' => false, 'reverseCharge' => false]]),
         );
     }
 

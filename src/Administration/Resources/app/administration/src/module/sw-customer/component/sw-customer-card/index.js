@@ -135,7 +135,7 @@ export default {
         },
 
         isVatIdRequired() {
-            return this.isBusinessAccountType && !!this.billingCountry?.vatIdRequired;
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
         },
 
         vatIdIssue() {

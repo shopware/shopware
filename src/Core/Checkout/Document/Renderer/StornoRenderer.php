@@ -138,8 +138,7 @@ final class StornoRenderer extends AbstractDocumentRenderer
                         'stornoNumber' => $number,
                         'invoiceNumber' => $referenceDocumentNumber,
                     ],
-                    'intraCommunityDelivery' => ($config->jsonSerialize()['displayAdditionalNoteDelivery'] ?? false) !== false
-                        && $this->intraCommunityTaxResolver->isIntraCommunityDelivery($order),
+                    ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                 ]);
 
                 if ($operation->isStatic()) {

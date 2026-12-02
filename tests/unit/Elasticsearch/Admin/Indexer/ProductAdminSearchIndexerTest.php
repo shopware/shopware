@@ -238,9 +238,10 @@ class ProductAdminSearchIndexerTest extends TestCase
                     new ChangeSet(['product_id' => Uuid::fromHexToBytes($productId)], [], true)
                 ),
             ], Context::createDefaultContext()),
+            // the writer adds an update result without payload for the parent product, another product is written in the same event
             new EntityWrittenEvent('product', [
                 new EntityWriteResult($productId, [], 'product', EntityWriteResult::OPERATION_UPDATE),
-                new EntityWriteResult($otherProductId, ['id' => $otherProductId, 'versionId' => Defaults::LIVE_VERSION], 'product', EntityWriteResult::OPERATION_UPDATE),
+                new EntityWriteResult($otherProductId, [], 'product', EntityWriteResult::OPERATION_UPDATE),
             ], Context::createDefaultContext()),
         ]);
 

@@ -563,6 +563,7 @@ SQL,
             static fn (EntityWriteResult $result): array => $result->getPayload()
         ), 'productId');
 
+        // a deleted document is gone, ProductAdminSearchChangeSetSubscriber requested its change set
         foreach ($documentResults->only(EntityWriteResult::OPERATION_DELETE) as $result) {
             $productId = $result->getChangeSet()?->getBefore('product_id');
             if (\is_string($productId)) {

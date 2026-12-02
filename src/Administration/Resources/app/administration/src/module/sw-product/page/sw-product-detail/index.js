@@ -103,6 +103,26 @@ export default {
             return Shopware.Store.get('swProductDetail').product;
         },
 
+        /** @private */
+        productDocumentVariantService() {
+            return Shopware.Service('productDocumentVariantService');
+        },
+
+        /** @private */
+        documentVariantOperations: {
+            get() {
+                return Shopware.Store.get('swProductDetail').documentVariantOperations;
+            },
+            set(operations) {
+                Shopware.Store.get('swProductDetail').documentVariantOperations = operations;
+            },
+        },
+
+        /** @private */
+        hasUnsavedVariantDocuments() {
+            return Object.keys(this.documentVariantOperations).length > 0;
+        },
+
         parentProduct() {
             return Shopware.Store.get('swProductDetail').parentProduct;
         },
@@ -237,6 +257,21 @@ export default {
             return this.placeholder(this.product, 'name', this.$t('sw-product.detail.textHeadline'));
         },
 
+        parentProductRoute() {
+            if (!this.isChild || !this.product?.parentId) {
+                return null;
+            }
+
+            return {
+                name: this.advanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                params: { id: this.product.parentId },
+            };
+        },
+
+        parentProductBackLabel() {
+            return this.parentProductRoute ? this.$t('sw-product.general.backToMainProduct') : '';
+        },
+
         productRepository() {
             return this.repositoryFactory.create('product');
         },
@@ -288,6 +323,8 @@ export default {
 
             criteria.getAssociation('media').addSorting(Criteria.sort('position', 'ASC'));
             criteria.addAssociation('media.media');
+            criteria.getAssociation('documents').addSorting(Criteria.sort('position', 'ASC'));
+            criteria.addAssociation('documents.translations.media');
 
             criteria.getAssociation('prices').addSorting(Criteria.sort('quantityStart', 'ASC', true));
 
@@ -483,6 +520,22 @@ export default {
 
         languageRepository() {
             return this.repositoryFactory.create('language');
+        },
+
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
+        languageCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.languageCriteria is deprecated. Read Shopware.Context.api.language instead.',
+            );
+
+            const criteria = new Criteria();
+            criteria.setTotalCountMode(0);
+            criteria.addAssociation('locale');
+
+            return criteria;
         },
 
         language() {
@@ -917,6 +970,7 @@ export default {
 
                     Shopware.Store.get('swProductDetail').isDownloadExternallyManaged = !product.downloads?.length;
                     Shopware.Store.get('swProductDetail').product = product;
+                    this.documentVariantOperations = {};
 
                     if (this.product.parentId) {
                         await this.loadParentProduct();
@@ -1137,7 +1191,7 @@ export default {
         },
 
         abortOnLanguageChange() {
-            return this.productRepository.hasChanges(this.product);
+            return this.productRepository.hasChanges(this.product) || Object.keys(this.documentVariantOperations).length > 0;
         },
 
         saveOnLanguageChange() {
@@ -1146,7 +1200,12 @@ export default {
 
         onChangeLanguage(languageId) {
             Shopware.Store.get('context').setApiLanguageId(languageId);
-            this.loadLanguage(languageId);
+
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.loadLanguage(languageId);
+                });
+            }
 
             this.initState();
         },
@@ -1360,12 +1419,15 @@ export default {
             };
 
             return new Promise((resolve) => {
+                const saveDocumentVariants = this.getDocumentVariantsSaver();
+
                 // check if product exists
                 if (!this.productRepository.hasChanges(this.product)) {
-                    updateSeoUrls();
-                    Shopware.Store.get('swProductDetail').setLoading(['product', false]);
-                    resolve('empty');
-                    Shopware.Store.get('swProductDetail').setLoading(['product', false]);
+                    saveDocumentVariants().then(() => {
+                        updateSeoUrls();
+                        Shopware.Store.get('swProductDetail').setLoading(['product', false]);
+                        resolve('empty');
+                    });
                     return;
                 }
 
@@ -1379,6 +1441,7 @@ export default {
                 // save product
                 this.syncRepository
                     .save(this.product, this.productApiContext)
+                    .then(saveDocumentVariants)
                     .then(() => {
                         updateSeoUrls();
 
@@ -1404,6 +1467,28 @@ export default {
                         resolve(response);
                     });
             });
+        },
+
+        /** @private */
+        getDocumentVariantsSaver() {
+            const operations = Object.values(this.documentVariantOperations);
+            const productId = this.product.id;
+            const { languageId } = this.productApiContext;
+
+            return async () => {
+                if (!operations.length) {
+                    return;
+                }
+
+                try {
+                    await this.productDocumentVariantService.sync(productId, operations, false, languageId);
+                    this.documentVariantOperations = {};
+                } catch {
+                    this.createNotificationError({
+                        message: this.$t('sw-product.documentForm.errorSaveVariants'),
+                    });
+                }
+            };
         },
 
         trackProductSaveEvents(productType, productIsNew, productWasActivated) {
@@ -1462,8 +1547,14 @@ export default {
             return '';
         },
 
-        onDuplicate() {
-            this.cloning = true;
+        async onDuplicate() {
+            if (this.hasUnsavedVariantDocuments) {
+                await this.onSave();
+            }
+
+            if (!this.hasUnsavedVariantDocuments) {
+                this.cloning = true;
+            }
         },
 
         onDuplicateFinish(duplicate) {
@@ -1566,11 +1657,24 @@ export default {
             });
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
         async loadLanguage(newLanguageId) {
-            Shopware.Store.get('context').api.language = await this.languageRepository.get(newLanguageId, {
-                ...Shopware.Context.api,
-                inheritance: true,
-            });
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.loadLanguage() is deprecated. Read Shopware.Context.api.language instead.',
+            );
+
+            const language = await this.languageRepository.get(
+                newLanguageId,
+                { ...Shopware.Context.api, inheritance: true },
+                this.languageCriteria,
+            );
+
+            if (newLanguageId === Shopware.Context.api.languageId) {
+                Shopware.Store.get('context').api.language = language;
+            }
         },
 
         async initProductMeasurementUnits() {

@@ -29,7 +29,8 @@ class SystemChecker
     }
 
     /**
-     * Runs all checks, or only the check with the given name, in the background.
+     * Runs all checks, or only the check with the given name, in the background. Checks allowed in a web request are left
+     * out, the results API runs those itself.
      */
     public function queueCheck(?string $name = null): void
     {
@@ -38,7 +39,14 @@ class SystemChecker
             throw SystemCheckException::unknownCheck($name);
         }
 
-        $this->messageBus->dispatch(new RunSystemChecks($name));
+        $slow = array_filter(
+            [...$this->checks],
+            static fn (BaseCheck $check) => ($name === null || $check->name() === $name) && !$check->allowedToRunIn(SystemCheckExecutionContext::WEB),
+        );
+
+        if ($slow !== []) {
+            $this->messageBus->dispatch(new RunSystemChecks($name));
+        }
     }
 
     /**

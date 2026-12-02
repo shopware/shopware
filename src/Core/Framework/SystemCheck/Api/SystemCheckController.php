@@ -34,11 +34,29 @@ class SystemCheckController
     ) {
     }
 
-    /**
-     * Checks that are fast enough for a web request run now, every other check shows its last stored result.
-     */
     #[Route(path: '/api/_info/system-check/results', name: 'api.info.system-check.results', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['GET'])]
     public function list(): JsonResponse
+    {
+        return new JsonResponse(['checks' => $this->results()]);
+    }
+
+    /**
+     * Queues the slow checks and answers with every check like list(), so the fast ones come back right away.
+     */
+    #[Route(path: '/api/_action/system-check/run', name: 'api.action.system-check.run', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['POST'])]
+    public function run(Request $request): JsonResponse
+    {
+        $this->systemChecker->queueCheck($request->query->has('check') ? $request->query->getString('check') : null);
+
+        return new JsonResponse(['checks' => $this->results()], Response::HTTP_ACCEPTED);
+    }
+
+    /**
+     * Checks that are fast enough for a web request run now, every other check shows its last stored result.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function results(): array
     {
         $now = $this->clock->now();
         $stored = $this->resultStorage->all();
@@ -58,7 +76,7 @@ class SystemCheckController
                 'name' => $check->name(),
                 'category' => $check->category()->name,
                 'result' => $last === null ? null : [
-                    'status' => $last->result->status->name,
+                    'status' => $last->result->status->value,
                     'healthy' => $last->result->healthy,
                     'message' => $last->result->message,
                     'extra' => $last->result->extra,
@@ -68,14 +86,6 @@ class SystemCheckController
             ];
         }
 
-        return new JsonResponse(['checks' => $checks]);
-    }
-
-    #[Route(path: '/api/_action/system-check/run', name: 'api.action.system-check.run', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['POST'])]
-    public function run(Request $request): Response
-    {
-        $this->systemChecker->queueCheck($request->query->has('check') ? $request->query->getString('check') : null);
-
-        return new Response(null, Response::HTTP_ACCEPTED);
+        return $checks;
     }
 }

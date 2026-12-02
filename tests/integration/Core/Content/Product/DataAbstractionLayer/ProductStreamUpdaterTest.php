@@ -26,7 +26,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
@@ -598,16 +597,19 @@ class ProductStreamUpdaterTest extends TestCase
             ) {
             }
 
-            public function __invoke(Criteria $criteria, Context $context): IdSearchResult
+            /**
+             * @return array<string, array{primaryKey: string, data: array{autoIncrement: float}}>
+             */
+            public function __invoke(): array
             {
                 $this->repository->addSearch($this);
 
-                $data = [];
+                $result = [];
                 foreach ($this->matches as $index => $id) {
-                    $data[$id] = ['primaryKey' => $id, 'data' => ['autoIncrement' => $index + 1]];
+                    $result[$id] = ['primaryKey' => $id, 'data' => ['autoIncrement' => (float) ($index + 1)]];
                 }
 
-                return new IdSearchResult(\count($data), $data, $criteria, $context);
+                return $result;
             }
         };
         $productRepository->addSearch($search);

@@ -35,7 +35,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -245,7 +245,7 @@ class ProductStreamUpdaterTest extends TestCase
         $this->createUpdater($connection, $repository)->handle(self::message());
 
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
-        $criteria->setLimit(1000);
+        $criteria->setLimit(50000);
         $criteria->addSorting(new FieldSorting('autoIncrement'));
         $criteria->addFilter(new RangeFilter('autoIncrement', [RangeFilter::GT => 0]));
 
@@ -278,9 +278,10 @@ class ProductStreamUpdaterTest extends TestCase
             Defaults::LANGUAGE_SYSTEM => self::products(range(10000, 54999)),
         ])), new ProductDefinition());
 
-        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, self::products(range(0, 29999))), $repository)->handle(self::message());
+        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, self::products(range(0, 29999))), $repository, parameterBag: self::resultWindow(20000))
+            ->handle(self::message());
 
-        static::assertSame([1000, 20000, 20000, 20000], $this->searchLimits);
+        static::assertSame([20000, 20000, 20000], $this->searchLimits);
         static::assertLessThanOrEqual(250, $this->largestWrite);
         self::assertSameProducts(range(30000, 54999), $this->added);
         self::assertSameProducts(range(0, 9999), $this->deleted);
@@ -293,29 +294,17 @@ class ProductStreamUpdaterTest extends TestCase
         $english = range(0, 99999, 2);
         $german = range(0, 99999, 3);
         $mapped = range(0, 119999, 5);
-        $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, 10, $this->searchMatches([
+        $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, 30, $this->searchMatches([
             Defaults::LANGUAGE_SYSTEM => self::products($english),
             $germanId => self::products($german),
         ])), new ProductDefinition());
 
-        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, self::products($mapped)), $repository, Defaults::LANGUAGE_SYSTEM, $germanId)
-            ->handle(self::message());
+        $connection = $this->createConnection(self::ACTIVE_FILTER, self::products($mapped));
+        $this->createUpdater($connection, $repository, [Defaults::LANGUAGE_SYSTEM, $germanId], self::resultWindow(5000))->handle(self::message());
 
         $matching = array_unique([...$english, ...$german]);
         self::assertSameProducts(array_values(array_diff($matching, $mapped)), $this->added);
         self::assertSameProducts(array_values(array_diff($mapped, $matching)), $this->deleted);
-    }
-
-    public function testHandleKeepsOpenSearchPagesSmall(): void
-    {
-        $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, 4, $this->searchMatches([
-            Defaults::LANGUAGE_SYSTEM => self::products(range(0, 3499)),
-        ], fromElasticsearch: true)), new ProductDefinition());
-
-        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository)->handle(self::message());
-
-        static::assertSame([1000, 1000, 1000, 1000], $this->searchLimits);
-        self::assertSameProducts(range(0, 3499), $this->added);
     }
 
     public function testInvalidFilter(): void
@@ -350,6 +339,54 @@ class ProductStreamUpdaterTest extends TestCase
         $this->expectExceptionObject(ProductException::streamMatchWithoutAutoIncrement($productId));
 
         $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository)->handle(self::message());
+    }
+
+    #[DataProvider('searchPageSizeProvider')]
+    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize): void
+    {
+        $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, 2, $this->searchMatches([
+            Defaults::LANGUAGE_SYSTEM => self::products(range(0, $pageSize)),
+        ], fromElasticsearch: $elasticsearchEnabled === true)), new ProductDefinition());
+
+        $parameterBag = new ParameterBag($elasticsearchEnabled === null ? [] : [
+            'elasticsearch.enabled' => $elasticsearchEnabled,
+            'elasticsearch.index_settings.max_result_window' => $maxResultWindow,
+        ]);
+        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository, parameterBag: $parameterBag)->handle(self::message());
+
+        static::assertSame([$pageSize, $pageSize], $this->searchLimits);
+        self::assertSameProducts(range(0, $pageSize), $this->added);
+    }
+
+    /**
+     * @return iterable<string, array{?bool, ?int, int}>
+     */
+    public static function searchPageSizeProvider(): iterable
+    {
+        yield 'without OpenSearch the batch is capped at 50k' => [null, null, 50000];
+        yield 'disabled OpenSearch does not restrict SQL batches' => [false, 500, 50000];
+        yield 'small result windows are respected' => [true, 500, 500];
+        yield 'the default OpenSearch window limits the batch to 10k' => [true, 10000, 10000];
+        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000];
+    }
+
+    public function testRejectsAnEmptyResultWindow(): void
+    {
+        $this->expectExceptionObject(ProductException::invalidStreamResultWindow(0));
+
+        new ProductStreamUpdater(
+            static::createStub(Connection::class),
+            new ProductDefinition(),
+            StaticEntityRepository::of(ProductCollection::class, []),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            indexingEnabled: true,
+            parameterBag: new ParameterBag([
+                'elasticsearch.enabled' => true,
+                'elasticsearch.index_settings.max_result_window' => 0,
+            ]),
+        );
     }
 
     public function testUpdateProductsSkipsInvalidFilter(): void
@@ -610,22 +647,22 @@ class ProductStreamUpdaterTest extends TestCase
                 }
             }
 
-            $result = new IdSearchResult(\count($data), $data, $criteria, $context);
-            if ($fromElasticsearch) {
-                $result->addState(ElasticsearchEntitySearcher::RESULT_STATE);
-            }
-
-            return $result;
+            return new IdSearchResult(\count($data), $data, $criteria, $context);
         };
     }
 
     /**
      * @param StaticEntityRepository<ProductCollection> $repository
+     * @param list<string> $languageIds
      */
-    private function createUpdater(Connection $connection, StaticEntityRepository $repository, string ...$languageIds): ProductStreamUpdater
-    {
+    private function createUpdater(
+        Connection $connection,
+        StaticEntityRepository $repository,
+        array $languageIds = [Defaults::LANGUAGE_SYSTEM],
+        ?ParameterBag $parameterBag = null,
+    ): ProductStreamUpdater {
         $languages = new LanguageCollection();
-        foreach ($languageIds ?: [Defaults::LANGUAGE_SYSTEM] as $languageId) {
+        foreach ($languageIds as $languageId) {
             $language = new LanguageEntity();
             $language->setId($languageId);
             $languages->add($language);
@@ -648,7 +685,13 @@ class ProductStreamUpdaterTest extends TestCase
             $manyToManyIdFieldUpdater,
             new StaticEntityRepository([$languages]),
             true,
+            $parameterBag,
         );
+    }
+
+    private static function resultWindow(int $window): ParameterBag
+    {
+        return new ParameterBag(['elasticsearch.enabled' => true, 'elasticsearch.index_settings.max_result_window' => $window]);
     }
 
     /**

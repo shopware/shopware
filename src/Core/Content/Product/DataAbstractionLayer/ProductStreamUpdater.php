@@ -33,6 +33,7 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 #[Package('framework')]
@@ -40,14 +41,9 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 {
     public const INDEXER_NAME = 'product_stream_mapping.indexer';
 
-    private const ELASTICSEARCH_PAGE_SIZE = 1000;
+    private const SEARCH_PAGE_SIZE = 50000;
 
-    private const PAGE_SIZE = 20000;
-
-    /**
-     * @see \Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher::RESULT_STATE
-     */
-    private const ELASTICSEARCH_RESULT_STATE = 'loaded-by-elastic';
+    private readonly int $searchPageSize;
 
     /**
      * @internal
@@ -63,7 +59,18 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly ManyToManyIdFieldUpdater $manyToManyIdFieldUpdater,
         private readonly EntityRepository $languageRepository,
         private readonly bool $indexingEnabled,
+        ?ParameterBagInterface $parameterBag = null,
     ) {
+        $maxResultWindow = self::SEARCH_PAGE_SIZE;
+        if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
+            $maxResultWindow = (int) $parameterBag->get('elasticsearch.index_settings.max_result_window');
+        }
+
+        if ($maxResultWindow < 1) {
+            throw ProductException::invalidStreamResultWindow($maxResultWindow);
+        }
+
+        $this->searchPageSize = min(self::SEARCH_PAGE_SIZE, $maxResultWindow);
     }
 
     public function getName(): string
@@ -270,7 +277,6 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function syncMappings(string $binaryStreamId, ?Criteria $criteria, array $languageContexts, Context $context): void
     {
-        $pageSize = $criteria === null ? self::PAGE_SIZE : self::ELASTICSEARCH_PAGE_SIZE;
         $after = 0;
 
         $matchPages = array_fill(0, \count($languageContexts), []);
@@ -285,18 +291,12 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                     continue;
                 }
 
-                $limit = $pageSize;
-                $result = $this->searchMatchPage($criteria, $languageContext, $after, $limit);
-                if (!$result->hasState(self::ELASTICSEARCH_RESULT_STATE)) {
-                    $pageSize = self::PAGE_SIZE;
-                }
-
-                $matchPages[$index] = $this->indexByAutoIncrement($result);
-                $hasMoreMatches[$index] = \count($matchPages[$index]) === $limit;
+                $matchPages[$index] = $this->indexByAutoIncrement($this->searchMatchPage($criteria, $languageContext, $after));
+                $hasMoreMatches[$index] = \count($matchPages[$index]) === $this->searchPageSize;
             }
 
             if ($mappingPage === [] && $hasMoreMappings) {
-                [$mappingPage, $hasMoreMappings] = $this->fetchMappingPage($binaryStreamId, $after, $pageSize);
+                [$mappingPage, $hasMoreMappings] = $this->fetchMappingPage($binaryStreamId, $after);
             }
 
             $until = \PHP_INT_MAX;
@@ -329,10 +329,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         } while ($until !== \PHP_INT_MAX);
     }
 
-    private function searchMatchPage(Criteria $criteria, Context $languageContext, int $after, int $limit): IdSearchResult
+    private function searchMatchPage(Criteria $criteria, Context $languageContext, int $after): IdSearchResult
     {
         $pageCriteria = (clone $criteria)
-            ->setLimit($limit)
+            ->setLimit($this->searchPageSize)
             ->addSorting(new FieldSorting('autoIncrement'))
             ->addFilter(new RangeFilter('autoIncrement', [RangeFilter::GT => $after]));
 
@@ -362,7 +362,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
     /**
      * @return array{array<int, string>, bool}
      */
-    private function fetchMappingPage(string $binaryStreamId, int $after, int $limit): array
+    private function fetchMappingPage(string $binaryStreamId, int $after): array
     {
         /** @var list<array{int|string, string}> $rows */
         $rows = $this->connection->fetchAllNumeric(
@@ -376,7 +376,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 'streamId' => $binaryStreamId,
                 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
                 'after' => $after,
-                'limit' => $limit,
+                'limit' => $this->searchPageSize,
             ],
             ['after' => ParameterType::INTEGER, 'limit' => ParameterType::INTEGER],
         );
@@ -386,7 +386,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
             $page[(int) $autoIncrement] = $id;
         }
 
-        return [$page, \count($rows) === $limit];
+        return [$page, \count($rows) === $this->searchPageSize];
     }
 
     /**

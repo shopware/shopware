@@ -183,21 +183,7 @@ export default {
         },
 
         showTranslationSource() {
-            return Boolean(this.translationSource?.releasePackage);
-        },
-
-        translationSourceDisabled() {
-            return !this.allowEdit || this.translationSource?.enforced || this.isSwitchingTranslationSource;
-        },
-
-        translationSourceDescription() {
-            if (this.translationSource?.package) {
-                return this.$t('sw-settings-language.list.translationSource.currentPackage', {
-                    package: this.translationSource.package,
-                });
-            }
-
-            return this.$t('sw-settings-language.list.translationSource.currentNewest');
+            return Boolean(this.translationSource?.selectable);
         },
 
         snippetStatusConfig() {
@@ -304,11 +290,15 @@ export default {
             try {
                 await this.translationService.setSource(useReleasePackage);
                 this.createNotificationSuccess({
-                    message: this.$t('sw-settings-language.list.translationSource.switchSuccess'),
+                    message: useReleasePackage
+                        ? this.$t('sw-settings-language.list.translationSource.loadReleaseSuccess', {
+                              version: this.translationSource.releasePackage,
+                          })
+                        : this.$t('sw-settings-language.list.translationSource.loadNewestSuccess'),
                 });
             } catch {
                 this.createNotificationError({
-                    message: this.$t('sw-settings-language.list.translationSource.switchError'),
+                    message: this.$t('sw-settings-language.list.translationSource.loadError'),
                 });
             } finally {
                 this.isSwitchingTranslationSource = false;

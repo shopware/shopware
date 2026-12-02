@@ -205,6 +205,12 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Translation source in the Admin API
+
+`GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
+The new route `POST /api/_action/translation/source` with the payload `{"useReleasePackage": true}` makes the installation read the translation package of its Shopware release and updates all installed translations, `false` switches back to the newest translations.
+It requires the privilege `system:translation:create`.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -217,6 +223,12 @@ A top-level manifest section the shop's Shopware version doesn't know is now ski
 Apps that need such a section should require that version in `<compatibility>`.
 
 ## Administration
+
+### "Update all snippets" in the language settings can be a split button
+
+On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
+The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
+`translationService` got the method `setSource(useReleasePackage)`.
 
 ### Meteor Component Library updated to 5.12.0
 
@@ -412,14 +424,20 @@ An installation on the newest minor still reads the newest translations.
 As soon as a newer minor or major is released, the installation reads the translation package of its own release instead.
 This applies to the Administration, the `translation:*` commands and the scheduled translation update.
 Whether a newer minor is released is checked once a day.
-When the check fails, the newest translations are read.
+An installation that is behind the newest minor keeps reading the package of its release and is not checked again.
+When the check fails before that, the newest translations are read and the check is repeated after 15 minutes.
 
-To always read the package of the installed release, also on the newest minor, activate "Use the snippets of v6.7.x.y" in the language settings of the Administration.
-Changing the option updates all installed translations from the chosen source.
-The Admin API offers the same with `POST /api/_action/translation/source`, and `GET /api/_action/translation/meta` returns the current source.
+An installation that sets its own `repository_url` or `metadata_url` keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url` as well to read packages from your mirror.
+
+To always read the package of the installed release, also on the newest minor, open the language settings of the Administration.
+The "Update all snippets" button got a dropdown with the options "Load translations of v6.7.x.y" and "Load newest translations".
+Choosing an option updates all installed translations from that source and keeps reading it.
+An installation behind the newest minor has no choice, so the button stays a plain button there.
+The Admin API offers the same with `POST /api/_action/translation/source`, and `GET /api/_action/translation/meta` returns the current source and whether it is `selectable`.
 
 Set `use_release_package` to enforce the package of the installed release for an installation.
-The option in the Administration cannot be changed then.
+The Administration does not offer the dropdown then.
 
 ```yaml
 shopware:

@@ -89,7 +89,7 @@ class TranslationControllerTest extends TestCase
         static::assertSame('sw-settings-language.addModal.docsUrl', $content['documentationUrlSnippetKey']);
         static::assertSame(90, $content['completenessThreshold']);
         static::assertSame(
-            ['package' => null, 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => false, 'enforced' => false],
+            ['package' => null, 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => false, 'enforced' => false, 'selectable' => true],
             $content['source'],
         );
     }
@@ -99,7 +99,7 @@ class TranslationControllerTest extends TestCase
         $content = $this->decode($this->createController(releasePackageEnforced: true)->meta());
 
         static::assertSame(
-            ['package' => 'v6.7.16.2', 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => true, 'enforced' => true],
+            ['package' => 'v6.7.16.2', 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => true, 'enforced' => true, 'selectable' => false],
             $content['source'],
         );
     }

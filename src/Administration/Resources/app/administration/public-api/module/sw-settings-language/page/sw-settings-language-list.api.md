@@ -58,8 +58,6 @@ computed
   snackbar: any
   snippetStatusConfig: any
   sortedDeleteCandidates: any
-  translationSourceDescription: any
-  translationSourceDisabled: any
   updatableLocales: any
 
 methods
@@ -113,7 +111,6 @@ blocks
         sw_settings_language_list_delete_modal  [after v-if]
           sw_settings_language_list_delete_modal_content
           sw_settings_language_list_delete_modal_footer  [after v-if]
-        sw_settings_language_list_translation_source
       sw_settings_language_list_grid_sidebar
         sw_settings_language_list_grid_sidebar_filter  [deprecated tag:v6.8.0]
         sw_settings_language_list_grid_sidebar_filter_content  [deprecated tag:v6.8.0]
@@ -129,6 +126,7 @@ blocks
       sw_settings_language_list_smart_bar_actions
         sw_settings_language_list_smart_bar_actions_add  [after v-if]
         sw_settings_language_list_smart_bar_actions_update_snippets
+          sw_settings_language_list_smart_bar_actions_translation_source
       sw_settings_language_list_smart_bar_header
         sw_settings_language_list_smart_bar_header_title
           sw_settings_language_list_smart_bar_header_amount  [deprecated tag:v6.8.0]

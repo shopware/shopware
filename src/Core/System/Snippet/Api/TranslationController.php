@@ -72,6 +72,7 @@ class TranslationController extends AbstractController
                 'releasePackage' => $this->sourceResolver->getReleasePackage(),
                 'useReleasePackage' => $this->sourceResolver->usesReleasePackage(),
                 'enforced' => $this->sourceResolver->isReleasePackageEnforced(),
+                'selectable' => $this->sourceResolver->isSelectable(),
             ],
         ]);
     }
@@ -101,7 +102,7 @@ class TranslationController extends AbstractController
         try {
             $result = $this->translationUpdater->updateInstalled($context);
         } catch (\Throwable $e) {
-            // The installed translations still come from the previous source
+            // Locales that were already replaced are known to the metadata and are read from the previous source again with the next update
             $this->sourceResolver->useReleasePackage($previous);
 
             throw $e;

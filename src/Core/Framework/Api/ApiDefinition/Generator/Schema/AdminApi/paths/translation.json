@@ -118,6 +118,10 @@
                                                 "enforced": {
                                                     "description": "Whether `useReleasePackage` is set by the configuration `shopware.translation.use_release_package` and cannot be changed.",
                                                     "type": "boolean"
+                                                },
+                                                "selectable": {
+                                                    "description": "Whether the installation can choose between the newest translations and the package of its release. An installation behind the newest minor always reads the package of its release.",
+                                                    "type": "boolean"
                                                 }
                                             }
                                         }
@@ -143,6 +147,9 @@
                         "application/json": {
                             "schema": {
                                 "type": "object",
+                                "required": [
+                                    "useReleasePackage"
+                                ],
                                 "properties": {
                                     "useReleasePackage": {
                                         "description": "Read the package of the installed Shopware release instead of the newest translations.",

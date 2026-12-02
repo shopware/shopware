@@ -21,6 +21,7 @@ use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -40,10 +41,13 @@ class TranslationSourceResolverTest extends TestCase
 
     private ArrayAdapter $cache;
 
+    private MockClock $clock;
+
     protected function setUp(): void
     {
         $this->requestedUrls = [];
-        $this->cache = new ArrayAdapter();
+        $this->clock = new MockClock();
+        $this->cache = new ArrayAdapter(clock: $this->clock);
     }
 
     public function testInstallationOnTheNewestMinorReadsTheNewestTranslations(): void
@@ -54,6 +58,7 @@ class TranslationSourceResolverTest extends TestCase
         ]);
 
         static::assertNull($resolver->getPackage());
+        static::assertTrue($resolver->isSelectable());
         static::assertSame('https://example.com/translations', (string) $resolver->getRepositoryUrl());
         static::assertSame('https://example.com/metadata.json', (string) $resolver->getMetadataUrl());
         static::assertSame(
@@ -70,6 +75,7 @@ class TranslationSourceResolverTest extends TestCase
         $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
 
         static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertFalse($resolver->isSelectable());
         static::assertSame(self::FILES_URL . '/v6.7.15.3/translations', (string) $resolver->getRepositoryUrl());
         static::assertSame(self::FILES_URL . '/v6.7.15.3/crowdin-metadata.json', (string) $resolver->getMetadataUrl());
         static::assertSame([self::PACKAGES_URL . '/v6.7/manifest.json'], $this->requestedUrls);
@@ -134,6 +140,7 @@ class TranslationSourceResolverTest extends TestCase
 
         static::assertTrue($resolver->usesReleasePackage());
         static::assertTrue($resolver->isReleasePackageEnforced());
+        static::assertFalse($resolver->isSelectable());
         static::assertSame('v6.7.16.2', $resolver->getPackage());
     }
 
@@ -207,7 +214,7 @@ class TranslationSourceResolverTest extends TestCase
         static::assertCount(2, $this->requestedUrls);
     }
 
-    public function testFailingRequestReadsTheNewestTranslationsAndIsAskedAgain(): void
+    public function testFailingRequestReadsTheNewestTranslationsForTheWholeOperation(): void
     {
         $resolver = $this->createResolver('6.7.15.3', [
             new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
@@ -215,7 +222,49 @@ class TranslationSourceResolverTest extends TestCase
         ]);
 
         static::assertNull($resolver->getPackage());
+        static::assertNull($resolver->getPackage());
+        static::assertCount(1, $this->requestedUrls);
+    }
+
+    public function testFailingRequestIsAskedAgainAfterAQuarterOfAnHour(): void
+    {
+        $resolver = $this->createResolver('6.7.15.3', [
+            new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
+            $this->manifest('6.7.16.2'),
+        ]);
+
+        static::assertNull($resolver->getPackage());
+
+        $this->clock->sleep(901);
+
         static::assertSame('v6.7.15.3', $resolver->getPackage());
+    }
+
+    public function testInstallationOnTheNewestMinorIsAskedAgainAfterADay(): void
+    {
+        $resolver = $this->createResolver('6.7.16.2', [
+            $this->manifest('6.7.16.2'),
+            new Response(404),
+            $this->manifest('6.7.17.0'),
+        ]);
+
+        static::assertNull($resolver->getPackage());
+
+        $this->clock->sleep(86401);
+
+        static::assertSame('v6.7.16.2', $resolver->getPackage());
+    }
+
+    public function testInstallationBehindTheNewestMinorIsNotAskedAgain(): void
+    {
+        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+
+        $this->clock->sleep(86400 * 365);
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertCount(1, $this->requestedUrls);
     }
 
     public function testServerErrorReadsTheNewestTranslations(): void

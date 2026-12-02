@@ -29,6 +29,8 @@ class TranslationSourceResolver
 
     private const CACHE_TTL = 86400;
 
+    private const FAILURE_CACHE_TTL = 900;
+
     private const NEWEST_TRANSLATIONS = '';
 
     public function __construct(
@@ -52,26 +54,21 @@ class TranslationSourceResolver
             return null;
         }
 
-        if ($this->usesReleasePackage()) {
+        if ($this->usesReleasePackage() || $this->isBehindNewestMinor($releasePackage)) {
             return $releasePackage;
         }
 
-        if ($this->config->archivePackagesUrl === null) {
-            return null;
-        }
+        return null;
+    }
 
-        try {
-            $package = $this->cache->get(self::CACHE_KEY . $this->shopwareVersion, function (ItemInterface $item) use ($releasePackage): string {
-                $item->expiresAfter(self::CACHE_TTL);
+    /**
+     * @return bool whether the installation can choose between the newest translations and those of its release
+     */
+    public function isSelectable(): bool
+    {
+        $releasePackage = $this->getReleasePackage();
 
-                return $this->isNewerMinorReleased() ? $releasePackage : self::NEWEST_TRANSLATIONS;
-            });
-        } catch (GuzzleException) {
-            // Not knowing the released versions must not block translations, the newest ones are the default
-            return null;
-        }
-
-        return $package === self::NEWEST_TRANSLATIONS ? null : $package;
+        return $releasePackage !== null && !$this->releasePackageEnforced && !$this->isBehindNewestMinor($releasePackage);
     }
 
     /**
@@ -130,6 +127,31 @@ class TranslationSourceResolver
         }
 
         return new Uri(rtrim((string) $filesUrl, '/') . '/' . $package . '/' . $path);
+    }
+
+    private function isBehindNewestMinor(string $releasePackage): bool
+    {
+        if ($this->config->archivePackagesUrl === null) {
+            return false;
+        }
+
+        $package = $this->cache->get(self::CACHE_KEY . $this->shopwareVersion, function (ItemInterface $item) use ($releasePackage): string {
+            try {
+                $behind = $this->isNewerMinorReleased();
+            } catch (GuzzleException) {
+                // Not knowing the released versions must not block translations, the answer is kept briefly so one operation reads one source
+                $item->expiresAfter(self::FAILURE_CACHE_TTL);
+
+                return self::NEWEST_TRANSLATIONS;
+            }
+
+            // An installation behind the newest minor stays behind it, so only the other answer is asked for again
+            $item->expiresAfter($behind ? null : self::CACHE_TTL);
+
+            return $behind ? $releasePackage : self::NEWEST_TRANSLATIONS;
+        });
+
+        return $package !== self::NEWEST_TRANSLATIONS;
     }
 
     private function isNewerMinorReleased(): bool

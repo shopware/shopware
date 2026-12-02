@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 final class TranslationSourceRequest
 {
     public function __construct(
-        public bool $useReleasePackage = false,
+        public bool $useReleasePackage,
     ) {
     }
 }

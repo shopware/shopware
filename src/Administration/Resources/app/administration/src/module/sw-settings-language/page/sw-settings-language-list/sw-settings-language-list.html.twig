@@ -274,6 +274,26 @@
                         </sw-entity-listing>
                     </template>
                 </mt-card>
+
+                {% block sw_settings_language_list_translation_source %}
+                <mt-card
+                    v-if="showTranslationSource"
+                    class="sw-settings-language-list__translation-source"
+                    position-identifier="sw-settings-language-list-translation-source"
+                    :title="$t('sw-settings-language.list.translationSource.cardTitle')"
+                    :subtitle="translationSourceDescription"
+                    large
+                >
+                    <mt-switch
+                        class="sw-settings-language-list__translation-source-switch"
+                        :model-value="translationSource.useReleasePackage"
+                        :disabled="translationSourceDisabled || undefined"
+                        :label="$t('sw-settings-language.list.translationSource.switchLabel', { version: translationSource.releasePackage })"
+                        :help-text="$t('sw-settings-language.list.translationSource.switchHelpText')"
+                        @update:model-value="onChangeTranslationSource"
+                    />
+                </mt-card>
+                {% endblock %}
             </div>
         </sw-card-view>
 

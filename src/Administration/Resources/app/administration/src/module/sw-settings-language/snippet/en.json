@@ -49,6 +49,15 @@
       "updateSnippetsSuccess": "Snippets have been updated.",
       "updateSnippetsError": "Snippets could not be updated.",
       "snippetStatusLoadError": "Snippet updates could not be loaded.",
+      "translationSource": {
+        "cardTitle": "Snippet version",
+        "currentNewest": "Currently using the newest snippets.",
+        "currentPackage": "Currently using the snippets of {package}.",
+        "switchLabel": "Use the snippets of {version}",
+        "switchHelpText": "Newest snippets can contain changes your Shopware version does not support yet. Activate this option if texts are displayed incorrectly.",
+        "switchSuccess": "Snippet version has been changed.",
+        "switchError": "Snippet version could not be changed."
+      },
       "columnInherit": "Inherit from",
       "columnDefault": "Default",
       "defaultLabel": "Default",

@@ -153,6 +153,50 @@ class TranslationConfigLoaderTest extends TestCase
         static::assertNull($this->translationConfigLoader->load()->archiveManifestUrl);
     }
 
+    public function testLoadsTheArchivePackagesUrl(): void
+    {
+        static::assertSame(
+            'https://github.com/shopware/translations/releases/download',
+            (string) $this->translationConfigLoader->load()->archivePackagesUrl,
+        );
+    }
+
+    public function testOverrideArchivePackagesUrl(): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), ['archive_packages_url' => 'https://example.com/packages']);
+
+        static::assertSame('https://example.com/packages', (string) $loader->load()->archivePackagesUrl);
+    }
+
+    public function testConfigWithoutArchivePackagesUrlHasNoPackages(): void
+    {
+        $this->translationConfigLoader->setConfigFileName('translation_without_archive.yaml');
+
+        static::assertNull($this->translationConfigLoader->load()->archivePackagesUrl);
+    }
+
+    public function testLoadsThePackageFilesUrl(): void
+    {
+        static::assertSame(
+            'https://raw.githubusercontent.com/shopware/translations',
+            (string) $this->translationConfigLoader->load()->packageFilesUrl,
+        );
+    }
+
+    public function testOverridePackageFilesUrl(): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), ['package_files_url' => 'https://example.com/files']);
+
+        static::assertSame('https://example.com/files', (string) $loader->load()->packageFilesUrl);
+    }
+
+    public function testConfigWithoutPackageFilesUrlHasNoPackageFiles(): void
+    {
+        $this->translationConfigLoader->setConfigFileName('translation_without_archive.yaml');
+
+        static::assertNull($this->translationConfigLoader->load()->packageFilesUrl);
+    }
+
     public function testOverrideMetadataUrl(): void
     {
         $loader = new TestableTranslationConfigLoader(new Filesystem(), ['metadata_url' => 'https://example.com/metadata.json']);

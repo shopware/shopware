@@ -367,6 +367,51 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+## Hosting & Configuration
+
+### `translation:download` can load a specific translation package
+
+`bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
+`--release` loads the package that was published for a Shopware release.
+`--major` loads the newest package of a Shopware major.
+`--package` loads a package by its exact name.
+
+```bash
+bin/console translation:download --release=6.7.16.2
+bin/console translation:download --major=6.7
+bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+The packages are the releases of the [translations repository](https://github.com/shopware/translations/releases).
+Packages for Shopware releases exist from 6.7.2.0 on.
+When the package cannot be loaded, the command fails and does not download the newest translations instead.
+The base URL of the packages can be changed with `shopware.translation.archive_packages_url`.
+
+### Installations behind the newest minor read the translations of their own release
+
+The translations follow the Shopware development, so the newest ones can contain changes an older Shopware version does not know, for example renamed placeholders.
+An installation on the newest minor still reads the newest translations.
+As soon as a newer minor or major is released, the installation reads the translation package of its own release instead.
+This applies to the Administration, the `translation:*` commands and the scheduled translation update.
+Whether a newer minor is released is checked once a day.
+When the check fails, the newest translations are read.
+
+To always read the package of the installed release, also on the newest minor, activate "Use the snippets of v6.7.x.y" in the language settings of the Administration.
+Changing the option updates all installed translations from the chosen source.
+The Admin API offers the same with `POST /api/_action/translation/source`, and `GET /api/_action/translation/meta` returns the current source.
+
+Set `use_release_package` to enforce the package of the installed release for an installation.
+The option in the Administration cannot be changed then.
+
+```yaml
+shopware:
+    translation:
+        use_release_package: true
+```
+
+The files of a package are read from `shopware.translation.package_files_url`, which defaults to `https://raw.githubusercontent.com/shopware/translations`.
+Installations with a version that is no release, for example a development version, always read the newest translations.
+
 # 6.7.17.0
 
 ## Critical Fixes

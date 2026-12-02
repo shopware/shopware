@@ -21,12 +21,15 @@ class TranslationConfigLoaderTest extends TestCase
     {
         static::assertSame([
             'use_local_filesystem' => false,
+            'use_release_package' => false,
             'scheduled_task' => [
                 'enabled' => true,
             ],
             'repository_url' => null,
             'metadata_url' => null,
             'archive_manifest_url' => null,
+            'archive_packages_url' => null,
+            'package_files_url' => null,
             'community_translations_url' => null,
             'documentation_url_snippet_key' => null,
             'completeness_threshold' => null,
@@ -49,6 +52,14 @@ class TranslationConfigLoaderTest extends TestCase
         );
         static::assertSame(['de-DE', 'en-GB'], $config->excludedLocales);
         static::assertNull($config->archiveManifestUrl);
+        static::assertSame(
+            'https://github.com/shopware/translations/releases/download',
+            (string) $config->archivePackagesUrl
+        );
+        static::assertSame(
+            'https://raw.githubusercontent.com/shopware/translations',
+            (string) $config->packageFilesUrl
+        );
     }
 
     public function testConfigOverridesApplyAgainstShippedDefaults(): void

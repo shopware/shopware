@@ -14,9 +14,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\User\UserException;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Tests\Integration\Core\Framework\App\AppFixture;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -626,6 +628,56 @@ class UserControllerTest extends TestCase
         static::assertStringContainsString('is immutable', (string) $response->getContent());
     }
 
+    public function testPreventMovingANewAccessKeyToAnotherUserInTheSameSyncRequest(): void
+    {
+        $adminId = $this->createUser(admin: true);
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [UserVerifiedScope::IDENTIFIER], ['user_access_key:create', 'user_access_key:update']);
+        $keyId = Uuid::fromStringToHex('access-key');
+
+        $browser->jsonRequest('POST', '/api/_action/sync', [
+            [
+                'action' => SyncController::ACTION_UPSERT,
+                'entity' => 'user_access_key',
+                'payload' => [[
+                    'id' => $keyId,
+                    'userId' => $this->getOwnUserId($browser),
+                    'accessKey' => AccessKeyHelper::generateAccessKey('user'),
+                    'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+                ]],
+            ],
+            [
+                'action' => SyncController::ACTION_UPSERT,
+                'entity' => 'user_access_key',
+                'payload' => [['id' => $keyId, 'userId' => $adminId]],
+            ],
+        ]);
+
+        $this->assertUserChangeNotAllowed();
+    }
+
+    public function testPreventAnAppFromChangingTheUserItActsFor(): void
+    {
+        $adminId = $this->createUser(admin: true);
+        $integrationId = Uuid::fromStringToHex('integration');
+        $browser = $this->getBrowserAuthenticatedWithIntegration($integrationId);
+        (new AppFixture(static::getContainer()->get('app.repository')))->createAppFromData([
+            'integration' => ['id' => $integrationId, 'label' => 'app'],
+            'aclRole' => ['name' => 'app', 'privileges' => ['user:update', 'user_access_key:create']],
+        ]);
+        $browser->setServerParameter('HTTP_' . PlatformRequest::HEADER_APP_USER_ID, $adminId);
+
+        $browser->jsonRequest('POST', '/api/user-access-key', [
+            'userId' => $adminId,
+            'accessKey' => AccessKeyHelper::generateAccessKey('user'),
+            'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+        ]);
+        $this->assertUserChangeNotAllowed($browser);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $adminId, ['email' => 'attacker@example.com']);
+        $this->assertUserChangeNotAllowed($browser);
+    }
+
     private function createUser(bool $admin): string
     {
         $id = Uuid::randomHex();
@@ -667,9 +719,9 @@ class UserControllerTest extends TestCase
         return $id;
     }
 
-    private function assertUserChangeNotAllowed(): void
+    private function assertUserChangeNotAllowed(?TestBrowser $browser = null): void
     {
-        $response = $this->getBrowser()->getResponse();
+        $response = ($browser ?? $this->getBrowser())->getResponse();
         static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode(), (string) $response->getContent());
         static::assertStringContainsString(UserException::USER_CHANGE_NOT_ALLOWED, (string) $response->getContent());
     }

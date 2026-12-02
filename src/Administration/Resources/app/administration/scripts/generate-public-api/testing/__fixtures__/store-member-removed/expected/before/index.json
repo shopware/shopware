@@ -1,0 +1,18 @@
+{
+    "components": {},
+    "services": {},
+    "stores": {
+        "exampleSidebar": {
+            "file": "app/store/example-sidebar.store",
+            "visibility": "public"
+        }
+    },
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

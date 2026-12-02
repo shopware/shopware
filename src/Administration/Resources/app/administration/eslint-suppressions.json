@@ -8725,7 +8725,7 @@
   },
   "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 34
+      "count": 31
     }
   },
   "src/module/sw-order/component/sw-order-promotion-tag-field/index.js": {

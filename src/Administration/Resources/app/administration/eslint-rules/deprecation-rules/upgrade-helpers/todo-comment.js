@@ -13,6 +13,8 @@
 const { walk } = require('./component-tags');
 
 const TODO_PREFIX = 'TODO Codemod';
+// Each of them ends a `//` comment, so a name with a lone `\r` would turn the rest of the comment into code.
+const LINE_TERMINATORS = /\r\n|[\r\n\u2028\u2029]/g;
 
 function todoTag(id, version = '6.8') {
     return `${TODO_PREFIX}(${version}, ${id})`;
@@ -86,7 +88,7 @@ function commentLinesAbove(text, index) {
 
 function wrapComment(syntax, text) {
     if (syntax === 'script') {
-        return `// ${text.replace(/\r?\n/g, ' ')}`;
+        return `// ${text.replace(LINE_TERMINATORS, ' ')}`;
     }
 
     if (syntax === 'twig') {
@@ -124,7 +126,8 @@ function reportTodo(context, { id, message, range, scope, version = '6.8', seen 
     const sourceCode = context.sourceCode;
     const text = sourceCode.text;
     const lineStart = scope === 'template' ? templateLineStart(sourceCode, range[0]) : lineStartIndex(text, range[0]);
-    const comment = `${todoTag(id, version)}: ${message}`;
+    // One line in every syntax, so a second run finds the comment it wrote.
+    const comment = `${todoTag(id, version)}: ${message}`.replace(LINE_TERMINATORS, ' ');
     const loc = { start: sourceCode.getLocFromIndex(range[0]), end: sourceCode.getLocFromIndex(range[1]) };
     const key = `${lineStart}:${message}`;
 
@@ -160,6 +163,7 @@ function reportTodo(context, { id, message, range, scope, version = '6.8', seen 
 }
 
 module.exports = {
+    TODO_PREFIX,
     todoTag,
     isTwigFile,
     wrapComment,

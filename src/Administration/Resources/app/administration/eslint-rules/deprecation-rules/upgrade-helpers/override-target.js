@@ -10,6 +10,7 @@
  * 2. the folder name, when it is a core component name (`extension/sw-order-list/index.js` with
  *    `export default {...}`), which covers `Component.override('sw-order-list', () => import('./…'))`.
  * Without either, the target is unknown and rules only check names that are unique in the core.
+ * `findOwnComponents` lists the components the file registers itself, whose members belong to the extension.
  */
 
 const path = require('path');
@@ -17,6 +18,7 @@ const { walk, readComponentCall } = require('./component-tags');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
+const ownCache = new WeakMap();
 
 /**
  * The options object of a component definition, also inside `wrapComponentConfig({...})`, `defineComponent({...})`
@@ -97,6 +99,52 @@ function findOverrides(context) {
 }
 
 /**
+ * The options objects of the components the linted file defines itself: `Component.register('<name>', {...})`, and
+ * `export default {...}` in a file that neither overrides nor extends a component and whose folder is no core
+ * component name (`module/acme-blog/page/acme-blog-detail/index.js`).
+ */
+function findOwnComponents(context) {
+    const ast = context.sourceCode.ast;
+
+    if (ownCache.has(ast)) {
+        return ownCache.get(ast);
+    }
+
+    const components = [];
+
+    walk(ast, (node) => {
+        const call = node.type === 'CallExpression' ? readComponentCall(node) : null;
+        const options = call?.method === 'register' ? unwrapOptions(call.options) : null;
+
+        if (options) {
+            components.push(options);
+        }
+    });
+
+    // In a core component folder, findOverrides already counts `export default` as the override.
+    const exported = findOverrides(context).length === 0 ? exportDefaultOptions(ast) : null;
+
+    if (exported) {
+        components.push(exported);
+    }
+
+    ownCache.set(ast, components);
+
+    return components;
+}
+
+/**
+ * The component whose override contains `node`, or `null`.
+ */
+function targetAt(context, node) {
+    const match = findOverrides(context).find(
+        ({ options }) => options && options.range[0] <= node.range[0] && node.range[1] <= options.range[1],
+    );
+
+    return match ? match.target : null;
+}
+
+/**
  * Every component the linted file overrides or extends.
  */
 function fileTargets(context) {
@@ -106,5 +154,7 @@ function fileTargets(context) {
 module.exports = {
     unwrapOptions,
     findOverrides,
+    findOwnComponents,
+    targetAt,
     fileTargets,
 };

@@ -15,6 +15,10 @@ const scriptRule = {
                 if (node.name === 'oldApi') {
                     reportTodo(context, { id: 'test', message: 'oldApi is removed. Use newApi.', range: node.range, scope: 'script', seen });
                 }
+
+                if (node.name === 'oddApi') {
+                    reportTodo(context, { id: 'test', message: 'x\rconsole.log(1)\u2028y is removed.', range: node.range, scope: 'script', seen });
+                }
             },
         };
     },
@@ -56,6 +60,18 @@ new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } })
             code: `${TODO}\n// TODO Codemod(6.8, other): something else.\noldApi();`,
             output: null,
             errors: [{ message: MESSAGE }],
+        },
+        {
+            name: 'keeps a message with line terminators in the comment',
+            code: 'oddApi();',
+            output: '// TODO Codemod(6.8, test): x console.log(1) y is removed.\noddApi();',
+            errors: [{ message: 'x\rconsole.log(1)\u2028y is removed.' }],
+        },
+        {
+            name: 'reports without a fix when the TODO of a message with line terminators is already there',
+            code: '// TODO Codemod(6.8, test): x console.log(1) y is removed.\noddApi();',
+            output: null,
+            errors: [{ message: 'x\rconsole.log(1)\u2028y is removed.' }],
         },
         {
             name: 'writes one TODO for several findings with the same text on one line',
@@ -138,5 +154,6 @@ describe('todo-comment helpers', () => {
         expect(wrapComment('vue', 'use --with')).toBe('<!-- use - -with -->');
         expect(wrapComment('twig', 'a #} b')).toBe('{# a # } b #}');
         expect(wrapComment('script', 'a\nb')).toBe('// a b');
+        expect(wrapComment('script', 'a\r\nb\rc\u2028d\u2029e')).toBe('// a b c d e');
     });
 });

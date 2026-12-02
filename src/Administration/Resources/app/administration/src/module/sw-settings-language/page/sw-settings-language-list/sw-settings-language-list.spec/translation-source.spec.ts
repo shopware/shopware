@@ -8,6 +8,7 @@ type TranslationSource = {
     releasePackage: string | null;
     useReleasePackage: boolean;
     enforced: boolean;
+    selectable: boolean;
 };
 
 const newestSource: TranslationSource = {
@@ -15,6 +16,13 @@ const newestSource: TranslationSource = {
     releasePackage: 'v6.7.16.2',
     useReleasePackage: false,
     enforced: false,
+    selectable: true,
+};
+
+const behindNewestMinorSource: TranslationSource = {
+    ...newestSource,
+    package: 'v6.7.16.2',
+    selectable: false,
 };
 
 const releaseSource: TranslationSource = {
@@ -23,11 +31,13 @@ const releaseSource: TranslationSource = {
     useReleasePackage: true,
 };
 
+const updatableLocale = { locale: 'es-ES', name: 'Español', lastUpdate: '2026-01-01', updateAvailable: true };
+
 const slotStub = { template: '<div><slot></slot></div>' };
 
-async function createWrapper(source: TranslationSource, privileges = ['language.editor']) {
+async function createWrapper(source: TranslationSource, { privileges = ['language.editor'], items = [] as object[] } = {}) {
     const translationService = {
-        getList: jest.fn().mockResolvedValue({ total: 0, items: [] }),
+        getList: jest.fn().mockResolvedValue({ total: items.length, items }),
         getMeta: jest.fn().mockResolvedValue({ builtInLocales: ['de-DE', 'en-GB'], source }),
         setSource: jest.fn().mockResolvedValue({ updated: [], skipped: [], unavailable: [] }),
     };
@@ -47,8 +57,15 @@ async function createWrapper(source: TranslationSource, privileges = ['language.
                 searchRankingService: { isValidTerm: () => false },
             },
             stubs: {
-                'sw-page': { template: '<div><slot name="content"></slot></div>' },
+                'sw-page': { template: '<div><slot name="smart-bar-actions"></slot><slot name="content"></slot></div>' },
                 'sw-card-view': slotStub,
+                'sw-button-group': slotStub,
+                'sw-context-button': { template: '<div><slot name="button"></slot><slot></slot></div>' },
+                'sw-context-menu-item': {
+                    props: ['disabled'],
+                    emits: ['click'],
+                    template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot></slot></button>',
+                },
                 'sw-entity-listing': true,
                 'sw-settings-language-add-modal': true,
                 'sw-modal': true,
@@ -62,89 +79,111 @@ async function createWrapper(source: TranslationSource, privileges = ['language.
     return { wrapper, translationService };
 }
 
+function notificationMessages(): string[] {
+    const store = Shopware.Store.get('notification');
+
+    return [...Object.values(store.notifications), ...Object.values(store.growlNotifications)].map(
+        (notification) => notification.message,
+    );
+}
+
 describe('module/sw-settings-language/page/sw-settings-language-list translation source', () => {
     /**
      * @characterization
      */
-    it('offers no snippet version when the installed version has no release package', async () => {
-        const { wrapper } = await createWrapper({ ...newestSource, releasePackage: null });
+    it('offers no translation source when the installation cannot choose one', async () => {
+        const { wrapper } = await createWrapper(behindNewestMinorSource);
 
+        expect(wrapper.find('.sw-settings-language-list__update-snippets-group').exists()).toBe(false);
+    });
+
+    /**
+     * @characterization
+     */
+    it('keeps the update button without a dropdown when the installation is behind the newest minor', async () => {
+        const { wrapper } = await createWrapper(behindNewestMinorSource, { items: [updatableLocale] });
+
+        expect(wrapper.find('.sw-settings-language-list__button-update-snippets').exists()).toBe(true);
         expect(wrapper.find('.sw-settings-language-list__translation-source').exists()).toBe(false);
     });
 
     /**
      * @characterization
      */
-    it('describes that the newest snippets are used', async () => {
+    it('offers both translation sources without available updates', async () => {
         const { wrapper } = await createWrapper(newestSource);
 
-        const card = wrapper.get('.sw-settings-language-list__translation-source');
-        const input = card.get<HTMLInputElement>('input[type="checkbox"]');
+        const updateButton = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__button-update-snippets');
 
-        expect(card.text()).toContain('sw-settings-language.list.translationSource.currentNewest');
-        expect(input.element.checked).toBe(false);
-        expect(input.element.disabled).toBe(false);
+        expect(updateButton.element.disabled).toBe(true);
+        expect(wrapper.get('.sw-settings-language-list__load-newest-translations').text()).toBe(
+            'sw-settings-language.list.translationSource.loadNewest',
+        );
+        expect(wrapper.get('.sw-settings-language-list__load-release-translations').text()).toBe(
+            'sw-settings-language.list.translationSource.loadRelease',
+        );
     });
 
     /**
      * @characterization
      */
-    it('describes the package the snippets are read from', async () => {
-        const { wrapper } = await createWrapper(releaseSource);
-
-        const card = wrapper.get('.sw-settings-language-list__translation-source');
-
-        expect(card.text()).toContain('sw-settings-language.list.translationSource.currentPackage');
-        expect(card.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true);
-    });
-
-    /**
-     * @characterization
-     */
-    it('switches to the release package and shows the new source', async () => {
+    it('loads the translations of the installed release', async () => {
         const { wrapper, translationService } = await createWrapper(newestSource);
-        translationService.getMeta.mockResolvedValue({ builtInLocales: [], source: releaseSource });
 
-        await wrapper.get('.sw-settings-language-list__translation-source input[type="checkbox"]').setValue(true);
+        await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
         await flushPromises();
 
         expect(translationService.setSource).toHaveBeenCalledWith(true);
-        expect(wrapper.get('.sw-settings-language-list__translation-source').text()).toContain(
-            'sw-settings-language.list.translationSource.currentPackage',
-        );
+        expect(notificationMessages()).toContain('sw-settings-language.list.translationSource.loadReleaseSuccess');
     });
 
     /**
      * @characterization
      */
-    it('keeps the previous source when the switch fails', async () => {
+    it('loads the newest translations', async () => {
+        const { wrapper, translationService } = await createWrapper(releaseSource);
+
+        await wrapper.get('.sw-settings-language-list__load-newest-translations').trigger('click');
+        await flushPromises();
+
+        expect(translationService.setSource).toHaveBeenCalledWith(false);
+        expect(notificationMessages()).toContain('sw-settings-language.list.translationSource.loadNewestSuccess');
+    });
+
+    /**
+     * @characterization
+     */
+    it('reports translations that could not be loaded', async () => {
         const { wrapper, translationService } = await createWrapper(newestSource);
         translationService.setSource.mockRejectedValue(new Error('failed'));
 
-        await wrapper.get('.sw-settings-language-list__translation-source input[type="checkbox"]').setValue(true);
+        await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
         await flushPromises();
 
-        const messages = Object.values(Shopware.Store.get('notification').notifications).map(
-            (notification) => notification.message,
-        );
-
-        expect(messages).toContain('sw-settings-language.list.translationSource.switchError');
-        expect(wrapper.get('.sw-settings-language-list__translation-source').text()).toContain(
-            'sw-settings-language.list.translationSource.currentNewest',
-        );
+        expect(notificationMessages()).toContain('sw-settings-language.list.translationSource.loadError');
     });
 
     /**
      * @characterization
      */
-    it.each([
-        ['without the edit privilege', newestSource, []],
-        ['when the release package is enforced', { ...releaseSource, enforced: true }, ['language.editor']],
-    ])('disables the switch %s', async (_, source, privileges) => {
-        const { wrapper } = await createWrapper(source, privileges);
+    it('keeps the update button without a dropdown when the release package is enforced', async () => {
+        const { wrapper } = await createWrapper(
+            { ...releaseSource, enforced: true, selectable: false },
+            { items: [updatableLocale] },
+        );
 
-        const input = wrapper.get<HTMLInputElement>('.sw-settings-language-list__translation-source input[type="checkbox"]');
+        expect(wrapper.find('.sw-settings-language-list__button-update-snippets').exists()).toBe(true);
+        expect(wrapper.find('.sw-settings-language-list__translation-source').exists()).toBe(false);
+    });
 
-        expect(input.element.disabled).toBe(true);
+    /**
+     * @characterization
+     */
+    it('disables the dropdown without the edit privilege', async () => {
+        const { wrapper } = await createWrapper(newestSource, { privileges: [] });
+
+        const dropdown = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__button-translation-source');
+
+        expect(dropdown.element.disabled).toBe(true);
     });
 });

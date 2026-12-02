@@ -39,6 +39,58 @@ class TranslationUpdaterTest extends TestCase
         static::assertSame(['es-ES'], $result->skipped);
     }
 
+    public function testUpdateInstalledSavesTheMetadataOfLoadedLocalesWhenALaterLocaleFails(): void
+    {
+        $installed = $this->metadataCollection(['de-DE' => false, 'es-ES' => false, 'fr-FR' => false]);
+        $updated = $this->metadataCollection(['de-DE' => true, 'es-ES' => true, 'fr-FR' => false], '2026-01-01T00:00:00+00:00');
+
+        $loader = static::createStub(AbstractTranslationLoader::class);
+        $loader->method('load')->willReturnCallback(static function (string $locale): void {
+            if ($locale === 'es-ES') {
+                throw new \RuntimeException('Download failed');
+            }
+        });
+
+        $saved = null;
+        $store = $this->createMock(TranslationMetadataStore::class);
+        $store->method('getLocalMetadata')->willReturn($installed);
+        $store->method('getUpdatedLocalMetadata')->willReturn($updated);
+        $store->expects($this->once())->method('save')->willReturnCallback(static function (MetadataCollection $metadata) use (&$saved): void {
+            $saved = $metadata;
+        });
+
+        try {
+            (new TranslationUpdater($loader, $store))->updateInstalled(Context::createCLIContext());
+            static::fail('Expected the failing download to be thrown');
+        } catch (\RuntimeException $e) {
+            static::assertSame('Download failed', $e->getMessage());
+        }
+
+        static::assertInstanceOf(MetadataCollection::class, $saved);
+        static::assertSame('2026-01-01', $saved->get('de-DE')?->updatedAt->format('Y-m-d'));
+        static::assertSame('2025-08-07', $saved->get('es-ES')?->updatedAt->format('Y-m-d'));
+        static::assertSame('2025-08-07', $saved->get('fr-FR')?->updatedAt->format('Y-m-d'));
+    }
+
+    public function testUpdateInstalledSavesNothingWhenTheFirstLocaleFails(): void
+    {
+        $metadata = $this->metadataCollection(['de-DE' => true]);
+
+        $failure = new \RuntimeException('Download failed');
+
+        $loader = static::createStub(AbstractTranslationLoader::class);
+        $loader->method('load')->willThrowException($failure);
+
+        $store = $this->createMock(TranslationMetadataStore::class);
+        $store->method('getLocalMetadata')->willReturn($metadata);
+        $store->method('getUpdatedLocalMetadata')->willReturn($metadata);
+        $store->expects($this->never())->method('save');
+
+        $this->expectExceptionObject($failure);
+
+        (new TranslationUpdater($loader, $store))->updateInstalled(Context::createCLIContext());
+    }
+
     public function testUpdateInstalledSkipsLoadAndSaveWhenNothingRequiresUpdate(): void
     {
         $metadata = $this->metadataCollection(['de-DE' => false, 'es-ES' => false]);
@@ -240,13 +292,13 @@ class TranslationUpdaterTest extends TestCase
     /**
      * @param array<string, bool> $localesRequiringUpdate keyed by locale, value = isUpdateRequired
      */
-    private function metadataCollection(array $localesRequiringUpdate): MetadataCollection
+    private function metadataCollection(array $localesRequiringUpdate, string $updatedAt = '2025-08-07T11:26:28.974+00:00'): MetadataCollection
     {
         $collection = new MetadataCollection();
         foreach ($localesRequiringUpdate as $locale => $requiresUpdate) {
             $entry = MetadataEntry::create([
                 'locale' => $locale,
-                'updatedAt' => '2025-08-07T11:26:28.974+00:00',
+                'updatedAt' => $updatedAt,
                 'progress' => 100,
             ]);
 

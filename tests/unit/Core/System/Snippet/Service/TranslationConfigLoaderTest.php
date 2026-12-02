@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\Snippet\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -188,6 +189,30 @@ class TranslationConfigLoaderTest extends TestCase
         $loader = new TestableTranslationConfigLoader(new Filesystem(), ['package_files_url' => 'https://example.com/files']);
 
         static::assertSame('https://example.com/files', (string) $loader->load()->packageFilesUrl);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     */
+    #[DataProvider('customRepositoryProvider')]
+    public function testCustomRepositoryIsNotBypassedByTheShippedPackageFiles(array $overrides, ?string $expected): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), $overrides);
+
+        static::assertSame($expected, $loader->load()->packageFilesUrl?->__toString());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, string|null}>
+     */
+    public static function customRepositoryProvider(): iterable
+    {
+        yield 'custom repository' => [['repository_url' => 'https://example.com/repo'], null];
+        yield 'custom metadata' => [['metadata_url' => 'https://example.com/metadata.json'], null];
+        yield 'custom repository with its own package files' => [
+            ['repository_url' => 'https://example.com/repo', 'package_files_url' => 'https://example.com/files'],
+            'https://example.com/files',
+        ];
     }
 
     public function testConfigWithoutPackageFilesUrlHasNoPackageFiles(): void

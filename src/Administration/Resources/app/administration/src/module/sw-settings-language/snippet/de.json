@@ -50,13 +50,12 @@
       "updateSnippetsError": "Die Textbausteine konnten nicht aktualisiert werden.",
       "snippetStatusLoadError": "Die Textbaustein-Updates konnten nicht geladen werden.",
       "translationSource": {
-        "cardTitle": "Textbaustein-Version",
-        "currentNewest": "Aktuell werden die neuesten Textbausteine verwendet.",
-        "currentPackage": "Aktuell werden die Textbausteine von {package} verwendet.",
-        "switchLabel": "Textbausteine von {version} verwenden",
-        "switchHelpText": "Die neuesten Textbausteine können Änderungen enthalten, die Deine Shopware-Version noch nicht unterstützt. Aktiviere diese Option, wenn Texte fehlerhaft angezeigt werden.",
-        "switchSuccess": "Die Textbaustein-Version wurde geändert.",
-        "switchError": "Die Textbaustein-Version konnte nicht geändert werden."
+        "buttonLabel": "Weitere Optionen zum Aktualisieren der Textbausteine",
+        "loadNewest": "Neueste Übersetzungen laden",
+        "loadRelease": "Versions-Übersetzungen laden ({version})",
+        "loadNewestSuccess": "Die neuesten Übersetzungen wurden geladen.",
+        "loadReleaseSuccess": "Die Übersetzungen von {version} wurden geladen.",
+        "loadError": "Die Übersetzungen konnten nicht geladen werden."
       },
       "columnInherit": "Erbt von",
       "columnDefault": "Standard",

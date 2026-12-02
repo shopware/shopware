@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
+use Shopware\Core\Framework\Webhook\Health\EndpointState;
 
 /**
  * @internal
@@ -23,6 +24,8 @@ use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 #[Package('framework')]
 class WebhookOutboxStore
 {
+    public const CANCEL_REASON_ORPHANED = 'webhook_deleted';
+
     public function __construct(
         private readonly Connection $connection,
         private readonly ClockInterface $clock,
@@ -37,6 +40,11 @@ class WebhookOutboxStore
     public function recordNotPermitted(string $webhookId): void
     {
         $this->insertEventLog($webhookId, Uuid::randomBytes(), WebhookEventLogDefinition::STATUS_NOT_PERMITTED, null);
+    }
+
+    public function recordHeldOutboxEntry(OutboxInsert $insert): ?OutboxEntry
+    {
+        return $this->recordOutboxEntryWithStatus($insert, WebhookEventLogDefinition::STATUS_PAUSED);
     }
 
     /**
@@ -238,16 +246,13 @@ class WebhookOutboxStore
 
     public function markSuccess(OutboxEntry $entry, ?DeliveryResponse $response): bool
     {
-        return RetryableTransaction::retryable($this->connection, function () use ($entry, $response): bool {
-            if (!$this->ownsRunningAttempt($entry)) {
-                return false;
-            }
+        return $this->finishRunningAttempt($entry, WebhookEventLogDefinition::STATUS_SUCCESS, $response, deleteDelivery: true);
+    }
 
-            $this->updateEventLog($entry->webhookEventId, WebhookEventLogDefinition::STATUS_SUCCESS, $response);
-            $this->deleteDelivery($entry->webhookEventId);
-
-            return true;
-        });
+    public function markPaused(OutboxEntry $entry, ?DeliveryResponse $response): bool
+    {
+        // A held row gives its attempt back, so trials do not use up its retries.
+        return $this->finishRunningAttempt($entry, WebhookEventLogDefinition::STATUS_PAUSED, $response, giveAttemptBack: true);
     }
 
     /**
@@ -256,25 +261,7 @@ class WebhookOutboxStore
      */
     public function markPendingRetry(OutboxEntry $entry, \DateTimeImmutable $retryAt, ?DeliveryResponse $response): bool
     {
-        return RetryableTransaction::retryable($this->connection, function () use ($entry, $retryAt, $response): bool {
-            if (!$this->ownsRunningAttempt($entry)) {
-                return false;
-            }
-
-            $this->updateEventLog($entry->webhookEventId, WebhookEventLogDefinition::STATUS_PENDING_RETRY, $response);
-
-            $this->connection->executeStatement(
-                'UPDATE webhook_delivery SET delivery_status = :status, next_retry_at = :nextRetryAt, updated_at = :now WHERE webhook_event_log_id = :id',
-                [
-                    'status' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
-                    'nextRetryAt' => $retryAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-                    'now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-                    'id' => Uuid::fromHexToBytes($entry->webhookEventId),
-                ]
-            );
-
-            return true;
-        });
+        return $this->finishRunningAttempt($entry, WebhookEventLogDefinition::STATUS_PENDING_RETRY, $response, nextRetryAt: $retryAt);
     }
 
     /**
@@ -287,38 +274,12 @@ class WebhookOutboxStore
      */
     public function resetForRetry(OutboxEntry $entry, ?DeliveryResponse $response): bool
     {
-        return RetryableTransaction::retryable($this->connection, function () use ($entry, $response): bool {
-            if (!$this->ownsRunningAttempt($entry)) {
-                return false;
-            }
-
-            $this->updateEventLog($entry->webhookEventId, WebhookEventLogDefinition::STATUS_QUEUED, $response);
-
-            $this->connection->executeStatement(
-                'UPDATE webhook_delivery SET delivery_status = :status, updated_at = :now WHERE webhook_event_log_id = :id',
-                [
-                    'status' => WebhookEventLogDefinition::STATUS_QUEUED,
-                    'now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-                    'id' => Uuid::fromHexToBytes($entry->webhookEventId),
-                ]
-            );
-
-            return true;
-        });
+        return $this->finishRunningAttempt($entry, WebhookEventLogDefinition::STATUS_QUEUED, $response);
     }
 
     public function markFailed(OutboxEntry $entry, ?DeliveryResponse $response): bool
     {
-        return RetryableTransaction::retryable($this->connection, function () use ($entry, $response): bool {
-            if (!$this->ownsRunningAttempt($entry)) {
-                return false;
-            }
-
-            $this->updateEventLog($entry->webhookEventId, WebhookEventLogDefinition::STATUS_FAILED, $response);
-            $this->deleteDelivery($entry->webhookEventId);
-
-            return true;
-        });
+        return $this->finishRunningAttempt($entry, WebhookEventLogDefinition::STATUS_FAILED, $response, deleteDelivery: true);
     }
 
     /**
@@ -416,8 +377,9 @@ class WebhookOutboxStore
 
     /**
      * Resets RUNNING rows in the partition with `last_attempt_at` older than
-     * `$staleAfterSeconds` back to PENDING_RETRY. Return value is the multi-table affected
-     * count; assertions should check row state, not the count.
+     * `$staleAfterSeconds` back to PENDING_RETRY, except for DEGRADED webhooks, whose rows are held again.
+     * Return value is the multi-table affected count of the PENDING_RETRY reset; assertions should check row
+     * state, not the count.
      */
     public function resetRunningForPartition(string $partitionKey, int $staleAfterSeconds): int
     {
@@ -431,9 +393,65 @@ class WebhookOutboxStore
         // under InnoDB depending on the optimizer plan. Wrap in RetryableTransaction so
         // InnoDB aborts are retried in-place instead of bubbling into the receiver's
         // consecutive-deadlock fuse.
-        return RetryableTransaction::retryable(
-            $this->connection,
-            fn (): int => (int) $this->connection->executeStatement(
+        return RetryableTransaction::retryable($this->connection, function () use ($partitionKey, $nowFormatted, $now, $cutoff): int {
+            $stale = [
+                'pk' => $partitionKey,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+                'cutoff' => $cutoff,
+            ];
+
+            // Narrow before locking to avoid pinning unrelated health rows.
+            /** @var list<string> $suspectedIds */
+            $suspectedIds = $this->connection->fetchFirstColumn(
+                'SELECT DISTINCT wh.webhook_id
+                 FROM webhook_delivery d
+                 JOIN webhook_health wh ON wh.webhook_id = d.webhook_id
+                 WHERE d.partition_key = :pk AND d.delivery_status = :running
+                   AND d.last_attempt_at <= :cutoff AND wh.endpoint_state IN (:states)',
+                [...$stale, 'states' => [EndpointState::Degraded->value]],
+                ['states' => ArrayParameterType::STRING]
+            );
+
+            $lockedStates = [];
+            if ($suspectedIds !== []) {
+                // Recheck under the health lock so a concurrent recovery wins.
+                /** @var list<array{webhook_id: string, endpoint_state: string}> $lockedStates */
+                $lockedStates = $this->connection->fetchAllAssociative(
+                    'SELECT webhook_id, endpoint_state FROM webhook_health WHERE webhook_id IN (:ids) FOR UPDATE',
+                    ['ids' => $suspectedIds],
+                    ['ids' => ArrayParameterType::BINARY]
+                );
+            }
+
+            $degradedIds = array_column(
+                array_filter($lockedStates, static fn (array $row): bool => $row['endpoint_state'] === EndpointState::Degraded->value),
+                'webhook_id'
+            );
+            if ($degradedIds !== []) {
+                $this->connection->executeStatement(
+                    'UPDATE webhook_delivery d
+                     JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+                     SET d.delivery_status = :paused,
+                         d.updated_at = :now,
+                         el.delivery_status = :paused,
+                         el.timestamp = :ts
+                     WHERE d.partition_key = :pk AND d.delivery_status = :running
+                       AND d.last_attempt_at <= :cutoff AND d.webhook_id IN (:ids)
+                       AND el.delivery_status NOT IN (:successStatus, :failedStatus)',
+                    [
+                        ...$stale,
+                        'ids' => $degradedIds,
+                        'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                        'now' => $nowFormatted,
+                        'ts' => $now->getTimestamp(),
+                        'successStatus' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                        'failedStatus' => WebhookEventLogDefinition::STATUS_FAILED,
+                    ],
+                    ['ids' => ArrayParameterType::BINARY]
+                );
+            }
+
+            return (int) $this->connection->executeStatement(
                 'UPDATE webhook_delivery d
                  JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
                  SET d.delivery_status = :new,
@@ -455,12 +473,261 @@ class WebhookOutboxStore
                     'successStatus' => WebhookEventLogDefinition::STATUS_SUCCESS,
                     'failedStatus' => WebhookEventLogDefinition::STATUS_FAILED,
                 ]
-            )
+            );
+        });
+    }
+
+    /**
+     * Holds the webhook's deliverable rows. Updates both status mirrors atomically so no row remains claimable
+     * mid-transition. Runs in the caller's transaction.
+     */
+    public function holdDeliverableRows(string $webhookId): void
+    {
+        $this->flipDeliveryStatus(
+            'd.webhook_id = :id AND d.delivery_status IN (:queued, :pendingRetry)',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+            ],
+            WebhookEventLogDefinition::STATUS_PAUSED
         );
     }
 
     /**
-     * @param WebhookEventLogDefinition::STATUS_QUEUED|WebhookEventLogDefinition::STATUS_RUNNING $initialStatus
+     * Resumes the webhook's held rows. Updates both status mirrors atomically to preserve claim order. Runs in the
+     * caller's transaction.
+     */
+    public function resumeHeldRows(string $webhookId): void
+    {
+        $this->flipDeliveryStatus(
+            'd.webhook_id = :id AND d.delivery_status = :paused',
+            ['id' => Uuid::fromHexToBytes($webhookId), 'paused' => WebhookEventLogDefinition::STATUS_PAUSED],
+            WebhookEventLogDefinition::STATUS_PENDING_RETRY
+        );
+    }
+
+    /**
+     * The caller owns the transaction and health-row lock.
+     *
+     * @return int|null the released delivery row's id, or null when nothing was held
+     */
+    public function releaseOneTrialLocked(string $webhookId): ?int
+    {
+        $deliveryId = $this->connection->fetchOne(
+            'SELECT d.id
+             FROM webhook_delivery d
+             JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+             WHERE d.webhook_id = :id AND d.delivery_status = :paused
+               AND el.delivery_status NOT IN (:success, :failed)
+             ORDER BY d.id ASC
+             LIMIT 1
+             FOR UPDATE',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+
+        if ($deliveryId === false) {
+            return null;
+        }
+
+        $this->flipDeliveryStatus('d.id = :deliveryId', ['deliveryId' => $deliveryId], WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+
+        return (int) $deliveryId;
+    }
+
+    /**
+     * ON DELETE SET NULL leaves held rows unroutable; update and delete them atomically.
+     */
+    public function cancelOrphanedHeldRows(): void
+    {
+        RetryableTransaction::retryable($this->connection, function (): void {
+            $now = $this->clock->now();
+
+            $this->connection->executeStatement(
+                'UPDATE webhook_event_log el
+                 JOIN webhook_delivery d ON d.webhook_event_log_id = el.id
+                 SET el.delivery_status = :failed,
+                     el.failure_reason  = :reason,
+                     el.timestamp       = :ts
+                 WHERE d.webhook_id IS NULL
+                   AND d.delivery_status = :paused
+                   AND el.delivery_status NOT IN (:success, :failed)',
+                [
+                    'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+                    'reason' => self::CANCEL_REASON_ORPHANED,
+                    'ts' => $now->getTimestamp(),
+                    'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                    'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                ]
+            );
+
+            $this->connection->executeStatement(
+                'DELETE FROM webhook_delivery
+                 WHERE webhook_id IS NULL AND delivery_status = :paused',
+                ['paused' => WebhookEventLogDefinition::STATUS_PAUSED]
+            );
+        });
+    }
+
+    /**
+     * Excludes outbox rows already completed by a legacy worker during a rolling deployment.
+     */
+    public function hasClaimableOrRunningRows(string $webhookId): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT 1 FROM webhook_delivery d
+             JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+             WHERE d.webhook_id = :id
+               AND d.delivery_status IN (:queued, :pendingRetry, :running)
+               AND el.delivery_status NOT IN (:success, :failed)
+             LIMIT 1',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+    }
+
+    /**
+     * Whether a row runs or a deliverable row is due now. Excludes outbox rows already completed by a legacy worker.
+     */
+    public function hasDueOrRunningRows(string $webhookId): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT 1 FROM webhook_delivery d
+             JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+             WHERE d.webhook_id = :id
+               AND (
+                   d.delivery_status IN (:queued, :running)
+                   OR (d.delivery_status = :pendingRetry AND (d.next_retry_at IS NULL OR d.next_retry_at <= :now))
+               )
+               AND el.delivery_status NOT IN (:success, :failed)
+             LIMIT 1',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                'now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+    }
+
+    /**
+     * Makes the oldest deliverable row whose retry is not due yet due now; nothing else of the row changes. The
+     * caller owns the transaction and health-row lock.
+     *
+     * @return int|null the row's id, or null when no row waits for its retry
+     */
+    public function pullForwardOldestWaitingRow(string $webhookId): ?int
+    {
+        $now = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+
+        $deliveryId = $this->connection->fetchOne(
+            'SELECT d.id
+             FROM webhook_delivery d
+             JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+             WHERE d.webhook_id = :id AND d.delivery_status = :pendingRetry AND d.next_retry_at > :now
+               AND el.delivery_status NOT IN (:success, :failed)
+             ORDER BY d.id ASC
+             LIMIT 1
+             FOR UPDATE',
+            [
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                'now' => $now,
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+
+        if ($deliveryId === false) {
+            return null;
+        }
+
+        $this->connection->executeStatement(
+            'UPDATE webhook_delivery SET next_retry_at = :now WHERE id = :deliveryId',
+            ['now' => $now, 'deliveryId' => $deliveryId]
+        );
+
+        return (int) $deliveryId;
+    }
+
+    /**
+     * Transaction ownership stays with callers to preserve the health-to-delivery lock order.
+     */
+    public function ownsRunningAttempt(OutboxEntry $entry): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT 1
+             FROM webhook_delivery
+             WHERE webhook_event_log_id = :id
+               AND id = :sequence
+               AND execution_count = :executionCount
+               AND delivery_status = :status
+             FOR UPDATE',
+            [
+                'id' => Uuid::fromHexToBytes($entry->webhookEventId),
+                'sequence' => $entry->sequence,
+                'executionCount' => $entry->executionCount,
+                'status' => WebhookEventLogDefinition::STATUS_RUNNING,
+            ],
+            [
+                'sequence' => Types::INTEGER,
+                'executionCount' => Types::INTEGER,
+            ]
+        );
+    }
+
+    /**
+     * Moves the matching non-terminal deliveries and their event-log rows to $status together. A row moved to
+     * PENDING_RETRY is due at once.
+     *
+     * @param array<string, mixed> $params parameters referenced by $deliveryPredicate
+     */
+    private function flipDeliveryStatus(string $deliveryPredicate, array $params, string $status): void
+    {
+        $now = $this->clock->now();
+        $dueNow = $status === WebhookEventLogDefinition::STATUS_PENDING_RETRY ? 'd.next_retry_at = :now,' : '';
+
+        $this->connection->executeStatement(
+            \sprintf(
+                'UPDATE webhook_delivery d
+                 JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+                 SET d.delivery_status = :status,
+                     %s
+                     d.updated_at = :now,
+                     el.delivery_status = :status,
+                     el.timestamp = :ts
+                 WHERE %s
+                   AND el.delivery_status NOT IN (:success, :failed)',
+                $dueNow,
+                $deliveryPredicate
+            ),
+            [
+                ...$params,
+                'status' => $status,
+                'now' => $now->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'ts' => $now->getTimestamp(),
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+    }
+
+    /**
+     * @param WebhookEventLogDefinition::STATUS_QUEUED|WebhookEventLogDefinition::STATUS_RUNNING|WebhookEventLogDefinition::STATUS_PAUSED $initialStatus
      */
     private function recordOutboxEntryWithStatus(OutboxInsert $insert, string $initialStatus): ?OutboxEntry
     {
@@ -583,32 +850,50 @@ class WebhookOutboxStore
         return $affected > 0;
     }
 
-    /**
-     * True only if the row is still RUNNING with the same (sequence, execution_count)
-     * the caller got from markRunning(). A stuck worker whose lease was stolen and
-     * re-claimed under a higher execution_count will get false and back off here.
-     */
-    private function ownsRunningAttempt(OutboxEntry $entry): bool
-    {
-        return (bool) $this->connection->fetchOne(
-            'SELECT 1
-             FROM webhook_delivery
-             WHERE webhook_event_log_id = :id
-               AND id = :sequence
-               AND execution_count = :executionCount
-               AND delivery_status = :status
-             FOR UPDATE',
-            [
+    private function finishRunningAttempt(
+        OutboxEntry $entry,
+        string $status,
+        ?DeliveryResponse $response,
+        ?\DateTimeImmutable $nextRetryAt = null,
+        bool $giveAttemptBack = false,
+        bool $deleteDelivery = false,
+    ): bool {
+        return RetryableTransaction::retryable($this->connection, function () use ($entry, $status, $response, $nextRetryAt, $giveAttemptBack, $deleteDelivery): bool {
+            if (!$this->ownsRunningAttempt($entry)) {
+                return false;
+            }
+
+            $this->updateEventLog($entry->webhookEventId, $status, $response);
+
+            if ($deleteDelivery) {
+                $this->deleteDelivery($entry->webhookEventId);
+
+                return true;
+            }
+
+            $set = 'delivery_status = :status, updated_at = :now';
+            $params = [
+                'status' => $status,
+                'now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 'id' => Uuid::fromHexToBytes($entry->webhookEventId),
-                'sequence' => $entry->sequence,
-                'executionCount' => $entry->executionCount,
-                'status' => WebhookEventLogDefinition::STATUS_RUNNING,
-            ],
-            [
-                'sequence' => Types::INTEGER,
-                'executionCount' => Types::INTEGER,
-            ]
-        );
+            ];
+
+            if ($nextRetryAt !== null) {
+                $set .= ', next_retry_at = :nextRetryAt';
+                $params['nextRetryAt'] = $nextRetryAt->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+            }
+
+            if ($giveAttemptBack) {
+                $set .= ', execution_count = GREATEST(execution_count, 1) - 1';
+            }
+
+            $this->connection->executeStatement(
+                'UPDATE webhook_delivery SET ' . $set . ' WHERE webhook_event_log_id = :id',
+                $params
+            );
+
+            return true;
+        });
     }
 
     private function deleteDelivery(string $eventLogId): void

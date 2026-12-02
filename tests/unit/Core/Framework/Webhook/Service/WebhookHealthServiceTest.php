@@ -5,10 +5,12 @@ namespace Shopware\Tests\Unit\Core\Framework\Webhook\Service;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Webhook\Health\HealthConfig;
+use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
-use Shopware\Core\Framework\Webhook\WebhookFailureStrategy;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -17,99 +19,49 @@ use Shopware\Core\Framework\Webhook\WebhookFailureStrategy;
 #[CoversClass(WebhookHealthService::class)]
 class WebhookHealthServiceTest extends TestCase
 {
-    public function testRecordTerminalFailureIsNoOpWhenWebhookNotFound(): void
+    public function testAFailingTickJobDoesNotStopTheLaterJobs(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAssociative')
-            ->willReturn(false);
+        $exception = new \RuntimeException('stranded holds blew up');
 
-        $connection->expects($this->never())
-            ->method('update');
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturnCallback(static function (string $sql) use ($exception): array {
+            if (str_contains($sql, 'LEFT JOIN webhook_health')) {
+                throw $exception;
+            }
 
-        $service = new WebhookHealthService($connection);
-        $service->recordFailure(Uuid::randomHex(), WebhookFailureStrategy::DisableOnThreshold);
+            return [];
+        });
+
+        $outboxStore = $this->createMock(WebhookOutboxStore::class);
+        $outboxStore->expects($this->once())->method('cancelOrphanedHeldRows');
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('error')
+            ->with('Webhook health tick job failed: {job}', ['job' => 'stranded holds', 'exception' => $exception]);
+
+        static::assertFalse($this->createService($outboxStore, $logger, $connection)->tick());
     }
 
-    public function testRecordTerminalFailureIsNoOpWhenWebhookInactive(): void
+    public function testACleanTickReportsSuccess(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAssociative')
-            ->willReturn(['active' => 0, 'error_count' => 3]);
+        $outboxStore = $this->createMock(WebhookOutboxStore::class);
+        $outboxStore->expects($this->once())->method('cancelOrphanedHeldRows');
 
-        $connection->expects($this->never())
-            ->method('update');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('error');
 
-        $service = new WebhookHealthService($connection);
-        $service->recordFailure(Uuid::randomHex(), WebhookFailureStrategy::DisableOnThreshold);
+        static::assertTrue($this->createService($outboxStore, $logger)->tick());
     }
 
-    public function testRecordTerminalFailureIncrementsBelowThreshold(): void
+    private function createService(WebhookOutboxStore $outboxStore, LoggerInterface $logger, ?Connection $connection = null): WebhookHealthService
     {
-        $webhookId = Uuid::randomHex();
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAssociative')
-            ->willReturn(['active' => 1, 'error_count' => 2]);
-
-        $connection->expects($this->once())
-            ->method('update')
-            ->with('webhook', ['error_count' => 3], ['id' => Uuid::fromHexToBytes($webhookId)]);
-
-        $service = new WebhookHealthService($connection);
-        $service->recordFailure($webhookId, WebhookFailureStrategy::DisableOnThreshold);
-    }
-
-    public function testRecordTerminalFailureDeactivatesAtThresholdWithDisableStrategy(): void
-    {
-        $webhookId = Uuid::randomHex();
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAssociative')
-            ->willReturn(['active' => 1, 'error_count' => WebhookFailureStrategy::MAX_ERROR_COUNT - 1]);
-
-        $connection->expects($this->once())
-            ->method('update')
-            ->with('webhook', ['error_count' => 0, 'active' => 0], ['id' => Uuid::fromHexToBytes($webhookId)]);
-
-        $service = new WebhookHealthService($connection);
-        $service->recordFailure($webhookId, WebhookFailureStrategy::DisableOnThreshold);
-    }
-
-    public function testRecordTerminalFailureKeepsActiveWithIgnoreStrategyAboveThreshold(): void
-    {
-        $webhookId = Uuid::randomHex();
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('fetchAssociative')
-            ->willReturn(['active' => 1, 'error_count' => WebhookFailureStrategy::MAX_ERROR_COUNT + 5]);
-
-        $connection->expects($this->once())
-            ->method('update')
-            ->with(
-                'webhook',
-                ['error_count' => WebhookFailureStrategy::MAX_ERROR_COUNT + 6],
-                ['id' => Uuid::fromHexToBytes($webhookId)]
-            );
-
-        $service = new WebhookHealthService($connection);
-        $service->recordFailure($webhookId, WebhookFailureStrategy::Ignore);
-    }
-
-    public function testResetErrorCount(): void
-    {
-        $webhookId = Uuid::randomHex();
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
-            ->method('update')
-            ->with('webhook', ['error_count' => 0], ['id' => Uuid::fromHexToBytes($webhookId)]);
-
-        $service = new WebhookHealthService($connection);
-        $service->resetErrorCount($webhookId);
+        return new WebhookHealthService(
+            $connection ?? static::createStub(Connection::class),
+            $outboxStore,
+            new HealthConfig([300, 600], 5, 3, 7),
+            new MockClock('2026-07-02 12:00:00'),
+            $logger,
+        );
     }
 }

@@ -344,6 +344,14 @@ export default {
                 return;
             }
 
+            if (!ruleId) {
+                this.priceGroup.prices.forEach((shippingPrice) => {
+                    shippingPrice.ruleId = null;
+                    shippingPrice.rule = null;
+                });
+                return;
+            }
+
             this.ruleRepository.get(ruleId, Context.api).then((rule) => {
                 this.priceGroup.prices.forEach((shippingPrice) => {
                     shippingPrice.ruleId = ruleId;
@@ -361,6 +369,12 @@ export default {
             // when the priceGroup is new and the user has chosen a custom rule for this group.
             if (!shippingPrice) {
                 shippingPrice = this.priceGroup.prices[0];
+            }
+
+            if (!ruleId) {
+                shippingPrice.calculationRuleId = null;
+                shippingPrice.calculationRule = null;
+                return;
             }
 
             // Next tick is necessary because otherwise the modal can not be removed from the dom, since it is moved

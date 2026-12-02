@@ -410,12 +410,11 @@ export default {
 
                     const apiError = error?.response?.data?.errors?.[0];
                     const messageKey = `global.error-codes.${apiError?.code}`;
-                    const translated = apiError ? this.$t(messageKey, apiError.meta?.parameters ?? {}) : messageKey;
 
                     this.createNotificationError({
                         message:
-                            translated !== messageKey
-                                ? translated
+                            apiError && this.$te(messageKey)
+                                ? this.$t(messageKey, apiError.meta?.parameters ?? {})
                                 : this.$t('sw-product.variations.generatedListMessageGenerateError'),
                     });
                 });

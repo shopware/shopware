@@ -82,6 +82,27 @@ function createBadRequestError(apiError) {
     });
 }
 
+function createDuplicateNumberError() {
+    return createBadRequestError({
+        status: '400',
+        code: 'CONTENT__DUPLICATE_PRODUCT_NUMBER',
+        title: 'Bad Request',
+        detail: 'Product with number "SW10000.1" already exists.',
+        meta: { parameters: { number: 'SW10000.1' } },
+    });
+}
+
+function createTranslateMocks() {
+    const i18n = createI18n({
+        legacy: false,
+        locale: 'en-GB',
+        missingWarn: false,
+        messages: { 'en-GB': globalSnippets },
+    });
+
+    return { $t: i18n.global.t, $te: i18n.global.te };
+}
+
 function createQueueItem() {
     return {
         id: '018f1c0a6b7e7d3c9a4e5f6a7b8c9d0e',
@@ -95,6 +116,10 @@ function createQueueItem() {
 describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-variant-generation generateVariants', () => {
     beforeAll(() => {
         Shopware.Service().register('syncService', () => ({ httpClient: {} }));
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
     it('should save the configurator settings, restrictions and listing config before the variants', async () => {
@@ -210,13 +235,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         {
             expected: 'translated',
             failure: 'the product number is already assigned',
-            error: createBadRequestError({
-                status: '400',
-                code: 'CONTENT__DUPLICATE_PRODUCT_NUMBER',
-                title: 'Bad Request',
-                detail: 'Product with number "SW10000.1" already exists.',
-                meta: { parameters: { number: 'SW10000.1' } },
-            }),
+            error: createDuplicateNumberError(),
             message: 'Product No. "SW10000.1" is already assigned.',
         },
         {
@@ -237,13 +256,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             message: 'sw-product.variations.generatedListMessageGenerateError',
         },
     ])('should show the $expected error notification when $failure', async ({ error, message }) => {
-        const i18n = createI18n({
-            legacy: false,
-            locale: 'en-GB',
-            missingWarn: false,
-            messages: { 'en-GB': globalSnippets },
-        });
-        const wrapper = await createWrapper(createConfiguratorSettings(), { $t: i18n.global.t });
+        const wrapper = await createWrapper(createConfiguratorSettings(), createTranslateMocks());
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
 
         await wrapper.setData({

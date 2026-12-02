@@ -83,10 +83,10 @@ class ServiceLifecycle
     /**
      * Whether {@see install()} would convert an installed app of the same name into this service.
      */
-    public function convertsAppOnInstall(ServiceEntry $entry): bool
+    public function convertsAppOnInstall(ServiceEntry $entry, ?string $shopwareVersion = null): bool
     {
         try {
-            $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo();
+            $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo($shopwareVersion);
         } catch (ServiceException) {
             return false;
         }

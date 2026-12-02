@@ -486,6 +486,19 @@ class ServiceLifecycleTest extends TestCase
         static::assertFalse($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry));
     }
 
+    public function testConvertsAppOnInstallAsksForTheGivenShopwareVersion(): void
+    {
+        $client = $this->createMock(ServiceClient::class);
+        $client->expects($this->once())->method('latestAppInfo')->with('6.7.0.0')->willReturn($this->appInfo);
+        $factory = static::createStub(ServiceClientFactory::class);
+        $factory->method('newFor')->willReturn($client);
+
+        $this->requirementsMet(true);
+        $this->expectNothingIsInstalled();
+
+        static::assertTrue($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry, '6.7.0.0'));
+    }
+
     public function testInstallDoesNotActivateIfRegistryEntrySpecifiesNotTo(): void
     {
         $entry = new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/service/lifecycle/choose-app', false, ServiceStatus::ACTIVE);

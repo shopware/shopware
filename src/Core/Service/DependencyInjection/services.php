@@ -204,6 +204,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SystemUpdateSubscriber::class)
         ->args([
             service(LifecycleManager::class),
+            service(AllServiceInstaller::class),
             service('logger'),
         ])
         ->tag('kernel.event_subscriber');

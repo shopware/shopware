@@ -52,7 +52,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
     {
         $entry = new ServiceEntry('TestApp', 'TestApp', 'https://www.testapp.com', '/', true, ServiceStatus::ACTIVE);
         $this->serviceRegistryClient->expects($this->once())->method('getActive')->willReturn([$entry]);
-        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry)->willReturn(true);
+        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry, '6.7.0.0')->willReturn(true);
 
         $event = $this->dispatch();
 
@@ -67,7 +67,7 @@ class ExtensionCompatibilitiesResolvedSubscriberTest extends TestCase
     {
         $entry = new ServiceEntry('TestApp', 'TestApp', 'https://www.testapp.com', '/', true, ServiceStatus::ACTIVE);
         $this->serviceRegistryClient->expects($this->once())->method('getActive')->willReturn([$entry]);
-        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry)->willReturn(false);
+        $this->serviceLifecycle->expects($this->once())->method('convertsAppOnInstall')->with($entry, '6.7.0.0')->willReturn(false);
 
         $this->assertCompatibilityUnchanged($this->dispatch());
     }

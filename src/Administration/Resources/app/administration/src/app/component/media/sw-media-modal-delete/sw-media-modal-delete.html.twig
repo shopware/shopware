@@ -12,6 +12,7 @@
         <sw-media-quickinfo-usage
             :item="mediaQuickInfo"
             router-link-target="_blank"
+            :show-extension-point="false"
         />
     </div>
     <div v-if="mediaInUsages && mediaInUsages.length > 0">
@@ -28,6 +29,11 @@
             :show-context-menu-button="false"
         />
     </div>
+
+    {% block sw_media_modal_delete_usage_extension %}
+    <sw-extension-component-section position-identifier="sw-media-modal-delete-usage" />
+    {% endblock %}
+
     <p v-html="$sanitize(snippets.deleteMessage)"></p>
     {% endblock %}
 

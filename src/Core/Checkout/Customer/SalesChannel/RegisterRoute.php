@@ -603,6 +603,7 @@ class RegisterRoute extends AbstractRegisterRoute
             ->select('LOWER(HEX(bound_sales_channel_id)) as bound_sales_channel_id')
             ->from('customer')
             ->where($query->expr()->eq('email', $query->createPositionalParameter($email)))
+            ->andWhere('guest = 0')
             ->executeQuery()
             ->fetchAllAssociative();
 

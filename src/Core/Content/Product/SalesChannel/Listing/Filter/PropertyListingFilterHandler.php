@@ -153,7 +153,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         }
 
         $reduceAggregations = RequestParamHelper::get($request, 'reduce-aggregations') !== null;
-        $selectedOptions = $this->fetchSelectedOptions($ids, $reduceAggregations);
+        $selectedOptions = $this->fetchSelectedOptions($ids, forGroupBuckets: $reduceAggregations);
         $groupOrFilters = $this->buildGroupOrFilters($selectedOptions);
         $postFilter = new AndFilter(array_values($groupOrFilters));
 
@@ -252,11 +252,11 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *
      * @return list<array<string, mixed>>
      */
-    private function fetchSelectedOptions(array $ids, bool $withGroupFlags): array
+    private function fetchSelectedOptions(array $ids, bool $forGroupBuckets): array
     {
-        $groupFlags = '';
-        if ($withGroupFlags) {
-            $groupFlags = ',
+        $groupBucketColumns = '';
+        if ($forGroupBuckets) {
+            $groupBucketColumns = ',
                 (SELECT property_group.filterable FROM property_group WHERE property_group.id = property_group_option.property_group_id) AS filterable,
                 NOT EXISTS (
                     SELECT 1 FROM property_group_option AS group_option
@@ -271,7 +271,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         }
 
         return $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupFlags . '
+            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupBucketColumns . '
              FROM property_group_option
              WHERE id IN (:ids)',
             ['ids' => Uuid::fromHexToBytesList($ids)],

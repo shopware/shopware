@@ -1,5 +1,5 @@
 {% set currencyIsoCode = order.currency.isoCode %}
-{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},
+{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.displayName|default(order.orderCustomer.firstName ~ ' ' ~ order.orderCustomer.lastName) }},
 
 We have received your order from {{ order.orderDateTime|format_datetime('medium', 'short', locale='en-GB') }}.
 

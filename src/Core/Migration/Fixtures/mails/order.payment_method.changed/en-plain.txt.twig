@@ -1,4 +1,4 @@
-{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},
+{{ order.orderCustomer.salutation.translated.letterName|default('Hello') }} {{ order.orderCustomer.displayName|default(order.orderCustomer.firstName ~ ' ' ~ order.orderCustomer.lastName) }},
 
 We confirm that the payment method for your order has been successfully changed.
 

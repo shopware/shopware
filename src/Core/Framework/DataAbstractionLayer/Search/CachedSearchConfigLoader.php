@@ -4,12 +4,15 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Search;
 
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
 /**
  * @final
+ *
+ * @deprecated tag:v6.8.0 - Use the SearchConfigLoader service, which memoizes configuration without a persistent cache.
  *
  * @phpstan-import-type SearchConfig from SearchConfigLoader
  */
@@ -26,6 +29,10 @@ class CachedSearchConfigLoader extends SearchConfigLoader
         private readonly CacheInterface $cache,
         private readonly CacheTagCollector $cacheTagCollector
     ) {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
+        );
     }
 
     /**
@@ -33,6 +40,11 @@ class CachedSearchConfigLoader extends SearchConfigLoader
      */
     public function load(Context $context): array
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', SearchConfigLoader::class)
+        );
+
         $this->cacheTagCollector->addTag(self::CACHE_KEY);
 
         $key = self::CACHE_KEY . '-' . implode('-', $context->getLanguageIdChain());

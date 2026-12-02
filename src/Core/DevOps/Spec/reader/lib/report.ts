@@ -1,6 +1,5 @@
 import type { Report, Spec, SpecStatus } from '../../core/model.ts';
 import { isBinding, rulesWithoutExample, uncoveredExamples } from '../../core/model.ts';
-import type { BadgeVariant } from './markdown.ts';
 
 export function coverage(report: Report, spec: Spec): { verified: number; total: number } {
     const total = spec.examples.length;
@@ -22,6 +21,9 @@ export function gapCount(report: Report): number {
         report.specs.reduce((sum, spec) => sum + spec.openQuestions.length, 0)
     );
 }
+
+/** The variants of Meteor's badge and status dot that the reader uses */
+export type BadgeVariant = 'neutral' | 'info' | 'attention' | 'critical' | 'positive';
 
 export const STATUS_VARIANTS: Record<SpecStatus, BadgeVariant> = {
     exploring: 'info',

@@ -3,15 +3,14 @@ import type { Plugin } from 'vite';
 import { check } from '../core/check.ts';
 import { defaultOptions } from '../core/config.ts';
 import type { Report } from '../core/model.ts';
+import { SPECS_CHANGED_EVENT, type SpecsChangedEvent } from './events.ts';
 
 export interface ReaderPayload {
     report: Report;
     /** Link template for files in the repository, with `{path}` and `{line}` placeholders */
-    sourceUrl: string;
+    sourceUrlTemplate: string;
     generatedAt: string;
 }
-
-export const SPECS_CHANGED_EVENT = 'specs:changed';
 
 const DEFAULT_SOURCE_URL = 'https://github.com/shopware/shopware/blob/trunk/{path}#L{line}';
 
@@ -23,7 +22,7 @@ const DEFAULT_SOURCE_URL = 'https://github.com/shopware/shopware/blob/trunk/{pat
  */
 export function specModel(projectDir: string): Plugin {
     const options = defaultOptions(projectDir);
-    const sourceUrl = process.env.SPEC_READER_SOURCE_URL ?? DEFAULT_SOURCE_URL;
+    const sourceUrlTemplate = process.env.SPEC_READER_SOURCE_URL ?? DEFAULT_SOURCE_URL;
     let payload: ReaderPayload | null = null;
 
     return {
@@ -37,11 +36,8 @@ export function specModel(projectDir: string): Plugin {
                 }
 
                 payload = null;
-                server.ws.send({
-                    type: 'custom',
-                    event: SPECS_CHANGED_EVENT,
-                    data: { file: relative(projectDir, file).split(sep).join('/') },
-                });
+                const data: SpecsChangedEvent = { file: relative(projectDir, file).split(sep).join('/') };
+                server.ws.send({ type: 'custom', event: SPECS_CHANGED_EVENT, data });
             };
 
             server.watcher.on('add', invalidate);
@@ -54,7 +50,7 @@ export function specModel(projectDir: string): Plugin {
                 }
 
                 try {
-                    payload ??= { report: check(options), sourceUrl, generatedAt: new Date().toISOString() };
+                    payload ??= { report: check(options), sourceUrlTemplate, generatedAt: new Date().toISOString() };
                     response.setHeader('Content-Type', 'application/json');
                     response.end(JSON.stringify(payload));
                 } catch (error) {

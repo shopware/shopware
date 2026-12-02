@@ -601,10 +601,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@npm:storefront run storybook"
         ],
-        "spec:check": "test -d src/Core/DevOps/Spec/node_modules || npm --prefix src/Core/DevOps/Spec ci --no-audit --no-fund --loglevel=error; node src/Core/DevOps/Spec/cli/spec-check.ts",
+        "spec:check": "(cmp -s src/Core/DevOps/Spec/package-lock.json src/Core/DevOps/Spec/node_modules/.installed-lock.json || (npm --prefix src/Core/DevOps/Spec ci --no-audit --no-fund --loglevel=error && cp src/Core/DevOps/Spec/package-lock.json src/Core/DevOps/Spec/node_modules/.installed-lock.json)) && node src/Core/DevOps/Spec/cli/spec-check.ts",
         "spec:reader": [
             "Composer\\Config::disableProcessTimeout",
-            "test -d src/Core/DevOps/Spec/node_modules || npm --prefix src/Core/DevOps/Spec ci --no-audit --no-fund --loglevel=error; npm --prefix src/Core/DevOps/Spec run reader"
+            "(cmp -s src/Core/DevOps/Spec/package-lock.json src/Core/DevOps/Spec/node_modules/.installed-lock.json || (npm --prefix src/Core/DevOps/Spec ci --no-audit --no-fund --loglevel=error && cp src/Core/DevOps/Spec/package-lock.json src/Core/DevOps/Spec/node_modules/.installed-lock.json)) && npm --prefix src/Core/DevOps/Spec run reader"
         ],
         "stylelint": [
             "@stylelint:admin src/**/*.scss",

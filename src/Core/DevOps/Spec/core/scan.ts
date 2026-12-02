@@ -1,18 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { TestReference } from './model.ts';
-import { EXAMPLE_ID_PATTERN } from './parse.ts';
-
-/** PHPUnit: `#[Group('spec:ES-PRESETS-001')]`, runnable with `--group spec:ES-PRESETS-001` */
-const PHP_REFERENCE = new RegExp(`#\\[Group\\(\\s*['"]spec:(${EXAMPLE_ID_PATTERN})['"]\\s*\\)\\]`, 'g');
-
-/** Jest and Playwright: `@spec:ES-PRESETS-001` in a test title or tag, runnable with `-t` or `--grep` */
-const JS_REFERENCE = new RegExp(`@spec:(${EXAMPLE_ID_PATTERN})\\b`, 'g');
+import { findJsReferences, findPhpReferences, type FoundReference } from './references.ts';
 
 export const SKIPPED_DIRECTORIES = new Set(['node_modules', 'vendor', '.git']);
 
 /**
- * Finds the tests that claim to verify a spec example.
+ * Finds the tests that claim to verify a spec example; `references.ts` decides which references count.
  *
  * @param roots absolute directories to scan
  * @param excludedPaths absolute paths whose files are never scanned
@@ -41,8 +35,8 @@ export function scanReferences(
                 continue;
             }
 
-            const pattern = referencePattern(entry.name);
-            if (!entry.isFile() || pattern === null) {
+            const find = referenceFinder(entry.name);
+            if (!entry.isFile() || find === null) {
                 continue;
             }
 
@@ -51,9 +45,9 @@ export function scanReferences(
                 continue;
             }
 
-            for (const match of content.matchAll(pattern)) {
-                const line = lineOf(content, match.index);
-                (references[match[1]] ??= []).push({ path: toPosix(relative(baseDir, file)), line });
+            for (const { exampleId, offset } of find(content)) {
+                const line = lineOf(content, offset);
+                (references[exampleId] ??= []).push({ path: toPosix(relative(baseDir, file)), line });
             }
         }
     };
@@ -71,12 +65,12 @@ export function scanReferences(
     return Object.fromEntries(Object.entries(references).sort(([a], [b]) => compare(a, b)));
 }
 
-function referencePattern(fileName: string): RegExp | null {
+function referenceFinder(fileName: string): ((content: string) => FoundReference[]) | null {
     if (fileName.endsWith('Test.php')) {
-        return PHP_REFERENCE;
+        return findPhpReferences;
     }
 
-    return /\.spec\.(js|ts)$/.test(fileName) ? JS_REFERENCE : null;
+    return /\.spec\.(js|ts)$/.test(fileName) ? findJsReferences : null;
 }
 
 function lineOf(content: string, offset: number): number {

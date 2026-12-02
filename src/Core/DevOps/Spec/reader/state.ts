@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { SPECS_CHANGED_EVENT, type SpecsChangedEvent } from './events.ts';
 import type { ReaderPayload } from './spec-model-plugin.ts';
 
 export type Route =
@@ -38,7 +39,8 @@ export function parseRoute(): Route {
     return { view: 'overview' };
 }
 
-export async function load(rescan = false): Promise<void> {
+/** Loads the spec model; returns false when it failed, with the reason in `state.error` */
+export async function load(rescan = false): Promise<boolean> {
     try {
         const response = await fetch(rescan ? '/api/model?rescan' : '/api/model');
         if (!response.ok) {
@@ -48,8 +50,12 @@ export async function load(rescan = false): Promise<void> {
         state.payload = (await response.json()) as ReaderPayload;
         state.error = null;
         state.revision++;
+
+        return true;
     } catch (error) {
         state.error = (error as Error).message;
+
+        return false;
     }
 }
 
@@ -70,11 +76,12 @@ export function startLiveUpdates(): void {
 
     let reloadTimer: number | undefined;
 
-    import.meta.hot?.on('specs:changed', (data: { file: string }) => {
+    import.meta.hot?.on(SPECS_CHANGED_EVENT, (data: SpecsChangedEvent) => {
         window.clearTimeout(reloadTimer);
         reloadTimer = window.setTimeout(async () => {
-            await load();
-            showToast(`Updated ${data.file}`);
+            if (await load()) {
+                showToast(`Updated ${data.file}`);
+            }
         }, 150);
     });
 }

@@ -8,8 +8,9 @@ import {
     type Domain,
     type Report,
     type Spec,
+    type Warning,
 } from './model.ts';
-import { isKebabCase, parseDomain, parseSpec } from './parse.ts';
+import { currentStateInGoal, isKebabCase, parseDomain, parseSpec } from './parse.ts';
 import { compare, scanReferences, SKIPPED_DIRECTORIES, toPosix } from './scan.ts';
 
 export interface CheckOptions {
@@ -30,12 +31,14 @@ export interface CheckOptions {
  * - An example of an `implemented` spec without a test is an error, of an `agreed` spec a warning.
  *   `exploring` and `retired` specs are not checked for coverage.
  * - A business rule of an `agreed` or `implemented` spec that no example names is a warning.
+ * - A goal that argues from the current state of the application, for example with "today", is a warning.
+ *   `retired` specs are not checked.
  * - A test that references an example no spec declares, or an example of a `retired` spec, is an error.
  *   This catches an example that was renamed or removed while a test still claims to verify it.
  */
 export function check(options: CheckOptions): Report {
     const errors: string[] = [];
-    const warnings: string[] = [];
+    const warnings: Warning[] = [];
     const { specs, domains } = loadSpecs(options, errors);
     const references = scanReferences(options.projectDir, options.testRoots, options.excludedPaths ?? []);
 
@@ -64,9 +67,19 @@ export function check(options: CheckOptions): Report {
     const report: Report = { domains, specs, references, errors, warnings };
 
     for (const spec of specs) {
+        const currentState = spec.status === 'retired' ? [] : currentStateInGoal(spec.body);
+        if (currentState.length > 0) {
+            warnings.push({
+                kind: 'goal-names-current-state',
+                message:
+                    `${spec.path}: the goal says ${currentState.map((phrase) => `"${phrase}"`).join(', ')}; ` +
+                    'state what the user needs instead of how the application works now',
+            });
+        }
+
         if (isBinding(spec.status)) {
             for (const ruleId of rulesWithoutExample(spec)) {
-                warnings.push(`${spec.path}: rule ${ruleId} has no example`);
+                warnings.push({ kind: 'rule-without-example', message: `${spec.path}: rule ${ruleId} has no example` });
             }
         }
 
@@ -74,7 +87,10 @@ export function check(options: CheckOptions): Report {
             if (spec.status === 'implemented') {
                 errors.push(`${spec.path}: example ${exampleId} of an implemented spec has no test`);
             } else if (spec.status === 'agreed') {
-                warnings.push(`${spec.path}: example ${exampleId} has no test yet`);
+                warnings.push({
+                    kind: 'example-without-test',
+                    message: `${spec.path}: example ${exampleId} has no test yet`,
+                });
             }
         }
     }

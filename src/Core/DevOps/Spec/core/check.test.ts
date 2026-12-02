@@ -28,15 +28,20 @@ function spec(file: string, id: string, status: string, exampleIds: string[]): v
     write(`specs/shop/demo-area/${file}`, content);
 }
 
-/** Writes a PHP test class whose first group attribute lands on line 7 */
+/** A spec file with front matter only, for checks about where specs live and how they are named */
+function frontMatterOnly(id: string): string {
+    return `---\nid: ${id}\ntitle: Demo\nstatus: exploring\n---\n`;
+}
+
+/** Writes a PHP test class whose first group attribute lands on line 7, on a test method */
 function phpTest(file: string, exampleIds: string[]): void {
-    let content = '<?php declare(strict_types=1);\n\nclass DemoTest\n{\n    public function testIt(): void {}\n\n';
+    let content = '<?php declare(strict_types=1);\n\nclass DemoTest\n{\n    // Demo\n\n';
 
     for (const exampleId of exampleIds) {
         content += `    #[Group('spec:${exampleId}')]\n`;
     }
 
-    write(`tests/${file}`, `${content}}\n`);
+    write(`tests/${file}`, `${content}    public function testIt(): void {}\n}\n`);
 }
 
 function run(excludedPaths: string[] = []): Report {
@@ -87,7 +92,9 @@ describe('coverage', () => {
         const report = run();
 
         assert.deepEqual(report.errors, []);
-        assert.deepEqual(report.warnings, ['specs/shop/demo-area/demo.md: example DEMO-001 has no test yet']);
+        assert.deepEqual(report.warnings, [
+            { kind: 'example-without-test', message: 'specs/shop/demo-area/demo.md: example DEMO-001 has no test yet' },
+        ]);
     });
 
     it('does not check an exploring spec for coverage', () => {
@@ -217,7 +224,9 @@ describe('rules', () => {
         const report = run();
 
         assert.deepEqual(report.errors, []);
-        assert.deepEqual(report.warnings, ['specs/shop/demo-area/demo.md: rule R2 has no example']);
+        assert.deepEqual(report.warnings, [
+            { kind: 'rule-without-example', message: 'specs/shop/demo-area/demo.md: rule R2 has no example' },
+        ]);
     });
 
     it('does not check the rules of an exploring spec', () => {
@@ -255,10 +264,9 @@ describe('rules', () => {
 
 describe('layout', () => {
     it('requires specs at domain/area/feature with a kebab-case name', () => {
-        const content = (id: string): string => `---\nid: ${id}\ntitle: Demo\nstatus: exploring\n---\n`;
-        write('specs/flat.md', content('FLAT'));
-        write('specs/shop/demo-area/deeper/deep.md', content('DEEP'));
-        write('specs/shop/demo-area/Bad_Name.md', content('BAD'));
+        write('specs/flat.md', frontMatterOnly('FLAT'));
+        write('specs/shop/demo-area/deeper/deep.md', frontMatterOnly('DEEP'));
+        write('specs/shop/demo-area/Bad_Name.md', frontMatterOnly('BAD'));
 
         assert.deepEqual(run().errors, [
             'specs/flat.md: a spec must be at specs/<domain>/<area>/<feature>.md',
@@ -268,9 +276,8 @@ describe('layout', () => {
     });
 
     it('reports an unregistered domain once', () => {
-        const content = (id: string): string => `---\nid: ${id}\ntitle: Demo\nstatus: exploring\n---\n`;
-        write('specs/unknown/demo-area/one.md', content('ONE'));
-        write('specs/unknown/demo-area/two.md', content('TWO'));
+        write('specs/unknown/demo-area/one.md', frontMatterOnly('ONE'));
+        write('specs/unknown/demo-area/two.md', frontMatterOnly('TWO'));
 
         assert.deepEqual(run().errors, [
             'specs/unknown: domain "unknown" is not registered, add specs/unknown/README.md',
@@ -288,9 +295,8 @@ describe('layout', () => {
     it('rejects an invalid domain registration', () => {
         domain('lists', 'title: Lists\nareas:\n  - demo-area\n');
         domain('untitled', 'areas:\n  demo-area: Demo\n');
-        const content = (id: string): string => `---\nid: ${id}\ntitle: Demo\nstatus: exploring\n---\n`;
-        write('specs/lists/demo-area/demo.md', content('LISTS'));
-        write('specs/untitled/demo-area/demo.md', content('UNTITLED'));
+        write('specs/lists/demo-area/demo.md', frontMatterOnly('LISTS'));
+        write('specs/untitled/demo-area/demo.md', frontMatterOnly('UNTITLED'));
 
         const report = run();
 
@@ -323,5 +329,56 @@ describe('layout', () => {
                 ],
             ],
         );
+    });
+});
+
+describe('goal', () => {
+    function specWithGoal(status: string, goal: string): void {
+        write(
+            'specs/shop/demo-area/demo.md',
+            `---\nid: DEMO\ntitle: Demo\nstatus: ${status}\n---\n\n# Demo\n\n## Goal\n\n${goal}\n\n## Business rules\n`,
+        );
+    }
+
+    // The current state stops being true once the feature ships, the need does not.
+    it('warns about a goal that argues from the current state of the application', () => {
+        specWithGoal(
+            'exploring',
+            'Merchants keep their pages in order.\nToday these tasks are spread over a wizard, and currently nothing says so.',
+        );
+
+        const report = run();
+
+        assert.deepEqual(report.errors, []);
+        assert.deepEqual(report.warnings, [
+            {
+                kind: 'goal-names-current-state',
+                message:
+                    'specs/shop/demo-area/demo.md: the goal says "today", "currently"; ' +
+                    'state what the user needs instead of how the application works now',
+            },
+        ]);
+    });
+
+    it('accepts a goal that states what the user needs', () => {
+        specWithGoal('exploring', 'Merchants need to see every page in one place, and what uses it.');
+
+        assert.deepEqual(run().warnings, []);
+    });
+
+    it('only looks at the goal', () => {
+        write(
+            'specs/shop/demo-area/demo.md',
+            '---\nid: DEMO\ntitle: Demo\nstatus: exploring\n---\n\n## Goal\n\nMerchants need an overview.\n\n' +
+                '## Open questions\n\n- Today the editor opens on a canvas, does that stay?\n',
+        );
+
+        assert.deepEqual(run().warnings, []);
+    });
+
+    it('does not check the goal of a retired spec', () => {
+        specWithGoal('retired', 'Today merchants cannot do this.');
+
+        assert.deepEqual(run().warnings, []);
     });
 });

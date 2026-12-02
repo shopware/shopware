@@ -2,12 +2,12 @@
 import { MtBadge } from '@shopware-ag/meteor-component-library';
 import type { Report, Spec } from '../../core/model.ts';
 import { specHref } from '../lib/links.ts';
-import { coverage, coverageVariant } from '../lib/report.ts';
+import { coverage, coverageVariant, type BadgeVariant } from '../lib/report.ts';
 import StatusBadge from './StatusBadge.vue';
 
 const props = defineProps<{ specs: Spec[]; report: Report }>();
 
-function ratio(spec: Spec): { label: string; variant: ReturnType<typeof coverageVariant> } {
+function ratio(spec: Spec): { label: string; variant: BadgeVariant } {
     const { verified, total } = coverage(props.report, spec);
 
     return { label: `${verified}/${total} verified`, variant: coverageVariant(spec, verified, total) };

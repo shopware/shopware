@@ -202,20 +202,50 @@ function parseFrontMatter(path: string, content: string, errors: string[]): Fron
 /** The top-level list items of the `## Open questions` section */
 function openQuestions(body: string): string[] {
     const questions: string[] = [];
-    let inSection = false;
 
-    for (const line of body.split(/\r?\n/)) {
-        if (/^##\s/.test(line)) {
-            inSection = /^##\s+Open questions\s*$/i.test(line);
-
-            continue;
-        }
-
-        const item = inSection ? /^- (.+)$/.exec(line) : null;
+    for (const line of sectionLines(body, 'Open questions')) {
+        const item = /^- (.+)$/.exec(line);
         if (item !== null) {
             questions.push(item[1].trim());
         }
     }
 
     return questions;
+}
+
+/**
+ * Phrases that argue from how the application works at the time of writing.
+ * The list is short on purpose: it only holds phrases that hardly ever describe a need.
+ */
+const CURRENT_STATE =
+    /\b(?:today|currently|nowadays|at the moment|at present|right now|so far|until now|up to now|as of now|no longer|any ?more)\b/gi;
+
+/**
+ * The phrases of the `## Goal` section that describe the current state of the application, in the order they appear.
+ * A goal states what its user needs, which stays true after the feature shipped.
+ */
+export function currentStateInGoal(body: string): string[] {
+    const phrases = sectionLines(body, 'Goal').flatMap((line) => line.match(CURRENT_STATE) ?? []);
+
+    return [...new Set(phrases.map((phrase) => phrase.toLowerCase()))];
+}
+
+/** The lines of a level-two section, without its heading */
+function sectionLines(body: string, title: string): string[] {
+    const lines: string[] = [];
+    let inSection = false;
+
+    for (const line of body.split(/\r?\n/)) {
+        if (/^##\s/.test(line)) {
+            inSection =
+                line
+                    .replace(/^##\s+/, '')
+                    .trim()
+                    .toLowerCase() === title.toLowerCase();
+        } else if (inSection) {
+            lines.push(line);
+        }
+    }
+
+    return lines;
 }

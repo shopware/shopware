@@ -23,18 +23,20 @@ cd src/Core/DevOps/Spec && npm ci && npm run reader
 
 Open http://localhost:5180.
 
-Inside the docker-dev container, the reader must listen on all interfaces and on a port the container publishes:
+Inside the docker-dev container, `composer spec:reader` works the same way:
 
 ```bash
-docker compose exec -e SPEC_READER_HOST=0.0.0.0 -e SPEC_READER_PORT=9998 web composer spec:reader
+docker compose exec web composer spec:reader
 ```
 
-Use a published port that no other watcher uses at the time; `docker compose port web 9998` shows where it is reachable on the host.
+In a container, `localhost` and port 5180 are not reachable from the host.
+There the reader listens on all interfaces and on the storefront watcher's proxy port (`STOREFRONT_PROXY_PORT`, 9998 by default), which docker-dev publishes under the same number, so the printed URL works on the host.
+While the storefront watcher runs, that port is taken; set `SPEC_READER_PORT` to another published port.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SPEC_READER_HOST` | `localhost` | Interface to listen on; use `0.0.0.0` inside a container or to share the reader in a local network |
-| `SPEC_READER_PORT` | `5180` | Port to listen on |
+| `SPEC_READER_HOST` | `localhost`, `0.0.0.0` in a container | Interface to listen on; use `0.0.0.0` to share the reader in a local network |
+| `SPEC_READER_PORT` | `5180`, `STOREFRONT_PROXY_PORT` in a container | Port to listen on |
 | `SPEC_READER_SOURCE_URL` | `https://github.com/shopware/shopware/blob/trunk/{path}#L{line}` | Link template for test files and other linked files, e.g. `vscode://file/home/me/shopware/{path}:{line}` |
 
 ## What the reader shows
@@ -55,7 +57,7 @@ Tests are not watched; use "Rescan tests" after adding a spec reference to a tes
 |---|---|
 | `core/` | Parsing specs and domains, scanning tests for references, the check; tests in `*.test.ts` |
 | `cli/spec-check.ts` | The command behind `composer spec:check`; `--verbose` lists the tests per example, `--format=json` prints the model |
-| `reader/` | The Vue app built with Meteor components; `spec-model-plugin.ts` serves the model at `/api/model` and announces changes |
+| `reader/` | The Vue app built with Meteor components; `spec-model-plugin.ts` serves the model at `/api/model` and announces changes with the event from `events.ts` |
 | `reader/pages/`, `reader/components/` | The overview, gaps, domain and spec pages, and the pieces they share |
 | `reader/lib/markdown.ts` | Renders a spec and connects it with the model: tests per example, examples per rule, links between them |
 

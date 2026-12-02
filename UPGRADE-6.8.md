@@ -2170,20 +2170,6 @@ Keep these differences in mind:
   Set `:backdrop="false"` to show the loader without it.
 - The CSS classes change from `.sw-loader*`, `.sw-skeleton-bar*` and `.sw-progress-bar*` to `.mt-loader*`, `.mt-skeleton-bar*` and `.mt-progress-bar*`.
 
-Before:
-
-```html
-<sw-loader v-if="isLoading" size="30px" />
-<sw-progress-bar :value="done" />
-```
-
-After:
-
-```html
-<mt-loader v-if="isLoading" size="30px" />
-<mt-progress-bar :model-value="done" :max-value="100" />
-```
-
 ## `sw-text-editor` is replaced by `mt-text-editor`
 
 `sw-text-editor` and its sub-components `sw-text-editor-toolbar`, `sw-text-editor-toolbar-button`, `sw-text-editor-toolbar-table-button`, `sw-text-editor-table-toolbar` and `sw-text-editor-link-menu` have been removed.
@@ -2205,28 +2191,6 @@ Map the props, events and slots of `sw-text-editor` like this:
 The toolbar sub-components have no tag replacement.
 Configure the toolbar of `mt-text-editor` with `custom-buttons`, `excluded-buttons` and the `#button_<name>` slots instead.
 `mt-text-editor` supports tables itself and edits links with `sw-text-editor-toolbar-button-link` in its `#button_link` slot.
-
-Before:
-
-```html
-<sw-text-editor
-    v-model:value="item.text"
-    :label="$t('acme.label')"
-    sanitize-input
-    vertical-align="center"
-    @update:value="onChange"
-/>
-```
-
-After:
-
-```html
-<mt-text-editor
-    v-model="item.text"
-    :label="$t('acme.label')"
-    @update:model-value="onChange"
-/>
-```
 
 ## Removed form components `sw-select-number-field`, `sw-entity-many-to-many-select` and `sw-help-sidebar`
 
@@ -2259,18 +2223,6 @@ After:
 In `local-mode`, both components only emit the updated entity collection, so the tag can be replaced.
 Without `local-mode`, `sw-entity-many-to-many-select` saved the association immediately.
 `sw-entity-multi-select` does not, so handle `update:entity-collection` and save the parent entity.
-
-Before:
-
-```html
-<sw-entity-many-to-many-select :entity-collection="product.tags" local-mode @update:entity-collection="setTags" />
-```
-
-After:
-
-```html
-<sw-entity-multi-select :entity-collection="product.tags" @update:entity-collection="setTags" />
-```
 
 ### Remove `sw-help-sidebar`
 
@@ -2305,20 +2257,6 @@ When an extension has already prepared for the Meteor API, it can opt in to the 
 Prefer migrating directly to `mt-tabs`. The opt-in only helps validate a prepared migration while retaining the wrapper; it does not replace the migration required before 6.9.
 
 The `mt-tabs` API uses an `items` prop instead of `sw-tabs-item` child components.
-
-### Replace `sw-tabs` with `mt-tabs`
-
-Before:
-
-```html
-<sw-tabs />
-```
-
-After:
-
-```html
-<mt-tabs />
-```
 
 ### Replace `sw-tabs-item` children with the `items` prop
 
@@ -2399,35 +2337,10 @@ It receives the name of the active item as `active`:
 </mt-tabs>
 ```
 
-### Rename `is-vertical` to `vertical`
+### Replace `is-vertical` and `align-right`
 
-Before:
-
-```html
-<sw-tabs is-vertical />
-```
-
-After:
-
-```html
-<mt-tabs vertical />
-```
-
-### Remove `align-right`
-
-`mt-tabs` has no replacement for `align-right`.
-
-Before:
-
-```html
-<sw-tabs align-right />
-```
-
-After:
-
-```html
-<mt-tabs />
-```
+Use `vertical` instead of `is-vertical`.
+`mt-tabs` has no replacement for `align-right`, so remove it.
 
 ## Removed Administration Twig blocks from legacy `sw-tabs` branches
 

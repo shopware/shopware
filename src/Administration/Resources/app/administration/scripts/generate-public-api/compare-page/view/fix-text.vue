@@ -1,8 +1,5 @@
 <template>
-    <span
-        class="fix-text"
-        :class="{ 'is--copyable': copyable }"
-    >
+    <span class="fix-text">
         <template
             v-for="(piece, index) in pieces"
             :key="index"
@@ -13,7 +10,6 @@
             >
                 <code>{{ piece.text }}</code>
                 <mt-button
-                    v-if="copyable"
                     class="fix-text__copy"
                     size="x-small"
                     variant="secondary"
@@ -51,18 +47,14 @@ import CodeText from './code-text.vue';
 import { fixTextOf } from './findings';
 
 const props = withDefaults(
-    defineProps<{ fix: string; marker?: string; copyable?: boolean; names?: readonly string[] }>(),
+    defineProps<{ fix: string; marker?: string; names?: readonly string[] }>(),
     {
         marker: undefined,
-        copyable: true,
         names: () => [],
     },
 );
 
-/** A full stop after a marker would wrap to a line of its own, and the marker ends the sentence well enough. */
-const pieces = computed(() =>
-    fixTextOf(props.fix, props.marker).filter(({ text }, index, all) => !(text.trim() === '.' && all[index - 1]?.code)),
-);
+const pieces = computed(() => fixTextOf(props.fix, props.marker));
 const copied = ref(false);
 
 /** The text may name only the tag of the marker, and the source needs the whole comment. */
@@ -78,27 +70,12 @@ function copy(): void {
 </script>
 
 <style>
-/* With the code of the fix below it, a marker is a part of its sentence and wraps with it. */
-.fix-text__marker {
-    display: inline;
-    max-width: 100%;
-}
-
-/* Without code below it, the marker stands below its sentence with its button and breaks between its words. */
-.fix-text.is--copyable .fix-text__marker {
-    display: block;
-    margin-top: 4px;
-}
-
-.fix-text.is--copyable .fix-text__marker code {
-    overflow-wrap: break-word;
-}
-
+/* The marker and its button are a part of their sentence, and the marker wraps between its words. */
 .fix-text__marker code {
     padding: 1px 4px;
     border-radius: var(--border-radius-xs);
     background: var(--color-background-tertiary-default);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     /* A marker that wraps keeps its padding on every line. */
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;

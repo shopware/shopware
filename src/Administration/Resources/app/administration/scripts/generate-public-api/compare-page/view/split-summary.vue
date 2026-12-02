@@ -29,7 +29,7 @@
             v-if="counts.length > 0"
             class="summary__muted"
         >
-            Pick an entry in the tree to see what changed, what a plugin runs into and how to fix it.
+            Pick an entry in the tree to see what changed, what a plugin runs into and a possible fix.
         </p>
         <p class="summary__muted summary__small">
             {{ origin }}

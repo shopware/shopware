@@ -82,6 +82,7 @@
             <code-diff
                 v-if="shown === 'changed' && first.code?.changed"
                 :block="first.code.changed"
+                :file-link="changedLink"
             />
 
             <code-diff
@@ -97,19 +98,17 @@
                 >
                     <p v-if="first.fix">
                         <template v-if="parts.length === 1">
-                            <strong>Fix:</strong>{{ ' ' }}
+                            <strong>Possible fix:</strong>{{ ' ' }}
                         </template>
                         <fix-text
                             :fix="first.fix"
                             :marker="first.detail.marker"
                             :names="names"
-                            :copyable="!first.code?.fix"
                         />
                     </p>
                     <code-diff
                         v-if="first.code?.fix"
                         :block="first.code.fix"
-                        copyable
                         wrapped
                     />
                 </section>
@@ -137,10 +136,10 @@
  * @sw-package framework
  *
  * The detail side of the report for one entry. A break says what changed in a sentence, and shows the changed
- * code, plugin code that it breaks and the fix one at a time, each only when the break check has it.
+ * code, plugin code that it breaks and a possible fix one at a time, each only when the break check has it.
  */
 import { MtButton, MtIcon, MtTabs } from '@shopware-ag/meteor-component-library';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { Cluster, ClusterLine } from './clusters';
 import CodeDiff from './code-diff.vue';
 import CodeName from './code-name.vue';
@@ -150,6 +149,7 @@ import FixText from './fix-text.vue';
 import KindNames from './kind-names.vue';
 import { namesOf, stateNote } from './findings';
 import type { CodeBlock } from './findings';
+import { changeUrl } from '../repository';
 
 type Part = 'changed' | 'plugin' | 'fix';
 
@@ -183,7 +183,28 @@ const parts = computed((): Part[] => [
     'fix',
 ]);
 
-const LABELS: Record<Part, string> = { changed: 'What changed', plugin: 'In a plugin', fix: 'Fix' };
+/** The file name of the changed code leads to the first of its changes in the diff of the two commits on GitHub. */
+const changedLink = ref<string>();
+
+watch(
+    () => [first.value?.code?.changed, props.base, props.head] as const,
+    async ([block, base, head], _, onCleanup) => {
+        let isCurrent = true;
+        onCleanup(() => {
+            isCurrent = false;
+        });
+        changedLink.value = undefined;
+
+        const link = block && (await changeUrl({ base, head }, block));
+
+        if (isCurrent) {
+            changedLink.value = link;
+        }
+    },
+    { immediate: true },
+);
+
+const LABELS: Record<Part, string> = { changed: 'What changed', plugin: 'In a plugin', fix: 'Possible fix' };
 
 const tabs = computed(() =>
     parts.value.map((name) => ({ name, label: name === 'fix' && !first.value?.fix ? 'Where' : LABELS[name] })),

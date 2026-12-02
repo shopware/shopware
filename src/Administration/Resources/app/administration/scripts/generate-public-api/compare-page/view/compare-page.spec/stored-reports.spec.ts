@@ -4,7 +4,7 @@
  * The page with the pointers and reports that the pipeline stored, and the detail of a break.
  */
 import type { HttpResponse } from '../../http';
-import { BASE_COMMIT, HEAD_COMMIT, PULL_REQUEST } from '../../testing/fixture-github';
+import { BASE_COMMIT, HEAD_COMMIT, PULL_REQUEST, REPOSITORY } from '../../testing/fixture-github';
 import { respond } from '../../testing/http-response';
 import { API, RUN_URL, OLDER_HEAD, CHECKER, REPORT_PATH, STORED_REPORT, stored, pointer, open } from './page';
 
@@ -66,7 +66,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         );
         expect(page.wrapper.find('.detail__explanation').text()).toContain('so plugin overrides of');
 
-        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Fix');
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Possible fix');
 
         expect(fixTab).toBeDefined();
         await fixTab!.trigger('click');
@@ -84,7 +84,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await page.wrapper.find('.tree__row.is--unit').trigger('click');
         await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
 
-        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Fix');
+        const fixTab = page.wrapper.findAll('.mt-tabs__item').find((tab) => tab.text() === 'Possible fix');
 
         expect(fixTab).toBeDefined();
         await fixTab!.trigger('click');
@@ -105,7 +105,46 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await again.finished();
 
         expect(again.wrapper.find('.detail__title').text()).toBe(page.wrapper.find('.detail__title').text());
+        expect(again.wrapper.find('.mt-tabs__item--active').text()).toBe('Possible fix');
         expect(again.wrapper.find('.fix-text').exists()).toBe(true);
+    });
+
+    /**
+     * The code of a fix showed a button that copied its new lines. They are not code to paste, because the head
+     * commit may need more changes around them, and the button left out the lines between them.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('shows the code of a fix as a hint without a copy button, and copies only its marker', async () => {
+        const writeText = jest.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const page = open(
+            `?pr=${PULL_REQUEST}&unit=component:sw-example-state-card&entry=Break|block_moved_parent&tab=fix`,
+            { store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) } },
+        );
+
+        await page.finished();
+
+        expect(page.wrapper.find('.detail .code-diff').exists()).toBe(true);
+        expect(page.wrapper.findAll('.detail .code-diff button')).toHaveLength(0);
+
+        await page.wrapper.find('.fix-text__copy').trigger('click');
+
+        expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^\{# @bc-change .+ #\}$/));
+    });
+
+    /** @characterization */
+    it('links the file of the changed code to its first change in the diff of the two commits on GitHub', async () => {
+        const page = open(
+            `?pr=${PULL_REQUEST}&unit=component:sw-example-state-card&entry=Break|block_moved_parent&tab=changed`,
+            { store: { [`pulls/${PULL_REQUEST}`]: pointer('ready'), [REPORT_PATH]: stored(STORED_REPORT) } },
+        );
+
+        await page.finished();
+
+        expect(page.wrapper.find('.detail .code-diff__file a').attributes('href')).toBe(
+            `https://github.com/${REPOSITORY}/compare/${BASE_COMMIT}..${HEAD_COMMIT}#diff-9262931b867b673a339a9e65c9c54320873a87bdaf8fd0eae1288b3a7f0b5965L45`,
+        );
     });
 
     /** @characterization */
@@ -142,7 +181,7 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await page.wrapper.find('.tree__entry[data-group="Break"]').trigger('click');
 
         expect(page.wrapper.find('.detail__tabs').exists()).toBe(false);
-        expect(page.wrapper.find('.detail__section').text()).toBe('Fix: Keep the block.');
+        expect(page.wrapper.find('.detail__section').text()).toBe('Possible fix: Keep the block.');
     });
 
     /** @characterization */

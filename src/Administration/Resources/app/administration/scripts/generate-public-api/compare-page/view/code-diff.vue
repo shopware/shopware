@@ -1,7 +1,14 @@
 <template>
     <figure class="code-diff">
         <figcaption class="code-diff__file">
-            <span :title="block.file">{{ block.file.slice(block.file.lastIndexOf('/') + 1) }}</span>
+            <component
+                :is="fileLink ? 'a' : 'span'"
+                :class="{ 'code-diff__name': fileLink }"
+                :href="fileLink"
+                :target="fileLink && '_blank'"
+                :rel="fileLink && 'noopener'"
+                :title="block.file"
+            >{{ fileName }}</component>
             <span class="code-diff__sizes">
                 <span
                     v-if="removed > 0"
@@ -11,14 +18,6 @@
                     v-if="added > 0"
                     class="code-diff__added"
                 >+{{ added }}</span>
-                <mt-button
-                    v-if="copyable"
-                    size="x-small"
-                    variant="secondary"
-                    @click="copy"
-                >
-                    {{ copied ? 'Copied' : 'Copy the new lines' }}
-                </mt-button>
             </span>
         </figcaption>
         <div class="code-diff__scroll">
@@ -54,19 +53,19 @@
  *
  * A block of code with its changes: removed and added lines are tinted and signed, and both line numbers stand
  * beside a line. `marked` is the index of a line that the block points out, as the line of a plugin that breaks.
- * A block of a few lines that are there to be copied wraps them instead of scrolling sideways.
+ * A block of a few lines that the reader should see in full wraps them instead of scrolling sideways.
  */
-import { MtButton } from '@shopware-ag/meteor-component-library';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import type { CodeBlock } from './findings';
 
 type LineType = CodeBlock['lines'][number]['type'];
 
-const props = defineProps<{ block: CodeBlock; marked?: number; copyable?: boolean; wrapped?: boolean }>();
+const props = defineProps<{ block: CodeBlock; marked?: number; wrapped?: boolean; fileLink?: string }>();
 
 const SIGN: Record<LineType, string> = { ' ': '', '-': '−', '+': '+', '…': '⋯' };
 const LINE_CLASS: Record<LineType, string> = { ' ': '', '-': 'is--removed', '+': 'is--added', '…': 'is--left-out' };
 
+const fileName = computed(() => props.block.file.slice(props.block.file.lastIndexOf('/') + 1));
 const removed = computed(() => props.block.lines.filter(({ type }) => type === '-').length);
 const added = computed(() => props.block.lines.filter(({ type }) => type === '+').length);
 const numbered = computed(() => props.block.lines.some(({ before, after }) => before !== undefined || after !== undefined));
@@ -75,22 +74,6 @@ const numbered = computed(() => props.block.lines.some(({ before, after }) => be
 const indent = computed(() =>
     Math.min(...props.block.lines.filter(({ text }) => text.trim() !== '').map(({ text }) => text.search(/\S/))),
 );
-const copied = ref(false);
-
-function copy(): void {
-    const text = props.block.lines
-        .filter(({ type }) => type === '+')
-        .map((line) => line.text)
-        .join('\n');
-
-    void navigator.clipboard?.writeText(text).catch(() => {
-        // A page opened as a file may not get the clipboard; the lines stay selectable.
-    });
-    copied.value = true;
-    setTimeout(() => {
-        copied.value = false;
-    }, 1500);
-}
 </script>
 
 <style>
@@ -123,9 +106,14 @@ function copy(): void {
     font-variant-numeric: tabular-nums;
 }
 
-/* The button keeps the width of its longer label, so the sizes beside it stay put while it says "Copied". */
-.code-diff__sizes .mt-button {
-    min-width: 134px;
+.code-diff__name {
+    color: var(--color-text-brand-default);
+    text-decoration: none;
+}
+
+.code-diff__name:hover {
+    color: var(--color-text-brand-hover);
+    text-decoration: underline;
 }
 
 .code-diff__removed {

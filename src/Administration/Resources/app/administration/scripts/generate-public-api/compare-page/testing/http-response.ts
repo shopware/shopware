@@ -1,12 +1,11 @@
 /**
  * @sw-package framework
  *
- * What the jsdom of the specs lacks for the compare page, and every browser has: `TextDecoder`, and a response.
+ * A response as the page gets it from `fetch`, which the jsdom of the specs lacks, with the globals of a browser
+ * that the page reads it with.
  */
-import { TextDecoder } from 'node:util';
 import type { HttpResponse } from '../http';
-
-Object.assign(globalThis, { TextDecoder });
+import './browser-globals';
 
 const NO_HEADERS: Record<string, string> = Object.freeze({});
 

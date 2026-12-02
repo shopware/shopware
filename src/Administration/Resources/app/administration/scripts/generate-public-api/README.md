@@ -176,7 +176,9 @@ Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/uni
 
 The page shows the report of the break check for a pull request, or for two branches, tags or commits.
 On the left is a tree of the changed units with a search, on the right the summary or the picked entry.
-A break says in a sentence what changed and has three tabs: the changed code, plugin code that breaks, and the fix with the line where its comment goes.
+A break says in a sentence what changed and has three tabs: the changed code, plugin code that breaks, and a possible fix with the line where its comment goes.
+The file name of the changed code links to that change in the GitHub diff of the two commits.
+The code under "Possible fix" shows what to bring back and where. It is a hint, not code to paste, because the head commit may need more changes around it, so only the comment of the marker has a copy button.
 It runs at https://public-admin-api-compare.shopware-team.workers.dev.
 
 `?pr=23448` shows the latest report that the pipeline stored for the pull request.

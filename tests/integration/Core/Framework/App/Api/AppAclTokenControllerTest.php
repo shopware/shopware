@@ -18,7 +18,8 @@ use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -32,7 +33,8 @@ use Shopware\Tests\Integration\Core\Framework\App\AppFixture;
 class AppAclTokenControllerTest extends TestCase
 {
     use AdminApiTestBehaviour;
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private const APP_NAME = 'AclTokenApp';
 
@@ -155,6 +157,23 @@ class AppAclTokenControllerTest extends TestCase
 
         static::assertSame($admin->getUserId(), $token->claims()->get('sub'));
         static::assertSame(self::APP_PRIVILEGES, $token->claims()->get('permissions'));
+    }
+
+    public function testUserAndAppIntegrationGetTheSamePermissionsForADefaultUserPrivilege(): void
+    {
+        $app = $this->createApp(self::APP_NAME, ['product:read', 'currency:read', 'order:read']);
+        $user = TestUser::createNewTestUser($this->connection, ['app.' . self::APP_NAME, 'product:read']);
+
+        $userBrowser = $this->browserAuthorizedAsUser($user);
+        $userBrowser->jsonRequest('POST', $this->tokenUrl(self::APP_NAME));
+        $tokenForUser = $this->parseToken($this->assertSuccessfulResponse($userBrowser)['token'], self::APP_SECRET);
+
+        $integrationBrowser = $this->browserAuthorizedAsIntegration($app, $user->getUserId());
+        $integrationBrowser->jsonRequest('POST', $this->tokenUrl(self::APP_NAME));
+        $tokenForIntegration = $this->parseToken($this->assertSuccessfulResponse($integrationBrowser)['token'], self::APP_SECRET);
+
+        static::assertSame(['product:read', 'currency:read'], $tokenForUser->claims()->get('permissions'));
+        static::assertSame(['product:read', 'currency:read'], $tokenForIntegration->claims()->get('permissions'));
     }
 
     public function testAppIntegrationWithoutUserHeaderIsRejected(): void

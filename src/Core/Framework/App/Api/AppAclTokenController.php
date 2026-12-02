@@ -76,7 +76,7 @@ class AppAclTokenController
         $appPrivileges = $app->getAclRole()?->getPrivileges() ?? [];
         $permissions = $source->isAdmin()
             ? $appPrivileges
-            : array_intersect($appPrivileges, $source->getPermissions());
+            : array_intersect($appPrivileges, [...$source->getPermissions(), ...AdminApiSource::DEFAULT_USER_PRIVILEGES]);
 
         /** @var non-empty-string $shopId */
         $shopId = $this->shopIdProvider->getShopId()->id;

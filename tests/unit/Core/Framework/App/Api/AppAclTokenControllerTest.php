@@ -172,6 +172,22 @@ class AppAclTokenControllerTest extends TestCase
         static::assertSame(['order:read'], $claims['permissions']);
     }
 
+    public function testAppIntegrationActingForAUserGetsTheDefaultUserPrivilegesTheAppHolds(): void
+    {
+        $app = $this->createApp();
+        $app->getAclRole()?->setPrivileges(['order:read', 'language:read', 'currency:read']);
+        $controller = $this->createController($app);
+        $source = new AdminApiSource(self::USER_ID, self::APP_INTEGRATION_ID);
+        $source->setPermissions(['order:read']);
+
+        $response = $controller->generate('SwagExample', new Context($source));
+
+        static::assertSame(
+            ['order:read', 'language:read', 'currency:read'],
+            $this->decodeVerifiedClaims($response)['permissions']
+        );
+    }
+
     public function testTokenCarriesTheStoredAppNameInsteadOfTheRequestedSpelling(): void
     {
         $controller = $this->createController($this->createApp());

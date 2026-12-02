@@ -33,6 +33,7 @@ methods
   poll(): Promise<void>  [private]
   run(name?: string | null = null): Promise<void>  [private]
   schedulePoll(): void  [private]
+  settleRunning(): void  [private]
   stopPolling(): void  [private]
   toggleCheck(name: string): void  [private]
   toggleGroup(key: string): void  [private]

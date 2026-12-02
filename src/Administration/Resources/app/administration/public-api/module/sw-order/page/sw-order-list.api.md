@@ -114,6 +114,7 @@ blocks
     sw_order_list_smart_bar_actions
       sw_order_list_smart_bar_actions_slot
         sw_order_list_smart_bar_actions_add
+        sw_order_list_smart_bar_actions_nexus_order_sync
     sw_order_list_smart_bar_header
       sw_order_list_smart_bar_header_title
         sw_order_list_smart_bar_header_amount

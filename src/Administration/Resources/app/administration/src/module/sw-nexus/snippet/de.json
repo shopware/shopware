@@ -2,7 +2,7 @@
     "sw-nexus": {
         "entryPoint": {
             "lowStockAlert": {
-                "label": "Warnung bei niedrigem Bestand erstellen"
+                "label": "Warnung bei niedrigem Lagerbestand erstellen"
             },
             "pimSync": {
                 "label": "Produkte mit deinem PIM synchronisieren",

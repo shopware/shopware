@@ -3,14 +3,6 @@
  */
 import { mount } from '@vue/test-utils';
 import type { Extension } from 'src/app/store/extensions.store';
-import { getPublishedDataSets } from 'src/core/service/extension-api-data.service';
-
-// Published data sets are updated with a debounce
-const PUBLISH_DEBOUNCE_MS = 750;
-
-function publishedContext(id: string): unknown {
-    return getPublishedDataSets().find((dataSet) => dataSet.id === id)?.data;
-}
 
 const NEXUS_EXTENSION: Extension = {
     name: 'ShopwareNexusIngestionService',
@@ -51,15 +43,10 @@ async function createWrapper(
 
 describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
         Shopware.Store.get('extensions').extensionsState = {
             [NEXUS_EXTENSION.name]: { ...NEXUS_EXTENSION },
         };
         Shopware.Store.get('modals').modals = [];
-    });
-
-    afterEach(() => {
-        jest.useRealTimers();
     });
 
     /** @characterization */
@@ -142,8 +129,8 @@ describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
     });
 
     /** @characterization */
-    it('should publish the context of its entry point for the wizard', async () => {
-        await createWrapper(
+    it('should open the wizard location of the page that opened it', async () => {
+        const wrapper = await createWrapper(
             {
                 entryPoint: 'marketing-sync',
                 requiredPrivilege: 'promotion.viewer',
@@ -151,29 +138,11 @@ describe('module/sw-nexus/component/sw-nexus-entry-point', () => {
             },
             { privileges: ['sw-nexus.editor', 'promotion.viewer'] },
         );
-        jest.advanceTimersByTime(PUBLISH_DEBOUNCE_MS);
 
-        expect(publishedContext('sw-nexus-entry-point__marketingSync')).toEqual({
-            entryPoint: 'marketing-sync',
-            source: 'promotion',
-            selectedIds: [],
-        });
-    });
+        await wrapper.find('.sw-nexus-entry-point--marketing-sync').trigger('click');
 
-    /** @characterization */
-    it('should keep the published selection in sync with the list', async () => {
-        const wrapper = await createWrapper({ selectedIds: ['product-1'] });
-        jest.advanceTimersByTime(PUBLISH_DEBOUNCE_MS);
-
-        expect(publishedContext('sw-nexus-entry-point__lowStockAlert')).toEqual(
-            expect.objectContaining({ selectedIds: ['product-1'] }),
-        );
-
-        await wrapper.setProps({ selectedIds: ['product-1', 'product-2'] } as Record<string, unknown>);
-        jest.advanceTimersByTime(PUBLISH_DEBOUNCE_MS);
-
-        expect(publishedContext('sw-nexus-entry-point__lowStockAlert')).toEqual(
-            expect.objectContaining({ selectedIds: ['product-1', 'product-2'] }),
-        );
+        expect(Shopware.Store.get('modals').modals).toEqual([
+            expect.objectContaining({ locationId: 'nexus-wizard-marketing-sync-promotion' }),
+        ]);
     });
 });

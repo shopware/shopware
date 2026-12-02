@@ -66,7 +66,8 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 - `page_account_order_item_context_menu_reorder_form_line_items_input`
 - `page_account_order_item_context_menu_reorder_form_line_item_input`
 
-From 6.7 on an override still rendered but no longer changed what a reorder adds. To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
+In 6.7 the reorder still added the non-product line items an override posted.
+To change what a reorder adds, listen to the `checkout.cart.collect-reorder-line-items` extension, which hands you the `OrderEntity` and the built `list<LineItem>`:
 
 ```php
 public static function getSubscribedEvents(): array
@@ -1083,6 +1084,13 @@ The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## Persistent search configuration cache removed
+
+`CachedSearchConfigLoader` was deprecated and is removed in 6.8.
+Its service registration was removed; move existing service references and decorators to `SearchConfigLoader`.
+Inject `Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader` instead; its service memoizes configuration per language fallback chain and resets between requests and worker messages.
+Custom cache invalidation for the removed persistent search configuration cache is no longer necessary.
+
 ## Removal of default value for `serializer` parameter in `#[Serialized]`field attribute
 
 The default value for the `serializer` parameter in the `#[Serialized]` field attribute was removed.
@@ -1822,6 +1830,11 @@ Its sync requests queue the indexing of the products they write, so extensions s
 ## Deprecated `sw-media-upload-v2.getUploadFailureMessage()`
 
 The `getUploadFailureMessage()` method on `sw-media-upload-v2` is deprecated and will be removed without replacement. Upload failure notifications are handled centrally by `sw-upload-status`; extensions should stop calling or overriding this method.
+
+## Removed `sw-media-field.popoverConfig`
+
+The `popoverConfig` computed property of `sw-media-field` was removed without replacement.
+The media picker renders in `mt-floating-ui`, which positions itself and does not read a popover configuration.
 
 ## Deprecated state select styling members in the order module
 

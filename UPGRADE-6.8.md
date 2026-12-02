@@ -483,6 +483,11 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
+## `/store-api/account/list-address` reports all addresses in `total`
+
+A request to `/store-api/account/list-address` without `limit` returns `total` as the number of all addresses that match the request's filters and search term.
+Requests with `limit` still need `"total-count-mode": "exact"` for that number.
+
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.

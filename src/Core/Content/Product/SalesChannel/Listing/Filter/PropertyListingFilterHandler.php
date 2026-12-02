@@ -257,7 +257,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         $groupBucketColumns = '';
         if ($forGroupBuckets) {
             $groupBucketColumns = ',
-                (SELECT property_group.filterable FROM property_group WHERE property_group.id = property_group_option.property_group_id) AS filterable,
                 NOT EXISTS (
                     SELECT 1 FROM property_group_option AS group_option
                     INNER JOIN product_property ON product_property.property_group_option_id = group_option.id
@@ -314,7 +313,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         $optionWhitelist = $groupIdWhitelist
             ? [new EqualsAnyFilter('product.options.groupId', $groupIdWhitelist)]
             : [];
-        $whitelistedGroups = $groupIdWhitelist ? array_flip(array_map(strtolower(...), $groupIdWhitelist)) : null;
 
         $aggregations = [
             new FilterAggregation(
@@ -330,10 +328,6 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         ];
 
         foreach ($groupOrFilters as $propertyGroupId => $_) {
-            if ($whitelistedGroups !== null && !isset($whitelistedGroups[$propertyGroupId])) {
-                continue;
-            }
-
             $otherGroupFilters = $groupOrFilters;
             unset($otherGroupFilters[$propertyGroupId]);
             $otherGroupFilters = array_values($otherGroupFilters);
@@ -376,13 +370,12 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         $skip = ['properties' => [], 'options' => []];
         foreach ($selectedOptions as $option) {
             $groupId = (string) $option['property_group_id'];
-            $filterable = (bool) $option['filterable'];
 
-            if (!$filterable || (bool) $option['without_properties']) {
+            if ((bool) $option['without_properties']) {
                 $skip['properties'][$groupId] = true;
             }
 
-            if (!$filterable || (bool) $option['without_options']) {
+            if ((bool) $option['without_options']) {
                 $skip['options'][$groupId] = true;
             }
         }

@@ -160,7 +160,7 @@ class PropertyFilterHandlerTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn(array_map(
-            static fn (array $row): array => $row + ['filterable' => '1', 'without_properties' => '0', 'without_options' => '0'],
+            static fn (array $row): array => $row + ['without_properties' => '0', 'without_options' => '0'],
             $mapping
         ));
 
@@ -247,41 +247,6 @@ class PropertyFilterHandlerTest extends TestCase
         static::assertEquals($expected, $result);
     }
 
-    #[DataProvider('whitelistProvider')]
-    public function testReduceAggregationsBuildNoGroupBucketsOutsideTheWhitelist(bool $upperCaseWhitelist): void
-    {
-        $ids = new IdsCollection();
-        $whitelistedGroupId = $upperCaseWhitelist ? strtoupper($ids->get('color')) : $ids->get('color');
-
-        $request = new Request([], [
-            'properties' => $ids->get('red') . '|' . $ids->get('XL'),
-            'reduce-aggregations' => '1',
-            PropertyListingFilterHandler::PROPERTY_GROUP_IDS_REQUEST_PARAM => [$whitelistedGroupId],
-        ]);
-        $request->setMethod(Request::METHOD_POST);
-
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'filterable' => '1', 'without_properties' => '0', 'without_options' => '0'],
-            ['property_group_id' => $ids->get('size'), 'id' => $ids->get('XL'), 'filterable' => '1', 'without_properties' => '0', 'without_options' => '0'],
-        ]);
-
-        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
-
-        static::assertNotNull($result);
-        static::assertSame(
-            ['properties-base', 'options-base', 'properties-group-' . $ids->get('color'), 'options-group-' . $ids->get('color')],
-            array_map(static fn (Aggregation $aggregation): string => $aggregation->getName(), $result->getAggregations())
-        );
-    }
-
-    public static function whitelistProvider(): \Generator
-    {
-        yield 'whitelist with the stored lower-case group id' => [false];
-
-        yield 'whitelist with an upper-case group id still matches the group' => [true];
-    }
-
     public function testReduceAggregationsBuildNoGroupBucketsThatNoProductCanFill(): void
     {
         $ids = new IdsCollection();
@@ -294,9 +259,9 @@ class PropertyFilterHandlerTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllAssociative')->willReturn([
-            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'filterable' => '1', 'without_properties' => '0', 'without_options' => '0'],
-            ['property_group_id' => $ids->get('size'), 'id' => $ids->get('XL'), 'filterable' => '1', 'without_properties' => '1', 'without_options' => '0'],
-            ['property_group_id' => $ids->get('material'), 'id' => $ids->get('cotton'), 'filterable' => '1', 'without_properties' => '0', 'without_options' => '1'],
+            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'without_properties' => '0', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('size'), 'id' => $ids->get('XL'), 'without_properties' => '1', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('material'), 'id' => $ids->get('cotton'), 'without_properties' => '0', 'without_options' => '1'],
         ]);
 
         $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
@@ -311,31 +276,6 @@ class PropertyFilterHandlerTest extends TestCase
                 'options-group-' . $ids->get('size'),
                 'properties-group-' . $ids->get('material'),
             ],
-            array_map(static fn (Aggregation $aggregation): string => $aggregation->getName(), $result->getAggregations())
-        );
-    }
-
-    public function testReduceAggregationsBuildNoGroupBucketsForGroupsThatAreNotFilterable(): void
-    {
-        $ids = new IdsCollection();
-
-        $request = new Request([], [
-            'properties' => $ids->get('red') . '|' . $ids->get('cotton'),
-            'reduce-aggregations' => '1',
-        ]);
-        $request->setMethod(Request::METHOD_POST);
-
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'filterable' => '1', 'without_properties' => '0', 'without_options' => '0'],
-            ['property_group_id' => $ids->get('material'), 'id' => $ids->get('cotton'), 'filterable' => '0', 'without_properties' => '0', 'without_options' => '0'],
-        ]);
-
-        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
-
-        static::assertNotNull($result);
-        static::assertSame(
-            ['properties-base', 'options-base', 'properties-group-' . $ids->get('color'), 'options-group-' . $ids->get('color')],
             array_map(static fn (Aggregation $aggregation): string => $aggregation->getName(), $result->getAggregations())
         );
     }

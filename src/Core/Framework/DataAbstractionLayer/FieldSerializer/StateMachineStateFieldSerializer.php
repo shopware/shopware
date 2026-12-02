@@ -10,7 +10,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -49,7 +48,7 @@ class StateMachineStateFieldSerializer extends FkFieldSerializer
             '{{ scope }}' => $scope,
         ];
 
-        throw new WriteConstraintViolationException(new ConstraintViolationList([
+        throw DataAbstractionLayerException::invalidWriteConstraintViolation(new ConstraintViolationList([
             new ConstraintViolation(
                 str_replace(array_keys($messageParameters), array_values($messageParameters), $messageTemplate),
                 $messageTemplate,

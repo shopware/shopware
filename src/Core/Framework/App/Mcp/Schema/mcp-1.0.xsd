@@ -80,6 +80,16 @@
         </xs:sequence>
         <xs:attribute name="name" type="capabilityName" use="required"/>
         <xs:attribute name="url" type="xs:string" use="required"/>
+        <xs:attribute name="read-only" type="xs:boolean" use="optional">
+            <xs:annotation>
+                <xs:documentation>Maps to the MCP tool annotation "readOnlyHint". Set to true when the tool never changes data, so clients can call it without asking the user. Must not be combined with required privileges that are not "read" privileges. When omitted, no hint is sent and clients assume the tool may change data.</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="destructive" type="xs:boolean" use="optional">
+            <xs:annotation>
+                <xs:documentation>Maps to the MCP tool annotation "destructiveHint". Set to true when the tool can remove or overwrite existing data, false when it only adds data. Only meaningful when the tool is not read-only. When omitted, no hint is sent and clients assume the tool is destructive.</xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
     </xs:complexType>
 
     <xs:complexType name="mcpPrompt">

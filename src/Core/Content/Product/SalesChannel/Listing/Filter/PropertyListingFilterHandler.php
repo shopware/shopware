@@ -258,24 +258,32 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     private function fetchSelectedOptions(array $ids, bool $forGroupBuckets): array
     {
         $groupBucketColumns = '';
+        $groupBucketJoin = '';
         if ($forGroupBuckets) {
-            $groupBucketColumns = ',
-                NOT EXISTS (
-                    SELECT 1 FROM property_group_option AS group_option
-                    INNER JOIN product_property ON product_property.property_group_option_id = group_option.id
-                    WHERE group_option.property_group_id = property_group_option.property_group_id
-                ) AS without_properties,
-                NOT EXISTS (
-                    SELECT 1 FROM property_group_option AS group_option
-                    INNER JOIN product_option ON product_option.property_group_option_id = group_option.id
-                    WHERE group_option.property_group_id = property_group_option.property_group_id
-                ) AS without_options';
+            $groupBucketColumns = ', group_usage.without_properties, group_usage.without_options';
+            // GROUP BY keeps this from being merged into the outer query, so each group is checked once instead of once per option
+            $groupBucketJoin = 'INNER JOIN (
+                SELECT property_group.id AS group_id,
+                    NOT EXISTS (
+                        SELECT 1 FROM property_group_option AS group_option
+                        INNER JOIN product_property ON product_property.property_group_option_id = group_option.id
+                        WHERE group_option.property_group_id = property_group.id
+                    ) AS without_properties,
+                    NOT EXISTS (
+                        SELECT 1 FROM property_group_option AS group_option
+                        INNER JOIN product_option ON product_option.property_group_option_id = group_option.id
+                        WHERE group_option.property_group_id = property_group.id
+                    ) AS without_options
+                FROM property_group
+                WHERE property_group.id IN (SELECT property_group_id FROM property_group_option WHERE id IN (:ids))
+                GROUP BY property_group.id
+            ) AS group_usage ON group_usage.group_id = property_group_option.property_group_id';
         }
 
         /** @var list<SelectedOption> $selectedOptions */
         $selectedOptions = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupBucketColumns . '
-             FROM property_group_option
+             FROM property_group_option ' . $groupBucketJoin . '
              WHERE id IN (:ids)',
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY]

@@ -92,7 +92,7 @@ Components don't have to be registered manually. If the script file of your comp
 Shopware generates an importmap for all components based on the Twig component tag name. On initialization, Shopware will search for all elements with a `data-component` attribute and will try to load the corresponding script file, if necessary. Just make sure to add the data attribute, including the tag name of your Twig component, to the root element of your component.
 
 ```Twig
-<div data-component="MyComponentNamespace:MyComponent"></div>
+<div data-component="MyCustomNamespace:MyComponent"></div>
 ```
 
 When the script is loaded, Shopware will automatically initialize the component class on all elements matching the selector. This also applies to elements that might be added later. You do not need to do this manually. Shopware will observe the DOM tree and initialize components also on elements that are dynamically added to the document.
@@ -128,7 +128,7 @@ Components can be configured through a data attribute named `data-component-opti
     test: true
 } %}
 
-<div data-component="MyComponentNamespace:MyComponent"
+<div data-component="MyCustomNamespace:MyComponent"
      data-component-options="{{ componentOptions|json_encode }}">
 </div>
 ```
@@ -144,18 +144,21 @@ Example structure:
 ```
 views/
   components/
-    MyComponentNamespace/
+    MyCustomNamespace/
       MyComponent.html.twig
       MyComponent.js
       MyComponent.scss
 ```
+
+`MyCustomNamespace` is an optional directory of your own choice to group related components. You can nest such directories or leave them out.
+Each directory becomes a segment of the component name.
 
 If you are using the index naming of anonymous components, the corresponding style and JS files must follow the same pattern. This naming provides the possibility to use the directory name as the component name.
 
 ```
 views/
   components/
-    MyComponentNamespace/
+    MyCustomNamespace/
         MyComponent/
             index.html.twig
             index.js
@@ -167,8 +170,30 @@ Styles can be either `*.scss` or `*.css` per component. A component may define o
 Both of the above described structures will still result in a component which can be called with:
 
 ```Twig
-<twig:MyComponentNamespace:MyComponent>
+<twig:MyCustomNamespace:MyComponent>
 ```
+
+### Component Names in Extensions
+
+The names above apply to the Storefront itself, whose components are grouped in `views/components/Sw/`. In a plugin or another bundle, the bundle name is added in front of the component name automatically. For a plugin this is the plugin name, and a bundle that a plugin adds with `getAdditionalBundles()` uses its own name.
+
+Place the components directly in the `Resources/views/components/` directory of the bundle:
+
+```
+MyPlugin/src/Resources/views/
+  components/
+    MyCustomNamespace/
+      MyComponent.html.twig
+      MyComponent.js
+```
+
+```Twig
+<twig:MyPlugin:MyCustomNamespace:MyComponent>
+```
+
+The `data-component` attribute uses the same full name, `MyPlugin:MyCustomNamespace:MyComponent`.
+
+Do not add a directory named after the bundle, such as `views/components/MyPlugin/`.
 
 ## Twig Component Integration
 
@@ -177,7 +202,7 @@ To integrate the script with your corresponding Twig component you have to ensur
 You can build the options individually from your Twig component properties and other data, or use a separate property for the JS options.
 
 ```twig
-{# views/component/MyComponent.html.twig #}
+{# views/components/MyCustomNamespace/MyComponent.html.twig #}
 
 {% props
     foo = "bar",
@@ -185,7 +210,7 @@ You can build the options individually from your Twig component properties and o
     jsOptions = {},
 %}
 
-<div data-component="MyComponentNamespace:MyComponent"
+<div data-component="MyCustomNamespace:MyComponent"
      data-component-options='{{ jsOptions|json_encode }}'>
 
     {# Some component logic ... #}
@@ -195,14 +220,14 @@ You can build the options individually from your Twig component properties and o
 If you want to have an even more component-style approach, you can simply pass through the Twig component properties to your JavaScript component.
 
 ```twig
-{# views/component/MyComponent.html.twig #}
+{# views/components/MyCustomNamespace/MyComponent.html.twig #}
 
 {% props
     foo = "bar",
     custom = true,
 %}
 
-<div data-component="MyComponentNamespace:MyComponent"
+<div data-component="MyCustomNamespace:MyComponent"
      data-component-options='{{ this.props|json_encode }}'>
 
     {# Some component logic ... #}
@@ -370,16 +395,14 @@ Besides the event system you can also access other component instances directly,
 
 ```javascript
 // Call a method on all instances of a component
-Shopware.callMethod('MyComponentNamespace:MyComponent', 'refresh');
+Shopware.callMethod('MyCustomNamespace:MyComponent', 'refresh');
 
 // Get all instances of a component
-const instances = Shopware.getComponentInstances('MyComponentNamespace:MyComponent');
+const instances = Shopware.getComponentInstances('MyCustomNamespace:MyComponent');
 
 // Get a specific instance by element
-const instance = Shopware.getComponentInstanceByElement('MyComponentNamespace:MyComponent', element);
+const instance = Shopware.getComponentInstanceByElement('MyCustomNamespace:MyComponent', element);
 ```
-
-
 
 ### Mutation Observation
 

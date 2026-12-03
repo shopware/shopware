@@ -195,6 +195,7 @@ Cloning a `Criteria` now copies an object once when several of its aggregations 
 This keeps copies of storefront listing criteria small when many property filters are selected, because each property group aggregation references the filters of all other groups.
 Filters, post filters, queries, sortings and associations are still copied per reference, so building SQL for a copy never changes its aggregations.
 If your extension clones a criteria and then changes an object inside one of its aggregations, check whether other aggregations of the copy reference the same object.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.

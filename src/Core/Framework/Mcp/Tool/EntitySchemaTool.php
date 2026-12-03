@@ -35,7 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
-use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
@@ -51,7 +51,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
 )]
 #[McpToolGroup('entity')]
-#[McpToolRequiresNoPrivilege(reason: 'The schema reads entity definitions only. Only includeStoredValues reads a repository and needs <entity>:read, which McpToolRequires cannot declare for one boolean argument, so the tool checks it itself.')]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'])]
 class EntitySchemaTool extends McpToolResponse
 {
     private const STORED_VALUES_LIMIT = 50;

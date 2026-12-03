@@ -191,6 +191,7 @@ class LayoutMutationControllerTest extends TestCase
     #[TestDox('inserts a core preset subtree at the root in a single mutation with server-minted ids')]
     #[Group('spec:ES-PRESETS-003')]
     #[Group('spec:ES-PRESETS-005')]
+    #[Group('spec:ES-PRESETS-016')]
     public function testInsertPreset(): void
     {
         $body = $this->mutate('insert-preset', [
@@ -206,6 +207,15 @@ class LayoutMutationControllerTest extends TestCase
         static::assertCount(2, $container['slots']['content']);
         static::assertSame('Sw:Media:Image', $container['slots']['content'][0]['component']);
         static::assertSame('Sw:Content:Text', $container['slots']['content'][1]['component']);
+
+        // the inserted elements are ordinary elements with their own ids and no reference back to the preset,
+        // so later changes to the preset cannot reach this layout
+        $inserted = [$container, ...$container['slots']['content']];
+        static::assertCount(3, array_unique(array_column($inserted, 'id')));
+        foreach ($inserted as $element) {
+            static::assertArrayNotHasKey('preset', $element);
+            static::assertArrayNotHasKey('presetId', $element);
+        }
 
         // the inserted elements are fill-applied their type default binding, exactly like a manual insert, so the
         // image carries the core media wiring even though the preset spec authors no data requirements

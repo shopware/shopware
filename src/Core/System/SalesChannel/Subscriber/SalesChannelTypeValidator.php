@@ -32,20 +32,19 @@ class SalesChannelTypeValidator implements EventSubscriberInterface
 
     public function preWriteValidateEvent(PreWriteValidationEvent $event): void
     {
+        $protectedTypeIds = self::PROTECTED_SALES_CHANNEL_TYPE_IDS;
+
+        // @deprecated tag:v6.8.0 - remove this if block, SwagAgenticCommerce protects its own sales channel type
+        if (!Feature::isActive('v6.8.0.0')) {
+            $protectedTypeIds[Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE] = true;
+        }
+
         foreach ($event->getDeletedPrimaryKeys(SalesChannelTypeDefinition::ENTITY_NAME) as $primaryKey) {
             $id = Uuid::fromBytesToHex($primaryKey['id']);
 
-            if (\array_key_exists($id, self::PROTECTED_SALES_CHANNEL_TYPE_IDS) || $this->isProtectedAgenticCommerceType($id)) {
+            if (\array_key_exists($id, $protectedTypeIds)) {
                 $event->getExceptions()->add(new DefaultSalesChannelTypeCannotBeDeleted($id));
             }
         }
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, SwagAgenticCommerce protects its own sales channel type.
-     */
-    private function isProtectedAgenticCommerceType(string $id): bool
-    {
-        return !Feature::isActive('v6.8.0.0') && $id === Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE;
     }
 }

@@ -42,6 +42,14 @@ class SalesChannelRule extends Rule
 
     public function getConfig(): RuleConfig
     {
+        // Sales channel types without a customer session, which this rule never matches
+        $excludedTypeIds = [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON];
+
+        // @deprecated tag:v6.8.0 - remove this if block, the Agentic Commerce sales channel type moves to SwagAgenticCommerce
+        if (!Feature::isActive('v6.8.0.0')) {
+            $excludedTypeIds[] = Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE;
+        }
+
         return (new RuleConfig())
             ->operatorSet(RuleConfig::OPERATOR_SET_STRING)
             ->entitySelectField(
@@ -61,7 +69,7 @@ class SalesChannelRule extends Rule
                                     [
                                         'type' => 'equalsAny',
                                         'field' => 'type.id',
-                                        'value' => $this->getExcludedSalesChannelTypeIds(),
+                                        'value' => $excludedTypeIds,
                                     ],
                                 ],
                             ],
@@ -69,20 +77,5 @@ class SalesChannelRule extends Rule
                     ],
                 ]
             );
-    }
-
-    /**
-     * Sales channel types without a customer session, which this rule never matches.
-     *
-     * @return list<string>
-     */
-    private function getExcludedSalesChannelTypeIds(): array
-    {
-        // @deprecated tag:v6.8.0 - keep only this branch, the Agentic Commerce sales channel type moves to SwagAgenticCommerce
-        if (Feature::isActive('v6.8.0.0')) {
-            return [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON];
-        }
-
-        return [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON, Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE];
     }
 }

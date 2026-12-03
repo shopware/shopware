@@ -6,12 +6,12 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_7\Migration1773329152AddAgenticAiSalesChannelType;
 use Shopware\Core\Migration\V6_8\Migration1796300484RemoveAgenticCommerceSalesChannelType;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Tests\Migration\MigrationTestTrait;
 
 /**
  * @internal
@@ -20,8 +20,7 @@ use Shopware\Core\Test\TestDefaults;
 #[CoversClass(Migration1796300484RemoveAgenticCommerceSalesChannelType::class)]
 class Migration1796300484RemoveAgenticCommerceSalesChannelTypeTest extends TestCase
 {
-    use DatabaseTransactionBehaviour;
-    use KernelTestBehaviour;
+    use MigrationTestTrait;
 
     private Connection $connection;
 
@@ -29,7 +28,7 @@ class Migration1796300484RemoveAgenticCommerceSalesChannelTypeTest extends TestC
 
     protected function setUp(): void
     {
-        $this->connection = static::getContainer()->get(Connection::class);
+        $this->connection = KernelLifecycleManager::getConnection();
         $this->typeId = Uuid::fromHexToBytes(Migration1773329152AddAgenticAiSalesChannelType::SALES_CHANNEL_TYPE_ID);
 
         $this->connection->executeStatement('DELETE FROM `migration` WHERE `class` LIKE :namespace', ['namespace' => 'Swag\\\\AgenticCommerce\\\\%']);

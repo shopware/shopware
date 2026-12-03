@@ -29,6 +29,7 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     public function __construct(
         private readonly LoaderInterface $inner,
         private readonly CurrentNamespaceHierarchy $currentNamespaceHierarchy,
+        // The environment needs this loader during construction; injecting it directly would create a circular reference.
         private readonly ?\Closure $getEnvironment = null,
     ) {
     }

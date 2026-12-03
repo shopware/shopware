@@ -139,6 +139,51 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         });
     });
 
+    it('leaves a codemod out for the extension that provides what it marks', async () => {
+        // A checkout folder named other than the plugin: the technical name decides.
+        const agenticPlugin = 'custom/plugins/agentic-commerce';
+        const override = [
+            "Shopware.Component.override('sw-sales-channel-detail', {",
+            '    methods: {',
+            '        loadAgenticCommerceExportConfig() {},',
+            '    },',
+            '});',
+        ];
+
+        writeFile(path.join(projectRoot, SOURCE, 'extension/sw-sales-channel-detail/index.js'), override);
+        writeFile(path.join(projectRoot, agenticPlugin, 'composer.json'), '{}\n');
+        writeFile(
+            path.join(
+                projectRoot,
+                agenticPlugin,
+                'src/Resources/app/administration/src/extension/sw-sales-channel-detail/index.js',
+            ),
+            override,
+        );
+        writePluginsConfig(projectRoot, [
+            {
+                technicalName: 'AcmeUpgrade',
+                basePath: `${PLUGIN}/src`,
+                administrationPath: 'Resources/app/administration/src',
+            },
+            {
+                technicalName: 'SwagAgenticCommerce',
+                basePath: `${agenticPlugin}/src`,
+                administrationPath: 'Resources/app/administration/src',
+            },
+        ]);
+
+        const result = await upgradeExtensions({ projectRoot, administrationRoot });
+        const agenticReport = (name: string) =>
+            result.extensions
+                .find((extension) => extension.name === name)
+                ?.codemods.find((report) => report.codemod.id === 'agentic-commerce-ui');
+
+        expect(result.exitCode).toBe(0);
+        expect(agenticReport('AcmeUpgrade')).toMatchObject({ changes: 1 });
+        expect(agenticReport('agentic-commerce')).toBeUndefined();
+    });
+
     it('rejects targets and opt-in codemods this Administration does not ship', async () => {
         await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '6.9' })).rejects.toThrow(
             new CodemodSelectionError(

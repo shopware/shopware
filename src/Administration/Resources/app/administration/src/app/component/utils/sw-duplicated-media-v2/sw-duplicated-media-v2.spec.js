@@ -3,6 +3,9 @@
  */
 
 import { mount } from '@vue/test-utils';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => jest.fn(() => Promise.resolve(null)));
 
 const uploadTaskMock = {
     running: false,
@@ -22,6 +25,7 @@ describe('components/utils/sw-duplicated-media-v2', () => {
     let uploads = {};
     let mediaRepositoryMock;
     let mediaServiceMock;
+    let mediaPresignedUploadServiceMock;
 
     beforeEach(async () => {
         uploads = {};
@@ -50,6 +54,12 @@ describe('components/utils/sw-duplicated-media-v2', () => {
             },
             keepFile: jest.fn(),
         };
+        mediaPresignedUploadServiceMock = {
+            prepareUpload: jest.fn(),
+            getImageDimensions: jest.fn(() => Promise.resolve(null)),
+            uploadToPresignedUrl: jest.fn(),
+            finalizeUpload: jest.fn(),
+        };
         wrapper = mount(await wrapTestComponent('sw-duplicated-media-v2', { sync: true }), {
             global: {
                 provide: {
@@ -60,11 +70,7 @@ describe('components/utils/sw-duplicated-media-v2', () => {
                     repositoryFactory: {
                         create: () => mediaRepositoryMock,
                     },
-                    mediaPresignedUploadService: {
-                        prepareUpload: jest.fn(),
-                        uploadToPresignedUrl: jest.fn(),
-                        finalizeUpload: jest.fn(),
-                    },
+                    mediaPresignedUploadService: mediaPresignedUploadServiceMock,
                     mediaService: mediaServiceMock,
                 },
                 stubs: {
@@ -134,6 +140,32 @@ describe('components/utils/sw-duplicated-media-v2', () => {
         await replaceButton.trigger('click');
 
         expect(wrapper.vm.mediaService.runUploads).toHaveBeenCalledWith('upload-tag-sw-media-index');
+    });
+
+    /** @characterization */
+    it('sends the AI origin of the local file with a presigned replacement', async () => {
+        Shopware.Store.get('context').app.config.settings = { presignedUploadSupported: true };
+        detectAiOrigin.mockResolvedValueOnce('ai_generated');
+        mediaServiceMock.getListenerForTag = () => [];
+        mediaPresignedUploadServiceMock.prepareUpload.mockResolvedValue({
+            mediaId: 'foo',
+            url: 'https://s3/upload',
+            path: 'p',
+        });
+        const file = new File(['image'], 'my-demo-image.jpg', { type: 'image/jpeg' });
+        await wrapper.setData({ failedUploadTasks: [{ ...uploadTaskMock, src: file }] });
+        await flushPromises();
+
+        await wrapper.find('input[type="radio"]').setValue('checked');
+        await wrapper.find('.sw-duplicated-media-v2__upload').trigger('click');
+        await flushPromises();
+
+        expect(detectAiOrigin).toHaveBeenCalledWith(file);
+        expect(mediaPresignedUploadServiceMock.finalizeUpload).toHaveBeenCalledWith(
+            'foo',
+            expect.objectContaining({ aiOrigin: 'ai_generated' }),
+        );
+        Shopware.Store.get('context').app.config.settings = { presignedUploadSupported: false };
     });
 
     it.each([

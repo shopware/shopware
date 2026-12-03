@@ -176,5 +176,20 @@
         {% endblock %}
     </template>
     {% endblock %}
+
+    {% block sw_media_preview_v2_ai_origin %}
+    <mt-badge
+        v-if="aiOriginIsVisible"
+        class="sw-media-preview-v2__ai-origin-badge"
+        :class="{ 'sw-media-preview-v2__ai-origin-badge--compact': aiOriginIsCompact }"
+        variant="info"
+        size="s"
+        icon="sparkles"
+    >
+        <template v-if="!aiOriginIsCompact">
+            {{ $t(`sw-media.aiOrigin.${trueSource.aiOrigin}`) }}
+        </template>
+    </mt-badge>
+    {% endblock %}
 </div>
 {% endblock %}

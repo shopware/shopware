@@ -99,4 +99,17 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
         left: 2px;
         z-index: $sw-media-preview-v2-locked-icon-z-index;
     }
+
+    .sw-media-preview-v2__ai-origin-badge {
+        position: absolute;
+        bottom: 4px;
+        left: 4px;
+        z-index: $sw-media-preview-v2-locked-icon-z-index;
+    }
+
+    .sw-media-preview-v2__ai-origin-badge--compact.mt-badge {
+        justify-content: center;
+        width: var(--scale-size-20);
+        padding: 0;
+    }
 }

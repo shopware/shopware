@@ -8,6 +8,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityReader;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -45,6 +46,12 @@ class MediaLoadedSubscriber
             }
 
             if (($media->has('thumbnails') ? $media->get('thumbnails') : null) !== null) {
+                foreach ($media->get('thumbnails') as $thumbnail) {
+                    if ($thumbnail instanceof Entity && $media->has('aiOrigin')) {
+                        $thumbnail->assign(['aiOrigin' => $media->get('aiOrigin')]);
+                    }
+                }
+
                 continue;
             }
 
@@ -53,6 +60,13 @@ class MediaLoadedSubscriber
             $thumbnails = \is_array($rows) && $rows !== []
                 ? $this->hydrateThumbnails($rows, $event->getContext())
                 : new MediaThumbnailCollection();
+
+            foreach ($thumbnails as $thumbnail) {
+                if ($media->has('aiOrigin')) {
+                    $thumbnail->assign(['aiOrigin' => $media->get('aiOrigin')]);
+                }
+            }
+
             $media->assign(['thumbnails' => $thumbnails]);
         }
     }

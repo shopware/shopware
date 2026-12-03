@@ -6,7 +6,7 @@ import { searchRankingPoint } from 'src/app/service/search-ranking.service';
  * @sw-package checkout
  */
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], { query = '', search = jest.fn(() => Promise.resolve([])) } = {}) {
     const shippingMethod = {};
     shippingMethod.getEntityName = () => 'shipping_method';
     shippingMethod.isNew = () => false;
@@ -20,7 +20,7 @@ async function createWrapper(privileges = []) {
                 renderStubDefaultSlot: true,
                 mocks: {
                     $route: {
-                        query: '',
+                        query,
                         meta: {
                             $module: {
                                 icon: 'regular-content',
@@ -31,9 +31,7 @@ async function createWrapper(privileges = []) {
                 provide: {
                     repositoryFactory: {
                         create: () => ({
-                            search: jest.fn(() => {
-                                return Promise.resolve([]);
-                            }),
+                            search,
                         }),
                     },
                     acl: {
@@ -217,5 +215,30 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-list', () => {
         expect(wrapper.vm.entitySearchable).toBe(false);
 
         wrapper.vm.searchRankingService.getSearchFieldsByEntity.mockRestore();
+    });
+
+    /**
+     * The criteria ignored the listing state, so a reload showed the first 25 shipping methods by name,
+     * whatever page, limit and sorting the URL carried.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23475
+     */
+    it('should load the page, limit and sorting from the route', async () => {
+        const search = jest.fn(() => Promise.resolve([]));
+        await createWrapper([], {
+            query: { page: '2', limit: '10', sortBy: 'position', sortDirection: 'DESC' },
+            search,
+        });
+        await flushPromises();
+
+        const [criteria] = search.mock.calls[0];
+
+        expect(criteria.parse()).toEqual(
+            expect.objectContaining({
+                page: 2,
+                limit: 10,
+                sort: [expect.objectContaining({ field: 'position', order: 'DESC' })],
+            }),
+        );
     });
 });

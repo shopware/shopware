@@ -257,7 +257,9 @@ class EntityReader implements EntityReaderInterface
             $projected = $field->getFlag(Projected::class);
             if ($projected !== null) {
                 $projection = $this->projections?->get($projected->serviceId);
-                \assert($projection instanceof Projection);
+                if (!$projection instanceof Projection) {
+                    throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
+                }
                 $projection->project($criteria, $definition, $field, $root, $query);
 
                 continue;

@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
+use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\CriteriaFieldsResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\CriteriaQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
@@ -27,6 +31,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\DependencyInjection\Container;
 
 /**
  * @internal
@@ -58,6 +63,40 @@ class EntityReaderTest extends TestCase
         parent::tearDown();
 
         static::getContainer()->get(Connection::class)->executeQuery('SET FOREIGN_KEY_CHECKS=1;');
+    }
+
+    #[DataProvider('invalidProjectionProvider')]
+    public function testReadRejectsInvalidProjectionService(bool $configureLocator): void
+    {
+        $projections = null;
+        if ($configureLocator) {
+            $projections = new Container();
+            $projections->set(ThumbnailReadProjection::class, new \stdClass());
+        }
+
+        $reader = new EntityReader(
+            static::getContainer()->get(Connection::class),
+            static::getContainer()->get(EntityHydrator::class),
+            static::getContainer()->get(EntityDefinitionQueryHelper::class),
+            static::getContainer()->get(SqlQueryParser::class),
+            static::getContainer()->get(CriteriaQueryBuilder::class),
+            static::getContainer()->get('logger'),
+            static::getContainer()->get(CriteriaFieldsResolver::class),
+            $projections,
+        );
+
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidProjection(ThumbnailReadProjection::class));
+
+        $reader->read(static::getContainer()->get(MediaDefinition::class), new Criteria(), Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function invalidProjectionProvider(): iterable
+    {
+        yield 'missing locator' => [false];
+        yield 'service does not implement Projection' => [true];
     }
 
     public function testReadLoadsTranslationsAssociations(): void

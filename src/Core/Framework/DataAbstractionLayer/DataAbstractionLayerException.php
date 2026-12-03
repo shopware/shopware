@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\FieldAccessorBui
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\InvalidSortingDirectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\ParentAssociationCanNotBeFetched;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\ApiProtectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\EntityRepositoryNotFoundException;
@@ -49,6 +50,7 @@ use Symfony\Component\Validator\Exception\ValidatorException;
 class DataAbstractionLayerException extends HttpException
 {
     public const INVALID_FIELD_SERIALIZER_CODE = 'FRAMEWORK__INVALID_FIELD_SERIALIZER';
+    public const INVALID_PROJECTION = 'FRAMEWORK__INVALID_PROJECTION';
     public const INVALID_CRON_INTERVAL_CODE = 'FRAMEWORK__INVALID_CRON_INTERVAL_FORMAT';
     public const INVALID_DATE_INTERVAL_CODE = 'FRAMEWORK__INVALID_DATE_INTERVAL_FORMAT';
     public const INVALID_CRITERIA_IDS = 'FRAMEWORK__INVALID_CRITERIA_IDS';
@@ -217,6 +219,16 @@ class DataAbstractionLayerException extends HttpException
             self::INVALID_FIELD_SERIALIZER_CODE,
             'Expected field of type "{{ expectedField }}" got "{{ field }}".',
             ['expectedField' => $expectedClass, 'field' => $field::class]
+        );
+    }
+
+    public static function invalidProjection(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_PROJECTION,
+            'Projection service "{{ serviceId }}" must implement "{{ interface }}".',
+            ['serviceId' => $serviceId, 'interface' => Projection::class],
         );
     }
 

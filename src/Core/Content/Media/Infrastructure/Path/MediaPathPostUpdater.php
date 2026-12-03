@@ -5,7 +5,6 @@ namespace Shopware\Core\Content\Media\Infrastructure\Path;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Media\Core\Application\MediaPathUpdater;
-use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
@@ -23,8 +22,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
     public function __construct(
         private readonly IteratorFactory $iteratorFactory,
         private readonly MediaPathUpdater $updater,
-        private readonly Connection $connection,
-        private readonly CacheInvalidationSubscriber $cacheInvalidationSubscriber
+        private readonly Connection $connection
     ) {
     }
 
@@ -67,8 +65,6 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
         );
 
         $this->updater->updateThumbnails($thumbnailsWithMissingPaths);
-
-        $this->cacheInvalidationSubscriber->invalidateMediaIds($ids);
     }
 
     public function getTotal(): int

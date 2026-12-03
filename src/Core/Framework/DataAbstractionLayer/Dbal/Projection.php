@@ -9,7 +9,7 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Supplies a field from SQL expressions instead of its usual column accessor.
- * Attach Projected with the projector's service ID and use Computed when the field should be read-only.
+ * Attach `Projected` flag with the projector's service ID and use `Computed` flag when the field should be read-only.
  * Register the projector with the shopware.dal.projection service tag for lazy resolution.
  * The reader calls project() when selecting the field; its ordinary field serializer decodes the result.
  * A projector can omit the select when another read path, such as an explicit association, takes precedence.

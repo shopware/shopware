@@ -200,7 +200,7 @@ export type CallableKind = (typeof CALLABLE_KINDS)[number];
  *
  * The kinds an extension reaches through the Extension SDK by a name alone, each with the key that holds its
  * names in `index.json`. The extension cannot see which component is behind the name. So a member of these kinds
- * is public API in every component, and the break check looks for its name in all of them.
+ * is public API in every component, and the break check follows its name when it moves to another one.
  */
 export const SDK_KINDS = {
     position: 'positionIdentifiers',

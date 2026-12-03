@@ -55,10 +55,10 @@ interface Kept<Kind extends MemberKind = MemberKind> {
     now: Member<Kind>;
 }
 
-/** A member the unit had and a plugin still finds: in the unit, or for a name all units share in any of them. */
+/** A member the unit had and a plugin still finds: in the unit, or for a name all units share in one that took it over. */
 function inBoth<Kind extends MemberKind>(base: UnitFacts, head: UnitFacts, kind: Kind): Kept<Kind>[] {
     return membersOf(base, kind).flatMap((was) => {
-        const [now] = head.members[kind].get(was.name) ?? head.reachable[kind].get(was.name) ?? [];
+        const [now] = head.reachable[kind].get(was.name) ?? [];
 
         return now === undefined ? [] : [{ was, now }];
     });
@@ -1008,7 +1008,7 @@ function hostsOfOtherKinds(hosts: string[], others: string[]): string[] {
 
 /**
  * A position identifier that only gains a kind of element still renders what extensions add for the others. A
- * unit answers for the hosts it had itself, which may live on in any unit.
+ * unit answers for the hosts it had itself, which may live on in a unit that took the name over.
  */
 const positionKindChanged = rule({
     id: 'position_kind_changed',

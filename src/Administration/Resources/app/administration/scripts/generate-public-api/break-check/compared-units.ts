@@ -7,8 +7,8 @@
  */
 import { FLAG_STATES, perState } from '../model/flag-states';
 import type { FlagState } from '../model/flag-states';
-import { membersOfAllUnits } from './facts/member-facts';
-import type { MembersOfAllUnits } from './facts/member-facts';
+import { sharedPlaces, withSharedPlaces } from './facts/member-facts';
+import type { SharedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
 import type { ChangedFacts, UnitFacts } from './facts/unit-facts';
 import type { CheckedUnit, Units } from './units';
@@ -30,18 +30,37 @@ export interface ComparedUnit extends ChangedFacts {
 
 const NO_FACTS = factsOf({ members: [], notes: [], sections: {} });
 
-function inAllUnits(units: Units): Record<FlagState, MembersOfAllUnits> {
-    return perState((state) => membersOfAllUnits([...units.values()].map(({ facts }) => facts[state])));
+/**
+ * The places of the shared names at a commit in a flag state: in every unit, and in the units that picked a name up
+ * or dropped it with the change.
+ */
+interface SharedAt {
+    all: SharedMembers;
+    moved: SharedMembers;
 }
 
-function factsAt(unit: CheckedUnit | undefined, shared: Record<FlagState, MembersOfAllUnits>): Record<FlagState, UnitFacts> {
-    const own = unit?.facts ?? NO_FACTS;
+function sharedAt(commit: Units, other: Units): Record<FlagState, SharedAt> {
+    const units = [...commit.values()];
 
-    return perState((state) => ({ ...own[state], reachable: { ...own[state].members, ...shared[state] } }));
+    return perState((state) => ({
+        all: sharedPlaces(units.map(({ facts }) => ({ here: facts[state] }))),
+        moved: sharedPlaces(units.map(({ id, facts }) => ({ here: facts[state], there: other.get(id)?.facts[state] }))),
+    }));
 }
 
 function existsIn(unit: CheckedUnit | undefined, state: FlagState): boolean {
     return unit?.states[state] === true;
+}
+
+/** A unit finds a shared name in the units that took it over, and one that the commit does not have in every unit. */
+function factsAt(unit: CheckedUnit | undefined, shared: Record<FlagState, SharedAt>): Record<FlagState, UnitFacts> {
+    const own = unit?.facts ?? NO_FACTS;
+
+    return perState((state) => {
+        const { all, moved } = shared[state];
+
+        return { ...own[state], reachable: withSharedPlaces(own[state].members, existsIn(unit, state) ? moved : all) };
+    });
 }
 
 /**
@@ -50,8 +69,8 @@ function existsIn(unit: CheckedUnit | undefined, state: FlagState): boolean {
  * Every unit of one of the commits, beside itself at the other one.
  */
 export function comparedUnits(base: Units, head: Units): ComparedUnit[] {
-    const sharedAtBase = inAllUnits(base);
-    const sharedAtHead = inAllUnits(head);
+    const sharedAtBase = sharedAt(base, head);
+    const sharedAtHead = sharedAt(head, base);
 
     return [...new Map([...base, ...head]).values()].map((unit) => {
         const before = base.get(unit.id);

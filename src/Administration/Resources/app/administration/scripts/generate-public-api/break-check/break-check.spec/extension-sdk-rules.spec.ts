@@ -114,6 +114,15 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             ]);
         });
 
+        /** @characterization */
+        it('reports nothing for an extend child that comes or goes with the position identifier of its parent', () => {
+            const card = `{% block sw_example_card %}${position('sw-example-card')}{% endblock %}`;
+            const withTile: ExampleSources = { card, tile: '{% block sw_example_card %}{% parent %}{% endblock %}' };
+
+            expect(check(withTile, { card })).toEqual([]);
+            expect(check({ card }, withTile)).toEqual([]);
+        });
+
         it('reports a position identifier that the parent loses once, with the child that renders it too', () => {
             const tile: ExampleSources = {
                 card: `{% block sw_example_card %}${position('sw-example-card')}{% endblock %}`,
@@ -262,12 +271,98 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             expect(checkComponents(before, { 'sw-example-panel': offering })).toEqual([]);
         });
 
-        it('reports nothing when one of two components that offer the same drops it', () => {
+        /**
+         * An extension's content left the page of a component that dropped a position identifier, as long as
+         * another component still offered it.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('reports a break on the component that drops what another component still offers', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offering };
+            const after = { 'sw-example-card': offering, 'sw-example-panel': offeringNothing };
+
+            expect(summary(checkComponents(before, after))).toEqual([
+                'Break  dataset_missing  sw-example-panel/dataset:sw-example__item  current, major',
+                'Break  position_missing  sw-example-panel/position:sw-example  current, major',
+            ]);
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('keeps a dropped position identifier a break in a private component that shares it', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': privateCard(offering) };
+            const after = { 'sw-example-card': offering, 'sw-example-panel': privateCard(offeringNothing) };
+
+            expect(summary(checkComponents(before, after))).toEqual([
+                'Break  dataset_missing  sw-example-panel/dataset:sw-example__item  current, major',
+                'Break  position_missing  sw-example-panel/position:sw-example  current, major',
+            ]);
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('allows a component to drop what another component still offers once a deprecated block announces it', () => {
+            const deprecated: Card = {
+                template: `{# @deprecated tag:v6.8.0 - Will be removed. #}\n{% block sw_example_panel %}${position('sw-example')}{% endblock %}`,
+            };
+            const before = { 'sw-example-card': offering, 'sw-example-panel': deprecated };
+            const after = {
+                'sw-example-card': offering,
+                'sw-example-panel': { template: `<template v-if="!${MAJOR}">${deprecated.template}</template>` },
+            };
+
+            expect(summary(checkComponents(before, after))).toEqual([
+                'Allowed  deprecated_removal  sw-example-panel/block:sw_example_panel  major',
+                'Allowed  deprecated_removal  sw-example-panel/position:sw-example  major',
+            ]);
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('reports nothing when a component drops what another component picks up, while a third keeps it', () => {
+            const before = {
+                'sw-example-card': offering,
+                'sw-example-panel': offering,
+                'sw-example-tile': offeringNothing,
+            };
+            const after = { 'sw-example-card': offering, 'sw-example-panel': offeringNothing, 'sw-example-tile': offering };
+
+            expect(checkComponents(before, after)).toEqual([]);
+        });
+
+        /** @characterization */
+        it('reports nothing for what a removed component offered when another component still offers it', () => {
             const before = { 'sw-example-card': offering, 'sw-example-panel': offering };
 
-            expect(checkComponents(before, { 'sw-example-card': offering, 'sw-example-panel': offeringNothing })).toEqual(
-                [],
-            );
+            expect(checkComponents(before, { 'sw-example-card': offering })).toEqual([]);
+            expect(checkComponents({ 'sw-example-card': offering }, before)).toEqual([]);
+        });
+
+        /** @characterization */
+        it('reports nothing for what a component offered in the flag state that no longer registers it, while another one offers it', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offering };
+            const after = {
+                'sw-example-card': offering,
+                'sw-example-panel': { ...offering, registeredBy: (call: string) => `if (!${MAJOR}) {\n${call}\n}` },
+            };
+
+            expect(checkComponents(before, after)).toEqual([]);
+        });
+
+        /** @characterization */
+        it('reports what a component starts to offer as an addition, also when another component offers it already', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offeringNothing };
+
+            expect(summary(checkComponents(before, { 'sw-example-card': offering, 'sw-example-panel': offering }))).toEqual([
+                'Addition  dataset_added  sw-example-panel/dataset:sw-example__item  current, major',
+                'Addition  position_added  sw-example-panel/position:sw-example  current, major',
+            ]);
         });
 
         it('reports a break on each component when both drop what they offered', () => {
@@ -304,8 +399,8 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             expect(
                 summary(
                     checkComponents(
-                        { 'sw-example-card': tabs, 'sw-example-panel': card },
-                        { 'sw-example-card': {}, 'sw-example-panel': card },
+                        { 'sw-example-card': tabs, 'sw-example-panel': card, 'sw-example-tile': {} },
+                        { 'sw-example-card': {}, 'sw-example-panel': card, 'sw-example-tile': card },
                     ),
                 ),
             ).toEqual(['Break  position_kind_changed  sw-example-card/position:sw-example  current, major']);

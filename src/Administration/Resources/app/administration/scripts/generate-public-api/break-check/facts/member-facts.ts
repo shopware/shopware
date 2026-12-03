@@ -20,9 +20,15 @@ export type MembersByKind = { [Kind in MemberKind]: ReadonlyMap<string, Member<K
 /**
  * @private
  *
- * The members of the kinds whose names all units of a commit share, with the places of a name in every unit.
+ * The members of the kinds whose names all units share, with their places in several units.
  */
-export type MembersOfAllUnits = Pick<MembersByKind, SdkKind>;
+export type SharedMembers = Pick<MembersByKind, SdkKind>;
+
+const SHARED_KINDS = Object.keys(SDK_KINDS) as SdkKind[];
+
+function perSharedKind(build: (kind: SdkKind) => ReadonlyMap<string, Member[]>): SharedMembers {
+    return Object.fromEntries(SHARED_KINDS.map((kind) => [kind, build(kind)])) as SharedMembers;
+}
 
 /**
  * @private
@@ -71,12 +77,40 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
     };
 }
 
-/** @private */
-export function membersOfAllUnits(units: MemberFacts[]): MembersOfAllUnits {
-    const kinds = Object.keys(SDK_KINDS) as SdkKind[];
-    const members = units.flatMap((unit) => kinds.flatMap((kind): Member[] => [...unit.members[kind].values()].flat()));
+/**
+ * @private
+ *
+ * The places of the shared names that a unit holds at one commit, `here`, and does not hold at the other, `there`.
+ * Without `there`, all of them.
+ */
+export function sharedPlaces(units: { here: MemberFacts; there?: MemberFacts }[]): SharedMembers {
+    const members = units.flatMap(({ here, there }) =>
+        SHARED_KINDS.flatMap((kind): Member[] =>
+            [...here.members[kind]].flatMap(([name, places]): Member[] => (there?.members[kind].has(name) ? [] : places)),
+        ),
+    );
 
-    return Object.fromEntries(kinds.map((kind) => [kind, placesOf(members, kind)])) as MembersOfAllUnits;
+    return perSharedKind((kind) => placesOf(members, kind));
+}
+
+function joinedPlaces<Kind extends MemberKind>(
+    own: ReadonlyMap<string, Member<Kind>[]>,
+    others: ReadonlyMap<string, Member<Kind>[]>,
+): ReadonlyMap<string, Member<Kind>[]> {
+    const places = new Map(own);
+
+    others.forEach((members, name) => places.set(name, [...new Set([...(own.get(name) ?? []), ...members])]));
+
+    return places;
+}
+
+/**
+ * @private
+ *
+ * The members of a unit, and for the shared kinds also the places of `others`. The places of the unit come first.
+ */
+export function withSharedPlaces(members: MembersByKind, others: SharedMembers): MembersByKind {
+    return { ...members, ...perSharedKind((kind) => joinedPlaces<MemberKind>(members[kind], others[kind])) };
 }
 
 /** A data key is overridden as a whole: a child that declares `pagination` drops every `pagination.*` it inherits. */

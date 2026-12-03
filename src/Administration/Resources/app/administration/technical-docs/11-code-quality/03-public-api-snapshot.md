@@ -292,12 +292,25 @@ An app or a plugin names a position identifier or a data set through the Extensi
 - A position identifier carries no comment of its own.
   It goes away with a deprecated block around it, like a slot or a ref.
 
-An extension names neither the component nor the block, so the break check looks for a position identifier and a data set in all components:
+An extension names neither the component nor the block.
+What it adds at a position identifier shows up on every page whose component offers the id, and it reads a data set from whichever component publishes it.
+So every component that offers one guards it, and the break check looks at the other components only to tell a move from a removal:
 
-- One that another component takes over is no finding.
-- One that goes away with its component is a break, also when only one flag state stops registering the component.
-- One that several components offer is a break once none of them offers it, reported on each of them.
-- `position_kind_changed` compares the elements that carried the position identifier in the component with those that carry it now in any component.
+- A component that drops one reports a break, also while another component still offers it, because the extension's content leaves the page of that component.
+  `sw-settings-units-content` sits on the list and on the detail page of the units, so a list page without it loses what extensions add there.
+- One moves when another component offers it at the head commit that did not offer it at the base commit.
+  A move is no finding, even when a third component kept offering it all along.
+- One that goes away with its component is a break, also when only one flag state stops registering the component, unless another component still offers it.
+  A component that is gone renders no page of its own any more, and the position still renders where the other component sits: `sw-mail-template-create` extends `sw-mail-template-detail`, and folding it into its parent keeps every inherited id on the page that the parent renders.
+  The component itself is no finding, so such a change reports nothing.
+- A component that starts to offer one reports an addition, unless another component dropped it with the same change.
+  A new component, such as a new extend child that inherits the ids of its parent, reports no addition for one that another component already offered.
+- `position_kind_changed` compares the elements that carried the position identifier in the component with those that carry it now in the component and in the components it moved to, or in all components when the component is gone.
+
+The rule only compares who offers a name at both commits, so a reviewer can follow it from the diff.
+A component that only one commit has, or that a flag state does not register, is compared with all components of the other commit, because it has no page of its own there.
+It cannot tell a real move from a component that drops an id while an unrelated one picks up the same id, and treats both as a move.
+A new component counts as one that picks up all its ids, also a new extend child that only inherits them, so a pull request that adds such a component hides a drop of the same id on another page.
 
 `scripts/generate-public-api/read/extension-sdk.spec/sources.spec.ts` searches the text of every source file for both and compares the ids with the snapshot.
 The snapshot replaces `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which listed the ids without their component.
@@ -703,7 +716,7 @@ The rules below those are about what only one kind has.
 - `position_kind_changed` compares the kinds of "Position identifiers and data sets", so a migration from `sw-tabs` to `mt-tabs` or from `sw-card` to `mt-card` is no finding.
   A position identifier that only gains a kind is no finding either, and neither is one that leaves an `attribute` element.
 - A data set that another method publishes is the same data set, and a removed one points to the start of the script.
-- A position identifier or a data set is only gone or new when no component has it at the other commit, see "Position identifiers and data sets".
+- A position identifier or a data set that moves to another component is neither gone nor new, see "Position identifiers and data sets".
 - The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action`, `position`, `dataset` and `ref`.
   A nested data key is named by its path, `data:pagination.limit`, and a parameter below its method, `method:onDeleteItem/param:itemIndex`.
 - The arguments of an event and the props of a slot are not compared yet.

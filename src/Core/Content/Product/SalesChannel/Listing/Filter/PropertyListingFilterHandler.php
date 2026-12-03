@@ -28,6 +28,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * @phpstan-type SelectedOption array{property_group_id: string, id: string, without_properties?: string, without_options?: string}
+ */
 #[Package('inventory')]
 class PropertyListingFilterHandler extends AbstractListingFilterHandler
 {
@@ -228,7 +231,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      * OR-within-group filter per group. The map is keyed by property-group-id so callers can
      * cheaply look up "the filter for group X" when building group-aware aggregations.
      *
-     * @param list<array<string, mixed>> $selectedOptions
+     * @param list<SelectedOption> $selectedOptions
      *
      * @return array<string, OrFilter>
      */
@@ -250,7 +253,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     /**
      * @param list<string> $ids
      *
-     * @return list<array<string, mixed>>
+     * @return list<SelectedOption>
      */
     private function fetchSelectedOptions(array $ids, bool $forGroupBuckets): array
     {
@@ -269,13 +272,16 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
                 ) AS without_options';
         }
 
-        return $this->connection->fetchAllAssociative(
+        /** @var list<SelectedOption> $selectedOptions */
+        $selectedOptions = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupBucketColumns . '
              FROM property_group_option
              WHERE id IN (:ids)',
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY]
         );
+
+        return $selectedOptions;
     }
 
     /**
@@ -361,7 +367,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     }
 
     /**
-     * @param list<array<string, mixed>> $selectedOptions
+     * @param list<SelectedOption> $selectedOptions
      *
      * @return array{properties: array<string, true>, options: array<string, true>}
      */
@@ -369,13 +375,13 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     {
         $skip = ['properties' => [], 'options' => []];
         foreach ($selectedOptions as $option) {
-            $groupId = (string) $option['property_group_id'];
+            $groupId = $option['property_group_id'];
 
-            if ((bool) $option['without_properties']) {
+            if ((bool) ($option['without_properties'] ?? false)) {
                 $skip['properties'][$groupId] = true;
             }
 
-            if ((bool) $option['without_options']) {
+            if ((bool) ($option['without_options'] ?? false)) {
                 $skip['options'][$groupId] = true;
             }
         }

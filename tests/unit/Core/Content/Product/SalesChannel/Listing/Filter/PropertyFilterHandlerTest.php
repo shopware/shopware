@@ -159,10 +159,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = static::createStub(SalesChannelContext::class);
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn(array_map(
-            static fn (array $row): array => $row + ['without_properties' => '0', 'without_options' => '0'],
-            $mapping
-        ));
+        $connection->method('fetchAllAssociative')->willReturn($mapping);
 
         $handler = $this->getHandlerWithConnection($connection);
 

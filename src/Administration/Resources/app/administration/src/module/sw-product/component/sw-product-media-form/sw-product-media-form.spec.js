@@ -54,7 +54,8 @@ async function createWrapper() {
                 'sw-popover': await wrapTestComponent('sw-popover'),
                 'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
                 'mt-floating-ui': {
-                    template: '<div><slot /></div>',
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-label': true,
                 'sw-context-menu': await wrapTestComponent('sw-context-menu'),
@@ -156,7 +157,6 @@ describe('module/sw-product/component/sw-product-media-form', () => {
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.vm.$nextTick();
         expect(wrapper.find('.is--cover').exists()).toBeTruthy();
     });
 
@@ -169,7 +169,7 @@ describe('module/sw-product/component/sw-product-media-form', () => {
             showCoverLabel: false,
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         expect(wrapper.find('.is--cover').exists()).toBeFalsy();
 
         await wrapper.find('.sw-product-media-form__previews').find('.sw-product-image__context-button').trigger('click');
@@ -319,6 +319,11 @@ describe('module/sw-product/component/sw-product-media-form', () => {
             Shopware.Store.get('swProductDetail').product = loadedProduct;
         });
 
+        /**
+         * The product detail view rendered before the product loaded and crashed in the media form.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/18943
+         */
         it('should render without a media association', async () => {
             global.activeAclRoles = ['product.editor'];
             const wrapper = await createWrapper();

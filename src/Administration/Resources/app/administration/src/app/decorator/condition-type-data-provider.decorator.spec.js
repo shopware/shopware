@@ -77,6 +77,8 @@ const EXPECTED_CONDITION_TYPES = [
     'cartLineItemDimensionWidth',
     'cartLineItemDimensionHeight',
     'cartLineItemDimensionLength',
+    'cartLineItemDimensionLongestAndGirth',
+    'cartLineItemDimensionLongestAndShortest',
     'cartLineItemDimensionWeight',
     'cartLineItemDimensionVolume',
     'cartLineItemListPrice',

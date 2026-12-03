@@ -6,6 +6,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Rule\PaymentMethodRule;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
+use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Order\Event\OrderCriteriaEvent;
 use Shopware\Core\Checkout\Order\Extension\OrderRouteExtension;
@@ -125,7 +126,7 @@ class OrderRoute extends AbstractOrderRoute
         // Handle guest authentication if deeplink is set
         if ($deepLinkFilter !== null && !$context->getCustomer()) {
             try {
-                $cacheKey = strtolower((string) $deepLinkFilter->getValue()) . '-' . $request->getClientIp();
+                $cacheKey = mb_strtolower(mb_trim((string) $deepLinkFilter->getValue())) . '-' . $request->getClientIp();
 
                 $this->rateLimiter->ensureAccepted(RateLimiter::GUEST_LOGIN, $cacheKey);
             } catch (RateLimitExceededException $exception) {
@@ -155,13 +156,17 @@ class OrderRoute extends AbstractOrderRoute
         }
 
         $response = new OrderRouteResponse($orderResult);
-        if ($request->query->getBoolean('checkPromotion') === true) {
+        $checkPromotion = $request->query->has('checkPromotion')
+            ? $request->query->getBoolean('checkPromotion')
+            : $request->request->getBoolean('checkPromotion');
+
+        if ($checkPromotion) {
             foreach ($orders as $order) {
                 $promotions = $this->getActivePromotions($order, $context);
                 $changeable = true;
                 foreach ($promotions as $promotion) {
                     $changeable = $this->checkPromotion($promotion);
-                    if ($changeable === true) {
+                    if ($changeable === false) {
                         break;
                     }
                 }
@@ -191,7 +196,9 @@ class OrderRoute extends AbstractOrderRoute
         }
 
         $criteria = (new Criteria($promotionIds))
-            ->addAssociation('cartRules');
+            ->addAssociation('cartRules')
+            ->addAssociation('orderRules')
+            ->addAssociation('personaRules');
 
         return $this->promotionRepository->search($criteria, $context->getContext())->getEntities();
     }
@@ -212,12 +219,10 @@ class OrderRoute extends AbstractOrderRoute
 
     private function checkPromotion(PromotionEntity $promotion): bool
     {
-        if ($promotion->getCartRules() === null) {
-            return true;
-        }
+        $rules = [...($promotion->getCartRules() ?? []), ...($promotion->getOrderRules() ?? []), ...($promotion->getPersonaRules() ?? [])];
 
-        foreach ($promotion->getCartRules() as $cartRule) {
-            if (!$this->checkCartRule($cartRule)) {
+        foreach ($rules as $rule) {
+            if (!$this->checkRule($rule)) {
                 return false;
             }
         }
@@ -225,9 +230,9 @@ class OrderRoute extends AbstractOrderRoute
         return true;
     }
 
-    private function checkCartRule(RuleEntity $cartRule): bool
+    private function checkRule(RuleEntity $rule): bool
     {
-        $payload = $cartRule->getPayload();
+        $payload = $rule->getPayload();
         if (!$payload instanceof Container) {
             return true;
         }
@@ -276,7 +281,9 @@ class OrderRoute extends AbstractOrderRoute
         if ($email && $zipcode) {
             $billingZipCode = $order->getBillingAddress()?->getZipcode();
             if ($billingZipCode === null
-                || strtolower($email) !== strtolower($orderCustomer->getEmail())
+                || !\is_string($email)
+                || !\is_string($zipcode)
+                || strtolower(EmailIdnConverter::encode($email)) !== strtolower(EmailIdnConverter::encode($orderCustomer->getEmail()))
                 || strtoupper($zipcode) !== strtoupper($billingZipCode)) {
                 throw OrderException::wrongGuestCredentials();
             }

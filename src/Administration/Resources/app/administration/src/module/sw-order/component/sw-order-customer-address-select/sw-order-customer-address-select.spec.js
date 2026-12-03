@@ -80,8 +80,9 @@ async function createWrapper({ availableAddresses = addresses, props = {} } = {}
             },
             global: {
                 stubs: {
-                    'sw-popover': {
-                        template: '<div class="sw-popover"><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-single-select': await wrapTestComponent('sw-single-select', { sync: true }),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list', { sync: true }),
@@ -100,7 +101,7 @@ async function createWrapper({ availableAddresses = addresses, props = {} } = {}
                             </li>`,
                         methods: {
                             onClickResult() {
-                                this.$parent.$parent.$emit('item-select', this.item);
+                                Shopware.Utils.EventBus.emit('item-select', this.item);
                             },
                         },
                     },
@@ -188,11 +189,15 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         jest.advanceTimersByTime(100);
 
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         expect(wrapper.vm.customerAddresses.map((address) => address.id)).toEqual(['1', '2']);
     });
 
+    /**
+     * The order address select only offered the first 25 customer addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15405
+     */
     it('should find customer addresses beyond the first 25 entries', async () => {
         jest.useFakeTimers();
 
@@ -228,7 +233,6 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         jest.advanceTimersByTime(100);
 
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         const resultItems = singleSelect.findAll('.sw-select-result');
 
@@ -252,7 +256,6 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         jest.advanceTimersByTime(100);
 
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         expect(wrapper.vm.customerAddresses.map((address) => address.id)).toEqual(['1']);
     });
@@ -295,7 +298,6 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         jest.advanceTimersByTime(100);
 
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         expect(wrapper.vm.customerAddresses.map((address) => address.id)).toEqual(['30', '26']);
 
@@ -303,6 +305,11 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         expect(selectionLabel.text()).toBe('Street 30, 10029, City 30, California, USA');
     });
 
+    /**
+     * The order create address select kept the previous customer's addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7759
+     */
     it('should reload addresses on customer change', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -317,5 +324,17 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
         });
 
         expect(spyGetCustomerAddresses).toHaveBeenCalledTimes(1);
+    });
+
+    it('should pass the selected address to the parent once', async () => {
+        const onUpdateValue = jest.fn();
+        const wrapper = await createWrapper({ props: { 'onUpdate:value': onUpdateValue } });
+        await flushPromises();
+
+        await wrapper.get('.sw-select__selection').trigger('click');
+        await wrapper.findAll('.sw-select-result').at(1).trigger('click');
+
+        expect(onUpdateValue).toHaveBeenCalledTimes(1);
+        expect(onUpdateValue).toHaveBeenCalledWith('2');
     });
 });

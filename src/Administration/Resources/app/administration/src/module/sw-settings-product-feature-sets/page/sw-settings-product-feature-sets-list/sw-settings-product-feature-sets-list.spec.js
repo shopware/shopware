@@ -127,12 +127,6 @@ async function createWrapper(additionalOptions = {}, privileges = []) {
 }
 
 describe('src/module/sw-settings-product-feature-sets/page/sw-settings-product-feature-sets-list', () => {
-    it('should be able to instantiate', async () => {
-        const wrapper = await createWrapper();
-
-        expect(wrapper.vm).toBeTruthy();
-    });
-
     it('has the correct class', async () => {
         const wrapper = await createWrapper();
 
@@ -269,7 +263,7 @@ describe('src/module/sw-settings-product-feature-sets/page/sw-settings-product-f
             { name: 'fooBar' },
         );
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(successNotificationSpy).toHaveBeenCalled();
     });
@@ -291,8 +285,7 @@ describe('src/module/sw-settings-product-feature-sets/page/sw-settings-product-f
             { name: 'fooBar' },
         );
 
-        await wrapper.vm.$nextTick();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(errorNotificationSpy).toHaveBeenCalledWith({
             message: 'sw-settings-product-feature-sets.detail.messageSaveError',
@@ -356,6 +349,11 @@ describe('src/module/sw-settings-product-feature-sets/page/sw-settings-product-f
         expect(wrapper.vm).toBeTruthy();
     });
 
+    /**
+     * Confirming a feature set delete could delete a different feature set than the clicked one.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20894
+     */
     it('should delete the feature set whose delete action was clicked', async () => {
         const wrapper = await createWrapper({}, ['product_feature_sets.deleter']);
         await wrapper.setData({

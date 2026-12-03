@@ -60,13 +60,17 @@ export const object = {
     has: has,
 };
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @public
+ */
 export const debug = {
     warn: warn,
     error: error,
 };
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @public
+ */
 export const format = {
     currency: currency,
     date: date,
@@ -96,9 +100,12 @@ export const string = {
     isUrl: stringUtils.isUrl,
     isValidIp: stringUtils.isValidIp,
     isValidCidr: stringUtils.isValidCidr,
+    avatarName: stringUtils.avatarName,
 };
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @public
+ */
 export const types = {
     isObject: typesUtils.isObject,
     isPlainObject: typesUtils.isPlainObject,
@@ -123,7 +130,9 @@ export const fileReader = {
     getNameAndExtensionFromUrl: fileReaderUtils.getNameAndExtensionFromUrl,
 };
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @public
+ */
 export const sort = {
     afterSort: sortUtils.afterSort,
 };
@@ -141,21 +150,21 @@ export const array = {
 /**
  * @private
  */
-export const genericRuleCondition = {
+const genericRuleCondition = {
     getPlaceholderSnippet: genericRuleConditionUtils.getPlaceholderSnippet,
 };
 
 /**
  * @private
  */
-export const unitConversion = {
+const unitConversion = {
     convert: unitConversionUtils.convertUnit,
 };
 
 /**
  * @private
  */
-export const extension = {
+const extension = {
     getExtensionNameByOrigin: MeteorTelemetry.getSourceExtensionName,
 };
 
@@ -191,7 +200,9 @@ function createId<UUID extends string>(): UUID {
     return uuidv7().replace(/-/g, '') as UUID;
 }
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @public
+ */
 export function moveItem(entity: MutationObserver[], oldIndex: number, newIndex: number) {
     if (newIndex === null) {
         newIndex = entity.length;

@@ -12,10 +12,10 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\Exception\AppRegistrationException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -86,6 +86,8 @@ class AppRegistrationService
         }
 
         $app = $this->fetchApp($id, $context);
+        $shopId = $this->fetchShopId($app);
+
         $currentSecret = $appHeldSecret ?? $app->getAppSecret();
         $logContext = ['appId' => $app->getId(), 'appName' => $app->getName()];
 
@@ -107,9 +109,7 @@ class AppRegistrationService
             );
         }
 
-        // Build the payload first — a failure here (e.g. the shop id lookup) must not leave a false
-        // unconfirmed record, since no confirm was ever sent.
-        $confirmationPayload = $this->getConfirmationPayload($app, $secretAccessKey);
+        $confirmationPayload = $this->getConfirmationPayload($app, $secretAccessKey, $shopId);
 
         // Save the minted secret as unconfirmed BEFORE the confirm leaves. If we crash between confirm and
         // commit, this is the only record of a secret the app may already hold — what recovery re-registers
@@ -141,6 +141,15 @@ class AppRegistrationService
         $this->commitAppSecret($app->getId(), $context, $secret);
 
         $this->logger->info('App secret committed after confirmation', $logContext);
+    }
+
+    private function fetchShopId(AppEntity $app): ShopId
+    {
+        try {
+            return $this->shopIdProvider->getShopId();
+        } catch (ShopIdChangeSuggestedException $e) {
+            throw AppException::registrationFailed($app->getName(), $e->getMessage());
+        }
     }
 
     private function registrationFailedFromResponse(AppEntity $app, GuzzleException $e): AppException
@@ -288,23 +297,22 @@ class AppRegistrationService
             throw AppException::registrationFailed($appName, 'The app server provided an invalid proof');
         }
 
+        if (!isset($data['secret']) || !\is_string($data['secret']) || $data['secret'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no secret');
+        }
+
+        if (!isset($data['confirmation_url']) || !\is_string($data['confirmation_url']) || $data['confirmation_url'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no confirmation URL');
+        }
+
         return $data;
     }
 
     /**
      * @return array<string, string>
      */
-    private function getConfirmationPayload(AppEntity $app, #[\SensitiveParameter] string $secretAccessKey): array
+    private function getConfirmationPayload(AppEntity $app, #[\SensitiveParameter] string $secretAccessKey, ShopId $shopId): array
     {
-        try {
-            $shopId = $this->shopIdProvider->getShopId();
-        } catch (ShopIdChangeSuggestedException $e) {
-            throw AppRegistrationException::registrationFailed(
-                $app->getName(),
-                $e->getMessage(),
-            );
-        }
-
         // We can safely assume that the app has an integration because it is created together with the app
         // and explicitly fetched in the ::getApp() method below.
         $integration = $app->getIntegration();

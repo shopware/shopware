@@ -25,6 +25,7 @@ use Shopware\Core\Service\Requirement\Gate;
 use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceRegistry\Client;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
+use Shopware\Core\Service\ServiceRegistry\ServiceStatus;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -80,6 +81,21 @@ class ServiceLifecycle
     }
 
     /**
+     * Whether {@see install()} would convert an installed app of the same name into this service.
+     */
+    public function convertsAppOnInstall(ServiceEntry $entry, ?string $shopwareVersion = null): bool
+    {
+        try {
+            $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo($shopwareVersion);
+        } catch (ServiceException) {
+            return false;
+        }
+
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::INSTALLATION)
+            && $this->privilegeRequirementsMet($appInfo);
+    }
+
+    /**
      * A new version of an installed service was published: update it in place if the new version's
      * installation-gating requirements are met, otherwise uninstall it (the new version may no longer
      * be allowed to exist here).
@@ -88,6 +104,11 @@ class ServiceLifecycle
     {
         try {
             $entry = $this->serviceRegistryClient->get($name);
+            // only an active service is updated; a retired one is uninstalled by the reconcile instead
+            if ($entry->status !== ServiceStatus::ACTIVE) {
+                return;
+            }
+
             $appInfo = $this->serviceClientFactory->newFor($entry)->latestAppInfo();
         } catch (ServiceException $e) {
             // registry unavailable or no longer lists the service; nothing to do, the service retries later
@@ -187,7 +208,7 @@ class ServiceLifecycle
         $criteria->addFilter(new EqualsFilter('selfManaged', false));
         $criteria->setLimit(1);
 
-        return $this->appRepository->search($criteria, $context)->getEntities()->first()?->getId();
+        return $this->appRepository->searchIds($criteria, $context)->firstId();
     }
 
     private function reevaluate(ServiceDto $service, Context $context): void
@@ -218,6 +239,14 @@ class ServiceLifecycle
         $appId = $this->getAppIdForAppWithSameNameAsService($entry, $context);
 
         if ($appId) {
+            // Converting without the privilege requirements met revokes all privileges and breaks a working app;
+            // keep the app until a later install run finds them met.
+            if (!$this->privilegeRequirementsMet($appInfo)) {
+                $this->logger->debug(\sprintf('Not converting app "%s" into a service: its privilege requirements are not met', $entry->name));
+
+                return false;
+            }
+
             return $this->upgradeAppToService($appId, $entry, $appInfo, $context);
         }
 
@@ -331,6 +360,11 @@ class ServiceLifecycle
         $manifest->getMetadata()->setSelfManaged(true);
 
         return $manifest;
+    }
+
+    private function privilegeRequirementsMet(AppInfo $appInfo): bool
+    {
+        return $this->requirementsValidator->isSatisfied($appInfo->requirements, Gate::PRIVILEGES);
     }
 
     private function upgradeAppToService(string $appId, ServiceEntry $entry, AppInfo $appInfo, Context $context): bool

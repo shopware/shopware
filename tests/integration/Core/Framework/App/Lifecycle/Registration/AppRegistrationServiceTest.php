@@ -217,16 +217,14 @@ class AppRegistrationServiceTest extends TestCase
         ]);
 
         $shopIdProviderMock = $this->createMock(ShopIdProvider::class);
-        $shopIdProviderMock->expects($this->once())
-            ->method('getShopId')
-            ->willReturn($shopId);
+        $shopIdProviderMock->expects($this->never())->method('getShopId');
 
         $handshakeFactory = new HandshakeFactory(
             $this->shopUrl,
             $shopIdProviderMock,
             static::getContainer()->get(StoreClient::class),
             Kernel::SHOPWARE_FALLBACK_VERSION,
-            new NativeClock()
+            new NativeClock(),
         );
 
         $shopIdMock = $this->createMock(ShopIdProvider::class);

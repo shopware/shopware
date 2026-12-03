@@ -125,6 +125,11 @@ describe('module/sw-flow/component/sw-flow-rule-modal', () => {
         conditionRepositoryMock.search.mockReset();
     });
 
+    /**
+     * Rules with over 500 conditions showed duplicated or missing conditions.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18652
+     */
     it('loads rule conditions in API-sized pages with stable sorting', async () => {
         const firstPage = Array.from({ length: 500 }, (_, index) => ({ id: `condition-${index}` }));
         const secondPage = [{ id: 'condition-500' }];
@@ -231,7 +236,7 @@ describe('module/sw-flow/component/sw-flow-rule-modal', () => {
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
         await tabs.vm.$emit('new-item-active', 'rule');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('rule');
         expect(wrapper.find('.sw-flow-rule-modal__name').exists()).toBe(false);

@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -163,6 +164,55 @@ Shopware.Service().register('filterService', () => {
 });
 
 describe('src/module/sw-order/page/sw-order-list', () => {
+    beforeEach(() => {
+        allowDeprecation('sw-order-list.filterSelectCriteria is deprecated');
+    });
+
+    it('should sort the name column by the company after the person name', async () => {
+        global.activeAclRoles = [];
+        const wrapper = await createWrapper();
+        await wrapper.setData({ orders: [mockItem], total: 1 });
+
+        const columns = wrapper.findComponent('.sw-data-grid').props('columns');
+        expect(columns.find((column) => column.property === 'orderCustomer.firstName').dataIndex).toBe(
+            'orderCustomer.lastName,orderCustomer.firstName,orderCustomer.company',
+        );
+    });
+
+    it.each([
+        [
+            'a contact person',
+            { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' },
+            'Lovelace, Ada',
+        ],
+        [
+            'a company without a contact person',
+            { firstName: '', lastName: '', displayName: 'Acme GmbH' },
+            'Acme GmbH',
+        ],
+        [
+            'a company with whitespace names',
+            { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' },
+            'Acme GmbH',
+        ],
+        [
+            'a surname alone',
+            { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' },
+            'Lovelace',
+        ],
+    ])('should name %s in the list', async (_name, customer, expected) => {
+        global.activeAclRoles = [];
+        const wrapper = await createWrapper();
+        jest.spyOn(console, 'warn').mockImplementation();
+
+        await wrapper.setData({
+            orders: [{ ...mockItem, orderCustomer: { customerId: '1', ...customer } }],
+            total: 1,
+        });
+
+        expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--orderCustomer-firstName').text()).toBe(expected);
+    });
+
     let wrapper;
 
     it('should have an disabled add button', async () => {
@@ -282,7 +332,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         await wrapper.setData({
             term: 'foo',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -303,7 +353,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
     it('should not get search ranking fields when term is null', async () => {
         global.activeAclRoles = [];
         wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -328,7 +378,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
             term: 'foo',
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.buildSearchQueriesForEntity = jest.fn(() => {
             return new Criteria(1, 25);
         });
@@ -352,7 +402,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         await wrapper.setData({
             term: 'foo',
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         wrapper.vm.searchRankingService.getSearchFieldsByEntity = jest.fn(() => {
             return {};
         });
@@ -499,6 +549,9 @@ describe('src/module/sw-order/page/sw-order-list', () => {
                     placeholder: 'sw-order.filters.promotionCodeFilter.placeholder',
                     valueProperty: 'key',
                     labelProperty: 'key',
+                    additionalFilters: [
+                        Criteria.equals('lineItems.type', 'promotion'),
+                    ],
                 }),
             }),
         );
@@ -631,241 +684,225 @@ describe('src/module/sw-order/page/sw-order-list', () => {
         expect(stateTexts).toContain('Paid');
     });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('should not fall back to deliveries and transactions', async () => {
-        global.activeAclRoles = [];
-        wrapper = await createWrapper();
-
-        const order = {
-            primaryOrderDelivery: null,
-            primaryOrderTransaction: null,
-            deliveries: [
-                {
-                    stateMachineState: {
-                        technicalName: 'shipped',
-                        translated: { name: 'Fallback Shipped' },
-                    },
-                },
-            ],
-            transactions: new EntityCollection(null, null, null, new Criteria(1, 25), [
-                {
-                    stateMachineState: {
-                        technicalName: 'paid',
-                        translated: { name: 'Fallback Paid' },
-                    },
-                },
-            ]),
-        };
-
-        expect(wrapper.vm.getDelivery(order)).toBeNull();
-        expect(wrapper.vm.transaction(order)).toBeNull();
-    });
-
     /**
      * @deprecated tag:v6.8.0 - test will be removed when the 6.7 fallback is dropped
      */
     if (!Shopware.Feature.isActive('v6.8.0.0')) {
-        it('should fall back to deliveries[0] address when primaryOrderDelivery is null (DAL writes without primaryOrderDeliveryId)', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
+        /**
+         * Orders written via DAL without a primary delivery or transaction showed no address or state in the list.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/16517
+         */
+        describe('orders without a primary delivery or transaction', () => {
+            /** @regression */
+            it('should fall back to deliveries[0] address when primaryOrderDelivery is null (DAL writes without primaryOrderDeliveryId)', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderDelivery: null,
-                        deliveries: [
-                            {
-                                stateMachineState: {
-                                    technicalName: 'open',
-                                    translated: { name: 'Open' },
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderDelivery: null,
+                            deliveries: [
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'open',
+                                        translated: { name: 'Open' },
+                                    },
+                                    shippingOrderAddress: {
+                                        street: 'Fallback Street 1',
+                                        zipcode: '54321',
+                                        city: 'Fallback City',
+                                    },
                                 },
-                                shippingOrderAddress: {
-                                    street: 'Fallback Street 1',
-                                    zipcode: '54321',
-                                    city: 'Fallback City',
-                                },
-                            },
-                        ],
-                    },
-                ],
-                total: 1,
+                            ],
+                        },
+                    ],
+                    total: 1,
+                });
+
+                const html = wrapper.html();
+                expect(html).toContain('Fallback Street 1');
+                expect(html).toContain('Fallback City');
+                expect(html).toContain('54321');
             });
 
-            const html = wrapper.html();
-            expect(html).toContain('Fallback Street 1');
-            expect(html).toContain('Fallback City');
-            expect(html).toContain('54321');
-        });
+            /** @regression */
+            it('should fall back to the first delivery when multiple deliveries exist without primaryOrderDelivery', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-        it('should fall back to the first delivery when multiple deliveries exist without primaryOrderDelivery', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderDelivery: null,
+                            deliveries: [
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'open',
+                                        translated: { name: 'Open' },
+                                    },
+                                    shippingOrderAddress: {
+                                        street: 'First Fallback Street',
+                                        zipcode: '11111',
+                                        city: 'First City',
+                                    },
+                                },
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'shipped',
+                                        translated: { name: 'Shipped' },
+                                    },
+                                    shippingOrderAddress: {
+                                        street: 'Second Fallback Street',
+                                        zipcode: '22222',
+                                        city: 'Second City',
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                    total: 1,
+                });
 
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderDelivery: null,
-                        deliveries: [
-                            {
-                                stateMachineState: {
-                                    technicalName: 'open',
-                                    translated: { name: 'Open' },
-                                },
-                                shippingOrderAddress: {
-                                    street: 'First Fallback Street',
-                                    zipcode: '11111',
-                                    city: 'First City',
-                                },
-                            },
-                            {
-                                stateMachineState: {
-                                    technicalName: 'shipped',
-                                    translated: { name: 'Shipped' },
-                                },
-                                shippingOrderAddress: {
-                                    street: 'Second Fallback Street',
-                                    zipcode: '22222',
-                                    city: 'Second City',
-                                },
-                            },
-                        ],
-                    },
-                ],
-                total: 1,
+                const html = wrapper.html();
+                expect(html).toContain('First Fallback Street');
+                expect(html).not.toContain('Second Fallback Street');
             });
 
-            const html = wrapper.html();
-            expect(html).toContain('First Fallback Street');
-            expect(html).not.toContain('Second Fallback Street');
-        });
+            /** @regression */
+            it('should fall back to deliveries[0] state when primaryOrderDelivery is null', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-        it('should fall back to deliveries[0] state when primaryOrderDelivery is null', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
-
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderDelivery: null,
-                        deliveries: [
-                            {
-                                stateMachineState: {
-                                    technicalName: 'shipped',
-                                    translated: { name: 'Fallback Shipped' },
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderDelivery: null,
+                            deliveries: [
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'shipped',
+                                        translated: { name: 'Fallback Shipped' },
+                                    },
+                                    shippingOrderAddress: mockItem.primaryOrderDelivery.shippingOrderAddress,
                                 },
-                                shippingOrderAddress: mockItem.primaryOrderDelivery.shippingOrderAddress,
-                            },
-                        ],
-                    },
-                ],
-                total: 1,
+                            ],
+                        },
+                    ],
+                    total: 1,
+                });
+
+                const stateCells = wrapper.findAll('.sw-order-list__state');
+                const stateTexts = stateCells.map((cell) => cell.text());
+                expect(stateTexts).toContain('Fallback Shipped');
             });
 
-            const stateCells = wrapper.findAll('.sw-order-list__state');
-            const stateTexts = stateCells.map((cell) => cell.text());
-            expect(stateTexts).toContain('Fallback Shipped');
-        });
+            /** @regression */
+            it('should fall back to transactions[0] state when primaryOrderTransaction is null', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-        it('should fall back to transactions[0] state when primaryOrderTransaction is null', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
-
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderTransaction: null,
-                        transactions: new EntityCollection(null, null, null, new Criteria(1, 25), [
-                            {
-                                stateMachineState: {
-                                    technicalName: 'paid',
-                                    translated: { name: 'Fallback Paid' },
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderTransaction: null,
+                            transactions: new EntityCollection(null, null, null, new Criteria(1, 25), [
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'paid',
+                                        translated: { name: 'Fallback Paid' },
+                                    },
                                 },
-                            },
-                        ]),
-                    },
-                ],
-                total: 1,
+                            ]),
+                        },
+                    ],
+                    total: 1,
+                });
+
+                const stateCells = wrapper.findAll('.sw-order-list__state');
+                const stateTexts = stateCells.map((cell) => cell.text());
+                expect(stateTexts).toContain('Fallback Paid');
             });
 
-            const stateCells = wrapper.findAll('.sw-order-list__state');
-            const stateTexts = stateCells.map((cell) => cell.text());
-            expect(stateTexts).toContain('Fallback Paid');
-        });
+            /** @regression */
+            it('should fall back to the first transaction that is not cancelled or failed', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-        it('should fall back to the first transaction that is not cancelled or failed', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderTransaction: null,
+                            transactions: createTransactionCollection([
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'cancelled',
+                                        translated: { name: 'Fallback Cancelled' },
+                                    },
+                                },
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'paid',
+                                        translated: { name: 'Fallback Paid' },
+                                    },
+                                },
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'open',
+                                        translated: { name: 'Fallback Open' },
+                                    },
+                                },
+                            ]),
+                        },
+                    ],
+                    total: 1,
+                });
 
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderTransaction: null,
-                        transactions: createTransactionCollection([
-                            {
-                                stateMachineState: {
-                                    technicalName: 'cancelled',
-                                    translated: { name: 'Fallback Cancelled' },
-                                },
-                            },
-                            {
-                                stateMachineState: {
-                                    technicalName: 'paid',
-                                    translated: { name: 'Fallback Paid' },
-                                },
-                            },
-                            {
-                                stateMachineState: {
-                                    technicalName: 'open',
-                                    translated: { name: 'Fallback Open' },
-                                },
-                            },
-                        ]),
-                    },
-                ],
-                total: 1,
+                const stateCells = wrapper.findAll('.sw-order-list__state');
+                const stateTexts = stateCells.map((cell) => cell.text());
+                expect(stateTexts).toContain('Fallback Paid');
+                expect(stateTexts).not.toContain('Fallback Cancelled');
             });
 
-            const stateCells = wrapper.findAll('.sw-order-list__state');
-            const stateTexts = stateCells.map((cell) => cell.text());
-            expect(stateTexts).toContain('Fallback Paid');
-            expect(stateTexts).not.toContain('Fallback Cancelled');
-        });
+            /** @regression */
+            it('should fall back to the last transaction when all transactions are cancelled or failed', async () => {
+                global.activeAclRoles = [];
+                wrapper = await createWrapper();
 
-        it('should fall back to the last transaction when all transactions are cancelled or failed', async () => {
-            global.activeAclRoles = [];
-            wrapper = await createWrapper();
+                await wrapper.setData({
+                    orders: [
+                        {
+                            ...mockItem,
+                            primaryOrderTransaction: null,
+                            transactions: createTransactionCollection([
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'cancelled',
+                                        translated: { name: 'Fallback Cancelled' },
+                                    },
+                                },
+                                {
+                                    stateMachineState: {
+                                        technicalName: 'failed',
+                                        translated: { name: 'Fallback Failed' },
+                                    },
+                                },
+                            ]),
+                        },
+                    ],
+                    total: 1,
+                });
 
-            await wrapper.setData({
-                orders: [
-                    {
-                        ...mockItem,
-                        primaryOrderTransaction: null,
-                        transactions: createTransactionCollection([
-                            {
-                                stateMachineState: {
-                                    technicalName: 'cancelled',
-                                    translated: { name: 'Fallback Cancelled' },
-                                },
-                            },
-                            {
-                                stateMachineState: {
-                                    technicalName: 'failed',
-                                    translated: { name: 'Fallback Failed' },
-                                },
-                            },
-                        ]),
-                    },
-                ],
-                total: 1,
+                const stateCells = wrapper.findAll('.sw-order-list__state');
+                const stateTexts = stateCells.map((cell) => cell.text());
+                expect(stateTexts).toContain('Fallback Failed');
             });
-
-            const stateCells = wrapper.findAll('.sw-order-list__state');
-            const stateTexts = stateCells.map((cell) => cell.text());
-            expect(stateTexts).toContain('Fallback Failed');
         });
 
         it('should render no transaction state when both primaryOrderTransaction and transactions are missing', async () => {
@@ -880,6 +917,8 @@ describe('src/module/sw-order/page/sw-order-list', () => {
 
             expect(wrapper.vm.transaction(order)).toBeNull();
             expect(wrapper.vm.getTransactionState(order)).toBeNull();
+            expect(deprecations).toHaveTriggered('sw-order-list.transaction() is deprecated.');
+            expect(deprecations).toHaveTriggered('sw-order-list.getTransactionState() is deprecated.');
         });
 
         it('should render no delivery address when both primaryOrderDelivery and deliveries are missing', async () => {

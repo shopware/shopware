@@ -78,6 +78,11 @@ describe('components/media/sw-media-media-item', () => {
         Shopware.Store.get('actionButtons').buttons = [];
     });
 
+    /**
+     * Renamed media kept its old URL, so downloading it failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12148
+     */
     it('should update item with repository data after successful rename', async () => {
         global.activeAclRoles = ['media.editor'];
 
@@ -129,7 +134,7 @@ describe('components/media/sw-media-media-item', () => {
 
         wrapper.vm.createNotificationError = jest.fn();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         await wrapper.vm.onChangeName(
             'new file name',
             {
@@ -163,7 +168,7 @@ describe('components/media/sw-media-media-item', () => {
 
         wrapper.vm.createNotificationError = jest.fn();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         await wrapper.vm.onChangeName(
             'new file name',
             {

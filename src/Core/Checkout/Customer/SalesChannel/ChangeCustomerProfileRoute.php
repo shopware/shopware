@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
@@ -60,6 +61,7 @@ class ChangeCustomerProfileRoute extends AbstractChangeCustomerProfileRoute
         private readonly DataValidationFactoryInterface $customerProfileValidationFactory,
         private readonly StoreApiCustomFieldMapper $storeApiCustomFieldMapper,
         private readonly EntityRepository $salutationRepository,
+        private readonly CompanyAccountNameFields $companyAccountNameFields,
         private readonly ExtensionDispatcher $extensions,
     ) {
     }
@@ -95,10 +97,24 @@ class ChangeCustomerProfileRoute extends AbstractChangeCustomerProfileRoute
             $data->remove('accountType');
         }
 
-        if ($data->get('accountType') === CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
-            $validation->add('company', new NotBlank());
-            $billingAddress = $customer->getDefaultBillingAddress();
-            if ($billingAddress) {
+        $keepsAccountType = !$data->has('accountType');
+        $accountType = $keepsAccountType ? $customer->getAccountType() : $data->get('accountType');
+
+        if ($accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
+            if ($this->companyAccountNameFields->areOptional($data, $customer, $context->getSalesChannelId())) {
+                $this->companyAccountNameFields->makeNamesOptional($validation, requireCompany: !$keepsAccountType || $data->has('company'));
+                $this->companyAccountNameFields->normalize($data, submittedOnly: true);
+
+                if (!$data->has('company')) {
+                    $data->set('company', $customer->getCompany() ?? '');
+                }
+            } elseif (!$keepsAccountType || $data->has('company')) {
+                $data->set('company', $data->get('company') ?? '');
+                $validation->add('company', CompanyAccountNameFields::companyNotBlank());
+            }
+
+            $billingAddress = $customer->getActiveBillingAddress();
+            if ($billingAddress && (!$keepsAccountType || $data->has('vatIds'))) {
                 $this->addVatIdsValidation($validation, $billingAddress);
             }
         } else {
@@ -122,13 +138,15 @@ class ChangeCustomerProfileRoute extends AbstractChangeCustomerProfileRoute
 
         $customerData = $data->only('firstName', 'lastName', 'salutationId', 'title', 'company', 'accountType');
 
-        $vatIds = $data->get('vatIds');
+        if (!$keepsAccountType || $data->has('vatIds')) {
+            $vatIds = $data->get('vatIds');
 
-        if ($vatIds instanceof DataBag) {
-            $vatIds = $vatIds->all();
+            if ($vatIds instanceof DataBag) {
+                $vatIds = $vatIds->all();
+            }
+
+            $customerData['vatIds'] = $vatIds;
         }
-
-        $customerData['vatIds'] = $vatIds;
 
         if ($birthday = $this->getBirthday($data)) {
             $customerData['birthday'] = $birthday;

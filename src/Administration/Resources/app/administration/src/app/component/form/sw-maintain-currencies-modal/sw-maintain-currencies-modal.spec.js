@@ -65,6 +65,11 @@ async function createWrapper(propOverrides = {}) {
 }
 
 describe('src/app/component/form/sw-maintain-currencies-modal', () => {
+    /**
+     * Only the first 25 currencies were loaded, silently hiding the rest.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16628
+     */
     it('should load all currencies when none are passed in', async () => {
         const search = jest.fn(() => Promise.resolve([]));
         const createSpy = jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockImplementation(() => ({ search }));
@@ -80,7 +85,7 @@ describe('src/app/component/form/sw-maintain-currencies-modal', () => {
 
     it('should be able to remove inheritance', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const inheritanceSwitch = wrapper.find('.sw-inheritance-switch');
         expect(inheritanceSwitch.isVisible()).toBe(true);
@@ -102,7 +107,7 @@ describe('src/app/component/form/sw-maintain-currencies-modal', () => {
 
     it('should be able to restore inheritance', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const inheritanceSwitch = wrapper.find('.sw-inheritance-switch');
         expect(inheritanceSwitch.isVisible()).toBe(true);

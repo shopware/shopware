@@ -23,6 +23,7 @@ async function createWrapper(
             stubs: {},
         },
     },
+    saveUser = () => Promise.resolve(),
 ) {
     wrapper = mount(
         await wrapTestComponent('sw-users-permissions-user-detail', {
@@ -30,6 +31,7 @@ async function createWrapper(
         }),
         {
             global: {
+                config: options.global.config,
                 directives: {
                     tooltip: {
                         beforeMount(el, binding) {
@@ -87,7 +89,7 @@ async function createWrapper(
                                             },
                                         });
                                     },
-                                    save: () => Promise.resolve(),
+                                    save: saveUser,
                                 };
                             }
 
@@ -187,7 +189,7 @@ async function createWrapper(
     );
 
     // wait until all loading promises are done
-    await wrapper.vm.$nextTick();
+    await flushPromises();
 
     return wrapper;
 }
@@ -216,6 +218,11 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
         Shopware.Store.get('session').removeCurrentUser();
     });
 
+    /**
+     * Non-admin editors could toggle the admin flag, making the whole user save fail with 403.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20285
+     */
     it.each([
         [true, false],
         [false, true],
@@ -678,6 +685,11 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
         });
     });
 
+    /**
+     * Changing the own password showed a save error and logged the user out.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7606
+     */
     it('should update the auth token if user password is changed', async () => {
         Shopware.Application.$container.resetProviders();
         Shopware.Application.addServiceProvider('localeHelper', () => ({ setLocaleWithId: () => Promise.resolve() }));
@@ -699,6 +711,11 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
         expect(mockedLoginService.setBearerAuthentication).not.toHaveBeenCalled();
     });
 
+    /**
+     * Saving another user re-authenticated with that user's password and failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12040
+     */
     it('should not update the auth token if user a different user then the currently logged in user is changed', async () => {
         Shopware.Application.$container.resetProviders();
         Shopware.Application.addServiceProvider('localeHelper', () => ({ setLocaleWithId: () => Promise.resolve() }));
@@ -711,6 +728,11 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
         expect(mockedLoginService.setBearerAuthentication).not.toHaveBeenCalled();
     });
 
+    /**
+     * The user detail page kept loading forever after a duplicate email.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/17062
+     */
     it('should stop loading when the email is already used', async () => {
         const saveSpy = jest.spyOn(wrapper.vm.userRepository, 'save');
         jest.spyOn(wrapper.vm, 'checkEmail').mockResolvedValue(false);
@@ -728,6 +750,38 @@ describe('modules/sw-users-permissions/page/sw-users-permissions-user-detail', (
 
         expect(wrapper.vm.isLoading).toBe(false);
         expect(saveSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['USER__USERNAME_NOT_UNIQUE', 'global.error-codes.USER__USERNAME_NOT_UNIQUE'],
+        ['OTHER_ERROR', 'sw-users-permissions.users.user-detail.notification.saveError.message'],
+    ])('shows the expected save notification for %s', async (code, message) => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const error = { response: { data: { errors: [{ code }] } } };
+        const save = jest.fn().mockRejectedValue(error);
+        const notification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        await wrapper.unmount();
+        wrapper = await createWrapper(
+            ['users_and_permissions.editor'],
+            {
+                global: {
+                    config: { errorHandler: jest.fn() },
+                    stubs: {
+                        'sw-verify-user-modal': {
+                            template: '<button class="confirm-save" @click="$emit(\'verified\')">Confirm</button>',
+                        },
+                    },
+                },
+            },
+            save,
+        );
+
+        await wrapper.find('.sw-settings-user-detail__save-action').trigger('click');
+        await wrapper.find('.confirm-save').trigger('click');
+        await flushPromises();
+
+        expect(notification).toHaveBeenCalledWith(expect.objectContaining({ message }));
+        expect(save).toHaveBeenCalled();
     });
 
     it('should stop loading when email validation fails', async () => {

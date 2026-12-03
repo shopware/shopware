@@ -131,6 +131,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "aiOrigin",
+                        "in": "query",
+                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin.",
+                        "schema": {
+                            "type": "string",
+                            "enum": ["ai_generated", "ai_modified"]
+                        }
                     }
                 ],
                 "requestBody": {
@@ -592,6 +601,12 @@
                                     "height": {
                                         "type": "integer",
                                         "description": "Image height in pixels (optional, for images only)"
+                                    },
+                                    "aiOrigin": {
+                                        "type": "string",
+                                        "enum": ["ai_generated", "ai_modified", null],
+                                        "nullable": true,
+                                        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. Without it, the media has no AI origin."
                                     }
                                 }
                             }

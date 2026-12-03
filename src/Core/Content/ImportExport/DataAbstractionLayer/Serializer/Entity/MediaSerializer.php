@@ -9,6 +9,7 @@ use Shopware\Core\Content\ImportExport\Struct\Config;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
@@ -128,6 +129,8 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
                 }
             }
         }
+
+        $mediaFile->setAiOrigin(MediaAiOrigin::tryFrom((string) ($deserialized['aiOrigin'] ?? '')));
 
         $this->cacheMediaFiles[(string) $deserialized['id']] = [
             'media' => $mediaFile,

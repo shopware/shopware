@@ -109,10 +109,14 @@ class MediaService
         $contentType = $request->headers->get('content_type', '');
 
         if (str_starts_with($contentType, 'application/json')) {
-            return $this->fileFetcher->fetchFileFromURL($request, $tempFile ?: '');
+            $mediaFile = $this->fileFetcher->fetchFileFromURL($request, $tempFile ?: '');
+        } else {
+            $mediaFile = $this->fileFetcher->fetchRequestData($request, $tempFile ?: '');
         }
 
-        return $this->fileFetcher->fetchRequestData($request, $tempFile ?: '');
+        $mediaFile->setAiOrigin(MediaAiOrigin::tryFrom($request->query->getString('aiOrigin')));
+
+        return $mediaFile;
     }
 
     /**

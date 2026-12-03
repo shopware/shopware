@@ -64,6 +64,7 @@
   "dependencies": {
     "@babel/parser": "7.29.7",
     "@babel/types": "7.29.7",
+    "@contentauth/c2pa-web": "0.17.3",
     "@jridgewell/remapping": "2.3.5",
     "@jridgewell/sourcemap-codec": "1.5.5",
     "@shopware-ag/dive": "4.1.0",
@@ -97,6 +98,7 @@
     "dompurify": "3.5.1",
     "entities": "4.5.0",
     "eslint-plugin-listeners": "1.5.1",
+    "exifreader": "4.57.0",
     "flatpickr": "4.6.13",
     "focus-trap": "7.6.4",
     "fs-extra": "11.3.0",
@@ -143,6 +145,7 @@
     "@babel/plugin-transform-runtime": "7.25.9",
     "@babel/preset-env": "7.29.5",
     "@babel/preset-typescript": "7.28.5",
+    "@contentauth/c2pa-wasm": "0.15.3",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/compat": "2.0.2",
     "@eslint/js": "9.39.3",

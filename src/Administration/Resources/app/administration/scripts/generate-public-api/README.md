@@ -237,13 +237,22 @@ Opened as a file, the page has no stored reports and always compares in the brow
 `.github/workflows/public-api-page.yml` deploys the page and its Worker from trunk whenever the checker or the page changes, so the browser uses the same checker as the pipeline.
 `compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
 
-All secrets are repository secrets, and everyone with write access to the repository can read them through a workflow of a pull request.
-So each token may only reach what the workflows need:
+The report workflow needs the R2 secrets in pull requests, so they are repository secrets.
+Everyone with write access to the repository can read them through a workflow of a pull request, so they may only reach the bucket:
 
-| Secret | Content |
+| Repository secret | Content |
 |---|---|
 | `PUBLIC_ADMIN_API_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
 | `PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID`, `PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY` | An R2 API token with "Object Read & Write" on the bucket `public-admin-api-reports` only |
+
+The Worker serves the page that asks for a GitHub token when GitHub limits the requests.
+Whoever can deploy the Worker can replace that page with one that sends the token elsewhere.
+So the Worker secrets live in the environment `public-api-page`, whose deployment branches are limited to `trunk`.
+GitHub doesn't start a job of another branch in that environment, so a workflow of a pull request never gets them.
+They must not exist as repository secrets as well.
+
+| Secret of the environment `public-api-page` | Content |
+|---|---|
 | `PUBLIC_ADMIN_API_WORKER_API_TOKEN` | An account-owned API token with the role Editor on the Worker `public-admin-api-compare` only |
 | `PUBLIC_ADMIN_API_CLOUDFLARE_ACCOUNT_ID` | The id of the Cloudflare account |
 

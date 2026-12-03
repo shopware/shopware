@@ -4,8 +4,9 @@ name: Public API compare page
 # checker changes, and a comparison in the browser uses the same checker as public-api-report.yml. The deploy fails
 # while the Worker, the bucket or the secrets are missing.
 #
-# PUBLIC_ADMIN_API_WORKER_API_TOKEN is a repository secret, which everyone with write access can read through a
-# workflow of a pull request. So it may only edit this one Worker, see the README of generate-public-api.
+# The Worker secrets live in the environment public-api-page, which only trunk may deploy to. A workflow of a pull
+# request can't read them, because whoever can edit the Worker can replace the page that asks for a GitHub token.
+# See the README of generate-public-api.
 on:
   push:
     branches: [trunk]
@@ -32,6 +33,7 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: public-api-page
     defaults:
       run:
         working-directory: src/Administration/Resources/app/administration

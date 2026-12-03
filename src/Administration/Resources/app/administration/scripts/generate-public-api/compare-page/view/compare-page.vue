@@ -51,7 +51,8 @@
                     size="xs"
                     color="color-text-secondary-default"
                 >
-                    A token lifts the limit. It stays in this tab and is only sent to api.github.com.
+                    A token lifts the limit. A fine-grained token with read access to public repositories is enough.
+                    It stays in this tab and is only sent to api.github.com.
                 </mt-text>
             </template>
         </form>

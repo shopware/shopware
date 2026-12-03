@@ -32,7 +32,7 @@
                     },
                     "liveAtOpenRevisionId": {
                         "type": "string",
-                        "description": "Id of the revision that was live when the draft was opened. While it is still live, publishing cannot conflict with live; once live moved, publishing succeeds only if live moved forward into the draft, otherwise it answers `409` `LAYOUT_PUBLISH_CONFLICT`. Comparing it with the live entry of `published-revisions` is a hint only, since a layout write that bypassed publishing moves live only at the next draft write.",
+                        "description": "Id of the revision that was live when the draft was opened. While it is still live, publishing cannot conflict with live; once live moved, publishing succeeds only if live moved forward into the draft, otherwise it answers `409` `LAYOUT_PUBLISH_CONFLICT`. Comparing it with the live entry of `published-revisions` is a hint only, since a system-scope write of the `layout` field, such as a clone or a migration, moves live only once the next layout or draft write adopts it.",
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
                     },
                     "createdAt": {
@@ -65,7 +65,7 @@
                     },
                     "live": {
                         "type": "boolean",
-                        "description": "Whether the live pointer is on this revision. A layout write that bypassed publishing moves the pointer only when the next draft write adopts it."
+                        "description": "Whether the live pointer is on this revision. A system-scope write of the `layout` field, such as a clone or a migration, moves the pointer only when the next layout or draft write adopts it."
                     },
                     "createdAt": {
                         "type": "string",
@@ -74,13 +74,13 @@
                     },
                     "createdById": {
                         "type": ["string", "null"],
-                        "description": "Id of the admin user who saved the revision, `null` when an integration, the system or a layout write that bypassed publishing created it, or the user was deleted.",
+                        "description": "Id of the admin user who saved the revision, `null` when an integration or the system, such as a clone or a migration, created it, or the user was deleted.",
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
                     },
                     "publishedAt": {
                         "type": ["string", "null"],
                         "format": "date-time",
-                        "description": "The first time a draft publication put the revision live, `null` when it was only ever live through a layout write that bypassed publishing.",
+                        "description": "The first time a draft publication put the revision live, `null` when it was only ever live through a layout write or a live mutation, never through a draft publication.",
                         "example": "2026-06-22T10:05:00+00:00"
                     },
                     "publishedById": {
@@ -98,12 +98,18 @@
             },
             "ContentLayoutPersistedMutationResponse": {
                 "title": "Content layout persisted mutation response",
-                "description": "The mutation response of a persisted mutation route. A draft mutation also returns the draft it moved.",
+                "description": "The mutation response of a persisted mutation route. A live mutation also returns the revision it made live, a draft mutation the draft it moved.",
                 "allOf": [
                     { "$ref": "#/components/schemas/ContentLayoutMutationResponse" },
                     {
                         "type": "object",
                         "properties": {
+                            "liveRevisionId": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{32}$",
+                                "description": "Present only for a live mutation: the revision the mutation made live, the `expectedHeadRevisionId` of the next live mutation.",
+                                "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                            },
                             "draft": {
                                 "allOf": [{ "$ref": "#/components/schemas/ContentLayoutDraft" }],
                                 "description": "Present only for a draft mutation (`draftId` in the body). Its `headRevisionId` is the revision the mutation appended."

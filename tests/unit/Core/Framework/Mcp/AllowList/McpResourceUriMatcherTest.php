@@ -1,0 +1,44 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Framework\Mcp\AllowList;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\AllowList\McpResourceUriMatcher;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(McpResourceUriMatcher::class)]
+class McpResourceUriMatcherTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, list<string>, bool}>
+     */
+    public static function allowedProvider(): iterable
+    {
+        yield 'no entry denies' => ['shopware://currencies', [], false];
+        yield 'concrete entry allows its URI' => ['shopware://currencies', ['shopware://currencies'], true];
+        yield 'concrete entry does not allow another URI' => ['shopware://entities', ['shopware://currencies'], false];
+        yield 'template allows a concrete URI' => ['shopware://openapi/admin/entity/category', ['shopware://openapi/admin/entity/{entity}'], true];
+        yield 'template allows the template URI itself' => ['shopware://openapi/admin/entity/{entity}', ['shopware://openapi/admin/entity/{entity}'], true];
+        yield 'template of another scope does not allow' => ['shopware://openapi/store/entity/category', ['shopware://openapi/admin/entity/{entity}'], false];
+        yield 'placeholder does not cross a slash' => ['shopware://openapi/admin/entity/a/b', ['shopware://openapi/admin/entity/{entity}'], false];
+        yield 'placeholder needs a segment' => ['shopware://openapi/admin/entity/', ['shopware://openapi/admin/entity/{entity}'], false];
+        yield 'literal parts are matched literally' => ['shopware://openapiXadmin/entity/category', ['shopware://openapi.admin/entity/{entity}'], false];
+        yield 'several placeholders match a segment each' => ['shopware://a/1/b/2', ['shopware://a/{x}/b/{y}'], true];
+        yield 'prefix without placeholder is no template' => ['shopware://openapi/admin/entity/category', ['shopware://openapi/admin/entity/'], false];
+    }
+
+    /**
+     * @param list<string> $allowlist
+     */
+    #[DataProvider('allowedProvider')]
+    public function testIsAllowed(string $uri, array $allowlist, bool $expected): void
+    {
+        static::assertSame($expected, McpResourceUriMatcher::isAllowed($uri, $allowlist));
+    }
+}

@@ -76,6 +76,24 @@ class McpOpenApiEntityResourceTest extends TestCase
         static::assertNotContains('product', $completion['completion']['values']);
     }
 
+    public function testAnAllowlistEntryForTheTemplateCoversItsUrisAndTheAclStillDecidesPerEntity(): void
+    {
+        $browser = $this->getBrowser(true, [], ['category:read']);
+        $this->allowResources($browser, [self::ADMIN_TEMPLATE]);
+        $sessionId = $this->initialize($browser, '/api/_mcp');
+
+        $allowed = $this->rpc($browser, '/api/_mcp', $sessionId, 'resources/read', ['uri' => 'shopware://openapi/admin/entity/category']);
+        static::assertStringContainsString('"Category"', $allowed['contents'][0]['text']);
+
+        $denied = $this->rpcResponse($browser, '/api/_mcp', $sessionId, 'resources/read', ['uri' => 'shopware://openapi/admin/entity/product']);
+        static::assertArrayHasKey('error', $denied);
+        static::assertStringContainsString('No OpenAPI schema for entity "product"', $denied['error']['message']);
+
+        $otherTemplate = $this->rpcResponse($browser, '/api/_mcp', $sessionId, 'resources/read', ['uri' => 'shopware://openapi/store/entity/category']);
+        static::assertArrayHasKey('error', $otherTemplate);
+        static::assertStringContainsString('is not enabled in your MCP allowlist', $otherTemplate['error']['message']);
+    }
+
     public function testTheAdminResourceAnswersAnUnknownEntityLikeAnUnreadableOne(): void
     {
         $browser = $this->getBrowser();

@@ -19,7 +19,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -145,7 +144,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $data->getKey(), $data->getValue(), $parameters->getPath());
         }
 
-        $encoded = Json::encode($this->treeCodec->encode($tree));
+        $encoded = $this->treeCodec->encodeToJson($tree);
 
         $this->memoize($parameters, $encoded, $tree);
 
@@ -166,7 +165,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         }
 
         if (\is_string($value)) {
-            $value = json_decode($value, true, 512, \JSON_THROW_ON_ERROR);
+            return $this->treeCodec->decodeJson($value)->roots;
         }
 
         if (!\is_array($value)) {

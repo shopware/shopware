@@ -93,6 +93,60 @@ class StoredTreeCodecTest extends TestCase
         $this->codec()->decode(['root-1']);
     }
 
+    #[TestDox('encodes a tree to the same bytes whatever order its map members were given in')]
+    public function testEncodeToJsonOrdersMapMembersCanonically(): void
+    {
+        $codec = $this->codec();
+
+        $given = $codec->decode([[
+            'id' => 'root-1',
+            'component' => 'core:section',
+            'properties' => ['title' => 'Hello', 'config' => ['b' => 1, 'a' => 2]],
+            'slots' => ['side' => [], 'main' => []],
+        ]]);
+        $reordered = $codec->decode([[
+            'id' => 'root-1',
+            'component' => 'core:section',
+            'properties' => ['config' => ['a' => 2, 'b' => 1], 'title' => 'Hello'],
+            'slots' => ['main' => [], 'side' => []],
+        ]]);
+
+        static::assertSame($codec->encodeToJson($given), $codec->encodeToJson($reordered));
+    }
+
+    #[TestDox('keeps a map with numeric keys a JSON object when ordering its members')]
+    public function testEncodeToJsonKeepsANumericKeyedMapAnObject(): void
+    {
+        $codec = $this->codec();
+
+        $json = $codec->encodeToJson($codec->decode([[
+            'id' => 'root-1',
+            'component' => 'core:text',
+            'properties' => ['labels' => ['1' => 'one', '0' => 'zero']],
+        ]]));
+
+        static::assertStringContainsString('"labels":{"0":"zero","1":"one"}', $json);
+    }
+
+    #[TestDox('decodes the stored bytes back to the tree they were encoded from')]
+    public function testDecodeJsonReadsWhatEncodeToJsonWrote(): void
+    {
+        $codec = $this->codec();
+        $wire = [['id' => 'root-1', 'component' => 'core:text', 'properties' => ['title' => 'Hello']]];
+
+        static::assertSame($wire, $codec->encode($codec->decodeJson($codec->encodeToJson($codec->decode($wire)))));
+    }
+
+    #[TestDox('rejects stored bytes whose top level is a JSON object, even one with sequential numeric keys')]
+    public function testDecodeJsonRejectsATopLevelObject(): void
+    {
+        $this->expectExceptionObject(
+            ContentSystemException::invalidFieldValueType('layout', 'list of elements', 'object')
+        );
+
+        $this->codec()->decodeJson('{"0":{"id":"root-1","component":"core:text","properties":{}}}');
+    }
+
     private function codec(): StoredTreeCodec
     {
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);

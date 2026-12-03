@@ -19,7 +19,6 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -215,7 +214,7 @@ readonly class LayoutRevisionService
             return $headId;
         }
 
-        if (Json::encode($this->treeCodec->encode(new StoredTree($written))) === Json::encode($this->treeCodec->encode(new StoredTree($head)))) {
+        if ($this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($head))) {
             return $headId;
         }
 

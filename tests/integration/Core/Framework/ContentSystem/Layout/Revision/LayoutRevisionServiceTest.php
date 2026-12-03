@@ -25,7 +25,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 
@@ -657,7 +656,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::getContainer()->get(Connection::class)->executeStatement(
             'UPDATE `content_layout` SET `layout` = :layout WHERE `id` = :id',
             [
-                'layout' => Json::encode(static::getContainer()->get(StoredTreeCodec::class)->encode(new StoredTree($tree))),
+                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree)),
                 'id' => Uuid::fromHexToBytes($layoutId),
             ],
         );
@@ -674,7 +673,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::getContainer()->get(Connection::class)->executeStatement(
             'UPDATE `content_layout_revision` SET `layout` = :layout WHERE `id` = :id',
             [
-                'layout' => Json::encode(static::getContainer()->get(StoredTreeCodec::class)->encode(new StoredTree($tree))),
+                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree)),
                 'id' => Uuid::fromHexToBytes($revisionId),
             ],
         );

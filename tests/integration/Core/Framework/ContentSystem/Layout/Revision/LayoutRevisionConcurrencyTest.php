@@ -17,7 +17,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Symfony\Component\Process\PhpProcess;
@@ -127,7 +126,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
     {
         $params = $this->connection->getParams();
         $dsn = \sprintf('mysql:host=%s;port=%d;dbname=%s', $params['host'] ?? '127.0.0.1', $params['port'] ?? 3306, $params['dbname'] ?? '');
-        $layout = Json::encode(static::getContainer()->get(StoredTreeCodec::class)->encode(new StoredTree($tree)));
+        $layout = static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree));
 
         return new PhpProcess(\sprintf(
             <<<'PHP'

@@ -352,7 +352,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         );
 
         static::assertSame(
-            [['id' => 'elem-1', 'component' => 'text', 'properties' => []]],
+            [['component' => 'text', 'id' => 'elem-1', 'properties' => []]],
             $this->decodeJson($result['elements'])
         );
     }
@@ -374,8 +374,8 @@ class StoredElementListFieldSerializerTest extends TestCase
 
         static::assertSame(
             [
-                ['id' => 'elem-1', 'component' => 'text', 'properties' => []],
-                ['id' => 'elem-2', 'component' => 'image', 'properties' => []],
+                ['component' => 'text', 'id' => 'elem-1', 'properties' => []],
+                ['component' => 'image', 'id' => 'elem-2', 'properties' => []],
             ],
             $this->decodeJson($result['elements'])
         );
@@ -397,7 +397,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         );
 
         static::assertSame(
-            [['id' => 'elem-1', 'component' => 'text', 'properties' => ['headline' => 'Hi']]],
+            [['component' => 'text', 'id' => 'elem-1', 'properties' => ['headline' => 'Hi']]],
             $this->decodeJson($result['elements'])
         );
     }

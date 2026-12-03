@@ -10,7 +10,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -140,7 +139,7 @@ readonly class LayoutRevisionStore
             'id' => Uuid::fromHexToBytes($revision->id),
             'content_layout_id' => Uuid::fromHexToBytes($layoutId),
             'parent_id' => $revision->parent !== null ? Uuid::fromHexToBytes($revision->parent) : null,
-            'layout' => Json::encode($this->treeCodec->encode(new StoredTree($tree))),
+            'layout' => $this->treeCodec->encodeToJson(new StoredTree($tree)),
             'created_by_id' => $revision->createdBy !== null ? Uuid::fromHexToBytes($revision->createdBy) : null,
             'created_at' => $revision->createdAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
         ]);
@@ -257,7 +256,7 @@ readonly class LayoutRevisionStore
             return null;
         }
 
-        return $this->treeCodec->decode(Json::decodeToList((string) $layout))->roots;
+        return $this->treeCodec->decodeJson((string) $layout)->roots;
     }
 
     public function layoutExists(string $layoutId): bool
@@ -322,7 +321,7 @@ readonly class LayoutRevisionStore
 
         return [
             'draft' => $this->hydrateDraft($row),
-            'layout' => $this->treeCodec->decode(Json::decodeToList((string) $row['head_layout']))->roots,
+            'layout' => $this->treeCodec->decodeJson((string) $row['head_layout'])->roots,
         ];
     }
 

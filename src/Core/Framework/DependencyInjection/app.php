@@ -71,7 +71,6 @@ use Shopware\Core\Framework\App\Command\ValidateAppCommand;
 use Shopware\Core\Framework\App\Context\Gateway\AppContextGateway;
 use Shopware\Core\Framework\App\Context\Payload\AppContextGatewayPayloadService;
 use Shopware\Core\Framework\App\Cookie\AppCookieCollectListener;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\DeletedApps\RememberDeletedAppsSecretSubscriber;
 use Shopware\Core\Framework\App\Delta\AppConfirmationDeltaProvider;
 use Shopware\Core\Framework\App\Delta\DomainsDeltaProvider;
@@ -117,6 +116,7 @@ use Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler;
 use Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService;
 use Shopware\Core\Framework\App\Privileges\AppCapability;
 use Shopware\Core\Framework\App\Privileges\Privileges;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ScheduledTask\DeleteCascadeAppsHandler;
 use Shopware\Core\Framework\App\ScheduledTask\DeleteCascadeAppsTask;
 use Shopware\Core\Framework\App\ScheduledTask\SystemHeartbeatHandler;
@@ -524,7 +524,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.shopware_version'),
             service(ClockInterface::class),
             service('logger'),
-            service(AppUrlVerifier::class),
+            service(AppSecretStore::class),
         ]);
 
     $services->set(AppSecretRotationService::class)
@@ -536,7 +536,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('logger'),
             service(ManifestFactory::class),
             service(ClockInterface::class),
-            service(DeletedAppsGateway::class),
+            service(AppSecretStore::class),
         ]);
 
     $services->set(AppFeatureValidator::class)
@@ -579,14 +579,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AppFeatureValidator::class),
             service(SourceResolver::class),
             service(ConfigReader::class),
-            service(DeletedAppsGateway::class),
+            service(AppSecretStore::class),
             service(AppValidator::class),
             service(ClockInterface::class),
         ]);
 
     $services->set(DiscardUnconfirmedAppSecretsListener::class)
         ->args([
-            service('app.repository'),
+            service(AppSecretStore::class),
         ])
         ->tag('kernel.event_listener');
 
@@ -600,6 +600,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('app.repository'),
             service(AppLoader::class),
+            service(AppSecretStore::class),
         ]);
 
     $services->set(AbstractAppUpdater::class, AppUpdater::class)
@@ -1089,9 +1090,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('messenger.message_handler');
 
-    $services->set(DeletedAppsGateway::class)
+    $services->set(AppSecretStore::class)
         ->args([
             service(Connection::class),
+            service(ClockInterface::class),
         ]);
 
     $services->set(AppSecretResolver::class)
@@ -1102,7 +1104,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(RememberDeletedAppsSecretSubscriber::class)
         ->args([
             service('app.repository'),
-            service(DeletedAppsGateway::class),
+            service(AppSecretStore::class),
         ])
         ->tag('kernel.event_subscriber');
 

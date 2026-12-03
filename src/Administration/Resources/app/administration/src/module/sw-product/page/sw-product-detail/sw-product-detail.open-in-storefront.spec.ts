@@ -5,11 +5,16 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils';
 
 const openInStorefrontModalStub = {
     name: 'sw-product-open-in-storefront-modal',
-    props: ['product', 'parentProduct', 'productName'],
+    props: [
+        'product',
+        'parentProduct',
+        'productName',
+        'hasUnsavedChanges',
+    ],
     template: '<div class="sw-product-open-in-storefront-modal-stub"></div>',
 };
 
-async function createWrapper({ productId = 'product-a' as string | null } = {}) {
+async function createWrapper({ productId = 'product-a' as string | null, hasUnsavedChanges = false } = {}) {
     const component = await wrapTestComponent('sw-product-detail', { sync: true });
     const product = { id: productId, name: 'Shirt', getOrigin: () => ({ id: productId }) };
     const parentProduct = { id: 'parent', getOrigin: () => ({ id: 'parent' }) };
@@ -36,7 +41,7 @@ async function createWrapper({ productId = 'product-a' as string | null } = {}) 
             },
             mocks: { $route: { name: 'sw.product.detail.base', params: { id: productId } } },
             provide: {
-                repositoryFactory: { create: () => ({ hasChanges: () => false }) },
+                repositoryFactory: { create: () => ({ hasChanges: () => hasUnsavedChanges }) },
                 mediaService: {},
                 numberRangeService: {},
                 seoUrlService: {},
@@ -87,6 +92,12 @@ describe('module/sw-product/page/sw-product-detail open in Storefront', () => {
         expect(modal.props('product')).toEqual(product);
         expect(modal.props('parentProduct')).toEqual(parentProduct);
         expect(modal.props('productName')).toBe('Shirt');
+    });
+
+    it.each([true, false])('tells the modal whether the product has unsaved changes (%s)', async (hasUnsavedChanges) => {
+        ({ wrapper } = await createWrapper({ hasUnsavedChanges }));
+
+        expect((await openModal(wrapper)).props('hasUnsavedChanges')).toBe(hasUnsavedChanges);
     });
 
     it('closes the modal when another product is opened', async () => {

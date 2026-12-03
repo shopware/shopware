@@ -7,12 +7,14 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\WriteFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -164,6 +166,17 @@ final class McpToolErrorMapper
             return [$this->located($exception->getMessage(), McpToolError::VALIDATION_FAILED, $pointer, $recordIndex, $details)];
         }
 
+        if ($exception instanceof MissingPrivilegeException) {
+            return [new McpToolError($this->missingPrivilegeMessage($exception), McpToolError::MISSING_PRIVILEGE)];
+        }
+
+        if ($exception instanceof McpException && $exception->getErrorCode() === McpException::DRY_RUN_ROLLBACK_FAILED) {
+            // The message is the one for the client, the cause (which can carry SQL) is only logged.
+            $this->logger->error('An MCP dry run could not be rolled back.', ['exception' => $exception]);
+
+            return [new McpToolError($exception->getMessage(), McpToolError::INTERNAL_ERROR)];
+        }
+
         if ($exception instanceof ShopwareHttpException && $exception->getStatusCode() < 500 && !str_contains($exception->getMessage(), 'SQLSTATE')) {
             return [new McpToolError($exception->getMessage(), McpToolError::TOOL_ERROR, ['errorCode' => $exception->getErrorCode()])];
         }
@@ -257,6 +270,20 @@ final class McpToolErrorMapper
         }
 
         return \sprintf('The field "%s" on "%s" references a missing "%s" entity or version.', $field, $entity, $reference);
+    }
+
+    /**
+     * The same wording as `McpToolResponse::missingPrivilegesResult()`. The exception only carries the privileges
+     * in its JSON message.
+     */
+    private function missingPrivilegeMessage(MissingPrivilegeException $exception): string
+    {
+        $decoded = json_decode($exception->getMessage(), true);
+        $privileges = \is_array($decoded) && \is_array($decoded['missingPrivileges'] ?? null)
+            ? array_filter($decoded['missingPrivileges'], \is_string(...))
+            : [];
+
+        return $privileges === [] ? 'Missing privilege.' : \sprintf('Missing privilege: %s', implode(', ', $privileges));
     }
 
     private function internal(\Throwable $exception): McpToolError

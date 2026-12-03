@@ -10,6 +10,9 @@ use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\CartContextHasher;
+use Shopware\Core\Checkout\Cart\Event\CartContextHashEvent;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Checkout\TestOrder\Subscriber\TestSessionSubscriber;
 use Shopware\Core\Checkout\TestOrder\TestOrderException;
@@ -22,6 +25,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -55,11 +59,35 @@ class TestSessionSubscriberTest extends TestCase
         $this->context = Generator::generateSalesChannelContext();
     }
 
-    public function testListensToTheCreationOfSalesChannelContexts(): void
+    public function testListensToTheCreationOfSalesChannelContextsAndToTheCartHash(): void
     {
         static::assertSame(
-            [SalesChannelContextCreatedEvent::class => 'onContextCreated'],
+            [
+                SalesChannelContextCreatedEvent::class => 'onContextCreated',
+                CartContextHashEvent::class => 'onCartContextHash',
+            ],
             TestSessionSubscriber::getSubscribedEvents(),
+        );
+    }
+
+    public function testTheCartHashOfATestSessionDiffersFromTheLiveOne(): void
+    {
+        $cart = new Cart('cart-token');
+        $hasher = $this->hasherWithSubscriber();
+
+        $liveHash = $hasher->generate($cart, $this->context);
+        $this->context->addState(CheckoutTestMode::STATE);
+
+        static::assertNotSame($liveHash, $hasher->generate($cart, $this->context));
+    }
+
+    public function testTheCartHashOfALiveContextStaysAsItWas(): void
+    {
+        $cart = new Cart('cart-token');
+
+        static::assertSame(
+            (new CartContextHasher(new EventDispatcher()))->generate($cart, $this->context),
+            $this->hasherWithSubscriber()->generate($cart, $this->context),
         );
     }
 
@@ -267,6 +295,14 @@ class TestSessionSubscriberTest extends TestCase
     {
         (new TestSessionSubscriber($this->requestStack, $this->tokenGenerator))
             ->onContextCreated(new SalesChannelContextCreatedEvent($this->context, $this->context->getToken()));
+    }
+
+    private function hasherWithSubscriber(): CartContextHasher
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new TestSessionSubscriber($this->requestStack, $this->tokenGenerator));
+
+        return new CartContextHasher($dispatcher);
     }
 
     private function startedSession(mixed $mark): Session

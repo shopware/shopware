@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Checkout\TestOrder\Subscriber;
 
+use Shopware\Core\Checkout\Cart\Event\CartContextHashEvent;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Gives every sales channel context of a test session the {@see CheckoutTestMode::STATE} state:
  * the storefront session marked for the context's sales channel, or a valid token in the Store API header.
+ * The state is part of the cart hash, so an order fails when the test session started or ended after its confirm page was rendered.
  *
  * @internal
  */
@@ -31,6 +33,7 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
     {
         return [
             SalesChannelContextCreatedEvent::class => 'onContextCreated',
+            CartContextHashEvent::class => 'onCartContextHash',
         ];
     }
 
@@ -63,6 +66,18 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
         $this->tokenGenerator->verify($token, $context->getSalesChannelId());
 
         $context->addState(CheckoutTestMode::STATE);
+    }
+
+    /**
+     * The confirm page posts the cart hash with the order, and the order route rejects a hash that no longer matches.
+     * So a page rendered before a test session ended in another tab places no live order, and the reverse.
+     * Live carts keep the hash they had before.
+     */
+    public function onCartContextHash(CartContextHashEvent $event): void
+    {
+        if ($event->getSalesChannelContext()->hasState(CheckoutTestMode::STATE)) {
+            $event->getHashStruct()->addArrayExtension(CheckoutTestMode::STATE, ['isTest' => true]);
+        }
     }
 
     private function isMarked(Request $request, string $salesChannelId): bool

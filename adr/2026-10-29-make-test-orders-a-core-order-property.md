@@ -52,6 +52,7 @@ There are two ways to get the state:
   No iframe, no third-party cookie, works on custom domains.
   Headless frontends send the token in a `sw-test-session` header on every request, so their test session lasts as long as the token and the frontend fetches a new one when it expires.
   An invalid or expired header token fails the request instead of being ignored, so a headless checkout never silently turns into a live order.
+  For the same reason the cart hash covers the test session: a confirm page rendered before the test session started or ended, for example in another tab, fails with a hash mismatch instead of placing the order in the other mode.
 * **Admin order creation.** The create order screen gets a "test order" toggle that the proxy order route turns into the state, after checking the permission itself.
   No route name sniffing.
 

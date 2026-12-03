@@ -281,6 +281,11 @@ Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the rep
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.
 Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+### Admin API schema marks computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
 
 ## App System
 

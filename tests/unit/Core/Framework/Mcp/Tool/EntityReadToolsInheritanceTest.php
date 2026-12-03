@@ -100,7 +100,7 @@ class EntityReadToolsInheritanceTest extends TestCase
         $connection = static::createStub(Connection::class);
 
         try {
-            (new EntityUpsertTool($registry, $contextProvider, $connection, new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry))))('product', '{"name":"x"}', false);
+            (new EntityUpsertTool($registry, $contextProvider, $connection, new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry)))('product', '{"name":"x"}', false);
         } catch (\RuntimeException) {
         }
 

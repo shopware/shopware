@@ -451,7 +451,7 @@ class EntitySyncToolTest extends TestCase
 
     private function validator(): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator($this->mapper());
+        return new McpWritePayloadValidator($this->mapper(), static::createStub(DefinitionInstanceRegistry::class));
     }
 
     private function contextProvider(Context $context): McpContextProvider

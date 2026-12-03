@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDelete
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -248,6 +250,29 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame(McpToolError::TOOL_ERROR, $error->code);
         static::assertSame('The state "x" is not available.', $error->message);
         static::assertSame(['errorCode' => 'TEST__CLIENT_ERROR'], $error->details);
+    }
+
+    public function testAMissingPrivilegeOfTheDalIsAMissingPrivilegeWithoutTheRawJson(): void
+    {
+        $error = $this->mapper()->map(ApiException::missingPrivileges(['product:create', 'product:update']));
+
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertSame('Missing privilege: product:create, product:update', $error->message);
+        static::assertSame([], $error->details);
+    }
+
+    public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void
+    {
+        $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
+        $exception = McpException::dryRunRollbackFailed($cause);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $error = $this->mapper($logger)->map($exception);
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
+        static::assertStringNotContainsString('secret_table', $error->message);
     }
 
     public function testAnUnexpectedExceptionIsGenericAndLogged(): void

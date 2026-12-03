@@ -231,7 +231,11 @@ class MySQLInvalidatorStorageTest extends TestCase
 
         $e = new class('Deadlock') extends \Exception implements RetryableException {};
 
-        $connection->expects($this->atLeastOnce())
+        $connection
+            ->method('getTransactionNestingLevel')
+            ->willReturn(1);
+
+        $connection->expects($this->once())
             ->method('executeStatement')
             ->with('DELETE FROM invalidation_tags WHERE id = :id', ['id' => 'id1'])
             ->willThrowException($e);

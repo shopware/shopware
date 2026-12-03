@@ -562,9 +562,9 @@
       },
       "testOrderFilter": {
         "label": "Order type",
-        "optionAllOrders": "All orders",
-        "optionRealOrders": "Real orders only",
-        "optionTestOrders": "Test orders only"
+        "optionRealOrders": "Real orders",
+        "optionTestOrders": "Test orders",
+        "placeholder": "Select order type..."
       },
       "orderDateFilter": {
         "label": "Order date",

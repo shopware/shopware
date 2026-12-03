@@ -380,6 +380,7 @@ const missingTests = [
     'src/module/sw-order/component/sw-order-state-change-modal/index.js',
     'src/module/sw-order/component/sw-order-state-history-card-entry/index.js',
     'src/module/sw-order/default-search-configuration.js',
+    'src/module/sw-order/index.js',
     'src/module/sw-order/mixin/cart-notification.mixin.ts',
     'src/module/sw-order/order.types.ts',
     'src/module/sw-privilege-error/index.js',

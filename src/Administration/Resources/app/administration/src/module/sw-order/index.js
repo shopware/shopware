@@ -1,7 +1,6 @@
 import './acl';
 
 import './mixin/cart-notification.mixin';
-import './extension/sw-filter-panel';
 
 import defaultSearchConfiguration from './default-search-configuration';
 import DocumentV2Service from './service/documentV2.service';
@@ -138,7 +137,6 @@ Shopware.Component.register(
     'sw-order-customer-address-select',
     () => import('./component/sw-order-customer-address-select'),
 );
-Shopware.Component.register('sw-order-test-order-filter', () => import('./component/sw-order-test-order-filter'));
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations

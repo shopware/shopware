@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Privilege;
 
+use Doctrine\DBAL\Connection;
 use Mcp\Capability\Registry\PromptReference;
 use Mcp\Capability\Registry\ReferenceHandlerInterface;
 use Mcp\Capability\Registry\ToolReference;
@@ -12,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProviderInterface;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
@@ -66,12 +68,35 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
         $inner = $this->createMock(ReferenceHandlerInterface::class);
         $inner->expects($this->never())->method('handle');
 
-        $reference = new ToolReference(new Tool('my-app-sync-orders', null, ['type' => 'object', 'properties' => []], null, null), static fn (): string => '');
+        $reference = new ToolReference(new Tool('my-app-sync-orders', null, ['type' => 'object', 'properties' => []], null, null), ['AppTool', '__invoke']);
 
         $result = $this->handler($inner, ['order:read'])->handle($reference, []);
 
         static::assertInstanceOf(McpToolResult::class, $result);
         static::assertSame(['privileges' => ['product:update']], $result->error?->details);
+    }
+
+    public function testAClosureHandledToolOfTheContainerKeepsItsDeclaredRules(): void
+    {
+        $inner = $this->createMock(ReferenceHandlerInterface::class);
+        $inner->expects($this->never())->method('handle');
+
+        $reference = new ToolReference(new Tool('shopware-order-state', null, ['type' => 'object', 'properties' => []], null, null), static fn (): string => '');
+
+        $result = $this->handler($inner, [])->handle($reference, []);
+
+        static::assertInstanceOf(McpToolResult::class, $result);
+        static::assertSame(['privileges' => ['order:read']], $result->error?->details);
+    }
+
+    public function testAClassBasedToolWithoutRulesIsNotTreatedAsAnAppTool(): void
+    {
+        $inner = $this->createMock(ReferenceHandlerInterface::class);
+        $inner->expects($this->once())->method('handle')->willReturn('inner result');
+
+        $reference = new ToolReference(new Tool('shopware-closure-tool', null, ['type' => 'object', 'properties' => []], null, null), static fn (): string => '');
+
+        static::assertSame('inner result', $this->handler($inner, [])->handle($reference, []));
     }
 
     public function testAPromptIsPassedThrough(): void
@@ -103,7 +128,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
                 $this->rule('order:read'),
                 $this->rule('order:update', whenArgument: 'orderAction', exceptDryRun: true),
             ],
-        ], $appPrivileges);
+        ], ['shopware-order-state', 'shopware-closure-tool'], $appPrivileges, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
 
         return new McpToolPrivilegeReferenceHandler($inner, $enforcer, $contextProvider);
     }

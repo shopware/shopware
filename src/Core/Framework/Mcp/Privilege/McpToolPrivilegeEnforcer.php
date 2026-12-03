@@ -2,9 +2,15 @@
 
 namespace Shopware\Core\Framework\Mcp\Privilege;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -27,24 +33,27 @@ class McpToolPrivilegeEnforcer
 
     /**
      * @param array<string, list<PrivilegeRule>> $rules tool-name => the rules of its #[McpToolRequires] attributes
+     * @param list<string> $toolNames the names of every class-based tool, which declares its privileges on the class and may declare none
      */
     public function __construct(
         private readonly array $rules,
+        private readonly array $toolNames,
         private readonly AppMcpPrivilegeProvider $appPrivilegeProvider,
+        private readonly DefinitionInstanceRegistry $registry,
+        private readonly Connection $connection,
     ) {
     }
 
     /**
      * @param array<string, mixed> $arguments the arguments of the call as the client sent them
-     * @param bool $isAppTool whether the tool is an app tool, which declares its privileges in the app instead of on a class
      *
      * @return list<string> the privileges the call needs and the context lacks, empty if the call may run
      */
-    public function missingPrivileges(Context $context, string $toolName, array $arguments, bool $isAppTool = false): array
+    public function missingPrivileges(Context $context, string $toolName, array $arguments): array
     {
         $missing = [];
 
-        foreach ($this->requiredPrivileges($toolName, $arguments, $isAppTool) as $privilege) {
+        foreach ($this->requiredPrivileges($toolName, $arguments) as $privilege) {
             if (!$context->isAllowed($privilege)) {
                 $missing[] = $privilege;
             }
@@ -58,9 +67,10 @@ class McpToolPrivilegeEnforcer
      *
      * @return list<string>
      */
-    public function requiredPrivileges(string $toolName, array $arguments, bool $isAppTool = false): array
+    public function requiredPrivileges(string $toolName, array $arguments): array
     {
-        if ($isAppTool) {
+        // Every tool the container compiled declares its privileges on its class. Any other name is an app tool.
+        if (!isset($this->rules[$toolName]) && !\in_array($toolName, $this->toolNames, true)) {
             return array_values(array_unique($this->appPrivilegeProvider->getAppToolPrivileges()[$toolName] ?? []));
         }
 
@@ -134,22 +144,23 @@ class McpToolPrivilegeEnforcer
         $operations = $rule['operations'];
 
         if ($rule['recordsArgument'] !== null) {
-            $operations = $this->operationsOfRecords($operations, $arguments[$rule['recordsArgument']] ?? null);
+            $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null);
         }
 
         return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
     }
 
     /**
-     * `create` is needed for a record without an `id`, `update` for one with an `id`. A call without records
-     * still needs `create`, like the tool treated it before. Records that cannot be read need every operation,
-     * the tool answers them with an invalid-arguments error afterwards.
+     * `create` is needed for a record whose id does not exist yet, which includes a record without an `id` and one
+     * with a client-generated id, `update` for a record whose id exists. A call without records still needs
+     * `create`, like the tool treated it before. Records that cannot be read need every operation, the tool
+     * answers them with an invalid-arguments error afterwards.
      *
      * @param list<string> $operations
      *
      * @return list<string>
      */
-    private function operationsOfRecords(array $operations, mixed $records): array
+    private function operationsOfRecords(array $operations, string $entity, mixed $records): array
     {
         $decoded = \is_string($records) ? json_decode($records, true) : null;
 
@@ -159,12 +170,25 @@ class McpToolPrivilegeEnforcer
 
         $needsCreate = false;
         $needsUpdate = false;
+        $ids = [];
 
         foreach (\array_is_list($decoded) ? $decoded : [$decoded] as $record) {
-            if (\is_array($record) && isset($record['id'])) {
-                $needsUpdate = true;
+            if (\is_array($record) && isset($record['id']) && \is_string($record['id']) && Uuid::isValid($record['id'])) {
+                $ids[] = $record['id'];
             } else {
                 $needsCreate = true;
+            }
+        }
+
+        if ($ids !== []) {
+            $existing = $this->existingIds($entity, array_values(array_unique($ids)));
+
+            foreach ($ids as $id) {
+                if (isset($existing[$id])) {
+                    $needsUpdate = true;
+                } else {
+                    $needsCreate = true;
+                }
             }
         }
 
@@ -180,5 +204,38 @@ class McpToolPrivilegeEnforcer
                 default => true,
             },
         ));
+    }
+
+    /**
+     * @param list<string> $ids valid hex ids
+     *
+     * @return array<string, true> the given ids that exist, as keys
+     */
+    private function existingIds(string $entity, array $ids): array
+    {
+        if (!$this->registry->has($entity)) {
+            return [];
+        }
+
+        $definition = $this->registry->getByEntityName($entity);
+
+        if ($definition->getPrimaryKeys()->get('id') === null) {
+            // An entity without an `id` primary key, such as a mapping, cannot be told apart by it, so the record counts as existing.
+            return array_fill_keys($ids, true);
+        }
+
+        $query = 'SELECT LOWER(HEX(`id`)) FROM ' . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . ' WHERE `id` IN (:ids)';
+        $params = ['ids' => array_map(Uuid::fromHexToBytes(...), $ids)];
+        $types = ['ids' => ArrayParameterType::BINARY];
+
+        if ($definition->isVersionAware()) {
+            $query .= ' AND `version_id` = :version';
+            $params['version'] = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        }
+
+        /** @var list<string> $found */
+        $found = $this->connection->fetchFirstColumn($query, $params, $types);
+
+        return array_fill_keys($found, true);
     }
 }

@@ -258,7 +258,7 @@ class McpToolErrorMapperTest extends TestCase
 
         static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
         static::assertSame('Missing privilege: product:create, product:update', $error->message);
-        static::assertSame([], $error->details);
+        static::assertSame(['privileges' => ['product:create', 'product:update']], $error->details);
     }
 
     public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void

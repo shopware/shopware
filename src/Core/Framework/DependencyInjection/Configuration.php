@@ -947,6 +947,16 @@ class Configuration implements ConfigurationInterface
                             ->defaultValue(30)
                             ->end()
                 ->end()
+                ->end()
+                ->arrayNode('validation')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('ignored_tables')
+                            ->defaultValue([])
+                            ->scalarPrototype()->end()
+                        ->end()
+                    ->end()
+                ->end()
             ->end();
 
         return $rootNode;

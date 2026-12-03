@@ -24,6 +24,20 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Ignore own tables in `dal:validate`
+
+`dal:validate` reports every database table without an entity definition. Tables that a plugin or project manages without the DAL, for example logs or sync state, can now be excluded with the new `shopware.dal.validation.ignored_tables` option:
+
+```yaml
+shopware:
+    dal:
+        validation:
+            ignored_tables:
+                - my_plugin_log
+```
+
+Plugins can ship the option in their own `Resources/config/packages/*.yaml`; the lists of all files are merged.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

@@ -192,10 +192,13 @@ class DefinitionValidator
 
     /**
      * @internal
+     *
+     * @param list<string> $ignoredTables
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly array $ignoredTables = [],
     ) {
     }
 
@@ -312,7 +315,7 @@ class DefinitionValidator
 
         foreach ($tables as $table) {
             $tableName = $table->getObjectName()->toString();
-            if (\in_array($tableName, self::TABLES_WITHOUT_DEFINITION, true)) {
+            if (\in_array($tableName, self::TABLES_WITHOUT_DEFINITION, true) || \in_array($tableName, $this->ignoredTables, true)) {
                 continue;
             }
 

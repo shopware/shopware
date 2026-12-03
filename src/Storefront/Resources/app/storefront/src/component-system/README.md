@@ -269,8 +269,19 @@ export default class BuyButton extends ShopwareComponent {
 
         let requestUrl = this.el.getAttribute('action');
         let formData = window.Shopware.serializeForm(this.el);
+        let cancel = false;
 
-        ({ requestUrl, formData } = window.Shopware.emitInterception('BuyButton:PreSubmit', { requestUrl, formData }));
+        ({ requestUrl, formData, cancel } = window.Shopware.emitInterception('BuyButton:PreSubmit', {
+            productId: this.options.productId,
+            form: this.el,
+            requestUrl,
+            formData,
+            cancel,
+        }));
+
+        if (cancel) {
+            return;
+        }
 
         window.Shopware.emit('BuyButton:Submit', requestUrl, formData);
 
@@ -293,6 +304,34 @@ window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
 
 Don't forget to return the data again, so the component logic can work with it.
 
+`BuyButton:PreSubmit` is emitted for every buy button on the page, including those of product cards in a slider.
+Compare `data.productId` to change only the request of one product.
+Set `data.cancel` to `true` to stop the request, for example to replace the buy action with your own.
+
+Remove an interceptor with `removeInterceptor()` when your component is destroyed, just like a listener registered with `on()`.
+
+```javascript
+export default class MyComponent extends ShopwareComponent {
+
+    init() {
+        this.onPreSubmit = this.onPreSubmit.bind(this);
+        window.Shopware.intercept('BuyButton:PreSubmit', this.onPreSubmit);
+    }
+
+    destroy() {
+        window.Shopware.removeInterceptor('BuyButton:PreSubmit', this.onPreSubmit);
+    }
+
+    onPreSubmit(data) {
+        if (data.productId === this.options.productId) {
+            data.formData.append('foo', 'bar');
+        }
+
+        return data;
+    }
+}
+```
+
 There can be multiple subscribers to a single event. They will all be executed in the order as they are registered. You can change the order by passing a priority parameter as an optional third option, when registering an event. By default all subscribers have the priority `0`. The higher the priority the earlier the subscriber is called in the chain. Also negative values are possible to move a subscriber further down the chain.
 
 ```javascript
@@ -304,6 +343,25 @@ window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
 
     return data;
 }, -10);
+```
+
+### Events of the Product Elements
+
+Elements placed next to each other in a product layout work together through these events.
+Every payload carries the `productId`, so an element only reacts to the product it belongs to.
+
+| Event | Kind | Payload | Description |
+|-------|------|---------|-------------|
+| `BuyButton:PreSubmit` | interception | `{ productId, form, requestUrl, formData, cancel }` | Emitted before the product is added to the cart. |
+| `BuyButton:Submit` | emitted | `requestUrl, formData` | Emitted when the product is added to the cart. |
+| `BuyButton:Disable` | listened to | `{ productId }` | Hides the buy button of the product and ignores its submits. |
+| `BuyButton:Enable` | listened to | `{ productId }` | Shows the buy button of the product again. |
+| `QuantitySelector:Change` | emitted | `{ productId, quantity }` | Emitted when the quantity of the product changes. |
+
+An element that disables the buy button while it initializes should use `emitQueued()`, because the buy button may not be initialized yet.
+
+```javascript
+window.Shopware.emitQueued('BuyButton:Disable', { productId });
 ```
 
 ### Method Calling
@@ -394,5 +452,6 @@ class ReactiveComponent extends ShopwareComponent {
 | `emitQueued(eventName, ...args)` | Emit a global event, executed at a safe time prior to control returning to the browser's event loop. |
 | `on(eventName, callback)` | Subscribe to a global event |
 | `intercept(eventName, callback, priority)` | Intercept an interception event |
+| `removeInterceptor(eventName, callback)` | Remove an interceptor registered with `intercept()` |
 | `emitInterception(eventName, ...args)` | Emit an interceptable event |
 | `callMethod(name, methodName, ...args)` | Call a method on all instances of a component |

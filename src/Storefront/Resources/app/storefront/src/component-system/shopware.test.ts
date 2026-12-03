@@ -219,6 +219,26 @@ describe('Shopware runtime component lifecycle', () => {
         expect(result).toEqual({ order: 'low' });
     });
 
+    it('removes only the given interceptor', () => {
+        const removed = (payload: Record<string, unknown>) => ({ ...payload, order: 'removed' });
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, order: 'kept' }), 1);
+        Shopware.intercept('runtime:interceptor', removed, 20);
+
+        Shopware.removeInterceptor('runtime:interceptor', removed);
+
+        expect(Shopware.emitInterception('runtime:interceptor', { order: 'initial' })).toEqual({ order: 'kept' });
+    });
+
+    it('stops intercepting once the last interceptor is removed', () => {
+        const interceptor = (payload: Record<string, unknown>) => ({ ...payload, order: 'intercepted' });
+        Shopware.intercept('runtime:interceptor', interceptor);
+
+        Shopware.removeInterceptor('runtime:interceptor', interceptor);
+        Shopware.removeInterceptor('runtime:unknown', interceptor);
+
+        expect(Shopware.emitInterception('runtime:interceptor', { order: 'initial' })).toEqual({ order: 'initial' });
+    });
+
     it('emits queued events asynchronously', async () => {
         const listener = vi.fn();
         Shopware.on('runtime:queued', listener);

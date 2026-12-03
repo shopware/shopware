@@ -40,7 +40,7 @@
 
     {% set attributeDefaults = {
         'data-component': 'Sw:Product:QuantitySelector',
-        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl }|json_encode,
+        'data-component-options': { purchaseLimitUrl: purchaseLimitUrl, productId: product.id }|json_encode,
     } %}
 
     <fieldset class="{{ quantitySelectorCVA.apply({}, attributes.render('class')) }}" {{ attributes.defaults(attributeDefaults) }}>

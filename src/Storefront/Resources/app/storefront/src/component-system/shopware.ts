@@ -265,6 +265,28 @@ class Shopware extends EventEmitter {
     }
 
     /**
+     * Remove an interceptor, for example when the component that registered it is destroyed.
+     *
+     * @param eventName - The name of the event.
+     * @param callback - The callback function that was passed to `intercept()`.
+     */
+    public removeInterceptor(eventName: string, callback: (data: Record<string, unknown>) => Record<string, unknown>): void {
+        const interceptors = this.interceptionRegistry.get(eventName);
+        if (!interceptors) {
+            return;
+        }
+
+        const remaining = interceptors.filter(interceptor => interceptor.callback !== callback);
+
+        if (remaining.length === 0) {
+            this.interceptionRegistry.delete(eventName);
+            return;
+        }
+
+        this.interceptionRegistry.set(eventName, remaining);
+    }
+
+    /**
      * Emit an interceptable event by its registered name.
      *
      * @param eventName - The name of the event.

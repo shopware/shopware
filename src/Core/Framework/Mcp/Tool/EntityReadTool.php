@@ -96,7 +96,7 @@ class EntityReadTool extends McpToolResponse
             return $this->missingPrivilegesResult($missing);
         }
 
-        $this->applyDefaultIncludes($definition, $criteriaObj);
+        $narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
 
         $result = $repository->search($criteriaObj, $context);
         $entityResult = $result->getEntities()->get($id);
@@ -105,7 +105,12 @@ class EntityReadTool extends McpToolResponse
             return $this->errorResult(\sprintf('Entity "%s" with ID "%s" not found.', $entity, $id), McpToolError::NOT_FOUND);
         }
 
-        $encoded = $this->encoder->encode($criteriaObj, $definition, $entityResult, '/api');
+        $encoded = $this->narrowTranslated(
+            $this->encoder->encode($criteriaObj, $definition, $entityResult, '/api'),
+            $definition,
+            $criteriaObj,
+            $narrowedEntities,
+        );
 
         return $this->successResult($encoded);
     }

@@ -109,13 +109,16 @@ class EntitySearchTool extends McpToolResponse
             return $this->missingPrivilegesResult($missing);
         }
 
-        $this->applyDefaultIncludes($definition, $criteriaObj);
+        $narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
 
         $result = $repository->search($criteriaObj, $context);
 
         $limit = $criteriaObj->getLimit() ?? 25;
 
-        $encoded = $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api');
+        $encoded = array_map(
+            fn (array $row): array => $this->narrowTranslated($row, $definition, $criteriaObj, $narrowedEntities),
+            $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api'),
+        );
 
         return $this->successResult($encoded, [
             'total' => $result->getTotal(),

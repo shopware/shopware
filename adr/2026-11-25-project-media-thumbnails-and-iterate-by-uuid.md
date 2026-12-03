@@ -51,7 +51,7 @@ An explicit `thumbnails` association takes precedence, preserving its filters an
 Remote thumbnail generation skips the local projection.
 
 Retire the full DAL media indexing pass that maintained the serialized copy.
-Keep write-triggered cache invalidation in the cache subscriber, which queues the media IDs before looking up affected products when asynchronous handling is requested.
+Keep write-triggered cache invalidation in the cache subscriber, which looks up affected products and passes their cache tags to the cache invalidator inline.
 Admin OpenSearch still builds its own media search documents.
 
 ### Use the existing UUID as the indexing cursor

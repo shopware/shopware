@@ -68,7 +68,7 @@
 import { MtSearch } from '@shopware-ag/meteor-component-library';
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import type { OpenedEntry } from '../compare-request';
-import { clustersOf } from './clusters';
+import { clustersOf, narrowClusters } from './clusters';
 import type { Cluster, ClusterLine } from './clusters';
 import { matches } from './findings';
 import type { Finding } from './findings';
@@ -101,7 +101,7 @@ const tree = computed(() => {
         return wholeTree.value;
     }
 
-    const matching = clustersOf(props.findings.filter((finding) => matches(finding, query.value)));
+    const matching = narrowClusters(allClusters.value, (finding) => matches(finding, query.value));
 
     return pruneTree(wholeTree.value, new Map(matching.map((cluster) => [cluster.unit.id, cluster])));
 });

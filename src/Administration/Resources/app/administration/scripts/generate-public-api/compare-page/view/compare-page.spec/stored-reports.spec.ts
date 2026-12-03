@@ -322,6 +322,28 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         expect(page.wrapper.find('.summary').text()).not.toContain('Pick an entry');
     });
 
+    /**
+     * A search numbered the entries of a rule again, so an entry found by a search opened another entry of its rule.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('opens the entry that a search found, also when its rule has another entry before it', async () => {
+        const page = open(`?base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {
+            store: { [REPORT_PATH]: stored(STORED_REPORT) },
+        });
+
+        await page.finished();
+        await page.wrapper.find('.split__search input').setValue('history_text');
+
+        const entries = page.wrapper.findAll('.tree__entry');
+
+        expect(entries).toHaveLength(1);
+        await entries[0].trigger('click');
+
+        expect(page.wrapper.find('.detail__title').text()).toContain('sw_example_state_card_state_history_text');
+        expect(page.wrapper.find('.tree__entry').attributes('aria-current')).toBe('true');
+    });
+
     /** @characterization */
     it('says that nothing matches a search without a hit', async () => {
         const page = open(`?base=${BASE_COMMIT}&head=${HEAD_COMMIT}`, {

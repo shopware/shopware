@@ -273,3 +273,34 @@ export function clustersOf(findings: readonly Finding[]): Cluster[] {
         .map(clusterOf)
         .sort(mostBreaksFirst(({ unit }) => unit.name));
 }
+
+function findingsOf(line: ClusterLine): Finding[] {
+    return line.type === 'fix' ? line.places.map(({ finding }) => finding) : line.kinds.flatMap(({ findings }) => findings);
+}
+
+/**
+ * @private
+ *
+ * The clusters of the findings in `clusters` that `keep` keeps. Each line keeps its key from `clusters`, because a
+ * key numbers the lines of a rule, and counting only the kept lines would name another line of `clusters`.
+ */
+export function narrowClusters(clusters: readonly Cluster[], keep: (finding: Finding) => boolean): Cluster[] {
+    const keys = new Map(
+        clusters.flatMap(({ lines }) => lines.flatMap((line) => findingsOf(line).map((finding) => [finding, line.key] as const))),
+    );
+
+    const keyOf = (line: ClusterLine): string => {
+        const key = keys.get(findingsOf(line)[0]);
+
+        if (key === undefined) {
+            throw new Error(`The line ${line.key} has no line in the whole report.`);
+        }
+
+        return key;
+    };
+
+    return clustersOf([...keys.keys()].filter(keep)).map((cluster) => ({
+        ...cluster,
+        lines: cluster.lines.map((line) => ({ ...line, key: keyOf(line) })),
+    }));
+}

@@ -189,6 +189,7 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+
 ### Expired sales channel contexts are deleted through an index
 
 `sales_channel_api_context` gains an index on `updated_at`, used by the `sales_channel_context.cleanup` scheduled task.
@@ -196,6 +197,12 @@ Without it, the task scanned and locked the whole table, and storefront requests
 On large tables, the migration that adds the index can take several minutes.
 MySQL and MariaDB build it online, without blocking writes.
 If your project already added an index on `updated_at` under a different name, drop one of the two after the update.
+
+### Subscription IDs on `RecurringDataStruct`
+
+`RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
+It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
+Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
 ## API
 
@@ -237,6 +244,11 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Subscription IDs in the payment payload
+
+The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
+It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
@@ -318,6 +330,26 @@ The prop is removed in 6.8 without replacement.
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Selects open from the keyboard instead of on focus
+
+Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
+They open on ArrowDown, ArrowUp, Enter, Space or a typed character, and TAB moves on to the next field.
+Backspace and Delete remove the last value of a closed multi select without opening it.
+Closing a select with the keyboard returns the focus to it.
+While a closed select has the focus, ESC no longer triggers the ESC shortcut of the page, like in a text field.
+Automated tests that open a select by focusing it must click it or press one of these keys instead.
+
+Extensions that replace the search input of a select bind the new `searchInputAttrs` prop of the `sw-select-selection` slot to it:
+
+```twig
+<template #sw-select-selection="{ searchInputAttrs }">
+    <input v-bind="searchInputAttrs">
+</template>
+```
+
+It keeps the search out of the tab order and lets a typed character reach it.
+Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
+
 ### Variants lead back to their main product
 
 The back button of the variant detail page now leads to its main product and reads "Main product".
@@ -365,6 +397,12 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 `UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
+
+### Stable JSON-LD identifiers
+
+With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.
+With `JSON_LD_DATA` enabled, the `@id` of the `WebPage` node on product, category, and landing pages now uses the technical URL instead of the SEO URL.
+The `Product` and `ProductGroup` identifiers use technical URLs as well, so renaming an entity does not change its `@id`.
 
 ### Production Vite builds generate JavaScript SBOMs
 

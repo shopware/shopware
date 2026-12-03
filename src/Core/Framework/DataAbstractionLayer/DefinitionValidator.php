@@ -107,6 +107,7 @@ class DefinitionValidator
         'admin_elasticsearch_index_task',
         'app_config',
         'app_feature',
+        'app_recovery',
         'cart',
         'deleted_apps',
         'migration',

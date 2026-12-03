@@ -16,8 +16,8 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never a repository.')]
  *   class MyEntitySchemaTool extends McpToolResponse { ... }
  *
- * IMPORTANT: Like #[McpToolRequires], this attribute is purely informational. It grants nothing at runtime:
- * the DAL keeps checking the ACL of every repository operation the tool performs.
+ * It only documents the decision and grants nothing at runtime: the tool executor has no privilege to check
+ * for the tool, and the DAL keeps checking the ACL of every repository operation the tool performs.
  *
  * @codeCoverageIgnore
  */

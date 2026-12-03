@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -138,6 +139,10 @@ abstract class McpToolResponse
     }
 
     /**
+     * For a privilege that depends on the call in a way {@see McpToolRequires} cannot declare. A privilege a
+     * tool declares with the attribute is enforced by the tool executor before `__invoke()`, so the tool must
+     * not check it again here.
+     *
      * @return McpToolResult|null a failure if a privilege is missing, null if all are granted
      */
     protected function requirePrivilegeResult(Context $context, string ...$privileges): ?McpToolResult
@@ -159,7 +164,7 @@ abstract class McpToolResponse
      */
     protected function missingPrivilegesResult(array $privileges): McpToolResult
     {
-        return $this->errorResult(\sprintf('Missing privilege: %s', implode(', ', $privileges)), McpToolError::MISSING_PRIVILEGE);
+        return McpToolResult::missingPrivileges($privileges);
     }
 
     /**

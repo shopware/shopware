@@ -52,6 +52,7 @@ use Shopware\Core\Framework\Mcp\Notification\McpAllowlistChangeSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpHandshakeListChangedSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Prompt\ShopwareContextPrompt;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Resource\BusinessEventsResource;
@@ -303,6 +304,12 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(AppMcpPrivilegeProvider::class)
         ->args([service(AppFeatureStorage::class)]);
+
+    $services->set(McpToolPrivilegeEnforcer::class)
+        ->args([
+            param('shopware.mcp.tool_privilege_rules'),
+            service(AppMcpPrivilegeProvider::class),
+        ]);
 
     $services->set(McpCapabilityCatalog::class)
         ->args([

@@ -1,0 +1,79 @@
+---
+title: MCP tools declare conditional privileges with #[McpToolRequires] and the tool executor enforces them
+date: 2026-12-03
+area: framework
+tags: [framework, mcp, ai, acl, privileges]
+---
+
+## Context
+
+An Admin MCP tool declared its privileges twice.
+`#[McpToolRequires]` was informational, and the tool called `requirePrivilegeResult()` again inside `__invoke()`.
+Nothing tied the two together, so they could drift.
+The integration allowlist, the role reference modal, `debug:mcp` and the planned read-only mode all read the attribute, which means a wrong attribute misleads operators while the tool still behaves differently.
+
+Three core tools need a privilege only under a condition:
+
+- `shopware-entity-upsert` needs `create` for a record without an `id` and `update` for a record with an `id`, decided per record.
+- `shopware-order-state` needs a write privilege only for the transitions in the request, and none for a dry run.
+- `shopware-media-upload` needs `product:update` only when a `productId` is given.
+
+A plain list of privileges cannot express this, so these tools kept manual checks and the attribute listed more than a call needed.
+
+App tools declare `<required-privileges>` in `mcp.xml`.
+The app tool executor never checked them.
+
+## Decision
+
+The attribute is the truth and the tool executor enforces it.
+
+`McpToolPrivilegeReferenceHandler` wraps the reference handler of the Admin API MCP server.
+Every tool call, for core, plugin, bundle and app tools alike, passes through it before `__invoke()` or the app endpoint runs.
+`McpToolPrivilegeEnforcer` works out which privileges the call needs and checks the context for them.
+A call that lacks one never reaches the tool and fails with the code `missing_privilege` and the list in `details.privileges`.
+The Store API server has no ACL privileges and is not wrapped.
+
+A tool does not check a privilege it declares.
+The DAL keeps checking the ACL of every repository operation on top.
+
+### Declaring a condition
+
+`#[McpToolRequires]` stays repeatable, and a call needs every instance that applies to it.
+An instance gets one of these optional conditions:
+
+- `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
+- `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
+- `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record without an `id` and `update` for one with an `id`.
+
+The enforcer reads the arguments as the client sent them and does not apply the defaults of the tool, so a missing argument counts as not set, except `dryRun`, which defaults to a dry run on every write tool.
+A value it cannot interpret, such as records that are no valid JSON, needs every privilege of the instance, so the stricter reading never lets a call through that the tool would run.
+
+Operators still see every privilege a tool can need, conditional ones included, in `debug:mcp`, the capabilities API and the allowlist.
+The enforced rules, with their conditions, are a separate container parameter.
+
+### App tools
+
+The enforcer reads `<required-privileges>` from the app storage for the tool name `<app>-<tool>`.
+They are unconditional, as the manifest has no way to express a condition.
+
+## Consequences
+
+- The attribute and the behaviour cannot drift for a declared privilege.
+  `McpToolDeclaredPrivilegesTest` fails when a tool needs a privilege it does not declare or the executor does not enforce one it does.
+- A tool that needs a privilege in a way the attribute cannot declare may still call `requirePrivilegeResult()`.
+  The PHPStan rule only forbids it together with `#[McpToolRequiresNoPrivilege]`.
+- Privilege checks run before the tool validates its arguments, so a call for an unknown entity fails with `missing_privilege` for `<entity>:read` before it fails with the not-found error.
+- App tools are now actually checked.
+  An app tool whose integration role lacks a privilege of its `<required-privileges>` fails with `missing_privilege`, where it ran before.
+- The attribute gained constructor arguments.
+  It is `@experimental`, so this is not a BC break.
+- A condition that is not yet declarable, such as one that depends on a nested value of an argument, needs a new attribute argument and a rule in the enforcer.
+
+## Alternatives considered
+
+- Keep the attribute informational and generate the manual checks from it.
+  This still leaves two places that decide, one of them at runtime.
+- Check inside `McpToolResponse` around `__invoke()`.
+  An app tool is a closure registered by the loader and has no `McpToolResponse` to extend.
+- Describe the condition as an expression string.
+  An expression is harder to analyze statically for the allowlist than three named arguments, and it adds a parser for three cases.

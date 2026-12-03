@@ -77,11 +77,6 @@ class TestSessionTokenGenerator extends JWTGenerator
         return $jwt;
     }
 
-    public function getLifetime(): int
-    {
-        return $this->lifetime;
-    }
-
     protected function getTokenLifetime(JWTStruct $jwt): int
     {
         return $this->lifetime;

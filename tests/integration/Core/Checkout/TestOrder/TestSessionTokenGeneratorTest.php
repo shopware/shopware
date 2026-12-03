@@ -23,9 +23,10 @@ class TestSessionTokenGeneratorTest extends TestCase
     {
         $generator = static::getContainer()->get(TestSessionTokenGenerator::class);
 
-        static::assertSame(15 * 60, $generator->getLifetime(), 'shopware.checkout.test_session_token_ttl defaults to PT15M');
+        $issuedAt = time();
+        ['token' => $token, 'expiresAt' => $expiresAt] = $generator->create(TestDefaults::SALES_CHANNEL);
 
-        $token = $generator->create(TestDefaults::SALES_CHANNEL)['token'];
+        static::assertEqualsWithDelta(15 * 60, $expiresAt->getTimestamp() - $issuedAt, 2, 'shopware.checkout.test_session_token_ttl defaults to PT15M');
 
         static::assertSame(TestDefaults::SALES_CHANNEL, $generator->verify($token, TestDefaults::SALES_CHANNEL)->salesChannelId);
     }

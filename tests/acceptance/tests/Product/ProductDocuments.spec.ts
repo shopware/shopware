@@ -62,10 +62,11 @@ test(
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).toBeVisible();
 
-        // Reload to confirm the rename persisted. Assert the full grid so the check waits for the
-        // document data to load, consistent with the other post-reload assertions below.
-        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
-        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([renamedDocumentName]);
+        // Reload to confirm the rename persisted. A full page reload re-fetches the grid from the
+        // server; navigating to the same hash route does not reload the SPA. The timeout covers the
+        // Administration re-booting after the reload.
+        await AdminProductDetail.page.reload();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([renamedDocumentName], { timeout: 30_000 });
 
         // Replacing the file must point the document at a different media.
         const mediaIdBeforeReplace = await getDocumentMediaId(TestDataService, product.id);
@@ -85,17 +86,20 @@ test(
         await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName, renamedDocumentName]);
 
         // Reload to verify the order persisted.
-        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
-        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName, renamedDocumentName]);
+        await AdminProductDetail.page.reload();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName, renamedDocumentName], {
+            timeout: 30_000,
+        });
 
         await ShopAdmin.attemptsTo(DeleteDocument(renamedDocumentName));
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).not.toBeVisible();
 
-        // Reload to confirm the deletion persisted and only the remaining document is left.
-        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        // Reload to confirm the deletion persisted and only the remaining document is left. Assert the
+        // remaining title first so the grid is loaded before checking the deleted one is gone.
+        await AdminProductDetail.page.reload();
+        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName], { timeout: 30_000 });
         await ShopAdmin.expects(AdminProductDetail.documentLink(renamedDocumentName)).not.toBeVisible();
-        await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([secondDocumentName]);
     },
 );
 
@@ -135,11 +139,12 @@ test(
         await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameDE)).toBeVisible();
         await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).not.toBeVisible();
 
-        // Reload and re-enter German to confirm the override persisted (the page returns to the
-        // default language on reload, so switch back before asserting).
-        await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
+        // Reload and re-enter German to confirm the override persisted. A full page reload re-fetches
+        // from the server (and resets to the default language), so switch back before asserting; the
+        // timeout covers the Administration re-booting.
+        await AdminProductDetail.page.reload();
         await ShopAdmin.attemptsTo(SwitchAdminLanguage('de-DE'));
-        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameDE)).toBeVisible();
+        await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameDE)).toBeVisible({ timeout: 30_000 });
         await ShopAdmin.expects(AdminProductDetail.documentLink(documentNameEN)).not.toBeVisible();
 
         await ShopAdmin.attemptsTo(SwitchAdminLanguage('en-GB'));
@@ -211,9 +216,11 @@ test(
         await ShopAdmin.attemptsTo(SaveProduct());
         await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible();
 
-        // Reload to confirm persistence: the variant keeps its own document, and the parent is unaffected.
-        await ShopAdmin.goesTo(AdminProductDetail.url(variantProduct.id));
-        await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible();
+        // Reload to confirm persistence: the variant keeps its own document, and the parent is
+        // unaffected. The variant is reloaded in place; the parent is a different route, so navigating
+        // to it re-fetches its data.
+        await AdminProductDetail.page.reload();
+        await ShopAdmin.expects(AdminProductDetail.documentLink(variantDocumentNameEN)).toBeVisible({ timeout: 30_000 });
         await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
         await ShopAdmin.expects(AdminProductDetail.documentTitles).toHaveText([documentNameEN]);
     },

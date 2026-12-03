@@ -4,6 +4,7 @@ namespace Shopware\Core\Service;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -21,20 +22,26 @@ class ServiceClient
     ) {
     }
 
-    public function latestAppInfo(): AppInfo
+    public function latestAppInfo(?string $shopwareVersion = null): AppInfo
     {
         $response = $this->client->request('GET', $this->entry->appEndpoint, [
             'headers' => [
                 'Accept' => 'application/json',
             ],
             'query' => [
-                'shopwareVersion' => $this->shopwareVersion,
+                'shopwareVersion' => $shopwareVersion ?? $this->shopwareVersion,
             ],
         ]);
 
         $this->checkResponse($response);
 
-        return AppInfo::fromRegistryResponse($this->entry->name, $response->toArray());
+        try {
+            $data = $response->toArray();
+        } catch (ExceptionInterface $exception) {
+            throw ServiceException::requestTransportError($exception);
+        }
+
+        return AppInfo::fromRegistryResponse($this->entry->name, $data);
     }
 
     private function checkResponse(ResponseInterface $response): void

@@ -91,11 +91,6 @@
             "major"
         ]
     },
-    "sw-order-detail-details.shippingCosts is deprecated. Change shipping cost on order general view instead.": {
-        "sw-order-detail-details": [
-            "default"
-        ]
-    },
     "sw-order-detail-documents.isV68Active is deprecated. Will be removed without replacement.": {
         "sw-order-detail-documents": [
             "default",
@@ -134,42 +129,6 @@
     },
     "sw-order-document-card.documentModal is deprecated. Removed with document generation v1.": {
         "sw-order-document-card": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.getDelivery() is deprecated. Use order.primaryOrderDelivery instead.": {
-        "sw-order-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.getDeliveryAddress() is deprecated. Use order.primaryOrderDelivery.shippingOrderAddress instead.": {
-        "sw-order-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.getDeliveryState() is deprecated. Use order.primaryOrderDelivery.stateMachineState instead.": {
-        "sw-order-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.getTransactionState() is deprecated. Use order.primaryOrderTransaction.stateMachineState instead.": {
-        "sw-order-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.transaction() is deprecated. Use order.primaryOrderTransaction instead.": {
-        "sw-order-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-list.updateCriteria() is deprecated. Use listing mixin implementation directly.": {
-        "src/module/sw-order/page/sw-order-list/sw-order-list.spec.js": [
             "default",
             "major"
         ]

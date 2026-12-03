@@ -198,7 +198,8 @@ It runs at https://public-admin-api-compare.shopware-team.workers.dev.
 3. It stores the report, sets the pointer to `ready` and the status to success with the counts, linking the report.
    A failed run sets the pointer to `failed` and the status to error, linking the run.
 
-A pull request of this repository runs on `pull_request`, with the workflow and the checker of its head.
+A pull request of this repository runs on `pull_request`, with the workflow and the checker of its merge with trunk.
+So a pull request that branched off before the checker existed still gets a report.
 A pull request from a fork gets no secrets there, so it runs on `pull_request_target` with the workflow, the checker and the dependencies of trunk.
 For a fork, the workflow never installs, builds or runs anything of the pull request: the checker only parses the files of the two commits.
 The job fails when it can't build or store the report, also while the R2 secrets are missing.

@@ -4,8 +4,9 @@ name: Public API report
 # page and links it from the commit status "Public API". Report only: the status is a success with the counts. The job
 # fails when it can't build or store the report, for example without the R2 secrets.
 #
-# A pull request of this repository runs on pull_request, with its own workflow and checker. A pull request from a
-# fork has no secrets there, so it runs on pull_request_target instead: the workflow, the checker and its dependencies
+# A pull request of this repository runs on pull_request, with the workflow and the checker of its merge with trunk,
+# so a pull request that branched off before the checker existed still has it. A pull request from a fork has no
+# secrets there, so it runs on pull_request_target instead: the workflow, the checker and its dependencies
 # come from trunk, and its commits are only fetched as git objects. Never install, build or run anything of a fork
 # here, the checker only parses its files. Each event skips the pull requests of the other one. The R2 credentials are
 # only in the steps that upload.
@@ -56,7 +57,7 @@ jobs:
       - name: Checkout the checker
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.pull_request.base.ref }}
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.event.pull_request.base.ref }}
           persist-credentials: false
 
       - name: Find the merge base

@@ -320,7 +320,7 @@ class EntityAggregateToolTest extends TestCase
         $criteriaValidator = $this->createMock(AclCriteriaValidator::class);
         $criteriaValidator->expects($this->once())
             ->method('validate')
-            ->with('order', static::identicalTo($criteria), $context)
+            ->with('order', static::identicalTo($criteria), static::callback(static fn (Context $validated): bool => $validated->considerInheritance()))
             ->willReturn(['order_customer:read']);
 
         $contextProvider = static::createStub(McpContextProvider::class);

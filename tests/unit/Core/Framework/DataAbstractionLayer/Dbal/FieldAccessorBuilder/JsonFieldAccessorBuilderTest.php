@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
@@ -50,5 +51,34 @@ class JsonFieldAccessorBuilderTest extends TestCase
         $builder = new JsonFieldAccessorBuilder(static::createStub(Connection::class));
 
         static::assertFalse($builder->isDateTimeAccessor(new DateTimeField('created_at', 'createdAt'), 'createdAt'));
+    }
+
+    public function testBuildAccessorCastsAJsonDateTime(): void
+    {
+        $field = new JsonField('data', 'data', [new DateTimeField('createdAt', 'createdAt')]);
+
+        $jsonValue = 'JSON_EXTRACT(`product`.`data`, \'$.createdAt\')';
+        static::assertSame(
+            'IF(JSON_TYPE(' . $jsonValue . ') != "NULL", CAST(JSON_UNQUOTE(' . $jsonValue . ') AS datetime(3)), NULL)',
+            $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data.createdAt'),
+        );
+    }
+
+    public function testBuildAccessorReadsTheColumnForTheWholeJsonField(): void
+    {
+        $field = new JsonField('data', 'data', [new DateTimeField('createdAt', 'createdAt')]);
+
+        static::assertSame(
+            '`product`.`data`',
+            $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data'),
+        );
+    }
+
+    private function createBuilderWithQuoting(): JsonFieldAccessorBuilder
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('quote')->willReturnCallback(static fn (string $value): string => '\'' . $value . '\'');
+
+        return new JsonFieldAccessorBuilder($connection);
     }
 }

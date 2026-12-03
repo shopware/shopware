@@ -132,6 +132,45 @@ class SqlQueryParserTest extends TestCase
         static::assertSame(['1990-01-01 00:00:00.000000', '1990-01-02 00:00:00.000000'], array_values($result->getParameters()));
     }
 
+    public function testParseRangeFilterCastsExclusiveLowerAndInclusiveUpperBoundOfADatetimeCustomField(): void
+    {
+        $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
+
+        $result = $parser->parse(
+            new RangeFilter('customFields.my_date', [RangeFilter::GT => '1990-01-01T02:00:00+02:00', RangeFilter::LTE => '1990-01-02']),
+            $this->getRegistry()->getByEntityName(UnitDefinition::ENTITY_NAME),
+            Context::createDefaultContext(),
+        );
+
+        $keys = array_keys($result->getParameters());
+        static::assertCount(2, $keys);
+        static::assertCount(1, $result->getWheres());
+        static::assertStringContainsString(' > CAST(:' . $keys[0] . ' AS datetime(6))', $result->getWheres()[0]);
+        static::assertStringContainsString(' <= CAST(:' . $keys[1] . ' AS datetime(6))', $result->getWheres()[0]);
+        static::assertSame(['1990-01-01 00:00:00.000000', '1990-01-02 00:00:00.000000'], array_values($result->getParameters()));
+    }
+
+    #[DataProvider('noValidDateTimeProvider')]
+    public function testParseEqualsFilterKeepsAValueThatIsNoValidDateTime(string $value): void
+    {
+        $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
+
+        $result = $parser->parse(
+            new EqualsFilter('customFields.my_date', $value),
+            $this->getRegistry()->getByEntityName(UnitDefinition::ENTITY_NAME),
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame([$value], array_values($result->getParameters()));
+    }
+
+    public static function noValidDateTimeProvider(): \Generator
+    {
+        yield 'relative date' => ['tomorrow'];
+        yield 'day out of range' => ['1990-02-30'];
+        yield 'month out of range' => ['1990-13-01'];
+    }
+
     /**
      * @param list<class-string<EntityDefinition>> $definitions
      */

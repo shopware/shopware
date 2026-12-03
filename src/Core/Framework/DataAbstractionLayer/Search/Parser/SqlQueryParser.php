@@ -32,6 +32,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class SqlQueryParser
 {
     /**
+     * A date with an optional time, fraction of up to six digits and UTC offset.
+     * Matches `2024-01-31`, `2024-01-31 12:00:00`, `2024-01-31T12:00:00.123Z` and `2024-01-31T12:00:00.123456+02:00`.
+     */
+    private const ISO_DATE_TIME_PATTERN = '/\A[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?\z/';
+
+    /**
      * @internal
      */
     public function __construct(
@@ -356,10 +362,11 @@ class SqlQueryParser
 
     private function normalizeDateTime(string $value): string
     {
-        if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?\z/', $value)) {
+        if (!preg_match(self::ISO_DATE_TIME_PATTERN, $value)) {
             return $value;
         }
 
+        // The DAL writes datetimes in UTC, so the filter value must use the same time zone.
         $utc = new \DateTimeZone('UTC');
 
         try {

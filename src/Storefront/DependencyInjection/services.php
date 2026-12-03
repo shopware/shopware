@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\CartRuleLoader;
 use Shopware\Core\Checkout\Cart\Order\OrderRestorer;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountNewsletterRecipientRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerGroupRegistrationSettingsRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerRecoveryIsExpiredRoute;
@@ -457,6 +458,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CategoryRoute::class),
             service(SeoUrlPlaceholderHandlerInterface::class),
             service(CategoryBreadcrumbBuilder::class),
+            service(Translator::class),
         ]);
 
     $services->set(ErrorPageLoader::class)
@@ -478,6 +480,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(GenericPageLoader::class),
             service(LandingPageRoute::class),
             service('event_dispatcher'),
+            service(SeoUrlPlaceholderHandlerInterface::class),
         ]);
 
     $services->set(MenuOffcanvasPageletLoader::class)
@@ -544,6 +547,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductDetailRoute::class),
             service('product_review.repository'),
             service(SystemConfigService::class),
+            service(SeoUrlPlaceholderHandlerInterface::class),
             service(CategoryBreadcrumbBuilder::class),
         ]);
 
@@ -577,6 +581,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AddressValidationFactory::class),
             service(DataValidator::class),
             service(Translator::class),
+            service(CompanyAccountNameFields::class),
         ]);
 
     $services->set(CheckoutCartPageLoader::class)

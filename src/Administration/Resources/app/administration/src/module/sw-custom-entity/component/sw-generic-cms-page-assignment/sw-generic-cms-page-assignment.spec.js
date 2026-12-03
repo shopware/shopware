@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const pageId = 'TEST-PAGE-ID';
 const mockSlotId = 'MOCK-SLOT-ID';
 
@@ -29,7 +31,7 @@ const pageMock = {
             ],
         },
     ],
-    type: 'product_list',
+    type: CMS.PAGE_TYPES.LISTING,
 };
 
 /**
@@ -249,7 +251,7 @@ describe('module/sw-custom-entity/component/sw-generic-cms-page-assignment', () 
                     ],
                 },
             ],
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         };
 
         expect(wrapper.get('.sw-generic-cms-page-assignment__page-selection-headline').text()).toBe(

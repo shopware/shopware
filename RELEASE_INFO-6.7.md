@@ -141,9 +141,8 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 
 `ProductConfiguratorLoader::load()` now reuses the configurator it loaded last, if the product and the context's sales channel, rules, language and version are the same.
 The product detail route and the buy-box CMS element no longer load it twice.
-The loader implements `ResetInterface` and has the new public method `reset(): void`.
-A subclass that already declares `reset()` needs the same signature.
-If you decorate `ProductConfiguratorLoader` by extending it, override `reset()` and call `reset()` of the decorated loader.
+In long-running runtimes like FrankenPHP worker mode, RoadRunner or Swoole, the loader clears it between requests only if the `LONGRUNNING_ENVIRONMENT` feature flag is active.
+Without the flag, a later request can get the configurator that an earlier request loaded.
 
 ### PHPUnit 13 allowed
 

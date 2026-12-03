@@ -11,6 +11,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingConfig;
 use Shopware\Core\Content\Product\SalesChannel\Detail\AbstractAvailableCombinationLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationResult;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
+use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorMemo;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionCollection;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity;
@@ -28,6 +29,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
  */
 #[Package('inventory')]
 #[CoversClass(ProductConfiguratorLoader::class)]
+#[CoversClass(ProductConfiguratorMemo::class)]
 class ProductConfiguratorLoaderTest extends TestCase
 {
     private const PARENT_ID = '019daa897f1b704f86f41462be8afdf5';
@@ -53,7 +55,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = $this->buildRedVariant();
         $fromDetailRoute = $loader->load($product, $context);
@@ -73,7 +75,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
         $loader->load($this->buildRedVariant(), Generator::generateSalesChannelContext());
@@ -90,7 +92,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $context = Generator::generateSalesChannelContext();
         $otherSalesChannel = clone $context->getSalesChannel();
@@ -116,7 +118,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $loader->load($this->buildRedVariant(), $context);
 
@@ -166,7 +168,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $loader->load($this->buildRedVariant(), $context);
         $changeContext($context);
@@ -206,7 +208,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $blueVariant = $this->buildRedVariant();
         $blueVariant->setId(self::BLUE_VARIANT_ID);
@@ -228,12 +230,14 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $this->buildColorOptionRepository(searches: 1));
+        $loader = new ProductConfiguratorLoader($combinationLoader, $this->buildColorOptionRepository(searches: 1), new ProductConfiguratorMemo());
 
         $first = $loader->load($this->buildRedVariant(), $context);
+        $first->get(self::COLOR_GROUP_ID)?->getOptions()?->get(self::RED_ID)?->getConfiguratorSetting()?->setPosition(99);
         $first->get(self::COLOR_GROUP_ID)?->getOptions()?->remove(self::BLUE_ID);
 
         $second = $loader->load($this->buildRedVariant(), $context);
+        $second->get(self::COLOR_GROUP_ID)?->getOptions()?->get(self::BLUE_ID)?->getConfiguratorSetting()?->setPosition(98);
         $second->remove(self::COLOR_GROUP_ID);
 
         $third = $loader->load($this->buildRedVariant(), $context);
@@ -241,6 +245,8 @@ class ProductConfiguratorLoaderTest extends TestCase
         $options = $third->get(self::COLOR_GROUP_ID)?->getOptions();
         static::assertNotNull($options);
         static::assertSame([self::RED_ID, self::BLUE_ID], array_values($options->getIds()));
+        static::assertSame(1, $options->get(self::RED_ID)?->getConfiguratorSetting()?->getPosition());
+        static::assertSame(2, $options->get(self::BLUE_ID)?->getConfiguratorSetting()?->getPosition());
     }
 
     public function testResetForgetsLoadedConfigurators(): void
@@ -253,10 +259,11 @@ class ProductConfiguratorLoaderTest extends TestCase
             ->method('loadCombinations')
             ->willReturn($this->buildColorCombinations());
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $memo = new ProductConfiguratorMemo();
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, $memo);
 
         $loader->load($this->buildRedVariant(), $context);
-        $loader->reset();
+        $memo->reset();
         $loader->load($this->buildRedVariant(), $context);
 
         static::assertCount(2, $optionRepository->searchedCriteria);
@@ -292,7 +299,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ]),
         ]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId($variantId);
@@ -351,7 +358,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ]),
         ]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId($variantId);
@@ -416,7 +423,7 @@ class ProductConfiguratorLoaderTest extends TestCase
         // throws on an unexpected search, doubling as the assertion.
         $optionRepository = new StaticEntityRepository([]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId(Uuid::randomHex());
@@ -456,7 +463,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ]),
         ]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId($variantId);
@@ -508,7 +515,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ]),
         ]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId($variantId);
@@ -562,7 +569,7 @@ class ProductConfiguratorLoaderTest extends TestCase
             ]),
         ]);
 
-        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository);
+        $loader = new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo());
 
         $product = new SalesChannelProductEntity();
         $product->setId($variantId);
@@ -620,7 +627,7 @@ class ProductConfiguratorLoaderTest extends TestCase
         $combinations = new AvailableCombinationResult();
         $combinations->addCombination([$redId], true);
 
-        $groups = (new ProductConfiguratorLoader($combinationLoader, $optionRepository))
+        $groups = (new ProductConfiguratorLoader($combinationLoader, $optionRepository, new ProductConfiguratorMemo()))
             ->loadFromCombinations($product, $combinations, $context);
 
         static::assertSame([$groupId], array_values($groups->getIds()));
@@ -638,7 +645,8 @@ class ProductConfiguratorLoaderTest extends TestCase
 
         $groups = (new ProductConfiguratorLoader(
             static::createStub(AbstractAvailableCombinationLoader::class),
-            new StaticEntityRepository([])
+            new StaticEntityRepository([]),
+            new ProductConfiguratorMemo()
         ))->loadFromCombinations($product, new AvailableCombinationResult(), Generator::generateSalesChannelContext());
 
         static::assertCount(0, $groups);

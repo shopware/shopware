@@ -15,16 +15,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Symfony\Contracts\Service\ResetInterface;
 
 #[Package('inventory')]
-class ProductConfiguratorLoader implements ResetInterface
+class ProductConfiguratorLoader
 {
-    /**
-     * @var array<string, PropertyGroupCollection>
-     */
-    private array $loaded = [];
-
     /**
      * @internal
      *
@@ -32,7 +26,8 @@ class ProductConfiguratorLoader implements ResetInterface
      */
     public function __construct(
         private readonly AbstractAvailableCombinationLoader $combinationLoader,
-        private readonly EntityRepository $optionRepository
+        private readonly EntityRepository $optionRepository,
+        private readonly ProductConfiguratorMemo $memo
     ) {
     }
 
@@ -58,8 +53,9 @@ class ProductConfiguratorLoader implements ResetInterface
             $context->getVersionId(),
         ]);
 
-        if (isset($this->loaded[$key])) {
-            return clone $this->loaded[$key];
+        $loaded = $this->memo->get($key);
+        if ($loaded !== null) {
+            return $loaded;
         }
 
         $groups = $this->loadFromCombinations(
@@ -68,14 +64,9 @@ class ProductConfiguratorLoader implements ResetInterface
             $context
         );
 
-        $this->loaded = [$key => clone $groups];
+        $this->memo->set($key, $groups);
 
         return $groups;
-    }
-
-    public function reset(): void
-    {
-        $this->loaded = [];
     }
 
     /**

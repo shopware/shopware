@@ -60,6 +60,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     private const MISSING_ID = '0192d6a0e8b97a8aa5c1e4b7a3c11111';
 
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
      */
@@ -74,11 +75,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         static::assertNotSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf(
             'The tool needs a privilege it does not declare: %s',
-            $result->error?->message ?? '',
+            $result->error->message ?? '',
         ));
     }
 
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
      */

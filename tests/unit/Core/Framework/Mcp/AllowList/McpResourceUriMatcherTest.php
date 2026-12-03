@@ -41,4 +41,28 @@ class McpResourceUriMatcherTest extends TestCase
     {
         static::assertSame($expected, McpResourceUriMatcher::isAllowed($uri, $allowlist));
     }
+
+    /**
+     * @return iterable<string, array{string, list<string>, bool}>
+     */
+    public static function templateReadableProvider(): iterable
+    {
+        $template = 'shopware://openapi/admin/entity/{entity}';
+
+        yield 'no entry' => [$template, [], false];
+        yield 'the template itself' => [$template, [$template], true];
+        yield 'the template with another placeholder name' => [$template, ['shopware://openapi/admin/entity/{name}'], true];
+        yield 'a concrete URI of the template' => [$template, ['shopware://openapi/admin/entity/product'], true];
+        yield 'a nested path is no URI of the template' => [$template, ['shopware://openapi/admin/entity/product/x'], false];
+        yield 'another scope' => [$template, ['shopware://openapi/store/entity/{entity}', 'shopware://openapi/store/entity/product'], false];
+    }
+
+    /**
+     * @param list<string> $allowlist
+     */
+    #[DataProvider('templateReadableProvider')]
+    public function testIsTemplateReadable(string $template, array $allowlist, bool $expected): void
+    {
+        static::assertSame($expected, McpResourceUriMatcher::isTemplateReadable($template, $allowlist));
+    }
 }

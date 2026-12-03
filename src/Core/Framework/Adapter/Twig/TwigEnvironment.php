@@ -31,6 +31,14 @@ class TwigEnvironment extends Environment implements ResetInterface
      */
     private array $templateClasses = [];
 
+    private bool $templateClassConfigurationInitialized = false;
+
+    private bool $templateClassSandboxed = false;
+
+    private ?EscaperExtension $templateClassEscaper = null;
+
+    private ?HierarchyAwareLoader $templateClassHierarchyLoader = null;
+
     /**
      * @param array<string, mixed> $options
      */
@@ -44,21 +52,28 @@ class TwigEnvironment extends Environment implements ResetInterface
 
     public function getTemplateClass(string $name, ?int $index = null): string
     {
+        if (!$this->templateClassConfigurationInitialized) {
+            $this->templateClassSandboxed = $this->hasExtension(SandboxExtension::class);
+            $this->templateClassEscaper = $this->hasExtension(EscaperExtension::class)
+                ? $this->getExtension(EscaperExtension::class)
+                : null;
+            $loader = $this->getLoader();
+            $this->templateClassHierarchyLoader = $loader instanceof HierarchyAwareLoader ? $loader : null;
+            $this->templateClassConfigurationInitialized = true;
+        }
+
         // Keep Twig's live loader and sandbox checks where templates may change during rendering.
-        if ($this->isAutoReload() || $this->hasExtension(SandboxExtension::class)) {
+        if ($this->isAutoReload() || $this->templateClassSandboxed) {
             $this->templateClasses = [];
 
             return parent::getTemplateClass($name, $index);
         }
 
-        $strategy = $this->hasExtension(EscaperExtension::class)
-            ? $this->getExtension(EscaperExtension::class)->getDefaultStrategy($name)
-            : false;
+        $strategy = $this->templateClassEscaper?->getDefaultStrategy($name) ?? false;
         $key = ($index ?? '') . ':' . (int) $this->isDebug() . (int) $this->isStrictVariables()
             . ':' . ($strategy === false ? '0' : '1' . $strategy);
-        $loader = $this->getLoader();
-        if ($loader instanceof HierarchyAwareLoader) {
-            $key .= ':' . $loader->getCompileKey();
+        if ($this->templateClassHierarchyLoader !== null) {
+            $key .= ':' . $this->templateClassHierarchyLoader->getCompileKey();
         }
 
         return $this->templateClasses[$name][$key] ??= parent::getTemplateClass($name, $index);
@@ -67,12 +82,14 @@ class TwigEnvironment extends Environment implements ResetInterface
     public function setLoader(LoaderInterface $loader): void
     {
         $this->templateClasses = [];
+        $this->templateClassConfigurationInitialized = false;
         parent::setLoader($loader);
     }
 
     public function addExtension(ExtensionInterface $extension): void
     {
         $this->templateClasses = [];
+        $this->templateClassConfigurationInitialized = false;
         parent::addExtension($extension);
     }
 
@@ -82,6 +99,7 @@ class TwigEnvironment extends Environment implements ResetInterface
     public function setExtensions(array $extensions): void
     {
         $this->templateClasses = [];
+        $this->templateClassConfigurationInitialized = false;
         parent::setExtensions($extensions);
     }
 

@@ -35,6 +35,51 @@ use Twig\Source;
 #[CoversClass(TwigEnvironment::class)]
 class TwigEnvironmentTest extends TestCase
 {
+    public function testTemplateClassCacheHitsSkipExtensionChecks(): void
+    {
+        $environment = $this->getMockBuilder(TwigEnvironment::class)
+            ->setConstructorArgs([new ArrayLoader(['item.twig' => 'item']), ['auto_reload' => false]])
+            ->onlyMethods(['hasExtension'])
+            ->getMock();
+        $environment->method('hasExtension')->willReturnMap([
+            [SandboxExtension::class, false],
+            [EscaperExtension::class, true],
+        ]);
+        $first = $environment->getTemplateClass('item.twig');
+        $environment->expects($this->never())->method('hasExtension');
+
+        static::assertSame($first, $environment->getTemplateClass('item.twig'));
+        static::assertSame($first, $environment->getTemplateClass('item.twig'));
+    }
+
+    public function testAddingSandboxAfterCachingBypassesTemplateClassCache(): void
+    {
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
+        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
+        $environment->getTemplateClass('item.twig');
+        $environment->getTemplateClass('item.twig');
+
+        $environment->addExtension(new SandboxExtension(new SecurityPolicy()));
+
+        $environment->getTemplateClass('item.twig');
+        $environment->getTemplateClass('item.twig');
+    }
+
+    public function testSettingExtensionsRefreshesSandboxDetection(): void
+    {
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
+        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
+        $environment->getTemplateClass('item.twig');
+        $environment->getTemplateClass('item.twig');
+
+        $environment->setExtensions([new SandboxExtension(new SecurityPolicy())]);
+
+        $environment->getTemplateClass('item.twig');
+        $environment->getTemplateClass('item.twig');
+    }
+
     public function testCachesTemplateClassLookupUntilReset(): void
     {
         $loader = $this->createMock(LoaderInterface::class);
@@ -56,7 +101,7 @@ class TwigEnvironmentTest extends TestCase
         static::assertNotSame($environment->getTemplateClass('item.html.twig'), $environment->getTemplateClass('item.html.twig'));
     }
 
-    public function testTemplateClassesTrackTemplateScopesWithoutReset(): void
+    public function testTemplateClassesTrackTemplateScopesAfterReplacingLoader(): void
     {
         $hierarchyBuilder = static::createStub(NamespaceHierarchyBuilder::class);
         $hierarchyBuilder->method('buildHierarchy')->willReturn(['Storefront' => 0]);
@@ -65,7 +110,9 @@ class TwigEnvironmentTest extends TestCase
         $requests->push($request);
         $scopeDetector = new TemplateScopeDetector($requests);
         $hierarchy = new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector);
-        $environment = new TwigEnvironment(new HierarchyAwareLoader(new ArrayLoader(['item.twig' => 'item']), $hierarchy), ['auto_reload' => false]);
+        $environment = new TwigEnvironment(new ArrayLoader(['item.twig' => 'item']), ['auto_reload' => false]);
+        $environment->getTemplateClass('item.twig');
+        $environment->setLoader(new HierarchyAwareLoader(new ArrayLoader(['item.twig' => 'item']), $hierarchy));
         $first = $environment->getTemplateClass('item.twig');
 
         $request->attributes->set(TemplateScopeDetector::SCOPES_ATTRIBUTE, ['document']);

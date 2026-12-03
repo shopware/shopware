@@ -241,7 +241,7 @@ class LayoutRevisionServiceTest extends TestCase
         ];
 
         yield 'discarding a draft' => [
-            static fn (LayoutRevisionService $service) => $service->discardDraft(self::LAYOUT_ID, self::DRAFT_ID),
+            static fn (LayoutRevisionService $service) => $service->discardDraft(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD),
             'deleteDraft',
         ];
     }

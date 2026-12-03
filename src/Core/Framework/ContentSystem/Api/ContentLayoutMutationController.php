@@ -232,9 +232,9 @@ readonly class ContentLayoutMutationController
     private function respond(string $layoutId, MutationTarget $target, LayoutMutation $mutation, Context $context): JsonResponse
     {
         if (!$target->isDraft()) {
-            $result = $this->mutator->mutate($layoutId, $target->expectedVersion, $mutation, $context);
+            $result = $this->mutator->mutate($layoutId, $target->expectedHeadRevisionId, $mutation, $context);
 
-            return new JsonResponse(MutationResponse::fromResult($result, $this->elementCodec));
+            return new JsonResponse(LiveMutationResponse::fromResult($result, $this->elementCodec));
         }
 
         $result = $this->mutator->mutateDraft($layoutId, $target->draftId, $target->expectedHeadRevisionId, $mutation, $context);

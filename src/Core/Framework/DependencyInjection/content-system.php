@@ -991,14 +991,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(PersistedLayoutMutator::class)
         ->args([
-            service(LayoutRowLock::class),
             service('content_layout.repository'),
             service(RootSourceRegistry::class),
             service(LayoutDiagnostics::class),
-            service(DefaultMappingSeeder::class),
             service(MutationPipeline::class),
             service(LayoutRevisionService::class),
-            service(CacheInvalidator::class),
         ]);
 
     // Layout provisioning from presets (default layouts on install and update)

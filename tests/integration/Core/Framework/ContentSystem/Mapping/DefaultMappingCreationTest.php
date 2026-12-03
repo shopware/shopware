@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -91,7 +92,7 @@ class DefaultMappingCreationTest extends TestCase
         $id = Uuid::randomHex();
         $this->repository()->create([$this->layoutPayload($id, [['id' => 'container', 'component' => 'Sw:Grid:Container']])], Context::createDefaultContext());
 
-        $this->mutate($id . '/insert-element', ['type' => self::COMPONENT]);
+        $this->mutate($id . '/insert-element', ['type' => self::COMPONENT, 'expectedHeadRevisionId' => $this->live($id)]);
 
         $element = $this->reload($id)->getLayout()[1];
         static::assertSame(['type' => 'root', 'id' => 'product'], $element->contextDefinitions->getAllConsumers()['product']->source?->jsonSerialize());
@@ -103,7 +104,7 @@ class DefaultMappingCreationTest extends TestCase
             'type' => 'single', 'required' => false, 'scope' => 'root', 'source' => ['type' => 'root', 'id' => 'product'],
         ]]);
 
-        $this->mutate($layout->getId() . '/unmap-property', ['elementId' => 'product-element', 'propertyKey' => 'product', 'expectedVersion' => null]);
+        $this->mutate($layout->getId() . '/unmap-property', ['elementId' => 'product-element', 'propertyKey' => 'product', 'expectedHeadRevisionId' => $this->live($layout->getId())]);
 
         $element = $this->reload($layout->getId())->getLayout()[0];
         static::assertSame([], $element->contextDefinitions->getAllConsumers());
@@ -184,6 +185,11 @@ class DefaultMappingCreationTest extends TestCase
         ]])], Context::createDefaultContext());
 
         return $this->reload($id);
+    }
+
+    private function live(string $layoutId): string
+    {
+        return static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId);
     }
 
     /**

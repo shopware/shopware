@@ -464,11 +464,11 @@ class LayoutRevisionServiceTest extends TestCase
 
         $draft = $this->service->createDraft($layoutId, $this->context);
         $first = $this->save($layoutId, $draft->id, ['one'], $draft->head);
-        $this->save($layoutId, $draft->id, ['two'], $first['draft']->head);
+        $second = $this->save($layoutId, $draft->id, ['two'], $first['draft']->head);
 
         static::assertCount(3, $this->graph($layoutId)->revisions);
 
-        $this->service->discardDraft($layoutId, $draft->id);
+        $this->service->discardDraft($layoutId, $draft->id, $second['draft']->head);
 
         $history = $this->graph($layoutId);
         static::assertCount(2, $history->revisions);
@@ -685,7 +685,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, $otherDraft->id));
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->save($layoutId, $otherDraft->id, ['taken-over'], $otherHead));
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->publish($layoutId, $otherDraft->id, $otherHead, $this->context));
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $otherDraft->id));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $otherDraft->id, $otherHead));
 
         static::assertSame(['live-a'], $this->liveIds($layoutId));
         static::assertSame($otherHead, $this->service->getDraft($otherLayoutId, $otherDraft->id)['draft']->head);
@@ -715,8 +715,8 @@ class LayoutRevisionServiceTest extends TestCase
         $draft = $this->service->createDraft($layoutId, $this->context);
         $this->service->publish($layoutId, $draft->id, $draft->head, $this->context);
 
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, Uuid::randomHex()));
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $draft->id));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, Uuid::randomHex(), $draft->head));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $draft->id, $draft->head));
     }
 
     #[TestDox('the revision rows of a layout are removed with the layout')]
@@ -838,7 +838,7 @@ class LayoutRevisionServiceTest extends TestCase
     private function adoptLiveRevision(string $layoutId): string
     {
         $draft = $this->service->createDraft($layoutId, $this->context);
-        $this->service->discardDraft($layoutId, $draft->id);
+        $this->service->discardDraft($layoutId, $draft->id, $draft->head);
 
         return $draft->base;
     }

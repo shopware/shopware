@@ -155,6 +155,33 @@ readonly class LayoutRevisionService
         return $written;
     }
 
+    /**
+     * Writes the tree `$derive` makes from the live tree as the new live revision, like {@see write()}. The live
+     * revision is checked before `$derive` runs. `$systemScope` writes without the caller's ACL checks, for an
+     * operation that checked its own privilege. Answers the tree the column now holds, after the write boundary.
+     *
+     * @param \Closure(list<StoredElement>): StoredTree $derive
+     *
+     * @return array{revisionId: string, layout: list<StoredElement>}
+     */
+    public function edit(string $layoutId, string $expectedHeadRevisionId, \Closure $derive, bool $systemScope, Context $context): array
+    {
+        $edited = $this->locked($layoutId, function (string $live) use ($layoutId, $expectedHeadRevisionId, $derive, $systemScope, $context): array {
+            if ($expectedHeadRevisionId !== $live) {
+                throw ContentSystemException::layoutVersionConflict($layoutId);
+            }
+
+            $tree = $derive($this->tree($layoutId, $live))->roots;
+            $written = $this->writeLive($layoutId, $live, $live, false, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, false, true);
+
+            return ['revisionId' => $written, 'layout' => $this->tree($layoutId, $written)];
+        });
+
+        $this->invalidate([$layoutId]);
+
+        return $edited;
+    }
+
     public function createDraft(string $layoutId, Context $context, ?string $name = null, ?string $fromRevisionId = null): LayoutDraft
     {
         return $this->locked($layoutId, function (string $live) use ($layoutId, $context, $name, $fromRevisionId): LayoutDraft {
@@ -212,20 +239,27 @@ readonly class LayoutRevisionService
 
             if ($draft->liveEpochAtOpen !== $this->store->liveEpoch($layoutId)
                 || ($draft->liveAtOpen !== $live && !$this->movedForwardInto($graph, $live, $draft))) {
-                throw ContentSystemException::layoutPublishConflict($layoutId, $live);
+                throw ContentSystemException::layoutPublishConflict($layoutId, $draftId, $live);
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $this->writeLive($layoutId, $live, $draft->head, true, $this->tree($layoutId, $draft->head), [], $context, true, $graph->isAncestorOrSelf($live, $draft->head));
+            $this->writeLive($layoutId, $live, $draft->head, true, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, true, $graph->isAncestorOrSelf($live, $draft->head));
         });
 
         $this->invalidate([$layoutId]);
     }
 
-    public function discardDraft(string $layoutId, string $draftId): void
+    /**
+     * Discards the draft only at the head the caller last saw, so a discard never deletes an edit its caller has not
+     * seen.
+     */
+    public function discardDraft(string $layoutId, string $draftId, string $expectedHeadRevisionId): void
     {
-        $this->locked($layoutId, function (string $live) use ($layoutId, $draftId): void {
-            $this->draft($layoutId, $draftId);
+        $this->locked($layoutId, function (string $live) use ($layoutId, $draftId, $expectedHeadRevisionId): void {
+            if ($this->draft($layoutId, $draftId)->head !== $expectedHeadRevisionId) {
+                throw ContentSystemException::layoutVersionConflict($layoutId);
+            }
+
             $this->store->deleteDraft($layoutId, $draftId);
             $this->compact($layoutId, $live);
         });
@@ -239,7 +273,7 @@ readonly class LayoutRevisionService
      * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function writeLive(string $layoutId, string $live, string $parentId, bool $parentHoldsTree, array $tree, array $fields, Context $context, bool $publication, bool $forward): string
+    private function writeLive(string $layoutId, string $live, string $parentId, bool $parentHoldsTree, array $tree, array $fields, string $scope, Context $context, bool $publication, bool $forward): string
     {
         $predicted = $this->predictedRevision($layoutId, $parentId, $parentHoldsTree, $tree, $context) ?? $live;
 
@@ -247,7 +281,7 @@ readonly class LayoutRevisionService
             $this->store->moveLivePointer($layoutId, $predicted, $live);
         }
 
-        $context->scope(self::WRITE_SCOPE, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->update(
+        $context->scope($scope, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->update(
             [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree]],
             $scoped,
         ));
@@ -304,7 +338,7 @@ readonly class LayoutRevisionService
             throw ContentSystemException::layoutVersionConflict($layoutId);
         }
 
-        return $this->writeLive($layoutId, $live, $live, false, $tree, $fields, $context, false, true);
+        return $this->writeLive($layoutId, $live, $live, false, $tree, $fields, self::WRITE_SCOPE, $context, false, true);
     }
 
     /**

@@ -87,7 +87,12 @@ readonly class ContentLayoutDraftController
         #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
         ?ContentLayoutCreateDraftRequest $payload = null,
     ): JsonResponse {
-        $draft = $this->revisionService->createDraft($layoutId, $context, $payload?->name, $payload?->fromRevisionId);
+        $draft = $this->revisionService->createDraft(
+            $layoutId,
+            $context,
+            $payload?->name,
+            $payload?->fromRevisionId !== null ? MutationTarget::revisionId('fromRevisionId', $payload->fromRevisionId) : null,
+        );
 
         return new JsonResponse(['draft' => LayoutDraftNormalizer::draft($draft)]);
     }
@@ -98,7 +103,9 @@ readonly class ContentLayoutDraftController
         #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
         ContentLayoutDiscardDraftRequest $payload,
     ): Response {
-        $this->revisionService->discardDraft($layoutId, $payload->draftId);
+        $target = $payload->target();
+        \assert($target->isDraft());
+        $this->revisionService->discardDraft($layoutId, $target->draftId, $target->expectedHeadRevisionId);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
@@ -110,7 +117,9 @@ readonly class ContentLayoutDraftController
         ContentLayoutPublishDraftRequest $payload,
         Context $context,
     ): Response {
-        $this->revisionService->publish($layoutId, $payload->draftId, $payload->expectedHeadRevisionId, $context);
+        $target = $payload->target();
+        \assert($target->isDraft());
+        $this->revisionService->publish($layoutId, $target->draftId, $target->expectedHeadRevisionId, $context);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

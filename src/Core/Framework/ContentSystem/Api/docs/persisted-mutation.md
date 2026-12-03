@@ -8,13 +8,13 @@ Served by `Api/ContentLayoutMutationController` under the path prefix `/api/_act
 
 The persisted counterpart to the stateless mutation endpoints ([mutation.md](mutation.md)), for agents and automation operating on a **stored** layout. Each applies exactly one layout edit to the `content_layout` named in the path and **commits** the result, returning the same re-resolved layout plus diagnostics. The committing write runs the resolvability gates, so a persisted edit that breaks resolvability for a bound source is rejected and nothing is written. Route names follow `api.action.content_system.layout.persisted_<op>`.
 
-Each action delegates to `Mutation/PersistedLayoutMutator::mutate()` (load by id, version-guard, apply, commit through the resolvability gates) and serializes the result into a `MutationResponse` like the stateless routes. `bind-element` and `insert-element` build the same `Mutation/Op/BindElement` and optionally-bound `Mutation/Op/InsertElement` as the stateless routes.
+Each action delegates to `Mutation/PersistedLayoutMutator::mutate()` (token check, load by id, apply through the draft pipeline, commit through the resolvability gates) and serializes the result into a `LiveMutationResponse`: the `MutationResponse` of the stateless routes plus `liveRevisionId`. `bind-element` and `insert-element` build the same `Mutation/Op/BindElement` and optionally-bound `Mutation/Op/InsertElement` as the stateless routes.
 
 Unlike the stateless mutation endpoints, these load the tree from storage, so the body has no `layout` field. They derive binding-scope diagnostics from the layout's own immutable `root_source`, so the body has no `rootSource` hint.
 
 A fresh insert with a required `resolvedBy` reference and no compatible mapping or context backing can fail with `UnfilledRequiredInput` (400): the request has no `properties` field for its manual picker ID. A compatible default mapping supplies an alternative source and skips that Stored-only picker-input check. Otherwise assemble the element through draft edits before persisting. See [mapping checks](../../Diagnostics/README.md#mapping-checks) and [default mappings](../../Mapping/README.md#stored-mappings-and-rendering).
 
-> **Concurrency:** `expectedVersion` is the row's `updatedAt` at millisecond precision. `PersistedLayoutMutator::mutate()` holds the layout row lock that publishing also takes across load, version check, commit and diagnosis, so a second writer from the same state gets a `409`. Lock mechanism and interim limitations: [Mutation/docs/runners.md](../../Mutation/docs/runners.md#persistedlayoutmutator).
+> **Concurrency:** `expectedHeadRevisionId` names the live revision the caller last saw. `LayoutRevisionService::edit()` holds the layout row lock that publishing also takes across token check, load and commit, so a second writer from the same state gets a `409`. Lock mechanism and interim limitations: [Mutation/docs/runners.md](../../Mutation/docs/runners.md#persistedlayoutmutator).
 
 ## Drafts
 
@@ -29,10 +29,12 @@ Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the bind
 | `GET /api/_action/content-system/layout/{layoutId}/drafts/{draftId}` | —                            | `content_layout:read`   | `{draft, layout}`         |
 | `GET /api/_action/content-system/layout/{layoutId}/published-revisions` | —                         | `content_layout:read`   | `{revisions}`, most recently live first |
 | `POST /api/_action/content-system/layout/{layoutId}/create-draft`    | `name?`, `fromRevisionId?`   | `content_layout:update` | `{draft}`                 |
-| `POST /api/_action/content-system/layout/{layoutId}/discard-draft`   | `draftId`                    | `content_layout:update` | `204`                     |
+| `POST /api/_action/content-system/layout/{layoutId}/discard-draft`   | `draftId`, `expectedHeadRevisionId`    | `content_layout:update` | `204`                     |
 | `POST /api/_action/content-system/layout/{layoutId}/publish-draft`   | `draftId`, `expectedHeadRevisionId`    | `content_layout:update` | `204`                     |
 
 Each `POST` binds its body to a request DTO (`ContentLayoutCreateDraftRequest`, `ContentLayoutDiscardDraftRequest`, `ContentLayoutPublishDraftRequest`) via `#[MapRequestPayload]`, so an unknown field is a `400` `UNKNOWN_REQUEST_FIELD` and a missing or wrongly typed field a `400`.
+A `draftId`, `expectedHeadRevisionId` or `fromRevisionId` that is not a lower-case hex UUID is a `400` `INVALID_REVISION_ID` rather than a `404` or `409`.
+Discarding a draft whose head is no longer `expectedHeadRevisionId` is a `409`, so a draft another client edited is not thrown away unseen.
 A `name` is at most 255 characters and not blank; without one the draft is named `Draft`.
 A new draft starts at the live revision, or at `fromRevisionId` to roll back.
 `published-revisions` lists the revisions a rollback can start from as `{id, live, createdAt, createdById, publishedAt, publishedById, lastLiveAt}`.
@@ -76,22 +78,19 @@ Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#write-ro
 A body with `draftId` edits that draft instead of the live layout.
 The action applies the edit to the draft head and appends the result as one revision; the live layout is not written.
 It delegates to `PersistedLayoutMutator::mutateDraft()`, which runs the stateless draft pipeline, consumer mirroring included, and admits the tree for well-formedness only, so only publishing enforces resolvability ([Mutation/docs/runners.md](../../Mutation/docs/runners.md#draft-target)).
-The body carries `expectedHeadRevisionId`, the draft head revision id as last read, instead of `expectedVersion`.
-A stale `expectedHeadRevisionId` is a `409`, a missing one a `400` `MISSING_REQUEST_FIELD`, and nothing is appended in either case.
-The controller reads the three fields into an `Api/MutationTarget`, which rejects every other combination.
+Its `expectedHeadRevisionId` is the draft head revision id as last read.
+The controller reads `draftId` and `expectedHeadRevisionId` into an `Api/MutationTarget`.
 The response is the mutation response plus `draft`; the next mutation sends `draft.headRevisionId` as its `expectedHeadRevisionId`.
-A live mutation with `expectedHeadRevisionId`, or a draft mutation with `expectedVersion`, is a `400` `MUTATION_TOKEN_TARGET_MISMATCH`.
 
 ## Request
 
 The layout is named in the path.
-Every body carries the operation's fields (identical to the stateless endpoints, minus the shared envelope) plus the token of its target: `expectedVersion` for the live layout, `draftId` and `expectedHeadRevisionId` for a draft.
+Every body carries the operation's fields (identical to the stateless endpoints, minus the shared envelope) plus `expectedHeadRevisionId`, and `draftId` to edit a draft.
 
 | Field             | Required       | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 |-------------------|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `expectedVersion` | no; not with `draftId` | Optimistic-concurrency token of a live mutation: the layout's `updatedAt` as last read. `null` or absent matches only a never-updated layout, so against an updated layout it is a `409`. A mismatch is a `409`, an unparseable token a `400`, and nothing is written in either case.                                                                                                                                                                                                                                                                                                         |
 | `draftId`         | no             | The draft to mutate instead of the live layout. |
-| `expectedHeadRevisionId`    | draft: yes; live: no | Optimistic-concurrency token of a draft mutation: the draft head revision id as last read (`draft.headRevisionId`). A stale head is a `409`, a missing one a `400`, and nothing is appended. |
+| `expectedHeadRevisionId`    | yes  | Optimistic-concurrency token: the live revision id as last read (`liveRevisionId`), or with `draftId` the draft head as last read (`draft.headRevisionId`). Missing is a `400` `FRAMEWORK__MISSING_REQUEST_PARAMETER`, not a lower-case hex UUID a `400` `INVALID_REVISION_ID`, stale a `409`, and nothing is written in any case. |
 | operation fields  | per op         | `insert-element` (`ContentLayoutInsertRequest`): `type` (+ `parentElementId`, `slot`, `index`, `bindingSpecificationId`); `remove-element` (`ContentLayoutRemoveRequest`): `elementId`; `move-element` (`ContentLayoutMoveRequest`): `elementId` (+ `newParentId`, `newSlot`, `index`); `replace-element` (`ContentLayoutReplaceRequest`): `elementId`, `newType`; `duplicate-element` (`ContentLayoutDuplicateRequest`): `elementId` (+ `index`); `wrap-elements` (`ContentLayoutWrapElementsRequest`): `elementIds`, `containerType`, `slot`; `unwrap-element` (`ContentLayoutUnwrapRequest`): `containerElementId`; `attach-element` (`ContentLayoutAttachRequest`): `element` (a raw subtree, ids reminted) (+ `parentElementId`, `slot`, `index`); `bind-element` (`ContentLayoutBindRequest`): `elementId`, `bindingSpecificationId`; `map-property` (`ContentLayoutMapPropertyRequest`): `elementId`, `propertyKey`, `source`; `unmap-property` (`ContentLayoutUnmapPropertyRequest`): `elementId`, `propertyKey`; `update-element-properties` (`ContentLayoutUpdateElementPropertiesRequest`): `elementId` (+ `values`, `removeKeys`, at least one non-empty, per [mutation.md](mutation.md#request)); `translate-element` (`ContentLayoutTranslateElementRequest`): `elementId`, `values` (non-empty, per [mutation.md](mutation.md#request)). |
 
 Example (`replace-element`):
@@ -100,12 +99,13 @@ Example (`replace-element`):
 {
   "elementId": "block-uuid",
   "newType": "Sw:Content:Text",
-  "expectedVersion": "2026-06-22T10:00:00.000+00:00"
+  "expectedHeadRevisionId": "0190a8f0c3e47b6c9d2e1f3a4b5c6d7e"
 }
 ```
 
 ## Response
 
-`200 OK` with the same shape as the stateless endpoints ([mutation-response.md](mutation-response.md)), but the layout is now committed. A `replace` that detaches the children of a slot the new type does not have commits the tree **without** them and returns them in `orphaned`. Static property values the new type cannot hold appear in `droppedProperties`. The caller re-places the children with an `attach-element` call. `diagnostics` reflects the layout's own immutable `root_source`, resolved once: the binding-scope violations are those for that single root source.
+`200 OK` with the same shape as the stateless endpoints ([mutation-response.md](mutation-response.md)), but the layout is now committed, plus `liveRevisionId`, the token of the next live mutation.
+`layout` and `diagnostics` describe the tree the write stored, so a type default the write gate seeded is in the response. A `replace` that detaches the children of a slot the new type does not have commits the tree **without** them and returns them in `orphaned`. Static property values the new type cannot hold appear in `droppedProperties`. The caller re-places the children with an `attach-element` call. `diagnostics` reflects the layout's own immutable `root_source`, resolved once: the binding-scope violations are those for that single root source.
 
 Default mappings initialize only explicit fresh scaffolds. Copied or detached authored subtrees attached through `attach-element` preserve their mapping/manual-selection state. Mapping actions use the stored root source; no request `rootSource` field is accepted.

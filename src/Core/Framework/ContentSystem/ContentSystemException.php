@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSer
 use Shopware\Core\Framework\ContentSystem\Rendering\WiringPlanner;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,7 +82,7 @@ class ContentSystemException extends HttpException
     public const MUTATION_PROPERTY_NOT_TRANSLATABLE = 'CONTENT_SYSTEM__MUTATION_PROPERTY_NOT_TRANSLATABLE';
 
     public const LAYOUT_VERSION_CONFLICT = 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT';
-    public const INVALID_VERSION_TOKEN = 'CONTENT_SYSTEM__INVALID_VERSION_TOKEN';
+    public const INVALID_REVISION_ID = 'CONTENT_SYSTEM__INVALID_REVISION_ID';
     public const CONTENT_LAYOUT_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND';
     public const CONTENT_LAYOUT_DRAFT_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_DRAFT_NOT_FOUND';
     public const CONTENT_LAYOUT_REVISION_NOT_FOUND = 'CONTENT_SYSTEM__CONTENT_LAYOUT_REVISION_NOT_FOUND';
@@ -94,8 +95,6 @@ class ContentSystemException extends HttpException
     public const ROOT_SOURCE_ASSIGNMENT_MISMATCH = 'CONTENT_SYSTEM__ROOT_SOURCE_ASSIGNMENT_MISMATCH';
     public const DEFAULT_CONTENT_LAYOUT_DELETION = 'CONTENT_SYSTEM__DEFAULT_CONTENT_LAYOUT_DELETION';
     public const UNKNOWN_REQUEST_FIELD = 'CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD';
-    public const MISSING_REQUEST_FIELD = 'CONTENT_SYSTEM__MISSING_REQUEST_FIELD';
-    public const MUTATION_TOKEN_TARGET_MISMATCH = 'CONTENT_SYSTEM__MUTATION_TOKEN_TARGET_MISMATCH';
     public const UNSUPPORTED_STYLE_VALUE_TYPE = 'CONTENT_SYSTEM__UNSUPPORTED_STYLE_VALUE_TYPE';
     public const STYLE_OPTION_DUPLICATE = 'CONTENT_SYSTEM__STYLE_OPTION_DUPLICATE';
     public const STYLE_OPTION_LOAD_FAILED = 'CONTENT_SYSTEM__STYLE_OPTION_LOAD_FAILED';
@@ -974,18 +973,27 @@ class ContentSystemException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::LAYOUT_VERSION_CONFLICT,
-            'Content layout "{{ layoutId }}" was modified concurrently; the expected version or draft head no longer matches. Reload the layout or the draft and retry.',
+            'Content layout "{{ layoutId }}" was modified concurrently; the expected live revision or draft head no longer matches. Reload the layout or the draft and retry.',
             ['layoutId' => $layoutId]
         );
     }
 
-    public static function invalidVersionToken(string $expectedVersion): self
+    public static function missingRequestParameter(string $name): RoutingException
+    {
+        return RoutingException::missingRequestParameter($name);
+    }
+
+    /**
+     * The 400 for a draft or revision id that is not a lower-case hex UUID, which no stored id can equal; reporting
+     * it as a concurrency conflict would send the client into a retry that can never succeed.
+     */
+    public static function invalidRevisionId(string $field, string $value): self
     {
         return new self(
             Response::HTTP_BAD_REQUEST,
-            self::INVALID_VERSION_TOKEN,
-            'The expected version token "{{ expectedVersion }}" is not a valid date-time. Reload the layout and retry with the value the Admin API returned.',
-            ['expectedVersion' => $expectedVersion]
+            self::INVALID_REVISION_ID,
+            '"{{ field }}" must be a lower-case hexadecimal UUID, "{{ value }}" given.',
+            ['field' => $field, 'value' => $value]
         );
     }
 
@@ -1021,13 +1029,13 @@ class ContentSystemException extends HttpException
         );
     }
 
-    public static function layoutPublishConflict(string $layoutId, string $liveRevisionId): self
+    public static function layoutPublishConflict(string $layoutId, string $draftId, string $liveRevisionId): self
     {
         return new self(
             Response::HTTP_CONFLICT,
             self::LAYOUT_PUBLISH_CONFLICT,
-            'Content layout "{{ layoutId }}" went live as revision "{{ liveRevisionId }}" in the meantime; publishing would replace that state unseen.',
-            ['layoutId' => $layoutId, 'liveRevisionId' => $liveRevisionId]
+            'Content layout "{{ layoutId }}" went live as revision "{{ liveRevisionId }}" since draft "{{ draftId }}" was opened; publishing it would replace that state unseen. Open a new draft from the live revision.',
+            ['layoutId' => $layoutId, 'draftId' => $draftId, 'liveRevisionId' => $liveRevisionId]
         );
     }
 
@@ -1075,35 +1083,6 @@ class ContentSystemException extends HttpException
             self::UNKNOWN_REQUEST_FIELD,
             'The request contains unknown field(s): {{ fields }}. This endpoint rejects fields it does not declare.',
             ['fields' => implode(', ', $fields)]
-        );
-    }
-
-    /**
-     * @param list<string> $fields
-     */
-    public static function missingRequestField(array $fields): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::MISSING_REQUEST_FIELD,
-            'The request is missing the field(s): {{ fields }}.',
-            ['fields' => implode(', ', $fields)]
-        );
-    }
-
-    /**
-     * The client-facing 400 for a concurrency token that belongs to the other mutation target: `expectedVersion`
-     * guards the live layout, `expectedHeadRevisionId` a draft.
-     */
-    public static function mutationTokenTargetMismatch(string $field, bool $draft): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::MUTATION_TOKEN_TARGET_MISMATCH,
-            $draft
-                ? '"{{ field }}" cannot be combined with "draftId"; a draft mutation is guarded by "expectedHeadRevisionId".'
-                : '"{{ field }}" requires "draftId"; a live mutation is guarded by "expectedVersion".',
-            ['field' => $field]
         );
     }
 

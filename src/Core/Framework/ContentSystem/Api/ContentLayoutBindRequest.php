@@ -15,7 +15,6 @@ final readonly class ContentLayoutBindRequest
     public function __construct(
         public string $elementId,
         public string $bindingSpecificationId,
-        public ?string $expectedVersion,
         public ?string $draftId = null,
         public ?string $expectedHeadRevisionId = null,
     ) {

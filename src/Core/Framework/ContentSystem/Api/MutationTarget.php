@@ -4,10 +4,11 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * What a persisted mutation request writes to: the live layout, guarded by `expectedVersion` (its updatedAt), or a
- * draft, guarded by `expectedHeadRevisionId` (the id of the draft's head revision).
+ * What a persisted request writes to: the live layout or, with `draftId`, a draft. `expectedHeadRevisionId` names the
+ * revision the caller last saw, the live revision or the draft head, and is required either way.
  *
  * @internal
  */
@@ -16,38 +17,48 @@ final readonly class MutationTarget
 {
     private function __construct(
         public ?string $draftId,
-        public ?string $expectedVersion,
-        public ?string $expectedHeadRevisionId,
+        public string $expectedHeadRevisionId,
     ) {
     }
 
-    public static function fromRequest(?string $draftId, ?string $expectedVersion, ?string $expectedHeadRevisionId): self
+    public static function fromRequest(?string $draftId, ?string $expectedHeadRevisionId): self
+    {
+        if ($expectedHeadRevisionId === null) {
+            throw ContentSystemException::missingRequestParameter('expectedHeadRevisionId');
+        }
+
+        return new self(
+            $draftId !== null ? self::revisionId('draftId', $draftId) : null,
+            self::revisionId('expectedHeadRevisionId', $expectedHeadRevisionId),
+        );
+    }
+
+    /**
+     * For a request that only targets a draft, such as publishing or discarding it.
+     */
+    public static function draftFromRequest(?string $draftId, ?string $expectedHeadRevisionId): self
     {
         if ($draftId === null) {
-            if ($expectedHeadRevisionId !== null) {
-                throw ContentSystemException::mutationTokenTargetMismatch('expectedHeadRevisionId', false);
-            }
-
-            return new self(null, $expectedVersion, null);
+            throw ContentSystemException::missingRequestParameter('draftId');
         }
 
-        if ($expectedVersion !== null) {
-            throw ContentSystemException::mutationTokenTargetMismatch('expectedVersion', true);
-        }
-
-        if ($expectedHeadRevisionId === null) {
-            throw ContentSystemException::missingRequestField(['expectedHeadRevisionId']);
-        }
-
-        return new self($draftId, null, $expectedHeadRevisionId);
+        return self::fromRequest($draftId, $expectedHeadRevisionId);
     }
 
     /**
      * @phpstan-assert-if-true !null $this->draftId
-     * @phpstan-assert-if-true !null $this->expectedHeadRevisionId
      */
     public function isDraft(): bool
     {
         return $this->draftId !== null;
+    }
+
+    public static function revisionId(string $field, string $value): string
+    {
+        if (!Uuid::isValid($value)) {
+            throw ContentSystemException::invalidRevisionId($field, $value);
+        }
+
+        return $value;
     }
 }

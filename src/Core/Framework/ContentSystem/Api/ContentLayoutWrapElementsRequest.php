@@ -6,8 +6,7 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Envelope DTO for the persisted wrap-elements mutation action. Carries the optimistic-concurrency
- * token (the layout's updatedAt, null for a never-updated layout); the layout id is a path parameter.
+ * Envelope DTO for the persisted wrap-elements mutation action. The layout id is a path parameter.
  *
  * @internal
  */
@@ -24,7 +23,6 @@ final readonly class ContentLayoutWrapElementsRequest
         #[Assert\Unique]
         public array $elementIds,
         public string $containerType,
-        public ?string $expectedVersion,
         public ?string $slot = null,
         public ?string $draftId = null,
         public ?string $expectedHeadRevisionId = null,

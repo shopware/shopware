@@ -56,8 +56,7 @@ class PersistedDraftMutationTest extends TestCase
 
         $result = $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context);
 
-        static::assertSame($draft->head, $result->revision->parent);
-        static::assertSame($result->revision->id, $result->draft->head);
+        static::assertSame($draft->head, $this->parentOf($result->draft->head));
         static::assertSame(['b'], $this->ids($result->mutation->layout->roots));
         static::assertSame(['b'], $this->ids($this->revisions->getDraft($layoutId, $draft->id)['layout']));
         static::assertSame($revisionsBefore + 1, $this->revisionRows($layoutId));
@@ -73,7 +72,7 @@ class PersistedDraftMutationTest extends TestCase
         $first = $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context);
         $second = $this->mutator->mutateDraft($layoutId, $draft->id, $first->draft->head, new RemoveElement('b'), $this->context);
 
-        static::assertSame($first->revision->id, $second->revision->parent);
+        static::assertSame($draft->base, $this->parentOf($second->draft->head), 'compaction re-parents the second head past the first');
         static::assertSame(['c'], $this->ids($second->mutation->layout->roots));
     }
 
@@ -155,6 +154,16 @@ class PersistedDraftMutationTest extends TestCase
         }
 
         static::assertSame($revisionsBefore, $this->revisionRows($layoutId));
+    }
+
+    private function parentOf(string $revisionId): ?string
+    {
+        $parent = static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT LOWER(HEX(`parent_id`)) FROM `content_layout_revision` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($revisionId)],
+        );
+
+        return \is_string($parent) ? $parent : null;
     }
 
     private function revisionRows(string $layoutId): int

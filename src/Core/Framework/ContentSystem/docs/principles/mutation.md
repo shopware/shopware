@@ -15,7 +15,7 @@ Exceptions: `ReplaceElement` rebuilds its target under the same ID and reports i
 In code:
 
 - `ContextConsumerMirror::apply()` wires only the elements in `freshlyScaffolded()`.
-- `PersistedLayoutMutator::mutate()` runs no consumer mirroring on the live tree; `PersistedLayoutMutator::mutateDraft()` runs the draft pipeline, so a layout draft gets the same wiring as an unsaved draft. Every runner seeds compatible default mappings only onto explicit fresh scaffolds.
+- `PersistedLayoutMutator::mutate()` and `mutateDraft()` run the draft pipeline, so the live layout and a layout draft get the same wiring as an unsaved draft; `PersistedLayoutMutatorTest` pins that both run it. Every runner seeds compatible default mappings only onto explicit fresh scaffolds.
 - `MutationPipelineTest` pins scaffold-only wiring, including preserved authored copies.
 - See [consumer-mirroring.md](../../Mutation/docs/consumer-mirroring.md).
 

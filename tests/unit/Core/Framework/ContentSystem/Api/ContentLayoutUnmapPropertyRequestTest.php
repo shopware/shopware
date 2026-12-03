@@ -16,10 +16,10 @@ class ContentLayoutUnmapPropertyRequestTest extends TestCase
 {
     public function testCarriesThePersistedUnmapOperationInput(): void
     {
-        $request = new ContentLayoutUnmapPropertyRequest('element-1', 'text', null);
+        $request = new ContentLayoutUnmapPropertyRequest('element-1', 'text', expectedHeadRevisionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
 
         static::assertSame('element-1', $request->elementId);
         static::assertSame('text', $request->propertyKey);
-        static::assertNull($request->expectedVersion);
+        static::assertSame('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', $request->target()->expectedHeadRevisionId);
     }
 }

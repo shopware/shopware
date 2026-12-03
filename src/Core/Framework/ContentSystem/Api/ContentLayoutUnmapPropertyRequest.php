@@ -15,7 +15,6 @@ final readonly class ContentLayoutUnmapPropertyRequest
     public function __construct(
         public string $elementId,
         public string $propertyKey,
-        public ?string $expectedVersion,
         public ?string $draftId = null,
         public ?string $expectedHeadRevisionId = null,
     ) {

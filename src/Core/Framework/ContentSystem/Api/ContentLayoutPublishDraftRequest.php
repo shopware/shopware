@@ -5,7 +5,8 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Body of the publish-draft action. `expectedHeadRevisionId` is the draft head revision id as last read.
+ * Body of the publish-draft action. `expectedHeadRevisionId` is the draft head revision id as last read; both ids are
+ * checked through {@see MutationTarget}, so a missing or malformed one answers the same 400 as on the mutation routes.
  *
  * @internal
  */
@@ -13,8 +14,13 @@ use Shopware\Core\Framework\Log\Package;
 final readonly class ContentLayoutPublishDraftRequest
 {
     public function __construct(
-        public string $draftId,
-        public string $expectedHeadRevisionId,
+        public ?string $draftId = null,
+        public ?string $expectedHeadRevisionId = null,
     ) {
+    }
+
+    public function target(): MutationTarget
+    {
+        return MutationTarget::draftFromRequest($this->draftId, $this->expectedHeadRevisionId);
     }
 }

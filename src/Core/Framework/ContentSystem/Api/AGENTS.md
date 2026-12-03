@@ -22,7 +22,7 @@
 - Draft mutation response body: [mutation-response.md](docs/mutation-response.md)
 - Draft mutation rejection conditions: [mutation-errors.md](docs/mutation-errors.md)
 - Binding a specification through `bind-element` and `insert-element`: [mutation-binding.md](docs/mutation-binding.md)
-- Persisted mutation routes, the `content_layout:translate` privilege of `translate-element`, `expectedVersion` token, committed response: [persisted-mutation.md](docs/persisted-mutation.md#request)
+- Persisted mutation routes, the `content_layout:translate` privilege of `translate-element`, `expectedHeadRevisionId` token, committed response: [persisted-mutation.md](docs/persisted-mutation.md#request)
 - Persisted mutation rejection conditions: [persisted-mutation-errors.md](docs/persisted-mutation-errors.md)
 - Shared draft-layout decode, style canonicalisation, element-local wiring codes: [draft-layout-decoder.md](docs/draft-layout-decoder.md)
 - Mapping catalogue and inline-token parser: [Mapping/README.md](../Mapping/README.md), [inline parser wire schema](../../Api/ApiDefinition/Generator/Schema/AdminApi/paths/content-system-inline-mapping-parse.json)

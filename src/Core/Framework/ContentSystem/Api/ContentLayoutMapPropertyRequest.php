@@ -19,7 +19,6 @@ final readonly class ContentLayoutMapPropertyRequest
         public string $elementId,
         public string $propertyKey,
         public array $source,
-        public ?string $expectedVersion,
         public ?string $draftId = null,
         public ?string $expectedHeadRevisionId = null,
     ) {

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
@@ -113,11 +114,34 @@ class ContentLayoutDraftControllerTest extends TestCase
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
 
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', ['draftId' => $draft['id']]);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $draft['headRevisionId'],
+        ]);
         static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
 
         static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('discarding a head the client has not seen answers 409 and keeps the draft')]
+    public function testDiscardWithAStaleHeadConflicts(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
+        $edited = $this->json('POST', $layoutId . '/remove-element', [
+            'elementId' => 'other',
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $draft['headRevisionId'],
+        ])['draft'];
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $draft['headRevisionId'],
+        ]);
+
+        static::assertSame([ContentSystemException::LAYOUT_VERSION_CONFLICT], $this->errorCodes(Response::HTTP_CONFLICT));
+        static::assertSame([$edited['headRevisionId']], array_column($this->json('GET', $layoutId . '/drafts')['drafts'], 'headRevisionId'));
     }
 
     #[TestDox('publishing a head the client has not seen answers 409 without writing')]
@@ -162,8 +186,34 @@ class ContentLayoutDraftControllerTest extends TestCase
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', ['draftId' => $draft['id']]);
 
-        static::assertSame(['This value should be of type string.'], $this->errorDetails(Response::HTTP_BAD_REQUEST));
+        static::assertSame([RoutingException::MISSING_REQUEST_PARAMETER_CODE], $this->errorCodes(Response::HTTP_BAD_REQUEST));
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+    }
+
+    #[DataProvider('draftRoutes')]
+    #[TestDox('$_dataName with an upper-case draft id is a 400, not a missing draft')]
+    public function testUpperCaseDraftIdIsABadRequest(string $route): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/' . $route, [
+            'draftId' => strtoupper($draft['id']),
+            'expectedHeadRevisionId' => $draft['headRevisionId'],
+        ]);
+
+        static::assertSame([ContentSystemException::INVALID_REVISION_ID], $this->errorCodes(Response::HTTP_BAD_REQUEST));
+        static::assertSame([$draft], $this->json('GET', $layoutId . '/drafts')['drafts']);
+        static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function draftRoutes(): iterable
+    {
+        yield 'discarding a draft' => ['discard-draft'];
+        yield 'publishing a draft' => ['publish-draft'];
     }
 
     #[TestDox('a body field the draft route does not declare is a client error, not silently ignored')]

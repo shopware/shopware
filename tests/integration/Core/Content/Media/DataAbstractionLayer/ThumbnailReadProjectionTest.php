@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Content\Media\DataAbstractionLayer;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
+use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
@@ -53,6 +54,7 @@ class ThumbnailReadProjectionTest extends TestCase
             'width' => 200,
             'height' => 100,
             'created_at' => $created,
+            'updated_at' => '2026-02-03 04:05:06.000',
         ]);
 
         $repository = static::getContainer()->get('media.repository');
@@ -60,8 +62,9 @@ class ThumbnailReadProjectionTest extends TestCase
         $criteria = new Criteria([$mediaId]);
         $projected = $repository->search($criteria, $context)->getEntities()->first();
         static::assertInstanceOf(MediaEntity::class, $projected);
+
         $thumbnail = $projected->getThumbnails()?->get($thumbnailId);
-        static::assertNotNull($thumbnail);
+        static::assertInstanceOf(MediaThumbnailEntity::class, $thumbnail);
         static::assertSame($caption, $thumbnail->getCustomFieldsValue('caption'));
         static::assertStringContainsString('thumbnail/cover.jpg', $thumbnail->getUrl());
 
@@ -69,10 +72,13 @@ class ThumbnailReadProjectionTest extends TestCase
         $explicit = $repository->search($criteria, $context)->getEntities()->first();
         static::assertInstanceOf(MediaEntity::class, $explicit);
         $explicitThumbnail = $explicit->getThumbnails()?->get($thumbnailId);
-        static::assertNotNull($explicitThumbnail);
+        static::assertInstanceOf(MediaThumbnailEntity::class, $explicitThumbnail);
         static::assertSame($caption, $explicitThumbnail->getCustomFieldsValue('caption'));
         static::assertSame($thumbnail->getUrl(), $explicitThumbnail->getUrl());
+        static::assertSame($thumbnail->getId(), $explicitThumbnail->getId());
+        static::assertSame($thumbnail->getMediaId(), $explicitThumbnail->getMediaId());
         static::assertSame($thumbnail->getMediaThumbnailSizeId(), $explicitThumbnail->getMediaThumbnailSizeId());
+        static::assertSame($thumbnail->getPath(), $explicitThumbnail->getPath());
         static::assertSame($thumbnail->getWidth(), $explicitThumbnail->getWidth());
         static::assertSame($thumbnail->getHeight(), $explicitThumbnail->getHeight());
         static::assertEquals($thumbnail->getCreatedAt(), $explicitThumbnail->getCreatedAt());

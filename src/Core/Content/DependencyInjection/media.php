@@ -604,7 +604,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // region DBAL
     $services->set(ThumbnailReadProjection::class)
         ->args([
-            service(MediaThumbnailDefinition::class),
             param('shopware.media.remote_thumbnails.enable'),
         ])
         ->tag('shopware.dal.projection');

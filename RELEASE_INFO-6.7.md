@@ -86,7 +86,7 @@ Delayed invalidation still requires enough capacity to store and process the res
 
 Read `media.thumbnails` through the DAL.
 The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
-Stored thumbnail fields are selected and decoded from `MediaThumbnailDefinition`.
+Projected thumbnail data is hydrated using `MediaThumbnailDefinition`.
 Extensions that rely on thumbnail-loaded subscribers should request the explicit association.
 `MediaIndexerEvent` is deprecated and is no longer dispatched.
 Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.

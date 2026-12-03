@@ -41,5 +41,6 @@ return static function (ContainerConfigurator $container): void {
             service('request_stack'),
             service('cache.object'),
         ])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 };

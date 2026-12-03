@@ -199,7 +199,9 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 `Shopware\Core\Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` is deprecated and will be removed in 6.8.0.0, as the Agentic Commerce sales channel type moves to the **Agentic Commerce extension (SwagAgenticCommerce)**.
 Use `Swag\AgenticCommerce\SwagAgenticCommerce::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` or the id `5e29f9890c4d4d519a1c7f9d5c24b7c1` instead.
-With 6.8, the update removes the type from shops that neither use it nor have SwagAgenticCommerce installed or uninstalled with its data kept.
+With 6.8, the update removes the type unless a sales channel uses it or SwagAgenticCommerce has been installed (including uninstalled with its data kept).
+
+`Shopware\Core\Content\ProductExport\Tracking\SalesChannelTrackingListener`, which tracks orders and customers referred by Agentic Commerce sales channels, is deprecated as well and is going to be part of SwagAgenticCommerce.
 
 ## API
 

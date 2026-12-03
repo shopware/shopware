@@ -52,7 +52,7 @@ class Migration1796300484RemoveAgenticCommerceSalesChannelType extends Migration
     {
         return $connection->fetchOne(
             'SELECT 1 FROM `migration` WHERE `class` LIKE :namespace LIMIT 1',
-            ['namespace' => 'Swag\\\\AgenticCommerce\\\\%'],
+            ['namespace' => addcslashes('Swag\\AgenticCommerce\\', '\\_%') . '%'],
         ) !== false;
     }
 }

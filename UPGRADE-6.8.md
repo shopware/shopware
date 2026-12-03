@@ -345,7 +345,7 @@ The Agentic Commerce sales channel type belongs to SwagAgenticCommerce as well.
 
 - `Shopware\Core\Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` was removed.
   Use `Swag\AgenticCommerce\SwagAgenticCommerce::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` or the id `5e29f9890c4d4d519a1c7f9d5c24b7c1` instead.
-- The update removed the type from shops without Agentic Commerce sales channels that had not installed SwagAgenticCommerce, or had uninstalled it together with its data.
+- The update removed the type unless a sales channel used it or SwagAgenticCommerce had been installed (including uninstalled with its data kept).
   Installing SwagAgenticCommerce adds it again.
 - The core no longer protects the type from deletion, no longer hides its sales channels in the "Sales Channel" rule condition, and no longer maps it to the `agentic_commerce` telemetry label.
 

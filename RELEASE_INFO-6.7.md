@@ -361,6 +361,7 @@ The generator no longer calls them, because its sync requests queue the indexing
 
 The `saveOrder` action of the `swOrder` store sends the new `testOrder` flag next to `sendOrderConfirmationMail`.
 Extensions that replace `saveOrder` have to pass both on, otherwise a test order is created as a live order.
+The new "Order type" filter of the order list is rendered in the `sw_filter_panel_extension_point` block of `sw-filter-panel`, so overrides of that block have to keep `{% parent %}`.
 The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
 
 ### Variants lead back to their main product

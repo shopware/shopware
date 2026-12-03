@@ -1,0 +1,19 @@
+{% block sw_order_test_order_filter %}
+<div class="sw-order-test-order-filter">
+    <sw-base-filter
+        :title="filter.label"
+        :show-reset-button="!!filter.value"
+        :active="active"
+        @filter-reset="resetFilter"
+    >
+        {% block sw_order_test_order_filter_content %}
+        <mt-select
+            :model-value="selectedValue"
+            :options="options"
+            hide-clearable-button
+            @update:model-value="changeValue"
+        />
+        {% endblock %}
+    </sw-base-filter>
+</div>
+{% endblock %}

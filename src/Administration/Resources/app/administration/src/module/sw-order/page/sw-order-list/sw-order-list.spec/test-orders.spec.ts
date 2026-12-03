@@ -178,11 +178,7 @@ describe('src/module/sw-order/page/sw-order-list test orders', () => {
         expect(filters.find((filter) => filter.name === 'test-order-filter')).toEqual(
             expect.objectContaining({
                 property: 'isTest',
-                type: 'multi-select-filter',
-                options: [
-                    { label: 'sw-order.filters.testOrderFilter.optionRealOrders', value: false },
-                    { label: 'sw-order.filters.testOrderFilter.optionTestOrders', value: true },
-                ],
+                type: 'test-order-filter',
             }),
         );
         expect(filterPanel.props('defaults')).toContain('test-order-filter');

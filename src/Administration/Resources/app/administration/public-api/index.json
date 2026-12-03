@@ -9932,6 +9932,15 @@
                 "sw_order_state_select_v2_field"
             ]
         },
+        "sw-order-test-order-filter": {
+            "file": "module/sw-order/component/sw-order-test-order-filter",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_order_test_order_filter",
+                "sw_order_test_order_filter_content"
+            ]
+        },
         "sw-order-upload-document-modal": {
             "file": "module/sw-order/component/sw-order-upload-document-modal",
             "visibility": "private",

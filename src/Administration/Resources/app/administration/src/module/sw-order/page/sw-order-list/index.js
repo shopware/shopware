@@ -272,19 +272,8 @@ export default {
                 },
                 'test-order-filter': {
                     property: 'isTest',
+                    type: 'test-order-filter',
                     label: this.$t('sw-order.filters.testOrderFilter.label'),
-                    placeholder: this.$t('sw-order.filters.testOrderFilter.placeholder'),
-                    type: 'multi-select-filter',
-                    options: [
-                        {
-                            label: this.$t('sw-order.filters.testOrderFilter.optionRealOrders'),
-                            value: false,
-                        },
-                        {
-                            label: this.$t('sw-order.filters.testOrderFilter.optionTestOrders'),
-                            value: true,
-                        },
-                    ],
                 },
             };
         },

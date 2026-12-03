@@ -708,7 +708,6 @@ class TranslationLoaderTest extends TestCase
                 shopwareVersion: $this->shopwareVersion,
                 releasePackageEnforced: true,
                 systemConfigService: new StaticSystemConfigService(),
-                filesystem: $this->flysystem,
             ),
         );
     }

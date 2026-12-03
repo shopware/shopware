@@ -387,7 +387,6 @@ class TranslationMetadataStoreTest extends TestCase
             $shopwareVersion,
             releasePackageEnforced: true,
             systemConfigService: new StaticSystemConfigService(),
-            filesystem: $this->filesystem,
         );
     }
 

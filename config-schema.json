@@ -1698,7 +1698,7 @@
                     "default": null
                 },
                 "package_files_url": {
-                    "description": "Base URL of the single files of a translation package. An installation that is no longer on the newest Shopware minor reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.",
+                    "description": "Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.",
                     "type": [
                         "string",
                         "null"
@@ -1706,7 +1706,7 @@
                     "default": null
                 },
                 "use_release_package": {
-                    "description": "Always read the translation package of the installed Shopware release, also while it is the newest minor.",
+                    "description": "Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.",
                     "type": "boolean",
                     "default": false
                 },

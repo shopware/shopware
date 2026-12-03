@@ -10,11 +10,6 @@ use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
-use League\Flysystem\Filesystem;
-use League\Flysystem\FilesystemOperator;
-use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
-use League\Flysystem\UnableToReadFile;
-use League\Flysystem\UnableToWriteFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -36,115 +31,69 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(TranslationSourceResolver::class)]
 class TranslationSourceResolverTest extends TestCase
 {
-    private const PACKAGES_URL = 'https://example.com/releases/download';
-
     private const FILES_URL = 'https://example.com/files';
 
     /**
      * @var list<string>
      */
-    private array $requestedUrls = [];
+    private array $requests = [];
 
     private TagAwareAdapter $cache;
 
     private MockClock $clock;
 
-    private Filesystem $filesystem;
-
     protected function setUp(): void
     {
-        $this->requestedUrls = [];
+        $this->requests = [];
         $this->clock = new MockClock();
         // Built like `cache.object`, whose default lifetime also applies to items without an own one
         $this->cache = new TagAwareAdapter(new ArrayAdapter(defaultLifetime: 172800, clock: $this->clock));
-        $this->filesystem = new Filesystem(new InMemoryFilesystemAdapter());
     }
 
-    public function testInstallationOnTheNewestMinorReadsTheNewestTranslations(): void
+    public function testReleaseReadsItsPackageByDefault(): void
     {
-        $resolver = $this->createResolver('6.7.16.1', [
-            $this->manifest('6.7.16.2'),
-            new Response(404),
-        ]);
+        $resolver = $this->createResolver('6.7.16.2', [new Response(200)]);
 
-        static::assertNull($resolver->getPackage());
-        static::assertTrue($resolver->isSelectable());
-        static::assertSame('https://example.com/translations', (string) $resolver->getRepositoryUrl());
-        static::assertSame('https://example.com/metadata.json', (string) $resolver->getMetadataUrl());
-        static::assertSame(
-            [
-                self::PACKAGES_URL . '/v6.7/manifest.json',
-                self::PACKAGES_URL . '/v6.8/manifest.json',
-            ],
-            $this->requestedUrls,
-        );
-    }
-
-    public function testInstallationBehindTheNewestMinorReadsItsReleasePackage(): void
-    {
-        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
-
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertFalse($resolver->isSelectable());
-        static::assertSame(self::FILES_URL . '/v6.7.15.3/translations', (string) $resolver->getRepositoryUrl());
-        static::assertSame(self::FILES_URL . '/v6.7.15.3/crowdin-metadata.json', (string) $resolver->getMetadataUrl());
-        static::assertSame([self::PACKAGES_URL . '/v6.7/manifest.json'], $this->requestedUrls);
-    }
-
-    public function testInstallationOfAnOlderMajorReadsItsReleasePackage(): void
-    {
-        $resolver = $this->createResolver('6.7.16.2', [
-            $this->manifest('6.7.16.2'),
-            $this->manifest('6.8.0.0'),
-        ]);
-
+        static::assertTrue($resolver->usesReleasePackage());
         static::assertSame('v6.7.16.2', $resolver->getPackage());
-    }
-
-    public function testInstallationWithoutAPackageOfItsMajorReadsTheNewestTranslations(): void
-    {
-        $resolver = $this->createResolver('6.7.16.2', [new Response(404), new Response(404)]);
-
-        static::assertNull($resolver->getPackage());
-    }
-
-    public function testManifestWithoutShopwareVersionIsNoNewerMinor(): void
-    {
-        $resolver = $this->createResolver('6.7.15.3', [
-            new Response(200, [], '{"commit":"abc"}'),
-            new Response(404),
-        ]);
-
-        static::assertNull($resolver->getPackage());
-    }
-
-    public function testReleasePackageIsReadWithoutAskingForNewerReleasesWhenConfigured(): void
-    {
-        $resolver = $this->createResolver('6.7.16.2', [], releasePackageEnforced: true);
-
-        static::assertSame('v6.7.16.2', $resolver->getPackage());
+        static::assertSame('v6.7.16.2', $resolver->getReleasePackage());
         static::assertSame(self::FILES_URL . '/v6.7.16.2/translations', (string) $resolver->getRepositoryUrl());
-        static::assertSame([], $this->requestedUrls);
+        static::assertSame(self::FILES_URL . '/v6.7.16.2/crowdin-metadata.json', (string) $resolver->getMetadataUrl());
+        static::assertSame(['HEAD ' . self::FILES_URL . '/v6.7.16.2/crowdin-metadata.json'], $this->requests);
     }
 
-    public function testReleasePackageIsReadWhenChosenInTheSystemConfig(): void
+    public function testReleaseCanChooseTheNewestTranslations(): void
     {
         $systemConfigService = new StaticSystemConfigService();
         $resolver = $this->createResolver('6.7.16.2', [], systemConfigService: $systemConfigService);
 
+        static::assertTrue($resolver->isSelectable());
+
+        $resolver->useReleasePackage(false);
+
+        static::assertFalse($resolver->usesReleasePackage());
+        static::assertNull($resolver->getPackage());
+        static::assertSame('v6.7.16.2', $resolver->getReleasePackage());
+        static::assertSame('https://example.com/translations', (string) $resolver->getRepositoryUrl());
+        static::assertSame('https://example.com/metadata.json', (string) $resolver->getMetadataUrl());
+        static::assertSame([], $this->requests);
+        static::assertFalse($systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+    }
+
+    public function testReleaseCanChooseItsPackageAgain(): void
+    {
+        $resolver = $this->createResolver('6.7.16.2', [new Response(200)]);
+
+        $resolver->useReleasePackage(false);
         $resolver->useReleasePackage(true);
 
         static::assertTrue($resolver->usesReleasePackage());
-        static::assertFalse($resolver->isReleasePackageEnforced());
         static::assertSame('v6.7.16.2', $resolver->getPackage());
-        static::assertSame('v6.7.16.2', $resolver->getReleasePackage());
-        static::assertSame([], $this->requestedUrls);
-        static::assertTrue($systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
     }
 
     public function testEnforcedReleasePackageIgnoresTheSystemConfig(): void
     {
-        $resolver = $this->createResolver('6.7.16.2', [], releasePackageEnforced: true);
+        $resolver = $this->createResolver('6.7.16.2', [new Response(200)], releasePackageEnforced: true);
 
         $resolver->useReleasePackage(false);
 
@@ -154,19 +103,15 @@ class TranslationSourceResolverTest extends TestCase
         static::assertSame('v6.7.16.2', $resolver->getPackage());
     }
 
-    public function testUnreadableSystemConfigReadsTheNewestTranslations(): void
+    public function testUnreadableSystemConfigReadsTheReleasePackage(): void
     {
         $systemConfigService = static::createStub(SystemConfigService::class);
-        $systemConfigService->method('getBool')->willThrowException(new \RuntimeException('No database'));
+        $systemConfigService->method('get')->willThrowException(new \RuntimeException('No database'));
 
-        $resolver = $this->createResolver(
-            '6.7.16.2',
-            [$this->manifest('6.7.16.2'), new Response(404)],
-            systemConfigService: $systemConfigService,
-        );
+        $resolver = $this->createResolver('6.7.16.2', [new Response(200)], systemConfigService: $systemConfigService);
 
-        static::assertFalse($resolver->usesReleasePackage());
-        static::assertNull($resolver->getPackage());
+        static::assertTrue($resolver->usesReleasePackage());
+        static::assertSame('v6.7.16.2', $resolver->getPackage());
     }
 
     #[DataProvider('provideVersionsWithoutPackage')]
@@ -175,8 +120,10 @@ class TranslationSourceResolverTest extends TestCase
         $resolver = $this->createResolver($shopwareVersion, [], releasePackageEnforced: true);
 
         static::assertNull($resolver->getPackage());
+        static::assertNull($resolver->getReleasePackage());
+        static::assertFalse($resolver->isSelectable());
         static::assertSame('https://example.com/translations', (string) $resolver->getRepositoryUrl());
-        static::assertSame([], $this->requestedUrls);
+        static::assertSame([], $this->requests);
     }
 
     /**
@@ -196,161 +143,142 @@ class TranslationSourceResolverTest extends TestCase
 
         static::assertNull($resolver->getPackage());
         static::assertSame('https://example.com/metadata.json', (string) $resolver->getMetadataUrl());
+        static::assertSame([], $this->requests);
     }
 
-    public function testNewestTranslationsAreReadWithoutArchivePackagesUrl(): void
-    {
-        $resolver = $this->createResolver('6.7.15.3', [], packagesUrl: null);
+    /**
+     * @param list<Response> $responses
+     * @param list<string> $expectedProbes
+     */
+    #[DataProvider('provideUnpublishedReleasePackages')]
+    public function testNewestPackageBelowTheReleaseStandsInForAnUnpublishedPackage(
+        string $shopwareVersion,
+        array $responses,
+        ?string $expectedPackage,
+        array $expectedProbes,
+    ): void {
+        $resolver = $this->createResolver($shopwareVersion, $responses);
 
-        static::assertNull($resolver->getPackage());
-        static::assertSame([], $this->requestedUrls);
+        static::assertSame($expectedPackage, $resolver->getPackage());
+        static::assertSame(
+            array_map(static fn (string $package): string => 'HEAD ' . self::FILES_URL . '/' . $package . '/crowdin-metadata.json', $expectedProbes),
+            $this->requests,
+        );
     }
 
-    public function testDecisionIsCached(): void
+    /**
+     * @return iterable<string, array{string, list<Response>, string|null, list<string>}>
+     */
+    public static function provideUnpublishedReleasePackages(): iterable
     {
-        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
+        yield 'new patch release reads the first release of its minor' => [
+            '6.7.16.3',
+            [new Response(404), new Response(200)],
+            'v6.7.16.0',
+            ['v6.7.16.3', 'v6.7.16.0'],
+        ];
 
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertCount(1, $this->requestedUrls);
+        yield 'new minor release reads the first release of the minor before it' => [
+            '6.7.17.0',
+            [new Response(404), new Response(200)],
+            'v6.7.16.0',
+            ['v6.7.17.0', 'v6.7.16.0'],
+        ];
+
+        yield 'patch release of a new minor reads the minor before it' => [
+            '6.7.17.1',
+            [new Response(404), new Response(404), new Response(200)],
+            'v6.7.16.0',
+            ['v6.7.17.1', 'v6.7.17.0', 'v6.7.16.0'],
+        ];
+
+        yield 'release without any package below it reads the newest translations' => [
+            '6.7.1.2',
+            [new Response(404), new Response(404), new Response(404)],
+            null,
+            ['v6.7.1.2', 'v6.7.1.0', 'v6.7.0.0'],
+        ];
+
+        yield 'first release of a major has no minor before it' => [
+            '6.8.0.0',
+            [new Response(404)],
+            null,
+            ['v6.8.0.0'],
+        ];
     }
 
-    public function testDecisionForTheNewestTranslationsIsCached(): void
+    public function testPublishedReleasePackageIsNotAskedForAgainWithinADay(): void
     {
-        $resolver = $this->createResolver('6.7.16.2', [$this->manifest('6.7.16.2'), new Response(404)]);
+        $resolver = $this->createResolver('6.7.16.2', [new Response(200)]);
 
-        static::assertNull($resolver->getPackage());
-        static::assertNull($resolver->getPackage());
-        static::assertCount(2, $this->requestedUrls);
+        static::assertSame('v6.7.16.2', $resolver->getPackage());
+
+        $this->clock->sleep(86399);
+
+        static::assertSame('v6.7.16.2', $resolver->getPackage());
+        static::assertCount(1, $this->requests);
     }
 
-    public function testFailingRequestReadsTheNewestTranslationsForTheWholeOperation(): void
+    public function testStandInIsReplacedOnceTheReleasePackageIsPublished(): void
     {
-        $resolver = $this->createResolver('6.7.15.3', [
-            new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
-            $this->manifest('6.7.16.2'),
-        ]);
+        $resolver = $this->createResolver('6.7.17.0', [new Response(404), new Response(200), new Response(200)]);
 
-        static::assertNull($resolver->getPackage());
-        static::assertNull($resolver->getPackage());
-        static::assertCount(1, $this->requestedUrls);
+        static::assertSame('v6.7.16.0', $resolver->getPackage());
+        static::assertSame('v6.7.16.0', $resolver->getPackage());
+        static::assertCount(2, $this->requests);
+
+        $this->clock->sleep(901);
+
+        static::assertSame('v6.7.17.0', $resolver->getPackage());
     }
 
-    public function testFailingRequestIsAskedAgainAfterAQuarterOfAnHour(): void
+    public function testNewestTranslationsAsStandInAreAskedForAgainAfterAQuarterOfAnHour(): void
     {
-        $resolver = $this->createResolver('6.7.15.3', [
-            new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
-            $this->manifest('6.7.16.2'),
-        ]);
+        $resolver = $this->createResolver('6.8.0.0', [new Response(404), new Response(200)]);
 
         static::assertNull($resolver->getPackage());
 
         $this->clock->sleep(901);
 
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertSame('v6.8.0.0', $resolver->getPackage());
     }
 
-    public function testInstallationOnTheNewestMinorIsAskedAgainAfterADay(): void
+    /**
+     * @param list<Response|\Throwable> $responses
+     */
+    #[DataProvider('provideFailingRequests')]
+    public function testFailingRequestNeverReadsTheNewestTranslations(array $responses): void
     {
-        $resolver = $this->createResolver('6.7.16.2', [
-            $this->manifest('6.7.16.2'),
-            new Response(404),
-            $this->manifest('6.7.17.0'),
-        ]);
-
-        static::assertNull($resolver->getPackage());
-
-        $this->clock->sleep(86401);
+        $resolver = $this->createResolver('6.7.16.2', $responses);
 
         static::assertSame('v6.7.16.2', $resolver->getPackage());
+        static::assertSame('v6.7.16.2', $resolver->getPackage());
+        static::assertCount(1, $this->requests);
     }
 
-    public function testInstallationBehindTheNewestMinorIsNotAskedAgain(): void
+    /**
+     * @return iterable<string, array{list<Response|\Throwable>}>
+     */
+    public static function provideFailingRequests(): iterable
     {
-        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
-
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-
-        $this->clock->sleep(86400 * 365);
-
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertCount(1, $this->requestedUrls);
+        yield 'unreachable repository' => [[new ConnectException('Connection refused', new Request('HEAD', self::FILES_URL))]];
+        yield 'server error' => [[new Response(500)]];
+        yield 'forbidden' => [[new Response(403)]];
     }
 
-    public function testInstallationBehindTheNewestMinorStaysBehindAfterACacheClearAndAFailingRequest(): void
+    public function testFailingRequestIsAskedAgainAfterAQuarterOfAnHour(): void
     {
-        $resolver = $this->createResolver('6.7.15.3', [
-            $this->manifest('6.7.16.2'),
-            new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
+        $resolver = $this->createResolver('6.7.17.0', [
+            new ConnectException('Connection refused', new Request('HEAD', self::FILES_URL)),
+            new Response(404),
+            new Response(200),
         ]);
 
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertSame('v6.7.17.0', $resolver->getPackage());
 
-        $this->cache->clear();
+        $this->clock->sleep(901);
 
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertFalse($resolver->isSelectable());
-        static::assertCount(1, $this->requestedUrls);
-    }
-
-    public function testBeingBehindTheNewestMinorIsRememberedNextToTheTranslations(): void
-    {
-        $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')])->getPackage();
-
-        static::assertSame(
-            ['shopwareVersion' => '6.7.15.3', 'package' => 'v6.7.15.3'],
-            json_decode($this->filesystem->read('translation/translation-source.lock'), true, flags: \JSON_THROW_ON_ERROR),
-        );
-    }
-
-    public function testInstallationOnTheNewestMinorRemembersNothing(): void
-    {
-        $this->createResolver('6.7.16.2', [$this->manifest('6.7.16.2'), new Response(404)])->getPackage();
-
-        static::assertFalse($this->filesystem->fileExists('translation/translation-source.lock'));
-    }
-
-    public function testRememberedAnswerOfAnotherShopwareVersionIsIgnored(): void
-    {
-        $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')])->getPackage();
-        $this->cache->clear();
-
-        $resolver = $this->createResolver('6.7.16.2', [$this->manifest('6.7.16.2'), new Response(404)]);
-
-        static::assertNull($resolver->getPackage());
-    }
-
-    public function testUnreadableRememberedAnswerIsAskedForAgain(): void
-    {
-        $this->filesystem->write('translation/translation-source.lock', 'no json');
-
-        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
-
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-        static::assertCount(1, $this->requestedUrls);
-    }
-
-    public function testFilesystemThatCannotBeWrittenDoesNotBlockTheReleasePackage(): void
-    {
-        $filesystem = static::createStub(FilesystemOperator::class);
-        $filesystem->method('read')->willThrowException(UnableToReadFile::fromLocation('translation/translation-source.lock'));
-        $filesystem->method('write')->willThrowException(UnableToWriteFile::atLocation('translation/translation-source.lock'));
-
-        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')], filesystem: $filesystem);
-
-        static::assertSame('v6.7.15.3', $resolver->getPackage());
-    }
-
-    public function testServerErrorReadsTheNewestTranslations(): void
-    {
-        $resolver = $this->createResolver('6.7.15.3', [new Response(500)]);
-
-        static::assertNull($resolver->getPackage());
-    }
-
-    private function manifest(string $shopwareVersion): Response
-    {
-        return new Response(200, [], json_encode(['shopwareVersion' => $shopwareVersion], \JSON_THROW_ON_ERROR));
+        static::assertSame('v6.7.16.0', $resolver->getPackage());
     }
 
     /**
@@ -360,14 +288,12 @@ class TranslationSourceResolverTest extends TestCase
         string $shopwareVersion,
         array $responses,
         bool $releasePackageEnforced = false,
-        ?string $packagesUrl = self::PACKAGES_URL,
         ?string $filesUrl = self::FILES_URL,
         ?SystemConfigService $systemConfigService = null,
-        ?FilesystemOperator $filesystem = null,
     ): TranslationSourceResolver {
         $handler = HandlerStack::create(new MockHandler($responses));
         $handler->push(Middleware::tap(function (Request $request): void {
-            $this->requestedUrls[] = (string) $request->getUri();
+            $this->requests[] = $request->getMethod() . ' ' . $request->getUri();
         }));
 
         return new TranslationSourceResolver(
@@ -379,7 +305,6 @@ class TranslationSourceResolverTest extends TestCase
                 new PluginMappingCollection(),
                 new Uri('https://example.com/metadata.json'),
                 [],
-                archivePackagesUrl: $packagesUrl === null ? null : new Uri($packagesUrl),
                 packageFilesUrl: $filesUrl === null ? null : new Uri($filesUrl),
             ),
             new Client(['handler' => $handler]),
@@ -387,7 +312,6 @@ class TranslationSourceResolverTest extends TestCase
             $shopwareVersion,
             $releasePackageEnforced,
             $systemConfigService ?? new StaticSystemConfigService(),
-            $filesystem ?? $this->filesystem,
         );
     }
 }

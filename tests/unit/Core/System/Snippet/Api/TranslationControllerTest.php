@@ -4,8 +4,6 @@ namespace Shopware\Tests\Unit\Core\System\Snippet\Api;
 
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Uri;
-use League\Flysystem\Filesystem;
-use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -91,6 +89,18 @@ class TranslationControllerTest extends TestCase
         static::assertSame('sw-settings-language.addModal.docsUrl', $content['documentationUrlSnippetKey']);
         static::assertSame(90, $content['completenessThreshold']);
         static::assertSame(
+            ['package' => 'v6.7.16.2', 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => true, 'enforced' => false, 'selectable' => true],
+            $content['source'],
+        );
+    }
+
+    public function testMetaReturnsTheNewestTranslationsWhenTheyAreChosen(): void
+    {
+        $this->systemConfigService->set(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG, false);
+
+        $content = $this->decode($this->createController()->meta());
+
+        static::assertSame(
             ['package' => null, 'releasePackage' => 'v6.7.16.2', 'useReleasePackage' => false, 'enforced' => false, 'selectable' => true],
             $content['source'],
         );
@@ -108,6 +118,8 @@ class TranslationControllerTest extends TestCase
 
     public function testSourceSwitchesToTheReleasePackageAndUpdatesInstalledTranslations(): void
     {
+        $this->systemConfigService->set(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG, false);
+
         $metadata = $this->metadataCollection(['fr-FR' => true, 'es-ES' => false]);
         $metadataStore = static::createStub(TranslationMetadataStore::class);
         $metadataStore->method('getLocalMetadata')->willReturn($metadata);
@@ -125,10 +137,8 @@ class TranslationControllerTest extends TestCase
         static::assertSame('v6.7.16.2', $this->decode($controller->meta())['source']['package']);
     }
 
-    public function testSourceSwitchesBackToTheNewestTranslations(): void
+    public function testSourceSwitchesToTheNewestTranslations(): void
     {
-        $this->systemConfigService->set(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG, true);
-
         $this->createController()->source(new TranslationSourceRequest(useReleasePackage: false), $this->context());
 
         static::assertFalse($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
@@ -142,13 +152,13 @@ class TranslationControllerTest extends TestCase
         $metadataStore->method('getUpdatedLocalMetadata')->willThrowException(new \RuntimeException('Not reachable'));
 
         try {
-            $this->createController($metadataStore)->source(new TranslationSourceRequest(useReleasePackage: true), $this->context());
+            $this->createController($metadataStore)->source(new TranslationSourceRequest(useReleasePackage: false), $this->context());
             static::fail('The failed update is expected to be reported.');
         } catch (\RuntimeException $e) {
             static::assertSame('Not reachable', $e->getMessage());
         }
 
-        static::assertFalse($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
+        static::assertTrue($this->systemConfigService->get(TranslationSourceResolver::USE_RELEASE_PACKAGE_CONFIG));
     }
 
     public function testSourceThrowsWhenTheInstalledVersionHasNoReleasePackage(): void
@@ -436,7 +446,6 @@ class TranslationControllerTest extends TestCase
                 $shopwareVersion,
                 $releasePackageEnforced,
                 $this->systemConfigService,
-                new Filesystem(new InMemoryFilesystemAdapter()),
             ),
         );
     }

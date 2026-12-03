@@ -19,7 +19,7 @@ const newestSource: TranslationSource = {
     selectable: true,
 };
 
-const behindNewestMinorSource: TranslationSource = {
+const fixedSource: TranslationSource = {
     ...newestSource,
     package: 'v6.7.16.2',
     selectable: false,
@@ -92,7 +92,7 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
      * @characterization
      */
     it('offers no translation source when the installation cannot choose one', async () => {
-        const { wrapper } = await createWrapper(behindNewestMinorSource);
+        const { wrapper } = await createWrapper(fixedSource);
 
         expect(wrapper.find('.sw-settings-language-list__update-snippets-group').exists()).toBe(false);
     });
@@ -100,8 +100,8 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
     /**
      * @characterization
      */
-    it('keeps the update button without a dropdown when the installation is behind the newest minor', async () => {
-        const { wrapper } = await createWrapper(behindNewestMinorSource, { items: [updatableLocale] });
+    it('keeps the update button without a dropdown when the installation cannot choose its translation source', async () => {
+        const { wrapper } = await createWrapper(fixedSource, { items: [updatableLocale] });
 
         expect(wrapper.find('.sw-settings-language-list__button-update-snippets').exists()).toBe(true);
         expect(wrapper.find('.sw-settings-language-list__translation-source').exists()).toBe(false);

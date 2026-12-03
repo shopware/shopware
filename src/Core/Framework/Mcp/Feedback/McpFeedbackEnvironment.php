@@ -9,6 +9,7 @@ use Mcp\Server\Stateless\RequestMeta;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -163,7 +164,11 @@ class McpFeedbackEnvironment
     {
         $toolsets = $this->requestedToolsetResolver->resolve();
 
-        $sessionId = $this->requestStack->getCurrentRequest()?->headers->get('Mcp-Session-Id') ?? '';
+        // The stateless era has no session, and its session binding does not check an Mcp-Session-Id sent on it,
+        // so a header there must not reach the toolsets of another session.
+        $sessionId = McpProtocolEra::isStateless($this->requestStack->getMainRequest())
+            ? ''
+            : $this->requestStack->getCurrentRequest()?->headers->get('Mcp-Session-Id') ?? '';
         if ($sessionId !== '') {
             $toolsets = [...$toolsets, ...$this->sessionStorage->enabledToolsets($sessionId)];
         }

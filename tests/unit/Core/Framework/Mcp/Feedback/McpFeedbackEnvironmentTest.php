@@ -110,6 +110,25 @@ class McpFeedbackEnvironmentTest extends TestCase
         ], $description);
     }
 
+    public function testIgnoresTheSessionIdOfAStatelessRequest(): void
+    {
+        $body = json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => ['name' => 'shopware-mcp-feedback', 'arguments' => [], '_meta' => [RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value]],
+        ], \JSON_THROW_ON_ERROR);
+        $request = Request::create('/api/_mcp?toolsets=entity', 'POST', content: $body);
+        $request->headers->set('Mcp-Session-Id', 'session-of-someone-else');
+        $request->headers->set('MCP-Protocol-Version', ProtocolVersion::V2026_07_28->value);
+        $this->requestStack->push($request);
+        $this->enabledInSession = ['order'];
+
+        $description = $this->environment()->describe(null, []);
+
+        static::assertSame(['entity'], $description['toolsets']);
+    }
+
     public function testCoreToolsAndInactivePluginsAreNotReportedAsExtensions(): void
     {
         $description = $this->environment(pluginActive: false)->describe(null, ['shopware-entity-search', 'acme-report-revenue']);

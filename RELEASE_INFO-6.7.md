@@ -227,6 +227,22 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 
 ## App System
 
+### Send mails from custom flow events triggered through the API
+
+Custom flow events declared as `MailAware` in `flow.xml` can now use the native "Send mail" action when they are triggered through `POST /api/_action/trigger-event/{eventName}`.
+Pass the recipients as `mailStruct` together with the `salesChannelId`:
+
+```json
+{
+    "mailStruct": {
+        "recipients": { "customer@example.com": "Jane Doe" },
+        "bcc": "archive@example.com",
+        "cc": null
+    },
+    "salesChannelId": "<sales channel ID>"
+}
+```
+
 ### Deprecated the old shop ID format
 
 The system config key `core.app.shopId` is deprecated, read the shop ID from `core.app.shopIdV2` instead.

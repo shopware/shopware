@@ -133,7 +133,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationTitle;
     }
 
-    public function setRegistrationTitle(string $registrationTitle): void
+    public function setRegistrationTitle(?string $registrationTitle): void
     {
         $this->registrationTitle = $registrationTitle;
     }
@@ -143,7 +143,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationIntroduction;
     }
 
-    public function setRegistrationIntroduction(string $registrationIntroduction): void
+    public function setRegistrationIntroduction(?string $registrationIntroduction): void
     {
         $this->registrationIntroduction = $registrationIntroduction;
     }
@@ -153,7 +153,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationOnlyCompanyRegistration;
     }
 
-    public function setRegistrationOnlyCompanyRegistration(bool $registrationOnlyCompanyRegistration): void
+    public function setRegistrationOnlyCompanyRegistration(?bool $registrationOnlyCompanyRegistration): void
     {
         $this->registrationOnlyCompanyRegistration = $registrationOnlyCompanyRegistration;
     }
@@ -163,7 +163,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationSeoMetaDescription;
     }
 
-    public function setRegistrationSeoMetaDescription(string $registrationSeoMetaDescription): void
+    public function setRegistrationSeoMetaDescription(?string $registrationSeoMetaDescription): void
     {
         $this->registrationSeoMetaDescription = $registrationSeoMetaDescription;
     }

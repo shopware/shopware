@@ -25,15 +25,9 @@ class DocumentEntity extends Entity
     use EntityCustomFieldsTrait;
     use EntityIdTrait;
 
-    /**
-     * @deprecated tag:v6.8.0 - Type will change to ?string.
-     */
-    protected string $orderId;
+    protected ?string $orderId = null;
 
-    /**
-     * @deprecated tag:v6.8.0 - Type will change to ?string.
-     */
-    protected string $orderVersionId;
+    protected ?string $orderVersionId = null;
 
     protected string $documentTypeId;
 

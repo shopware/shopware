@@ -89,9 +89,9 @@ class OrderLineItemEntity extends Entity
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement. Use payload.productType instead.
      *
-     * @var array<int, string>
+     * @var array<int, string>|null
      */
-    protected array $states = [];
+    protected ?array $states = [];
 
     protected ?OrderLineItemDownloadCollection $downloads = null;
 
@@ -99,7 +99,7 @@ class OrderLineItemEntity extends Entity
 
     protected string $orderVersionId;
 
-    protected string $productVersionId;
+    protected ?string $productVersionId = null;
 
     protected string $parentVersionId;
 
@@ -431,7 +431,7 @@ class OrderLineItemEntity extends Entity
             Feature::deprecatedMethodMessage(self::class, 'getStates', 'v6.8.0.0', 'getPayloadValue(\'productType\')')
         );
 
-        return $this->states;
+        return $this->states ?? [];
     }
 
     /**
@@ -469,12 +469,12 @@ class OrderLineItemEntity extends Entity
         $this->orderVersionId = $orderVersionId;
     }
 
-    public function getProductVersionId(): string
+    public function getProductVersionId(): ?string
     {
         return $this->productVersionId;
     }
 
-    public function setProductVersionId(string $productVersionId): void
+    public function setProductVersionId(?string $productVersionId): void
     {
         $this->productVersionId = $productVersionId;
     }

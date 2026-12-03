@@ -120,7 +120,7 @@ class DeliveryRuleMatcher implements ResetInterface, EventSubscriberInterface
     {
         $ids = [$shippingMethod->getAvailabilityRuleId()];
 
-        foreach ($shippingMethod->getPrices() as $price) {
+        foreach ($shippingMethod->getPrices() ?? [] as $price) {
             $ids[] = $price->getRuleId();
             $ids[] = $price->getCalculationRuleId();
         }

@@ -176,6 +176,23 @@ Rule: R12
 - When it asks to insert the preset `Sw:DoesNotExist`
 - Then the response status is 404 with the error code `CONTENT_SYSTEM__LAYOUT_PRESET_NOT_FOUND`
 
+### ES-PRESETS-016: An inserted preset becomes ordinary elements of the layout
+
+Rule: R4
+
+- Given an empty layout
+- When the merchant inserts the "Media and text" preset
+- Then the layout contains a container with an image and a text element, each with its own new ID
+- And the layout keeps no reference to the preset, so later changes to the preset do not change it
+
+### ES-PRESETS-017: A preset includes another preset
+
+Rule: R8
+
+- Given a preset "Outer" that contains a gallery and includes the preset "Inner" with a text element
+- When "Outer" is inserted into a container's content slot
+- Then the slot contains the gallery followed by the text element
+
 ## Out of scope
 
 - Which presets Shopware ships and what each one contains.

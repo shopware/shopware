@@ -13,7 +13,7 @@ export default {
     inject: ['acl', 'feature'],
 
     mixins: [
-        // Keeps the search term in the route, where the list of the open 6.8 tab reads it.
+        // Writes the search term into the route, where the list of the open tab reads it.
         Mixin.getByName('listing'),
     ],
 

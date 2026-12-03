@@ -197,6 +197,12 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Media can be marked as generated or edited with AI
+
+The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
+The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
+Integrations that upload media through the API set `aiOrigin` themselves.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.

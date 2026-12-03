@@ -9,6 +9,7 @@ use Shopware\Core\Content\Media\Api\MediaUploadController;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\MediaService;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\Api\Response\ResponseFactoryInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -93,10 +95,35 @@ class MediaUploadControllerTest extends TestCase
             $fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $mediaUploadController->upload($request, $mediaId, $context, $this->responseFactory);
+    }
+
+    public function testSavesTheAiOriginSentWithTheUpload(): void
+    {
+        $mediaId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        $mediaRepository = new StaticEntityRepository([], new MediaDefinition());
+        $this->mediaService->method('fetchFile')->willReturn(new MediaFile('/tmp/foo', 'image/png', 'png', 1000, Uuid::randomHex()));
+
+        $controller = new MediaUploadController($this->mediaService, $this->fileSaver, $this->fileNameProvider, new MediaDefinition(), new EventDispatcher(), $mediaRepository);
+        $controller->upload(new Request(['fileName' => 'image', 'aiOrigin' => 'ai_generated']), $mediaId, $context, $this->responseFactory);
+
+        static::assertSame([[['id' => $mediaId, 'aiOrigin' => MediaAiOrigin::Generated->value]]], $mediaRepository->updates);
+    }
+
+    public function testRejectsAnUnknownAiOriginBeforeUploading(): void
+    {
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->never())->method('fetchFile');
+        $controller = new MediaUploadController($mediaService, $this->fileSaver, $this->fileNameProvider, new MediaDefinition(), new EventDispatcher(), new StaticEntityRepository([], new MediaDefinition()));
+
+        $this->expectExceptionObject(MediaException::invalidRequestParameter('aiOrigin'));
+
+        $controller->upload(new Request(['fileName' => 'image', 'aiOrigin' => 'yes']), Uuid::randomHex(), Context::createDefaultContext(), $this->responseFactory);
     }
 
     public function testRemoveNonPrintingCharactersInFileNameBeforeRename(): void
@@ -117,7 +144,8 @@ class MediaUploadControllerTest extends TestCase
             $fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $mediaUploadController->renameMediaFile($request, $mediaId, $context, $this->responseFactory);
@@ -145,7 +173,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $mediaUploadController->provideName($request, $context);
@@ -164,7 +193,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->renameMediaFile($request, $mediaId, $context, $this->responseFactory);
@@ -182,7 +212,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->provideName($request, $context);
@@ -200,7 +231,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->provideName($request, $context);
@@ -217,7 +249,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->upload(new Request(), Uuid::randomHex(), Context::createDefaultContext(), $this->responseFactory);
@@ -232,7 +265,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->upload(new Request(['fileName' => "\xFF\xFE"]), Uuid::randomHex(), Context::createDefaultContext(), $this->responseFactory);
@@ -245,7 +279,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         try {
@@ -267,7 +302,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->renameMediaFile(new Request([], ['fileName' => "\xFF\xFE"]), Uuid::randomHex(), Context::createDefaultContext(), $this->responseFactory);
@@ -282,7 +318,8 @@ class MediaUploadControllerTest extends TestCase
             $this->fileSaver,
             $this->fileNameProvider,
             new MediaDefinition(),
-            new EventDispatcher()
+            new EventDispatcher(),
+            new StaticEntityRepository([], new MediaDefinition()),
         );
 
         $controller->provideName(new Request(['fileName' => "\xFF\xFE", 'extension' => 'png']), Context::createDefaultContext());

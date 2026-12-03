@@ -332,6 +332,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(FileNameProvider::class),
             service(MediaDefinition::class),
             service('event_dispatcher'),
+            service('media.repository'),
         ])
         ->call('setContainer', [
             service('service_container'),

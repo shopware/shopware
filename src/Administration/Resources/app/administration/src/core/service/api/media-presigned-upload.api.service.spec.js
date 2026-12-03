@@ -5,6 +5,9 @@ import Axios from 'axios';
 import MediaPresignedUploadApiService from 'src/core/service/api/media-presigned-upload.api.service';
 import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => jest.fn(() => Promise.resolve(null)));
 
 jest.mock('axios', () => {
     const mockPut = jest.fn().mockResolvedValue({});
@@ -197,5 +200,36 @@ describe('mediaPresignedUploadService', () => {
 
         const result = await service.getImageDimensions(file);
         expect(result).toBeNull();
+    });
+
+    /** @characterization */
+    it('sends the AI origin the file declares when the upload is finalized', async () => {
+        detectAiOrigin.mockResolvedValueOnce('ai_modified');
+        const service = getMediaPresignedUploadApiService();
+        jest.spyOn(service, 'prepareUpload').mockResolvedValue({
+            mediaId: 'media-123',
+            url: 'https://s3/upload',
+            path: 'p',
+        });
+        jest.spyOn(service, 'getImageDimensions').mockResolvedValue(null);
+        jest.spyOn(service, 'uploadToPresignedUrl').mockResolvedValue({});
+        const post = jest.spyOn(service.httpClient, 'post').mockResolvedValue({ data: { mediaId: 'media-123' } });
+        const file = new File(['image'], 'image.jpg', { type: 'image/jpeg' });
+
+        await service.runUploads('tag', [file], {}, { getListeners: () => [], createEvent: jest.fn() });
+
+        expect(detectAiOrigin).toHaveBeenCalledWith(file);
+        expect(post).toHaveBeenCalledWith(
+            '/_action/media/media-123/finalize-upload',
+            expect.any(String),
+            expect.any(Object),
+        );
+        expect(JSON.parse(post.mock.calls[0][1])).toEqual({
+            fileName: 'image',
+            extension: 'jpg',
+            mimeType: 'image/jpeg',
+            path: 'p',
+            aiOrigin: 'ai_modified',
+        });
     });
 });

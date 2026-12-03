@@ -5,12 +5,15 @@ namespace Shopware\Core\Content\Media\Api;
 use Shopware\Core\Content\Media\Event\MediaUploadedEvent;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\File\FileSaver;
+use Shopware\Core\Content\Media\MediaAiOrigin;
+use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Content\Media\Util\PathHelper;
 use Shopware\Core\Framework\Api\Response\ResponseFactoryInterface;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
@@ -27,13 +30,16 @@ class MediaUploadController extends AbstractController
 {
     /**
      * @internal
+     *
+     * @param EntityRepository<MediaCollection> $mediaRepository
      */
     public function __construct(
         private readonly MediaService $mediaService,
         private readonly FileSaver $fileSaver,
         private readonly FileNameProvider $fileNameProvider,
         private readonly MediaDefinition $mediaDefinition,
-        private readonly EventDispatcherInterface $eventDispatcher
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly EntityRepository $mediaRepository,
     ) {
     }
 
@@ -42,6 +48,11 @@ class MediaUploadController extends AbstractController
     {
         $fileName = $request->query->getString('fileName', $mediaId);
         $destination = PathHelper::stripControlAndFormatChars($fileName);
+
+        $aiOrigin = null;
+        if ($request->query->has('aiOrigin')) {
+            $aiOrigin = MediaAiOrigin::tryFrom($request->query->getString('aiOrigin')) ?? throw MediaException::invalidRequestParameter('aiOrigin');
+        }
 
         $tempFile = tempnam(sys_get_temp_dir(), '');
 
@@ -57,6 +68,10 @@ class MediaUploadController extends AbstractController
                 $mediaId,
                 $context
             );
+
+            if ($aiOrigin !== null) {
+                $this->mediaRepository->update([['id' => $mediaId, 'aiOrigin' => $aiOrigin->value]], $context);
+            }
 
             $this->eventDispatcher->dispatch(new MediaUploadedEvent($mediaId, $context));
         } finally {

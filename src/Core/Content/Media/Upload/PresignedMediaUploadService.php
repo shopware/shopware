@@ -299,6 +299,10 @@ readonly class PresignedMediaUploadService
             'uploadedAt' => $media->getUploadedAt() ?? $this->clock->now(),
         ];
 
+        if ($payload->aiOrigin !== null) {
+            $data['aiOrigin'] = $payload->aiOrigin->value;
+        }
+
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($data): void {
             $this->mediaRepository->update([$data], $context);
         });

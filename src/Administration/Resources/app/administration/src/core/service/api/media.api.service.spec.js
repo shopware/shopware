@@ -4,6 +4,9 @@
 import MediaApiService, { UploadEvents } from 'src/core/service/api/media.api.service';
 import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => jest.fn(() => Promise.resolve(null)));
 
 const uploadTaskMock = {
     running: false,
@@ -59,7 +62,7 @@ describe('storeService', () => {
 
     it('uploadMediaById with glb-file extension and detected Content-Type is empty will set Content-Type to `model/gltf-binary`', () => {
         const mediaApiService = getMediaApiService();
-        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post');
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
 
         mediaApiService.uploadMediaById('test', '', {}, 'glb', 'test');
 
@@ -395,5 +398,36 @@ describe('storeService', () => {
                 }),
             }),
         );
+    });
+
+    /** @characterization */
+    it('sends the AI origin the file declares with the upload', async () => {
+        detectAiOrigin.mockResolvedValueOnce('ai_generated');
+        const mediaApiService = getMediaApiService();
+        const post = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
+        const file = new File(['image'], 'image.jpg', { type: 'image/jpeg' });
+
+        await mediaApiService._startUpload({ ...uploadTaskMock, src: file });
+
+        expect(detectAiOrigin).toHaveBeenCalledWith(file);
+        expect(post.mock.calls[0][2].params).toEqual({
+            extension: uploadTaskMock.extension,
+            fileName: uploadTaskMock.fileName,
+            aiOrigin: 'ai_generated',
+        });
+    });
+
+    /** @characterization */
+    it('sends no AI origin for a file that declares none', async () => {
+        detectAiOrigin.mockResolvedValueOnce(null);
+        const mediaApiService = getMediaApiService();
+        const post = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
+
+        await mediaApiService._startUpload({
+            ...uploadTaskMock,
+            src: new File(['image'], 'image.jpg', { type: 'image/jpeg' }),
+        });
+
+        expect(post.mock.calls[0][2].params).not.toHaveProperty('aiOrigin');
     });
 });

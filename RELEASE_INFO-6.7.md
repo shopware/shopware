@@ -161,7 +161,7 @@ When your extension raises this error for specific deliveries, build it with `Sh
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
-It replaces the deprecated `getSubscriptionId()` and `getNextSchedule()`, which only describe a single subscription.
+It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
 ## API
@@ -208,7 +208,7 @@ Apps that need such a section should require that version in `<compatibility>`.
 ### Subscription IDs in the payment payload
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
-It replaces the deprecated `subscriptionId` and `nextSchedule` fields.
+It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 

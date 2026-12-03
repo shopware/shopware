@@ -23,7 +23,7 @@ class RecurringDataStruct extends Struct
          */
         protected string $subscriptionId,
         /**
-         * @deprecated tag:v6.8.0 - Will be removed, use `subscriptionIds` instead
+         * @deprecated tag:v6.8.0 - Will be removed without replacement
          */
         protected \DateTimeInterface $nextSchedule,
         protected array $subscriptionIds = [],
@@ -44,11 +44,11 @@ class RecurringDataStruct extends Struct
     }
 
     /**
-     * @deprecated tag:v6.8.0 - Will be removed, use `getSubscriptionIds()` instead
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
      */
     public function getNextSchedule(): \DateTimeInterface
     {
-        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'getSubscriptionIds()'));
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0'));
 
         return $this->nextSchedule;
     }

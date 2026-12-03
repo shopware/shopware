@@ -3375,7 +3375,7 @@ The system config key `core.app.shopId` is no longer read, read the shop ID from
 ## `subscriptionId` and `nextSchedule` removed from the payment payload
 
 The `recurring` object of the payment payload no longer contains `subscriptionId` and `nextSchedule`.
-Use its `subscriptionIds` field instead.
+Use its `subscriptionIds` field instead of `subscriptionId`, and load the subscriptions by these IDs when you need their schedule.
 
 </details>
 

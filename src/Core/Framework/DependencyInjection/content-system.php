@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentInlineMappingParseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutDraftController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutMutationController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutWriteController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPageBuilder;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPayloadStore;
@@ -1010,8 +1011,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ContentSystemBindingSpecificationRegistry::class),
             service(BindingApplicator::class),
             service(RootSourceRegistry::class),
-            service(StoredElementCodec::class),
-            service('content_layout.repository'),
+            service(LayoutRevisionService::class),
             service(DefinitionInstanceRegistry::class),
         ]);
 
@@ -1049,6 +1049,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     // Layout Draft Actions (Admin API)
     $services->set(ContentLayoutDraftController::class)
+        ->public()
+        ->args([
+            service(LayoutRevisionService::class),
+            service(StoredTreeCodec::class),
+        ]);
+
+    $services->set(ContentLayoutWriteController::class)
         ->public()
         ->args([
             service(LayoutRevisionService::class),

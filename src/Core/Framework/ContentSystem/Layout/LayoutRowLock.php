@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Layout;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
@@ -55,6 +56,32 @@ readonly class LayoutRowLock
             }
 
             return $operation();
+        });
+    }
+
+    /**
+     * Locks every existing layout of `$layoutIds` in one statement, in primary key order, before `$operation` reads
+     * anything. An id no layout has yet is handed to `$operation` as missing rather than rejected, so it can create it.
+     *
+     * @template T
+     *
+     * @param list<string> $layoutIds
+     * @param \Closure(array<string, true>): T $operation receives the locked ids
+     *
+     * @return T
+     */
+    public function runAll(array $layoutIds, \Closure $operation): mixed
+    {
+        return RetryableWriteTransaction::retryable($this->connection, function () use ($layoutIds, $operation): mixed {
+            $locked = $this->connection->fetchFirstColumn(
+                <<<'SQL'
+                    SELECT LOWER(HEX(`id`)) FROM `content_layout` WHERE `id` IN (:ids) ORDER BY `id` FOR UPDATE
+                    SQL,
+                ['ids' => Uuid::fromHexToBytesList($layoutIds)],
+                ['ids' => ArrayParameterType::BINARY],
+            );
+
+            return $operation(array_fill_keys(array_map('strval', $locked), true));
         });
     }
 }

@@ -36,7 +36,7 @@ Each `POST` binds its body to a request DTO (`ContentLayoutCreateDraftRequest`, 
 A `name` is at most 255 characters and not blank; without one the draft is named `Draft`.
 A new draft starts at the live revision, or at `fromRevisionId` to roll back.
 `published-revisions` lists the revisions a rollback can start from as `{id, live, createdAt, createdById, publishedAt, publishedById, lastLiveAt}`.
-Like the draft reads it takes no lock, so a layout write that bypassed publishing is listed only after the next draft write adopts it.
+Like the draft reads it takes no lock: `live` marks the revision the `layout` column holds, so after a system-scope write that no revision records yet, no entry is live until the next write adopts it.
 Publishing writes the draft head to the live layout through the DAL, which enforces resolvability, and removes the draft.
 Publishing is a `409` `LAYOUT_PUBLISH_CONFLICT` once a rollback happened since the draft was opened, or when the live revision changed and did not only move forward into the draft.
 Another draft or a direct layout write that went live in the meantime therefore conflicts, and so does any rollback, even one back to the revision the draft was opened at.
@@ -53,6 +53,23 @@ A draft therefore holds only its head, and a published draft leaves only the pub
 Each surviving revision is re-parented onto its nearest surviving ancestor, so the publish rule above judges the same ancestry as before.
 A `fromRevisionId` that compaction removed is a `404`, so a draft branches from another draft's current head only, and a rollback reaches the last 20 live states.
 Compaction runs under the layout row lock, so no job is needed and an untouched draft costs at most three revisions.
+
+## Live writes
+
+`Api/ContentLayoutWriteController` writes the `layout` column for API clients through `LayoutRevisionService::write()`.
+
+| Route                                                         | Body     | ACL                     | Response              |
+|---------------------------------------------------------------|----------|-------------------------|-----------------------|
+| `GET /api/_action/content-system/layout/{layoutId}/live-revision` | —        | `content_layout:read`   | `{liveRevisionId}`    |
+| `POST /api/_action/content-system/layout/write`               | `rows`   | `content_layout:update` | `{liveRevisionIds}`, keyed by layout id |
+
+Each row is `{id, expectedHeadRevisionId, layout, fields?}`.
+`expectedHeadRevisionId` is the live revision the row replaces, as `live-revision` or the previous write answered it, or `null` to create the layout from `fields`.
+`fields` carries the other columns of the layout, for example `name` and `version`.
+Every layout of the request is locked before anything is read, and all rows commit together: one stale token, one missing layout or one rejected tree writes nothing.
+The written tree becomes the new live revision through the DAL write, which runs the full write gate, so a draft opened before the write can no longer be published.
+A live revision that no draft published survives compaction only while it is live or a draft points at it.
+Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#write-route).
 
 ## Mutating a draft
 

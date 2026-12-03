@@ -40,3 +40,15 @@ The rejections of the draft routes of `ContentLayoutDraftController` ([persisted
 | `publish-draft`: `expectedHeadRevisionId` is no longer the draft head                       | 409  | `layoutVersionConflict` (nothing written)           |
 | `publish-draft`: live moved back, or to a revision the draft does not contain     | 409  | `layoutPublishConflict` (nothing written)           |
 | `publish-draft`: the draft head breaks resolvability for a bound source           | 400  | `ContentLayoutWriteValidator` rejects the `content_layout` write (`WriteException`); the draft stays |
+
+## Write route
+
+The rejections of the write route of `ContentLayoutWriteController` ([persisted-mutation.md](persisted-mutation.md#live-writes)):
+
+| Condition                                                                         | HTTP | Factory / source                                    |
+|-----------------------------------------------------------------------------------|------|-----------------------------------------------------|
+| A body field the route does not declare, a missing field, or an `id` or `expectedHeadRevisionId` that is not a lower-case hex UUID | 400 | `#[MapRequestPayload]` validation |
+| A row's `layout` the codec cannot decode                                          | 400  | `layoutWriteRejection`, pointing at `/{row}/layout` |
+| `expectedHeadRevisionId` is no longer the live revision, or `null` for an existing layout | 409  | `layoutVersionConflict` (nothing written)           |
+| `expectedHeadRevisionId` names a revision of a layout that does not exist         | 404  | `contentLayoutNotFound`                             |
+| A tree or field the `content_layout` write rejects                                | 400  | `WriteException` of the DAL write (nothing written) |

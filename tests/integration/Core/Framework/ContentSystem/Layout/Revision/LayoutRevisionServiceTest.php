@@ -203,6 +203,108 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($adopted, $this->graph($layoutId)->live);
     }
 
+    #[TestDox('a write replacing the live revision it names records the written tree as the live revision, and the replaced one, never published, is compacted away')]
+    public function testWriteRecordsTheWrittenTreeAsTheNewLiveRevision(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $live = $this->service->liveRevisionId($layoutId);
+        $writer = $this->createUser();
+
+        $written = $this->service->write([$this->writeRow($layoutId, $live, ['written'])], $this->asUser($writer));
+
+        static::assertSame(['written'], $this->liveIds($layoutId));
+        $history = $this->graph($layoutId);
+        static::assertSame([$layoutId => $history->live], $written);
+        $revision = $history->revision($history->live);
+        static::assertNotNull($revision);
+        static::assertNull($history->revision($live));
+        static::assertNull($revision->parent);
+        static::assertSame($writer, $revision->createdBy);
+        static::assertNull($revision->publishedAt);
+        static::assertSame($history->live, $this->service->liveRevisionId($layoutId));
+    }
+
+    #[TestDox('a write naming a live revision that is no longer live conflicts and writes nothing')]
+    public function testWriteWithAStaleLiveRevisionConflicts(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $stale = $this->service->liveRevisionId($layoutId);
+        $this->service->write([$this->writeRow($layoutId, $stale, ['first'])], $this->context);
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_VERSION_CONFLICT,
+            fn () => $this->service->write([$this->writeRow($layoutId, $stale, ['second'])], $this->context),
+        );
+        static::assertSame(['first'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('a write without a live revision creates the layout and records its first revision, and conflicts on an existing layout')]
+    public function testWriteWithoutALiveRevisionCreatesTheLayout(): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $written = $this->service->write([$this->writeRow($layoutId, null, ['created'], ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'])], $this->context);
+
+        static::assertSame(['created'], $this->liveIds($layoutId));
+        static::assertSame([$layoutId => $this->graph($layoutId)->live], $written);
+        static::assertNull($this->graph($layoutId)->revision($written[$layoutId])?->parent);
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_VERSION_CONFLICT,
+            fn () => $this->service->write([$this->writeRow($layoutId, null, ['again'])], $this->context),
+        );
+    }
+
+    #[TestDox('a write of several layouts commits all or nothing')]
+    public function testWriteOfSeveralLayoutsIsAtomic(): void
+    {
+        $first = $this->createLayout(['first']);
+        $second = $this->createLayout(['second']);
+        $stale = $this->service->liveRevisionId($second);
+        $this->service->write([$this->writeRow($second, $stale, ['moved'])], $this->context);
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_VERSION_CONFLICT,
+            fn () => $this->service->write([
+                $this->writeRow($first, $this->service->liveRevisionId($first), ['first-written']),
+                $this->writeRow($second, $stale, ['second-written']),
+            ], $this->context),
+        );
+        static::assertSame(['first'], $this->liveIds($first));
+    }
+
+    #[TestDox('a live write after a draft was opened makes publishing that draft conflict')]
+    public function testPublishingADraftOpenedBeforeALiveWriteConflicts(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
+
+        $this->service->write([$this->writeRow($layoutId, $this->service->liveRevisionId($layoutId), ['live-b'])], $this->context);
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
+            fn () => $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context),
+        );
+    }
+
+    #[TestDox('the live revision id of a column a system-scope write changed is the id the next write adopts it under')]
+    public function testLiveRevisionIdNamesTheColumnBeforeItIsAdopted(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $this->adoptLiveRevision($layoutId);
+        $this->writeColumnPastTheWriteGate($layoutId, $this->storedTree(['direct']));
+
+        $expected = $this->service->liveRevisionId($layoutId);
+
+        static::assertSame([], array_filter($this->service->publishedRevisions($layoutId), static fn (array $published): bool => $published['live']));
+        static::assertSame($expected, $this->service->createDraft($layoutId, $this->context)->base);
+        static::assertSame([$expected], array_values(array_map(
+            static fn (array $published): string => $published['revision']->id,
+            array_filter($this->service->publishedRevisions($layoutId), static fn (array $published): bool => $published['live']),
+        )));
+    }
+
     #[TestDox('a head the write gate changes on publishing goes live as the column holds it, predicted before the write, so the next write adopts nothing')]
     public function testPublishingAHeadTheWriteGateChangesPublishesTheColumn(): void
     {
@@ -465,7 +567,7 @@ class LayoutRevisionServiceTest extends TestCase
         $published = $this->service->publishedRevisions($layoutId);
 
         static::assertSame([$initial, $saved['revision']->id], array_map(static fn (array $entry): string => $entry['revision']->id, $published));
-        static::assertSame([true, false], array_column($published, 'live'));
+        static::assertSame([false, false], array_column($published, 'live'), 'The column holds a write no revision records yet.');
         static::assertGreaterThan($published[1]['revision']->liveSequence, $published[0]['revision']->liveSequence);
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->publishedRevisions(Uuid::randomHex()));
     }
@@ -717,6 +819,17 @@ class LayoutRevisionServiceTest extends TestCase
             fn (): StoredTree => new StoredTree($this->storedTree($elementIds)),
             $context ?? $this->context,
         );
+    }
+
+    /**
+     * @param list<string> $elementIds
+     * @param array<string, mixed> $fields
+     *
+     * @return array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}
+     */
+    private function writeRow(string $layoutId, ?string $expectedHeadRevisionId, array $elementIds, array $fields = []): array
+    {
+        return ['id' => $layoutId, 'expectedHeadRevisionId' => $expectedHeadRevisionId, 'layout' => new StoredTree($this->storedTree($elementIds)), 'fields' => $fields];
     }
 
     /**

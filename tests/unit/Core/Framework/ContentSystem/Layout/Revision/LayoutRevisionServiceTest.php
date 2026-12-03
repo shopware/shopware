@@ -344,11 +344,14 @@ class LayoutRevisionServiceTest extends TestCase
         $store->method('publication')->willReturnCallback(static function () use ($record, $now): array {
             $record('publication');
 
-            return ['revisionId' => self::HEAD, 'current' => true, 'writtenAt' => $now, 'checksum' => ''];
+            return ['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => ''];
         });
-        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::HEAD, self::HEAD, self::HEAD, 0, $now, null, $now));
+        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, 0, $now, null, $now));
         $store->method('tree')->willReturn([]);
-        $store->method('graph')->willReturn(new RevisionGraph([self::HEAD => new LayoutRevision(self::HEAD, null, $now, null)], [], self::HEAD));
+        $store->method('graph')->willReturn(new RevisionGraph([
+            self::LIVE => new LayoutRevision(self::LIVE, null, $now, null),
+            self::HEAD => new LayoutRevision(self::HEAD, self::LIVE, $now, null),
+        ], [], self::LIVE));
 
         foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'moveLivePointer', 'recordLive', 'reparent', 'deleteRevisions'] as $write) {
             $store->method($write)->willReturnCallback(static fn () => $record($write));

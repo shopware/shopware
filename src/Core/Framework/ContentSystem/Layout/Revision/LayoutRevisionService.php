@@ -16,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -23,8 +24,8 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 
 /**
  * Drafts of a content layout are named pointers into its revision graph. Every persisted edit appends a revision
- * to a draft; publishing writes the draft head's tree to the `layout` column through the DAL, which runs the full
- * write gate including resolvability, and moves the live pointer onto it. Every write runs under the
+ * to a draft; publishing it and {@see write()} write the `layout` column through the DAL, which runs the full
+ * write gate including resolvability, and move the live pointer onto the written tree. Every write runs under the
  * {@see LayoutRowLock} that persisted mutations take too, and first reconciles the live pointer with the `layout`
  * column, see {@see reconcile()}; concurrent writers of one layout therefore serialize and the stale one fails its
  * head or version check. Reading drafts and the published history take neither, since reconciling never changes
@@ -39,6 +40,11 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 #[Package('framework')]
 readonly class LayoutRevisionService
 {
+    /**
+     * The only scope that writes the `layout` column besides the system scope; it keeps the caller's ACL checks.
+     */
+    public const WRITE_SCOPE = 'content-system-layout-write';
+
     private const DEFAULT_DRAFT_NAME = 'Draft';
 
     private const PUBLISHED_REVISIONS_KEPT = 20;
@@ -88,18 +94,65 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * The revisions a draft can be opened from to roll back, see {@see LayoutRevisionStore::publishedRevisions()}.
-     * A layout write that bypassed publishing appears only after the next write through this service adopts it.
+     * The revisions a draft can be opened from to roll back, see {@see LayoutRevisionStore::publishedRevisions()},
+     * with `live` naming the revision the `layout` column holds, see {@see liveRevisionId()}. A system-scope write
+     * appears only after the next write through this service adopts it, and until then no entry is live.
      *
      * @return list<array{revision: LayoutRevision, live: bool}>
      */
     public function publishedRevisions(string $layoutId): array
     {
-        if (!$this->store->layoutExists($layoutId)) {
-            throw ContentSystemException::contentLayoutNotFound($layoutId);
+        $live = $this->liveRevisionId($layoutId);
+
+        return array_map(
+            static fn (array $published): array => ['revision' => $published['revision'], 'live' => $published['revision']->id === $live],
+            $this->store->publishedRevisions($layoutId),
+        );
+    }
+
+    /**
+     * The id of the revision the `layout` column holds, without taking the lock: the live pointer, or for a column
+     * a system-scope write changed, the id {@see reconcile()} adopts it under. It is the `expectedHeadRevisionId` a
+     * {@see write()} of the layout expects.
+     */
+    public function liveRevisionId(string $layoutId): string
+    {
+        $publication = $this->store->publication($layoutId) ?? throw ContentSystemException::contentLayoutNotFound($layoutId);
+
+        if ($publication['revisionId'] !== null && $publication['current']) {
+            return $publication['revisionId'];
         }
 
-        return $this->store->publishedRevisions($layoutId);
+        return $this->columnRevisionId($layoutId, $publication['checksum']);
+    }
+
+    /**
+     * Writes the `layout` column of each row as its new live revision, a child of the live revision the row names
+     * in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. Every layout is locked
+     * before anything is read and all rows commit together, so one stale token, one missing layout or one tree the
+     * write gate refuses writes nothing.
+     *
+     * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}> $rows
+     *
+     * @return array<string, string> the new live revision id, keyed by layout id
+     */
+    public function write(array $rows, Context $context): array
+    {
+        $written = $this->rowLock->runAll(array_column($rows, 'id'), function (array $existing) use ($rows, $context): array {
+            $written = [];
+
+            foreach ($rows as $row) {
+                $written[$row['id']] = isset($existing[$row['id']])
+                    ? $this->replaceLive($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context)
+                    : $this->create($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context);
+            }
+
+            return $written;
+        });
+
+        $this->invalidate(array_keys($written));
+
+        return $written;
     }
 
     public function createDraft(string $layoutId, Context $context, ?string $name = null, ?string $fromRevisionId = null): LayoutDraft
@@ -144,9 +197,7 @@ readonly class LayoutRevisionService
      * and the draft must contain it. Ancestry cannot see a rollback, which moves live back to a revision newer drafts
      * contain, so a draft opened before any rollback conflicts, see {@see LayoutRevisionStore::recordLive()}. The DAL
      * update and the pointer move share one transaction, so a tree the write gate refuses leaves the draft and the
-     * live pointer where they were. The pointer moves before the DAL update, onto the revision
-     * that update will store, since a deadlock on the unique live index is retried only until that write has run its
-     * callbacks.
+     * live pointer where they were.
      */
     public function publish(string $layoutId, string $draftId, string $expectedHeadRevisionId, Context $context): void
     {
@@ -165,24 +216,10 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $head = $this->tree($layoutId, $draft->head);
-            $published = $this->revisionToWrite($layoutId, $draft->head, $head, $context);
-            $this->store->moveLivePointer($layoutId, $published, $live);
-            $this->contentLayoutRepository->update([['id' => $layoutId, 'layout' => $head]], $context);
-            $written = $this->writtenRevision($layoutId, $published, $context);
-
-            if ($written !== $published) {
-                $this->store->moveLivePointer($layoutId, $written, $published);
-                $published = $written;
-            }
-
-            $this->store->recordLive($layoutId, $published, $this->now(), $this->userId($context), true, $graph->isAncestorOrSelf($live, $draft->head));
-            $this->compact($layoutId, $published);
+            $this->writeLive($layoutId, $live, $draft->head, true, $this->tree($layoutId, $draft->head), [], $context, true, $graph->isAncestorOrSelf($live, $draft->head));
         });
 
-        // The DAL update invalidated the layout's cache tag inside the lock transaction, so a storefront request
-        // before the commit could cache the old tree again.
-        $this->cacheInvalidator->invalidate([ContentSection::MAIN->buildLayoutTag($layoutId)]);
+        $this->invalidate([$layoutId]);
     }
 
     public function discardDraft(string $layoutId, string $draftId): void
@@ -195,31 +232,99 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * The DAL write runs the write boundary again, and its output depends on the registries at publish time: a type
-     * default added since the draft was edited lands in the column but not in the head. Marking the head live
-     * would leave the column looking like a write that bypassed publishing, which the next write adopts and every
-     * other open draft then conflicts with; the column becomes a revision on top of the head instead. That revision
-     * is predicted with the same boundary before the write, so the live pointer can move before it. A head the
-     * boundary rejects is left to the DAL write, which rejects it as a layout write.
+     * Writes `$tree` to the `layout` column and makes the revision it stores live. The pointer moves before the DAL
+     * write, onto the revision that write will store, since a deadlock on the unique live index is retried only until
+     * that write has run its callbacks.
      *
-     * @param list<StoredElement> $head
+     * @param list<StoredElement> $tree
+     * @param array<string, mixed> $fields
      */
-    private function revisionToWrite(string $layoutId, string $headId, array $head, Context $context): string
+    private function writeLive(string $layoutId, string $live, string $parentId, bool $parentHoldsTree, array $tree, array $fields, Context $context, bool $publication, bool $forward): string
+    {
+        $predicted = $this->predictedRevision($layoutId, $parentId, $parentHoldsTree, $tree, $context) ?? $live;
+
+        if ($predicted !== $live) {
+            $this->store->moveLivePointer($layoutId, $predicted, $live);
+        }
+
+        $context->scope(self::WRITE_SCOPE, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->update(
+            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree]],
+            $scoped,
+        ));
+
+        $written = $this->writtenRevision($layoutId, $predicted, $context);
+
+        if ($written !== $predicted) {
+            $this->store->moveLivePointer($layoutId, $written, $predicted);
+        }
+
+        $this->store->recordLive($layoutId, $written, $this->now(), $this->userId($context), $publication, $forward);
+        $this->compact($layoutId, $written);
+
+        return $written;
+    }
+
+    /**
+     * The revision the DAL write of `$tree` will store, a child of `$parentId`. The write runs the write boundary
+     * again, and its output depends on the registries at write time: a type default added since a draft was edited
+     * lands in the column but not in the head. Marking the head live would leave the column looking like a
+     * system-scope write, which the next write adopts and every other open draft then conflicts with. A tree the
+     * boundary rejects has no prediction, `$parentId` when it holds the tree and `null` otherwise, and is left to the
+     * DAL write, which rejects it as a layout write.
+     *
+     * @param list<StoredElement> $tree
+     */
+    private function predictedRevision(string $layoutId, string $parentId, bool $parentHoldsTree, array $tree, Context $context): ?string
     {
         try {
-            $written = $this->admission->normalize(new StoredTree($head), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
+            $written = $this->admission->normalize(new StoredTree($tree), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
         } catch (WriteConstraintViolationException) {
-            return $headId;
+            return $parentHoldsTree ? $parentId : null;
         }
 
-        if ($this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($head))) {
-            return $headId;
+        if ($parentHoldsTree && $this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($tree))) {
+            return $parentId;
         }
 
-        $revision = new LayoutRevision(Uuid::randomHex(), $headId, $this->now(), $this->userId($context));
+        $revision = new LayoutRevision(Uuid::randomHex(), $parentId, $this->now(), $this->userId($context));
         $this->store->insertRevision($layoutId, $revision, $written);
 
         return $revision->id;
+    }
+
+    /**
+     * @param list<StoredElement> $tree
+     * @param array<string, mixed> $fields
+     */
+    private function replaceLive(string $layoutId, ?string $expectedHeadRevisionId, array $tree, array $fields, Context $context): string
+    {
+        $live = $this->reconcile($layoutId);
+
+        if ($expectedHeadRevisionId !== $live) {
+            throw ContentSystemException::layoutVersionConflict($layoutId);
+        }
+
+        return $this->writeLive($layoutId, $live, $live, false, $tree, $fields, $context, false, true);
+    }
+
+    /**
+     * @param list<StoredElement> $tree
+     * @param array<string, mixed> $fields
+     */
+    private function create(string $layoutId, ?string $expectedHeadRevisionId, array $tree, array $fields, Context $context): string
+    {
+        if ($expectedHeadRevisionId !== null) {
+            throw ContentSystemException::contentLayoutNotFound($layoutId);
+        }
+
+        $context->scope(self::WRITE_SCOPE, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->create(
+            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree]],
+            $scoped,
+        ));
+
+        $publication = $this->store->publication($layoutId) ?? throw ContentSystemException::contentLayoutNotFound($layoutId);
+
+        return $this->adoptColumn($layoutId, $publication['checksum'], null, $this->now(), $this->userId($context));
     }
 
     /**
@@ -322,14 +427,29 @@ readonly class LayoutRevisionService
             return $publication['revisionId'];
         }
 
-        $revisionId = $this->columnRevisionId($layoutId, $publication['checksum']);
-        $createdAt = $publication['revisionId'] === null ? $publication['writtenAt'] : $this->now();
+        return $this->adoptColumn($layoutId, $publication['checksum'], $publication['revisionId'], $publication['revisionId'] === null ? $publication['writtenAt'] : $this->now(), null);
+    }
 
-        $this->store->adoptLayoutColumn($layoutId, $revisionId, $publication['revisionId'], $createdAt, null);
-        $this->store->moveLivePointer($layoutId, $revisionId, $publication['revisionId']);
+    private function adoptColumn(string $layoutId, string $checksum, ?string $live, \DateTimeImmutable $createdAt, ?string $createdBy): string
+    {
+        $revisionId = $this->columnRevisionId($layoutId, $checksum);
+
+        $this->store->adoptLayoutColumn($layoutId, $revisionId, $live, $createdAt, $createdBy);
+        $this->store->moveLivePointer($layoutId, $revisionId, $live);
         $this->store->recordLive($layoutId, $revisionId, $createdAt, null, false, true);
 
         return $revisionId;
+    }
+
+    /**
+     * The DAL write invalidated each layout's cache tag inside the lock transaction, so a storefront request before
+     * the commit could cache the old tree again.
+     *
+     * @param list<string> $layoutIds
+     */
+    private function invalidate(array $layoutIds): void
+    {
+        $this->cacheInvalidator->invalidate(array_map(static fn (string $layoutId): string => ContentSection::MAIN->buildLayoutTag($layoutId), $layoutIds));
     }
 
     private function draft(string $layoutId, string $draftId): LayoutDraft

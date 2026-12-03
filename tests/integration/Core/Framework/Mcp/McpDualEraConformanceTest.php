@@ -167,7 +167,7 @@ class McpDualEraConformanceTest extends TestCase
     {
         $tools = $this->client($endpoint, McpEra::Stateless)->toolNames();
 
-        static::assertSame($endpoint === self::ADMIN ? ['shopware-tool-search', 'shopware-mcp-feedback'] : ['shopware-tool-search'], $tools);
+        static::assertSame($endpoint === self::ADMIN ? ['shopware-mcp-feedback', 'shopware-tool-search'] : ['shopware-tool-search'], $tools);
     }
 
     #[DataProvider('endpointAndEraProvider')]

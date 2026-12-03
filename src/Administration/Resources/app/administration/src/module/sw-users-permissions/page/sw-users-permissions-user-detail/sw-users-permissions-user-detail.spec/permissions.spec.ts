@@ -23,15 +23,101 @@ describe('user detail permissions', () => {
         Shopware.Store.get('session').removeCurrentUser();
     });
 
+    /**
+     * @behavior
+     * @see adr/2026-12-03-delegated-user-management-boundary.md
+     */
     it.each([
-        { admin: false, self: false, existing: true, editor: true, credentials: false, keys: false, mcp: false },
-        { admin: false, self: true, existing: true, editor: true, credentials: true, keys: true, mcp: true },
-        { admin: true, self: false, existing: true, editor: true, credentials: true, keys: true, mcp: true },
-        { admin: false, self: false, existing: false, editor: true, credentials: true, keys: false, mcp: false },
-        { admin: true, self: false, existing: false, editor: true, credentials: true, keys: false, mcp: true },
-        { admin: false, self: true, existing: true, editor: false, credentials: false, keys: false, mcp: true },
-        { admin: true, self: false, existing: true, editor: false, credentials: false, keys: false, mcp: true },
-        { admin: false, self: false, existing: true, editor: false, credentials: false, keys: false, mcp: false },
+        {
+            admin: false,
+            self: false,
+            existing: true,
+            editor: true,
+            credentials: false,
+            keys: false,
+            mcp: false,
+            targetAdmin: false,
+        },
+        {
+            admin: false,
+            self: true,
+            existing: true,
+            editor: true,
+            credentials: true,
+            keys: true,
+            mcp: true,
+            targetAdmin: false,
+        },
+        {
+            admin: true,
+            self: false,
+            existing: true,
+            editor: true,
+            credentials: true,
+            keys: true,
+            mcp: true,
+            targetAdmin: true,
+        },
+        {
+            admin: false,
+            self: false,
+            existing: false,
+            editor: true,
+            credentials: true,
+            keys: false,
+            mcp: false,
+            targetAdmin: false,
+        },
+        {
+            admin: true,
+            self: false,
+            existing: false,
+            editor: true,
+            credentials: true,
+            keys: false,
+            mcp: true,
+            targetAdmin: false,
+        },
+        {
+            admin: false,
+            self: true,
+            existing: true,
+            editor: false,
+            credentials: false,
+            keys: false,
+            mcp: true,
+            targetAdmin: false,
+        },
+        {
+            admin: true,
+            self: false,
+            existing: true,
+            editor: false,
+            credentials: false,
+            keys: false,
+            mcp: true,
+            targetAdmin: true,
+        },
+        {
+            admin: false,
+            self: false,
+            existing: true,
+            editor: false,
+            credentials: false,
+            keys: false,
+            mcp: false,
+            targetAdmin: false,
+        },
+        {
+            admin: false,
+            self: false,
+            existing: true,
+            editor: true,
+            credentials: false,
+            keys: false,
+            mcp: false,
+            targetAdmin: true,
+        },
     ])('enforces credentials=$credentials and keys=$keys for $admin/$self/$existing/$editor', async (scenario) => {
         Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: scenario.admin } as Entity<'user'>);
         const newKey = { id: 'new-key' };
@@ -89,6 +175,7 @@ describe('user detail permissions', () => {
                     'mt-text-field': field,
                     'mt-password-field': field,
                     'sw-single-select': field,
+                    'mt-switch': field,
                     'sw-integration-mcp-allowlist': true,
                     'sw-button-process': { props: ['disabled'], template: '<button :disabled="disabled" />' },
                     'mt-button': {
@@ -110,7 +197,7 @@ describe('user detail permissions', () => {
 
         await wrapper.setData({
             userId: scenario.existing ? 'target-user' : '',
-            user: { id: 'target-user', accessKeys },
+            user: { id: 'target-user', accessKeys, admin: scenario.targetAdmin },
             currentUser: { id: scenario.self ? 'target-user' : 'current-user' },
             keyRepository: { create: () => newKey },
         });
@@ -132,7 +219,10 @@ describe('user detail permissions', () => {
         expect(wrapper.get('.sw-settings-user-detail__grid-eMail').attributes('data-help-text')).toBe(expectedHelpText);
         expect(wrapper.get('.sw-settings-user-detail__grid-password').attributes('data-help-text')).toBe(expectedHelpText);
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-username').element.disabled).toBe(
-            !scenario.editor,
+            !scenario.editor || (scenario.existing && scenario.targetAdmin && !scenario.admin),
+        );
+        expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-active').element.disabled).toBe(
+            scenario.self || !scenario.editor || (scenario.existing && scenario.targetAdmin && !scenario.admin),
         );
         // Editing another user's timezone follows the editor role, independently of personal profile access.
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-timezone').element.disabled).toBe(

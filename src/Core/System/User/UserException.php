@@ -60,7 +60,7 @@ class UserException extends HttpException
         return new self(
             Response::HTTP_FORBIDDEN,
             self::USER_CHANGE_NOT_ALLOWED,
-            'Only the user itself or an admin may change its password, email or access keys, or delete the user or its access keys.'
+            'Only the user itself or an admin may change its password, email or access keys, or delete the user or its access keys. Only an admin may change an admin user\'s username or active state.'
         );
     }
 }

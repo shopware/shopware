@@ -26,8 +26,10 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ### Delegated user profile updates
 
-Admin API callers with `user:update` can update other users' usernames and profile fields again.
+Admin API callers with `user:update` can update other users' profile fields and non-administrator usernames again.
 Changing another user's password or email still requires administrator privileges.
+Changing an existing administrator's username or active state also requires administrator privileges.
+The delegated user-management boundary is documented in [the authorization decision](adr/2026-12-03-delegated-user-management-boundary.md).
 Restrictions on deleting users and managing their access keys remain unchanged.
 The user field `lastUpdatedPasswordAt` is server-managed and write-protected.
 API clients must omit it from user write payloads.

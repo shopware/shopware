@@ -100,7 +100,7 @@
                             class="sw-settings-user-detail__grid-username"
                             :error-message="isUsernameUsed ? $t('sw-users-permissions.users.user-detail.errorUsernameUsed') : ''"
                             :error="userUsernameError"
-                            :disabled="!acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="!canEditUserAccess || undefined"
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelUsername')"
                             @update:model-value="checkUsername"
@@ -128,7 +128,7 @@
                             name="sw-field--user-active"
                             class="sw-settings-user-detail__grid-active"
                             :label="$t('sw-users-permissions.users.user-detail.labelActive')"
-                            :disabled="isCurrentUser || !acl.can('users_and_permissions.editor') || undefined"
+                            :disabled="isCurrentUser || !canEditUserAccess || undefined"
                         />
                         {% endblock %}
 

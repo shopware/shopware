@@ -185,6 +185,13 @@ export default {
             return !!this.$route.params.id && this.canEditCredentials;
         },
 
+        canEditUserAccess() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || !this.user?.admin || this.acl.isAdmin())
+            );
+        },
+
         mediaRepository() {
             return this.repositoryFactory.create('media');
         },

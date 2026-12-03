@@ -607,6 +607,90 @@ class UserControllerTest extends TestCase
         static::assertSame($original, $connection->fetchOne('SELECT last_updated_password_at FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
     }
 
+    #[DataProvider('adminAccessFields')]
+    public function testNonAdminCannotChangeAdminAccess(string $field, string|bool $value): void
+    {
+        $userId = $this->createUser(admin: true);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['user:update']);
+        $connection = static::getContainer()->get(Connection::class);
+        $original = $connection->fetchAssociative('SELECT username, active, first_name FROM user WHERE id = UNHEX(:id)', ['id' => $userId]);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['firstName' => 'Changed', $field => $value]);
+
+        $this->assertUserChangeNotAllowed();
+        static::assertSame($original, $connection->fetchAssociative('SELECT username, active, first_name FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|bool}>
+     */
+    public static function adminAccessFields(): iterable
+    {
+        yield 'username' => ['username', 'renamed-admin'];
+        yield 'active state' => ['active', false];
+    }
+
+    public function testNonAdminCanEditAdminProfileFields(): void
+    {
+        $userId = $this->createUser(admin: true);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['user:update']);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['firstName' => 'Changed', 'lastName' => 'Profile', 'timeZone' => 'Europe/Berlin']);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame(['first_name' => 'Changed', 'last_name' => 'Profile', 'time_zone' => 'Europe/Berlin'], static::getContainer()->get(Connection::class)->fetchAssociative(
+            'SELECT first_name, last_name, time_zone FROM user WHERE id = UNHEX(:id)',
+            ['id' => $userId]
+        ));
+    }
+
+    public function testNonAdminCanRenameAndDeactivateRegularUser(): void
+    {
+        $userId = $this->createUser(admin: false);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['user:update']);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['username' => 'renamed-user', 'active' => false]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        static::assertSame('renamed-user', $user->getUsername());
+        static::assertFalse($user->getActive());
+    }
+
+    public function testAdminCanRenameAndDeactivateAnotherAdmin(): void
+    {
+        $userId = $this->createUser(admin: true);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['username' => 'renamed-admin', 'active' => false]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        static::assertSame('renamed-admin', $user->getUsername());
+        static::assertFalse($user->getActive());
+    }
+
+    public function testNonAdminCannotChangeAdminAccessThroughRoleAssociation(): void
+    {
+        $userId = $this->createUser(admin: true);
+        $roleId = Uuid::randomHex();
+        static::getContainer()->get('acl_role.repository')->create([[
+            'id' => $roleId,
+            'name' => 'Managed role',
+            'users' => [['id' => $userId]],
+        ]], Context::createDefaultContext());
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['acl_role:update', 'user:update', 'acl_user_role:create']);
+
+        $browser->jsonRequest('PATCH', '/api/acl-role/' . $roleId, [
+            'users' => [['id' => $userId, 'username' => 'renamed-admin', 'active' => false]],
+        ]);
+
+        $this->assertUserChangeNotAllowed();
+        static::assertSame($userId, static::getContainer()->get(Connection::class)->fetchOne('SELECT username FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
+    }
+
     /**
      * @param array<string, list<string>>|null $allowlist
      */

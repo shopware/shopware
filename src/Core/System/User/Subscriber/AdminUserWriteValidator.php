@@ -54,31 +54,40 @@ class AdminUserWriteValidator implements EventSubscriberInterface
 
     /**
      * A non-admin may only change their own password or email, or delete their own user.
+     * An existing administrator's username and active state also require an administrator.
      */
     private function validateUsers(PreWriteValidationEvent $event, ?string $callerId): void
     {
         $userIds = [];
+        $adminAccessIds = [];
         foreach ($event->getExplicitCommandsForEntity(UserDefinition::ENTITY_NAME) as $command) {
-            if ($command instanceof UpdateCommand && !$command->hasAnyField('password', 'email')) {
-                continue;
+            $id = $command->getPrimaryKey()['id'];
+            if (!$command instanceof UpdateCommand || $command->hasAnyField('password', 'email')) {
+                $userIds[$id] = true;
             }
 
-            $userIds[] = $command->getPrimaryKey()['id'];
+            if ($command instanceof UpdateCommand && $command->hasAnyField('username', 'active')) {
+                $adminAccessIds[$id] = true;
+            }
         }
 
-        if ($userIds === []) {
+        if ($userIds === [] && $adminAccessIds === []) {
             return;
         }
 
         // only existing users count, creating a new user is not restricted here
-        $existingUserIds = $this->connection->fetchFirstColumn(
-            'SELECT id FROM `user` WHERE id IN (:userIds)',
-            ['userIds' => $userIds],
+        $existingUsers = $this->connection->fetchAllAssociative(
+            'SELECT id, admin FROM `user` WHERE id IN (:userIds)',
+            ['userIds' => array_keys($userIds + $adminAccessIds)],
             ['userIds' => ArrayParameterType::BINARY]
         );
 
-        if (array_diff($existingUserIds, [$callerId]) !== []) {
-            throw UserException::userChangeNotAllowed();
+        foreach ($existingUsers as $user) {
+            if ((isset($userIds[$user['id']]) && $user['id'] !== $callerId)
+                || (isset($adminAccessIds[$user['id']]) && (bool) $user['admin'])
+            ) {
+                throw UserException::userChangeNotAllowed();
+            }
         }
     }
 

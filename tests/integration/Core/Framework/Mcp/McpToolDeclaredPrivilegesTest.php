@@ -7,6 +7,7 @@ use Mcp\Capability\Registry\ToolReference;
 use Mcp\Schema\Tool;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;
+use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -187,6 +188,18 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         $source->setPermissions($privileges);
 
         return new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
+    }
+
+    #[After]
+    protected function emptyTheRequestStack(): void
+    {
+        $requestStack = static::getContainer()->get('request_stack');
+        \assert($requestStack instanceof RequestStack);
+
+        // The request of useContext() would otherwise stay on the stack of the shared kernel, and every later
+        // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
+        while ($requestStack->pop() !== null) {
+        }
     }
 
     /**

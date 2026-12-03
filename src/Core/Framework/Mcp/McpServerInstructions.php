@@ -36,11 +36,13 @@ final class McpServerInstructions
 
     public const STORE_API = 'This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. '
         . 'The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, '
-        . 'then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline.';
+        . 'then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline. '
+        . 'Read the resource template shopware://openapi/store/entity/{entity} for the Store API schema of an entity: the fields the Store API exposes with their types and allowed values.';
 
     public const STORE_API_STATELESS = 'This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. '
         . 'The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, '
-        . 'then call the matched tool by name. If your client only calls advertised tools, reconnect with the toolset of the match in the endpoint URL, for example ?toolsets=store-api.';
+        . 'then call the matched tool by name. If your client only calls advertised tools, reconnect with the toolset of the match in the endpoint URL, for example ?toolsets=store-api. '
+        . 'Read the resource template shopware://openapi/store/entity/{entity} for the Store API schema of an entity: the fields the Store API exposes with their types and allowed values.';
 
     private const STATELESS_TWINS = [
         self::ADMIN => self::ADMIN_STATELESS,

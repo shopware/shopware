@@ -75,6 +75,7 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
             'shopware.store_api_mcp.tool' => 'mcp.tool',
             'shopware.store_api_mcp.prompt' => 'mcp.prompt',
             'shopware.store_api_mcp.resource' => 'mcp.resource',
+            'shopware.store_api_mcp.resource_template' => 'mcp.resource_template',
         ];
 
         foreach ($tagMapping as $shopwareTag => $mcpTag) {
@@ -145,6 +146,7 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
                 'tools' => 'shopware.store_api_mcp.tool',
                 'prompts' => 'shopware.store_api_mcp.prompt',
                 'resources' => 'shopware.store_api_mcp.resource',
+                'resource_templates' => 'shopware.store_api_mcp.resource_template',
             ],
         ];
 
@@ -307,7 +309,7 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
     {
         $ids = [];
 
-        foreach (['shopware.store_api_mcp.tool', 'shopware.store_api_mcp.prompt', 'shopware.store_api_mcp.resource'] as $tag) {
+        foreach (['shopware.store_api_mcp.tool', 'shopware.store_api_mcp.prompt', 'shopware.store_api_mcp.resource', 'shopware.store_api_mcp.resource_template'] as $tag) {
             foreach (array_keys($container->findTaggedServiceIds($tag)) as $serviceId) {
                 $ids[$serviceId] = true;
             }

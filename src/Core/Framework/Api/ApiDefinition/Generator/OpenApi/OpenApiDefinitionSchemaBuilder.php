@@ -293,6 +293,20 @@ class OpenApiDefinitionSchemaBuilder
         return $schema;
     }
 
+    /**
+     * Whether the entity exposes at least one field to the given API. Entities without one have no schema.
+     */
+    public function hasApiFields(EntityDefinition $definition, bool $forSalesChannel): bool
+    {
+        foreach ($definition->getFields() as $field) {
+            if ($this->shouldFieldBeIncluded($field, $forSalesChannel)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getSchemaName(EntityDefinition $definition): string
     {
         return $this->snakeCaseToCamelCase($definition->getEntityName());

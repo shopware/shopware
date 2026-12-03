@@ -116,7 +116,7 @@ class EntitySchemaTool extends McpToolResponse
                 continue;
             }
 
-            // A translated field keeps its description, length and choices on the field of the translation definition.
+            // A translated field keeps its description, length, choices and write protection on the field of the translation definition.
             $source = $this->resolveTranslated($definition, $field);
 
             $entry = [
@@ -139,7 +139,7 @@ class EntitySchemaTool extends McpToolResponse
                 $entry['description'] = $description;
             }
 
-            if ($this->constraintResolver->isReadOnly($field)) {
+            if ($this->constraintResolver->isReadOnly($source)) {
                 $entry['readOnly'] = true;
             }
 

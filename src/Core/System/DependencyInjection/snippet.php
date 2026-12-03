@@ -180,6 +180,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.shopware_version'),
             param('shopware.translation.use_release_package'),
             service(SystemConfigService::class),
+            service('shopware.filesystem.translation'),
         ]);
 
     $services->set(TranslationLoader::class)

@@ -10,6 +10,11 @@ use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Uri;
+use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemOperator;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\UnableToReadFile;
+use League\Flysystem\UnableToWriteFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -21,6 +26,7 @@ use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -39,15 +45,19 @@ class TranslationSourceResolverTest extends TestCase
      */
     private array $requestedUrls = [];
 
-    private ArrayAdapter $cache;
+    private TagAwareAdapter $cache;
 
     private MockClock $clock;
+
+    private Filesystem $filesystem;
 
     protected function setUp(): void
     {
         $this->requestedUrls = [];
         $this->clock = new MockClock();
-        $this->cache = new ArrayAdapter(clock: $this->clock);
+        // Built like `cache.object`, whose default lifetime also applies to items without an own one
+        $this->cache = new TagAwareAdapter(new ArrayAdapter(defaultLifetime: 172800, clock: $this->clock));
+        $this->filesystem = new Filesystem(new InMemoryFilesystemAdapter());
     }
 
     public function testInstallationOnTheNewestMinorReadsTheNewestTranslations(): void
@@ -267,6 +277,70 @@ class TranslationSourceResolverTest extends TestCase
         static::assertCount(1, $this->requestedUrls);
     }
 
+    public function testInstallationBehindTheNewestMinorStaysBehindAfterACacheClearAndAFailingRequest(): void
+    {
+        $resolver = $this->createResolver('6.7.15.3', [
+            $this->manifest('6.7.16.2'),
+            new ConnectException('Connection refused', new Request('GET', self::PACKAGES_URL)),
+        ]);
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+
+        $this->cache->clear();
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertFalse($resolver->isSelectable());
+        static::assertCount(1, $this->requestedUrls);
+    }
+
+    public function testBeingBehindTheNewestMinorIsRememberedNextToTheTranslations(): void
+    {
+        $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')])->getPackage();
+
+        static::assertSame(
+            ['shopwareVersion' => '6.7.15.3', 'package' => 'v6.7.15.3'],
+            json_decode($this->filesystem->read('translation/translation-source.lock'), true, flags: \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function testInstallationOnTheNewestMinorRemembersNothing(): void
+    {
+        $this->createResolver('6.7.16.2', [$this->manifest('6.7.16.2'), new Response(404)])->getPackage();
+
+        static::assertFalse($this->filesystem->fileExists('translation/translation-source.lock'));
+    }
+
+    public function testRememberedAnswerOfAnotherShopwareVersionIsIgnored(): void
+    {
+        $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')])->getPackage();
+        $this->cache->clear();
+
+        $resolver = $this->createResolver('6.7.16.2', [$this->manifest('6.7.16.2'), new Response(404)]);
+
+        static::assertNull($resolver->getPackage());
+    }
+
+    public function testUnreadableRememberedAnswerIsAskedForAgain(): void
+    {
+        $this->filesystem->write('translation/translation-source.lock', 'no json');
+
+        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')]);
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+        static::assertCount(1, $this->requestedUrls);
+    }
+
+    public function testFilesystemThatCannotBeWrittenDoesNotBlockTheReleasePackage(): void
+    {
+        $filesystem = static::createStub(FilesystemOperator::class);
+        $filesystem->method('read')->willThrowException(UnableToReadFile::fromLocation('translation/translation-source.lock'));
+        $filesystem->method('write')->willThrowException(UnableToWriteFile::atLocation('translation/translation-source.lock'));
+
+        $resolver = $this->createResolver('6.7.15.3', [$this->manifest('6.7.16.2')], filesystem: $filesystem);
+
+        static::assertSame('v6.7.15.3', $resolver->getPackage());
+    }
+
     public function testServerErrorReadsTheNewestTranslations(): void
     {
         $resolver = $this->createResolver('6.7.15.3', [new Response(500)]);
@@ -289,6 +363,7 @@ class TranslationSourceResolverTest extends TestCase
         ?string $packagesUrl = self::PACKAGES_URL,
         ?string $filesUrl = self::FILES_URL,
         ?SystemConfigService $systemConfigService = null,
+        ?FilesystemOperator $filesystem = null,
     ): TranslationSourceResolver {
         $handler = HandlerStack::create(new MockHandler($responses));
         $handler->push(Middleware::tap(function (Request $request): void {
@@ -312,6 +387,7 @@ class TranslationSourceResolverTest extends TestCase
             $shopwareVersion,
             $releasePackageEnforced,
             $systemConfigService ?? new StaticSystemConfigService(),
+            $filesystem ?? $this->filesystem,
         );
     }
 }

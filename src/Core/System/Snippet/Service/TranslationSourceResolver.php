@@ -6,9 +6,12 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Psr7\Uri;
+use League\Flysystem\FilesystemException;
+use League\Flysystem\FilesystemOperator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -31,6 +34,8 @@ class TranslationSourceResolver
 
     private const FAILURE_CACHE_TTL = 900;
 
+    private const SOURCE_LOCK = 'translation-source.lock';
+
     private const NEWEST_TRANSLATIONS = '';
 
     public function __construct(
@@ -40,6 +45,7 @@ class TranslationSourceResolver
         private readonly string $shopwareVersion,
         private readonly bool $releasePackageEnforced,
         private readonly SystemConfigService $systemConfigService,
+        private readonly FilesystemOperator $filesystem,
     ) {
     }
 
@@ -136,6 +142,12 @@ class TranslationSourceResolver
         }
 
         $package = $this->cache->get(self::CACHE_KEY . $this->shopwareVersion, function (ItemInterface $item) use ($releasePackage): string {
+            $item->expiresAfter(self::CACHE_TTL);
+
+            if ($this->isKnownToBeBehind()) {
+                return $releasePackage;
+            }
+
             try {
                 $behind = $this->isNewerMinorReleased();
             } catch (GuzzleException) {
@@ -145,13 +157,46 @@ class TranslationSourceResolver
                 return self::NEWEST_TRANSLATIONS;
             }
 
-            // An installation behind the newest minor stays behind it, so only the other answer is asked for again
-            $item->expiresAfter($behind ? null : self::CACHE_TTL);
+            if ($behind) {
+                $this->rememberBeingBehind($releasePackage);
+            }
 
             return $behind ? $releasePackage : self::NEWEST_TRANSLATIONS;
         });
 
         return $package !== self::NEWEST_TRANSLATIONS;
+    }
+
+    /**
+     * An installation behind the newest minor stays behind it. The answer is kept next to the translations, because
+     * the cache forgets it with every cache clear and a failing check would then read the newest translations.
+     */
+    private function isKnownToBeBehind(): bool
+    {
+        try {
+            $source = json_decode($this->filesystem->read($this->getSourcePath()), true, flags: \JSON_THROW_ON_ERROR);
+        } catch (FilesystemException|\JsonException) {
+            return false;
+        }
+
+        return \is_array($source) && ($source['shopwareVersion'] ?? null) === $this->shopwareVersion;
+    }
+
+    private function rememberBeingBehind(string $releasePackage): void
+    {
+        try {
+            $this->filesystem->write($this->getSourcePath(), json_encode([
+                'shopwareVersion' => $this->shopwareVersion,
+                'package' => $releasePackage,
+            ], \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT));
+        } catch (FilesystemException) {
+            // A filesystem that cannot be written must not block translations, the cache still holds the answer
+        }
+    }
+
+    private function getSourcePath(): string
+    {
+        return Path::join(AbstractTranslationLoader::TRANSLATION_DIR, self::SOURCE_LOCK);
     }
 
     private function isNewerMinorReleased(): bool

@@ -369,6 +369,22 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 
 ## Storefront
 
+### Slider clones skip form elements in the tab order
+
+Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take `input`, `select` and `textarea` elements out of the tab order, not only links, buttons and images.
+Clones only exist for sliders with the tiny-slider option `loop` enabled.
+The new plugin option `focusableElementsSelector` holds the selector, with the default `a, button, img, input, select, textarea`.
+Plugins that put other focusable elements into slides can extend it per slider, for example for the CMS product slider:
+
+```twig
+{% block element_product_slider_slider %}
+    {% set productSliderOptions = productSliderOptions|merge({
+        focusableElementsSelector: 'a, button, img, input, select, textarea, [tabindex]'
+    }) %}
+    {{ parent() }}
+{% endblock %}
+```
+
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.

@@ -327,4 +327,50 @@ describe('BaseSliderPlugin tests', () => {
         expect(sliderElement.scrollLeft).toBe(0);
         expect(scrollEventSpy).toHaveBeenCalled();
     });
+
+    const createSliderWithClonedFormElements = (options = {}) => {
+        document.body.innerHTML = `
+            <div id="form-slider" class="base-slider js-slider-initialized" data-base-slider="true">
+                <div class="image-slider-item tns-slide-cloned">
+                    <a href="#">Link</a>
+                    <button type="button">Button</button>
+                    <input type="number" name="quantity">
+                    <select name="variant"><option>A</option></select>
+                    <textarea name="note"></textarea>
+                    <span class="custom-focusable" tabindex="0">Custom</span>
+                </div>
+                <div class="image-slider-item">
+                    <input type="number" name="quantity">
+                </div>
+            </div>
+        `;
+
+        const sliderElement = document.getElementById('form-slider');
+        const sliderInstance = new BaseSliderPlugin(sliderElement, options);
+        sliderInstance._initAccessibilityTweaks({
+            controlsContainer: null,
+            slideItems: sliderElement.querySelectorAll('.image-slider-item'),
+        }, sliderElement);
+
+        return sliderElement;
+    };
+
+    test('should remove form elements of cloned slides from the tab order', () => {
+        const sliderElement = createSliderWithClonedFormElements();
+        const clone = sliderElement.querySelector('.tns-slide-cloned');
+
+        ['a', 'button', 'input', 'select', 'textarea'].forEach((selector) => {
+            expect(clone.querySelector(selector).getAttribute('tabindex')).toBe('-1');
+        });
+        expect(clone.querySelector('.custom-focusable').getAttribute('tabindex')).toBe('0');
+        expect(sliderElement.querySelector('.image-slider-item:not(.tns-slide-cloned) input').hasAttribute('tabindex')).toBe(false);
+    });
+
+    test('should remove elements matching the focusableElementsSelector option of cloned slides from the tab order', () => {
+        const sliderElement = createSliderWithClonedFormElements({ focusableElementsSelector: '.custom-focusable' });
+        const clone = sliderElement.querySelector('.tns-slide-cloned');
+
+        expect(clone.querySelector('.custom-focusable').getAttribute('tabindex')).toBe('-1');
+        expect(clone.querySelector('input').hasAttribute('tabindex')).toBe(false);
+    });
 });

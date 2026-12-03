@@ -294,17 +294,12 @@ export default {
                 return Promise.resolve();
             }
 
-            const selectedCriteria = Criteria.fromCriteria(this.criteria);
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                selectedCriteria.setPage(1).setTerm(null);
-            }
-
             this.isLoading = true;
             return this.repository
                 .get(
                     this.value,
                     { ...this.context, inheritance: true },
-                    selectedCriteria,
+                    Criteria.fromCriteria(this.criteria).setPage(1).setTerm(null),
                     this.getCacheOptions(['selected', this.value]),
                 )
                 .then((item) => {

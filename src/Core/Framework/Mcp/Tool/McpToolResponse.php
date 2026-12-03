@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
 
 /**
@@ -164,9 +165,12 @@ abstract class McpToolResponse
     /**
      * Executes an operation within a transaction that is always rolled back (dry-run preview).
      *
-     * The context receives SKIP_TRIGGER_FLOW to prevent flows from firing during the
-     * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
-     * still enqueue invalidations that are not reverted by the DB rollback.
+     * Nothing that happens because the write succeeded may leave the transaction, see {@see DryRunScope}.
+     * The context gets {@see Context::DRY_RUN} and SKIP_TRIGGER_FLOW while the operation runs:
+     * the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow
+     * runs, the `MailSender` sends nothing, and the message bus drops every message dispatched in the meantime.
+     * Remaining limits: a listener of a pre-write event that reaches an external system directly, code that
+     * sends mail without the `MailSender` and anything the operation reads into a cache while the data is uncommitted.
      *
      * A throwable of the operation and a failed rollback become a failure.
      *
@@ -296,25 +300,23 @@ abstract class McpToolResponse
      */
     private function rolledBack(Connection $connection, Context $context, callable $operation, callable $error): McpToolResult|string
     {
-        $context->addState(Context::SKIP_TRIGGER_FLOW);
+        return DryRunScope::run($context, static function () use ($connection, $operation, $error): McpToolResult|string {
+            $connection->beginTransaction();
 
-        $connection->beginTransaction();
+            try {
+                $result = $operation();
+            } catch (\Throwable $e) {
+                $result = $error($e->getMessage());
+            }
 
-        try {
-            $result = $operation();
-        } catch (\Throwable $e) {
-            $result = $error($e->getMessage());
-        }
+            try {
+                $connection->rollBack();
+            } catch (\Throwable $rollbackException) {
+                return $error(\sprintf('Dry-run rollback failed: data may have been persisted. %s', $rollbackException->getMessage()));
+            }
 
-        $context->removeState(Context::SKIP_TRIGGER_FLOW);
-
-        try {
-            $connection->rollBack();
-        } catch (\Throwable $rollbackException) {
-            return $error(\sprintf('Dry-run rollback failed: data may have been persisted. %s', $rollbackException->getMessage()));
-        }
-
-        return $result;
+            return $result;
+        });
     }
 
     /**

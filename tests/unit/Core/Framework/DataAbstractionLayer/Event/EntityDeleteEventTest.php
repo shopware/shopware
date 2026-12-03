@@ -146,4 +146,37 @@ class EntityDeleteEventTest extends TestCase
         $event->error();
         static::assertSame(1, $callback2->counter);
     }
+
+    public function testDryRunDropsSuccessCallbacksButKeepsErrorCallbacks(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addState(Context::DRY_RUN);
+
+        $event = EntityDeleteEvent::create(WriteContext::createFromContext($context), []);
+
+        $calls = new class {
+            public int $success = 0;
+
+            public int $error = 0;
+        };
+        $successCallback = static function () use ($calls): void {
+            ++$calls->success;
+        };
+        $errorCallback = static function () use ($calls): void {
+            ++$calls->error;
+        };
+
+        $event->addSuccess(\Closure::fromCallable($successCallback));
+        $event->addError(\Closure::fromCallable($errorCallback));
+
+        $event->success();
+        static::assertSame(0, $calls->success, 'A dry-run is rolled back, so the write never becomes durable');
+
+        $event->error();
+        static::assertSame(1, $calls->error);
+
+        $context->removeState(Context::DRY_RUN);
+        $event->success();
+        static::assertSame(1, $calls->success, 'The same callbacks run once the write is no dry-run');
+    }
 }

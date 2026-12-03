@@ -77,7 +77,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         static::assertNotSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf(
             'The tool needs a privilege it does not declare: %s',
-            (string) $result->error?->message,
+            $result->error->message ?? '',
         ));
     }
 

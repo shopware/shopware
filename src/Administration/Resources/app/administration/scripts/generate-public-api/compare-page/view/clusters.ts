@@ -286,7 +286,9 @@ function findingsOf(line: ClusterLine): Finding[] {
  */
 export function narrowClusters(clusters: readonly Cluster[], keep: (finding: Finding) => boolean): Cluster[] {
     const keys = new Map(
-        clusters.flatMap(({ lines }) => lines.flatMap((line) => findingsOf(line).map((finding) => [finding, line.key] as const))),
+        clusters.flatMap(({ lines }) =>
+            lines.flatMap((line) => findingsOf(line).map((finding) => [finding, line.key] as const)),
+        ),
     );
 
     const keyOf = (line: ClusterLine): string => {

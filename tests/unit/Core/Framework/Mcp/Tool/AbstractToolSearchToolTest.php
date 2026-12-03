@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Tool\AbstractToolSearchTool;
+use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Util\Json;
@@ -67,6 +68,21 @@ class AbstractToolSearchToolTest extends TestCase
         $names = array_column(array_column($data->data, 'tool'), 'name');
 
         static::assertNotContains('shopware-tool-search', $names);
+    }
+
+    public function testSearchLeavesOutDeprecatedTools(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(self::tool(OrderStateTool::NAME, 'Deprecated, use shopware-state-transition instead. Change the state of an order.'), 'Acme\\OrderState');
+        $registry->registerTool(self::tool('shopware-state-transition', 'Move records through their state machine, for example set an order to paid.'), 'Acme\\StateTransition');
+
+        $tool = new ToolSearchTool($registry, new ToolSearch());
+
+        $data = $tool('order state');
+        $names = array_column(array_column($data->data, 'tool'), 'name');
+
+        static::assertSame(['shopware-state-transition'], $names);
+        static::assertSame(1, $data->meta['totalCandidates']);
     }
 
     public function testReturnsErrorWhenRegistryIsUnavailable(): void

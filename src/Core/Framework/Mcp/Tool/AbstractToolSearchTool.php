@@ -22,6 +22,12 @@ abstract class AbstractToolSearchTool extends McpToolResponse
 {
     final public const NAME = 'shopware-tool-search';
 
+    /**
+     * Deprecated tools stay callable by name, but search leaves them out: their name matches the words a
+     * merchant uses ("order", "state") better than their replacement does, so they would win the query.
+     */
+    final public const DEPRECATED_TOOLS = [OrderStateTool::NAME];
+
     public function __construct(
         private readonly ?RegistryInterface $registry,
         private readonly ToolSearch $search,
@@ -44,7 +50,7 @@ abstract class AbstractToolSearchTool extends McpToolResponse
         foreach ($this->registry->getTools()->references as $tool) {
             \assert($tool instanceof Tool);
 
-            if ($tool->name === self::NAME) {
+            if ($tool->name === self::NAME || \in_array($tool->name, self::DEPRECATED_TOOLS, true)) {
                 continue;
             }
 

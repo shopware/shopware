@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
  */
 #[Package('framework')]
 #[McpTool(
-    name: 'shopware-order-state',
+    name: self::NAME,
     title: 'Order State',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
     description: 'Deprecated, use shopware-state-transition instead, which also moves transactions and deliveries and every other entity with a state machine. This tool will be removed. Change the state of an order, its transactions, and/or its deliveries in one call. Looks up the order by orderNumber or orderId. Provide at least one of orderAction, transactionAction, or deliveryAction. Common actions: cancel, process, complete, reopen, paid, refund, ship, retour. Always use dryRun=true (default) to preview available transitions before executing with dryRun=false. See shopware://state-machines resource for all valid states and transitions.'
@@ -40,6 +40,8 @@ use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 #[McpToolRequires('order_delivery:update', whenArgument: 'deliveryAction', exceptDryRun: true)]
 class OrderStateTool extends McpToolResponse
 {
+    final public const NAME = 'shopware-order-state';
+
     /**
      * @internal
      */

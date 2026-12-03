@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDelete
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -250,6 +252,29 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame(['errorCode' => 'TEST__CLIENT_ERROR'], $error->details);
     }
 
+    public function testAMissingPrivilegeOfTheDalIsAMissingPrivilegeWithoutTheRawJson(): void
+    {
+        $error = $this->mapper()->map(ApiException::missingPrivileges(['product:create', 'product:update']));
+
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertSame('Missing privilege: product:create, product:update', $error->message);
+        static::assertSame(['privileges' => ['product:create', 'product:update']], $error->details);
+    }
+
+    public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void
+    {
+        $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
+        $exception = McpException::dryRunRollbackFailed($cause);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+
+        $error = $this->mapper($logger)->map($exception);
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
+        static::assertStringNotContainsString('secret_table', $error->message);
+    }
+
     public function testAnUnexpectedExceptionIsGenericAndLogged(): void
     {
         $exception = new ConnectionException(new PdoException('SQLSTATE[HY000] [2002] Connection refused to db.internal:3306', 'HY000', 2002), null);
@@ -320,13 +345,13 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame('record 2, /a: Unknown field.', $single->message);
         static::assertSame(['suggestion' => 'b'], $single->details);
 
-        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3)]);
+        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3, ['reason' => 'timestamp', 'nested' => ['a' => 1]])]);
 
         static::assertSame(McpToolError::WRITE_FAILED, $combined->code);
         static::assertSame(
             [
-                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2],
-                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3],
+                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp'],
             ],
             $combined->details['violations'],
         );

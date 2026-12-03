@@ -232,8 +232,8 @@ Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
 `shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
 A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
 An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
-A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or one of the timestamps `createdAt` and `updatedAt`.
-Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
 The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
 The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 ### Subscription IDs on `RecurringDataStruct`
@@ -784,9 +784,6 @@ The model reads stored results with `resources/read`.
 `McpToolResponse::success()` itself no longer stores anything and always returns the full data, so a tool called outside of an MCP request gets its complete result.
 The limit applies to the rendered result, the text plus `structuredContent`, and is set so that the offload point stays at about 100 KB of data.
 The linked response keeps the tool's summary, its own links, and its metadata up to 10 KB; larger metadata values are named in `_meta.omittedMeta`.
-For clients on protocol revision 2025-06-18 or later, `resources/read` of a stored result returns the plain data instead of the `{"success": true, "data": …}` envelope.
-Its metadata, such as `total`, comes with the link in the tool result.
-Clients on 2024-11-05 and 2025-03-26 keep reading the envelope.
 On 2025-06-18 and later these values cannot be fetched, because the stored result holds only the data, so tools should put large values into the data instead.
 For clients on protocol revision 2025-06-18 or later, `resources/read` of a stored result returns the plain data instead of the `{"success": true, "data": …}` envelope.
 Its metadata, such as `total`, comes with the link in the tool result.

@@ -187,6 +187,25 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         );
     }
 
+    public function testEveryClassBasedToolIsListedByNameEvenWithoutPrivileges(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestCoreTool::class, McpAnalysisTestStaticPrivilegeTool::class, McpAnalysisTestNoAttributeTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['shopware-analysis-core-tool', 'my-analysis-static-priv-tool'],
+            $container->getParameter('shopware.mcp.tool_names'),
+            'a class without #[McpTool] is no tool',
+        );
+    }
+
     public function testToolPrivilegeRulesAreEmptyWithoutPrivileges(): void
     {
         $container = $this->createContainer();

@@ -14,7 +14,7 @@ The integration allowlist, the role reference modal, `debug:mcp` and the planned
 
 Three core tools need a privilege only under a condition:
 
-- `shopware-entity-upsert` needs `create` for a record without an `id` and `update` for a record with an `id`, decided per record.
+- `shopware-entity-upsert` needs `create` for a record that does not exist yet and `update` for one that does, decided per record.
 - `shopware-order-state` needs a write privilege only for the transitions in the request, and none for a dry run.
 - `shopware-media-upload` needs `product:update` only when a `productId` is given.
 
@@ -43,8 +43,12 @@ An instance gets one of these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
 - `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
-- `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record without an `id` and `update` for one with an `id`.
-- `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
+- `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
+  A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.
+  A record whose `id` exists needs `update`.
+  The enforcer finds the existing ids with one primary key query per call on the table of the entity, limited to the live version for a versioned entity.
+  Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
+- `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`, including the existence lookup. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
 - `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
   `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
   A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
@@ -57,7 +61,9 @@ The enforced rules, with their conditions, are a separate container parameter.
 
 ### App tools
 
-The enforcer reads `<required-privileges>` from the app storage for the tool name `<app>-<tool>`.
+The enforcer treats every tool name the container compiled (the `shopware.mcp.tool_names` parameter, built by `McpToolAnalysisCompilerPass`) as a class-based tool whose rules may be empty, and every other name as an app tool.
+It reads `<required-privileges>` for an app tool from the app storage for the tool name `<app>-<tool>`.
+How a tool is handled, for example as a closure, plays no role.
 They are unconditional, as the manifest has no way to express a condition.
 
 ## Consequences

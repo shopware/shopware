@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 #[Package('framework')]
 class McpException extends HttpException
 {
+    final public const DRY_RUN_ROLLBACK_FAILED = 'MCP__DRY_RUN_ROLLBACK_FAILED';
+
     private const MCP_UNSUPPORTED_KEY_TYPE = 'MCP__UNSUPPORTED_KEY_TYPE';
     private const MCP_INVALID_CREDENTIALS = 'MCP__INVALID_CREDENTIALS';
     private const MCP_THROTTLED = 'MCP__THROTTLED';
@@ -63,6 +65,20 @@ class McpException extends HttpException
             self::MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE,
             'No OAuth protected resource metadata for "{{ resource }}": {{ reason }}',
             ['resource' => $resource, 'reason' => $previous->getMessage()],
+            $previous,
+        );
+    }
+
+    /**
+     * The message names no cause, as the rollback exception can carry SQL. The cause is the previous exception.
+     */
+    public static function dryRunRollbackFailed(\Throwable $previous): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DRY_RUN_ROLLBACK_FAILED,
+            'Dry-run rollback failed: data may have been persisted.',
+            [],
             $previous,
         );
     }

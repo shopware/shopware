@@ -21,6 +21,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -280,8 +286,8 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::WRITE_FAILED, $result->error?->code);
         static::assertSame([
-            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'operation' => 'first'],
-            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 1, 'operation' => 'second'],
+            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'suggestion' => 'name', 'operation' => 'first'],
+            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 1, 'suggestion' => 'name', 'operation' => 'second'],
         ], array_map(
             static fn (array $violation): array => array_diff_key($violation, ['message' => true]),
             $result->error->details['violations'],
@@ -368,7 +374,7 @@ class EntitySyncToolTest extends TestCase
         static::assertSame('/name', $result->error->pointer);
     }
 
-    public function testAPrivilegeTheDalDeniesIsAMissingPrivilegeAndRollsBackADryRun(): void
+    public function testAPrivilegeTheDalDeniesRollsBackADryRunAndReachesTheErrorMapper(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('rollBack');
@@ -376,11 +382,45 @@ class EntitySyncToolTest extends TestCase
         $syncService = static::createStub(SyncServiceInterface::class);
         $syncService->method('sync')->willThrowException(new MissingPrivilegeException(['product_price:create']));
 
-        $result = $this->createTool($syncService, $connection)($this->twoOperations());
+        try {
+            $this->createTool($syncService, $connection)($this->twoOperations());
+            static::fail('The missing privilege must reach the caller.');
+        } catch (MissingPrivilegeException $e) {
+            // McpToolResultReferenceHandler maps it like this.
+            $error = $this->mapper()->map($e);
+        }
 
-        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code);
-        static::assertSame(['privileges' => ['product_price:create']], $result->error->details);
-        static::assertSame('Missing privilege: product_price:create', $result->error->message);
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertSame(['privileges' => ['product_price:create']], $error->details);
+        static::assertSame('Missing privilege: product_price:create', $error->message);
+    }
+
+    public function testThePayloadIsValidatedInTheScopeTheSyncWritesWith(): void
+    {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'mcp_sync_scope_test';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+                    (new StringField('api_only', 'apiOnly'))->addFlags(new WriteProtected(Context::CRUD_API_SCOPE)),
+                ]);
+            }
+        };
+
+        $syncService = $this->createMock(SyncServiceInterface::class);
+        $syncService->expects($this->once())->method('sync')->willReturn(new SyncResult([]));
+
+        $result = $this->createTool($syncService, definition: $definition)(
+            '[{"entity":"mcp_sync_scope_test","action":"upsert","payload":[{"apiOnly":"a"}]}]',
+            false,
+        );
+
+        static::assertNull($result->error, (string) $result->error?->message);
     }
 
     public function testAnUnexpectedFailureOfADryRunStillRollsBackAndReachesTheCaller(): void

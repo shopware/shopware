@@ -466,7 +466,7 @@ Its description tells the model to use it instead of `shopware-entity-upsert` an
   A reference from one operation to a record another operation creates is therefore checked, in either order.
   `SyncService` does not dispatch the written event of a dry run (see `Context::DRY_RUN`), so listeners, indexers and cache invalidation never see rolled back data.
   Nothing is excluded per entity: a dry run is available for every entity the DAL writes in a transaction.
-- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record without an `id` and `<entity>:update` for each one with an `id`.
+- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record whose `id` is missing or does not exist yet, and `<entity>:update` for each one whose `id` exists.
   A dry run needs the same privileges as the write, so it shows permission failures.
   A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
 - **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.
@@ -506,7 +506,7 @@ Tools extending `McpToolResponse` benefit from built-in error handling:
 1. Create a class in this directory
 2. Add `#[McpTool(name: 'shopware-{tool-name}', description: '...')]` on the class
 3. If the tool only works after using another tool first, add `#[McpToolDependsOn('other-tool-name')]` (repeatable)
-4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. Still call `$this->requirePrivilegeResult()` inside `__invoke()` for actual runtime enforcement. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
+4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. The tool executor enforces it before `__invoke()`, so do not call `$this->requirePrivilegeResult()` for a privilege you declare. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
 5. Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` / `$this->errorResult()`
 6. For entity tools: validate with `$this->registry->has($entity)` before ACL checks
 7. Register in `src/Core/Framework/DependencyInjection/mcp.php` with the `mcp.tool` tag

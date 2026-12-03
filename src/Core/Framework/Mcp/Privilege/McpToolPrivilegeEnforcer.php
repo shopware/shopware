@@ -2,9 +2,15 @@
 
 namespace Shopware\Core\Framework\Mcp\Privilege;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -27,24 +33,27 @@ class McpToolPrivilegeEnforcer
 
     /**
      * @param array<string, list<PrivilegeRule>> $rules tool-name => the rules of its #[McpToolRequires] attributes
+     * @param list<string> $toolNames the names of every class-based tool, which declares its privileges on the class and may declare none
      */
     public function __construct(
         private readonly array $rules,
+        private readonly array $toolNames,
         private readonly AppMcpPrivilegeProvider $appPrivilegeProvider,
+        private readonly DefinitionInstanceRegistry $registry,
+        private readonly Connection $connection,
     ) {
     }
 
     /**
      * @param array<string, mixed> $arguments the arguments of the call as the client sent them
-     * @param bool $isAppTool whether the tool is an app tool, which declares its privileges in the app instead of on a class
      *
      * @return list<string> the privileges the call needs and the context lacks, empty if the call may run
      */
-    public function missingPrivileges(Context $context, string $toolName, array $arguments, bool $isAppTool = false): array
+    public function missingPrivileges(Context $context, string $toolName, array $arguments): array
     {
         $missing = [];
 
-        foreach ($this->requiredPrivileges($toolName, $arguments, $isAppTool) as $privilege) {
+        foreach ($this->requiredPrivileges($toolName, $arguments) as $privilege) {
             if (!$context->isAllowed($privilege)) {
                 $missing[] = $privilege;
             }
@@ -58,9 +67,10 @@ class McpToolPrivilegeEnforcer
      *
      * @return list<string>
      */
-    public function requiredPrivileges(string $toolName, array $arguments, bool $isAppTool = false): array
+    public function requiredPrivileges(string $toolName, array $arguments): array
     {
-        if ($isAppTool) {
+        // Every tool the container compiled declares its privileges on its class. Any other name is an app tool.
+        if (!isset($this->rules[$toolName]) && !\in_array($toolName, $this->toolNames, true)) {
             return array_values(array_unique($this->appPrivilegeProvider->getAppToolPrivileges()[$toolName] ?? []));
         }
 
@@ -142,7 +152,7 @@ class McpToolPrivilegeEnforcer
         $operations = $rule['operations'];
 
         if ($rule['recordsArgument'] !== null) {
-            $operations = $this->operationsOfRecords($operations, $arguments[$rule['recordsArgument']] ?? null);
+            $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null);
         }
 
         return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
@@ -185,15 +195,16 @@ class McpToolPrivilegeEnforcer
     }
 
     /**
-     * `create` is needed for a record without an `id`, `update` for one with an `id`. A call without records
-     * still needs `create`, like the tool treated it before. Records that cannot be read need every operation,
-     * the tool answers them with an invalid-arguments error afterwards.
+     * `create` is needed for a record whose id does not exist yet, which includes a record without an `id` and one
+     * with a client-generated id, `update` for a record whose id exists. A call without records still needs
+     * `create`, like the tool treated it before. Records that cannot be read need every operation, the tool
+     * answers them with an invalid-arguments error afterwards.
      *
      * @param list<string> $operations
      *
      * @return list<string>
      */
-    private function operationsOfRecords(array $operations, mixed $records): array
+    private function operationsOfRecords(array $operations, string $entity, mixed $records): array
     {
         $decoded = \is_string($records) ? json_decode($records, true) : null;
 
@@ -201,16 +212,7 @@ class McpToolPrivilegeEnforcer
             return $operations;
         }
 
-        $needsCreate = false;
-        $needsUpdate = false;
-
-        foreach (\array_is_list($decoded) ? $decoded : [$decoded] as $record) {
-            if (\is_array($record) && isset($record['id'])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
-            }
-        }
+        [$needsCreate, $needsUpdate] = $this->recordOperations($entity, \array_is_list($decoded) ? $decoded : [$decoded]);
 
         if (!$needsCreate && !$needsUpdate) {
             $needsCreate = true;
@@ -227,9 +229,47 @@ class McpToolPrivilegeEnforcer
     }
 
     /**
-     * The privileges of a batch: `delete` for a delete operation, `create` for an upsert record without an `id`
-     * and `update` for one with an `id`, on the entity of each operation. An operation without an entity, or a
-     * batch that is no valid JSON, names no privilege: the tool rejects it as invalid before it writes anything.
+     * Whether the records need `create`, because a record has no valid id or its id does not exist yet, and
+     * whether they need `update`, because the id of a record exists.
+     *
+     * @param list<mixed> $records
+     *
+     * @return array{bool, bool}
+     */
+    private function recordOperations(string $entity, array $records): array
+    {
+        $needsCreate = false;
+        $needsUpdate = false;
+        $ids = [];
+
+        foreach ($records as $record) {
+            if (\is_array($record) && isset($record['id']) && \is_string($record['id']) && Uuid::isValid($record['id'])) {
+                $ids[] = $record['id'];
+            } else {
+                $needsCreate = true;
+            }
+        }
+
+        if ($ids !== []) {
+            $existing = $this->existingIds($entity, array_values(array_unique($ids)));
+
+            foreach ($ids as $id) {
+                if (isset($existing[$id])) {
+                    $needsUpdate = true;
+                } else {
+                    $needsCreate = true;
+                }
+            }
+        }
+
+        return [$needsCreate, $needsUpdate];
+    }
+
+    /**
+     * The privileges of a batch: `delete` for a delete operation, and for an upsert record `create` when its id does
+     * not exist yet and `update` when it does, on the entity of each operation, like `recordsArgument`. An operation
+     * without an entity, or a batch that is no valid JSON, names no privilege: the tool rejects it as invalid before
+     * it writes anything.
      *
      * @param list<string> $operations the operations the instance allows
      *
@@ -242,30 +282,86 @@ class McpToolPrivilegeEnforcer
             return [];
         }
 
-        $privileges = [];
+        // Grouped by action and entity, in the order of the batch. The prefix keeps a numeric entity name a string key.
+        $groups = [];
+        $records = [];
         foreach ($decoded as $operation) {
             $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
             if (!\is_string($entity) || $entity === '') {
                 continue;
             }
 
-            if (($operation['action'] ?? null) === 'delete') {
-                $needed = ['delete'];
-            } else {
-                $rows = \is_array($operation['payload'] ?? null) ? $operation['payload'] : [];
-                $needed = [];
-                foreach ($rows as $row) {
-                    $needed[] = \is_array($row) && isset($row['id']) ? 'update' : 'create';
-                }
-            }
+            $delete = ($operation['action'] ?? null) === 'delete';
+            $group = ($delete ? 'delete:' : 'upsert:') . $entity;
+            $groups[$group] ??= [$entity, $delete];
 
-            foreach (array_unique($needed) as $needs) {
-                if (\in_array($needs, $operations, true)) {
-                    $privileges[] = $entity . ':' . $needs;
+            if (!$delete) {
+                foreach (\is_array($operation['payload'] ?? null) ? $operation['payload'] : [] as $record) {
+                    $records[$group][] = $record;
                 }
             }
         }
 
-        return array_values(array_unique($privileges));
+        $needed = [];
+        foreach ($groups as $group => [$entity, $delete]) {
+            if ($delete) {
+                $needed[] = [$entity, 'delete'];
+
+                continue;
+            }
+
+            // One existence lookup per entity, not per operation, so a batch stays one query per table.
+            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? []);
+
+            if ($needsCreate) {
+                $needed[] = [$entity, 'create'];
+            }
+
+            if ($needsUpdate) {
+                $needed[] = [$entity, 'update'];
+            }
+        }
+
+        $privileges = [];
+        foreach ($needed as [$entity, $needs]) {
+            if (\in_array($needs, $operations, true)) {
+                $privileges[] = $entity . ':' . $needs;
+            }
+        }
+
+        return $privileges;
+    }
+
+    /**
+     * @param list<string> $ids valid hex ids
+     *
+     * @return array<string, true> the given ids that exist, as keys
+     */
+    private function existingIds(string $entity, array $ids): array
+    {
+        if (!$this->registry->has($entity)) {
+            return [];
+        }
+
+        $definition = $this->registry->getByEntityName($entity);
+
+        if ($definition->getPrimaryKeys()->get('id') === null) {
+            // An entity without an `id` primary key, such as a mapping, cannot be told apart by it, so the record counts as existing.
+            return array_fill_keys($ids, true);
+        }
+
+        $query = 'SELECT LOWER(HEX(`id`)) FROM ' . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . ' WHERE `id` IN (:ids)';
+        $params = ['ids' => array_map(Uuid::fromHexToBytes(...), $ids)];
+        $types = ['ids' => ArrayParameterType::BINARY];
+
+        if ($definition->isVersionAware()) {
+            $query .= ' AND `version_id` = :version';
+            $params['version'] = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        }
+
+        /** @var list<string> $found */
+        $found = $this->connection->fetchFirstColumn($query, $params, $types);
+
+        return array_fill_keys($found, true);
     }
 }

@@ -7,7 +7,6 @@ use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\Sync\SyncBehavior;
 use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncResult;
@@ -81,7 +80,7 @@ class EntitySyncTool extends McpToolResponse
         string $operations,
         #[Schema(description: 'Run every operation in one transaction and report the result, then roll it back so nothing changes, not even when the last operation fails. Leave true first, then call again with false to write.')]
         bool $dryRun = true,
-        #[Schema(description: 'How the written data is indexed, like the "indexing-behavior" header of the sync endpoint. Leave empty to index right away. "use-queue-indexing" indexes in the background through the message queue, which makes large imports faster. "disable-indexing" is not supported. Applies to dry runs too.')]
+        #[Schema(description: 'How the written data is indexed, like the "indexing-behavior" header of the sync endpoint. Leave empty to index right away. "use-queue-indexing" indexes in the background through the message queue, which makes large imports faster. "disable-indexing" is not supported. A dry run indexes nothing.')]
         string $indexingBehavior = '',
         #[Schema(description: 'Do not trigger Flow Builder flows for these writes, like the "sw-skip-trigger-flow" header. A dry run never triggers flows.')]
         bool $skipTriggerFlow = false,
@@ -108,7 +107,11 @@ class EntitySyncTool extends McpToolResponse
             $position += \count($operation->getPayload());
         }
 
-        $invalid = $this->validatePayloads($syncOperations, $offsets, $context);
+        // In the scope the sync writes with, so a field counts as write-protected exactly when the write would reject it.
+        $invalid = $context->scope(
+            Context::CRUD_API_SCOPE,
+            fn (Context $context): ?McpToolError => $this->validatePayloads($syncOperations, $offsets, $context),
+        );
         if ($invalid !== null) {
             return new McpToolResult(error: $invalid);
         }
@@ -131,12 +134,6 @@ class EntitySyncTool extends McpToolResponse
 
         try {
             return $dryRun ? $this->executeWithDryRunResult($this->connection, $context, $sync) : $sync();
-        } catch (MissingPrivilegeException $e) {
-            // Raised by the DAL for a privilege the declaration can't see, e.g. a nested association write.
-            $decoded = json_decode($e->getMessage(), true);
-            $privileges = \is_array($decoded) && \is_array($decoded['missingPrivileges'] ?? null) ? array_values(array_filter($decoded['missingPrivileges'], \is_string(...))) : [];
-
-            return $privileges === [] ? $this->errorResult($e->getMessage(), McpToolError::MISSING_PRIVILEGE) : $this->missingPrivilegesResult($privileges);
         } catch (WriteException|WriteConstraintViolationException $e) {
             // The DAL names a field `/<operation key>/<row>/<field>`, the error names the record of the batch and the operation.
             return new McpToolResult(error: $this->errorMapper->map($e, fn (string $path): array => $this->locate($path, $offsets)));

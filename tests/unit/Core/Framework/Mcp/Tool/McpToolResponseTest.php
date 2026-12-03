@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestExceptio
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
@@ -195,15 +196,20 @@ class McpToolResponseTest extends TestCase
         static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
-    public function testDryRunReturnsAFailureOnRollbackFailureWithoutItsMessage(): void
+    public function testDryRunThrowsOnRollbackFailureWithoutItsMessageAndKeepsTheCause(): void
     {
+        $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
         $connection = static::createStub(Connection::class);
-        $connection->method('rollBack')->willThrowException(new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table'));
+        $connection->method('rollBack')->willThrowException($cause);
 
-        $result = (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
-
-        static::assertTrue($result->isError());
-        static::assertSame('Dry-run rollback failed: data may have been persisted.', $result->error->message);
+        try {
+            (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
+            static::fail('A failed rollback must reach McpToolResultReferenceHandler.');
+        } catch (McpException $thrown) {
+            static::assertSame(McpException::DRY_RUN_ROLLBACK_FAILED, $thrown->getErrorCode());
+            static::assertSame('Dry-run rollback failed: data may have been persisted.', $thrown->getMessage());
+            static::assertSame($cause, $thrown->getPrevious());
+        }
     }
 
     public function testDryRunRollsBackAndRethrowsWhenTheOperationThrows(): void

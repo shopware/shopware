@@ -32,13 +32,15 @@ use Shopware\Core\Framework\Log\Package;
  * - `exceptDryRun`: not needed while the call is a dry run, which is the default of the `dryRun` argument.
  *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
- *   or a list of records as JSON, `create` is needed when a record has no `id`, `update` when one has an `id`.
+ *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
+ *   `update` when its `id` exists. The executor looks the ids up with one query per call.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
  * - `operationsArgument` (with `entityParam` and the operations `create`, `update` and `delete`): the argument holds
  *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like
  *   the Admin API sync endpoint reads them, as a list or as an object keyed by operation name. `entityParam` then names
  *   the key that holds the entity of an operation. A delete needs `delete` on its entity, an upsert needs `create`
- *   for a record without an `id` and `update` for one with an `id`, so the batch needs the privileges of all of its operations.
+ *   and `update` per record like `recordsArgument`, so the batch needs the privileges of all of its operations.
+ *   The executor looks the ids up with one query per entity of the batch.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
  * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
  *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.

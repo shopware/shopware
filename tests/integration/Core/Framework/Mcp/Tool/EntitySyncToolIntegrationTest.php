@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -107,10 +108,16 @@ class EntitySyncToolIntegrationTest extends TestCase
             'payload' => [['id' => $this->ids->get('p1'), 'categories' => [['id' => $this->ids->get('new-category'), 'name' => 'New']]]],
         ]], \JSON_THROW_ON_ERROR);
 
-        $result = $this->tool($context)($operations);
+        try {
+            $this->tool($context)($operations);
+            static::fail('The privilege the DAL denies must reach the caller.');
+        } catch (MissingPrivilegeException $e) {
+            // McpToolResultReferenceHandler maps it like this.
+            $error = static::getContainer()->get(McpToolErrorMapper::class)->map($e);
+        }
 
-        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code);
-        static::assertStringContainsString('category:create', $result->error->message);
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertContains('category:create', $error->details['privileges'] ?? []);
         static::assertFalse($this->categoryExists($this->ids->get('new-category')));
     }
 

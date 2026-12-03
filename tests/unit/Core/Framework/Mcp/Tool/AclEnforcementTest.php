@@ -82,7 +82,7 @@ class AclEnforcementTest extends TestCase
             $this->createRegistryWithEntity(),
             $this->createDeniedContextProvider(),
             static::createStub(Connection::class),
-            new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class))),
+            new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), static::createStub(DefinitionInstanceRegistry::class)),
         );
 
         $this->assertAclDenied(($tool)('product', '{"name":"test"}'), 'product:create');

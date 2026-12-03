@@ -77,7 +77,7 @@ A field is `read_only_field` when:
 - `write_protected`: it is write-protected and the scope the tool writes with is not one of its allowed scopes. The tool writes with the scope of the request, which is `user`, so a field that only the `system` scope may set is rejected, as the DAL would reject it.
 - `computed`: the indexer or an external system fills it.
 - `runtime`: an event subscriber fills it when the entity is read.
-- `timestamp`: it is `createdAt` or `updatedAt`, which the DAL sets itself.
+- `timestamp`: it is `updatedAt`, which the DAL sets itself, or the `createdAt` of a record that already exists or of a nested record. The DAL drops it there. The `createdAt` of a top-level record that the write creates is accepted and stored.
 
 Every failure of the payload is reported, so the agent can fix all of them in one go; see below.
 

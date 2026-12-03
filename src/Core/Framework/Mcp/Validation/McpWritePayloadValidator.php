@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Mcp\Validation;
 
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
@@ -14,9 +15,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationFiel
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -31,7 +34,10 @@ use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
  * - An unknown key is {@see McpToolError::UNKNOWN_FIELD}, with the closest writable field as `details.suggestion`.
  * - A field the payload cannot set is {@see McpToolError::READ_ONLY_FIELD}, with `details.reason`: it is
  *   write-protected for the scope of the context the write runs with, computed, filled at runtime, or a
- *   timestamp the DAL maintains.
+ *   timestamp the DAL maintains. `updatedAt` is always one. `createdAt` is one on a record that exists, where the
+ *   DAL drops it, and accepted on a record that is created, where the DAL stores it. Only a top-level record has
+ *   its existence looked up, with one `searchIds` for all the ids of the write that carry a `createdAt`; the
+ *   `createdAt` of a nested record is always rejected.
  *
  * It descends into association payloads: to-one, to-many and many-to-many, `{"id": …}` references included,
  * and into `translations`, in the list form and keyed by language id or locale. A translated field is accepted
@@ -52,8 +58,10 @@ final class McpWritePayloadValidator
     /**
      * @internal
      */
-    public function __construct(private readonly McpToolErrorMapper $errorMapper)
-    {
+    public function __construct(
+        private readonly McpToolErrorMapper $errorMapper,
+        private readonly DefinitionInstanceRegistry $registry,
+    ) {
     }
 
     /**
@@ -64,6 +72,7 @@ final class McpWritePayloadValidator
     public function validate(EntityDefinition $definition, array $records, Context $context): ?McpToolError
     {
         $errors = [];
+        $existing = $this->existingIds($definition, $records, $context);
 
         foreach ($records as $index => $record) {
             if (!\is_array($record)) {
@@ -71,17 +80,93 @@ final class McpWritePayloadValidator
                 continue;
             }
 
-            $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors);
+            $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors, $this->creates($record, $existing));
         }
 
         return $errors === [] ? null : $this->errorMapper->combine($errors);
     }
 
     /**
+     * The ids of the top-level records that exist, found with one query, and only when a record carries a
+     * `createdAt`, the one key whose verdict depends on it. A definition without a single `id` as its primary key
+     * has no id to look up: its records count as existing, so their `createdAt` is rejected.
+     *
+     * @param array<array-key, mixed> $records
+     *
+     * @return array<string, true>|null null when the existence of the records is not known
+     */
+    private function existingIds(EntityDefinition $definition, array $records, Context $context): ?array
+    {
+        $ids = [];
+        $needed = false;
+
+        foreach ($records as $record) {
+            if (!\is_array($record) || !\array_key_exists('createdAt', $record)) {
+                continue;
+            }
+
+            $needed = true;
+            $id = $this->normalizeId($record['id'] ?? null);
+            if ($id !== null) {
+                $ids[$id] = $id;
+            }
+        }
+
+        if (!$needed) {
+            return [];
+        }
+
+        $primaryKeys = $definition->getPrimaryKeys();
+        if ($primaryKeys->count() !== 1 || $primaryKeys->first()?->getPropertyName() !== 'id') {
+            return null;
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $found = [];
+        foreach ($this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria(array_values($ids)), $context)->getIds() as $id) {
+            if (\is_string($id)) {
+                $found[$id] = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param array<array-key, mixed> $record
+     * @param array<string, true>|null $existing
+     */
+    private function creates(array $record, ?array $existing): bool
+    {
+        if ($existing === null) {
+            return false;
+        }
+
+        $id = $this->normalizeId($record['id'] ?? null);
+
+        return $id === null || !isset($existing[$id]);
+    }
+
+    private function normalizeId(mixed $id): ?string
+    {
+        if (!\is_string($id)) {
+            return null;
+        }
+
+        $id = strtolower(str_replace('-', '', $id));
+
+        return Uuid::isValid($id) ? $id : null;
+    }
+
+    /**
      * @param array<array-key, mixed> $record
      * @param list<McpToolError> $errors
+     * @param bool $creates whether the record is created by the write, which is when the DAL stores its `createdAt`
      */
-    private function validateRecord(EntityDefinition $definition, array $record, Context $context, string $path, ?int $recordIndex, array &$errors): void
+    private function validateRecord(EntityDefinition $definition, array $record, Context $context, string $path, ?int $recordIndex, array &$errors, bool $creates = false): void
     {
         foreach ($record as $key => $value) {
             $name = (string) $key;
@@ -91,7 +176,7 @@ final class McpWritePayloadValidator
             if ($field === null) {
                 if ($name === 'extensions' && \is_array($value)) {
                     // The DAL merges the content of `extensions` into the record before it writes it.
-                    $this->validateRecord($definition, $value, $context, $pointer, $recordIndex, $errors);
+                    $this->validateRecord($definition, $value, $context, $pointer, $recordIndex, $errors, $creates);
 
                     continue;
                 }
@@ -101,7 +186,7 @@ final class McpWritePayloadValidator
                 continue;
             }
 
-            $reason = $this->readOnlyReason($field, $context);
+            $reason = $this->readOnlyReason($field, $context, $creates);
             if ($reason !== null) {
                 $errors[] = $this->readOnlyField($definition, $name, $reason, $pointer, $recordIndex, $context);
 
@@ -163,7 +248,7 @@ final class McpWritePayloadValidator
      *
      * @return self::REASON_*|null
      */
-    private function readOnlyReason(Field $field, Context $context): ?string
+    private function readOnlyReason(Field $field, Context $context, bool $creates = false): ?string
     {
         if ($field->is(Runtime::class)) {
             return self::REASON_RUNTIME;
@@ -173,7 +258,8 @@ final class McpWritePayloadValidator
             return self::REASON_COMPUTED;
         }
 
-        if ($field instanceof CreatedAtField || $field instanceof UpdatedAtField) {
+        // The DAL stores a `createdAt` on create and drops it on update, `updatedAt` it always sets itself.
+        if ($field instanceof UpdatedAtField || ($field instanceof CreatedAtField && !$creates)) {
             return self::REASON_TIMESTAMP;
         }
 

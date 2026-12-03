@@ -322,7 +322,7 @@ class SearchKeywordUpdaterTest extends TestCase
         ]], $context);
 
         static::assertSame($keyword, $this->connection->fetchOne('SELECT keyword FROM product_search_keyword WHERE id = ?', [Uuid::fromHexToBytes($ids->get('keyword'))]));
-        $dictionary = static::getContainer()->get('product_keyword_dictionary.repository')->search(new Criteria([['id' => $ids->get('dictionary'), 'languageId' => Defaults::LANGUAGE_SYSTEM]]), $context)->first();
+        $dictionary = static::getContainer()->get('product_keyword_dictionary.repository')->search(new Criteria([['id' => $ids->get('dictionary'), 'languageId' => Defaults::LANGUAGE_SYSTEM]]), $context)->getEntities()->first();
         static::assertNotNull($dictionary);
         static::assertSame($keyword, $dictionary->get('keyword'));
         static::assertSame('b' . str_repeat('ä', 499), $dictionary->get('reversed'));

@@ -20,6 +20,15 @@ layout:
         - component: Sw:Product:Delivery
         - component: Sw:Product:VariantSelection
         - component: Sw:Grid:Container
+          # The quantity column is a share of the row, so the row needs the full width instead of the width of its content.
+          style:
+            justify-self:
+              xs: stretch
+              sm: stretch
+              md: stretch
+              lg: stretch
+              xl: stretch
+              xxl: stretch
           properties:
             gridLayout:
               lg:

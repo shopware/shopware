@@ -1,6 +1,11 @@
 import { mergeTests } from '@playwright/test';
 
 /**
+ * Account
+ */
+import { RegisterCompanyAccount } from './ShopCustomer/Account/RegisterCompanyAccount';
+
+/**
  * Account Orders
  */
 import { DownloadDigitalProductFromOrderAndExpectContentToBe } from './ShopCustomer/Account/DownloadDigitalProductFromOrder';
@@ -36,6 +41,7 @@ import { DownloadDocument } from './ShopCustomer/Product/DownloadDocument';
 import { SwitchStorefrontLanguage } from './ShopCustomer/Header/SwitchStorefrontLanguage';
 
 export const test = mergeTests(
+    RegisterCompanyAccount,
     DownloadDigitalProductFromOrderAndExpectContentToBe,
     AddPromotionCodeToCart,
     ConfirmImmediateAccessToDigitalProduct,

@@ -6,6 +6,8 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const mockHandleUpdateContent = jest.fn();
 
 async function createWrapper(props = {}, stubs = {}) {
@@ -67,7 +69,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
                 component: 'foo-bar',
                 configComponent: 'foo-bar',
                 flag: true,
-                allowedPageTypes: ['product_list'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LISTING],
                 ...parameters,
             };
         };
@@ -75,27 +77,27 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         cmsService.registerCmsElement(buildConfig('product_list_slot'));
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot2', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('product_detail_slot3', {
-                allowedPageTypes: ['product_detail'],
+                allowedPageTypes: [CMS.PAGE_TYPES.PRODUCT_DETAIL],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('landing_slot', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('example_cms_element_type', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 disabledConfigInfoTextKey: 'lorem',
                 defaultConfig: {
                     text: 'lorem',
@@ -104,7 +106,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         );
         cmsService.registerCmsElement(
             buildConfig('with_locked', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 defaultConfig: {
                     text: 'lorem',
                 },
@@ -113,13 +115,13 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         );
         cmsService.registerCmsElement(
             buildConfig('without_default_config', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 locked: false,
             }),
         );
         cmsService.registerCmsElement(
             buildConfig('with_config_and_unlocked', {
-                allowedPageTypes: ['landingpage'],
+                allowedPageTypes: [CMS.PAGE_TYPES.LANDING],
                 defaultConfig: {
                     text: 'lorem',
                 },
@@ -133,7 +135,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
         const store = Shopware.Store.get('cmsPage');
         store.resetCmsPageState();
-        store.currentPageType = 'product_list';
+        store.currentPageType = CMS.PAGE_TYPES.LISTING;
 
         const cmsElementFavorites = Shopware.Service('cmsElementFavorites');
         cmsElementFavorites.getFavoriteElementNames().forEach((favorite) => {
@@ -176,7 +178,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     it.each(['buy-box', 'product-description-reviews'])(
         'should lock %s on product detail pages without changing the slot',
         async (type) => {
-            Shopware.Store.get('cmsPage').currentPage = { type: 'product_detail' };
+            Shopware.Store.get('cmsPage').currentPage = { type: CMS.PAGE_TYPES.PRODUCT_DETAIL };
 
             const wrapper = await createWrapper({
                 element: {
@@ -228,7 +230,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
     it('should collect grouped CMS elements, depending on favorites', async () => {
         const store = Shopware.Store.get('cmsPage');
-        store.currentPageType = 'product_detail';
+        store.currentPageType = CMS.PAGE_TYPES.PRODUCT_DETAIL;
 
         const wrapper = await createWrapper();
         wrapper.vm.cmsElementFavorites.update(true, 'product_detail_slot');
@@ -482,6 +484,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         },
     );
 
+    /**
+     * Keyboard activation of CMS slot actions triggered the wrong handler and threw errors.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20858
+     */
     it.each([
         [
             'settings',
@@ -559,6 +566,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         expect(mockHandleUpdateContent).not.toHaveBeenCalled();
     });
 
+    /**
+     * Closing the CMS text settings in code mode skipped HTML validation for invalid code.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15290
+     */
     it('should not close the settings modal if handleUpdateContent returns false', async () => {
         const mockPreventClose = jest.fn(() => Promise.resolve(false));
         const wrapper = mount(await wrapTestComponent('sw-cms-slot', { sync: true }), {
@@ -597,6 +609,11 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         expect(wrapper.vm.showElementSettings).toBe(true);
     });
 
+    /**
+     * Reopening the CMS element config modal broke the text editor with errors.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15289
+     */
     it('should keep the settings modal mounted after first close and allow reopening', async () => {
         const wrapper = await createWrapper();
 

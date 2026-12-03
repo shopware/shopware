@@ -30,33 +30,56 @@ const itemMock = (options = {}) => {
 };
 
 const arPlacementOptions = [
-    { id: 'horizontal', value: 'horizontal', label: 'Horizontal' },
-    { id: 'vertical', value: 'vertical', label: 'Vertical' },
+    { id: 'horizontal', name: 'Horizontal' },
+    { id: 'vertical', name: 'Vertical' },
 ];
 const originalCreateObjectURL = window.URL.createObjectURL;
 const originalRevokeObjectURL = window.URL.revokeObjectURL;
 
+const arReadyElement = {
+    name: 'core.media.defaultEnableAugmentedReality',
+    type: 'bool',
+    config: {},
+};
+const arPlacementElement = {
+    name: 'core.media.defaultARPlacement',
+    type: 'single-select',
+    config: {
+        options: arPlacementOptions,
+    },
+};
+
+const arReadyCard = { title: {}, elements: [arReadyElement] };
+
+function mediaConfigCards(elements) {
+    return [arReadyCard, { title: {}, elements }];
+}
+
+function mediaSchema(elements) {
+    return [
+        { name: null, title: {}, cards: [arReadyCard] },
+        { name: 'spatial', title: {}, cards: [{ title: {}, elements }] },
+    ];
+}
+
 /**
- * The real service on a stubbed HTTP client, so the component's `getConfig()` call reaches its deprecation.
+ * Answers both system config routes with the `core.media` elements behind the first card and tab,
+ * in the shape of each route.
  */
-function createSystemConfigApiService() {
-    const httpClient = {
-        get: () =>
+function createSystemConfigHttpClient(elements = [arPlacementElement]) {
+    return {
+        get: jest.fn((url) =>
             Promise.resolve({
-                data: [
-                    {
-                        elements: [
-                            {
-                                name: 'core.media.defaultARPlacement',
-                                config: {
-                                    options: arPlacementOptions,
-                                },
-                            },
-                        ],
-                    },
-                ],
+                data: url === '_action/system-config/get-schema' ? mediaSchema(elements) : mediaConfigCards(elements),
             }),
+        ),
     };
+}
+
+/**
+ * The real service on a stubbed HTTP client, so a `getConfig()` call reaches its deprecation.
+ */
+function createSystemConfigApiService(httpClient = createSystemConfigHttpClient()) {
     const service = new SystemConfigApiService(httpClient, { getToken: () => 'token' });
     service.getValues = () => {
         return Promise.resolve({
@@ -67,7 +90,23 @@ function createSystemConfigApiService() {
     return service;
 }
 
-async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaRepositoryProvideFunctions = {}) {
+/**
+ * Overrides `getConfig()` the way an extension would, delegating to the original.
+ */
+function overrideGetConfig(service) {
+    service.getConfig = function getConfig(domain) {
+        return SystemConfigApiService.prototype.getConfig.call(this, domain);
+    };
+
+    return service;
+}
+
+async function createWrapper(
+    itemMockOptions,
+    mediaServiceFunctions = {},
+    mediaRepositoryProvideFunctions = {},
+    systemConfigApiService = createSystemConfigApiService(),
+) {
     return mount(await wrapTestComponent('sw-media-quickinfo', { sync: true }), {
         global: {
             mocks: {
@@ -90,7 +129,7 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         ...mediaRepositoryProvideFunctions,
                     }),
                 },
-                systemConfigApiService: createSystemConfigApiService(),
+                systemConfigApiService,
                 mediaService: {
                     renameMedia: () => Promise.resolve(),
                     prepareDownloadMedia: jest.fn(),
@@ -227,13 +266,75 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         Shopware.Store.get('actionButtons').buttons = [];
     });
 
-    it('should load the AR placement options from the media system config', async () => {
-        const getConfig = jest.spyOn(SystemConfigApiService.prototype, 'getConfig');
-
-        await createWrapper();
+    async function openArPlacementSelect(systemConfigApiService) {
+        const wrapper = await createWrapper(
+            {
+                fileName: 'smth.glb',
+                mimeType: 'model/gltf-binary',
+                url: 'http://shopware.example.com/media/file/2b71335f118c4940b425c55352e69e44/media-1-three-d.glb',
+            },
+            {},
+            {
+                get: () => Promise.resolve({ config: { spatial: { arReady: true } } }),
+            },
+            systemConfigApiService,
+        );
         await flushPromises();
 
-        expect(getConfig).toHaveBeenCalledWith('core.media');
+        await wrapper.find('.mt-select__selection').trigger('click');
+
+        return wrapper;
+    }
+
+    function arPlacementResults(wrapper) {
+        return wrapper.findAll('.mt-select-result').map((result) => result.text());
+    }
+
+    it('should load the AR placement options from the schema', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(httpClient));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/get-schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it('should offer no AR placement options when the media system config has no placement field', async () => {
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(createSystemConfigHttpClient([])));
+
+        expect(arPlacementResults(wrapper)).toHaveLength(0);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed together with systemConfigApiService.getConfig().
+    it.deprecated('v6.8.0.0')('should load the AR placement options through an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/get-schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should ignore an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
     });
 
     it('should not be able to delete', async () => {

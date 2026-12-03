@@ -191,7 +191,7 @@
     "eslint-plugin-vuejs-accessibility": "2.4.1",
     "espree": "11.2.0",
     "fallow": "3.34.1",
-    "glob": "14.0.3",
+    "glob": "14.0.7",
     "globals": "15.15.0",
     "jest": "30.2.0",
     "jest-environment-jsdom": "30.2.0",
@@ -254,8 +254,8 @@
     "fflate": "0.8.3",
     "flatted": "3.4.2",
     "form-data": "4.0.6",
-    "glob": "14.0.3",
-    "minimatch": "11.0.4",
+    "glob": "14.0.7",
+    "minimatch": "11.0.10",
     "immutable": "4.3.9",
     "js-cookie": "3.0.8",
     "js-yaml": "4.3.2",
@@ -266,9 +266,9 @@
     "micromatch": "4.0.8",
     "nanoid@^3.3.16": "3.3.18",
     "nanoid@^5.0.7": "5.1.16",
-    "ws": "8.21.0",
+    "ws": "8.23.1",
     "lighthouse": {
-      "ws": "7.5.11"
+      "ws": "7.5.14"
     },
     "test-exclude": "7.0.1",
     "@sentry/node": "10.54.0",

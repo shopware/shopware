@@ -48,7 +48,7 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
     name: 'shopware-entity-sync',
     title: 'Entity Sync',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Bulk write: run many upsert and delete operations, on one or several entities, in a single call, the same way as the Admin API sync endpoint. Use this, NOT shopware-entity-upsert or shopware-entity-delete, for imports and bulk changes (prices or stock of many products, many records at once), and when creates, updates and deletes on different entities belong to one change, e.g. replacing the categories of many products. For one or a few records of one entity, shopware-entity-upsert and shopware-entity-delete are simpler. Always use dryRun=true (default) first: it runs every operation in one transaction and rolls it back, reports for each record whether it would be inserted, updated or deleted, checks references between the operations of the batch, and changes nothing. A field an entity does not have, or one that cannot be written, fails the call with the operation, the record and the field. Then call again with dryRun=false. Many-to-many links are removed by a delete on the mapping entity, e.g. "product_category" with payload [{"productId":"...","categoryId":"..."}].'
+    description: 'Bulk write: run many upsert and delete operations, on one or several entities, in a single call, the same way as the Admin API sync endpoint. Use this, NOT shopware-entity-upsert or shopware-entity-delete, for imports and bulk changes (many records at once), and when creates, updates and deletes on different entities belong to one change, e.g. replacing the categories of many products. For one or a few records of one entity, shopware-entity-upsert and shopware-entity-delete are simpler. Always use dryRun=true (default) first: it runs every operation in one transaction and rolls it back, reports for each record whether it would be inserted, updated or deleted, checks references between the operations of the batch, and changes nothing. A field an entity does not have, or one that cannot be written, fails the call with the operation, the record and the field. Then call again with dryRun=false. Many-to-many links are removed by a delete on the mapping entity, e.g. "product_category" with payload [{"productId":"...","categoryId":"..."}].'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
@@ -257,7 +257,13 @@ class EntitySyncTool extends McpToolResponse
 
             $entity = $syncOperation->getEntity();
             if (!$this->registry->has($entity)) {
-                return $this->errorResult(\sprintf('Operation "%s": entity "%s" not found. Use the shopware://entities resource for available entity names.', $operationKey, $entity), McpToolError::INVALID_ARGUMENTS, ['operation' => $operationKey]);
+                $suggestion = McpUnknownEntity::suggest($this->registry, $entity);
+
+                return $this->errorResult(
+                    \sprintf('Operation "%s": %s', $operationKey, McpUnknownEntity::message($entity, $suggestion)),
+                    McpToolError::INVALID_ARGUMENTS,
+                    ['operation' => $operationKey] + ($suggestion === null ? [] : ['suggestion' => $suggestion]),
+                );
             }
 
             foreach ($syncOperation->getPayload() as $row) {

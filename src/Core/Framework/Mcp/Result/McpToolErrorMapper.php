@@ -33,8 +33,8 @@ use Symfony\Component\Validator\Constraints\NotNull;
  * {@see McpToolError::INTERNAL_ERROR} without its message, and is logged on the `mcp` channel.
  *
  * A write that fails for several records or fields yields one error with the code
- * {@see McpToolError::WRITE_FAILED} and every failure under `details.violations`; a single failure is the
- * error itself.
+ * {@see McpToolError::WRITE_FAILED} and every failure under `details.violations`, with the scalar entries of its
+ * own details such as `suggestion` or `reason`; a single failure is the error itself.
  */
 #[Package('framework')]
 final class McpToolErrorMapper
@@ -84,7 +84,10 @@ final class McpToolErrorMapper
                 'message' => $error->message,
                 'pointer' => $error->pointer,
                 'recordIndex' => $error->recordIndex,
-            ], static fn (mixed $value): bool => $value !== null);
+            ], static fn (mixed $value): bool => $value !== null) + array_filter(
+                $error->details,
+                static fn (mixed $value): bool => \is_scalar($value),
+            );
         }
 
         $details = ['violations' => $violations];

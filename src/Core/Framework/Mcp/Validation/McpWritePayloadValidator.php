@@ -37,7 +37,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *   timestamp the DAL maintains. `updatedAt` is always one. `createdAt` is one on a record that exists, where the
  *   DAL drops it, and accepted on a record that is created, where the DAL stores it. Only a top-level record has
  *   its existence looked up, with one `searchIds` for all the ids of the write that carry a `createdAt`; the
- *   `createdAt` of a nested record is always rejected.
+ *   `createdAt` of a nested record is always rejected. A record whose id an earlier record of the same write
+ * already carries is an update, as the DAL sees the queued insert, so its `createdAt` is rejected too.
  *
  * It descends into association payloads: to-one, to-many and many-to-many, `{"id": …}` references included,
  * and into `translations`, in the list form and keyed by language id or locale. A translated field is accepted
@@ -73,6 +74,7 @@ final class McpWritePayloadValidator
     {
         $errors = [];
         $existing = $this->existingIds($definition, $records, $context);
+        $seen = [];
 
         foreach ($records as $index => $record) {
             if (!\is_array($record)) {
@@ -80,7 +82,16 @@ final class McpWritePayloadValidator
                 continue;
             }
 
-            $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors, $this->creates($record, $existing));
+            $creates = $this->creates($record, $existing);
+            $id = $this->normalizeId($record['id'] ?? null);
+            if ($id !== null) {
+                // The DAL looks a record up among the commands it already queued: a second record with the id of
+                // the first one updates it, and the DAL drops its `createdAt`.
+                $creates = $creates && !isset($seen[$id]);
+                $seen[$id] = true;
+            }
+
+            $this->validateRecord($definition, $record, $context, '', \is_int($index) ? $index : null, $errors, $creates);
         }
 
         return $errors === [] ? null : $this->errorMapper->combine($errors);

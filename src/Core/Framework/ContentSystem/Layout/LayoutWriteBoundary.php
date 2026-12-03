@@ -10,8 +10,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * The single place a layout write is admitted. Every tree on its way into `content_layout` passes through
- * {@see apply()}, whichever route built it — the mutations, a plain DAL write, the Sync API, an import or a
- * fixture — so a rule about what a stored tree looks like is stated once here instead of once per route.
+ * {@see apply()}, whichever route built it — the mutations, the layout write route, a plain DAL write, an
+ * import or a fixture — so a rule about what a stored tree looks like is stated once here instead of once per route.
  *
  * A forest that repeats an element id is rejected before anything is rebuilt: a stored tree addresses its
  * elements by id, so every consumer after this one would pick one of the two nodes. Three passes then run in a

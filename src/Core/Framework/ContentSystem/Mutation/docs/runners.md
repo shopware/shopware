@@ -60,12 +60,11 @@ The live `layout` column is not written; publishing is what enforces resolvabili
 A rejected operation or admission appends nothing and leaves the head where it was.
 `mutateDraft()` returns a `DraftMutationResult` with the `MutationResult` of the stored head tree and the moved draft.
 
-### Interim limitations
+### Writes outside the revision service
 
-1. Until the `layout` field is write-protected, a DAL write of the column takes neither the lock nor a token, so it overwrites a
-   persisted mutation that committed after the writer loaded the layout, and neither side gets an error.
-   The revision graph only detects such a write: the next revision write adopts the column as the live revision, a live token
-   read before it is a `409`, and drafts opened before it can no longer be published, see `LayoutRevisionService::reconcile()`.
+The `layout` field is `WriteProtected` to `LayoutRevisionService::WRITE_SCOPE` and the system scope, so no API client writes it past the lock and the token.
+A system-scope DAL write, for example a clone, and raw SQL still do.
+The revision graph detects such a write: the next revision write adopts the column as the live revision, a live token read before it is a `409`, and drafts opened before it can no longer be published, see `LayoutRevisionService::reconcile()`.
 
 ## MutationResult assembly
 

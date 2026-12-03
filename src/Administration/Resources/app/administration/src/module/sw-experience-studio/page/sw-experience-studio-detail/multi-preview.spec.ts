@@ -12,7 +12,7 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
         rootSource: 'product',
         layout: [{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Original copy' } }],
     });
-    const save = jest.fn().mockResolvedValue(undefined);
+    const save = jest.fn(([row]: Array<{ id: string }>) => Promise.resolve({ [row.id]: 'written' }));
     const get = jest.fn(() =>
         Promise.resolve(new Entity(layout.id, 'content_layout', Shopware.Utils.object.cloneDeep(layout.getDraft()))),
     );
@@ -80,7 +80,8 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                             privilege === 'experience_studio.viewer' ||
                             (role === 'editor' && privilege === 'experience_studio.editor'),
                     },
-                    repositoryFactory: { create: () => ({ save, get }) },
+                    repositoryFactory: { create: () => ({ get }) },
+                    contentSystemLayoutWriteService: { write: save, liveRevisionId: () => Promise.resolve('live') },
                 },
                 mocks: { $route: { params: {} } },
                 stubs: {

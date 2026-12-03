@@ -446,9 +446,10 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * The `layout` column is also written outside publishing: live persisted mutations, the Sync API, migrations. A
-     * column that no longer holds the live revision's tree becomes the live revision, so a new draft
-     * starts from the live state and publishing a draft opened before that write fails instead of reverting it.
+     * The `layout` field is write-protected to this service's scope and the system scope, so a system-scope write
+     * (a clone, a migration, an extension) or raw SQL still bypasses the revision graph. A column that no longer holds
+     * the live revision's tree becomes the live revision, so a new draft starts from the live state and publishing a
+     * draft opened before that write fails instead of reverting it.
      * The revision id is derived from the content, so the column's state is one revision however often it is read.
      * A first adoption dates from the row's last write; a later one from now, because a raw SQL write leaves
      * `updated_at` at the previous publish and would date the adopted state before the revision it replaced.

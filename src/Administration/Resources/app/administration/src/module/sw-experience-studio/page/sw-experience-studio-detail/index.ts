@@ -263,10 +263,11 @@ type ExperienceStudioDetailState = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: {
+        repositoryFactory: 'repositoryFactory',
+        acl: 'acl',
+        contentSystemLayoutWriteService: { default: undefined },
+    },
 
     mixins: [
         Mixin.getByName('notification'),
@@ -340,7 +341,10 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Store.get('experienceStudioWorkspace' as never) as ExperienceStudioWorkspaceStore;
         },
         layoutRepository(): ContentLayoutRepository {
-            return createContentLayoutRepository(this.repositoryFactory.create('content_layout'));
+            return createContentLayoutRepository(
+                this.repositoryFactory.create('content_layout'),
+                this.contentSystemLayoutWriteService,
+            );
         },
 
         salesChannelRepository(): Repository<'sales_channel'> {
@@ -2935,16 +2939,12 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 openLayout.layout.layout = cloneDeep(openLayout.layout.layout);
                 const savedState = this.serializeLayoutState(openLayout.layout);
-                const savedDraft = cloneDeep(openLayout.layout.getDraft());
                 await this.layoutRepository.save(openLayout.layout, Shopware.Context.api);
                 openLayout.savedState = savedState;
                 openLayout.isNew = false;
                 if (this.activeLayoutId === layoutId) {
                     this.showDiagnostics = false;
                 }
-                // The write succeeded even if reloading fails; subsequent edits must use PATCH.
-                openLayout.layout._isNew = false;
-                Object.assign(openLayout.layout.getOrigin(), savedDraft);
                 await this.reloadSavedLayout(openLayout, savedState);
                 if (this.workspaceStore?.activeWorkspace) {
                     void this.scheduleWorkspaceSetup();
@@ -2986,6 +2986,8 @@ export default Shopware.Component.wrapComponentConfig({
                         Object.assign(reloaded, { [key]: current[key] });
                     }
                 }
+                // A write between the save and this reload must conflict on the next save, not be overwritten by it.
+                reloaded.liveRevisionId = openLayout.layout.liveRevisionId;
                 openLayout.layout = reloaded;
                 if (this.activeLayoutId === openLayout.id) {
                     this.layout = reloaded;

@@ -6,7 +6,7 @@ The assignment type-match guarantees that a served layout is resolvable only whi
 
 ## Writes that skip the gate
 
-`LayoutGate::SKIP_VALIDATION_STATE`, added to the write `Context` via `Context::addState`, makes `ContentLayoutWriteValidator` and `ContentLayoutAssignmentWriteValidator` return early. It is meant for a trusted bulk import that has pre-validated its layouts. No in-repo path sets it: migrations write raw SQL through `Connection`, and the Sync API does not set it.
+`LayoutGate::SKIP_VALIDATION_STATE`, added to the write `Context` via `Context::addState`, makes `ContentLayoutWriteValidator` and `ContentLayoutAssignmentWriteValidator` return early. It is meant for a trusted bulk import that has pre-validated its layouts. No in-repo path sets it: migrations write raw SQL through `Connection`, and the layout write route does not set it.
 
 A write with a constraint-level defect never reaches the gate. `EntityWriter::upsert()` throws field-serializer constraint errors before `PreWriteValidationEvent` is raised. A payload that trips a `Layout/Codec/StoredTreeConstraints` constraint (for example an unknown option) therefore fails with that constraint error alone and no diagnostics violations. This DAL ordering is outside the module.
 

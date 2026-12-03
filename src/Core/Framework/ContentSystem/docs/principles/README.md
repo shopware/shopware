@@ -51,7 +51,7 @@ In this module, "context" is the per-element delivery map. In the platform, `Con
 
 ```mermaid
 graph LR
-    W(["Layout write<br/>Admin API, Sync API, DAL"])
+    W(["Layout write<br/>layout write route, mutations, publish, system-scope DAL"])
     WB["Write boundary<br/>LayoutWriteBoundary::apply()"]
     WG{{"Write gate<br/>LayoutGate, StoredTreeConstraints"}}
     SF[("Stored forest<br/>StoredElement")]

@@ -21,7 +21,7 @@ A fresh insert with a required `resolvedBy` reference and no compatible mapping 
 A draft is a named pointer into the layout's revision graph (`Layout/Revision/LayoutRevisionService`); a layout can have several at once.
 `Api/ContentLayoutDraftController` manages them; every draft response carries the draft as `{id, name, baseRevisionId, headRevisionId, liveAtOpenRevisionId, createdAt, createdById, updatedAt}`.
 `baseRevisionId` is the revision the draft was opened from and `liveAtOpenRevisionId` the revision live at that moment; they differ only for a rollback or a draft branched from another draft's head.
-Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the binding answer is the `409` on publish, because a layout write that bypassed publishing moves live only at the next draft write.
+Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the binding answer is the `409` on publish, because a system-scope write of the column moves live only at the next revision write.
 
 | Route                                                    | Body                         | ACL                     | Response                  |
 |----------------------------------------------------------|------------------------------|-------------------------|---------------------------|
@@ -59,6 +59,8 @@ Compaction runs under the layout row lock, so no job is needed and an untouched 
 ## Live writes
 
 `Api/ContentLayoutWriteController` writes the `layout` column for API clients through `LayoutRevisionService::write()`.
+It is their only way to write it: the field is `WriteProtected`, so the CRUD route and the Sync API reject a `layout` value and still write the other fields.
+A clone through the DAL keeps the tree, and its first write names the revision `live-revision` reports for it.
 
 | Route                                                         | Body     | ACL                     | Response              |
 |---------------------------------------------------------------|----------|-------------------------|-----------------------|

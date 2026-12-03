@@ -32,8 +32,8 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
     layouts.forEach((layout) => {
         layout.layout[0].properties.text = 'Edited';
     });
-    const save = jest.fn((layout: { id: string }) =>
-        layout.id === failedLayoutId ? Promise.reject(new Error('Save failed')) : Promise.resolve(),
+    const save = jest.fn(([row]: Array<{ id: string }>) =>
+        row.id === failedLayoutId ? Promise.reject(new Error('Save failed')) : Promise.resolve({ [row.id]: 'written' }),
     );
     const get = jest.fn((id: string) => {
         const layout = layouts.find((item) => item.id === id);
@@ -71,7 +71,8 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
             }),
             global: {
                 provide: {
-                    repositoryFactory: { create: () => ({ save, get }) },
+                    repositoryFactory: { create: () => ({ get }) },
+                    contentSystemLayoutWriteService: { write: save, liveRevisionId: () => Promise.resolve('live') },
                     acl: { can: () => true },
                 },
                 mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'about' } } },
@@ -133,7 +134,7 @@ describe('layout change review integration', () => {
         await getPanel().get('.sw-experience-studio-toolbar__review-footer button').trigger('click');
         await flushPromises();
 
-        expect(view.save.mock.calls.map(([layout]) => layout.id)).toEqual(['faq']);
+        expect(view.save.mock.calls.map(([[row]]) => row.id)).toEqual(['faq']);
         expect(view.wrapper.find('.sw-experience-studio-toolbar__change-count').exists()).toBe(false);
         expect(view.wrapper.get('.sw-experience-studio-toolbar__review-trigger').attributes('aria-expanded')).toBe('false');
     });
@@ -157,7 +158,7 @@ describe('layout change review integration', () => {
         await getPanel().get('.sw-experience-studio-toolbar__review-footer button').trigger('click');
         await flushPromises();
 
-        expect(view.save.mock.calls.map(([layout]) => layout.id)).toEqual(['about', 'faq']);
+        expect(view.save.mock.calls.map(([[row]]) => row.id)).toEqual(['about', 'faq']);
         expect(view.wrapper.get('.sw-experience-studio-toolbar__change-count').text()).toBe('1');
         expect(getPanel().findAll('li')).toHaveLength(1);
         expect(getPanel().get('.sw-experience-studio-toolbar__changed-layout-name').text()).toBe('FAQ');

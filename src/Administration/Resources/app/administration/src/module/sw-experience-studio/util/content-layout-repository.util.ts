@@ -1,15 +1,19 @@
 import type CriteriaType from 'src/core/data/criteria.data';
 import type Repository from 'src/core/data/repository.data';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
+import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 
 /**
- * A `content_layout` entity whose `layout` field carries the canonical element type.
+ * A `content_layout` entity whose `layout` field carries the canonical element type. `liveRevisionId` is the live
+ * revision the next save replaces, read before the entity so a write in between is a conflict rather than lost;
+ * without one the save creates the layout.
  *
  * @private
  * @sw-package discovery
  */
 export type ContentLayoutEntity = Omit<Entity<'content_layout'>, 'layout'> & {
     layout: ContentElementNode[];
+    liveRevisionId?: string | null;
 };
 
 /**
@@ -24,31 +28,67 @@ export type ContentLayoutRepository = {
 };
 
 /**
- * The single typed entry point for `content_layout` reads. The generated entity schema types the
- * `layout` field as `Array<unknown>`; this wrapper is the one place that names it as element nodes,
- * so no caller has to cast.
+ * The single typed entry point for `content_layout`. The generated entity schema types the `layout` field as
+ * `Array<unknown>`; this wrapper is the one place that names it as element nodes, so no caller has to cast.
+ * It saves through the layout write route, because the entity repository cannot write the `layout` field.
+ * A search carries live revisions only for the ids its criteria names.
  *
  * @private
  * @sw-package discovery
  */
-export function createContentLayoutRepository(repository: Repository<'content_layout'>): ContentLayoutRepository {
+export function createContentLayoutRepository(
+    repository: Repository<'content_layout'>,
+    writeService: ContentSystemLayoutWriteApiService = Shopware.Service('contentSystemLayoutWriteService'),
+): ContentLayoutRepository {
+    const liveRevisionId = async (id: string): Promise<string | null> => {
+        try {
+            return await writeService.liveRevisionId(id);
+        } catch (error) {
+            if ((error as { response?: { status?: number } }).response?.status === 404) {
+                return null;
+            }
+
+            throw error;
+        }
+    };
+
     return {
         create(context: apiContext): ContentLayoutEntity {
-            return repository.create(context) as ContentLayoutEntity;
+            return Object.assign(repository.create(context) as ContentLayoutEntity, { liveRevisionId: null });
         },
 
         async get(id: string, context: apiContext, criteria: CriteriaType): Promise<ContentLayoutEntity | null> {
+            const revision = await liveRevisionId(id);
             const entity = await repository.get(id as EntityKey<'content_layout'>, context, criteria);
 
-            return entity ? validateContentLayout(entity) : null;
+            return entity ? Object.assign(validateContentLayout(entity), { liveRevisionId: revision }) : null;
         },
 
         async search(criteria: CriteriaType, context: apiContext): Promise<ContentLayoutEntity[]> {
-            return Array.from(await repository.search(criteria, context), validateContentLayout);
+            const revisions = new Map(
+                await Promise.all((criteria.ids ?? []).map(async (id) => [id, await liveRevisionId(id)] as const)),
+            );
+
+            return Array.from(await repository.search(criteria, context), (entity) =>
+                Object.assign(validateContentLayout(entity), { liveRevisionId: revisions.get(entity.id) ?? null }),
+            );
         },
 
-        async save(layout: ContentLayoutEntity, context: apiContext): Promise<void> {
-            await repository.save(layout, context);
+        async save(layout: ContentLayoutEntity): Promise<void> {
+            const expectedHeadRevisionId = layout.liveRevisionId ?? null;
+            const written = await writeService.write([
+                {
+                    id: layout.id,
+                    expectedHeadRevisionId,
+                    layout: layout.layout,
+                    fields:
+                        expectedHeadRevisionId === null
+                            ? { name: layout.name, version: layout.version, rootSource: layout.rootSource }
+                            : { name: layout.name, version: layout.version },
+                },
+            ]);
+
+            layout.liveRevisionId = written[layout.id];
         },
     };
 }

@@ -56,16 +56,15 @@ class DefaultMappingCreationTest extends TestCase
     }
 
     #[DataProvider('directWritePaths')]
-    public function testDirectCreationSeedsStoredDefaultsWithoutInventingMappings(bool $sync): void
+    public function testDirectCreationSeedsStoredDefaultsWithoutInventingMappings(bool $writeRoute): void
     {
         $id = Uuid::randomHex();
         $payload = $this->layoutPayload($id, [['id' => 'product-price', 'component' => self::COMPONENT]]);
 
-        if ($sync) {
-            $this->getBrowser()->jsonRequest('POST', '/api/_action/sync', [[
-                'action' => 'upsert',
-                'entity' => 'content_layout',
-                'payload' => [$payload],
+        if ($writeRoute) {
+            $fields = array_diff_key($payload, ['id' => true, 'layout' => true]);
+            $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [
+                ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => $payload['layout'], 'fields' => $fields],
             ]]);
             $response = $this->getBrowser()->getResponse();
             static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
@@ -84,7 +83,7 @@ class DefaultMappingCreationTest extends TestCase
     public static function directWritePaths(): iterable
     {
         yield 'plain DAL creation' => [false];
-        yield 'Sync API creation' => [true];
+        yield 'layout write route creation' => [true];
     }
 
     public function testPersistedInsertionSeedsTheRootMapping(): void

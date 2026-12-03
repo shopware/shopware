@@ -5,13 +5,13 @@ namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Binding;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Api\Controller\SyncController;
 use Shopware\Core\Framework\ContentSystem\Binding\AttributionReconciler;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -122,8 +122,8 @@ class BindingAttributionPersistenceTest extends TestCase
         static::assertSame('somethingElse', $requirement->config->property);
     }
 
-    #[TestDox('drops attribution at the write seam once the wiring is edited away from the specification, through the Sync API')]
-    public function testReconciliationDropsAttributionAfterSyncApiWiringEdit(): void
+    #[TestDox('drops attribution at the write seam once the wiring is edited away from the specification, through the layout write route')]
+    public function testReconciliationDropsAttributionAfterWriteRouteWiringEdit(): void
     {
         $context = Context::createDefaultContext();
         $layoutId = $this->ids->get('layout');
@@ -137,16 +137,11 @@ class BindingAttributionPersistenceTest extends TestCase
             'layout' => [$this->boundImageElement($elementId)],
         ]], $context);
 
-        $this->getBrowser()->request('POST', '/api/_action/sync', [], [], [], json_encode([
-            [
-                'action' => SyncController::ACTION_UPSERT,
-                'entity' => 'content_layout',
-                'payload' => [[
-                    'id' => $layoutId,
-                    'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
-                ]],
-            ],
-        ], \JSON_THROW_ON_ERROR));
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [[
+            'id' => $layoutId,
+            'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
+            'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
+        ]]]);
 
         $response = $this->getBrowser()->getResponse();
         static::assertSame(200, $response->getStatusCode(), (string) $response->getContent());

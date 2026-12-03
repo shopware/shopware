@@ -120,7 +120,7 @@ describe('frame layout translation panel', () => {
         await flushPromises();
 
         expect(view.save).toHaveBeenCalledTimes(1);
-        expect(view.save).toHaveBeenCalledWith(expect.objectContaining({ layout: original }), Shopware.Context.api);
+        expect(view.save).toHaveBeenCalledWith([expect.objectContaining({ layout: original })]);
         expect(view.layout.layout).toEqual(original);
     });
 

@@ -112,6 +112,64 @@ class ContentLayoutWriteControllerTest extends TestCase
         yield 'a row with an unknown field' => [[...$valid, 'expectedVersion' => 'x']];
     }
 
+    /**
+     * @param \Closure(string): array{string, string, array<mixed>} $request
+     */
+    #[DataProvider('entityApiWrites')]
+    #[TestDox('$_dataName cannot write a layout tree and writes nothing')]
+    public function testTheEntityApiCannotWriteALayoutTree(\Closure $request): void
+    {
+        $layoutId = $this->createLayout();
+        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+
+        $this->getBrowser()->jsonRequest(...$request($layoutId));
+
+        static::assertGreaterThanOrEqual(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertSame(['live'], $this->liveIds($layoutId));
+        static::assertSame($live, $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(string): array{string, string, array<mixed>}}>
+     */
+    public static function entityApiWrites(): iterable
+    {
+        $layout = [['id' => 'entity-api', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]];
+
+        yield 'the CRUD route' => [static fn (string $id): array => ['PATCH', '/api/content-layout/' . $id, ['layout' => $layout]]];
+        yield 'the Sync API' => [static fn (string $id): array => ['POST', '/api/_action/sync', [[
+            'action' => 'upsert',
+            'entity' => 'content_layout',
+            'payload' => [['id' => $id, 'layout' => $layout]],
+        ]]]];
+    }
+
+    #[TestDox('the entity API still writes the other fields of a layout')]
+    public function testTheEntityApiWritesTheOtherFields(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $this->getBrowser()->jsonRequest('PATCH', '/api/content-layout/' . $layoutId, ['name' => 'renamed']);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode(), (string) $this->getBrowser()->getResponse()->getContent());
+        static::assertSame('renamed', $this->reload($layoutId)->getName());
+    }
+
+    #[TestDox('a clone keeps the tree, and its first write names the live revision the clone reports')]
+    public function testACloneKeepsItsTreeAndCanBeWritten(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/clone/content-layout/' . $layoutId, ['overwrites' => ['name' => 'clone']]);
+        $cloneId = $this->decoded(Response::HTTP_OK)['id'];
+
+        static::assertSame(['live'], $this->liveIds($cloneId));
+        $live = $this->json('GET', $cloneId . '/live-revision')['liveRevisionId'];
+        $this->json('POST', 'write', ['rows' => [$this->row($cloneId, $live, ['edited'])]]);
+        static::assertSame(['edited'], $this->liveIds($cloneId));
+        static::assertSame(['live'], $this->liveIds($layoutId));
+    }
+
     #[TestDox('writing requires the update privilege and reading the live revision the read privilege')]
     public function testRoutesRequireTheirPrivilege(): void
     {
@@ -156,10 +214,18 @@ class ContentLayoutWriteControllerTest extends TestCase
      */
     private function errors(int $status): array
     {
+        return $this->decoded($status)['errors'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decoded(int $status): array
+    {
         $response = $this->getBrowser()->getResponse();
         static::assertSame($status, $response->getStatusCode(), (string) $response->getContent());
 
-        return json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR)['errors'];
+        return json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -215,10 +281,15 @@ class ContentLayoutWriteControllerTest extends TestCase
      */
     private function liveIds(string $layoutId): array
     {
+        return array_map(static fn (StoredElement $element): string => $element->id, $this->reload($layoutId)->getLayout());
+    }
+
+    private function reload(string $layoutId): ContentLayoutEntity
+    {
         $layout = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
         static::assertInstanceOf(ContentLayoutEntity::class, $layout);
 
-        return array_map(static fn (StoredElement $element): string => $element->id, $layout->getLayout());
+        return $layout;
     }
 
     /**

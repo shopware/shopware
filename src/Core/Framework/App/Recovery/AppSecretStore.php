@@ -73,7 +73,7 @@ readonly class AppSecretStore
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<string, string|null> $row
      */
     private function toAppSecret(array $row): AppSecret
     {

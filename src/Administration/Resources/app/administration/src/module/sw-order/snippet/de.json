@@ -562,9 +562,9 @@
       },
       "testOrderFilter": {
         "label": "Bestellart",
-        "optionAllOrders": "Alle Bestellungen",
-        "optionRealOrders": "Nur echte Bestellungen",
-        "optionTestOrders": "Nur Testbestellungen"
+        "optionRealOrders": "Echte Bestellungen",
+        "optionTestOrders": "Testbestellungen",
+        "placeholder": "Bestellart auswählen ..."
       },
       "orderDateFilter": {
         "label": "Bestelldatum",

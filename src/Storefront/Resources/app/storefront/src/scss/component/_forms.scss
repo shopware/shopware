@@ -37,7 +37,7 @@ https://getbootstrap.com/docs/5.2/forms/overview
         box-shadow: $form-check-input-focus-box-shadow;
     }
 
-    ~ .form-check-label.no-validation {
+    ~ .form-check-label {
         color: inherit;
     }
 }

@@ -83,9 +83,11 @@ class AdminUserWriteValidator implements EventSubscriberInterface
         );
 
         foreach ($existingUsers as $user) {
-            if ((isset($userIds[$user['id']]) && $user['id'] !== $callerId)
-                || (isset($adminAccessIds[$user['id']]) && (bool) $user['admin'])
-            ) {
+            if (isset($userIds[$user['id']]) && $user['id'] !== $callerId) {
+                throw UserException::userChangeNotAllowed();
+            }
+
+            if (isset($adminAccessIds[$user['id']]) && (bool) $user['admin']) {
                 throw UserException::userChangeNotAllowed();
             }
         }

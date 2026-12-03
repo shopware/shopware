@@ -17303,6 +17303,10 @@
             "file": "core/service/api/tag.api.service",
             "visibility": "public"
         },
+        "testSessionApiService": {
+            "file": "module/sw-sales-channel/service/test-session.api.service",
+            "visibility": "private"
+        },
         "timezoneService": {
             "file": "core/service/timezone.service",
             "visibility": "private"

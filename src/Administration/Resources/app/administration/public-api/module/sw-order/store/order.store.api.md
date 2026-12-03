@@ -18,6 +18,7 @@ state
   disabledAutoPromotion: boolean  [private]
   promotionCodes: PromotionCodeTag[]  [private]
   sendOrderConfirmationMail: boolean  [private]
+  testOrder: boolean  [private]
 
 getters
   cartErrors: CartError[]  [private]
@@ -51,6 +52,7 @@ actions
   setDisabledAutoPromotion(disabledAutoPromotion: boolean): any  [private]
   setPromotionCodes(promotionCodes: PromotionCodeTag[]): any  [private]
   setSendOrderConfirmationMail(sendOrderConfirmationMail: boolean): any  [private]
+  setTestOrder(testOrder: boolean): any  [private]
   updateCustomerContext(arg0: { customerId: EntityKey<'customer'>; salesChannelId: EntityKey<'sales_channel'>; contextToken: string; }): any  [private]
   updateOrderContext(arg0: { context: ContextSwitchParameters; salesChannelId: EntityKey<'sales_channel'>; contextToken: string; }): any  [private]
 ```

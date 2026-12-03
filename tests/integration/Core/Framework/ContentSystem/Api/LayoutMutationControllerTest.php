@@ -211,11 +211,12 @@ class LayoutMutationControllerTest extends TestCase
         // the inserted elements are ordinary elements with their own ids and no reference back to the preset,
         // so later changes to the preset cannot reach this layout
         $inserted = [$container, ...$container['slots']['content']];
-        static::assertCount(3, array_unique(array_column($inserted, 'id')));
-        foreach ($inserted as $element) {
-            static::assertArrayNotHasKey('preset', $element);
-            static::assertArrayNotHasKey('presetId', $element);
-        }
+        static::assertCount(4, array_unique(array_column([$body['layout'][0], ...$inserted], 'id')));
+        // the preset is identified by its id and by its slug, which its snippet keys and illustration also use;
+        // neither may appear anywhere in the inserted elements, under any key or at any depth
+        $insertedJson = json_encode($container, \JSON_THROW_ON_ERROR);
+        static::assertStringNotContainsString('MediaAndText', $insertedJson);
+        static::assertStringNotContainsString('media-and-text', $insertedJson);
 
         // the inserted elements are fill-applied their type default binding, exactly like a manual insert, so the
         // image carries the core media wiring even though the preset spec authors no data requirements

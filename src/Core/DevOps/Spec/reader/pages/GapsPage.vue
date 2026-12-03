@@ -2,7 +2,7 @@
 import { MtBanner, MtCard } from '@shopware-ag/meteor-component-library';
 import { computed } from 'vue';
 import type { Report } from '../../core/model.ts';
-import { isBinding, rulesWithoutExample, uncoveredExamples } from '../../core/model.ts';
+import { COVERAGE_WARNINGS, isBinding, rulesWithoutExample, uncoveredExamples } from '../../core/model.ts';
 import { specHref } from '../lib/links.ts';
 
 const props = defineProps<{ report: Report }>();
@@ -56,9 +56,7 @@ const exploring = computed<Gap[]>(() =>
 );
 
 /** Coverage warnings are listed in their own sections above. */
-const otherWarnings = computed(() =>
-    props.report.warnings.filter((message) => !/ has no (example|test yet)$/.test(message)),
-);
+const otherWarnings = computed(() => props.report.warnings.filter((warning) => !COVERAGE_WARNINGS.has(warning.kind)));
 
 const sections = computed(() => [
     { title: 'Rules without example', subtitle: 'Agreed and implemented specs', gaps: rulesMissing.value },
@@ -83,8 +81,8 @@ const sections = computed(() => [
 
         <mt-banner v-if="otherWarnings.length > 0" variant="attention" title="Warnings">
             <ul class="gap-list">
-                <li v-for="message in otherWarnings" :key="message">
-                    {{ message }}
+                <li v-for="warning in otherWarnings" :key="warning.message">
+                    {{ warning.message }}
                 </li>
             </ul>
         </mt-banner>

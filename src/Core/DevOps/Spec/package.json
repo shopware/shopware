@@ -9,11 +9,12 @@
     "scripts": {
         "check": "node cli/spec-check.ts",
         "reader": "vite --config reader/vite.config.ts",
-        "test": "node --test \"core/**/*.test.ts\"",
+        "test": "node --test \"core/**/*.test.ts\" \"reader/lib/*.test.ts\"",
         "typecheck": "vue-tsc -p tsconfig.json"
     },
     "dependencies": {
         "@shopware-ag/meteor-component-library": "5.10.0",
+        "dompurify": "3.4.17",
         "marked": "18.2.1",
         "vue": "3.5.22",
         "vue-i18n": "11.4.16",

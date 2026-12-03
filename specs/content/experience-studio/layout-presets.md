@@ -1,7 +1,7 @@
 ---
 id: ES-PRESETS
 title: Layout presets
-status: agreed
+status: implemented
 links:
   - ../../../src/Core/Framework/ContentSystem/Layout/Preset/Definitions
   - ../../../src/Core/Framework/ContentSystem/Api/docs/mutation.md

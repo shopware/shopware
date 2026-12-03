@@ -19,10 +19,22 @@ export function isAbsoluteUrl(href: string): boolean {
     return /^[a-z][a-z0-9+.-]*:/i.test(href);
 }
 
-/** Points a link of a spec or domain file at the reader for specs and domains, and at the source otherwise */
-export function linkTarget(href: string, fromFile: string, report: Report, template: string): string {
-    if (isAbsoluteUrl(href) || href.startsWith('#')) {
-        return href;
+/** Absolute links a spec may contain; anything else, such as `javascript:`, is dropped */
+const SAFE_URL = /^(?:https?:|mailto:)/i;
+
+/**
+ * Points a link of a spec or domain file at the reader for specs and domains, and at the source otherwise.
+ * Returns `null` for an absolute link with a scheme the reader does not follow.
+ */
+export function linkTarget(href: string, fromFile: string, report: Report, template: string): string | null {
+    const trimmed = href.trim();
+
+    if (isAbsoluteUrl(trimmed)) {
+        return SAFE_URL.test(trimmed) ? trimmed : null;
+    }
+
+    if (trimmed.startsWith('#')) {
+        return trimmed;
     }
 
     const path = resolvePath(fromFile, href.split('#')[0]);

@@ -57,7 +57,7 @@ Tests are not watched; use "Rescan tests" after adding a spec reference to a tes
 |---|---|
 | `core/` | Parsing specs and domains, scanning tests for references, the check; tests in `*.test.ts` |
 | `cli/spec-check.ts` | The command behind `composer spec:check`; `--verbose` lists the tests per example, `--format=json` prints the model |
-| `reader/` | The Vue app built with Meteor components; `spec-model-plugin.ts` serves the model at `/api/model` and announces changes |
+| `reader/` | The Vue app built with Meteor components; `spec-model-plugin.ts` serves the model at `/api/model` and announces changes with the event from `events.ts` |
 | `reader/pages/`, `reader/components/` | The overview, gaps, domain and spec pages, and the pieces they share |
 | `reader/lib/markdown.ts` | Renders a spec and connects it with the model: tests per example, examples per rule, links between them |
 

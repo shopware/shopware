@@ -13,7 +13,7 @@ const props = defineProps<{
     report: Report;
     id: string;
     target: string | null;
-    sourceUrl: string;
+    sourceUrlTemplate: string;
     revision: number;
 }>();
 
@@ -46,7 +46,7 @@ async function enhance(): Promise<void> {
     // Start from the plain Markdown, so enhancing twice never adds links or badges twice.
     unmountBadges();
     body.value.innerHTML = html.value;
-    for (const slot of enhanceSpecBody(body.value, spec.value, props.report, props.sourceUrl)) {
+    for (const slot of enhanceSpecBody(body.value, spec.value, props.report, props.sourceUrlTemplate)) {
         const vnode = h(MtBadge, { variant: slot.variant, size: 's' }, () => slot.label);
         vnode.appContext = appContext;
         render(vnode, slot.element);
@@ -132,6 +132,7 @@ function exampleNumber(exampleId: string): string {
                             :model-value="counts.verified"
                             :max-value="Math.max(counts.total, 1)"
                             label=""
+                            aria-hidden="true"
                         />
                     </stat-tile>
                     <stat-tile
@@ -145,7 +146,7 @@ function exampleNumber(exampleId: string): string {
                     <summary>Links ({{ spec.links.length }})</summary>
                     <ul>
                         <li v-for="link in spec.links" :key="link">
-                            <a :href="linkTarget(link, spec.path, report, sourceUrl)">{{
+                            <a :href="linkTarget(link, spec.path, report, sourceUrlTemplate) ?? undefined">{{
                                 link.replace(/^(\.\.\/)+/, '')
                             }}</a>
                         </li>
@@ -162,8 +163,8 @@ function exampleNumber(exampleId: string): string {
                     <li v-for="rule in spec.rules" :key="rule.id">
                         <a :href="specHref(spec.id, `rule-${rule.id}`)" :title="rule.text">
                             <mt-status-dot
-                                :variant="!binding || namedRules.has(rule.id) ? 'positive' : 'attention'"
-                                :label="!binding || namedRules.has(rule.id) ? 'Has an example' : 'No example'"
+                                :variant="namedRules.has(rule.id) ? 'positive' : binding ? 'attention' : 'neutral'"
+                                :label="namedRules.has(rule.id) ? 'Has an example' : 'No example'"
                                 size="s"
                             />
                             <strong>{{ rule.id }}</strong>

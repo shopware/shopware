@@ -41,7 +41,7 @@ if (json) {
     }
 
     for (const warning of report.warnings) {
-        console.error(`WARNING ${warning}`);
+        console.error(`WARNING ${warning.message}`);
     }
 
     for (const error of report.errors) {

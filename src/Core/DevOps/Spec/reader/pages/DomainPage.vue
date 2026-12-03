@@ -6,7 +6,7 @@ import SpecRows from '../components/SpecRows.vue';
 import { renderMarkdown, rewriteLinks } from '../lib/markdown.ts';
 import { displayName, specsIn } from '../lib/report.ts';
 
-const props = defineProps<{ report: Report; name: string; sourceUrl: string }>();
+const props = defineProps<{ report: Report; name: string; sourceUrlTemplate: string }>();
 
 const domain = computed(() => props.report.domains.find((candidate) => candidate.name === props.name));
 const body = ref<HTMLElement | null>(null);
@@ -21,7 +21,7 @@ watch(
     async () => {
         await nextTick();
         if (body.value !== null && domain.value !== undefined) {
-            rewriteLinks(body.value, domain.value.path, props.report, props.sourceUrl);
+            rewriteLinks(body.value, domain.value.path, props.report, props.sourceUrlTemplate);
         }
     },
     { immediate: true },

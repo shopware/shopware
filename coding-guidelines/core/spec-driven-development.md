@@ -1,6 +1,8 @@
 # Spec-driven development
 
-Knowing what to build, and proving that what was built does what we agreed, is the key to moden software engineering and AI automation. A behaviour spec is where product, UX and engineering agree on the expected behaviour before code is written. It lives in the repository next to the code, and its examples run as tests.
+Knowing what to build, and proving that what was built does what we agreed, is the key to modern software engineering and AI automation.
+A behaviour spec is where product, UX and engineering agree on the expected behaviour before code is written.
+It lives in the repository next to the code, and its examples run as tests.
 
 The decision is recorded in [the ADR](../../adr/2026-12-02-spec-driven-development.md).
 The specs themselves live in [`specs/`](../../specs/README.md).
@@ -35,7 +37,8 @@ graph LR
 5. **Released.**
    Once every example has a test, the spec moves to `implemented`.
 
-When implementation finds that an example is wrong, incomplete or contradicts another one, it goes back to discovery. It does not get fixed in the code and explained in the PR description.
+When implementation finds that an example is wrong, incomplete or contradicts another one, it goes back to discovery.
+It does not get fixed in the code and explained in the PR description.
 
 ## What goes where
 
@@ -174,6 +177,15 @@ test('Merchant inserts the media and text preset', { tag: '@spec:ES-PRESETS-003'
 ```
 
 Run all tests of one example with `vendor/bin/phpunit --group spec:ES-PRESETS-003`, `jest -t @spec:ES-PRESETS-003` or `playwright test --grep @spec:ES-PRESETS-003`.
+
+A reference only counts where the test runner can select a test with it:
+
+- In PHPUnit, the `#[Group]` attribute sits on a test method or on the test class.
+- In Jest and Playwright, the tag sits in the title or the tag option of an `it`, `test` or `describe` call, not in the test body.
+- References in comments and in skipped tests (`it.skip`, `xit`, `describe.skip`, `test.fixme`, `it.todo`) do not count.
+
+The check reads the test files as text and does not run them.
+A test that is skipped at runtime, for example with `markTestSkipped()`, still counts, so CI has to show that the tests ran and passed.
 
 Choose the lowest test level that can observe the behaviour, as described in [the test pyramid ADR](../../adr/2023-02-13-follow-test-pyramid.md).
 A rule about rendered Storefront markup that needs a real browser, such as a breakpoint, belongs in a Playwright test.

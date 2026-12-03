@@ -59,6 +59,7 @@ const statusCounts = computed(() => {
                     :model-value="totals.verified"
                     :max-value="Math.max(totals.total, 1)"
                     label=""
+                    aria-hidden="true"
                 />
             </stat-tile>
             <stat-tile

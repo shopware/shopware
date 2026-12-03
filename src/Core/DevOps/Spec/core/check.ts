@@ -8,6 +8,7 @@ import {
     type Domain,
     type Report,
     type Spec,
+    type Warning,
 } from './model.ts';
 import { isKebabCase, parseDomain, parseSpec } from './parse.ts';
 import { compare, scanReferences, SKIPPED_DIRECTORIES, toPosix } from './scan.ts';
@@ -35,7 +36,7 @@ export interface CheckOptions {
  */
 export function check(options: CheckOptions): Report {
     const errors: string[] = [];
-    const warnings: string[] = [];
+    const warnings: Warning[] = [];
     const { specs, domains } = loadSpecs(options, errors);
     const references = scanReferences(options.projectDir, options.testRoots, options.excludedPaths ?? []);
 
@@ -66,7 +67,7 @@ export function check(options: CheckOptions): Report {
     for (const spec of specs) {
         if (isBinding(spec.status)) {
             for (const ruleId of rulesWithoutExample(spec)) {
-                warnings.push(`${spec.path}: rule ${ruleId} has no example`);
+                warnings.push({ kind: 'rule-without-example', message: `${spec.path}: rule ${ruleId} has no example` });
             }
         }
 
@@ -74,7 +75,10 @@ export function check(options: CheckOptions): Report {
             if (spec.status === 'implemented') {
                 errors.push(`${spec.path}: example ${exampleId} of an implemented spec has no test`);
             } else if (spec.status === 'agreed') {
-                warnings.push(`${spec.path}: example ${exampleId} has no test yet`);
+                warnings.push({
+                    kind: 'example-without-test',
+                    message: `${spec.path}: example ${exampleId} has no test yet`,
+                });
             }
         }
     }

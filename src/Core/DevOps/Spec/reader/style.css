@@ -100,12 +100,22 @@ pre code {
     display: inline-flex;
     align-items: center;
     gap: var(--scale-size-6);
+    padding: var(--scale-size-4) 0;
+    /* Every link reserves the underline, so marking the current page does not move anything */
+    border-bottom: 2px solid transparent;
     color: var(--color-text-secondary-default);
     font-weight: var(--font-weight-500);
 }
 
-.topnav a.active {
+.topnav a:hover {
+    text-decoration: none;
+}
+
+/* The current page is marked by more than colour: an underline and a heavier weight */
+.topnav a[aria-current='page'] {
+    border-bottom-color: var(--color-border-brand-default);
     color: var(--color-text-primary-default);
+    font-weight: var(--font-weight-600);
 }
 
 .topbar__tools {

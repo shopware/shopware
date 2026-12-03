@@ -18,7 +18,7 @@ The bottlenecks are now on both sides of it:
   An agent that is only measured by green tests can also loosen the expectation instead of fixing the code.
 
 We already have the parts for engineering rules.
-ADRs record technical decisions, and the Content System keeps [principle files](../src/Core/Framework/ContentSystem/docs/principles/README.md) whose rules are each pinned by a test.
+ADRs record technical decisions, and some modules keep principle files whose rules are each pinned by a test.
 What we lack is the same for product behaviour: a versioned record of what merchants and shoppers can do, which PM, UX and engineering agree on together, and which runs as tests.
 
 ## Decision
@@ -28,7 +28,7 @@ We introduce behaviour specs as the handover from discovery to development.
 - A spec is a Markdown file under `specs/<domain>/<area>/<feature>.md` with YAML front matter (`id`, `title`, `status`, `links`), a goal, numbered business rules, Given/When/Then examples, out of scope and open questions.
 - The domain is a product domain a merchant would recognise, such as `content`, `catalog` or `checkout`.
   `specs/<domain>/README.md` registers it with its title and its areas, and `spec:check` rejects specs outside a registered domain and area.
-- Every example has a stable ID, for example `ES-PRESETS-013`.
+- Every example has a stable ID, for example `AREA-CAPABILITY-003`.
   Tests reference it with `#[Group('spec:…')]` in PHPUnit and `@spec:…` in Jest and Playwright.
   We do not introduce Gherkin or a BDD runner; examples are verified in the test stacks we already have.
 - `composer spec:check` fails when a test references an unknown example, and when an `implemented` spec has an example without a test.
@@ -41,7 +41,6 @@ We introduce behaviour specs as the handover from discovery to development.
   It lets product, UX and engineering work on a spec in a shared session without GitHub or a development setup of their own.
   The check and the reader share one TypeScript implementation under `src/Core/DevOps/Spec`, so they cannot disagree about a spec.
 
-The Experience Studio and the Content System are the pilot area, starting with [layout presets](../specs/content/experience-studio/layout-presets.md).
 The process is described in [coding-guidelines/core/spec-driven-development.md](../coding-guidelines/core/spec-driven-development.md).
 
 ### Alternatives considered
@@ -68,12 +67,9 @@ The process is described in [coding-guidelines/core/spec-driven-development.md](
 ## Consequences
 
 - PM and UX work in pull requests on Markdown files in the repository.
-  This needs onboarding, and the pilot should show whether it works for them.
+  This needs onboarding.
 - Reviews shift from reading every line of code towards reviewing spec changes and the fixed list of sensitive changes.
-  This only holds once CI runs `spec:check` and `.codeowners` requires a human reviewer for spec changes, which are follow-ups of the pilot.
+  This only holds once CI runs `spec:check` and `.codeowners` requires a human reviewer for spec changes, which are not in place yet.
 - A spec has to be cut by feature, not by pull request.
-  A first pilot spec followed the listing presets PR and mixed three features: two individual presets, the filter panel element and listing pagination.
-  Cut by feature, the layout presets spec has 15 examples, all verified by existing tests across the server, the API and the Administration.
-- Writing specs for existing features after the fact surfaces untested behaviour.
-  The first backfill of the filter panel found a rule, that shared filter links keep narrowing the listing, which a test's docblock states but no test asserts.
-- Next to the time from ticket to PR, the pilot measures the time from idea to validated feature and the rework caused by unclear or wrong requirements.
+  A pull request often touches several features and covers only part of each, so a spec shaped like one mixes features and misses rules.
+- Writing specs for existing features after the fact surfaces untested behaviour, such as rules that a comment states but no test asserts.

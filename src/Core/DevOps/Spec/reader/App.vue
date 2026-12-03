@@ -113,9 +113,14 @@ const ratios = computed(() => {
 
 async function rescan(): Promise<void> {
     rescanning.value = true;
-    await load(true);
-    rescanning.value = false;
-    showToast('Tests rescanned');
+
+    try {
+        if (await load(true)) {
+            showToast('Tests rescanned');
+        }
+    } finally {
+        rescanning.value = false;
+    }
 }
 </script>
 
@@ -128,9 +133,9 @@ async function rescan(): Promise<void> {
                     Shopware Specs
                 </a>
                 <mt-search v-model="state.filter" class="topbar__search" size="small" placeholder="Filter specs" />
-                <nav class="topnav">
-                    <a href="#/" :class="{ active: state.route.view === 'overview' }"> Overview </a>
-                    <a href="#/gaps" :class="{ active: state.route.view === 'gaps' }">
+                <nav class="topnav" aria-label="Pages">
+                    <a href="#/" :aria-current="state.route.view === 'overview' ? 'page' : undefined"> Overview </a>
+                    <a href="#/gaps" :aria-current="state.route.view === 'gaps' ? 'page' : undefined">
                         Gaps
                         <mt-badge v-if="gaps > 0" variant="attention" size="s">
                             {{ gaps }}
@@ -204,14 +209,14 @@ async function rescan(): Promise<void> {
                         v-else-if="state.route.view === 'domain'"
                         :report="report"
                         :name="state.route.name"
-                        :source-url="state.payload!.sourceUrl"
+                        :source-url-template="state.payload!.sourceUrlTemplate"
                     />
                     <spec-page
                         v-else
                         :report="report"
                         :id="state.route.id"
                         :target="state.route.target"
-                        :source-url="state.payload!.sourceUrl"
+                        :source-url-template="state.payload!.sourceUrlTemplate"
                         :revision="state.revision"
                     />
                 </main>

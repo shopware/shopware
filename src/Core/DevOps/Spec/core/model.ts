@@ -59,6 +59,17 @@ export interface TestReference {
     line: number;
 }
 
+/** What a warning is about, so a consumer does not have to parse its message */
+export type WarningKind = 'rule-without-example' | 'example-without-test';
+
+/** Warnings about rules and examples that the reader lists as gaps of their spec */
+export const COVERAGE_WARNINGS: ReadonlySet<WarningKind> = new Set(['rule-without-example', 'example-without-test']);
+
+export interface Warning {
+    kind: WarningKind;
+    message: string;
+}
+
 export interface Report {
     domains: Domain[];
     specs: Spec[];
@@ -67,7 +78,7 @@ export interface Report {
     /** Fail the check */
     errors: string[];
     /** Are shown, but do not fail the check */
-    warnings: string[];
+    warnings: Warning[];
 }
 
 /** Statuses whose specs are checked for coverage */

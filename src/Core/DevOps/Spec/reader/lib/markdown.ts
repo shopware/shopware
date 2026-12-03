@@ -1,9 +1,9 @@
+import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { Report, Spec } from '../../core/model.ts';
-import { isBinding } from '../../core/model.ts';
+import { formatReference, isBinding } from '../../core/model.ts';
 import { linkTarget, sourceUrl, specHref } from './links.ts';
-
-export type BadgeVariant = 'neutral' | 'info' | 'attention' | 'critical' | 'positive';
+import type { BadgeVariant } from './report.ts';
 
 /** A place in the rendered Markdown where a Meteor badge gets mounted */
 export interface BadgeSlot {
@@ -12,14 +12,24 @@ export interface BadgeSlot {
     label: string;
 }
 
+/**
+ * Renders a spec or domain file to HTML.
+ * The files come from any branch someone checks out, so the HTML is sanitized before the reader shows it.
+ */
 export function renderMarkdown(source: string): string {
-    return marked.parse(source, { async: false, gfm: true });
+    return DOMPurify.sanitize(marked.parse(source, { async: false, gfm: true }));
 }
 
 /** Points relative links at the reader for specs and domains, and at the source for any other file */
 export function rewriteLinks(container: HTMLElement, fromFile: string, report: Report, template: string): void {
     for (const link of container.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-        link.setAttribute('href', linkTarget(link.getAttribute('href') ?? '', fromFile, report, template));
+        const target = linkTarget(link.getAttribute('href') ?? '', fromFile, report, template);
+
+        if (target === null) {
+            link.removeAttribute('href');
+        } else {
+            link.setAttribute('href', target);
+        }
     }
 }
 
@@ -75,7 +85,7 @@ export function enhanceSpecBody(body: HTMLElement, spec: Spec, report: Report, t
             references.forEach((reference, index) => {
                 const link = document.createElement('a');
                 link.href = sourceUrl(template, reference.path, reference.line);
-                link.title = `${reference.path}:${reference.line}`;
+                link.title = formatReference(reference);
                 link.textContent = `${reference.path.split('/').pop()}:${reference.line}`;
                 tests.append(...(index > 0 ? [', ', link] : [link]));
             });

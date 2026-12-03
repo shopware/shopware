@@ -685,6 +685,45 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         expect(wrapper.vm.cmsBlocksBySelectedBlockCategory.map((block) => block.name)).toStrictEqual(['product_list_block']);
     });
 
+    /**
+     * The blocks of a category kept the registration order, which changed with every Administration build.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16655
+     */
+    it('should sort the blocks of a category by their label', async () => {
+        const wrapper = await createWrapper({
+            cmsBlockRegistry: {
+                product_list_block: {
+                    name: 'product_list_block',
+                    label: 'Zebra',
+                    category: 'text',
+                    hidden: false,
+                },
+                product_list_block_apple: {
+                    name: 'product_list_block_apple',
+                    label: 'Apple',
+                    category: 'text',
+                    hidden: false,
+                },
+                product_list_block_mango: {
+                    name: 'product_list_block_mango',
+                    label: 'Mango',
+                    category: 'text',
+                    hidden: false,
+                },
+            },
+        });
+
+        await flushPromises();
+
+        const labels = wrapper.findAll('.sw-cms-sidebar__block-label').map((label) => label.text());
+        expect(labels).toStrictEqual([
+            'Apple',
+            'Mango',
+            'Zebra',
+        ]);
+    });
+
     it('should render also new block types', async () => {
         const wrapper = await createWrapper({
             cmsBlockRegistry: {

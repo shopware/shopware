@@ -102,6 +102,27 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
         static::assertSame('open', $this->stateOf('order_delivery', 'delivery'));
     }
 
+    public function testDryRunLeavesLaterTransitionsOfTheSameRecordToTheApply(): void
+    {
+        $transitions = $this->transitions([
+            ['order', 'order', 'process'],
+            ['order', 'order', 'complete'],
+        ]);
+
+        $preview = $this->assertToolSucceeded(($this->stateTransitionTool)($transitions));
+
+        static::assertTrue($preview->data['transitions'][0]['actionValid']);
+        static::assertNull($preview->data['transitions'][1]['actionValid']);
+        static::assertSame(1, $preview->data['transitions'][1]['index']);
+        static::assertNotSame('', $preview->data['transitions'][1]['note']);
+        static::assertSame('open', $this->stateOf('order', 'order'));
+
+        $result = $this->assertToolSucceeded(($this->stateTransitionTool)($transitions, dryRun: false));
+
+        static::assertSame(['in_progress', 'completed'], array_column($result->data['transitions'], 'to'));
+        static::assertSame('completed', $this->stateOf('order', 'order'));
+    }
+
     public function testFailureRollsBackEveryTransition(): void
     {
         // The second "process" on the order fails only once the first one is applied, so the call has

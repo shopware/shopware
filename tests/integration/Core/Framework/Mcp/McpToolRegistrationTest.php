@@ -57,6 +57,7 @@ class McpToolRegistrationTest extends TestCase
         yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-entity-upsert' => ['shopware-entity-upsert'];
         yield 'shopware-mcp-feedback' => [McpToolsetRegistry::FEEDBACK_TOOL];
+        yield 'shopware-state-transition' => ['shopware-state-transition'];
     }
 
     /**

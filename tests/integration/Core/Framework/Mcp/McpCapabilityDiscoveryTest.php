@@ -233,6 +233,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertNotContains('shopware-entity-delete', $tools);
         static::assertNotContains('shopware-system-config-read', $tools);
         static::assertNotContains('shopware-order-state', $tools);
+        static::assertNotContains('shopware-state-transition', $tools);
 
         // shopware-toolsets-list takes no parameters. Its empty `properties` must reach the client
         // as a JSON object, or strict clients reject the whole tools/list (#18722).

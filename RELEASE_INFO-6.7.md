@@ -82,6 +82,12 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Sort collections using precomputed values
+
+`Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
+Return a scalar sort value and optionally pass a PHP sorting flag such as `SORT_NATURAL | SORT_FLAG_CASE`.
+Equal values retain their original order.
+
 ### Search config cache is kept per language
 
 `CachedSearchConfigLoader` now caches the search config per language id chain and tags each entry with `CachedSearchConfigLoader::CACHE_KEY`.
@@ -378,6 +384,22 @@ The notice SVGs are now `aria-hidden`, and the notice link is described by the n
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
 
+### Manufacturer filter sorting
+
+The Storefront manufacturer filter precomputes lowercase translated names before sorting.
+Themes can use `manufacturers.sortByName()` on a `ProductManufacturerCollection` to sort it in place in the same case-insensitive order while retaining entity keys.
+
+### Account order document sorting
+
+The account order document list now sorts documents in PHP before rendering.
+Themes can use `order.documents.sortByCreationDateDescending()` to sort a `DocumentCollection` in place while preserving keys and the existing newest-first ordering.
+
+### Thumbnail srcsets sort by width
+
+The Storefront thumbnail utility now sorts thumbnails by width descending instead of comparing thumbnail entities.
+When `loadOriginalImage` is enabled, the original image's width descriptor is now based on the largest thumbnail.
+Themes can use `media.thumbnails.sortByWidthDescending()` to apply the same ordering in place while preserving entity keys.
+
 ### Modals and offcanvas move the keyboard focus to their first focusable element
 
 Modals opened with `PseudoModalUtil` and every offcanvas now focus their first focusable element when they open, instead of the dialog element itself.
@@ -516,12 +538,6 @@ The flag also disables Symfony's own `http_cache` service, even if `framework.ht
 HTTP caching keeps being handled by Shopware's own cache layer.
 Projects that reference the `http_cache` service must remove those references before enabling the flag.
 The flag becomes the default with Shopware 6.8.
-
-### Sort collections using precomputed values
-
-`Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
-Return a scalar sort value and optionally pass a PHP sorting flag such as `SORT_NATURAL | SORT_FLAG_CASE`.
-Equal values retain their original order.
 
 ### Sensitive mail logs contain metadata only
 
@@ -1969,22 +1985,6 @@ Themes overriding their alignment blocks should preserve the alignment wrapper w
 
 Select-style variant configurators in CMS buy boxes now mark the assigned product's option as selected on landing pages and other CMS pages.
 Themes that override `buy_widget_configurator_select_option` can use `selected` to reflect the assigned product.
-
-### Manufacturer filter sorting
-
-The Storefront manufacturer filter precomputes lowercase translated names before sorting.
-Themes can use `manufacturers.sortByName()` on a `ProductManufacturerCollection` to sort it in place in the same case-insensitive order while retaining entity keys.
-
-### Account order document sorting
-
-The account order document list now sorts documents in PHP before rendering.
-Themes can use `order.documents.sortByCreationDateDescending()` to sort a `DocumentCollection` in place while preserving keys and the existing newest-first ordering.
-
-### Thumbnail srcsets sort by width
-
-The Storefront thumbnail utility now sorts thumbnails by width descending instead of comparing thumbnail entities.
-When `loadOriginalImage` is enabled, the original image's width descriptor is now based on the largest thumbnail.
-Themes can use `media.thumbnails.sortByWidthDescending()` to apply the same ordering in place while preserving entity keys.
 
 ### CMS section background images use thumbnails
 

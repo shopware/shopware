@@ -61,7 +61,7 @@
             {% endif %}
         {% endif %}
 
-        {% set thumbnails = media.thumbnails.sortByWidthDescending() %}
+        {% set thumbnails = media.thumbnails.sortByWidthDescending().elements %}
 
         {# generate srcset with all available thumbnails #}
         {% set srcsetValues = [] %}

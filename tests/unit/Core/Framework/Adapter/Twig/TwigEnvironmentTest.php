@@ -145,6 +145,37 @@ class TwigEnvironmentTest extends TestCase
         static::assertSame($second, $environment->getTemplateClass('item.html.twig'));
     }
 
+    public function testAutoReloadToggleInvalidatesClassesWithoutAnIntermediateLookup(): void
+    {
+        $loader = new ArrayLoader(['item.twig' => 'first']);
+        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
+        $first = $environment->getTemplateClass('item.twig');
+
+        $environment->enableAutoReload();
+        $loader->setTemplate('item.twig', 'second');
+        $environment->disableAutoReload();
+
+        static::assertNotSame($first, $environment->getTemplateClass('item.twig'));
+    }
+
+    public function testPartiallyFailedExtensionSetupStillUpdatesSandboxDetection(): void
+    {
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
+        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
+        $environment->getTemplateClass('item.twig');
+
+        $exception = null;
+        try {
+            $environment->setExtensions([new SandboxExtension(new SecurityPolicy()), new CoreExtension()]);
+        } catch (\LogicException $exception) {
+        }
+
+        static::assertInstanceOf(\LogicException::class, $exception);
+        $environment->getTemplateClass('item.twig');
+        $environment->getTemplateClass('item.twig');
+    }
+
     public function testIncludesAndBlockOverridesRenderIdenticallyAfterReset(): void
     {
         $loader = new ArrayLoader([

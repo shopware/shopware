@@ -31,7 +31,9 @@ class TwigEnvironment extends Environment implements ResetInterface
      */
     private array $templateClasses = [];
 
-    private bool $templateClassConfigurationInitialized = false;
+    private bool $templateClassAutoReload = false;
+
+    private string $templateClassOptions = '';
 
     private bool $templateClassSandboxed = false;
 
@@ -48,29 +50,19 @@ class TwigEnvironment extends Environment implements ResetInterface
         $options['use_yield'] = true;
 
         parent::__construct($loader, $options);
+        $this->templateClassAutoReload = $this->isAutoReload();
+        $this->updateTemplateClassOptions();
     }
 
     public function getTemplateClass(string $name, ?int $index = null): string
     {
-        if (!$this->templateClassConfigurationInitialized) {
-            $this->templateClassSandboxed = $this->hasExtension(SandboxExtension::class);
-            $this->templateClassEscaper = $this->hasExtension(EscaperExtension::class)
-                ? $this->getExtension(EscaperExtension::class)
-                : null;
-            $loader = $this->getLoader();
-            $this->templateClassHierarchyLoader = $loader instanceof HierarchyAwareLoader ? $loader : null;
-            $this->templateClassConfigurationInitialized = true;
-        }
-
         // Keep Twig's live loader and sandbox checks where templates may change during rendering.
-        if ($this->isAutoReload() || $this->templateClassSandboxed) {
-            $this->templateClasses = [];
-
+        if ($this->templateClassAutoReload || $this->templateClassSandboxed) {
             return parent::getTemplateClass($name, $index);
         }
 
         $strategy = $this->templateClassEscaper?->getDefaultStrategy($name) ?? false;
-        $key = ($index ?? '') . ':' . (int) $this->isDebug() . (int) $this->isStrictVariables()
+        $key = ($index ?? '') . ':' . $this->templateClassOptions
             . ':' . ($strategy === false ? '0' : '1' . $strategy);
         if ($this->templateClassHierarchyLoader !== null) {
             $key .= ':' . $this->templateClassHierarchyLoader->getCompileKey();
@@ -82,15 +74,16 @@ class TwigEnvironment extends Environment implements ResetInterface
     public function setLoader(LoaderInterface $loader): void
     {
         $this->templateClasses = [];
-        $this->templateClassConfigurationInitialized = false;
         parent::setLoader($loader);
+        $loader = $this->getLoader();
+        $this->templateClassHierarchyLoader = $loader instanceof HierarchyAwareLoader ? $loader : null;
     }
 
     public function addExtension(ExtensionInterface $extension): void
     {
         $this->templateClasses = [];
-        $this->templateClassConfigurationInitialized = false;
         parent::addExtension($extension);
+        $this->updateTemplateClassExtensions();
     }
 
     /**
@@ -99,8 +92,49 @@ class TwigEnvironment extends Environment implements ResetInterface
     public function setExtensions(array $extensions): void
     {
         $this->templateClasses = [];
-        $this->templateClassConfigurationInitialized = false;
-        parent::setExtensions($extensions);
+        try {
+            parent::setExtensions($extensions);
+        } finally {
+            $this->updateTemplateClassExtensions();
+        }
+    }
+
+    public function enableAutoReload(): void
+    {
+        parent::enableAutoReload();
+        $this->templateClasses = [];
+        $this->templateClassAutoReload = true;
+    }
+
+    public function disableAutoReload(): void
+    {
+        parent::disableAutoReload();
+        $this->templateClasses = [];
+        $this->templateClassAutoReload = false;
+    }
+
+    public function enableDebug(): void
+    {
+        parent::enableDebug();
+        $this->updateTemplateClassOptions();
+    }
+
+    public function disableDebug(): void
+    {
+        parent::disableDebug();
+        $this->updateTemplateClassOptions();
+    }
+
+    public function enableStrictVariables(): void
+    {
+        parent::enableStrictVariables();
+        $this->updateTemplateClassOptions();
+    }
+
+    public function disableStrictVariables(): void
+    {
+        parent::disableStrictVariables();
+        $this->updateTemplateClassOptions();
     }
 
     public function removeCache(string $name): void
@@ -189,5 +223,18 @@ class TwigEnvironment extends Environment implements ResetInterface
         } finally {
             $coreExtension->setTimezone($previous);
         }
+    }
+
+    private function updateTemplateClassOptions(): void
+    {
+        $this->templateClassOptions = (int) $this->isDebug() . (int) $this->isStrictVariables();
+    }
+
+    private function updateTemplateClassExtensions(): void
+    {
+        $this->templateClassSandboxed = $this->hasExtension(SandboxExtension::class);
+        $this->templateClassEscaper = $this->hasExtension(EscaperExtension::class)
+            ? $this->getExtension(EscaperExtension::class)
+            : null;
     }
 }

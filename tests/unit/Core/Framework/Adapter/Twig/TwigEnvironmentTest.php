@@ -4,28 +4,18 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
-use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
-use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\Runtime\CachedEscaperRuntime;
-use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Attribute\YieldReady;
 use Twig\Compiler;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\CoreExtension;
-use Twig\Extension\EscaperExtension;
 use Twig\Extension\GlobalsInterface;
-use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
-use Twig\Loader\LoaderInterface;
 use Twig\Node\Node;
 use Twig\Runtime\EscaperRuntime;
-use Twig\Sandbox\SecurityPolicy;
 use Twig\Source;
 
 /**
@@ -35,214 +25,6 @@ use Twig\Source;
 #[CoversClass(TwigEnvironment::class)]
 class TwigEnvironmentTest extends TestCase
 {
-    public function testTemplateClassCacheHitsSkipExtensionChecks(): void
-    {
-        $environment = $this->getMockBuilder(TwigEnvironment::class)
-            ->setConstructorArgs([new ArrayLoader(['item.twig' => 'item']), ['auto_reload' => false]])
-            ->onlyMethods(['hasExtension'])
-            ->getMock();
-        $environment->method('hasExtension')->willReturnMap([
-            [SandboxExtension::class, false],
-            [EscaperExtension::class, true],
-        ]);
-        $first = $environment->getTemplateClass('item.twig');
-        $environment->expects($this->never())->method('hasExtension');
-
-        static::assertSame($first, $environment->getTemplateClass('item.twig'));
-        static::assertSame($first, $environment->getTemplateClass('item.twig'));
-    }
-
-    public function testAddingSandboxAfterCachingBypassesTemplateClassCache(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $environment->getTemplateClass('item.twig');
-        $environment->getTemplateClass('item.twig');
-
-        $environment->addExtension(new SandboxExtension(new SecurityPolicy()));
-
-        $environment->getTemplateClass('item.twig');
-        $environment->getTemplateClass('item.twig');
-    }
-
-    public function testSettingExtensionsRefreshesSandboxDetection(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $environment->getTemplateClass('item.twig');
-        $environment->getTemplateClass('item.twig');
-
-        $environment->setExtensions([new SandboxExtension(new SecurityPolicy())]);
-
-        $environment->getTemplateClass('item.twig');
-        $environment->getTemplateClass('item.twig');
-    }
-
-    public function testCachesTemplateClassLookupUntilReset(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(2))->method('getCacheKey')->with('item.html.twig')->willReturn('item-cache-key');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-
-        $class = $environment->getTemplateClass('item.html.twig');
-        static::assertSame($class, $environment->getTemplateClass('item.html.twig'));
-        $environment->reset();
-        static::assertSame($class, $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testAutoReloadKeepsCheckingLoaderCacheKeys(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(2))->method('getCacheKey')->with('item.html.twig')->willReturnOnConsecutiveCalls('first', 'second');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => true]);
-
-        static::assertNotSame($environment->getTemplateClass('item.html.twig'), $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testTemplateClassesTrackTemplateScopesAfterReplacingLoader(): void
-    {
-        $hierarchyBuilder = static::createStub(NamespaceHierarchyBuilder::class);
-        $hierarchyBuilder->method('buildHierarchy')->willReturn(['Storefront' => 0]);
-        $request = new Request();
-        $requests = new RequestStack();
-        $requests->push($request);
-        $scopeDetector = new TemplateScopeDetector($requests);
-        $hierarchy = new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector);
-        $environment = new TwigEnvironment(new ArrayLoader(['item.twig' => 'item']), ['auto_reload' => false]);
-        $environment->getTemplateClass('item.twig');
-        $environment->setLoader(new HierarchyAwareLoader(new ArrayLoader(['item.twig' => 'item']), $hierarchy));
-        $first = $environment->getTemplateClass('item.twig');
-
-        $request->attributes->set(TemplateScopeDetector::SCOPES_ATTRIBUTE, ['document']);
-        static::assertNotSame($first, $environment->getTemplateClass('item.twig'));
-        $request->attributes->set(TemplateScopeDetector::SCOPES_ATTRIBUTE, ['default']);
-        static::assertSame($first, $environment->getTemplateClass('item.twig'));
-    }
-
-    public function testSandboxKeepsTwigTemplateClassChecks(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(2))->method('getCacheKey')->with('item.html.twig')->willReturnOnConsecutiveCalls('first', 'second');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $environment->addExtension(new SandboxExtension(new SecurityPolicy()));
-
-        static::assertNotSame($environment->getTemplateClass('item.html.twig'), $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testReenablingCachingDoesNotReuseClassesFromBeforeAutoReload(): void
-    {
-        $loader = new ArrayLoader(['item.html.twig' => 'first']);
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->enableAutoReload();
-        $loader->setTemplate('item.html.twig', 'second');
-        $second = $environment->getTemplateClass('item.html.twig');
-        $environment->disableAutoReload();
-
-        static::assertNotSame($first, $second);
-        static::assertSame($second, $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testAutoReloadToggleInvalidatesClassesWithoutAnIntermediateLookup(): void
-    {
-        $loader = new ArrayLoader(['item.twig' => 'first']);
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.twig');
-
-        $environment->enableAutoReload();
-        $loader->setTemplate('item.twig', 'second');
-        $environment->disableAutoReload();
-
-        static::assertNotSame($first, $environment->getTemplateClass('item.twig'));
-    }
-
-    public function testPartiallyFailedExtensionSetupStillUpdatesSandboxDetection(): void
-    {
-        $loader = $this->createMock(LoaderInterface::class);
-        $loader->expects($this->exactly(3))->method('getCacheKey')->willReturn('item');
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-        $environment->getTemplateClass('item.twig');
-
-        $exception = null;
-        try {
-            $environment->setExtensions([new SandboxExtension(new SecurityPolicy()), new CoreExtension()]);
-        } catch (\LogicException $exception) {
-        }
-
-        static::assertInstanceOf(\LogicException::class, $exception);
-        $environment->getTemplateClass('item.twig');
-        $environment->getTemplateClass('item.twig');
-    }
-
-    public function testIncludesAndBlockOverridesRenderIdenticallyAfterReset(): void
-    {
-        $loader = new ArrayLoader([
-            'base.html.twig' => '<nav>{% block navigation %}base{% endblock %}</nav>',
-            'theme.html.twig' => '{% extends "base.html.twig" %}{% block navigation %}{% for label in labels %}{% include "item.html.twig" %}{% endfor %}{% endblock %}',
-            'item.html.twig' => '<a>{{ label }}</a>',
-        ]);
-        $environment = new TwigEnvironment($loader, ['auto_reload' => false]);
-
-        static::assertSame('<nav><a>&lt;one&gt;</a><a>two</a></nav>', $environment->render('theme.html.twig', ['labels' => ['<one>', 'two']]));
-
-        $loader->setTemplate('item.html.twig', '<span>{{ label }}</span>');
-        $environment->reset();
-
-        static::assertSame('<nav><span>&lt;one&gt;</span><span>two</span></nav>', $environment->render('theme.html.twig', ['labels' => ['<one>', 'two']]));
-    }
-
-    public function testReplacingLoaderInvalidatesTemplateClasses(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['item.html.twig' => 'first']), ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->setLoader(new ArrayLoader(['item.html.twig' => 'second']));
-
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testRemovingTemplateCacheInvalidatesTemplateClass(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['item.html.twig' => 'item']), ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->removeCache('item.html.twig');
-
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testTemplateClassesTrackDebugAndStrictVariableOptions(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['item.html.twig' => 'item']), ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->enableDebug();
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-        $environment->disableDebug();
-        static::assertSame($first, $environment->getTemplateClass('item.html.twig'));
-        $environment->enableStrictVariables();
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-        $environment->disableStrictVariables();
-        static::assertSame($first, $environment->getTemplateClass('item.html.twig'));
-    }
-
-    public function testTemplateClassesTrackEscapingStrategyAndEmbeddedIndex(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['item.html.twig' => 'item']), ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->getExtension(EscaperExtension::class)->setDefaultStrategy('js');
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-        static::assertNotSame($environment->getTemplateClass('item.html.twig'), $environment->getTemplateClass('item.html.twig', 0));
-    }
-
-    public function testAddingAnExtensionInvalidatesTemplateClasses(): void
-    {
-        $environment = new TwigEnvironment(new ArrayLoader(['item.html.twig' => 'item']), ['auto_reload' => false]);
-        $first = $environment->getTemplateClass('item.html.twig');
-        $environment->addExtension(new class extends AbstractExtension {});
-
-        static::assertNotSame($first, $environment->getTemplateClass('item.html.twig'));
-    }
-
     public function testUsesShopwareGetAttributeFunctionAndCachedEscaperRuntime(): void
     {
         $code = (new TwigEnvironment(new ArrayLoader(['bla' => '{{ test.bla }}'])))

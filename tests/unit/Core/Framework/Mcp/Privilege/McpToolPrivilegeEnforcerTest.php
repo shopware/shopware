@@ -318,7 +318,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'a new client id needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]'], ['product:create']];
         yield 'an id that is no uuid needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"1"}]}]'], ['product:create']];
         yield 'an id of an unknown entity counts as new' => [['operations' => '[{"entity":"category","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]}]'], ['category:create']];
-        yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['category:delete', 'product:update']];
+        yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['product:update', 'category:delete']];
         yield 'operations keyed by name' => [['operations' => '{"a":{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}}'], ['tax:create']];
         yield 'an upsert without records needs nothing' => [['operations' => '[{"entity":"product","action":"upsert","payload":[]}]'], []];
         yield 'an operation without entity names nothing' => [['operations' => '[{"action":"delete","payload":[{"id":"1"}]},"x"]'], []];

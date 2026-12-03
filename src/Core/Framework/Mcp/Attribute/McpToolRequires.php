@@ -39,7 +39,8 @@ use Shopware\Core\Framework\Log\Package;
  *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like
  *   the Admin API sync endpoint reads them, as a list or as an object keyed by operation name. `entityParam` then names
  *   the key that holds the entity of an operation. A delete needs `delete` on its entity, an upsert needs `create`
- *   for a record without an `id` and `update` for one with an `id`, so the batch needs the privileges of all of its operations.
+ *   and `update` per record like `recordsArgument`, so the batch needs the privileges of all of its operations.
+ *   The executor looks the ids up with one query per entity of the batch.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the

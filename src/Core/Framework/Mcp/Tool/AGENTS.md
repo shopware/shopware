@@ -375,7 +375,7 @@ Its description tells the model to use it instead of `shopware-entity-upsert` an
   A reference from one operation to a record another operation creates is therefore checked, in either order.
   `SyncService` does not dispatch the written event of a dry run (see `Context::DRY_RUN`), so listeners, indexers and cache invalidation never see rolled back data.
   Nothing is excluded per entity: a dry run is available for every entity the DAL writes in a transaction.
-- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record without an `id` and `<entity>:update` for each one with an `id`.
+- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record whose `id` is missing or does not exist yet, and `<entity>:update` for each one whose `id` exists.
   A dry run needs the same privileges as the write, so it shows permission failures.
   A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
 - **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.

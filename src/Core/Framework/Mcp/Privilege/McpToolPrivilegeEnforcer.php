@@ -242,7 +242,8 @@ class McpToolPrivilegeEnforcer
             return [];
         }
 
-        $deletes = [];
+        // Grouped by action and entity, in the order of the batch. The prefix keeps a numeric entity name a string key.
+        $groups = [];
         $records = [];
         foreach ($decoded as $operation) {
             $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
@@ -250,25 +251,27 @@ class McpToolPrivilegeEnforcer
                 continue;
             }
 
-            if (($operation['action'] ?? null) === 'delete') {
-                $deletes[$entity] = true;
+            $delete = ($operation['action'] ?? null) === 'delete';
+            $group = ($delete ? 'delete:' : 'upsert:') . $entity;
+            $groups[$group] ??= [$entity, $delete];
 
-                continue;
-            }
-
-            foreach (\is_array($operation['payload'] ?? null) ? $operation['payload'] : [] as $record) {
-                $records[$entity][] = $record;
+            if (!$delete) {
+                foreach (\is_array($operation['payload'] ?? null) ? $operation['payload'] : [] as $record) {
+                    $records[$group][] = $record;
+                }
             }
         }
 
         $needed = [];
-        foreach (array_keys($deletes) as $entity) {
-            $needed[] = [$entity, 'delete'];
-        }
+        foreach ($groups as $group => [$entity, $delete]) {
+            if ($delete) {
+                $needed[] = [$entity, 'delete'];
 
-        // One existence lookup per entity, not per operation, so a batch stays one query per table.
-        foreach ($records as $entity => $entityRecords) {
-            [$needsCreate, $needsUpdate] = $this->recordOperations((string) $entity, $entityRecords);
+                continue;
+            }
+
+            // One existence lookup per entity, not per operation, so a batch stays one query per table.
+            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? []);
 
             if ($needsCreate) {
                 $needed[] = [$entity, 'create'];

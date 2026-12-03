@@ -7,6 +7,11 @@ import TestSessionApiService from './test-session.api.service';
 
 describe('src/module/sw-sales-channel/service/test-session.api.service', () => {
     /** @characterization */
+    it('registers as the testSessionApiService that the test mode modal injects', () => {
+        expect(Shopware.Service('testSessionApiService')).toBeInstanceOf(TestSessionApiService);
+    });
+
+    /** @characterization */
     it('creates a test session for the sales channel with the admin token', async () => {
         const testSession = {
             token: 'test-session-token',

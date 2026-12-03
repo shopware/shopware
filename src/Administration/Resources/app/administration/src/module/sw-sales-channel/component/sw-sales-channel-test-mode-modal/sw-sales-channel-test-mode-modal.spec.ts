@@ -86,7 +86,7 @@ async function createWrapper({
                     props: ['isOpen'],
                     emits: ['change'],
                     template:
-                        '<div v-if="isOpen"><slot /><button class="mt-modal-root__dismiss" @click="$emit(\'change\', false)" /></div>',
+                        '<div v-if="isOpen"><slot /><button class="mt-modal-root__open" @click="$emit(\'change\', true)" /><button class="mt-modal-root__dismiss" @click="$emit(\'change\', false)" /></div>',
                 },
                 'mt-modal': {
                     name: 'mt-modal',
@@ -337,23 +337,28 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
 
     /** @characterization */
     it('lets no domain be opened whose start URL is not a web URL', async () => {
-        const { wrapper } = await createWrapper({
-            create: jest.fn().mockResolvedValue(
-                testSession({
-                    domains: [
-                        { id: 'domain-web', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' },
-                        {
-                            id: 'domain-script',
-                            url: 'javascript:alert(document.domain)//',
-                            startUrl: 'javascript:alert(document.domain)//test-session/start',
-                        },
-                    ],
-                }),
-            ),
-        });
+        const submittedForms = spyOnFormSubmit();
+        const domains = [
+            { id: 'domain-web', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' },
+            {
+                id: 'domain-script',
+                url: 'javascript:alert(document.domain)//',
+                startUrl: 'javascript:alert(document.domain)//test-session/start',
+            },
+            { id: 'domain-malformed', url: 'https://shop test', startUrl: 'https://shop test/test-session/start' },
+        ];
+        const { wrapper } = await createWrapper({ create: jest.fn().mockResolvedValue(testSession({ domains })) });
 
         const buttons = wrapper.findAll('.sw-sales-channel-test-mode-modal__domain');
-        expect(buttons.map((button) => button.attributes('disabled'))).toEqual([undefined, '']);
+        expect(buttons.map((button) => button.attributes('disabled'))).toEqual([undefined, '', '']);
+
+        // A block override can render the buttons enabled, so the click handler refuses these start URLs as well
+        buttons.forEach((button) => button.element.removeAttribute('disabled'));
+        await openDomain(wrapper, 0);
+        await openDomain(wrapper, 1);
+        await openDomain(wrapper, 2);
+
+        expect(submittedForms.map(({ action }) => action)).toEqual(['https://shop.test/test-session/start']);
     });
 
     /** @characterization */
@@ -480,11 +485,13 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('emits modal-close when the modal root closes', async () => {
+    it('emits modal-close only when the modal root closes', async () => {
         const { wrapper } = await createWrapper();
 
-        await wrapper.find('.mt-modal-root__dismiss').trigger('click');
+        await wrapper.find('.mt-modal-root__open').trigger('click');
+        expect(wrapper.emitted('modal-close')).toBeUndefined();
 
+        await wrapper.find('.mt-modal-root__dismiss').trigger('click');
         expect(wrapper.emitted('modal-close')).toHaveLength(1);
     });
 });

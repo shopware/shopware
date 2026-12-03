@@ -8,14 +8,14 @@ const reserve = jest.fn(() => Promise.resolve({ number: '1000' }));
 
 let mountedWrapper: VueWrapper | undefined;
 
-async function createWrapper() {
+async function createWrapper({ isTest = true } = {}) {
     const wrapper = mount(await wrapTestComponent('sw-order-document-settings-delivery-note-modal', { sync: true }), {
         props: {
             order: {
                 id: 'order-id',
                 orderNumber: '10000',
                 salesChannelId: 'sales-channel-id',
-                isTest: true,
+                isTest,
                 documents: [],
                 lineItems: [],
             },
@@ -95,6 +95,20 @@ describe('src/module/sw-order/component/sw-order-document-settings-delivery-note
         expect(wrapper.emitted('document-create')?.[0]?.[0]).toMatchObject({
             documentNumber: '',
             custom: { deliveryNoteNumber: '' },
+        });
+    });
+
+    /** @characterization */
+    it('should still reserve the previewed number when creating the delivery note of a live order', async () => {
+        const wrapper = await createWrapper({ isTest: false });
+
+        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+        await flushPromises();
+
+        expect(reserve).toHaveBeenLastCalledWith('document_delivery_note', 'sales-channel-id', false);
+        expect(wrapper.emitted('document-create')?.[0]?.[0]).toMatchObject({
+            documentNumber: '1000',
+            custom: { deliveryNoteNumber: '1000' },
         });
     });
 });

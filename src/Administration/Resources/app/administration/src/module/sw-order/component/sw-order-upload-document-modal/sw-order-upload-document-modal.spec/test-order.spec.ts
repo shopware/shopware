@@ -11,14 +11,14 @@ const reserve = jest.fn(() => Promise.resolve({ number: '1000' }));
 
 let mountedWrapper: VueWrapper | undefined;
 
-async function createWrapper() {
+async function createWrapper({ isTest = true } = {}) {
     const wrapper = mount(await wrapTestComponent('sw-order-upload-document-modal', { sync: true }), {
         props: {
             order: {
                 id: 'order-id',
                 orderNumber: '10000',
                 salesChannelId: 'sales-channel-id',
-                isTest: true,
+                isTest,
                 documents: [],
                 lineItems: [],
             },
@@ -90,6 +90,7 @@ describe('src/module/sw-order/component/sw-order-upload-document-modal test orde
         expect((numberInput.element as HTMLInputElement).value).toBe('');
         expect(numberInput.attributes('disabled')).toBeDefined();
         expect(numberField.text()).toContain('sw-order.documentModal.hintTestOrderDocumentNumber');
+        expect(numberField.text()).not.toContain('global.notification.notificationSaveErrorMessageRequiredField');
     });
 
     /** @behavior */
@@ -118,5 +119,18 @@ describe('src/module/sw-order/component/sw-order-upload-document-modal test orde
             }),
         );
         expect(wrapper.emitted('document-upload')?.[0]?.[2]).toEqual(file);
+    });
+
+    /** @characterization */
+    it('should still require the document number of a live order', async () => {
+        const wrapper = await createWrapper({ isTest: false });
+        const numberField = wrapper.find('.sw-order-upload-document-modal__document-number');
+        const numberInput = numberField.find('input');
+
+        expect((numberInput.element as HTMLInputElement).value).toBe('1000');
+
+        await numberInput.setValue('');
+
+        expect(numberField.text()).toContain('global.notification.notificationSaveErrorMessageRequiredField');
     });
 });

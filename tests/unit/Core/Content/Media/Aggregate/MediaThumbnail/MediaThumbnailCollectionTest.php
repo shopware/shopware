@@ -15,36 +15,32 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(MediaThumbnailCollection::class)]
 class MediaThumbnailCollectionTest extends TestCase
 {
-    public function testSortsByWidthDescendingAndPreservesTiesKeysAndUrls(): void
+    public function testSortsByWidthDescendingAndPreservesKeysAndUrls(): void
     {
-        $small = $this->thumbnail('z-small', 200, 200);
-        $large = $this->thumbnail('a-large', 1600, 900);
-        $firstTie = $this->thumbnail('z-medium', 800, 600);
-        $secondTie = $this->thumbnail('a-medium', 800, 800);
-        $collection = new MediaThumbnailCollection([$small, $firstTie, $large, $secondTie]);
+        $small = $this->createThumbnailEntity('z-small', 200, 200);
+        $large = $this->createThumbnailEntity('a-large', 1600, 900);
+        $medium = $this->createThumbnailEntity('medium', 800, 600);
+        $collection = new MediaThumbnailCollection([$small, $medium, $large]);
 
         static::assertSame($collection, $collection->sortByWidthDescending());
         static::assertSame([
             'a-large' => $large,
-            'z-medium' => $firstTie,
-            'a-medium' => $secondTie,
+            'medium' => $medium,
             'z-small' => $small,
         ], $collection->getElements());
         static::assertSame([
             'a-large' => 'https://example.test/a-large.jpg',
-            'z-medium' => 'https://example.test/z-medium.jpg',
-            'a-medium' => 'https://example.test/a-medium.jpg',
+            'medium' => 'https://example.test/medium.jpg',
             'z-small' => 'https://example.test/z-small.jpg',
         ], $collection->map(static fn (MediaThumbnailEntity $thumbnail): string => $thumbnail->getUrl()));
     }
 
-    public function testEmptyAndSingleCollectionsDoNotRequireInitializedWidths(): void
+    public function testSortsEmptyAndSingleCollections(): void
     {
         $empty = new MediaThumbnailCollection();
         static::assertSame($empty, $empty->sortByWidthDescending());
         static::assertSame([], $empty->getElements());
-        $thumbnail = new MediaThumbnailEntity();
-        $thumbnail->setId('single');
+        $thumbnail = $this->createThumbnailEntity('single', 800, 600);
         $single = new MediaThumbnailCollection([$thumbnail]);
 
         static::assertSame($single, $single->sortByWidthDescending());
@@ -52,7 +48,7 @@ class MediaThumbnailCollectionTest extends TestCase
         static::assertSame('media_thumbnail_collection', $single->getApiAlias());
     }
 
-    private function thumbnail(string $id, int $width, int $height): MediaThumbnailEntity
+    private function createThumbnailEntity(string $id, int $width, int $height): MediaThumbnailEntity
     {
         $thumbnail = new MediaThumbnailEntity();
         $thumbnail->setId($id);

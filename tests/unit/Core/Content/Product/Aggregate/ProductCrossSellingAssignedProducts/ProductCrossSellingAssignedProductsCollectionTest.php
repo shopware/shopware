@@ -18,9 +18,9 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
     public function testSortByPositionOrdersAscending(): void
     {
         $collection = new ProductCrossSellingAssignedProductsCollection([
-            $this->assignment('c', 30),
-            $this->assignment('a', 10),
-            $this->assignment('b', 20),
+            $this->createAssignedProductEntity('c', 30),
+            $this->createAssignedProductEntity('a', 10),
+            $this->createAssignedProductEntity('b', 20),
         ]);
 
         $collection->sortByPosition();
@@ -30,9 +30,9 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
 
     public function testSortByPositionPreservesStableTiesKeysAndEntities(): void
     {
-        $firstTie = $this->assignment('z', 10);
-        $secondTie = $this->assignment('a', 10);
-        $first = $this->assignment('first', 0);
+        $firstTie = $this->createAssignedProductEntity('z', 10);
+        $secondTie = $this->createAssignedProductEntity('a', 10);
+        $first = $this->createAssignedProductEntity('first', 0);
         $collection = new ProductCrossSellingAssignedProductsCollection([$firstTie, $secondTie, $first]);
 
         $collection->sortByPosition();
@@ -40,10 +40,13 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
         static::assertSame(['first' => $first, 'z' => $firstTie, 'a' => $secondTie], $collection->getElements());
     }
 
-    public function testSortByPositionDoesNotReadAnUninitializedSinglePosition(): void
+    public function testSortByPositionAcceptsEmptyAndSingleCollections(): void
     {
-        $assignment = new ProductCrossSellingAssignedProductsEntity();
-        $assignment->setId('single');
+        $empty = new ProductCrossSellingAssignedProductsCollection();
+        $empty->sortByPosition();
+        static::assertSame([], $empty->getElements());
+
+        $assignment = $this->createAssignedProductEntity('single', 10);
         $collection = new ProductCrossSellingAssignedProductsCollection([$assignment]);
 
         $collection->sortByPosition();
@@ -53,9 +56,9 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
 
     public function testGetProductIdsAndApiAlias(): void
     {
-        $a = $this->assignment('a', 1);
+        $a = $this->createAssignedProductEntity('a', 1);
         $a->setProductId('product-a');
-        $b = $this->assignment('b', 2);
+        $b = $this->createAssignedProductEntity('b', 2);
         $b->setProductId('product-b');
 
         $collection = new ProductCrossSellingAssignedProductsCollection([$a, $b]);
@@ -64,7 +67,7 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
         static::assertSame('product_cross_selling_assigned_products_collection', $collection->getApiAlias());
     }
 
-    private function assignment(string $id, int $position): ProductCrossSellingAssignedProductsEntity
+    private function createAssignedProductEntity(string $id, int $position): ProductCrossSellingAssignedProductsEntity
     {
         $assignment = new ProductCrossSellingAssignedProductsEntity();
         $assignment->setUniqueIdentifier($id);

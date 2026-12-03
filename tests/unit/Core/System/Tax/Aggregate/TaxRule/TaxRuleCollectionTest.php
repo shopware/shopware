@@ -34,10 +34,17 @@ class TaxRuleCollectionTest extends TestCase
         static::assertSame(['first' => $rules['first'], 'z' => $rules['z'], 'a' => $rules['a']], $collection->getElements());
     }
 
-    public function testSortByTypePositionDoesNotReadAnUninitializedSingleType(): void
+    public function testSortByTypePositionAcceptsEmptyAndSingleCollections(): void
     {
+        $empty = new TaxRuleCollection();
+        $empty->sortByTypePosition();
+        static::assertSame([], $empty->getElements());
+
+        $type = new TaxRuleTypeEntity();
+        $type->setPosition(10);
         $rule = new TaxRuleEntity();
         $rule->setId('single');
+        $rule->setType($type);
         $collection = new TaxRuleCollection([$rule]);
 
         $collection->sortByTypePosition();

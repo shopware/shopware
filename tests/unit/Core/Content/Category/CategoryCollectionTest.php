@@ -18,9 +18,9 @@ class CategoryCollectionTest extends TestCase
     public function testSortByNameUsesNaturalCaseInsensitiveOrder(): void
     {
         $collection = new CategoryCollection([
-            $this->category('c', 'Shoes 10'),
-            $this->category('a', 'shoes 2'),
-            $this->category('b', 'Bags'),
+            $this->createCategoryEntity('c', 'Shoes 10'),
+            $this->createCategoryEntity('a', 'shoes 2'),
+            $this->createCategoryEntity('b', 'Bags'),
         ]);
 
         static::assertSame($collection, $collection->sortByName());
@@ -33,7 +33,7 @@ class CategoryCollectionTest extends TestCase
         $names = ['Shoes 10', 'shoes 2', 'SHOES 2', 'Äpfel', 'äpfel', '', '  Shoes 2', 'Shoes 02', '10', '2'];
         $categories = [];
         foreach ($names as $index => $name) {
-            $categories[] = $this->category('category-' . $index, $name);
+            $categories[] = $this->createCategoryEntity('category-' . $index, $name);
         }
 
         $collection = new CategoryCollection($categories);
@@ -45,22 +45,28 @@ class CategoryCollectionTest extends TestCase
         static::assertSame($expected, $collection->getElements());
     }
 
-    public function testSortByNameAcceptsAnEmptyCollection(): void
+    public function testSortByNameAcceptsEmptyAndSingleCollections(): void
     {
         $collection = new CategoryCollection();
 
         static::assertSame($collection, $collection->sortByName());
         static::assertSame([], $collection->getElements());
+
+        $category = $this->createCategoryEntity('single', 'Only');
+        $single = new CategoryCollection([$category]);
+
+        static::assertSame($single, $single->sortByName());
+        static::assertSame(['single' => $category], $single->getElements());
     }
 
     public function testIdAccessorsAndFilters(): void
     {
-        $root = $this->category('root', 'Root');
+        $root = $this->createCategoryEntity('root', 'Root');
         $root->setMediaId('media-a');
-        $child = $this->category('child', 'Child');
+        $child = $this->createCategoryEntity('child', 'Child');
         $child->setParentId('root');
         $child->setMediaId('media-b');
-        $other = $this->category('other', 'Other');
+        $other = $this->createCategoryEntity('other', 'Other');
         $other->setParentId('elsewhere');
 
         $collection = new CategoryCollection([$root, $child, $other]);
@@ -73,12 +79,12 @@ class CategoryCollectionTest extends TestCase
 
     public function testSortByPositionFollowsTheAfterCategoryChain(): void
     {
-        $first = $this->category('first', 'First');
+        $first = $this->createCategoryEntity('first', 'First');
         $first->setId('first');
-        $second = $this->category('second', 'Second');
+        $second = $this->createCategoryEntity('second', 'Second');
         $second->setId('second');
         $second->setAfterCategoryId('first');
-        $third = $this->category('third', 'Third');
+        $third = $this->createCategoryEntity('third', 'Third');
         $third->setId('third');
         $third->setAfterCategoryId('second');
 
@@ -93,7 +99,7 @@ class CategoryCollectionTest extends TestCase
         static::assertSame('category_collection', (new CategoryCollection())->getApiAlias());
     }
 
-    private function category(string $id, string $name): CategoryEntity
+    private function createCategoryEntity(string $id, string $name): CategoryEntity
     {
         $category = new CategoryEntity();
         $category->setUniqueIdentifier($id);

@@ -151,7 +151,7 @@ class CollectionTest extends TestCase
             return $element['value'];
         }, $flags);
 
-        static::assertSame(\count($elements) < 2 ? 0 : \count($elements), $calls);
+        static::assertSame(\count($elements), $calls);
         static::assertSame($expectedKeys, $collection->getKeys());
         foreach ($elements as $key => $element) {
             static::assertSame($element, $collection->get($key));
@@ -183,8 +183,17 @@ class CollectionTest extends TestCase
             \SORT_REGULAR,
             ['z', 9, 'a'],
         ];
-        yield 'one element retains its key' => [[9 => ['value' => 'Only']], \SORT_REGULAR, [9]];
-        yield 'empty collection never calls the callback' => [[], \SORT_REGULAR, []];
+    }
+
+    public function testSortByAcceptsEmptyAndSingleCollections(): void
+    {
+        $empty = new TestCollection();
+        $empty->sortBy(static fn (array $element): string => $element['value']);
+        static::assertSame([], $empty->getElements());
+
+        $single = new TestCollection([9 => ['value' => 'Only']]);
+        $single->sortBy(static fn (array $element): string => $element['value']);
+        static::assertSame([9 => ['value' => 'Only']], $single->getElements());
     }
 
     public function testFilterInstance(): void

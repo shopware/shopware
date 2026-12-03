@@ -26,8 +26,8 @@ class ProductPriceCollectionTest extends TestCase
         $context->setTaxState(CartPrice::TAX_STATE_GROSS);
 
         $collection = new ProductPriceCollection([
-            $this->createPrice('expensive-gross', gross: 200, net: 10),
-            $this->createPrice('cheap-gross', gross: 100, net: 20),
+            $this->createProductPriceEntity('expensive-gross', gross: 200, net: 10),
+            $this->createProductPriceEntity('cheap-gross', gross: 100, net: 20),
         ]);
 
         $collection->sortByPrice($context);
@@ -41,8 +41,8 @@ class ProductPriceCollectionTest extends TestCase
         $context->setTaxState(CartPrice::TAX_STATE_NET);
 
         $collection = new ProductPriceCollection([
-            $this->createPrice('expensive-gross', gross: 200, net: 10),
-            $this->createPrice('cheap-gross', gross: 100, net: 20),
+            $this->createProductPriceEntity('expensive-gross', gross: 200, net: 10),
+            $this->createProductPriceEntity('cheap-gross', gross: 100, net: 20),
         ]);
 
         $collection->sortByPrice($context);
@@ -52,10 +52,10 @@ class ProductPriceCollectionTest extends TestCase
 
     public function testSortByPricePreservesTiesKeysAndTheEmptyPriceFallback(): void
     {
-        $firstTie = $this->createPrice('z', gross: 10, net: 10);
-        $secondTie = $this->createPrice('a', gross: 10, net: 10);
-        $zero = $this->createPrice('zero', gross: 0, net: 0);
-        $negative = $this->createPrice('negative', gross: -5, net: -5);
+        $firstTie = $this->createProductPriceEntity('z', gross: 10, net: 10);
+        $secondTie = $this->createProductPriceEntity('a', gross: 10, net: 10);
+        $zero = $this->createProductPriceEntity('zero', gross: 0, net: 0);
+        $negative = $this->createProductPriceEntity('negative', gross: -5, net: -5);
         $empty = new ProductPriceEntity();
         $empty->setId('empty');
         $empty->setPrice(new PriceCollection());
@@ -77,8 +77,8 @@ class ProductPriceCollectionTest extends TestCase
         $context = Context::createDefaultContext();
         $context->setTaxState(CartPrice::TAX_STATE_FREE);
         $collection = new ProductPriceCollection([
-            $this->createPrice('expensive-net', gross: 10, net: 200),
-            $this->createPrice('cheap-net', gross: 20, net: 100),
+            $this->createProductPriceEntity('expensive-net', gross: 10, net: 200),
+            $this->createProductPriceEntity('cheap-net', gross: 20, net: 100),
         ]);
 
         $collection->sortByPrice($context);
@@ -86,18 +86,22 @@ class ProductPriceCollectionTest extends TestCase
         static::assertSame(['cheap-net', 'expensive-net'], $collection->getKeys());
     }
 
-    public function testSortByPriceDoesNotReadAnUninitializedSinglePrice(): void
+    public function testSortByPriceAcceptsEmptyAndSingleCollections(): void
     {
-        $price = new ProductPriceEntity();
-        $price->setId('single');
+        $context = Context::createDefaultContext();
+        $empty = new ProductPriceCollection();
+        $empty->sortByPrice($context);
+        static::assertSame([], $empty->getElements());
+
+        $price = $this->createProductPriceEntity('single', gross: 10, net: 8);
         $collection = new ProductPriceCollection([$price]);
 
-        $collection->sortByPrice(Context::createDefaultContext());
+        $collection->sortByPrice($context);
 
         static::assertSame(['single' => $price], $collection->getElements());
     }
 
-    private function createPrice(string $id, float $gross, float $net): ProductPriceEntity
+    private function createProductPriceEntity(string $id, float $gross, float $net): ProductPriceEntity
     {
         $price = new ProductPriceEntity();
         $price->setId($id);

@@ -17,12 +17,12 @@ class DocumentCollectionTest extends TestCase
 {
     public function testSortsNewestFirstAndPreservesPrecisionTiesKeysAndEntities(): void
     {
-        $firstTie = $this->document('z-equal', new \DateTimeImmutable('2026-01-01 10:00:00.123456 +00:00'));
-        $firstNull = $this->document('z-null');
-        $earlier = $this->document('earlier', new \DateTimeImmutable('2026-01-01 10:00:00.123455 +00:00'));
-        $secondTie = $this->document('a-equal', new \DateTime('2026-01-01 11:00:00.123456 +01:00'));
-        $latest = $this->document('latest', new \DateTimeImmutable('2026-01-01 10:00:00.123457 +00:00'));
-        $secondNull = $this->document('a-null');
+        $firstTie = $this->createDocumentEntity('z-equal', new \DateTimeImmutable('2026-01-01 10:00:00.123456 +00:00'));
+        $firstNull = $this->createDocumentEntity('z-null');
+        $earlier = $this->createDocumentEntity('earlier', new \DateTimeImmutable('2026-01-01 10:00:00.123455 +00:00'));
+        $secondTie = $this->createDocumentEntity('a-equal', new \DateTime('2026-01-01 11:00:00.123456 +01:00'));
+        $latest = $this->createDocumentEntity('latest', new \DateTimeImmutable('2026-01-01 10:00:00.123457 +00:00'));
+        $secondNull = $this->createDocumentEntity('a-null');
         $collection = new DocumentCollection([$firstTie, $firstNull, $earlier, $secondTie, $latest, $secondNull]);
 
         static::assertSame($collection, $collection->sortByCreationDateDescending());
@@ -41,7 +41,7 @@ class DocumentCollectionTest extends TestCase
         $empty = new DocumentCollection();
         static::assertSame($empty, $empty->sortByCreationDateDescending());
         static::assertSame([], $empty->getElements());
-        $document = $this->document('single');
+        $document = $this->createDocumentEntity('single', new \DateTimeImmutable('2026-01-01 10:00:00 +00:00'));
         $single = new DocumentCollection([$document]);
 
         static::assertSame($single, $single->sortByCreationDateDescending());
@@ -49,7 +49,7 @@ class DocumentCollectionTest extends TestCase
         static::assertSame('document_collection', $single->getApiAlias());
     }
 
-    private function document(string $id, ?\DateTimeInterface $createdAt = null): DocumentEntity
+    private function createDocumentEntity(string $id, ?\DateTimeInterface $createdAt = null): DocumentEntity
     {
         $document = new DocumentEntity();
         $document->setId($id);

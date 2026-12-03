@@ -114,7 +114,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
     }
 
     /**
-     * @return array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}
+     * @return array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string}
      */
     private function rule(string $privilege, ?string $whenArgument = null, bool $exceptDryRun = false): array
     {
@@ -127,6 +127,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
             'exceptDryRun' => $exceptDryRun,
             'recordsArgument' => null,
             'operationsArgument' => null,
+            'entityKey' => null,
         ];
     }
 }

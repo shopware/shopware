@@ -40,6 +40,9 @@ use Shopware\Core\Framework\Log\Package;
  *   the key that holds the entity of an operation. A delete needs `delete` on its entity, an upsert needs `create`
  *   for a record without an `id` and `update` for one with an `id`, so the batch needs the privileges of all of its operations.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+ * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
+ *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
+ *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
@@ -57,6 +60,7 @@ final class McpToolRequires
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
+     * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -67,6 +71,7 @@ final class McpToolRequires
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
         public readonly ?string $operationsArgument = null,
+        public readonly ?string $entityKey = null,
     ) {
     }
 }

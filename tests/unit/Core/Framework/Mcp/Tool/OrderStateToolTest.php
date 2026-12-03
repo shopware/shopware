@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
@@ -36,6 +37,7 @@ use Shopware\Core\System\StateMachine\StateMachineRegistry;
  */
 #[Package('framework')]
 #[CoversClass(OrderStateTool::class)]
+#[CoversClass(McpStateTransitionService::class)]
 class OrderStateToolTest extends TestCase
 {
     public function testDryRunWithCancelAction(): void
@@ -274,7 +276,7 @@ class OrderStateToolTest extends TestCase
         return new OrderStateTool(
             $registry,
             $contextProvider,
-            $stateMachineRegistry,
+            new McpStateTransitionService($stateMachineRegistry),
             $connection,
         );
     }

@@ -27,6 +27,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -131,10 +132,20 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity sync updates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP"}]}]'], ['tax:update']];
         yield 'entity sync deletes' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:delete']];
         yield 'entity sync creates, updates and deletes on several entities' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]},{"entity":"currency","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP"}]},{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:create', 'currency:update', 'tax:delete']];
+        yield 'state transition preview' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_delivery')], ['order:read', 'order_delivery:read']];
+        yield 'state transition commit' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_transaction', 'order'), 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
         yield 'theme config update' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel', 'action' => 'update'], ['theme:read', 'theme:update']];
+    }
+
+    private static function stateTransitions(string ...$entities): string
+    {
+        return json_encode(array_map(
+            static fn (string $entity): array => ['entity' => $entity, 'id' => self::MISSING_ID, 'action' => 'cancel'],
+            $entities,
+        ), \JSON_THROW_ON_ERROR);
     }
 
     /**

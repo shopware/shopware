@@ -139,7 +139,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
         $privilegeMap = [];
 
-        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}>> $ruleMap */
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string}>> $ruleMap */
         $ruleMap = [];
 
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
@@ -169,12 +169,14 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'exceptDryRun' => $instance->exceptDryRun,
                     'recordsArgument' => $instance->recordsArgument,
                     'operationsArgument' => $instance->operationsArgument,
+                    'entityKey' => $instance->entityKey,
                 ];
 
                 if ($instance->privilege !== null) {
                     $static[] = $instance->privilege;
-                } elseif ($instance->entityParam !== null) {
-                    $entityParam = $instance->entityParam;
+                } elseif ($instance->entityParam !== null || $instance->entityKey !== null) {
+                    // Shown to operators as "<entity>:<operation>", whether one argument or each record names the entity.
+                    $entityParam = $instance->entityParam ?? $instance->entityKey;
                     $operations = array_merge($operations, $instance->operations);
                 }
             }

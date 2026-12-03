@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
  * read from the app storage. See McpToolPrivilegeReferenceHandler for where this runs, and
  * adr/2026-12-03-mcp-conditional-privileges.md for the conditional forms.
  *
- * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}
+ * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string}
  */
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
@@ -127,6 +127,10 @@ class McpToolPrivilegeEnforcer
             return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null);
         }
 
+        if ($rule['entityKey'] !== null && $rule['recordsArgument'] !== null) {
+            return $this->privilegesOfEntitiesInRecords($rule['operations'], $rule['entityKey'], $arguments[$rule['recordsArgument']] ?? null);
+        }
+
         $entityParam = $rule['entityParam'];
         $entity = $entityParam !== null ? ($arguments[$entityParam] ?? null) : null;
 
@@ -142,6 +146,42 @@ class McpToolPrivilegeEnforcer
         }
 
         return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
+    }
+
+    /**
+     * Every record names its entity, so the call needs the operations for each distinct entity it names. A record
+     * that names none, or records that cannot be read, name nothing here: the tool rejects such a call as invalid
+     * before it reads or writes anything.
+     *
+     * @param list<string> $operations
+     *
+     * @return list<string>
+     */
+    private function privilegesOfEntitiesInRecords(array $operations, string $entityKey, mixed $records): array
+    {
+        $decoded = \is_string($records) ? json_decode($records, true) : $records;
+
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        $entities = [];
+        foreach (\array_is_list($decoded) ? $decoded : [$decoded] as $record) {
+            $entity = \is_array($record) ? ($record[$entityKey] ?? null) : null;
+
+            if (\is_string($entity) && $entity !== '') {
+                $entities[$entity] = true;
+            }
+        }
+
+        $privileges = [];
+        foreach (array_keys($entities) as $entity) {
+            foreach ($operations as $operation) {
+                $privileges[] = $entity . ':' . $operation;
+            }
+        }
+
+        return $privileges;
     }
 
     /**

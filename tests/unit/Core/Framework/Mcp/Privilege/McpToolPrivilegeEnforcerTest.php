@@ -212,6 +212,40 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'missing operations name nothing' => [[], []];
     }
 
+    /**
+     * @param array<string, mixed> $arguments
+     * @param list<string> $expected
+     */
+    #[DataProvider('entitiesInRecordsProvider')]
+    public function testEntityKeyNamesTheEntityOfEveryRecord(array $arguments, array $expected): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(operations: ['read'], recordsArgument: 'transitions', entityKey: 'entity'),
+            $this->rule(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true),
+        ]]);
+
+        static::assertSame($expected, $enforcer->requiredPrivileges('tool', $arguments));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function entitiesInRecordsProvider(): iterable
+    {
+        $order = '{"entity":"order","id":"1","action":"cancel"}';
+        $transaction = '{"entity":"order_transaction","id":"2","action":"paid"}';
+
+        yield 'a dry run needs read only' => [['transitions' => '[' . $order . ',' . $transaction . ']'], ['order:read', 'order_transaction:read']];
+        yield 'a commit needs read and update per entity' => [['transitions' => '[' . $order . ',' . $transaction . ']', 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
+        yield 'an entity named twice counts once' => [['transitions' => '[' . $order . ',' . $order . ']', 'dryRun' => false], ['order:read', 'order:update']];
+        yield 'one object instead of a list' => [['transitions' => $order, 'dryRun' => false], ['order:read', 'order:update']];
+        yield 'an array that was not sent as a string' => [['transitions' => [['entity' => 'order']], 'dryRun' => false], ['order:read', 'order:update']];
+        yield 'a record without an entity names nothing' => [['transitions' => '[{"id":"1"},' . $order . ']'], ['order:read']];
+        yield 'an entity that is no string names nothing' => [['transitions' => '[{"entity":5},{"entity":["order"]},{"entity":""}]', 'dryRun' => false], []];
+        yield 'invalid json names nothing' => [['transitions' => '{nope', 'dryRun' => false], []];
+        yield 'missing records name nothing' => [['dryRun' => false], []];
+    }
+
     public function testMissingPrivilegesAreTheRequiredOnesTheContextLacks(): void
     {
         $enforcer = $this->enforcer(['tool' => [
@@ -295,6 +329,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         bool $exceptDryRun = false,
         ?string $recordsArgument = null,
         ?string $operationsArgument = null,
+        ?string $entityKey = null,
     ): array {
         return [
             'privilege' => $privilege,
@@ -305,6 +340,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             'exceptDryRun' => $exceptDryRun,
             'recordsArgument' => $recordsArgument,
             'operationsArgument' => $operationsArgument,
+            'entityKey' => $entityKey,
         ];
     }
 

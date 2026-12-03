@@ -33,11 +33,10 @@ class UserProvisionerTest extends TestCase
         // pdo_mysql reports a row count of 0 for a SELECT while results are not buffered
         $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, false);
 
+        $this->expectExceptionObject(MaintenanceException::userAlreadyExists('existing-user'));
+
         try {
             $provisioner->provision('existing-user', 'shopware-password', ['email' => 'another-user@example.com']);
-            static::fail('Provisioning an existing username must be rejected.');
-        } catch (MaintenanceException $exception) {
-            static::assertEquals(MaintenanceException::userAlreadyExists('existing-user'), $exception);
         } finally {
             $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, true);
         }

@@ -25,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -1294,6 +1295,18 @@ EOT,
                             'unit.shortCode.2fbb5fe2e29a4d70aa5854ce7ce3e20b' => 'value',
                         ],
                     ],
+                    'ignore_unmapped' => true,
+                ],
+            ],
+        ];
+
+        yield 'EqualsFilter null on field' => [
+            new EqualsFilter('test', null),
+            [
+                'bool' => [
+                    'must_not' => [
+                        ['exists' => ['field' => 'test']],
+                    ],
                 ],
             ],
         ];
@@ -1309,6 +1322,7 @@ EOT,
                                 'query' => [
                                     'exists' => ['field' => 'unit.id'],
                                 ],
+                                'ignore_unmapped' => true,
                             ],
                         ],
                     ],
@@ -1324,6 +1338,28 @@ EOT,
                     'query' => [
                         'exists' => ['field' => 'unit.id'],
                     ],
+                    'ignore_unmapped' => true,
+                ],
+            ],
+        ];
+
+        yield 'AND filter groups the filters on one nested path into a single nested query' => [
+            new AndFilter([
+                new EqualsFilter('unit.id', 'unit-id'),
+                new EqualsFilter('unit.shortCode', 'value'),
+            ]),
+            [
+                'nested' => [
+                    'path' => 'unit',
+                    'query' => [
+                        'bool' => [
+                            'must' => [
+                                ['term' => ['unit.id' => 'unit-id']],
+                                ['term' => ['unit.shortCode.2fbb5fe2e29a4d70aa5854ce7ce3e20b' => 'value']],
+                            ],
+                        ],
+                    ],
+                    'ignore_unmapped' => true,
                 ],
             ],
         ];

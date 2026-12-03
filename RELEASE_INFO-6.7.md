@@ -189,6 +189,12 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+### Elasticsearch filters on nested fields missing from the index no longer fail the search
+
+A criteria filter on a nested field that the Elasticsearch index has no mapping for now matches no document instead of failing the whole search.
+This happens when an extension adds a nested field to the mapping, for example when the Commercial extension is installed, and the index was built before.
+Until you run `bin/console es:index`, such a filter behaves as if no document had a value for the field.
+
 ## API
 
 ### Guest order lookup and document downloads accept internationalized email domains

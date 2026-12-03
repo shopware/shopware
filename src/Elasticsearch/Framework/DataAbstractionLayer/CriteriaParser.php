@@ -80,6 +80,11 @@ use Shopware\Elasticsearch\Sort\CountSort;
 class CriteriaParser
 {
     /**
+     * A nested path the index has not mapped yet matches no document instead of failing the search.
+     */
+    private const NESTED_QUERY_PARAMETERS = ['ignore_unmapped' => true];
+
+    /**
      * Cache of the (immutable) Groovy script file contents. getScript() is called for every
      * cheapest-price sort/filter/aggregation and translated-field sort, i.e. multiple times per
      * listing request on this shared service, and the scripts are static bundle files.
@@ -581,15 +586,7 @@ class CriteriaParser
                 return $this->createNestedQuery($query, $definition, $filter->getField());
             }
 
-            $path = $this->getNestedPath($definition, $filter->getField());
-
-            if ($path) {
-                $query->add(new NestedQuery($path, new ExistsQuery($fieldName)), BoolQuery::MUST_NOT);
-
-                return $query;
-            }
-
-            $query->add(new ExistsQuery($fieldName), BoolQuery::MUST_NOT);
+            $query->add($this->createNestedQuery(new ExistsQuery($fieldName), $definition, $filter->getField()), BoolQuery::MUST_NOT);
 
             return $query;
         }
@@ -902,7 +899,7 @@ class CriteriaParser
 
             if (!\array_key_exists($query->getPath(), $grouped)) {
                 $grouped[$query->getPath()] = new BoolQuery();
-                $bool->add(new NestedQuery($query->getPath(), $grouped[$query->getPath()]));
+                $bool->add(new NestedQuery($query->getPath(), $grouped[$query->getPath()], self::NESTED_QUERY_PARAMETERS));
             }
 
             $grouped[$query->getPath()]->add($query->getQuery());
@@ -955,7 +952,7 @@ class CriteriaParser
         $path = $this->getNestedPath($definition, $field);
 
         if ($path) {
-            return new NestedQuery($path, $query);
+            return new NestedQuery($path, $query, self::NESTED_QUERY_PARAMETERS);
         }
 
         return $query;

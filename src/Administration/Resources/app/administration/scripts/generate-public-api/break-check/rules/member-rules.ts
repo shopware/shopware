@@ -415,7 +415,7 @@ const COMING_AND_GOING: Record<
         isAddition: true,
     },
     directive: {
-        effect: (name) => `plugin templates that use v-${name} fail to resolve the directive, so it does nothing there`,
+        effect: (name) => `Vue no longer resolves v-${name} in plugin templates, and the directive does nothing there`,
         removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
@@ -1378,8 +1378,12 @@ const snippetPluralFormsChanged = keptMemberRule('snippet', {
     }),
 });
 
-function withoutParent(parent: string | null): string {
-    return parent ?? 'no parent';
+function parentText(parent: string | null): string {
+    return parent === null ? 'no parent' : `the parent ${parent}`;
+}
+
+function categoryText(category: string | null): string {
+    return category ?? 'none';
 }
 
 /** The role editor groups the privileges by their parent. */
@@ -1388,7 +1392,7 @@ const privilegeParentChanged = keptMemberRule('privilege', {
     group: 'Info',
     change: (was, now) => (was.parent === now.parent ? null : { from: was.parent, to: now.parent }),
     texts: ({ name, from, to }) => ({
-        explanation: `The privilege ${name} now has ${withoutParent(to)} instead of ${withoutParent(from)}, so the role editor shows it in another group.`,
+        explanation: `The privilege ${name} now has ${parentText(to)} instead of ${parentText(from)}, so the role editor shows it in another group.`,
     }),
 });
 
@@ -1398,7 +1402,7 @@ const privilegeCategoryChanged = keptMemberRule('privilege', {
     group: 'Info',
     change: (was, now) => (was.category === now.category ? null : { from: was.category, to: now.category }),
     texts: ({ name, from, to }) => ({
-        explanation: `The privilege ${name} is now in the category ${to ?? 'none'} instead of ${from ?? 'none'}, so the role editor shows it in another place, and plugin entries with its key and the category ${from ?? 'none'} no longer extend it.`,
+        explanation: `The privilege ${name} is now in the category ${categoryText(to)} instead of ${categoryText(from)}, so the role editor shows it in another place, and plugin entries with its key and the category ${categoryText(from)} no longer extend it.`,
     }),
 });
 

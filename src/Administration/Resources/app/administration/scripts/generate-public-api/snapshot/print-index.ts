@@ -11,13 +11,13 @@ import { isKind, isPublicApi, SHARED_NAME_KINDS, SHARED_NAMES } from '../model/m
 import type { SharedNameKind } from '../model/members';
 import type { Model } from '../model/model';
 import { registeredIndexEntries, registeredUnits } from './print-registered-reports';
-import { folderIndexEntries, folderUnits } from './print-folder-reports';
+import { allFolderUnits, folderIndexEntries } from './print-folder-reports';
 
 /** Every member of the kind that is public API, by its name, with the units that have it. */
 function unitsByMember(model: Model, kind: SharedNameKind): Record<string, string[]> {
     const holders = new Map<string, Set<string>>();
 
-    [...model.components, ...registeredUnits(model), ...folderUnits(model)].forEach((unit) =>
+    [...model.components, ...registeredUnits(model), ...allFolderUnits(model)].forEach((unit) =>
         unit.members
             .filter(isKind(kind))
             .filter((member) => isPublicApi(member, unit.visibility))

@@ -323,7 +323,9 @@ function snippetExample({ name, placeholders, forms, list }: Member<'snippet'>):
     return script([`const text = this.$t('${name}'${values}, count);`], 0);
 }
 
-const FILTER = (name: string) => `Shopware.Filter.getByName('${name}')`;
+function filterAccess(name: string): string {
+    return `Shopware.Filter.getByName('${name}')`;
+}
 
 /** A plugin role that needs the privilege of core gets it as a dependency. */
 function privilegeExample({ name }: Member<'privilege'>): PluginExample {
@@ -357,7 +359,7 @@ const SHARED_NAME_EXAMPLES: {
     route: routeExample,
     navigation: navigationExample,
     snippet: snippetExample,
-    filter: ({ name }, parameters) => script([`const text = ${FILTER(name)}(${argumentsOf({ parameters })});`], 0),
+    filter: ({ name }, parameters) => script([`const text = ${filterAccess(name)}(${argumentsOf({ parameters })});`], 0),
     directive: ({ name }) => template([`<div v-${name}="value"></div>`], 0),
     privilege: privilegeExample,
 };
@@ -424,7 +426,7 @@ function folderUse(word: string, accessed?: (member: string) => string): (name: 
 export const snippetFolderUse = folderUse('snippet');
 
 /** @private */
-export const filterFolderUse = folderUse('filter', FILTER);
+export const filterFolderUse = folderUse('filter', filterAccess);
 
 /** @private */
 export const directiveFolderUse = folderUse('directive');

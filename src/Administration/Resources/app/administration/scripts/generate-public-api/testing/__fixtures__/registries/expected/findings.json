@@ -2,7 +2,7 @@
     {
         "group": "Break",
         "rule": "directive_missing",
-        "explanation": "The directive popover is gone, so plugin templates that use v-popover fail to resolve the directive, so it does nothing there.",
+        "explanation": "The directive popover is gone, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.",
         "fix": "pattern \"Removal\". Keep the directive and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
         "element": "directives:app/directive:popover",
         "states": [
@@ -12,7 +12,7 @@
     {
         "group": "Break",
         "rule": "directive_missing",
-        "explanation": "The directive popover is gone in the major state, so plugin templates that use v-popover fail to resolve the directive, so it does nothing there.",
+        "explanation": "The directive popover is gone in the major state, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.",
         "fix": "pattern \"Rename\". Keep popover and mark it /** @deprecated tag:v6.8.0 - Use {@link focus-trap} instead. */.",
         "possibleRename": "focus-trap",
         "element": "directives:app/directive:popover",
@@ -116,7 +116,7 @@
     {
         "group": "Info",
         "rule": "privilege_parent_changed",
-        "explanation": "The privilege example_settings.viewer now has settings instead of no parent, so the role editor shows it in another group.",
+        "explanation": "The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor shows it in another group.",
         "element": "acl:sw-example/privilege:example_settings.viewer",
         "states": [
             "current",

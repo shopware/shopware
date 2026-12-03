@@ -2,10 +2,10 @@ Public API check failed: 5 unannounced breaks.
 
 Break (5)
   directive_missing  directives:app/directive:popover  current
-    The directive popover is gone, so plugin templates that use v-popover fail to resolve the directive, so it does nothing there.
+    The directive popover is gone, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.
     Fix: pattern "Removal". Keep the directive and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
   directive_missing  directives:app/directive:popover  major
-    The directive popover is gone in the major state, so plugin templates that use v-popover fail to resolve the directive, so it does nothing there.
+    The directive popover is gone in the major state, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.
     Fix: pattern "Rename". Keep popover and mark it /** @deprecated tag:v6.8.0 - Use {@link focus-trap} instead. */.
     Possible rename: focus-trap.
   filter_missing  filters:app/filter:upper  current, major
@@ -45,5 +45,5 @@ Info (2)
     Fix: add an upgrade note for it to UPGRADE-6.8.md.
     At: src/module/sw-example/acl/index.js:14
   privilege_parent_changed  acl:sw-example/privilege:example_settings.viewer  current, major
-    The privilege example_settings.viewer now has settings instead of no parent, so the role editor shows it in another group.
+    The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor shows it in another group.
     At: src/module/sw-example/acl/index.js:29

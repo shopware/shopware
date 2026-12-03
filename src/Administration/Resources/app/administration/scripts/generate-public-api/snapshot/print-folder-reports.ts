@@ -56,6 +56,6 @@ export function folderIndexEntries({ folders }: Model): Record<string, Record<st
  *
  * Every folder unit of the model.
  */
-export function folderUnits({ folders }: Model): FolderUnit[] {
+export function allFolderUnits({ folders }: Model): FolderUnit[] {
     return FOLDER_KIND_NAMES.flatMap((kind) => folders[kind]);
 }

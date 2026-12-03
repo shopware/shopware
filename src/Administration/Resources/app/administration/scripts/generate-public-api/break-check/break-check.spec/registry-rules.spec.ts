@@ -124,7 +124,7 @@ describe('scripts/generate-public-api/break-check/break-check registry rules', (
                     states: ['current', 'major'],
                     at: `${DIRECTIVE_FILE}:1`,
                     explanation:
-                        'The directive popover is gone, so plugin templates that use v-popover fail to resolve the directive, so it does nothing there.',
+                        'The directive popover is gone, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.',
                     fix: 'pattern "Removal". Keep the directive and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.',
                 },
             ]);
@@ -197,7 +197,7 @@ describe('scripts/generate-public-api/break-check/break-check registry rules', (
                     rule: 'privilege_parent_changed',
                     element: 'acl:sw-example/privilege:example.viewer',
                     explanation:
-                        'The privilege example.viewer now has settings instead of examples, so the role editor shows it in another group.',
+                        'The privilege example.viewer now has the parent settings instead of the parent examples, so the role editor shows it in another group.',
                 },
             ]);
         });

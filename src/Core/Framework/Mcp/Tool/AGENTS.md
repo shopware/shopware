@@ -97,7 +97,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -106,7 +106,8 @@ class EntityReadTool extends McpToolResponse { ... }
 |---|---|
 | `shopware-system-config-read` | `system_config:read` |
 | `shopware-system-config-write` | `system_config:update` |
-| `shopware-order-state` | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
+| `shopware-order-state` (deprecated) | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
+| `shopware-state-transition` | `<entity>:read`, `<entity>:update` for every entity named in `transitions` |
 | `shopware-media-upload` | `media:create`, `product:update` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
@@ -330,6 +331,7 @@ How to choose:
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
 | `shopware-order-state` | false | true | false | false |
+| `shopware-state-transition` | false | false | false | false |
 | `shopware-system-config-write` | false | true | true | false |
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 
@@ -356,7 +358,8 @@ App tools from `mcp.xml` carry no annotations yet.
 - `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values
-- `OrderStateTool` (`shopware-order-state`) -- change the state of an order, its transactions, and/or deliveries in one call
+- `OrderStateTool` (`shopware-order-state`) -- deprecated, use `shopware-state-transition`; changes the state of an order, its transactions, and/or deliveries in one call
+- `StateTransitionTool` (`shopware-state-transition`) -- apply state machine transitions to any entity with a `StateMachineStateField`, several records in one database transaction
 - `MediaUploadTool` (`shopware-media-upload`) -- upload media from URL, optionally assign to product as cover image
 
 ### Removing many-to-many links

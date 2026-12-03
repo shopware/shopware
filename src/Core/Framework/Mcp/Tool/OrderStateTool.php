@@ -21,8 +21,7 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
-use Shopware\Core\System\StateMachine\StateMachineRegistry;
-use Shopware\Core\System\StateMachine\Transition;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -32,7 +31,7 @@ use Shopware\Core\System\StateMachine\Transition;
     name: 'shopware-order-state',
     title: 'Order State',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Change the state of an order, its transactions, and/or its deliveries in one call. Looks up the order by orderNumber or orderId. Provide at least one of orderAction, transactionAction, or deliveryAction. Common actions: cancel, process, complete, reopen, paid, refund, ship, retour. Always use dryRun=true (default) to preview available transitions before executing with dryRun=false. See shopware://state-machines resource for all valid states and transitions.'
+    description: 'Deprecated, use shopware-state-transition instead, which also moves transactions and deliveries and every other entity with a state machine. This tool will be removed. Change the state of an order, its transactions, and/or its deliveries in one call. Looks up the order by orderNumber or orderId. Provide at least one of orderAction, transactionAction, or deliveryAction. Common actions: cancel, process, complete, reopen, paid, refund, ship, retour. Always use dryRun=true (default) to preview available transitions before executing with dryRun=false. See shopware://state-machines resource for all valid states and transitions.'
 )]
 #[McpToolGroup('order', description: 'Change the status of an order, its payment or its delivery, for example cancel, mark as paid, refund or ship. Reading orders is in the entity toolset.')]
 #[McpToolRequires('order:read')]
@@ -47,7 +46,7 @@ class OrderStateTool extends McpToolResponse
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
-        private readonly StateMachineRegistry $stateMachineRegistry,
+        private readonly McpStateTransitionService $stateTransitions,
         private readonly Connection $connection,
     ) {
     }
@@ -196,49 +195,15 @@ class OrderStateTool extends McpToolResponse
         Context $context,
         bool $dryRun,
     ): array {
-        $availableTransitions = $this->getAvailableTransitions($entityName, $entityId, $context);
-
-        $targetState = null;
-        $actionValid = false;
-        foreach ($availableTransitions as $t) {
-            if ($t['actionName'] === $action) {
-                $actionValid = true;
-                $targetState = $t['toStateName'];
-
-                break;
-            }
-        }
-
-        if ($dryRun) {
-            return [
-                'id' => $entityId,
-                'from' => $currentState,
-                'action' => $action,
-                'actionValid' => $actionValid,
-                'availableTransitions' => $availableTransitions,
-            ];
-        }
-
-        if (!$actionValid) {
-            return [
-                'id' => $entityId,
-                'from' => $currentState,
-                'action' => $action,
-                'executed' => false,
-                'note' => \sprintf('Transition "%s" not available from state "%s"', $action, $currentState),
-            ];
-        }
-
-        $transition = new Transition($entityName, $entityId, $action, 'stateId');
-        $this->stateMachineRegistry->transition($transition, $context);
-
-        return [
-            'id' => $entityId,
-            'from' => $currentState,
-            'to' => $targetState,
-            'action' => $action,
-            'executed' => true,
-        ];
+        return $this->stateTransitions->resolve(
+            $entityName,
+            $entityId,
+            $action,
+            $currentState,
+            $this->getAvailableTransitions($entityName, $entityId, $context),
+            $context,
+            $dryRun,
+        );
     }
 
     /**
@@ -247,19 +212,9 @@ class OrderStateTool extends McpToolResponse
     private function getAvailableTransitions(string $entityName, string $entityId, Context $context): array
     {
         try {
-            $transitions = $this->stateMachineRegistry->getAvailableTransitions($entityName, $entityId, 'stateId', $context);
+            return $this->stateTransitions->availableTransitions($entityName, $entityId, $context);
         } catch (\Throwable) {
             return [];
         }
-
-        $available = [];
-        foreach ($transitions as $transition) {
-            $available[] = [
-                'actionName' => $transition->getActionName(),
-                'toStateName' => $transition->getToStateMachineState()?->getTechnicalName(),
-            ];
-        }
-
-        return $available;
     }
 }

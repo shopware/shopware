@@ -34,6 +34,9 @@ use Shopware\Core\Framework\Log\Package;
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
  *   or a list of records as JSON, `create` is needed when a record has no `id`, `update` when one has an `id`.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
+ *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
+ *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
@@ -50,6 +53,7 @@ final class McpToolRequires
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
+     * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -59,6 +63,7 @@ final class McpToolRequires
         public readonly ?string $whenArgumentEquals = null,
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
+        public readonly ?string $entityKey = null,
     ) {
     }
 }

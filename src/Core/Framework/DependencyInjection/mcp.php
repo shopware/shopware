@@ -623,7 +623,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(OpenApiEntityCompletionProvider::class)
         ->public()
-        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class)]);
+        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class), service(McpAllowlistProvider::class)]);
 
     $services->set(StoreApiOpenApiEntityResource::class)
         ->args([service(OpenApiEntitySchemaProvider::class)])

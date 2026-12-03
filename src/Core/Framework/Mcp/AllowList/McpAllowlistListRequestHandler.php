@@ -9,11 +9,13 @@ use Mcp\Schema\JsonRpc\Response;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\Request\ListPromptsRequest;
 use Mcp\Schema\Request\ListResourcesRequest;
+use Mcp\Schema\Request\ListResourceTemplatesRequest;
 use Mcp\Schema\Request\ListToolsRequest;
 use Mcp\Schema\ResourceDefinition as McpResource;
 use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Result\ListPromptsResult;
 use Mcp\Schema\Result\ListResourcesResult;
+use Mcp\Schema\Result\ListResourceTemplatesResult;
 use Mcp\Schema\Result\ListToolsResult;
 use Mcp\Schema\Tool;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
@@ -30,7 +32,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * @internal
  *
- * @implements RequestHandlerInterface<ListToolsResult|ListResourcesResult|ListPromptsResult>
+ * @implements RequestHandlerInterface<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
  */
 #[Package('framework')]
 class McpAllowlistListRequestHandler implements RequestHandlerInterface
@@ -68,11 +70,12 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
     {
         return $request instanceof ListToolsRequest
             || $request instanceof ListResourcesRequest
+            || $request instanceof ListResourceTemplatesRequest
             || $request instanceof ListPromptsRequest;
     }
 
     /**
-     * @return Response<ListToolsResult|ListResourcesResult|ListPromptsResult>
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
      */
     #[\Override]
     public function handle(Request $request, SessionInterface $session): Response
@@ -85,13 +88,17 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
             return $this->handleListResources($request);
         }
 
+        if ($request instanceof ListResourceTemplatesRequest) {
+            return $this->handleListResourceTemplates($request);
+        }
+
         \assert($request instanceof ListPromptsRequest);
 
         return $this->handleListPrompts($request);
     }
 
     /**
-     * @return Response<ListToolsResult|ListResourcesResult|ListPromptsResult>
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
      */
     private function handleListTools(ListToolsRequest $request): Response
     {
@@ -179,7 +186,7 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
     }
 
     /**
-     * @return Response<ListToolsResult|ListResourcesResult|ListPromptsResult>
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
      */
     private function handleListResources(ListResourcesRequest $request): Response
     {
@@ -202,7 +209,33 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
     }
 
     /**
-     * @return Response<ListToolsResult|ListResourcesResult|ListPromptsResult>
+     * A template stays visible when at least one concrete URI of it is readable, so an entry that is the
+     * template itself or a concrete URI of it both keep it. shopware://tool-result/ templates are always readable.
+     *
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
+     */
+    private function handleListResourceTemplates(ListResourceTemplatesRequest $request): Response
+    {
+        $allowlist = $this->allowlistProvider?->forCurrentRequest() ?? McpAllowlist::unrestricted();
+
+        if ($allowlist->resources === null) {
+            $page = $this->registry->getResourceTemplates($this->pageSize, $request->cursor);
+
+            return $this->createResponse($request->getId(), new ListResourceTemplatesResult($this->collectResourceTemplates($page->references), $page->nextCursor));
+        }
+
+        $templates = $this->collectResourceTemplates(
+            $this->registry->getResourceTemplates()->references,
+            $allowlist->resources,
+        );
+
+        [$page, $nextCursor] = $this->paginate($templates, $request->cursor);
+
+        return $this->createResponse($request->getId(), new ListResourceTemplatesResult($page, $nextCursor));
+    }
+
+    /**
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
      */
     private function handleListPrompts(ListPromptsRequest $request): Response
     {
@@ -225,9 +258,9 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
     }
 
     /**
-     * @return Response<ListToolsResult|ListResourcesResult|ListPromptsResult>
+     * @return Response<ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult>
      */
-    private function createResponse(string|int $id, ListToolsResult|ListResourcesResult|ListPromptsResult $result): Response
+    private function createResponse(string|int $id, ListToolsResult|ListResourcesResult|ListResourceTemplatesResult|ListPromptsResult $result): Response
     {
         return new Response($id, $result);
     }
@@ -272,6 +305,34 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
         }
 
         return $tools;
+    }
+
+    /**
+     * @param array<int|string, McpResource|Prompt|ResourceTemplate|Tool> $references
+     * @param list<string>|null $allowedUris
+     *
+     * @return list<ResourceTemplate>
+     */
+    private function collectResourceTemplates(array $references, ?array $allowedUris = null): array
+    {
+        $templates = [];
+
+        foreach ($references as $reference) {
+            if (!$reference instanceof ResourceTemplate) {
+                continue;
+            }
+
+            if ($allowedUris !== null
+                && !str_starts_with($reference->uriTemplate, 'shopware://tool-result/')
+                && !McpResourceUriMatcher::isTemplateReadable($reference->uriTemplate, $allowedUris)
+            ) {
+                continue;
+            }
+
+            $templates[] = $reference;
+        }
+
+        return $templates;
     }
 
     /**

@@ -33,6 +33,33 @@ final class McpResourceUriMatcher
         return false;
     }
 
+    /**
+     * Whether at least one concrete URI of $template is allowed: the allowlist holds the template itself
+     * (placeholder names do not matter) or a concrete URI that the template matches.
+     *
+     * @param list<string> $allowlist
+     */
+    public static function isTemplateReadable(string $template, array $allowlist): bool
+    {
+        $normalized = self::normalizeTemplate($template);
+
+        foreach ($allowlist as $entry) {
+            if (self::isTemplate($entry)) {
+                if (self::normalizeTemplate($entry) === $normalized) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (self::matchesTemplate($entry, $template)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function isTemplate(string $entry): bool
     {
         return preg_match('/\{[^{}]+\}/', $entry) === 1;
@@ -48,5 +75,10 @@ final class McpResourceUriMatcher
         $pattern = implode('[^/]+', array_map(static fn (string $part): string => preg_quote($part, '#'), $parts));
 
         return preg_match('#^' . $pattern . '$#D', $uri) === 1;
+    }
+
+    private static function normalizeTemplate(string $template): string
+    {
+        return preg_replace('/\{[^{}]+\}/', '{}', $template) ?? $template;
     }
 }

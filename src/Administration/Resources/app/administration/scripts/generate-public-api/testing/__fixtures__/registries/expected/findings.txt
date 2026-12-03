@@ -45,5 +45,5 @@ Info (2)
     Fix: add an upgrade note for it to UPGRADE-6.8.md.
     At: src/module/sw-example/acl/index.js:14
   privilege_parent_changed  acl:sw-example/privilege:example_settings.viewer  current, major
-    The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor shows it in another group.
+    The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor lists it under another parent.
     At: src/module/sw-example/acl/index.js:29

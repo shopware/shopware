@@ -188,7 +188,7 @@ describe('scripts/generate-public-api/break-check/break-check registry rules', (
             ]);
         });
 
-        it('tells that the role editor shows a privilege with a new parent in another group', () => {
+        it('tells that the role editor lists a privilege with a new parent under that parent', () => {
             const after = exampleAcl(role('viewer'), "category: 'permissions',\n    parent: 'settings',");
 
             expect(check(exampleAcl(role('viewer')), after)).toMatchObject([
@@ -197,23 +197,103 @@ describe('scripts/generate-public-api/break-check/break-check registry rules', (
                     rule: 'privilege_parent_changed',
                     element: 'acl:sw-example/privilege:example.viewer',
                     explanation:
-                        'The privilege example.viewer now has the parent settings instead of the parent examples, so the role editor shows it in another group.',
+                        'The privilege example.viewer now has the parent settings instead of the parent examples, so the role editor lists it under another parent.',
                 },
             ]);
         });
 
-        it('tells that plugin entries of the old category no longer extend a privilege that moves to another one', () => {
-            const after = exampleAcl(role('viewer'), "category: 'additional_permissions',\n    parent: 'examples',");
+        /**
+         * A privilege that moved to another category passed the check, although plugin entries of the old category
+         * no longer extend it.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23713
+         */
+        describe('that moves to another category', () => {
+            const ADDITIONAL = "category: 'additional_permissions',\n    parent: 'examples',";
 
-            expect(check(exampleAcl(role('viewer')), after)).toMatchObject([
-                {
-                    group: 'Info',
-                    rule: 'privilege_category_changed',
-                    element: 'acl:sw-example/privilege:example.viewer',
-                    explanation:
-                        'The privilege example.viewer is now in the category additional_permissions instead of permissions, so the role editor shows it in another place, and plugin entries with its key and the category permissions no longer extend it.',
-                },
-            ]);
+            function marker(version: string, group: string): string {
+                return `/** @bc-change RegistryGroupChange version:${version} group:${group} */`;
+            }
+
+            /** The ACL file with one entry of the key `example` in the category, and the comment above the call. */
+            function entryIn(category: string, comment = ''): string {
+                return [
+                    comment,
+                    `Shopware.Service('privileges').addPrivilegeMappingEntry({ category: '${category}', parent: 'examples', key: 'example', roles: { viewer: {} } });`,
+                ].join('\n');
+            }
+
+            /** @regression */
+            it('reports it as a break, because plugin entries of the old category no longer extend it', () => {
+                const after = exampleAcl(role('viewer'), ADDITIONAL);
+
+                expect(check(exampleAcl(role('viewer')), after)).toMatchObject([
+                    {
+                        group: 'Break',
+                        rule: 'privilege_category_changed',
+                        element: 'acl:sw-example/privilege:example.viewer',
+                        states: ['current', 'major'],
+                        explanation:
+                            'The privilege example.viewer is now in the category additional_permissions instead of permissions, so plugin entries with its key and the category permissions no longer extend it, and the privileges they add to example.viewer are not granted.',
+                        fix: 'pattern "Category change". Keep the entry in the category permissions while v6.8.0.0 is off and mark it /** @bc-change RegistryGroupChange version:v6.8.0 group:additional_permissions */, and register it in additional_permissions only with the flag on.',
+                    },
+                ]);
+            });
+
+            /** @regression */
+            it('allows the move that a marker on the role announced in a released version', () => {
+                const before = exampleAcl(role('viewer', `        ${marker('v6.7.0', 'additional_permissions')}\n`));
+
+                expect(summary(check(before, exampleAcl(role('viewer'), ADDITIONAL)))).toEqual([
+                    'Allowed  announced_change  acl:sw-example/privilege:example.viewer',
+                ]);
+            });
+
+            /** @regression */
+            it('allows the move that a marker above the entry announced in a released version', () => {
+                const before = registriesTree({ acl: entryIn('permissions', marker('v6.7.0', 'additional_permissions')) });
+                const after = registriesTree({ acl: entryIn('additional_permissions') });
+
+                expect(summary(check(before, after))).toEqual([
+                    'Allowed  announced_change  acl:sw-example/privilege:example.viewer',
+                ]);
+            });
+
+            /** @regression */
+            it('allows a move behind the major flag that a marker for the major on the old entry announces', () => {
+                const after = registriesTree({
+                    acl: [
+                        `if (!Shopware.Feature.isActive('v6.8.0.0')) {\n${entryIn('permissions', marker('v6.8.0', 'additional_permissions'))}\n}`,
+                        `if (Shopware.Feature.isActive('v6.8.0.0')) {\n${entryIn('additional_permissions')}\n}`,
+                    ].join('\n'),
+                });
+
+                expect(check(registriesTree({ acl: entryIn('permissions') }), after)).toMatchObject([
+                    {
+                        group: 'Allowed',
+                        rule: 'announced_change',
+                        element: 'acl:sw-example/privilege:example.viewer',
+                        states: ['major'],
+                    },
+                    { group: 'Info', rule: 'bc_change_added', states: ['current'] },
+                ]);
+            });
+
+            /** @regression */
+            it('reports the move as a break when the marker names another category', () => {
+                const before = exampleAcl(role('viewer', `        ${marker('v6.7.0', 'permissions')}\n`));
+
+                expect(summary(check(before, exampleAcl(role('viewer'), ADDITIONAL)))).toEqual([
+                    'Break  privilege_category_changed  acl:sw-example/privilege:example.viewer',
+                ]);
+            });
+
+            /** @regression */
+            it('compares no category that the snapshot cannot read', () => {
+                const after = exampleAcl(role('viewer'), "category: CATEGORY,\n    parent: 'examples',");
+
+                expect(check(exampleAcl(role('viewer')), after)).toEqual([]);
+            });
         });
 
         it('reports nothing for a privilege that moves to the ACL folder of another module', () => {

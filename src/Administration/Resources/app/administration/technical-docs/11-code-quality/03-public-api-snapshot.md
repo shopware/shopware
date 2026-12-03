@@ -787,13 +787,13 @@ onDeleteItem(item, itemIndex) {
 | `PropDefaultValueChange` | The default value of a prop changes | `default` |
 | `EmitPayloadChange` | The payload of an event changes | none |
 | `RouteParentChange` | A route moves under another parent route, or to the top level | `parent` |
-| `RegistryGroupChange` | A registry entry, for example a rule condition, moves to another group | `group` |
+| `RegistryGroupChange` | An ACL privilege moves to another category, which `group` names | `group` |
 
 The first five kinds have the names of the PHP attributes in `src/Core/Framework/Deprecation/BCChange/`.
 Their keys are shorter than the PHP arguments, for example `parameter` for `parameterName` and `type` for `newType`.
 `BecomesPrivate` is what PHP calls `BecomesInternal`.
 The other kinds exist only in the Administration.
-The break check does not use `EmitPayloadChange`, `RouteParentChange` and `RegistryGroupChange` yet.
+The break check does not use `EmitPayloadChange` and `RouteParentChange` yet, and uses `RegistryGroupChange` for the category of a privilege only.
 They can still change until it uses them.
 
 `eslint-rules/deprecation-rules/utils/api-markers.ts` holds the grammar and the kinds.
@@ -1026,10 +1026,16 @@ A folder that comes or goes is no finding of its own.
 | `directive_added` | Addition | A new directive | Nothing, plugins can rely on it from now on |
 | `privilege_missing` | Break | No entry has the role any more | A plugin role that depends on it no longer gets its privileges, and the role editor no longer offers it |
 | `privilege_added` | Addition | A new role | Nothing, plugins can rely on it from now on |
-| `privilege_parent_changed` | Info | The entry of the privilege has another `parent` | The role editor shows the privilege in another group |
-| `privilege_category_changed` | Info | The entry of the privilege has another `category` | The role editor shows it in another place, and a plugin entry with the same key and the old category no longer extends it |
+| `privilege_parent_changed` | Info | The entry of the privilege has another `parent` | The role editor lists the privilege under another parent |
+| `privilege_category_changed` | Break | The entry of the privilege has another `category` | A plugin entry with the same key and the old category no longer extends it, so the privileges it adds to the role are not granted |
 
 - A filter has the rules of a method for its parameters and its return type, such as `param_missing` and `return_type_changed`.
+- The privileges service merges a plugin entry into the entry of core with the same `category` and `key`.
+  An entry with the old category stays an entry of its own, and the service finds the role of core first, so the privileges the plugin adds are lost.
+  The `parent` only decides where the role editor lists the privilege, and the service ignores it, so `privilege_parent_changed` fails no check.
+- A `category` that the snapshot cannot read is a note of the folder, and `privilege_category_changed` does not compare it.
+- A category changes without a break only in the major: keep the entry in the old category while the major flag is off, mark that entry `@bc-change RegistryGroupChange` with the next major as `version` and the new category as `group`, and register it in the new category only with the flag on.
+  The marker counts from the current state, so it sits on the entry that the flag keeps.
 - A filter, a directive or a privilege that becomes `@private` is `visibility_became_private`, and one that is `@private` itself is listed as `Private`.
 - A filter, a directive or a privilege that moves to another folder is no finding.
 - A removed filter, directive or privilege points to the first registration of its folder in the head commit when one file registers into that folder.
@@ -1064,6 +1070,7 @@ A marker announces a change when it sits in the Twig comments directly before th
 | `@bc-change ParameterDefaultValueChange` with the `parameter` and the new `default`, on the method | `param_default_changed` | `announced_change` |
 | `@bc-change BecomesPrivate`, on the member | `visibility_became_private` | `announced_change` |
 | `@bc-change ReturnTypeNarrowing` or `ReturnTypeWidening` with the new `type` without spaces, on the method or computed property | `return_type_changed` | `announced_change` |
+| `@bc-change RegistryGroupChange` with the new category as `group`, on the entry or the role of a privilege | `privilege_category_changed` | `announced_change` |
 
 The marker counts from the version it names on.
 A change that happens in the major state only counts as announced when the marker names that major, also when the marker comes with the same pull request.

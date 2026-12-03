@@ -1189,23 +1189,32 @@ const positionKindChanged = rule({
 
 type KeptChange<Kind extends MemberKind, Detail> = (was: Member<Kind>, now: Member<Kind>) => Detail | null;
 
+type KeptAnnouncement<Change> = Pick<NonNullable<RuleDefinition<Change>['announcement']>, 'subject' | 'matches'>;
+
 /**
  * A rule about a member of the kind that both commits have, for a name that all units share in whatever unit.
  * `change` reads what the texts need from the member at both commits, `null` when the rule has nothing to say
- * about it.
+ * about it. `announcement` says which marker on the member announces the change.
  */
 function keptMemberRule<Kind extends MemberKind, Detail extends object, Group extends 'Break' | 'Info'>(
     kind: Kind,
     {
         change,
+        announcement,
         ...definition
     }: Pick<RuleDefinition<Detail & { name: string }, Group>, 'id' | 'group' | 'texts'> & {
         change: KeptChange<Kind, Detail>;
+        announcement?: KeptAnnouncement<Detail & { name: string }>;
     },
 ): Rule {
     return rule({
         ...definition,
         acrossUnits: hasSharedNames(kind),
+        announcement: announcement && {
+            ...announcement,
+            rule: 'announced_change',
+            markers: ({ name }, facts) => announcingMarkers({ kind, name }, facts),
+        },
         changes: (base, head) =>
             inBoth(base, head, kind).flatMap((member) => {
                 const detail = change(member.was, member.now);
@@ -1382,28 +1391,41 @@ function parentText(parent: string | null): string {
     return parent === null ? 'no parent' : `the parent ${parent}`;
 }
 
-function categoryText(category: string | null): string {
-    return category ?? 'none';
-}
-
 /** The role editor groups the privileges by their parent. */
 const privilegeParentChanged = keptMemberRule('privilege', {
     id: 'privilege_parent_changed',
     group: 'Info',
     change: (was, now) => (was.parent === now.parent ? null : { from: was.parent, to: now.parent }),
     texts: ({ name, from, to }) => ({
-        explanation: `The privilege ${name} now has ${parentText(to)} instead of ${parentText(from)}, so the role editor shows it in another group.`,
+        explanation: `The privilege ${name} now has ${parentText(to)} instead of ${parentText(from)}, so the role editor lists it under another parent.`,
     }),
 });
 
-/** The privileges service merges an entry of a plugin into the entry of core with the same category and key. */
+/**
+ * The privileges service merges an entry of a plugin into the entry of core with the same category and key. An
+ * entry with the old category becomes an entry of its own, and the service finds the role of core first. A
+ * category the snapshot cannot read is a note of the folder, so it is not compared.
+ */
 const privilegeCategoryChanged = keptMemberRule('privilege', {
     id: 'privilege_category_changed',
-    group: 'Info',
-    change: (was, now) => (was.category === now.category ? null : { from: was.category, to: now.category }),
-    texts: ({ name, from, to }) => ({
-        explanation: `The privilege ${name} is now in the category ${categoryText(to)} instead of ${categoryText(from)}, so the role editor shows it in another place, and plugin entries with its key and the category ${categoryText(from)} no longer extend it.`,
-    }),
+    group: 'Break',
+    change: ({ category: from }, { category: to }) => (from === null || to === null || from === to ? null : { from, to }),
+    texts: ({ name, from, to }, { flags }) => {
+        const tag = bcChangeTag('RegistryGroupChange', flags, `group:${to}`);
+
+        return {
+            headline: `The privilege ${name} is in the category ${to} now`,
+            explanation: `The privilege ${name} is now in the category ${to} instead of ${from}, so plugin entries with its key and the category ${from} no longer extend it, and the privileges they add to ${name} are not granted.`,
+            fix:
+                `pattern "Category change". Keep the entry in the category ${from} while ${flags.majorFlag} is off ` +
+                `and mark it ${scriptComment(tag)}, and register it in ${to} only with the flag on.`,
+            marker: scriptComment(tag),
+        };
+    },
+    announcement: {
+        subject: 'The privilege',
+        matches: ({ to }, marker) => isBcChange(marker, 'RegistryGroupChange', { group: to }),
+    },
 });
 
 function markerText(marker: Marker): string {

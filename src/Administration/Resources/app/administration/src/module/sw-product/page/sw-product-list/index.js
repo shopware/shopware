@@ -336,12 +336,10 @@ export default {
             }
 
             // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria).setPage(1);
+            const variantCriteria = cloneDeep(criteria).setPage(1).setTotalCountMode(0);
             variantCriteria.resetSorting();
             variantCriteria.associations = [];
-            variantCriteria.setTotalCountMode(0);
-            variantCriteria.addFields('parentId');
-            variantCriteria.addIncludes({ product: ['id', 'parentId'] });
+            variantCriteria.addFields('parentId').addIncludes({ product: ['id', 'parentId'] });
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
@@ -360,9 +358,10 @@ export default {
 
             try {
                 if (this.term) {
-                    const variants = await this.productRepository.search(variantCriteria, {
-                        ...Context.api,
-                        inheritance: true,
+                    const variantContext = { ...Context.api, inheritance: true };
+                    const variants = await this.productRepository.search(variantCriteria, variantContext, {
+                        cacheKey: ['sw-product-list-variant-parents', Context.api.languageId, variantCriteria.parse()],
+                        ttl: 5 * 60 * 1000,
                     });
                     if (variants.length > 0) {
                         const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];

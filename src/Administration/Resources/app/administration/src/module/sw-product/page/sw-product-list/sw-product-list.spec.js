@@ -850,6 +850,7 @@ describe('module/sw-product/page/sw-product-list', () => {
             expect.objectContaining({
                 inheritance: true,
             }),
+            expect.anything(),
         );
         expect(
             lastProductSearchCriteria.queries.some((query) => {

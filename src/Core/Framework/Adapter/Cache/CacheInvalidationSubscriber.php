@@ -42,7 +42,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -384,11 +383,6 @@ class CacheInvalidationSubscriber
 
     public function onMediaWritten(EntityWrittenContainerEvent $event): void
     {
-        $context = $event->getContext();
-        if ($context->hasState(EntityIndexerRegistry::DISABLE_INDEXING)) {
-            return;
-        }
-
         /** @var list<string> $mediaIds */
         $mediaIds = $event->getPrimaryKeys(MediaDefinition::ENTITY_NAME);
         $this->invalidateMediaIds($mediaIds);

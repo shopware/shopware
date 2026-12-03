@@ -29,7 +29,6 @@ use Shopware\Core\Content\Media\Thumbnail\Processor\GdImageThumbnailProcessor;
 use Shopware\Core\Content\Media\Thumbnail\Processor\ThumbnailProcessorInterface;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailService;
 use Shopware\Core\Content\Media\Thumbnail\ThumbnailSizeCalculator;
-use Shopware\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -54,8 +53,6 @@ class ThumbnailServiceTest extends TestCase
 
     private EventDispatcherInterface&Stub $dispatcher;
 
-    private CacheInvalidationSubscriber $cacheInvalidationSubscriber;
-
     private Connection&Stub $connection;
 
     private ThumbnailSizeCalculator $thumbnailSizeCalculator;
@@ -76,7 +73,6 @@ class ThumbnailServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->cacheInvalidationSubscriber = static::createStub(CacheInvalidationSubscriber::class);
         $this->filesystemPublic = static::createStub(FilesystemOperator::class);
         $this->filesystemPrivate = static::createStub(FilesystemOperator::class);
         $this->dispatcher = static::createStub(EventDispatcherInterface::class);
@@ -106,10 +102,6 @@ class ThumbnailServiceTest extends TestCase
         $mediaEntity = $this->createMediaEntity($mediaThumbnailEntity, $mediaFolderEntity);
         $mediaThumbnailEntity->setMedia($mediaEntity);
         $mediaCollection = new MediaCollection([$mediaEntity]);
-
-        $cacheInvalidationSubscriber = $this->createMock(CacheInvalidationSubscriber::class);
-        $cacheInvalidationSubscriber->expects($this->once())->method('invalidateMediaIds')->with($mediaCollection->getIds());
-        $this->cacheInvalidationSubscriber = $cacheInvalidationSubscriber;
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
@@ -284,10 +276,6 @@ class ThumbnailServiceTest extends TestCase
                 return [$newThumbnailPath];
             });
 
-        $cacheInvalidationSubscriber = $this->createMock(CacheInvalidationSubscriber::class);
-        $cacheInvalidationSubscriber->expects($this->once())->method('invalidateMediaIds')->with([$mediaEntity->getId()]);
-        $this->cacheInvalidationSubscriber = $cacheInvalidationSubscriber;
-
         $thumbnailService = $this->createThumbnailService(filesystemPublic: $filesystemPublic, connection: $connection);
 
         $actual = $thumbnailService->updateThumbnails($mediaEntity, $this->context, false);
@@ -420,7 +408,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -441,7 +428,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -462,7 +448,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $this->connection,
             new GdImageThumbnailProcessor(),
@@ -551,7 +536,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -613,7 +597,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -689,7 +672,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $connection,
             new GdImageThumbnailProcessor(),
@@ -783,7 +765,6 @@ class ThumbnailServiceTest extends TestCase
             $this->filesystemPrivate,
             $this->mediaFolderRepository,
             $this->dispatcher,
-            $this->cacheInvalidationSubscriber,
             $this->thumbnailSizeCalculator,
             $connection ?? $this->connection,
             $processor ?? new GdImageThumbnailProcessor(),

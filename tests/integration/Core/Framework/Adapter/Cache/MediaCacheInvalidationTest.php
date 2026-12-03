@@ -58,7 +58,7 @@ class MediaCacheInvalidationTest extends TestCase
     }
 
     #[DataProvider('mediaWriteProvider')]
-    public function testSharedMediaInvalidatesProductsAndVariantsAcrossVersions(bool $queued): void
+    public function testSharedMediaInvalidatesProductsAndVariantsAcrossVersions(?string $indexingState): void
     {
         $media = $this->createMedia();
         $otherMedia = $this->createMedia();
@@ -83,8 +83,8 @@ class MediaCacheInvalidationTest extends TestCase
         ]);
 
         $context = Context::createDefaultContext();
-        if ($queued) {
-            $context->addState(EntityIndexerRegistry::USE_INDEXING_QUEUE);
+        if ($indexingState !== null) {
+            $context->addState($indexingState);
         }
         $write = new EntityWriteResult($media, [], MediaDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE);
         $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
@@ -101,12 +101,13 @@ class MediaCacheInvalidationTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool}>
+     * @return iterable<string, array{string|null}>
      */
     public static function mediaWriteProvider(): iterable
     {
-        yield 'synchronous write' => [false];
-        yield 'queued indexing still invalidates inline' => [true];
+        yield 'synchronous write' => [null];
+        yield 'queued indexing still invalidates inline' => [EntityIndexerRegistry::USE_INDEXING_QUEUE];
+        yield 'disabled indexing still invalidates caches' => [EntityIndexerRegistry::DISABLE_INDEXING];
     }
 
     #[DataProvider('largeCatalogs')]

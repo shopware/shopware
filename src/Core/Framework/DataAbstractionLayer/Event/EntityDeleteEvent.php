@@ -116,8 +116,16 @@ class EntityDeleteEvent extends Event implements ShopwareEvent
         $this->errorCallbacks[] = $callback;
     }
 
+    /**
+     * Runs the callbacks that wait for the write to be durable. A dry-run is rolled back and never becomes
+     * durable, so they are dropped there; the error callbacks still run.
+     */
     public function success(): void
     {
+        if ($this->writeContext->getContext()->hasState(Context::DRY_RUN)) {
+            return;
+        }
+
         foreach ($this->successCallbacks as $callback) {
             $callback();
         }

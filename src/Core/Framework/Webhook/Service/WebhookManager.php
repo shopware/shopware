@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\Event\FlowEventAware;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Authorization\Policy\PolicyRegistry;
 use Shopware\Core\Framework\Webhook\Hookable;
@@ -79,6 +80,14 @@ class WebhookManager implements ResetInterface
 
     private function callWebhooks(Hookable $event, Context $context): void
     {
+        // Every delivery path starts here: the inline delivery of the admin worker, the outbox and the async
+        // transport, with and without WEBHOOKS_REWORK, for app and system webhooks. A dry-run is rolled back,
+        // so the webhook would announce a change that does not exist. Events that do not carry the context of the
+        // write are dispatched with a default context, the open scope catches them.
+        if ($context->hasState(Context::DRY_RUN) || DryRunScope::isActive()) {
+            return;
+        }
+
         $webhooksForEvent = $this->filterWebhooksByLiveVersion($this->getWebhooks($event->getName()), $event);
         $webhooksForEvent = $this->filterWebhooksByPolicies($webhooksForEvent, $event);
 

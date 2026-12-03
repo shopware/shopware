@@ -150,7 +150,10 @@ class CacheInvalidationSubscriberTest extends TestCase
             $tags = array_merge($tags, $invalidated);
         });
 
-        $this->createSubscriber()->invalidateMediaIds([Uuid::randomHex()]);
+        $event = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'media' => [new EntityWriteResult(Uuid::randomHex(), [], 'media', EntityWriteResult::OPERATION_UPDATE)],
+        ], Context::createDefaultContext(), []);
+        $this->createSubscriber()->onMediaWritten($event);
 
         foreach ([
             EntityCacheKeyGenerator::buildProductTag($ids['product']),

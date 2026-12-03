@@ -17,9 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
-use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -86,12 +84,7 @@ class MediaCacheInvalidationTest extends TestCase
         if ($indexingState !== null) {
             $context->addState($indexingState);
         }
-        $write = new EntityWriteResult($media, [], MediaDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE);
-        $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
-            new EntityWrittenEvent(MediaDefinition::ENTITY_NAME, [$write], $context),
-        ]), []);
-
-        $this->subscriber->onMediaWritten($event);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media], $context));
 
         $expected = array_map(EntityCacheKeyGenerator::buildProductTag(...), [$parent, $variant, $standalone]);
         if (Feature::isActive('CACHE_REWORK')) {
@@ -144,7 +137,7 @@ class MediaCacheInvalidationTest extends TestCase
         }
         $queue->execute();
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         if (Feature::isActive('CACHE_REWORK')) {
             $expected[] = MediaRoute::buildName($media);
@@ -170,7 +163,7 @@ class MediaCacheInvalidationTest extends TestCase
     {
         $media = $this->createMedia();
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         static::assertSame(Feature::isActive('CACHE_REWORK') ? [[MediaRoute::buildName($media)]] : [], $this->batches);
     }
@@ -188,7 +181,7 @@ class MediaCacheInvalidationTest extends TestCase
             ['id' => $category, 'name' => 'Media usage', 'mediaId' => $media],
         ], Context::createDefaultContext());
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         $expected = [
             EntityCacheKeyGenerator::buildProductTag($product),
@@ -233,7 +226,7 @@ class MediaCacheInvalidationTest extends TestCase
 
         $mediaIds[] = $this->createMedia();
 
-        $this->subscriber->invalidateMediaIds($mediaIds);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent($mediaIds));
 
         static::assertCount(4, $this->batches);
         foreach ($this->batches as $i => $batch) {
@@ -258,7 +251,7 @@ class MediaCacheInvalidationTest extends TestCase
             $this->assignMedia($parent, $media);
         }
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         $expected = array_map(EntityCacheKeyGenerator::buildProductTag(...), $products);
         static::assertCount(2, $this->batches);
@@ -281,7 +274,7 @@ class MediaCacheInvalidationTest extends TestCase
             $this->assignDocument($this->createProduct($owner), $media);
         }
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         static::assertCount(3, $this->batches);
         if (Feature::isActive('CACHE_REWORK')) {
@@ -301,7 +294,7 @@ class MediaCacheInvalidationTest extends TestCase
             $products[] = $this->createProduct($parent);
         }
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         $expected = array_map(EntityCacheKeyGenerator::buildProductTag(...), $products);
         if (Feature::isActive('CACHE_REWORK')) {
@@ -334,7 +327,7 @@ class MediaCacheInvalidationTest extends TestCase
         }
         $queue->execute();
 
-        $this->subscriber->invalidateMediaIds([$media]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media]));
 
         static::assertCount(2, $this->batches);
         static::assertCount(10000, $this->batches[0]);
@@ -377,7 +370,7 @@ class MediaCacheInvalidationTest extends TestCase
             'created_at' => '2026-01-01 00:00:00',
         ]);
 
-        $this->subscriber->invalidateMediaIds([$media, $otherMedia]);
+        $this->subscriber->onMediaWritten($this->mediaWrittenEvent([$media, $otherMedia]));
 
         $expected = array_map(EntityCacheKeyGenerator::buildProductTag(...), [$parent, $variant, $following, $otherProduct]);
         if (Feature::isActive('CACHE_REWORK')) {
@@ -417,6 +410,19 @@ class MediaCacheInvalidationTest extends TestCase
             'title' => 'Document',
             'created_at' => '2026-01-01 00:00:00',
         ]);
+    }
+
+    /**
+     * @param list<string> $mediaIds
+     */
+    private function mediaWrittenEvent(array $mediaIds, ?Context $context = null): EntityWrittenContainerEvent
+    {
+        return EntityWrittenContainerEvent::createWithWrittenEvents([
+            MediaDefinition::ENTITY_NAME => array_map(
+                static fn (string $id): EntityWriteResult => new EntityWriteResult($id, [], MediaDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE),
+                $mediaIds
+            ),
+        ], $context ?? Context::createDefaultContext(), []);
     }
 
     private function createProduct(?string $parent = null): string

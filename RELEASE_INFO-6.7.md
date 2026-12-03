@@ -90,7 +90,7 @@ Projected thumbnail data is hydrated using `MediaThumbnailDefinition`.
 Extensions that rely on thumbnail-loaded subscribers should request the explicit association.
 `MediaIndexerEvent` is deprecated and is no longer dispatched.
 Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
-Extensions calling `CacheInvalidationSubscriber::invalidateMedia()` directly can pass the media IDs to `invalidateMediaIds()` instead.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
 
 The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
 During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.

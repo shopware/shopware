@@ -389,48 +389,14 @@ class CacheInvalidationSubscriber
     }
 
     /**
-     * @deprecated tag:v6.8.0 - Use invalidateMediaIds() instead.
+     * @deprecated tag:v6.8.0 - Cache invalidation is handled automatically on DAL media writes.
      */
     public function invalidateMedia(MediaIndexerEvent $event): void
     {
-        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Use invalidateMediaIds() instead.');
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Cache invalidation is handled automatically on DAL media writes.');
 
         $mediaIds = Feature::silent('v6.8.0.0', static fn () => $event->getIds());
         $this->invalidateMediaIds($mediaIds);
-    }
-
-    /**
-     * @param array<string> $mediaIds
-     */
-    public function invalidateMediaIds(array $mediaIds): void
-    {
-        if ($mediaIds === []) {
-            return;
-        }
-
-        $mediaIds = array_values(array_unique($mediaIds));
-
-        $pending = [];
-        foreach ($this->getMediaProductBatches($mediaIds) as $ids) {
-            foreach ($ids as $id) {
-                $pending[Uuid::fromBytesToHex($id)] = true;
-                if (\count($pending) === $this->mediaBatchSize) {
-                    $this->cacheInvalidator->invalidate($this->getMediaProductTags(array_keys($pending)));
-                    $pending = [];
-                }
-            }
-        }
-
-        $tags = [
-            ...$this->getMediaProductTags(array_keys($pending)),
-            ...$this->getMediaUsageTags($mediaIds),
-        ];
-        if (Feature::isActive('CACHE_REWORK')) {
-            $tags = array_merge($tags, array_map(MediaRoute::buildName(...), $mediaIds));
-        }
-        if ($tags !== []) {
-            $this->cacheInvalidator->invalidate($tags);
-        }
     }
 
     public function invalidateContext(EntityWrittenContainerEvent $event): void
@@ -529,6 +495,40 @@ class CacheInvalidationSubscriber
         $this->cacheInvalidator->invalidate(
             array_map(EntityCacheKeyGenerator::buildStreamTag(...), $ids)
         );
+    }
+
+    /**
+     * @param array<string> $mediaIds
+     */
+    private function invalidateMediaIds(array $mediaIds): void
+    {
+        if ($mediaIds === []) {
+            return;
+        }
+
+        $mediaIds = array_values(array_unique($mediaIds));
+
+        $pending = [];
+        foreach ($this->getMediaProductBatches($mediaIds) as $ids) {
+            foreach ($ids as $id) {
+                $pending[Uuid::fromBytesToHex($id)] = true;
+                if (\count($pending) === $this->mediaBatchSize) {
+                    $this->cacheInvalidator->invalidate($this->getMediaProductTags(array_keys($pending)));
+                    $pending = [];
+                }
+            }
+        }
+
+        $tags = [
+            ...$this->getMediaProductTags(array_keys($pending)),
+            ...$this->getMediaUsageTags($mediaIds),
+        ];
+        if (Feature::isActive('CACHE_REWORK')) {
+            $tags = array_merge($tags, array_map(MediaRoute::buildName(...), $mediaIds));
+        }
+        if ($tags !== []) {
+            $this->cacheInvalidator->invalidate($tags);
+        }
     }
 
     /**

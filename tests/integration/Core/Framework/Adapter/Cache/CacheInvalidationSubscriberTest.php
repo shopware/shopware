@@ -181,7 +181,10 @@ class CacheInvalidationSubscriberTest extends TestCase
         });
 
         $subscriber = new CacheInvalidationSubscriber($cacheInvalidator, static::getContainer()->get(Connection::class), productStreamIndexerEnabled: true);
-        $subscriber->invalidateMediaIds([$this->ids->get($file)]);
+        $event = static::getContainer()->get('media.repository')->update([
+            ['id' => $this->ids->get($file), 'fileName' => $file . '-updated'],
+        ], Context::createDefaultContext());
+        $subscriber->onMediaWritten($event);
 
         return array_values(array_filter($tags, static fn (string $tag): bool => str_starts_with($tag, 'product-')));
     }

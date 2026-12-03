@@ -8944,7 +8944,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 43
+      "count": 41
     }
   },
   "src/module/sw-order/service/documentV2.service.ts": {

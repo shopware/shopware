@@ -538,6 +538,11 @@ class OrderEntity extends Entity implements DocumentSourceEntity
         return $this->isTest;
     }
 
+    public function getIsTest(): bool
+    {
+        return $this->isTest;
+    }
+
     public function setIsTest(bool $isTest): void
     {
         $this->isTest = $isTest;

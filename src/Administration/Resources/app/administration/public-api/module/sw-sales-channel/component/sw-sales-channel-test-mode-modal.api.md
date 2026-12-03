@@ -29,15 +29,15 @@ data
   session: any  [private]
 
 computed
+  dateFilter: any  [private]
   domainLabels: Record<string, string>  [private]
   hasDomains: boolean  [private]
   isSalesChannelActive: boolean  [private]
   isSalesChannelInMaintenance: boolean  [private]
-  salesChannelName: string  [private]
+  salesChannelName: string | undefined  [private]
   showDomains: boolean  [private]
   showNoDomains: boolean  [private]
   showSessionError: boolean  [private]
-  validUntil: string  [private]
 
 methods
   canOpenDomain(domain: TestSessionDomain): boolean  [private]

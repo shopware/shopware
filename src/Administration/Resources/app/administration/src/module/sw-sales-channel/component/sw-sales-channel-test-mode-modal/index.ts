@@ -72,8 +72,9 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     computed: {
-        salesChannelName(): string {
-            return this.salesChannel.translated?.name ?? this.salesChannel.name ?? '';
+        // The modal opens only for saved sales channels, whose translated name the API always fills
+        salesChannelName(): string | undefined {
+            return this.salesChannel.translated?.name;
         },
 
         // The Storefront serves only sales channels that are saved as active
@@ -87,7 +88,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         hasDomains(): boolean {
-            return (this.salesChannel.domains?.length ?? 0) > 0;
+            return !!this.salesChannel.domains?.length;
         },
 
         // A domain that is added but not saved yet counts here, while the session only lists saved domains
@@ -105,7 +106,7 @@ export default Shopware.Component.wrapComponentConfig({
             const labels: Record<string, string> = {};
 
             this.salesChannel.getOrigin().domains?.forEach((domain) => {
-                labels[domain.id] = [domain.language?.name, domain.currency?.translated?.name ?? domain.currency?.name]
+                labels[domain.id] = [domain.language?.name, domain.currency?.translated?.name]
                     .filter((part) => !!part)
                     .join(' · ');
             });
@@ -118,8 +119,8 @@ export default Shopware.Component.wrapComponentConfig({
             return !this.isLoading && this.hasSessionError && !this.session;
         },
 
-        validUntil(): string {
-            return this.session ? Shopware.Utils.format.date(this.session.expiresAt) : '';
+        dateFilter() {
+            return Shopware.Filter.getByName('date');
         },
     },
 

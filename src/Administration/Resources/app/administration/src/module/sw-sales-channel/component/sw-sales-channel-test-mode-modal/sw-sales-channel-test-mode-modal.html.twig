@@ -102,7 +102,7 @@
                 </ul>
 
                 <p class="sw-sales-channel-test-mode-modal__valid-until">
-                    {{ $t('sw-sales-channel.detail.testMode.modal.validUntil', { date: validUntil }) }}
+                    {{ $t('sw-sales-channel.detail.testMode.modal.validUntil', { date: dateFilter(session.expiresAt) }) }}
                 </p>
             </div>
             {% endblock %}

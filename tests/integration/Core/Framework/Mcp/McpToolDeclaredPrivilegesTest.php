@@ -132,6 +132,18 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'theme config update' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel', 'action' => 'update'], ['theme:read', 'theme:update']];
     }
 
+    #[After]
+    protected function emptyTheRequestStack(): void
+    {
+        $requestStack = static::getContainer()->get('request_stack');
+        \assert($requestStack instanceof RequestStack);
+
+        // The request of useContext() would otherwise stay on the stack of the shared kernel, and every later
+        // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
+        while ($requestStack->pop() !== null) {
+        }
+    }
+
     /**
      * @param array<string, mixed> $arguments
      * @param class-string $toolClass
@@ -175,18 +187,6 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         $source->setPermissions($privileges);
 
         return new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-    }
-
-    #[After]
-    protected function emptyTheRequestStack(): void
-    {
-        $requestStack = static::getContainer()->get('request_stack');
-        \assert($requestStack instanceof RequestStack);
-
-        // The request of useContext() would otherwise stay on the stack of the shared kernel, and every later
-        // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
-        while ($requestStack->pop() !== null) {
-        }
     }
 
     /**

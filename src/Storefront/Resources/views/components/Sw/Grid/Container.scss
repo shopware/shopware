@@ -31,7 +31,6 @@
     initial-value: 1400px;
 }
 
-// WHY: The theme sets this to half of its grid gutter, so the container lines up with the Bootstrap `.container`.
 @property --sw-grid-container-outer-spacing {
     syntax: '*';
     inherits: true;
@@ -108,7 +107,7 @@
     width: 100%;
     // WHY: Like the Bootstrap `.container`, the max-width includes the outer spacing of the wrapper.
     max-width: calc(
-        var(--sw-grid-container-max-width, 1400px) - 2 * var(--sw-grid-container-outer-spacing)
+        var(--sw-grid-container-max-width) - 2 * var(--sw-grid-container-outer-spacing)
     );
     gap: var(--sw-grid-container-gap);
 
@@ -212,7 +211,7 @@
 // `:where()` keeps the specificity low, so the `.full-width` modifier still wins.
 /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
 :where(.sw-grid-container .sw-grid-container) > .sw-grid-container__inner {
-    max-width: var(--sw-grid-container-max-width, 1400px);
+    max-width: var(--sw-grid-container-max-width);
 }
 
 /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import OrderApiService from 'src/core/service/api/order.api.service';
+import { deprecations } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -76,6 +77,28 @@ function createOrderApiService() {
     const httpClient = { post: () => Promise.resolve(successResponseForNotification) };
 
     return new OrderApiService(httpClient, { getToken: () => 'token' });
+}
+
+/**
+ * Whether the order in the store still has a promotion without a code.
+ */
+function storeHasAutomaticPromotions() {
+    return Shopware.Store.get('swOrderDetail').order.lineItems.some(
+        (item) => item.type === 'promotion' && item.referencedId === null,
+    );
+}
+
+/**
+ * Lets the deprecated toggle run without a real changeset generator, which needs an entity instead of the fixture.
+ */
+function overrideHasOrderUnsavedChanges(hasOrderUnsavedChanges) {
+    Shopware.Component.override('sw-order-promotion-field', {
+        computed: {
+            hasOrderUnsavedChanges() {
+                return hasOrderUnsavedChanges;
+            },
+        },
+    });
 }
 
 async function createWrapper(privileges = []) {
@@ -161,6 +184,10 @@ async function createWrapper(privileges = []) {
 }
 
 describe('src/module/sw-order/component/sw-order-promotion-field', () => {
+    afterEach(() => {
+        Shopware.Component.getOverrideRegistry().delete('sw-order-promotion-field');
+    });
+
     it('should filter manual Promotions', async () => {
         createStateMapper();
 
@@ -169,56 +196,48 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         expect(wrapper.vm.manualPromotions).toStrictEqual(manualPromotions);
     });
 
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed.
-     */
-    it('should filter automatic Promotions', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `automaticPromotions` and `hasAutomaticPromotions`.
+    it.deprecated('v6.8.0.0')('should filter automatic Promotions', async () => {
         createStateMapper();
         const wrapper = await createWrapper();
 
         expect(wrapper.vm.automaticPromotions).toStrictEqual(automaticPromotions);
         expect(wrapper.vm.hasAutomaticPromotions).toBeTruthy();
+        expect(deprecations).toHaveTriggered('sw-order-promotion-field.automaticPromotions is deprecated.');
+        expect(deprecations).toHaveTriggered('sw-order-promotion-field.hasAutomaticPromotions is deprecated.');
     });
 
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed.
-     */
-    it('should disable automatic promotion on toggle with saved changes', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `toggleAutomaticPromotions`.
+    it.deprecated('v6.8.0.0')('should disable automatic promotion on toggle with saved changes', async () => {
+        overrideHasOrderUnsavedChanges(false);
         createStateMapper();
 
         const wrapper = await createWrapper();
-        await wrapper.setData({
-            hasOrderUnsavedChanges: false,
-        });
         wrapper.vm.disabledAutoPromotions = true;
 
         await flushPromises();
 
-        expect(wrapper.vm.hasAutomaticPromotions).toBeFalsy();
+        expect(storeHasAutomaticPromotions()).toBe(false);
         expect(wrapper.vm.disabledAutoPromotions).toBeTruthy();
         expect(wrapper.emitted('error')).toBeUndefined();
         expect(wrapper.emitted('reload-entity-data')).toBeTruthy();
     });
 
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed.
-     */
-    it('should skip disable automatic promotion on toggle with unsaved changes', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `toggleAutomaticPromotions`.
+    it.deprecated('v6.8.0.0')('should skip disable automatic promotion on toggle with unsaved changes', async () => {
+        overrideHasOrderUnsavedChanges(true);
         createStateMapper();
 
         const wrapper = await createWrapper();
-        await wrapper.setData({
-            hasOrderUnsavedChanges: true,
-        });
         wrapper.vm.disabledAutoPromotions = true;
 
-        expect(wrapper.vm.hasAutomaticPromotions).toBeTruthy();
+        expect(storeHasAutomaticPromotions()).toBe(true);
         expect(wrapper.vm.disabledAutoPromotions).toBeTruthy();
 
         await flushPromises();
 
         expect(wrapper.vm.disabledAutoPromotions).toBeFalsy();
-        expect(wrapper.vm.hasAutomaticPromotions).toBeTruthy();
+        expect(storeHasAutomaticPromotions()).toBe(true);
 
         await flushPromises();
 
@@ -231,10 +250,12 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
 
         const wrapper = await createWrapper();
         wrapper.vm.swOrderDetailOnSaveAndReload = jest.fn((afterSaveFn) => afterSaveFn());
+        const setLoading = jest.spyOn(Shopware.Store.get('swOrderDetail'), 'setLoading');
 
         await wrapper.vm.onSubmitCode('Redeem675');
         await flushPromises();
 
+        expect(setLoading).toHaveBeenNthCalledWith(1, ['recalculation', true]);
         expect(wrapper.vm.swOrderDetailOnSaveAndReload).toHaveBeenCalledTimes(1);
         expect(wrapper.vm.promotionCodeTags).toEqual([{ code: 'Redeem3456' }, { code: 'Redeem23' }, { code: 'Redeem675' }]);
         expect(wrapper.emitted('reload-entity-data')).toBeTruthy();
@@ -375,5 +396,96 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         expect(createNotificationErrorMock).toHaveBeenNthCalledWith(2, {
             message: 'Something went wrong',
         });
+    });
+
+    describe('core use of the deprecated automatic promotion members', () => {
+        // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+            const toggleOverride = jest.fn(() => Promise.resolve());
+            const emitLoadingChangeOverride = jest.fn();
+            Shopware.Component.override('sw-order-promotion-field', {
+                computed: {
+                    automaticPromotions() {
+                        return [];
+                    },
+                },
+                methods: {
+                    toggleAutomaticPromotions: toggleOverride,
+                    emitLoadingChange: emitLoadingChangeOverride,
+                },
+            });
+            createStateMapper();
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            // The overridden `automaticPromotions` is empty, so `createdComponent()` disables the automatic promotions.
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            expect(wrapper.vm.disabledAutoPromotions).toBe(true);
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            wrapper.vm.disabledAutoPromotions = false;
+            await flushPromises();
+            expect(toggleOverride).toHaveBeenCalledWith(false);
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the tag field that submits a code is stubbed
+            await wrapper.vm.onSubmitCode('Redeem675');
+            expect(emitLoadingChangeOverride).toHaveBeenCalledWith(true);
+
+            expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
+        it.deprecated('v6.8.0.0')('syncs the toggle state with the automatic promotions without reporting', async () => {
+            createStateMapper();
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            expect(wrapper.vm.disabledAutoPromotions).toBe(false);
+
+            createStateMapper({ lineItems: manualPromotions });
+            await flushPromises();
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            expect(wrapper.vm.disabledAutoPromotions).toBe(true);
+        });
+
+        // @deprecated tag:v6.8.0 - Test will be removed together with `toggleAutomaticPromotions`.
+        it.deprecated('v6.8.0.0')('silences only the guard of the toggle, not its body', async () => {
+            overrideHasOrderUnsavedChanges(false);
+            createStateMapper();
+
+            const wrapper = await createWrapper();
+            // An extension's deprecated call from inside the toggle still reports.
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the injection has no rendered counterpart
+            wrapper.vm.swOrderDetailOnSaveAndReload = () => {
+                // eslint-disable-next-line sw-test-rules/no-vm-access -- extensions reach the deprecated member on the instance
+                wrapper.vm.handleUnsavedOrderChangesResponse();
+            };
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
+            wrapper.vm.disabledAutoPromotions = true;
+            await flushPromises();
+
+            expect(deprecations).toHaveTriggered(
+                'sw-order-promotion-field.handleUnsavedOrderChangesResponse() is deprecated.',
+            );
+        });
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('changes automatic promotions only through the apply button', async () => {
+        createStateMapper({ lineItems: manualPromotions });
+
+        const wrapper = await createWrapper(['order.editor']);
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the injected service is not reachable otherwise
+        const httpPost = jest.spyOn(wrapper.vm.orderService.httpClient, 'post');
+        await flushPromises();
+
+        createStateMapper();
+        await flushPromises();
+
+        expect(httpPost).not.toHaveBeenCalled();
+        expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
     });
 });

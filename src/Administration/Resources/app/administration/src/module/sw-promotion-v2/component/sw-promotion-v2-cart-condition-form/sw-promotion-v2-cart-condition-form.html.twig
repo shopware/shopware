@@ -68,11 +68,13 @@
             </template>
             {% endblock %}
 
-            {% block sw_promotion_v2_cart_condition_setgroup_card_title %}
-            <div class="sw-promotion-v2-cart-condition-form__setgroup-card-title">
-                {{ $t('sw-promotion-v2.detail.conditions.setgroups.titleName') }} {{ index + 1 }}
-            </div>
-            {% endblock %}
+            <template #title>
+                {% block sw_promotion_v2_cart_condition_setgroup_card_title %}
+                <div class="sw-promotion-v2-cart-condition-form__setgroup-card-title">
+                    {{ $t('sw-promotion-v2.detail.conditions.setgroups.titleName') }} {{ index + 1 }}
+                </div>
+                {% endblock %}
+            </template>
 
             <sw-container
                 columns="1fr 1fr"

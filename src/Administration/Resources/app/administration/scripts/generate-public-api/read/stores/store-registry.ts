@@ -6,10 +6,10 @@
 import ts from 'typescript';
 import type { FlagContext } from '../../model/flag-states';
 import type { SourceTree } from '../../source/source-tree';
-import { findRegistrations } from '../registered-units';
+import { findRegistrations, registerCallOn } from '../registered-units';
 import type { Registered } from '../registered-units';
 import type { Declarations, Located } from '../declarations';
-import { isMethodCall, optionOf, statementOf } from '../script-nodes';
+import { optionValue, statementOf } from '../script-nodes';
 import type { MethodCall } from '../script-nodes';
 
 /**
@@ -24,19 +24,9 @@ export interface StoreRegistration extends Registered {
     holder: Located;
 }
 
-const STORE_ACCESSOR = /(?:^|\.)Store(?:\.instance)?$/;
-
-function isRegisterCall(node: ts.Node): node is MethodCall {
-    return (
-        isMethodCall(node) &&
-        node.expression.name.text === 'register' &&
-        STORE_ACCESSOR.test(node.expression.expression.getText())
-    );
-}
-
 /** The `id` of `register({ id: 'example', ... })`. */
 function idOption(definition: ts.Node): string | undefined {
-    const id = ts.isObjectLiteralExpression(definition) ? optionOf(definition, 'id') : undefined;
+    const id = ts.isObjectLiteralExpression(definition) ? optionValue(definition, 'id') : undefined;
 
     return id !== undefined && ts.isStringLiteralLike(id) ? id.text : undefined;
 }
@@ -72,7 +62,7 @@ export function storeRegistrations(tree: SourceTree, declarations: Declarations,
     return findRegistrations(
         {
             mention: /\bStore\s*(?:\.\s*instance\s*)?\.\s*register\s*\(/,
-            isCall: isRegisterCall,
+            isCall: registerCallOn(/(?:^|\.)Store(?:\.instance)?$/),
             read: (call, source) => {
                 const named = namedDefinition(call, source, declarations);
 

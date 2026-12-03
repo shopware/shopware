@@ -13,8 +13,8 @@ module sw-dashboard  private  ts  core  [private]
   routes sw.dashboard.* -> /sw/dashboard/*  [private]
 
 routes
-  sw.dashboard.index  /sw/dashboard/index  -> sw-dashboard-index  [private]
+  sw.dashboard.index  /sw/dashboard/index  -> sw-dashboard-index  [public]
 
 navigation
-  sw-dashboard  path=sw.dashboard.index  [private]
+  sw-dashboard  path=sw.dashboard.index  [public]
 ```

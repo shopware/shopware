@@ -12,6 +12,8 @@ import { MODULE_REPORT, moduleFile, modulesTree, moduleTree, routesTree } from '
 
 const INDEX_ROUTE = "index: { component: 'sw-example-list', path: 'index' }";
 
+const MAJOR_FLAG = `Shopware.${MAJOR.replace('feature', 'Feature')}`;
+
 function files(tree: SourceTree): Record<string, string> {
     return snapshotOf(tree, OPTIONS).files;
 }
@@ -87,8 +89,15 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             );
         });
 
-        it('marks a module as private when the comment above its registration says so, with all it holds', () => {
-            const tree = moduleTree(`/** @private */ routes: { ${INDEX_ROUTE} }, navigation: [{ id: 'sw-example' }]`);
+        it('keeps the routes and navigation ids of a private module public, because plugin code names them without it', () => {
+            const tree = moduleTree(
+                [
+                    `/** @private */ routes: { ${INDEX_ROUTE},`,
+                    '/** @private */',
+                    "internal: { component: 'sw-example-internal', path: 'internal' } },",
+                    "navigation: [{ id: 'sw-example' }]",
+                ].join('\n'),
+            );
 
             expect(outline(tree)).toEqual([
                 'module sw-example  private  js  [private]',
@@ -97,9 +106,10 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
                 '  visibility-source registration  [private]',
                 '  routes sw.example.* -> /sw/example/*  [private]',
                 'routes',
-                '  sw.example.index  /sw/example/index  -> sw-example-list  [private]',
+                '  sw.example.index  /sw/example/index  -> sw-example-list  [public]',
+                '  sw.example.internal  /sw/example/internal  -> sw-example-internal  [private]',
                 'navigation',
-                '  sw-example  [private]',
+                '  sw-example  [public]',
             ]);
         });
 
@@ -195,6 +205,29 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             ]);
         });
 
+        it('leaves the alias of a child as it is, and builds the path of a child of a core route on its path', () => {
+            const tree = routesTree(
+                [
+                    "error: { component: 'sw-example-error', path: '/error', coreRoute: true, alias: '/failed', children: {",
+                    "    details: { component: 'sw-example-error-details', path: 'details', alias: 'more' },",
+                    '} }',
+                ].join('\n'),
+            );
+
+            expect(routes(tree)).toEqual([
+                '  sw.example.error  /error  -> sw-example-error  alias=/failed  coreRoute',
+                '    sw.example.error.details  /error/details  -> sw-example-error-details  alias=more',
+            ]);
+        });
+
+        it('sees the props of a route that are written as a method', () => {
+            const tree = routesTree(
+                "detail: { component: 'sw-example-detail', path: 'detail/:id', props(route) { return route.params; } }",
+            );
+
+            expect(routes(tree)).toEqual(['  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  propsMapper']);
+        });
+
         it('names the default component of a route that has several', () => {
             const tree = routesTree("index: { components: { default: 'sw-example-list' }, path: 'index' }");
 
@@ -223,7 +256,7 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             const tree = routesTree(
                 [
                     "detail: { component: 'sw-example-detail', path: 'detail/:id', meta: {",
-                    `    parentPath: Shopware.${MAJOR.replace('feature', 'Feature')} ? 'sw.example.index.all' : 'sw.example.index',`,
+                    `    parentPath: ${MAJOR_FLAG} ? 'sw.example.index.all' : 'sw.example.index',`,
                     '} }',
                 ].join('\n'),
             );
@@ -264,8 +297,58 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             ]);
         });
 
+        it('reads a redirect that only one flag state has', () => {
+            const redirect = `${MAJOR_FLAG} ? { name: 'sw.example.index' } : undefined`;
+            const tree = routesTree(`detail: { component: 'sw-example-detail', path: 'detail/:id', redirect: ${redirect} }`);
+
+            expect(outline(tree).slice(4)).toEqual([
+                'routes',
+                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  [until v6.8.0]',
+                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  redirect=sw.example.index  [from v6.8.0]',
+            ]);
+        });
+
+        it('notes the value of one flag state that is no plain string', () => {
+            const tree = routesTree(
+                `detail: { component: ${MAJOR_FLAG} ? NewDetail : 'sw-example-detail', path: 'detail/:id' }`,
+            );
+
+            expect(outline(tree).slice(4)).toEqual([
+                'routes',
+                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  [until v6.8.0]',
+                '  sw.example.detail  /sw/example/detail/:id  [from v6.8.0]',
+                'notes',
+                '  unresolved routes NewDetail',
+            ]);
+        });
+
+        it('notes what a route takes over from another place: a spread, a shorthand and a meta that is no literal', () => {
+            const tree = routesTree("detail: { component, path: 'detail/:id', meta: DETAIL_META, ...shared }");
+
+            expect(outline(tree).slice(4)).toEqual([
+                'routes',
+                '  sw.example.detail  /sw/example/detail/:id',
+                'notes',
+                '  unresolved routes ...shared',
+                '  unresolved routes DETAIL_META',
+                '  unresolved routes component',
+            ]);
+        });
+
+        it('notes a manifest that takes its options over from another place', () => {
+            const tree = moduleTree(`...base, navigation, routes: { ${INDEX_ROUTE} }`);
+
+            expect(outline(tree).slice(4)).toEqual([
+                'routes',
+                '  sw.example.index  /sw/example/index  -> sw-example-list',
+                'notes',
+                '  unresolved module ...base',
+                '  unresolved navigation navigation',
+            ]);
+        });
+
         it('notes a path that a major flag decides, and reads it as it is in the current state', () => {
-            const path = `Shopware.${MAJOR.replace('feature', 'Feature')} ? 'show/:id' : 'detail/:id'`;
+            const path = `${MAJOR_FLAG} ? 'show/:id' : 'detail/:id'`;
             const tree = routesTree(`detail: { component: 'sw-example-detail', path: ${path} }`);
 
             expect(outline(tree).slice(4)).toEqual([
@@ -281,7 +364,7 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
                 [
                     'index: (() => {',
                     "    const route = { component: 'sw-example-list', path: 'index' };",
-                    `    if (Shopware.${MAJOR.replace('feature', 'Feature')}) { route.children = {}; }`,
+                    `    if (${MAJOR_FLAG}) { route.children = {}; }`,
                     '    return route;',
                     '})()',
                 ].join('\n'),
@@ -363,17 +446,18 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             });
         });
 
-        it('leaves out the routes and navigation ids of a private module, and a private route of a public one', () => {
+        it('lists the routes and navigation ids of a private module, and leaves out a route that is private itself', () => {
             const tree = modulesTree({
                 'sw-example': `routes: { ${INDEX_ROUTE},\n/** @private */\ninternal: { component: 'sw-example-internal', path: 'internal' } }`,
                 'sw-hidden': `/** @private */ routes: { ${INDEX_ROUTE} }, navigation: [{ id: 'sw-hidden' }]`,
             });
 
-            expect(index(tree)).toMatchObject({
-                modules: { 'sw-hidden': { visibility: 'private' } },
-                routes: { 'sw.example.index': ['sw-example'] },
-                navigation: {},
+            expect(index(tree)).toMatchObject({ modules: { 'sw-hidden': { visibility: 'private' } } });
+            expect(index(tree).routes).toEqual({
+                'sw.example.index': ['sw-example'],
+                'sw.hidden.index': ['sw-hidden'],
             });
+            expect(index(tree).navigation).toEqual({ 'sw-hidden': ['sw-hidden'] });
         });
     });
 });

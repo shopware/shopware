@@ -13,5 +13,5 @@ module sw-settings-store  private  js  core  [private]
   routes sw.settings.store.* -> /sw/settings/store/*  [private]
 
 routes
-  sw.settings.store.index  /sw/settings/store/index  -> sw-settings-store  privilege=system.system_config  parentPath=sw.settings.index.system  [private]
+  sw.settings.store.index  /sw/settings/store/index  -> sw-settings-store  privilege=system.system_config  parentPath=sw.settings.index.system  [public]
 ```

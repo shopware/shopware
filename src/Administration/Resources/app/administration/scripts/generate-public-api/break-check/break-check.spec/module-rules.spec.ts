@@ -90,7 +90,7 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             ]);
         });
 
-        it('reports a new module as an addition with its routes, and a private one that comes or goes as private', () => {
+        it('reports a new module as an addition with its routes, and of a private one only the routes as public API', () => {
             const privateModule = moduleTree(`/** @private */ routes: { ${INDEX} }`);
 
             expect(summary(check(NO_MODULE, routesTree(INDEX)))).toEqual([
@@ -98,10 +98,10 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
                 'Addition  route_added  module:sw-example/route:sw.example.index  current, major',
             ]);
             expect(summary([...check(privateModule, NO_MODULE), ...check(NO_MODULE, privateModule)])).toEqual([
+                'Break  route_missing  module:sw-example/route:sw.example.index  current, major',
                 'Private  module_missing  module:sw-example  current, major',
-                'Private  route_missing  module:sw-example/route:sw.example.index  current, major',
+                'Addition  route_added  module:sw-example/route:sw.example.index  current, major',
                 'Private  module_added  module:sw-example  current, major',
-                'Private  route_added  module:sw-example/route:sw.example.index  current, major',
             ]);
         });
 
@@ -252,7 +252,7 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             expect(check(before, after)).toEqual([
                 {
                     group: 'Break',
-                    rule: 'route_params_changed',
+                    rule: 'route_param_missing',
                     element: 'module:sw-example/route:sw.example.detail',
                     states: ['current', 'major'],
                     explanation:
@@ -270,8 +270,8 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             const after = detailRoute(`component: 'sw-example-detail', path: 'detail', ${child}`);
 
             expect(summary(check(before, after))).toEqual([
-                'Break  route_params_changed  module:sw-example/route:sw.example.detail  current, major',
-                'Break  route_params_changed  module:sw-example/route:sw.example.detail.base  current, major',
+                'Break  route_param_missing  module:sw-example/route:sw.example.detail  current, major',
+                'Break  route_param_missing  module:sw-example/route:sw.example.detail.base  current, major',
             ]);
         });
 
@@ -333,6 +333,35 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             ]);
         });
 
+        it('judges a route that outlives its module in another one, also when the old module announced its removal', () => {
+            const routes = `routes: { ${DETAIL} }`;
+            const after = modulesTree({
+                'sw-other':
+                    "routePrefixName: 'sw.example', routes: { detail: { component: 'sw-example-detail', path: 'detail' } }",
+            });
+            const lostParameter = 'Break  route_param_missing  module:sw-example/route:sw.example.detail  current, major';
+
+            expect(summary(check(moduleTree(routes), after))).toEqual([
+                'Break  module_missing  module:sw-example  current, major',
+                lostParameter,
+                'Addition  module_added  module:sw-other  current, major',
+            ]);
+            expect(summary(check(moduleTree(`${DEPRECATED} ${routes}`), after))).toEqual([
+                lostParameter,
+                'Addition  module_added  module:sw-other  current, major',
+                'Allowed  deprecated_removal  module:sw-example  current, major',
+            ]);
+        });
+
+        it('reports nothing for a route that gets its first component', () => {
+            const before = detailRoute("path: 'detail/:id', redirect: { name: 'sw.example.index' }");
+            const after = detailRoute(
+                "component: 'sw-example-detail', path: 'detail/:id', redirect: { name: 'sw.example.index' }",
+            );
+
+            expect(check(before, after)).toEqual([]);
+        });
+
         it('judges a route that moves to another module by what it is there', () => {
             const after = modulesTree({
                 'sw-example': `routes: { ${INDEX} }`,
@@ -341,7 +370,7 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             });
 
             expect(summary(check(routesTree(INDEX, DETAIL), after))).toEqual([
-                'Break  route_params_changed  module:sw-example/route:sw.example.detail  current, major',
+                'Break  route_param_missing  module:sw-example/route:sw.example.detail  current, major',
                 'Addition  module_added  module:sw-example-detail  current, major',
             ]);
         });
@@ -378,17 +407,25 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             expect(summary(check(before, after))).toEqual(['Addition  module_added  module:sw-other  current, major']);
         });
 
-        it('reports an entry and a route that move into a private module as gone, because they left the public API', () => {
+        it('reports nothing for an entry and a route that move into a private module, which still holds them for plugins', () => {
             const before = moduleTree(`routes: { ${INDEX}, ${DETAIL} }, navigation: [{ id: 'sw-example' }]`);
             const after = modulesTree({
                 'sw-example': `routes: { ${INDEX} }`,
-                'sw-hidden': `/** @private */ routePrefixName: 'sw.example', routes: { ${DETAIL} }, navigation: [{ id: 'sw-example' }]`,
+                'sw-hidden': `/** @private */ routePrefixName: 'sw.example', routePrefixPath: 'sw/example', routes: { ${DETAIL} }, navigation: [{ id: 'sw-example' }]`,
             });
 
+            expect(summary(check(before, after))).toEqual(['Private  module_added  module:sw-hidden  current, major']);
+        });
+
+        it('reports a route and an entry of a private module that become private themselves as a break', () => {
+            const before = moduleTree(`/** @private */ routes: { ${INDEX} }, navigation: [{ id: 'sw-example' }]`);
+            const after = moduleTree(
+                `/** @private */ routes: {\n/** @private */\n${INDEX} }, navigation: [\n/** @private */\n{ id: 'sw-example' }]`,
+            );
+
             expect(summary(check(before, after))).toEqual([
-                'Break  navigation_missing  module:sw-example/navigation:sw-example  current, major',
-                'Break  route_missing  module:sw-example/route:sw.example.detail  current, major',
-                'Private  module_added  module:sw-hidden  current, major',
+                'Break  visibility_became_private  module:sw-example/navigation:sw-example  current, major',
+                'Break  visibility_became_private  module:sw-example/route:sw.example.index  current, major',
             ]);
         });
 

@@ -18,7 +18,7 @@ import { guardStates } from './flag-conditions';
 import { markersIn } from './member-reading';
 import { isScriptFile, scriptLanguage, withoutScriptExtension } from './modules';
 import type { ResolvedObject } from './resolved-object';
-import { collect, declarationDocs, isPrivateDoc, lineOf } from './script-nodes';
+import { collect, declarationDocs, isMethodCall, isPrivateDoc, lineOf } from './script-nodes';
 import type { MethodCall } from './script-nodes';
 
 /**
@@ -49,6 +49,18 @@ export interface RegistrationCalls<Registration extends { name: string }> {
     read: (call: MethodCall, source: ts.SourceFile) => Registration | undefined;
     forwardingFiles: readonly string[];
     needs: string;
+}
+
+/**
+ * @private
+ *
+ * Accepts the calls of `register` on what `accessor` matches, as `Shopware.Store.register(...)`.
+ */
+export function registerCallOn(accessor: RegExp): (node: ts.Node) => node is MethodCall {
+    return (node): node is MethodCall =>
+        isMethodCall(node) &&
+        node.expression.name.text === 'register' &&
+        accessor.test(node.expression.expression.getText());
 }
 
 /**

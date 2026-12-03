@@ -64,8 +64,8 @@ function foundBy(rule: Rule, change: ComparedUnit): Found[] {
 
 /**
  * A unit that becomes private in the change was public API until then, so its changes still break plugins.
- * A private element of a public unit never was public API. An element that extensions reach through the
- * Extension SDK is public API in a private unit too.
+ * A private element of a public unit never was public API. An element that plugin code names without its unit
+ * is public API in a private unit too.
  */
 function isPrivate({ wasPrivate }: ComparedUnit, detection: Detection): boolean {
     const privateByUnit = wasPrivate && detection.isPublicInPrivateUnit !== true;

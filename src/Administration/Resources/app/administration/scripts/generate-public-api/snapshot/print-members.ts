@@ -6,7 +6,7 @@
 import { byCodePoint } from '../helpers/code-point-order';
 import { blockLabel } from '../model/blocks';
 import type { FlagContext } from '../model/flag-states';
-import { isKind, isSdkKind, KINDS, MEMBER_KINDS, namePath, positionKind, propType } from '../model/members';
+import { hasSharedNames, isKind, KINDS, MEMBER_KINDS, namePath, positionKind, propType } from '../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../model/members';
 import { flagStateMarker, line, markerLabels } from './report-outline';
 import type { Line, Section } from './report-outline';
@@ -143,8 +143,8 @@ function inSectionOrder(a: Member, b: Member): number {
 }
 
 /** What a private unit adds to the line of a member that is public API there. */
-function privateUnitMarkers({ kind }: Pick<Member, 'kind'>): Pick<Line, 'privateUnitMarkers'> {
-    return isSdkKind(kind) ? { privateUnitMarkers: ['public'] } : {};
+function privateUnitMarkers({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>): Pick<Line, 'privateUnitMarkers'> {
+    return hasSharedNames(kind) ? { privateUnitMarkers: isPrivate ? [] : ['public'] } : {};
 }
 
 function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line {

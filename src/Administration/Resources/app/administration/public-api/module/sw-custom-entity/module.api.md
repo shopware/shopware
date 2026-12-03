@@ -13,7 +13,7 @@ module sw-custom-entity  private  ts  plugin  [private]
   routes sw.custom.entity.* -> /sw/custom/entity/*  [private]
 
 routes
-  sw.custom.entity.create  /sw/custom/entity/:entityName/create  -> sw-generic-custom-entity-detail  parentPath=sw.custom.entity.index  [private]
-  sw.custom.entity.detail  /sw/custom/entity/:entityName/detail/:id?  -> sw-generic-custom-entity-detail  parentPath=sw.custom.entity.index  [private]
-  sw.custom.entity.index  /sw/custom/entity/:entityName/list  -> sw-generic-custom-entity-list  [private]
+  sw.custom.entity.create  /sw/custom/entity/:entityName/create  -> sw-generic-custom-entity-detail  parentPath=sw.custom.entity.index  [public]
+  sw.custom.entity.detail  /sw/custom/entity/:entityName/detail/:id?  -> sw-generic-custom-entity-detail  parentPath=sw.custom.entity.index  [public]
+  sw.custom.entity.index  /sw/custom/entity/:entityName/list  -> sw-generic-custom-entity-list  [public]
 ```

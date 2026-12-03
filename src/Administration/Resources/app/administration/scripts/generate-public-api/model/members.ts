@@ -103,7 +103,7 @@ export interface TemplatePlace {
     block: string | null;
 }
 
-/** What extensions reach by a name alone has no component that could hide it, see `SHARED_NAMES`. */
+/** What extensions reach through the Extension SDK has no component that could hide it, see `isSdkKind`. */
 interface AlwaysPublic {
     isPrivate: false;
 }
@@ -310,9 +310,10 @@ export type CallableKind = (typeof CALLABLE_KINDS)[number];
  * @private
  *
  * The kinds whose names all units of a commit share, each with the key that holds its names in `index.json`.
- * Plugin code uses such a name without the unit that holds it. `throughSdk` marks what an extension reaches
- * through the Extension SDK: it cannot see which component is behind the name, so a member of these kinds is
- * public API in every component, and the break check follows its name when it moves to another one.
+ * Plugin code uses such a name without the unit that holds it, so a private unit does not hide it: only the
+ * comment of the member itself makes it private. `throughSdk` marks what an extension reaches through the
+ * Extension SDK, which has no such comment and is always public API, and whose name the break check follows when
+ * it moves to another component.
  */
 export const SHARED_NAMES = {
     position: { indexKey: 'positionIdentifiers', throughSdk: true },
@@ -344,7 +345,7 @@ export function isSdkKind(kind: MemberKind): kind is SdkKind {
 
 /** @private */
 export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
-    return isSdkKind(kind) || (!isPrivate && unit === 'public');
+    return !isPrivate && (hasSharedNames(kind) || unit === 'public');
 }
 
 /**

@@ -43,7 +43,7 @@ A module has the report `module.api.md` in its folder: `src/module/sw-order/inde
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores, the objects of the `Shopware` object and the modules with their file and visibility, for tools such as ESLint rules. `positionIdentifiers` and `dataSets` map every id to the components that offer it, and `routes` and `navigation` every route name and navigation id to the module that holds it, without those that are marked `@private` themselves |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -459,11 +459,14 @@ navigation
 - A navigation entry is listed by its `id`, with its `path`, `parent` and `privilege`.
   An entry without an id is left out, because a plugin cannot name it.
 - An unreadable part is a line under `notes`, and the rest of the module is still listed: `unresolved routes ...`, `unresolved navigation ...`, or `unresolved module ...` for an option of the header that is no plain string.
+  A spread is noted too, and so is an option that an object takes over from a variable of the same name, because only what the manifest writes itself is read.
   `sw-mail-template` has the only note today: a function adds a redirect and two children to its `index` route behind the major flag.
 
-A module is private when the comment directly above its registration has an `@private` tag.
-Its routes and navigation entries are private with it.
+A module is private when the comment directly above its registration has an `@private` tag, and its report says so with the line `visibility-source registration`.
+Its routes and navigation entries stay public API, because plugin code names them without the module.
+Their lines in the report of a private module are marked `[public]`, as those of a position identifier in a private component are.
 A single route or navigation entry is private when the comment directly above it says so.
+15 of the 71 core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
 
 `read/admin-modules/runtime-routes.spec.ts` registers every module of the checkout with the real module factory and compares the routes of the registry with the snapshot.
 
@@ -581,7 +584,7 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
   The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
 - A new required parameter in the path of a route is `route_path_changed` and no break.
-- `@bc-change` has no kind that announces `route_parent_changed` or `route_params_changed`.
+- `@bc-change` has no kind that announces `route_parent_changed` or `route_param_missing`.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
 - A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
@@ -845,20 +848,23 @@ Plugin code names a route and a navigation id without the module, so the break c
 
 | Rule | Group | Reported when | A plugin notices |
 |---|---|---|---|
-| `route_missing` | Break | No public module has a route of that name any more | `$router.push({ name })`, a link or a `parentPath` with that name finds no route |
+| `route_missing` | Break | No module has a public route of that name any more | `$router.push({ name })`, a link or a `parentPath` with that name finds no route |
 | `route_added` | Addition | A new route | Nothing, plugins can rely on it from now on |
 | `route_parent_changed` | Break | A top-level route became a child, or a child a top-level route | A `routeMiddleware` only gets top-level routes, and a child renders inside its parent |
-| `route_params_changed` | Break | The path of a route lost a parameter, also by a rename | The value plugin code passes for it is ignored |
+| `route_param_missing` | Break | The path of a route lost a parameter, also by a rename | The value plugin code passes for it is ignored |
 | `route_path_changed` | Info | The path changed and kept its parameters | Links and bookmarks with the old path no longer open the route |
 | `route_component_changed` | Info | The route renders another component | Overrides of the old component no longer apply to the page |
-| `navigation_missing` | Break | No public module has a navigation entry with that id any more | Its own entries with that `parent` lose their place in the main menu |
+| `navigation_missing` | Break | No module has a public navigation entry with that id any more | Its own entries with that `parent` lose their place in the main menu |
 | `navigation_added` | Addition | A new navigation id | Nothing, plugins can rely on it from now on |
 
-- A route or a navigation entry that moves to another public module is no finding, and it is compared with what it is there.
-  One that moves into a private module is gone.
+- A route or a navigation entry that moves to another module is no finding, and it is compared with what it is there.
+  That also holds for a private module, because its routes and navigation entries stay public API.
+- A module that is private in the base commit, and a new private one, are listed as `Private`.
+  Their routes and navigation entries are reported like those of a public module.
+- A route or a navigation entry that is `@private` itself is listed as `Private`, and one that becomes `@private` is `visibility_became_private`.
 - A module that is gone reports `module_missing` and every route and navigation entry it took with it.
   A `@deprecated` marker on the module announces all of them.
-- A child whose parent loses a parameter loses it too, so both report `route_params_changed`.
+- A child whose parent loses a parameter loses it too, so both report `route_param_missing`.
 - A removed route or navigation entry points to the registration of the module.
 - The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.
 
@@ -871,7 +877,7 @@ The rule of a finding names the change, and its group says what the change count
 | `Break` | An unannounced break. Only this group fails the check |
 | `Addition` | New public API |
 | `Allowed` | A change that a marker on the block or the member announced |
-| `Private` | A change to a component, service, store or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
+| `Private` | A change to a component, service, store, module or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
 A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, or in the comment directly above the member:

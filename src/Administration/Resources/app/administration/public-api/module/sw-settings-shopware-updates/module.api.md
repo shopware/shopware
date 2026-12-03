@@ -13,5 +13,5 @@ module sw-settings-shopware-updates  private  ts  core  [private]
   routes sw.settings.shopware.updates.* -> /sw/settings/shopware/updates/*  [private]
 
 routes
-  sw.settings.shopware.updates.wizard  /sw/settings/shopware/updates/wizard  -> sw-settings-shopware-updates-wizard  privilege=system.core_update  parentPath=sw.settings.index.system  [private]
+  sw.settings.shopware.updates.wizard  /sw/settings/shopware/updates/wizard  -> sw-settings-shopware-updates-wizard  privilege=system.core_update  parentPath=sw.settings.index.system  [public]
 ```

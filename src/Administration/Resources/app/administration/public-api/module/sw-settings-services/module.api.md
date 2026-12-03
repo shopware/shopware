@@ -14,5 +14,5 @@ module sw-settings-services  private  ts  core  [private]
   routes sw.settings.services.* -> /sw/settings/services/*  [private]
 
 routes
-  sw.settings.services.index  /sw/settings/services/index  -> sw-settings-services-index  privilege=system.plugin_maintain  parentPath=sw.settings.index.system  [private]
+  sw.settings.services.index  /sw/settings/services/index  -> sw-settings-services-index  privilege=system.plugin_maintain  parentPath=sw.settings.index.system  [public]
 ```

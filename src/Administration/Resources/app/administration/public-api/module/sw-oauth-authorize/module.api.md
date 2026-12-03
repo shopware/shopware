@@ -13,5 +13,5 @@ module sw-oauth-authorize  private  ts  core  [private]
   routes sw.oauth.authorize.* -> /sw/oauth/authorize/*  [private]
 
 routes
-  sw.oauth.authorize.index  /oauth/authorize  -> sw-oauth-authorize-index  coreRoute  [private]
+  sw.oauth.authorize.index  /oauth/authorize  -> sw-oauth-authorize-index  coreRoute  [public]
 ```

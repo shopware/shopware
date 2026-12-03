@@ -459,7 +459,8 @@ Core contributors run `composer admin:generate-public-api` instead of `composer 
 
 The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
 It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
-`public-api/index.json` lists the modules under `modules`, and every route name and navigation id under `routes` and `navigation`, each with the module that holds it.
+`public-api/index.json` lists the modules under `modules`, and the route names and navigation ids under `routes` and `navigation`, each with the module that holds it.
+A route or a navigation entry that is marked `@private` itself is left out, while those of a `@private` module are listed.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
 ## Storefront

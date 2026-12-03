@@ -11,20 +11,22 @@ import type { SourceTree } from '../../source/source-tree';
 import type { Declarations } from '../declarations';
 import { Reading } from '../member-reading';
 import { assertUniqueNames, registeredUnit, unitDoc } from '../registered-units';
-import { optionOf } from '../script-nodes';
 import { moduleRegistrations } from './module-registry';
 import type { ModuleRegistration } from './module-registry';
-import { literalIn, moduleNavigation, moduleRoutes } from './routes';
+import { moduleNavigation, moduleRoutes, noteSpreads, optionString } from './routes';
 
 /** `src/module/sw-order/index.js` gives `module/sw-order/module`, beside the reports of the components. */
-function snapshotFile(registeredIn: string): string {
+function moduleReportFile(registeredIn: string): string {
     return registeredIn.replace(/^src\//, '').replace(/[^/]+$/, 'module');
 }
 
 function moduleUnit(registration: ModuleRegistration, declarations: Declarations, flags: FlagContext): ModuleUnit {
     const { name, manifest, holder } = registration;
     const reading = new Reading(manifest.source);
-    const option = (key: string): string | null => literalIn(optionOf(manifest.node, key), 'module', reading);
+
+    noteSpreads(manifest.node, 'module', reading);
+
+    const option = (key: string): string | null => optionString(manifest.node, key, 'module', reading);
     const routePrefix = {
         name: option('routePrefixName') ?? name.split('-').join('.'),
         path: option('routePrefixPath') ?? name.split('-').join('/'),
@@ -36,7 +38,7 @@ function moduleUnit(registration: ModuleRegistration, declarations: Declarations
 
     return {
         ...registeredUnit(registration, { members, notes: reading.notes, sections: {}, doc: unitDoc(holder), home: null }),
-        file: snapshotFile(registration.registeredIn),
+        file: moduleReportFile(registration.registeredIn),
         type: option('type'),
         entity: option('entity'),
         title: option('title'),

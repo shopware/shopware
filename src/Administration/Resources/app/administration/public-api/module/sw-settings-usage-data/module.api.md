@@ -14,6 +14,6 @@ module sw-settings-usage-data  private  ts  core  [private]
   routes sw.settings.usage.data.* -> /sw/settings/usage/data/*  [private]
 
 routes
-  sw.settings.usage.data.index  /sw/settings/usage/data/index  -> sw-settings-usage-data  redirect=sw.settings.usage.data.index.general  privilege=system.system_config  parentPath=sw.settings.index.system  [private]
-    sw.settings.usage.data.index.general  /sw/settings/usage/data/index/general  -> sw-settings-usage-data-general  privilege=system.system_config  parentPath=sw.settings.index.system  [private]
+  sw.settings.usage.data.index  /sw/settings/usage/data/index  -> sw-settings-usage-data  redirect=sw.settings.usage.data.index.general  privilege=system.system_config  parentPath=sw.settings.index.system  [public]
+    sw.settings.usage.data.index.general  /sw/settings/usage/data/index/general  -> sw-settings-usage-data-general  privilege=system.system_config  parentPath=sw.settings.index.system  [public]
 ```

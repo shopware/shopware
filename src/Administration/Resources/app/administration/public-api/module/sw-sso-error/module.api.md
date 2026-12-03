@@ -13,5 +13,5 @@ module sw-sso-error  private  js  core  [private]
   routes sw.sso.error.* -> /sw/sso/error/*  [private]
 
 routes
-  sw.sso.error.index  /sso/error  -> sw-sso-error-index  coreRoute  [private]
+  sw.sso.error.index  /sso/error  -> sw-sso-error-index  coreRoute  [public]
 ```

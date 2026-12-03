@@ -15,6 +15,9 @@ import { factsOf } from './facts/unit-facts';
 import type { ChangedFacts, UnitFacts } from './facts/unit-facts';
 import type { CheckedUnit, Units } from './units';
 
+/** @private */
+export type UnitStates = Record<'both' | 'either' | 'gone' | 'added', FlagState[]>;
+
 /**
  * @private
  *
@@ -22,14 +25,13 @@ import type { CheckedUnit, Units } from './units';
  *
  * - `unit`: the unit at the head commit, or at the base commit when the head has none.
  * - `wasPrivate`: a unit that was private at the base commit never was public API, and a new private one is none.
- * - `states`: the flag states that both commits have the unit in, those that one of them has it in, and those
- *   that lost it with the change.
+ * - `states`: the flag states by which of the commits has the unit in them.
  * - `markers`: the markers of the unit as a whole.
  */
 export interface ComparedUnit extends ChangedFacts {
     unit: CheckedUnit;
     wasPrivate: boolean;
-    states: { both: FlagState[]; either: FlagState[]; gone: FlagState[] };
+    states: UnitStates;
     markers: MarkerSources;
 }
 
@@ -90,14 +92,19 @@ function factsAt(unit: CheckedUnit | undefined, shared: Record<FlagState, Shared
 /**
  * @private
  *
- * The flag states that `matches` accepts, by whether the base and the head commit have the unit in the state.
+ * The flag states of a unit by where it exists: at both commits, at one of them, only at the base commit, which
+ * lost it with the change, and only at the head commit.
  */
-export function statesOf(
-    base: CheckedUnit | undefined,
-    head: CheckedUnit | undefined,
-    matches: (atBase: boolean, atHead: boolean) => boolean,
-): FlagState[] {
-    return FLAG_STATES.filter((state) => matches(existsIn(base, state), existsIn(head, state)));
+export function unitStates(base: CheckedUnit | undefined, head: CheckedUnit | undefined): UnitStates {
+    const where = (matches: (atBase: boolean, atHead: boolean) => boolean): FlagState[] =>
+        FLAG_STATES.filter((state) => matches(existsIn(base, state), existsIn(head, state)));
+
+    return {
+        both: where((atBase, atHead) => atBase && atHead),
+        either: where((atBase, atHead) => atBase || atHead),
+        gone: where((atBase, atHead) => atBase && !atHead),
+        added: where((atBase, atHead) => atHead && !atBase),
+    };
 }
 
 /**
@@ -116,11 +123,7 @@ export function comparedUnits(base: Units, head: Units): ComparedUnit[] {
         return {
             unit,
             wasPrivate: (before ?? unit).visibility === 'private',
-            states: {
-                both: statesOf(before, after, (atBase, atHead) => atBase && atHead),
-                either: statesOf(before, after, (atBase, atHead) => atBase || atHead),
-                gone: statesOf(before, after, (atBase, atHead) => atBase && !atHead),
-            },
+            states: unitStates(before, after),
             markers: unitMarkers(before, after),
             baseFacts: factsAt(before, sharedAtBase),
             headFacts: factsAt(after, sharedAtHead),

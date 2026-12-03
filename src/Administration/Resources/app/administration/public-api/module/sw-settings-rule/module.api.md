@@ -14,14 +14,14 @@ module sw-settings-rule  private  js  core  [private]
   routes sw.settings.rule.* -> /sw/settings/rule/*  [private]
 
 routes
-  sw.settings.rule.create  /sw/settings/rule/create  -> sw-settings-rule-detail  redirect=sw.settings.rule.create.base  privilege=rule.creator  parentPath=sw.settings.rule.index  [private]
-    sw.settings.rule.create.base  /sw/settings/rule/create/base  -> sw-settings-rule-detail-base  privilege=rule.viewer  parentPath=sw.settings.rule.index  [private]
-  sw.settings.rule.detail  /sw/settings/rule/detail/:id  -> sw-settings-rule-detail  redirect=sw.settings.rule.detail.base  privilege=rule.viewer  parentPath=sw.settings.rule.index  propsMapper  [private]
-    sw.settings.rule.detail.assignments  /sw/settings/rule/detail/:id/assignments  -> sw-settings-rule-detail-assignments  privilege=rule.viewer  parentPath=sw.settings.rule.index  [private]
-    sw.settings.rule.detail.base  /sw/settings/rule/detail/:id/base  -> sw-settings-rule-detail-base  privilege=rule.viewer  parentPath=sw.settings.rule.index  [private]
-  sw.settings.rule.index  /sw/settings/rule/index  -> sw-settings-rule-list  privilege=rule.viewer  [private]
+  sw.settings.rule.create  /sw/settings/rule/create  -> sw-settings-rule-detail  redirect=sw.settings.rule.create.base  privilege=rule.creator  parentPath=sw.settings.rule.index  [public]
+    sw.settings.rule.create.base  /sw/settings/rule/create/base  -> sw-settings-rule-detail-base  privilege=rule.viewer  parentPath=sw.settings.rule.index  [public]
+  sw.settings.rule.detail  /sw/settings/rule/detail/:id  -> sw-settings-rule-detail  redirect=sw.settings.rule.detail.base  privilege=rule.viewer  parentPath=sw.settings.rule.index  propsMapper  [public]
+    sw.settings.rule.detail.assignments  /sw/settings/rule/detail/:id/assignments  -> sw-settings-rule-detail-assignments  privilege=rule.viewer  parentPath=sw.settings.rule.index  [public]
+    sw.settings.rule.detail.base  /sw/settings/rule/detail/:id/base  -> sw-settings-rule-detail-base  privilege=rule.viewer  parentPath=sw.settings.rule.index  [public]
+  sw.settings.rule.index  /sw/settings/rule/index  -> sw-settings-rule-list  privilege=rule.viewer  [public]
 
 navigation
-  sw-automation  [private]
-  sw-settings-rule  path=sw.settings.rule.index  parent=sw-automation  privilege=rule.viewer  [private]
+  sw-automation  [public]
+  sw-settings-rule  path=sw.settings.rule.index  parent=sw-automation  privilege=rule.viewer  [public]
 ```

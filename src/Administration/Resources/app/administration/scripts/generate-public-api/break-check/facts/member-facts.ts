@@ -88,8 +88,7 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
  * @private
  *
  * The places of the public members of `kinds` that units hold at one commit, `here`, without the names that the
- * unit holds at the other commit, `there`. A private member is none of it, so a name that moves into a private unit
- * is gone for plugins.
+ * unit holds at the other commit, `there`.
  */
 export function sharedPlaces<Kind extends SharedNameKind>(
     units: { here: MemberFacts; there?: MemberFacts; visibility: ComponentUnit['visibility'] }[],

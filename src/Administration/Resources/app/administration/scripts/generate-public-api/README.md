@@ -102,7 +102,8 @@ A new kind needs its details and its entry in `MEMBER_KINDS`, a reader, a line f
 The compiler reports each of these while it is missing, and also a kind with a type that `TYPED` in `member-rules.ts` does not list.
 A kind that plugin code calls has to join `CALLABLE_KINDS` in `model/members.ts` by hand, which gives it the rules for parameters and results.
 A kind whose names plugin code uses without the unit that holds them has to join `SHARED_NAMES` there, which lists its names in `index.json` and lets the break check look for a name in other units.
-`throughSdk` marks the kinds that extensions reach through the Extension SDK, which are public API in a private component too, and whose names the break check follows when they move to another component.
+A member of such a kind is public API in a private unit too, unless its own comment says `@private`.
+`throughSdk` marks the kinds that extensions reach through the Extension SDK, which have no such comment and are always public, and whose names the break check follows when they move to another component.
 `read/options/option-members.ts` reads the kinds of the options object from the syntax tree, with one reader per option in `SECTIONS`, and never runs the source.
 `read/options/option-helpers.ts` lists the helpers that components spread into `computed` and `methods`, with the names each call adds.
 What the reader cannot resolve becomes a note in the report, because a member that silently goes missing would look like a removed API.

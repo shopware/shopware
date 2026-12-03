@@ -14,10 +14,10 @@ module sw-product-stream  private  js  core  [private]
   routes sw.product.stream.* -> /sw/product/stream/*  [private]
 
 routes
-  sw.product.stream.create  /sw/product/stream/create  -> sw-product-stream-detail  privilege=product_stream.viewer  parentPath=sw.product.stream.index  [private]
-  sw.product.stream.detail  /sw/product/stream/detail/:id  -> sw-product-stream-detail  privilege=product_stream.viewer  parentPath=sw.product.stream.index  propsMapper  [private]
-  sw.product.stream.index  /sw/product/stream/index  -> sw-product-stream-list  privilege=product_stream.viewer  [private]
+  sw.product.stream.create  /sw/product/stream/create  -> sw-product-stream-detail  privilege=product_stream.viewer  parentPath=sw.product.stream.index  [public]
+  sw.product.stream.detail  /sw/product/stream/detail/:id  -> sw-product-stream-detail  privilege=product_stream.viewer  parentPath=sw.product.stream.index  propsMapper  [public]
+  sw.product.stream.index  /sw/product/stream/index  -> sw-product-stream-list  privilege=product_stream.viewer  [public]
 
 navigation
-  sw-product-stream  path=sw.product.stream.index  parent=sw-catalogue  privilege=product_stream.viewer  [private]
+  sw-product-stream  path=sw.product.stream.index  parent=sw-catalogue  privilege=product_stream.viewer  [public]
 ```

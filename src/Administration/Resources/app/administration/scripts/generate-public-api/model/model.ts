@@ -70,7 +70,7 @@ export type ComponentUnit = Registration &
  * - `reportedIn`: the source file whose report holds the unit. It is `source`, so units of one kind that share
  *   a source share a report, or `registeredIn` for a unit of the `Shopware` object.
  * - `file`: the path of the snapshot files of the unit below `public-api/`, without extension, which is that
- *   of `reportedIn`.
+ *   of `reportedIn`. A module has a report of its own in its folder instead.
  * - `visibilitySource`: where a private unit gets that from: `export` is the comment of its own declaration,
  *   `registration` the comment above its registration, and `parent` the object above it.
  * - `markers`: the `@deprecated` and `@bc-change` markers in the comment about the unit as a whole.

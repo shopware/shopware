@@ -10,7 +10,7 @@ import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Member } from '../model/members';
 import type { SourceLine } from '../model/source-line';
 import { announcedBy, UNIT_REMOVAL } from './announcements';
-import { statesOf, unitMarkers } from './compared-units';
+import { unitMarkers, unitStates } from './compared-units';
 import type { MarkerSources } from './announcements';
 import { findingFor } from './finding';
 import type { ExplainedFinding, Judgement } from './finding';
@@ -59,7 +59,7 @@ function useOf({ kind, name }: CheckedUnit): PluginUse {
 }
 
 function goneUnit({ base, head, flags, heldAt }: Comparison): WholeChange[] {
-    const states = statesOf(base, head, (atBase, atHead) => atBase && !atHead);
+    const { gone: states } = unitStates(base, head);
 
     if (base === undefined || states.length === 0) {
         return [];
@@ -89,7 +89,7 @@ function goneUnit({ base, head, flags, heldAt }: Comparison): WholeChange[] {
 }
 
 function newUnit({ base, head }: Comparison): WholeChange[] {
-    const states = statesOf(base, head, (atBase, atHead) => atHead && !atBase);
+    const { added: states } = unitStates(base, head);
 
     if (head === undefined || states.length === 0) {
         return [];
@@ -111,7 +111,7 @@ function newUnit({ base, head }: Comparison): WholeChange[] {
 }
 
 function unitBecamePrivate({ base, head, flags }: Comparison): WholeChange[] {
-    const states = statesOf(base, head, (atBase, atHead) => atBase && atHead);
+    const { both: states } = unitStates(base, head);
 
     if (base?.visibility !== 'public' || head?.visibility !== 'private' || states.length === 0) {
         return [];

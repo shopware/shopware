@@ -13,5 +13,5 @@ module sw-inactivity-login  private  ts  core  [private]
   routes sw.inactivity.login.* -> /sw/inactivity/login/*  [private]
 
 routes
-  sw.inactivity.login.index  /inactivity/login/:id  -> sw-inactivity-login  coreRoute  propsMapper  [private]
+  sw.inactivity.login.index  /inactivity/login/:id  -> sw-inactivity-login  coreRoute  propsMapper  [public]
 ```

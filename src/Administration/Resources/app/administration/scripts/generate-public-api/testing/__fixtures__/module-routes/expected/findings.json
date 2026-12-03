@@ -47,7 +47,7 @@
     },
     {
         "group": "Break",
-        "rule": "route_params_changed",
+        "rule": "route_param_missing",
         "explanation": "The path of the route sw.example.detail is now /sw/example/detail/:exampleId and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.",
         "fix": "keep the parameter id in the path of the route.",
         "element": "module:sw-example/route:sw.example.detail",
@@ -59,7 +59,7 @@
     },
     {
         "group": "Break",
-        "rule": "route_params_changed",
+        "rule": "route_param_missing",
         "explanation": "The path of the route sw.example.detail.base is now /sw/example/detail/:exampleId/base and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.",
         "fix": "keep the parameter id in the path of the route.",
         "element": "module:sw-example/route:sw.example.detail.base",

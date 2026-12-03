@@ -21182,6 +21182,15 @@
         "sw.cms.index": [
             "sw-cms"
         ],
+        "sw.custom.entity.create": [
+            "sw-custom-entity"
+        ],
+        "sw.custom.entity.detail": [
+            "sw-custom-entity"
+        ],
+        "sw.custom.entity.index": [
+            "sw-custom-entity"
+        ],
         "sw.customer.create": [
             "sw-customer"
         ],
@@ -21200,8 +21209,122 @@
         "sw.customer.index": [
             "sw-customer"
         ],
+        "sw.dashboard.index": [
+            "sw-dashboard"
+        ],
+        "sw.extension.config": [
+            "sw-extension"
+        ],
+        "sw.extension.module": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.account": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing.app": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.listing.theme": [
+            "sw-extension"
+        ],
+        "sw.extension.my-extensions.recommendation": [
+            "sw-extension"
+        ],
         "sw.extension.sdk.index": [
             "sw-extension-sdk"
+        ],
+        "sw.extension.store": [
+            "sw-extension"
+        ],
+        "sw.extension.store.landing-page": [
+            "sw-extension"
+        ],
+        "sw.first.run.wizard.index": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.data-import": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.defaults": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.finish": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.local": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.selection": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.mailer.smtp": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.credentials": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.info": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.paypal.install": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.plugins": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware.account": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.shopware.domain": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.store": [
+            "sw-first-run-wizard"
+        ],
+        "sw.first.run.wizard.index.welcome": [
+            "sw-first-run-wizard"
+        ],
+        "sw.flow.create": [
+            "sw-flow"
+        ],
+        "sw.flow.create.flow": [
+            "sw-flow"
+        ],
+        "sw.flow.create.general": [
+            "sw-flow"
+        ],
+        "sw.flow.detail": [
+            "sw-flow"
+        ],
+        "sw.flow.detail.flow": [
+            "sw-flow"
+        ],
+        "sw.flow.detail.general": [
+            "sw-flow"
+        ],
+        "sw.flow.index": [
+            "sw-flow"
+        ],
+        "sw.flow.index.flows": [
+            "sw-flow"
+        ],
+        "sw.flow.index.templates": [
+            "sw-flow"
         ],
         "sw.import.export.index": [
             "sw-import-export"
@@ -21214,6 +21337,9 @@
         ],
         "sw.import.export.index.profiles": [
             "sw-import-export"
+        ],
+        "sw.inactivity.login.index": [
+            "sw-inactivity-login"
         ],
         "sw.integration.index": [
             "sw-integration"
@@ -21268,6 +21394,9 @@
         ],
         "sw.newsletter.recipient.index": [
             "sw-newsletter-recipient"
+        ],
+        "sw.oauth.authorize.index": [
+            "sw-oauth-authorize"
         ],
         "sw.order.create": [
             "sw-order"
@@ -21337,6 +21466,15 @@
         ],
         "sw.product.index": [
             "sw-product"
+        ],
+        "sw.product.stream.create": [
+            "sw-product-stream"
+        ],
+        "sw.product.stream.detail": [
+            "sw-product-stream"
+        ],
+        "sw.product.stream.index": [
+            "sw-product-stream"
         ],
         "sw.profile.index": [
             "sw-profile"
@@ -21584,6 +21722,24 @@
         "sw.settings.product.feature.sets.index": [
             "sw-settings-product-feature-sets"
         ],
+        "sw.settings.rule.create": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.create.base": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail.assignments": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.detail.base": [
+            "sw-settings-rule"
+        ],
+        "sw.settings.rule.index": [
+            "sw-settings-rule"
+        ],
         "sw.settings.salutation.create": [
             "sw-settings-salutation"
         ],
@@ -21605,6 +21761,9 @@
         "sw.settings.seo.index": [
             "sw-settings-seo"
         ],
+        "sw.settings.services.index": [
+            "sw-settings-services"
+        ],
         "sw.settings.shipping.create": [
             "sw-settings-shipping"
         ],
@@ -21613,6 +21772,9 @@
         ],
         "sw.settings.shipping.index": [
             "sw-settings-shipping"
+        ],
+        "sw.settings.shopware.updates.wizard": [
+            "sw-settings-shopware-updates"
         ],
         "sw.settings.sitemap.index": [
             "sw-settings-sitemap"
@@ -21634,6 +21796,9 @@
         ],
         "sw.settings.state.machine.index": [
             "sw-settings-state-machine"
+        ],
+        "sw.settings.store.index": [
+            "sw-settings-store"
         ],
         "sw.settings.tag.index": [
             "sw-settings-tag"
@@ -21659,6 +21824,18 @@
         "sw.settings.units.index": [
             "sw-settings-units"
         ],
+        "sw.settings.usage.data.index": [
+            "sw-settings-usage-data"
+        ],
+        "sw.settings.usage.data.index.general": [
+            "sw-settings-usage-data"
+        ],
+        "sw.settings.webhook.index": [
+            "sw-settings-webhook"
+        ],
+        "sw.sso.error.index": [
+            "sw-sso-error"
+        ],
         "sw.users.permissions.index": [
             "sw-users-permissions"
         ],
@@ -21682,6 +21859,9 @@
         ]
     },
     "navigation": {
+        "sw-automation": [
+            "sw-settings-rule"
+        ],
         "sw-catalogue": [
             "sw-product"
         ],
@@ -21697,8 +21877,23 @@
         "sw-customer": [
             "sw-customer"
         ],
+        "sw-dashboard": [
+            "sw-dashboard"
+        ],
+        "sw-extension": [
+            "sw-extension"
+        ],
+        "sw-extension-my-extensions": [
+            "sw-extension"
+        ],
         "sw-extension-sdk": [
             "sw-extension-sdk"
+        ],
+        "sw-extension-store": [
+            "sw-extension"
+        ],
+        "sw-flow": [
+            "sw-flow"
         ],
         "sw-manufacturer": [
             "sw-manufacturer"
@@ -21721,6 +21916,9 @@
         "sw-product": [
             "sw-product"
         ],
+        "sw-product-stream": [
+            "sw-product-stream"
+        ],
         "sw-promotion-v2": [
             "sw-promotion-v2"
         ],
@@ -21732,6 +21930,9 @@
         ],
         "sw-settings": [
             "sw-settings"
+        ],
+        "sw-settings-rule": [
+            "sw-settings-rule"
         ]
     }
 }

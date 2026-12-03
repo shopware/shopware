@@ -110,7 +110,7 @@ export function memberValue(member: ts.ObjectLiteralElementLike, source: ts.Sour
  *
  * What the object literal assigns to `name`, `undefined` without such a property.
  */
-export function optionOf(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+export function optionValue(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
     const property = object.properties.find((candidate) => memberName(candidate) === name);
 
     return property !== undefined && ts.isPropertyAssignment(property) ? property.initializer : undefined;

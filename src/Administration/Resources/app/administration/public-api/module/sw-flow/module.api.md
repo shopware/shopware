@@ -14,16 +14,16 @@ module sw-flow  private  js  core  [private]
   routes sw.flow.* -> /sw/flow/*  [private]
 
 routes
-  sw.flow.create  /sw/flow/create/:flowTemplateId?  -> sw-flow-detail  redirect=sw.flow.create.general  privilege=flow.creator  parentPath=sw.flow.index  [private]
-    sw.flow.create.flow  /sw/flow/create/:flowTemplateId?/flow  -> sw-flow-detail-flow  privilege=flow.viewer  parentPath=sw.flow.index  [private]
-    sw.flow.create.general  /sw/flow/create/:flowTemplateId?/general  -> sw-flow-detail-general  privilege=flow.viewer  parentPath=sw.flow.index  [private]
-  sw.flow.detail  /sw/flow/detail/:id  -> sw-flow-detail  redirect=sw.flow.detail.general  privilege=flow.viewer  parentPath=sw.flow.index  propsMapper  [private]
-    sw.flow.detail.flow  /sw/flow/detail/:id/flow  -> sw-flow-detail-flow  privilege=flow.viewer  parentPath=sw.flow.index  [private]
-    sw.flow.detail.general  /sw/flow/detail/:id/general  -> sw-flow-detail-general  privilege=flow.viewer  parentPath=sw.flow.index  [private]
-  sw.flow.index  /sw/flow/index  -> sw-flow-index  redirect=sw.flow.index.flows  privilege=flow.viewer  [private]
-    sw.flow.index.flows  /sw/flow/index/flows  -> sw-flow-list  privilege=flow.viewer  [private]
-    sw.flow.index.templates  /sw/flow/index/templates  -> sw-flow-list-flow-templates  privilege=flow.viewer  [private]
+  sw.flow.create  /sw/flow/create/:flowTemplateId?  -> sw-flow-detail  redirect=sw.flow.create.general  privilege=flow.creator  parentPath=sw.flow.index  [public]
+    sw.flow.create.flow  /sw/flow/create/:flowTemplateId?/flow  -> sw-flow-detail-flow  privilege=flow.viewer  parentPath=sw.flow.index  [public]
+    sw.flow.create.general  /sw/flow/create/:flowTemplateId?/general  -> sw-flow-detail-general  privilege=flow.viewer  parentPath=sw.flow.index  [public]
+  sw.flow.detail  /sw/flow/detail/:id  -> sw-flow-detail  redirect=sw.flow.detail.general  privilege=flow.viewer  parentPath=sw.flow.index  propsMapper  [public]
+    sw.flow.detail.flow  /sw/flow/detail/:id/flow  -> sw-flow-detail-flow  privilege=flow.viewer  parentPath=sw.flow.index  [public]
+    sw.flow.detail.general  /sw/flow/detail/:id/general  -> sw-flow-detail-general  privilege=flow.viewer  parentPath=sw.flow.index  [public]
+  sw.flow.index  /sw/flow/index  -> sw-flow-index  redirect=sw.flow.index.flows  privilege=flow.viewer  [public]
+    sw.flow.index.flows  /sw/flow/index/flows  -> sw-flow-list  privilege=flow.viewer  [public]
+    sw.flow.index.templates  /sw/flow/index/templates  -> sw-flow-list-flow-templates  privilege=flow.viewer  [public]
 
 navigation
-  sw-flow  path=sw.flow.index  parent=sw-automation  privilege=flow.viewer  [private]
+  sw-flow  path=sw.flow.index  parent=sw-automation  privilege=flow.viewer  [public]
 ```

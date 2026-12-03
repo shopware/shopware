@@ -147,7 +147,7 @@ function memberElement<Kind extends MemberKind>(member: Member<Kind>, below = ''
         element: `${memberId({ kind, name })}${below}`,
         at,
         isPrivate,
-        isPublicInPrivateUnit: isSdkKind(kind),
+        isPublicInPrivateUnit: hasSharedNames(kind),
         kind,
         name,
         example: usageOf(member),
@@ -1194,8 +1194,8 @@ const routeParentChanged = routeRule({
               },
 });
 
-const routeParamsChanged = routeRule({
-    id: 'route_params_changed',
+const routeParamMissing = routeRule({
+    id: 'route_param_missing',
     group: 'Break',
     change: (was, now) => {
         const lost = lostRouteParameters(was.path, now.path);
@@ -1213,7 +1213,7 @@ const routeParamsChanged = routeRule({
     },
 });
 
-/** A path that lost a parameter is the business of `route_params_changed`. */
+/** A path that lost a parameter is the business of `route_param_missing`. */
 const routePathChanged = routeRule({
     id: 'route_path_changed',
     group: 'Info',
@@ -1302,7 +1302,7 @@ export const MEMBER_RULES: readonly Rule[] = [
     refTargetChanged,
     positionKindChanged,
     routeParentChanged,
-    routeParamsChanged,
+    routeParamMissing,
     routePathChanged,
     routeComponentChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),

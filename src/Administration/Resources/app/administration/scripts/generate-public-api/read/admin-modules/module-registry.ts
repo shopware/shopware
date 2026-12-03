@@ -7,10 +7,9 @@ import ts from 'typescript';
 import type { FlagContext } from '../../model/flag-states';
 import type { SourceTree } from '../../source/source-tree';
 import type { Declarations, Located } from '../declarations';
-import { findRegistrations } from '../registered-units';
+import { findRegistrations, registerCallOn } from '../registered-units';
 import type { Registered } from '../registered-units';
-import { isMethodCall, statementOf } from '../script-nodes';
-import type { MethodCall } from '../script-nodes';
+import { statementOf } from '../script-nodes';
 
 /**
  * @private
@@ -22,16 +21,6 @@ export interface ModuleRegistration extends Registered {
     holder: Located;
 }
 
-const MODULE_ACCESSOR = /(?:^|\.)Module$/;
-
-function isRegisterCall(node: ts.Node): node is MethodCall {
-    return (
-        isMethodCall(node) &&
-        node.expression.name.text === 'register' &&
-        MODULE_ACCESSOR.test(node.expression.expression.getText())
-    );
-}
-
 /**
  * @private
  *
@@ -41,7 +30,7 @@ export function moduleRegistrations(tree: SourceTree, declarations: Declarations
     return findRegistrations(
         {
             mention: /\bModule\s*\.\s*register\s*\(/,
-            isCall: isRegisterCall,
+            isCall: registerCallOn(/(?:^|\.)Module$/),
             read: (call, source) => {
                 const [id, manifest] = call.arguments;
                 const { node } = manifest === undefined ? { node: undefined } : declarations.valueOf(manifest, source);

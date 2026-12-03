@@ -14,5 +14,5 @@ module sw-settings-webhook  private  ts  core  [private]
   routes sw.settings.webhook.* -> /sw/settings/webhook/*  [private]
 
 routes
-  sw.settings.webhook.index  /sw/settings/webhook/index  -> sw-settings-webhook-list  privilege=webhook.viewer  parentPath=sw.settings.index.system  [private]
+  sw.settings.webhook.index  /sw/settings/webhook/index  -> sw-settings-webhook-list  privilege=webhook.viewer  parentPath=sw.settings.index.system  [public]
 ```

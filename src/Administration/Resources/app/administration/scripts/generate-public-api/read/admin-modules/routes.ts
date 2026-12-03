@@ -14,11 +14,11 @@ import type { Declarations } from '../declarations';
 import { expressionTruths } from '../flag-conditions';
 import { entriesOf } from '../member-reading';
 import type { Reading } from '../member-reading';
-import { isFunctionNode, optionOf, returnedValues, withoutTypeSyntax } from '../script-nodes';
+import { isFunctionNode, memberName, returnedValues, withoutTypeSyntax } from '../script-nodes';
 import type { FunctionNode } from '../script-nodes';
 
-/** One manifest while it is read. */
-interface ManifestReading {
+/** What reading the routes of one manifest needs. */
+interface RouteContext {
     reading: Reading;
     declarations: Declarations;
     flags: FlagContext;
@@ -29,62 +29,140 @@ type RouteDetails = Pick<Member<'route'>, 'component' | 'redirect' | 'alias' | '
 
 type PerState<Value> = Record<FlagState, Value>;
 
-function plainString(expression: ts.Expression | undefined): string | null {
-    return expression !== undefined && ts.isStringLiteralLike(expression) ? expression.text : null;
+function isUnset(expression: ts.Expression): boolean {
+    return expression.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(expression) && expression.text === 'undefined');
+}
+
+/**
+ * The plain string an expression of the manifest is, `null` for an option that is not set. A value the reader
+ * cannot follow to a string is noted under `section`, so no option is dropped without a trace.
+ */
+function literalIn(expression: ts.Expression | undefined, section: string, reading: Reading): string | null {
+    const value = expression && withoutTypeSyntax(expression);
+
+    if (value === undefined || isUnset(value)) {
+        return null;
+    }
+
+    if (!ts.isStringLiteralLike(value)) {
+        reading.unresolved(section, value);
+
+        return null;
+    }
+
+    return value.text;
+}
+
+/**
+ * What an object of the manifest writes under `name`. Only what the object writes itself is read, so an option
+ * that it takes over from a variable of the same name is noted under `section`.
+ */
+function writtenIn(
+    object: ts.ObjectLiteralExpression | undefined,
+    name: string,
+    section: string,
+    reading: Reading,
+): ts.Expression | undefined {
+    const member = object?.properties.find((candidate) => memberName(candidate) === name);
+
+    if (member !== undefined && ts.isShorthandPropertyAssignment(member)) {
+        reading.unresolved(section, member);
+    }
+
+    return member !== undefined && ts.isPropertyAssignment(member) ? member.initializer : undefined;
 }
 
 /**
  * @private
  *
- * The plain string an option of the manifest holds, `null` for an option that is not set. A value the reader
- * cannot follow to a string is noted under `section`, so no option is dropped without a trace.
+ * The plain string an object of the manifest writes under `name`.
  */
-export function literalIn(expression: ts.Expression | undefined, section: string, reading: Reading): string | null {
-    const value = expression && withoutTypeSyntax(expression);
-
-    if (value !== undefined && !ts.isStringLiteralLike(value)) {
-        reading.unresolved(section, value);
-    }
-
-    return plainString(value);
+export function optionString(
+    object: ts.ObjectLiteralExpression,
+    name: string,
+    section: string,
+    reading: Reading,
+): string | null {
+    return literalIn(writtenIn(object, name, section, reading), section, reading);
 }
 
-/** The same for an option of a route in each flag state, which a check of a major flag can decide. */
-function stringIn(expression: ts.Expression | undefined, { reading, flags }: ManifestReading): PerState<string | null> {
+/**
+ * @private
+ *
+ * A spread can bring in any option, so it is noted in every object that is read.
+ */
+export function noteSpreads(object: ts.ObjectLiteralExpression, section: string, reading: Reading): void {
+    object.properties.filter(ts.isSpreadAssignment).forEach((member) => reading.unresolved(section, member));
+}
+
+/**
+ * What `read` gives for an option in each flag state. A check of a major flag can decide between two values,
+ * and each of them is read once.
+ */
+function perBranch<Value>(
+    expression: ts.Expression | undefined,
+    { reading, flags }: RouteContext,
+    read: (branch: ts.Expression | undefined) => Value,
+): PerState<Value> {
     const value = expression && withoutTypeSyntax(expression);
     const truths =
         value !== undefined && ts.isConditionalExpression(value)
             ? expressionTruths(reading.text(value.condition), flags)
             : null;
 
-    if (value !== undefined && ts.isConditionalExpression(value) && FLAG_STATES.every((state) => truths?.[state] != null)) {
-        return perState((state) => plainString(withoutTypeSyntax(truths?.[state] ? value.whenTrue : value.whenFalse)));
+    if (value === undefined || !ts.isConditionalExpression(value) || FLAG_STATES.some((state) => truths?.[state] == null)) {
+        const only = read(value);
+
+        return perState(() => only);
     }
 
-    const literal = literalIn(value, 'routes', reading);
+    const branches = perState((state) => (truths?.[state] ? value.whenTrue : value.whenFalse));
+    const values = new Map([...new Set(Object.values(branches))].map((branch) => [branch, read(branch)]));
 
-    return perState(() => literal);
+    return perState((state) => values.get(branches[state]) as Value);
+}
+
+function stringPerState(expression: ts.Expression | undefined, context: RouteContext): PerState<string | null> {
+    return perBranch(expression, context, (branch) => literalIn(branch, 'routes', context.reading));
 }
 
 /**
  * The path a route writes. The paths of its children build on it, so a path that a major flag decides is noted
  * and read as it is in the current state.
  */
-function ownPathOf(route: ts.ObjectLiteralExpression, manifest: ManifestReading): string {
-    const path = optionOf(route, 'path');
-    const { current, major } = stringIn(path, manifest);
+function ownPathOf(route: ts.ObjectLiteralExpression, context: RouteContext): string {
+    const path = writtenIn(route, 'path', 'routes', context.reading);
+    const { current, major } = stringPerState(path, context);
 
     if (path !== undefined && current !== major) {
-        manifest.reading.unresolved('routes', path);
+        context.reading.unresolved('routes', path);
     }
 
     return current ?? '';
 }
 
-function objectOption(object: ts.ObjectLiteralExpression | undefined, name: string): ts.ObjectLiteralExpression | undefined {
-    const value = object && optionOf(object, name);
+/** The object literal an option holds. Another value is noted, because nothing in it is read. */
+function objectOption(
+    object: ts.ObjectLiteralExpression | undefined,
+    name: string,
+    reading: Reading,
+): ts.ObjectLiteralExpression | undefined {
+    const option = writtenIn(object, name, 'routes', reading);
+    const value = option && withoutTypeSyntax(option);
 
-    return value !== undefined && ts.isObjectLiteralExpression(value) ? value : undefined;
+    if (value === undefined || isUnset(value)) {
+        return undefined;
+    }
+
+    if (!ts.isObjectLiteralExpression(value)) {
+        reading.unresolved('routes', value);
+
+        return undefined;
+    }
+
+    noteSpreads(value, 'routes', reading);
+
+    return value;
 }
 
 /**
@@ -124,7 +202,7 @@ function returnedLiteral(fn: FunctionNode, reading: Reading): ts.ObjectLiteralEx
 /** The object literal an expression gives: itself, the constant it names, or what a function of the file returns. */
 function objectBehind(
     expression: ts.Expression | undefined,
-    { reading, declarations }: ManifestReading,
+    { reading, declarations }: RouteContext,
 ): ts.ObjectLiteralExpression | null {
     if (expression === undefined) {
         return null;
@@ -148,10 +226,16 @@ function objectBehind(
 }
 
 /** `{ name: 'sw.order.index' }` redirects to that route, a string to that path. */
-function redirectTarget(redirect: ts.Expression | undefined, manifest: ManifestReading): PerState<string | null> {
-    const target = redirect !== undefined && ts.isObjectLiteralExpression(redirect) ? optionOf(redirect, 'name') : redirect;
+function redirectTarget(redirect: ts.Expression | undefined, context: RouteContext): PerState<string | null> {
+    return perBranch(redirect, context, (branch) => {
+        const value = branch && withoutTypeSyntax(branch);
+        const target =
+            value !== undefined && ts.isObjectLiteralExpression(value)
+                ? writtenIn(value, 'name', 'routes', context.reading)
+                : value;
 
-    return stringIn(target, manifest);
+        return literalIn(target, 'routes', context.reading);
+    });
 }
 
 /** The factory prefixes the alias of a top-level route like its path, and leaves the one of a child as it is. */
@@ -162,23 +246,26 @@ function aliasOf(alias: string | null, parent: Member<'route'> | null, coreRoute
 function detailsIn(
     route: ts.ObjectLiteralExpression,
     place: { parent: Member<'route'> | null; coreRoute: boolean },
-    manifest: ManifestReading,
+    context: RouteContext,
 ): PerState<RouteDetails> {
-    const meta = objectOption(route, 'meta');
-    const components = objectOption(route, 'components');
-    const appSystem = objectOption(meta, 'appSystem');
-    const component = stringIn(optionOf(route, 'component'), manifest);
-    const defaultComponent = stringIn(components && optionOf(components, 'default'), manifest);
-    const redirect = redirectTarget(optionOf(route, 'redirect'), manifest);
-    const alias = stringIn(optionOf(route, 'alias'), manifest);
-    const privilege = stringIn(meta && optionOf(meta, 'privilege'), manifest);
-    const parentPath = stringIn(meta && optionOf(meta, 'parentPath'), manifest);
-    const appSystemView = stringIn(appSystem && optionOf(appSystem, 'view'), manifest);
+    const { reading } = context;
+    const meta = objectOption(route, 'meta', reading);
+    const components = objectOption(route, 'components', reading);
+    const appSystem = objectOption(meta, 'appSystem', reading);
+    const option = (object: ts.ObjectLiteralExpression | undefined, name: string): PerState<string | null> =>
+        stringPerState(writtenIn(object, name, 'routes', reading), context);
+    const component = option(route, 'component');
+    const defaultComponent = option(components, 'default');
+    const redirect = redirectTarget(writtenIn(route, 'redirect', 'routes', reading), context);
+    const alias = option(route, 'alias');
+    const privilege = option(meta, 'privilege');
+    const parentPath = option(meta, 'parentPath');
+    const appSystemView = option(appSystem, 'view');
 
     return perState((state) => ({
         component: component[state] ?? defaultComponent[state],
         redirect: redirect[state],
-        alias: aliasOf(alias[state], place.parent, place.coreRoute, manifest.prefix.path),
+        alias: aliasOf(alias[state], place.parent, place.coreRoute, context.prefix.path),
         privilege: privilege[state],
         parentPath: parentPath[state],
         appSystemView: appSystemView[state],
@@ -198,10 +285,10 @@ function readRoute(
     key: string,
     member: ts.ObjectLiteralElementLike,
     parent: Member<'route'> | null,
-    manifest: ManifestReading,
+    context: RouteContext,
 ): Member<'route'>[] {
-    const { reading, prefix } = manifest;
-    const route = objectBehind(ts.isPropertyAssignment(member) ? member.initializer : undefined, manifest);
+    const { reading, prefix } = context;
+    const route = objectBehind(ts.isPropertyAssignment(member) ? member.initializer : undefined, context);
 
     if (route === null) {
         reading.unresolved('routes', member);
@@ -209,8 +296,10 @@ function readRoute(
         return [];
     }
 
-    const coreRoute = optionOf(route, 'coreRoute')?.kind === ts.SyntaxKind.TrueKeyword;
-    const ownPath = ownPathOf(route, manifest);
+    noteSpreads(route, 'routes', reading);
+
+    const coreRoute = writtenIn(route, 'coreRoute', 'routes', reading)?.kind === ts.SyntaxKind.TrueKeyword;
+    const ownPath = ownPathOf(route, context);
     const withPrefix = coreRoute ? ownPath : `/${prefix.path}/${ownPath}`;
     const routes = perDetails(
         {
@@ -219,32 +308,32 @@ function readRoute(
             path: parent === null ? withPrefix : `${parent.path}/${ownPath}`,
             ancestors: parent === null ? [] : [...parent.ancestors, parent.name],
             coreRoute,
-            hasPropsMapper: optionOf(route, 'props') !== undefined,
+            hasPropsMapper: route.properties.some((option) => memberName(option) === 'props'),
         },
-        detailsIn(route, { parent, coreRoute }, manifest),
+        detailsIn(route, { parent, coreRoute }, context),
     );
 
-    return [...routes, ...readRoutes(optionOf(route, 'children'), routes[0], manifest)];
+    return [...routes, ...readRoutes(writtenIn(route, 'children', 'routes', reading), routes[0], context)];
 }
 
 /** The routes an option holds by their keys, each with the routes below it. */
 function readRoutes(
     option: ts.Expression | undefined,
     parent: Member<'route'> | null,
-    manifest: ManifestReading,
+    context: RouteContext,
 ): Member<'route'>[] {
-    const routes = objectBehind(option, manifest);
+    const routes = objectBehind(option, context);
 
     if (routes === null) {
         if (option !== undefined) {
-            manifest.reading.unresolved('routes', option);
+            context.reading.unresolved('routes', option);
         }
 
         return [];
     }
 
-    return entriesOf(routes, 'routes', manifest.reading).flatMap(({ name, member }) =>
-        readRoute(name, member, parent, manifest),
+    return entriesOf(routes, 'routes', context.reading).flatMap(({ name, member }) =>
+        readRoute(name, member, parent, context),
     );
 }
 
@@ -253,8 +342,8 @@ function readRoutes(
  *
  * The routes of the manifest on every level, each under its full name.
  */
-export function moduleRoutes(manifest: ts.ObjectLiteralExpression, context: ManifestReading): Member<'route'>[] {
-    return readRoutes(optionOf(manifest, 'routes'), null, context);
+export function moduleRoutes(manifest: ts.ObjectLiteralExpression, context: RouteContext): Member<'route'>[] {
+    return readRoutes(writtenIn(manifest, 'routes', 'routes', context.reading), null, context);
 }
 
 /**
@@ -263,7 +352,7 @@ export function moduleRoutes(manifest: ts.ObjectLiteralExpression, context: Mani
  * The entries of the navigation that have an id. An entry without one is nothing a plugin can name.
  */
 export function moduleNavigation(manifest: ts.ObjectLiteralExpression, reading: Reading): Member<'navigation'>[] {
-    const navigation = optionOf(manifest, 'navigation');
+    const navigation = writtenIn(manifest, 'navigation', 'navigation', reading);
 
     if (navigation === undefined) {
         return [];
@@ -282,7 +371,9 @@ export function moduleNavigation(manifest: ts.ObjectLiteralExpression, reading: 
             return [];
         }
 
-        const option = (name: string): string | null => literalIn(optionOf(entry, name), 'navigation', reading);
+        noteSpreads(entry, 'navigation', reading);
+
+        const option = (name: string): string | null => optionString(entry, name, 'navigation', reading);
         const id = option('id');
 
         return id === null

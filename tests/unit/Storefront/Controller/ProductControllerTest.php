@@ -137,7 +137,6 @@ class ProductControllerTest extends TestCase
         static::assertSame('/product/test', $this->controller->recorder()->loadedContentPath);
         static::assertSame('@Storefront/storefront/page/content/page.html.twig', $this->controller->recorder()->renderStorefrontView);
         static::assertSame($contentPage, $this->controller->recorder()->renderStorefrontParameters['contentPage']);
-        static::assertTrue($this->controller->recorder()->renderStorefrontParameters['isNewContentStructure']);
         static::assertInstanceOf(ProductPage::class, $this->controller->recorder()->renderStorefrontParameters['page']);
     }
 

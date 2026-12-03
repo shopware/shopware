@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import 'shopware';
+import { Shopware } from 'shopware';
 import BuyButton from './BuyButton';
 
 const formMarkup = `
@@ -14,7 +14,8 @@ const formMarkup = `
 const selectorMarkup = '<input type="number" name="lineItems[1][quantity]" value="5" form="product-buy-form-1">';
 
 function createComponent() {
-    const component = new BuyButton(document.getElementById('product-buy-form-1'));
+    // The `shopware` test mock does not read `data-component-options`.
+    const component = new BuyButton(document.getElementById('product-buy-form-1'), { productId: '1' });
     component.init();
 
     return component;
@@ -24,8 +25,17 @@ function fallback() {
     return document.querySelector('[data-quantity-fallback="true"]');
 }
 
+function submit() {
+    document.getElementById('product-buy-form-1').dispatchEvent(new Event('submit', { cancelable: true }));
+}
+
+function listener(eventName) {
+    return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
+}
+
 describe('Sw:Product:BuyButton', () => {
     beforeEach(() => {
+        vi.clearAllMocks();
         window.PluginManager = { callPluginMethod: vi.fn() };
     });
 
@@ -69,5 +79,75 @@ describe('Sw:Product:BuyButton', () => {
         component.destroy();
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes the product and its form to the pre-submit interception', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+
+        submit();
+
+        expect(Shopware.emitInterception).toHaveBeenCalledWith('BuyButton:PreSubmit', expect.objectContaining({
+            productId: '1',
+            form: document.getElementById('product-buy-form-1'),
+            requestUrl: '/checkout/line-item/add',
+            cancel: false,
+        }));
+        component.destroy();
+    });
+
+    it('stops the submit when an interceptor cancels it', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => ({ ...payload, cancel: true }));
+
+        submit();
+
+        expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything(), expect.anything());
+        expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
+        component.destroy();
+    });
+
+    it('hides and blocks the buy action of its product while it is disabled', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const form = document.getElementById('product-buy-form-1');
+
+        listener('BuyButton:Disable')({ productId: '1' });
+        submit();
+
+        expect(form.classList.contains('d-none')).toBe(true);
+        expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
+
+        listener('BuyButton:Enable')({ productId: '1' });
+        submit();
+
+        expect(form.classList.contains('d-none')).toBe(false);
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
+        component.destroy();
+    });
+
+    it('ignores disabling another product', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+
+        listener('BuyButton:Disable')({ productId: '2' });
+        submit();
+
+        expect(document.getElementById('product-buy-form-1').classList.contains('d-none')).toBe(false);
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledTimes(1);
+        component.destroy();
+    });
+
+    it('stops listening to the product events after destroy', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const onDisable = listener('BuyButton:Disable');
+        const onEnable = listener('BuyButton:Enable');
+
+        component.destroy();
+
+        expect(Shopware.off).toHaveBeenCalledWith('BuyButton:Disable', onDisable);
+        expect(Shopware.off).toHaveBeenCalledWith('BuyButton:Enable', onEnable);
     });
 });

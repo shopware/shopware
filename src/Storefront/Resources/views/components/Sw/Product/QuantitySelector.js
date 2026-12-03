@@ -1,5 +1,5 @@
 export default class ProductQuantitySelector extends ShopwareComponent {
-    static options = { purchaseLimitUrl: null };
+    static options = { purchaseLimitUrl: null, productId: null };
 
     init() {
         this.input = this.el.querySelector('.sw-product-quantity-selector__input');
@@ -66,6 +66,17 @@ export default class ProductQuantitySelector extends ShopwareComponent {
     handleChange() {
         this.updateUnit();
         this.updateLiveRegion();
+        this.emitChange();
+    }
+
+    emitChange() {
+        const quantity = Number.parseFloat(this.input?.value ?? '');
+
+        if (Number.isNaN(quantity)) {
+            return;
+        }
+
+        Shopware.emit('QuantitySelector:Change', { productId: this.options.productId, quantity });
     }
 
     updateUnit() {

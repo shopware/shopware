@@ -31,6 +31,7 @@ export const Shopware = {
     off: vi.fn(),
     emitInterception: vi.fn().mockImplementation((_event: string, payload: unknown) => payload),
     intercept: vi.fn(),
+    removeInterceptor: vi.fn(),
     emitQueued: vi.fn(),
     serializeForm: vi.fn().mockReturnValue({}),
 };

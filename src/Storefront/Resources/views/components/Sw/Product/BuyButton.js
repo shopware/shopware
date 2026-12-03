@@ -5,6 +5,7 @@ export default class BuyButton extends ShopwareComponent {
         redirectParamSelector: '[data-redirect-parameters="true"]',
         quantityFallbackSelector: '[data-quantity-fallback="true"]',
         redirectTo: 'frontend.cart.offcanvas',
+        productId: null,
     };
 
     init() {
@@ -26,24 +27,68 @@ export default class BuyButton extends ShopwareComponent {
                 .some((field) => field !== this.quantityFallback && field.name === this.quantityFallback.name);
         }
 
+        this.disabled = false;
+
         this.onFormSubmit = this.onFormSubmit.bind(this);
         this.el.addEventListener('submit', this.onFormSubmit);
+
+        this.onDisable = this.onDisable.bind(this);
+        this.onEnable = this.onEnable.bind(this);
+        Shopware.on('BuyButton:Disable', this.onDisable);
+        Shopware.on('BuyButton:Enable', this.onEnable);
     }
 
     onFormSubmit(event) {
         event.preventDefault();
 
+        if (this.disabled) {
+            return;
+        }
+
         let requestUrl = this.el.getAttribute('action');
         let formData = Shopware.serializeForm(this.el);
+        let cancel = false;
 
-        ({ requestUrl, formData } = Shopware.emitInterception('BuyButton:PreSubmit', { requestUrl, formData }));
+        ({ requestUrl, formData, cancel } = Shopware.emitInterception('BuyButton:PreSubmit', {
+            productId: this.options.productId,
+            form: this.el,
+            requestUrl,
+            formData,
+            cancel,
+        }));
+
+        if (cancel) {
+            return;
+        }
 
         Shopware.emit('BuyButton:Submit', requestUrl, formData);
 
         window.PluginManager.callPluginMethod('OffCanvasCart', 'openOffCanvas', requestUrl, formData);
     }
 
+    /**
+     * Hides the buy action of a product and ignores its submits, for example while another element offers a different one.
+     */
+    onDisable({ productId } = {}) {
+        if (productId && productId === this.options.productId) {
+            this.setDisabled(true);
+        }
+    }
+
+    onEnable({ productId } = {}) {
+        if (productId && productId === this.options.productId) {
+            this.setDisabled(false);
+        }
+    }
+
+    setDisabled(disabled) {
+        this.disabled = disabled;
+        this.el.classList.toggle('d-none', disabled);
+    }
+
     destroy() {
         this.el.removeEventListener('submit', this.onFormSubmit);
+        Shopware.off('BuyButton:Disable', this.onDisable);
+        Shopware.off('BuyButton:Enable', this.onEnable);
     }
 }

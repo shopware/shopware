@@ -24,9 +24,10 @@ export type OwnFacts = BlockStructureFacts & MemberFacts;
  * @private
  *
  * What a rule compares: the facts of the unit, and in `reachable` where a plugin finds a name of each kind at the
- * commit. That is the unit itself, and for a kind whose names all units share also every unit that holds the name
- * only at this commit. A unit that drops such a name has not removed it when another unit picks it up. For a unit
- * that the commit does not have, it is every unit.
+ * commit. That is the unit itself, and for a kind whose names all units share also every other unit that has the
+ * name as public API. For a name of the Extension SDK, another unit only counts when it holds the name at this
+ * commit and not at the other one: a unit that drops such a name has not removed it when another unit picks it up.
+ * For a unit that the commit does not have, it is every unit.
  */
 export type UnitFacts = OwnFacts & { reachable: MembersByKind };
 

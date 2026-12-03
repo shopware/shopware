@@ -17,6 +17,7 @@ import { readDataSets, withInheritedDataSets } from './data-sets';
 import { Declarations } from './declarations';
 import { globalUnits } from './globals/global-units';
 import type { ComponentCalls, Override } from './component-registry';
+import { moduleUnits } from './admin-modules/module-units';
 import { componentOptions } from './options/component-options';
 import { readOptionMembers } from './options/option-members';
 import { readStructure } from './template/block-structure';
@@ -220,6 +221,7 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
         ...serviceUnits(tree, declarations, flags),
         stores: storeUnits(tree, declarations, flags),
         globals: globalUnits(declarations),
+        modules: moduleUnits(tree, declarations, flags),
         droppedBlocks,
         unusedBlocks: unusedBlocks(calls, templates),
     };

@@ -93,6 +93,25 @@ export function findRegistrations<Registration extends { name: string }>(
 /**
  * @private
  *
+ * A second registration of a name would replace the first, and the snapshot could list only one of them.
+ */
+export function assertUniqueNames(word: string, registrations: Registered[]): void {
+    const registeredIn = new Map<string, string>();
+
+    registrations.forEach(({ name, registeredIn: file }) => {
+        const first = registeredIn.get(name);
+
+        if (first !== undefined) {
+            throw new Error(`The ${word} ${name} is registered twice, in ${first} and in ${file}.`);
+        }
+
+        registeredIn.set(name, file);
+    });
+}
+
+/**
+ * @private
+ *
  * What the comments about a unit as a whole say.
  */
 export interface UnitDoc {
@@ -179,7 +198,7 @@ export type RegisteredObject = Pick<UnitParts, 'members' | 'notes' | 'doc' | 'se
  * @private
  *
  * The unit of a registration with the object behind it, in the report of its source. An object without a home
- * has the registration as its source.
+ * has the registration as its source, and the comment above the registration speaks for it.
  */
 export function registeredUnit(registration: Registered, { home, ...object }: RegisteredObject): RegisteredUnit {
     const source = home?.source.fileName ?? registration.registeredIn;
@@ -192,6 +211,6 @@ export function registeredUnit(registration: Registered, { home, ...object }: Re
         reportedIn: source,
         source,
         at: home === null ? registration.at : lineOf(home.node, home.source),
-        privateThrough: 'export',
+        privateThrough: home === null ? 'registration' : 'export',
     });
 }

@@ -7,6 +7,8 @@
  */
 import { FLAG_STATES, perState } from '../model/flag-states';
 import type { FlagState } from '../model/flag-states';
+import { isSdkKind, SHARED_NAME_KINDS } from '../model/members';
+import type { MarkerSources } from './announcements';
 import { sharedPlaces, withSharedPlaces } from './facts/member-facts';
 import type { SharedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
@@ -20,47 +22,82 @@ import type { CheckedUnit, Units } from './units';
  *
  * - `unit`: the unit at the head commit, or at the base commit when the head has none.
  * - `wasPrivate`: a unit that was private at the base commit never was public API, and a new private one is none.
- * - `states`: the flag states that both commits have the unit in, and those that one of them has it in.
+ * - `states`: the flag states that both commits have the unit in, those that one of them has it in, and those
+ *   that lost it with the change.
+ * - `markers`: the markers of the unit as a whole.
  */
 export interface ComparedUnit extends ChangedFacts {
     unit: CheckedUnit;
     wasPrivate: boolean;
-    states: { both: FlagState[]; either: FlagState[] };
+    states: { both: FlagState[]; either: FlagState[]; gone: FlagState[] };
+    markers: MarkerSources;
 }
 
 const NO_FACTS = factsOf({ members: [], notes: [], sections: {} });
 
-/**
- * The places of the shared names at a commit in a flag state: in every unit, and in the units that picked a name up
- * or dropped it with the change.
- */
+const SDK_NAME_KINDS = SHARED_NAME_KINDS.filter(isSdkKind);
+
+/** Where a unit finds the shared names at a commit in a flag state, see `UnitFacts`. */
 interface SharedAt {
-    all: SharedMembers;
-    moved: SharedMembers;
+    present: SharedMembers;
+    absent: SharedMembers;
 }
 
 function sharedAt(commit: Units, other: Units): Record<FlagState, SharedAt> {
     const units = [...commit.values()];
 
-    return perState((state) => ({
-        all: sharedPlaces(units.map(({ facts }) => ({ here: facts[state] }))),
-        moved: sharedPlaces(units.map(({ id, facts }) => ({ here: facts[state], there: other.get(id)?.facts[state] }))),
-    }));
+    return perState((state) => {
+        const everywhere = sharedPlaces(
+            units.map(({ facts, visibility }) => ({ here: facts[state], visibility })),
+            SHARED_NAME_KINDS,
+        );
+        const movedSdkNames = sharedPlaces(
+            units.map(({ id, facts, visibility }) => ({
+                here: facts[state],
+                there: other.get(id)?.facts[state],
+                visibility,
+            })),
+            SDK_NAME_KINDS,
+        );
+
+        return { present: { ...everywhere, ...movedSdkNames }, absent: everywhere };
+    });
+}
+
+/**
+ * @private
+ *
+ * The markers of a unit as a whole, at both commits.
+ */
+export function unitMarkers(base: CheckedUnit | undefined, head: CheckedUnit | undefined): MarkerSources {
+    return { base: () => base?.markers ?? [], head: head?.markers ?? [] };
 }
 
 function existsIn(unit: CheckedUnit | undefined, state: FlagState): boolean {
     return unit?.states[state] === true;
 }
 
-/** A unit finds a shared name in the units that took it over, and one that the commit does not have in every unit. */
 function factsAt(unit: CheckedUnit | undefined, shared: Record<FlagState, SharedAt>): Record<FlagState, UnitFacts> {
     const own = unit?.facts ?? NO_FACTS;
 
     return perState((state) => {
-        const { all, moved } = shared[state];
+        const { present, absent } = shared[state];
 
-        return { ...own[state], reachable: withSharedPlaces(own[state].members, existsIn(unit, state) ? moved : all) };
+        return { ...own[state], reachable: withSharedPlaces(own[state].members, existsIn(unit, state) ? present : absent) };
     });
+}
+
+/**
+ * @private
+ *
+ * The flag states that `matches` accepts, by whether the base and the head commit have the unit in the state.
+ */
+export function statesOf(
+    base: CheckedUnit | undefined,
+    head: CheckedUnit | undefined,
+    matches: (atBase: boolean, atHead: boolean) => boolean,
+): FlagState[] {
+    return FLAG_STATES.filter((state) => matches(existsIn(base, state), existsIn(head, state)));
 }
 
 /**
@@ -80,9 +117,11 @@ export function comparedUnits(base: Units, head: Units): ComparedUnit[] {
             unit,
             wasPrivate: (before ?? unit).visibility === 'private',
             states: {
-                both: FLAG_STATES.filter((state) => existsIn(before, state) && existsIn(after, state)),
-                either: FLAG_STATES.filter((state) => existsIn(before, state) || existsIn(after, state)),
+                both: statesOf(before, after, (atBase, atHead) => atBase && atHead),
+                either: statesOf(before, after, (atBase, atHead) => atBase || atHead),
+                gone: statesOf(before, after, (atBase, atHead) => atBase && !atHead),
             },
+            markers: unitMarkers(before, after),
             baseFacts: factsAt(before, sharedAtBase),
             headFacts: factsAt(after, sharedAtHead),
         };

@@ -9,7 +9,7 @@ import type { SourceTree } from '../../source/source-tree';
 import { findRegistrations } from '../registered-units';
 import type { Registered } from '../registered-units';
 import type { Declarations, Located } from '../declarations';
-import { isMethodCall, memberName, statementOf } from '../script-nodes';
+import { isMethodCall, optionOf, statementOf } from '../script-nodes';
 import type { MethodCall } from '../script-nodes';
 
 /**
@@ -36,13 +36,9 @@ function isRegisterCall(node: ts.Node): node is MethodCall {
 
 /** The `id` of `register({ id: 'example', ... })`. */
 function idOption(definition: ts.Node): string | undefined {
-    const option = ts.isObjectLiteralExpression(definition)
-        ? definition.properties.find((property) => memberName(property) === 'id')
-        : undefined;
+    const id = ts.isObjectLiteralExpression(definition) ? optionOf(definition, 'id') : undefined;
 
-    return option !== undefined && ts.isPropertyAssignment(option) && ts.isStringLiteralLike(option.initializer)
-        ? option.initializer.text
-        : undefined;
+    return id !== undefined && ts.isStringLiteralLike(id) ? id.text : undefined;
 }
 
 /** `register('example', <definition>)` names the store first, `register({ id: 'example', ... })` inside. */

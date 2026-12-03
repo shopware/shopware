@@ -12,7 +12,7 @@ import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Model } from '../model/model';
 import { buildModel } from '../read/build-model';
 import type { SourceTree } from '../source/source-tree';
-import { announced } from './announcements';
+import { announced, announcedBy, UNIT_REMOVAL } from './announcements';
 import { comparedUnits } from './compared-units';
 import type { ComparedUnit } from './compared-units';
 import { FINDING_GROUPS, findingFor, summaryOf } from './finding';
@@ -73,10 +73,24 @@ function isPrivate({ wasPrivate }: ComparedUnit, detection: Detection): boolean 
     return privateByUnit || detection.isPrivate === true;
 }
 
+/**
+ * A unit that is gone took its elements with it. The marker that announced its removal announced theirs too,
+ * which matters for an element that plugin code names without the unit.
+ */
+function announcedWithUnit({ detection, states }: Found, change: ComparedUnit, flags: FlagContext) {
+    const isGoneWithUnit = detection.isGone === true && states.every((state) => change.states.gone.includes(state));
+
+    return isGoneWithUnit
+        ? announcedBy({ ...UNIT_REMOVAL, subject: `The ${change.unit.kind}` }, change.markers, states, flags)
+        : undefined;
+}
+
 function findingOf(result: Found, change: ComparedUnit, flags: FlagContext): ExplainedFinding {
     const { rule, detection, states } = result;
     const { kind, name } = change.unit;
-    const judged = announced(detection.announcement, states, change, flags) ?? {
+    const announcedChange =
+        announced(detection.announcement, states, change, flags) ?? announcedWithUnit(result, change, flags);
+    const judged = announcedChange ?? {
         group: rule.group,
         rule: rule.id,
         ...detection.texts({ unit: name, use: UNIT_KINDS[kind].use(name), states, flags }),

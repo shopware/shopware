@@ -2,28 +2,28 @@
  * @sw-package framework
  *
  * Prints `index.json` for tools: the components with their file, visibility, parent and block names, the
- * services and stores with their file and visibility, and the position identifiers and data sets with the
- * components that offer them.
+ * services, stores and modules with their file and visibility, and the names that all units share, such as
+ * position identifiers and routes, with the units that hold them.
  */
 import { byCodePoint } from '../helpers/code-point-order';
-import { isKind, isPublicApi, SDK_KINDS } from '../model/members';
-import type { MemberKind } from '../model/members';
+import { isKind, isPublicApi, SHARED_NAME_KINDS, SHARED_NAMES } from '../model/members';
+import type { SharedNameKind } from '../model/members';
 import type { Model } from '../model/model';
-import { registeredIndexEntries } from './print-registered-reports';
+import { registeredIndexEntries, registeredUnits } from './print-registered-reports';
 
-/** Every member of the kind that is public API, by its name, with the components that have it. */
-function componentsByMember(model: Model, kind: MemberKind): Record<string, string[]> {
-    const components = new Map<string, Set<string>>();
+/** Every member of the kind that is public API, by its name, with the units that have it. */
+function unitsByMember(model: Model, kind: SharedNameKind): Record<string, string[]> {
+    const holders = new Map<string, Set<string>>();
 
-    model.components.forEach((unit) =>
+    [...model.components, ...registeredUnits(model)].forEach((unit) =>
         unit.members
             .filter(isKind(kind))
             .filter((member) => isPublicApi(member, unit.visibility))
-            .forEach(({ name }) => components.set(name, (components.get(name) ?? new Set()).add(unit.name))),
+            .forEach(({ name }) => holders.set(name, (holders.get(name) ?? new Set()).add(unit.name))),
     );
 
     return Object.fromEntries(
-        [...components].sort(([a], [b]) => byCodePoint(a, b)).map(([name, units]) => [name, [...units].sort(byCodePoint)]),
+        [...holders].sort(([a], [b]) => byCodePoint(a, b)).map(([name, units]) => [name, [...units].sort(byCodePoint)]),
     );
 }
 
@@ -44,7 +44,7 @@ export function printIndex(model: Model): string {
             components: Object.fromEntries(entries),
             ...registeredIndexEntries(model),
             ...Object.fromEntries(
-                Object.entries(SDK_KINDS).map(([kind, key]) => [key, componentsByMember(model, kind as MemberKind)]),
+                SHARED_NAME_KINDS.map((kind) => [SHARED_NAMES[kind].indexKey, unitsByMember(model, kind)]),
             ),
         },
         null,

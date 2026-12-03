@@ -11,11 +11,11 @@ import type { SourceLine } from '../model/source-line';
 import { withInheritedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
 import type { OwnFacts } from './facts/unit-facts';
-import { classUse, componentUse, globalUse, serviceUse, storeUse } from './plugin-use';
+import { classUse, componentUse, globalUse, moduleUse, serviceUse, storeUse } from './plugin-use';
 import type { PluginUse } from './plugin-use';
 
 /** @private */
-export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'class';
+export type UnitKind = 'component' | 'service' | 'store' | 'global' | 'module' | 'class';
 
 /**
  * What a kind says about one of its units. `parent` is the id of the unit it inherits its elements from, which
@@ -125,6 +125,11 @@ export const UNIT_KINDS: Record<UnitKind, UnitKindDefinition> = {
     global: {
         units: ({ globals }) => globals.map((unit) => ({ ...scriptUnit(unit), heldBy: unit.heldBy })),
         use: globalUse,
+        role: { is: 'api', reportedAsWhole: true },
+    },
+    module: {
+        units: ({ modules }) => modules.map((unit) => scriptUnit(unit)),
+        use: moduleUse,
         role: { is: 'api', reportedAsWhole: true },
     },
     class: { units: serviceClasses, use: classUse, role: { is: 'grouping' } },

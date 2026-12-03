@@ -12,6 +12,8 @@ interface Index {
     components: Record<string, { blocks: string[] }>;
     positionIdentifiers: Record<string, string[]>;
     dataSets: Record<string, string[]>;
+    routes: Record<string, string[]>;
+    navigation: Record<string, string[]>;
 }
 
 /** The names that extensions use without naming a component, so the test names every one that is gone. */
@@ -33,6 +35,18 @@ const NAMES: { names: string; of: (index: Index) => string[]; goneFrom: string; 
         of: ({ dataSets }) => Object.keys(dataSets),
         goneFrom: 'the scripts',
         consequence: 'extensions that read them through the Extension SDK receive no data',
+    },
+    {
+        names: 'routes',
+        of: ({ routes }) => Object.keys(routes),
+        goneFrom: 'the modules',
+        consequence: 'plugin code that opens them or links to them finds no route',
+    },
+    {
+        names: 'navigation ids',
+        of: ({ navigation }) => Object.keys(navigation),
+        goneFrom: 'the modules',
+        consequence: 'plugin navigation entries below them lose their place in the main menu',
     },
 ];
 

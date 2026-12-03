@@ -455,6 +455,13 @@ The repository no longer contains `src/meta/position-identifiers.json` and `src/
 Tools that read one of them from the repository have to read `public-api/index.json` instead.
 Core contributors run `composer admin:generate-public-api` instead of `composer admin:generate-position-identifier-list` and `composer admin:generate-data-set-list`.
 
+### Modules and routes are part of the public API snapshot
+
+The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
+It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
+`public-api/index.json` lists the modules under `modules`, and every route name and navigation id under `routes` and `navigation`, each with the module that holds it.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
 
 ### Stable JSON-LD identifiers

@@ -103,6 +103,7 @@ const OWNERS = [
     'service',
     'store',
     'global',
+    'module',
 ] as const;
 
 type Owner = (typeof OWNERS)[number];
@@ -129,8 +130,8 @@ const BLOCK_CONTEXT = { reportSection: 'block-context', contractMember: 'blockCo
 
 /*
  * The block tree, its contract, the block structure and the findings on blocks are built in separate steps, and
- * so are the members of a component, their contract and the findings on them. A service, a store and an object of the
- * `Shopware` object are built in two each: the unit with its registration, and its members. A part can only be listed once a case expects
+ * so are the members of a component, their contract and the findings on them. A service, a store, an object of the
+ * `Shopware` object and a module are built in two each: the unit with its registration, and its members. A part can only be listed once a case expects
  * it: the `mixins`, `provide` and `notes` sections of a report are covered by the specs instead.
  */
 const UNIT_KINDS: Record<string, UnitKind> = {
@@ -274,6 +275,28 @@ const UNIT_KINDS: Record<string, UnitKind> = {
         elementKinds: [
             'property',
             'method',
+        ],
+    },
+    'module-units': {
+        ...NO_PARTS,
+        owner: 'module',
+        reportSections: ['module'],
+        indexKeys: [
+            'file',
+            'visibility',
+        ],
+        elementKinds: ['module'],
+    },
+    'module-members': {
+        ...NO_PARTS,
+        owner: 'module',
+        reportSections: [
+            'routes',
+            'navigation',
+        ],
+        elementKinds: [
+            'route',
+            'navigation',
         ],
     },
 };

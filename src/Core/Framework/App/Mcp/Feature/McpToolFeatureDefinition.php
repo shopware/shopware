@@ -9,6 +9,7 @@ use Shopware\Core\Framework\App\Feature\TranslatedString;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\XmlParserUtils;
+use Shopware\Core\Framework\App\Validation\Error\McpToolAnnotationError;
 use Shopware\Core\Framework\App\Validation\Error\MissingPermissionError;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Filesystem;
@@ -62,6 +63,8 @@ class McpToolFeatureDefinition extends AppFeatureDefinition
                     XmlParserUtils::parseTranslations($element, 'description'),
                     $defaultLocale,
                 )),
+                self::parseBooleanAttribute($element, 'read-only'),
+                self::parseBooleanAttribute($element, 'destructive'),
             );
         }
 
@@ -88,34 +91,86 @@ class McpToolFeatureDefinition extends AppFeatureDefinition
             $payload['inputSchema'] ?? null,
             new TranslatedString($payload['label'] ?? []),
             new TranslatedString($payload['description'] ?? []),
+            $payload['readOnly'] ?? null,
+            $payload['destructive'] ?? null,
         );
     }
 
     /**
      * Rejects the install or update when a tool declares required privileges that the
-     * manifest does not grant in <permissions>.
+     * manifest does not grant in <permissions>, or when its annotations contradict each other
+     * or its required privileges.
+     *
+     * A hint that says the tool is harmless while it needs a write privilege is wrong in the one
+     * place clients rely on to skip a confirmation, so the manifest is rejected instead of the hint
+     * being corrected silently or only reported.
      *
      * @param list<McpToolConfig> $configs
      */
     public function validate(array $configs, AppPersistContext $context): void
     {
+        $appName = $context->manifest->getMetadata()->getName();
         $granted = $context->manifest->getPermissions()?->asParsedPrivileges() ?? [];
 
         foreach ($configs as $config) {
             $missing = array_values(array_diff($config->requiredPrivileges, $granted));
 
-            if ($missing === []) {
-                continue;
+            if ($missing !== []) {
+                throw AppException::invalidConfiguration(
+                    $appName,
+                    new MissingPermissionError(array_map(
+                        static fn (string $p): string => \sprintf('Tool "%s" requires "%s" but it is not declared in <permissions>', $config->name, $p),
+                        $missing,
+                    )),
+                );
             }
 
-            throw AppException::invalidConfiguration(
-                $context->manifest->getMetadata()->getName(),
-                new MissingPermissionError(array_map(
-                    static fn (string $p): string => \sprintf('Tool "%s" requires "%s" but it is not declared in <permissions>', $config->name, $p),
-                    $missing,
-                )),
+            $contradictions = self::annotationContradictions($config);
+
+            if ($contradictions !== []) {
+                throw AppException::invalidConfiguration($appName, new McpToolAnnotationError($contradictions, $appName));
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function annotationContradictions(McpToolConfig $config): array
+    {
+        if ($config->readOnly !== true) {
+            return [];
+        }
+
+        $contradictions = [];
+
+        if ($config->destructive === true) {
+            $contradictions[] = \sprintf('Tool "%s" is marked read-only="true" and destructive="true".', $config->name);
+        }
+
+        $writePrivileges = array_values(array_filter(
+            $config->requiredPrivileges,
+            static fn (string $privilege): bool => !str_ends_with($privilege, ':read'),
+        ));
+
+        if ($writePrivileges !== []) {
+            $contradictions[] = \sprintf(
+                'Tool "%s" is marked read-only="true" but requires the non-read privilege(s) "%s".',
+                $config->name,
+                implode('", "', $writePrivileges),
             );
         }
+
+        return $contradictions;
+    }
+
+    private static function parseBooleanAttribute(\DOMElement $tool, string $attribute): ?bool
+    {
+        if (!$tool->hasAttribute($attribute)) {
+            return null;
+        }
+
+        return filter_var(trim($tool->getAttribute($attribute)), \FILTER_VALIDATE_BOOLEAN);
     }
 
     /**

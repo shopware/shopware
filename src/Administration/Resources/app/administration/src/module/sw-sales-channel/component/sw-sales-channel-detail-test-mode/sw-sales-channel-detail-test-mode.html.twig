@@ -1,0 +1,60 @@
+{% block sw_sales_channel_detail_test_mode %}
+<mt-card
+    class="sw-sales-channel-detail-test-mode"
+    position-identifier="sw-sales-channel-detail-test-mode"
+    :title="$t('sw-sales-channel.detail.testMode.cardTitle')"
+>
+    <template #avatar>
+        <span class="sw-sales-channel-detail-test-mode__icon">
+            <mt-icon
+                name="solid-traffic-pawn"
+                size="12px"
+            />
+        </span>
+    </template>
+
+    {% block sw_sales_channel_detail_test_mode_description %}
+    <div class="sw-sales-channel-detail-test-mode__description">
+        <h4 class="sw-sales-channel-detail-test-mode__headline">
+            {{ $t('sw-sales-channel.detail.testMode.headline') }}
+        </h4>
+
+        <p class="sw-sales-channel-detail-test-mode__text">
+            {{ $t('sw-sales-channel.detail.testMode.description') }}
+        </p>
+    </div>
+    {% endblock %}
+
+    {% block sw_sales_channel_detail_test_mode_button_open %}
+    <mt-button
+        v-tooltip="{
+            message: $t('sw-privileges.tooltip.warning'),
+            disabled: canOpenTestMode,
+            showOnDisabledElements: true
+        }"
+        class="sw-sales-channel-detail-test-mode__button-open"
+        variant="secondary"
+        :disabled="!canOpenTestMode"
+        @click="onOpenTestModeModal"
+    >
+        {{ $t('sw-sales-channel.detail.testMode.buttonOpen') }}
+
+        <template #iconBack>
+            <mt-icon
+                name="solid-external-link"
+                size="12px"
+            />
+        </template>
+    </mt-button>
+    {% endblock %}
+
+    {% block sw_sales_channel_detail_test_mode_modal %}
+    <sw-sales-channel-test-mode-modal
+        v-if="showTestModeModal"
+        v-model:test-session="testSession"
+        :sales-channel="salesChannel"
+        @modal-close="onCloseTestModeModal"
+    />
+    {% endblock %}
+</mt-card>
+{% endblock %}

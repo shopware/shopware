@@ -16,7 +16,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -57,12 +56,20 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
             return;
         }
 
-        $orderCustomer = $this->getOrderCustomer($orderLineItems, $event);
+        $orderCustomers = $this->getOrderCustomers($orderLineItems, $event);
 
-        $this->redeemCode($orderLineItems, $orderCustomer, $event->getContext());
+        // a test order redeems nothing, so its individual codes stay available for real orders
+        $orderLineItems = $orderLineItems->filter(
+            static fn (OrderLineItemEntity $item) => !$orderCustomers[$item->getOrderId()]->getOrder()?->isTest()
+        );
+
+        $this->redeemCode($orderLineItems, $orderCustomers, $event->getContext());
     }
 
-    private function redeemCode(OrderLineItemCollection $lineItems, OrderCustomerEntity $customer, Context $context): void
+    /**
+     * @param array<string, OrderCustomerEntity> $customers
+     */
+    private function redeemCode(OrderLineItemCollection $lineItems, array $customers, Context $context): void
     {
         $update = [];
         $codes = \array_values(\array_filter(\array_map(
@@ -79,6 +86,7 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
         foreach ($lineItems as $item) {
             /** @var string $code */
             $code = $item->getPayload()['code'] ?? '';
+            $customer = $customers[$item->getOrderId()];
 
             foreach ($promotions as $promotion) {
                 if (mb_strtolower($code) !== mb_strtolower($promotion->getCode())) {
@@ -134,18 +142,27 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
         return $orderLineItems;
     }
 
-    private function getOrderCustomer(OrderLineItemCollection $orderLineItems, EntityWrittenEvent $event): OrderCustomerEntity
+    /**
+     * One write through the Admin or Sync API can carry the line items of several orders.
+     *
+     * @return array<string, OrderCustomerEntity> the customer of each order, by order id
+     */
+    private function getOrderCustomers(OrderLineItemCollection $orderLineItems, EntityWrittenEvent $event): array
     {
-        $lineItem = $orderLineItems->first();
-        \assert($lineItem !== null);
+        $orderIds = \array_values(\array_unique($orderLineItems->getOrderIds()));
 
         $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('orderId', $lineItem->getOrderId()));
+            ->addFilter(new EqualsAnyFilter('orderId', $orderIds))
+            ->addAssociation('order');
 
-        $orderCustomer = $this->orderCustomerRepository->search($criteria, $event->getContext())->getEntities()->first();
-        \assert($orderCustomer !== null);
+        $orderCustomers = [];
+        foreach ($this->orderCustomerRepository->search($criteria, $event->getContext())->getEntities() as $orderCustomer) {
+            $orderCustomers[$orderCustomer->getOrderId()] = $orderCustomer;
+        }
 
-        return $orderCustomer;
+        \assert(\array_diff($orderIds, \array_keys($orderCustomers)) === []);
+
+        return $orderCustomers;
     }
 
     /**

@@ -22,6 +22,15 @@
                 {{ $t('sw-order.detail.labelManualOrder') }}
             </mt-badge>
             {% endblock %}
+
+            {% block sw_order_detail_header_label_test_order %}
+            <mt-badge
+                v-if="order.isTest"
+                class="sw-order-detail__test-order-label"
+            >
+                {{ $t('sw-order.detail.labelTestOrder') }}
+            </mt-badge>
+            {% endblock %}
         </div>
         {% endblock %}
 
@@ -106,6 +115,16 @@
         {% endblock %}
 
         <sw-card-view>
+            {% block sw_order_detail_content_test_order_alert %}
+            <mt-banner
+                v-if="order?.isTest"
+                class="sw-order-detail__alert sw-order-detail__test-order-alert"
+                variant="attention"
+            >
+                {{ $t('sw-order.detail.textTestOrderInfo') }}
+            </mt-banner>
+            {% endblock %}
+
             <mt-banner
                 v-if="isOrderEditing"
                 class="sw-order-detail__alert"
@@ -253,6 +272,18 @@
             />
             {% endblock %}
         </sw-card-view>
+
+        {% block sw_order_detail_content_test_order_stamp %}
+        <div
+            v-if="order?.isTest"
+            class="sw-order-detail__test-order-stamp"
+            aria-hidden="true"
+        >
+            <span class="sw-order-detail__test-order-stamp-text">
+                {{ $t('sw-order.detail.stampTestOrder') }}
+            </span>
+        </div>
+        {% endblock %}
     </template>
     {% endblock %}
 </sw-page>

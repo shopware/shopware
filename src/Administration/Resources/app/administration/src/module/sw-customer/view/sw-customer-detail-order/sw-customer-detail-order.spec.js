@@ -20,7 +20,7 @@ function getOrderCollection(collection = []) {
     return new EntityCollection('/order', 'order', null, { isShopwareContext: true }, collection, collection.length, null);
 }
 
-async function createWrapper(orderData = []) {
+async function createWrapper(orderData = [], stubs = {}) {
     return mount(await wrapTestComponent('sw-customer-detail-order', { sync: true }), {
         global: {
             provide: {
@@ -52,6 +52,7 @@ async function createWrapper(orderData = []) {
                 'router-link': true,
                 'sw-time-ago': true,
                 'sw-context-menu-item': true,
+                ...stubs,
             },
         },
 
@@ -88,5 +89,36 @@ describe('module/sw-customer/view/sw-customer-detail-order.spec.js', () => {
 
         expect(cardFilter.exists()).toBeTruthy();
         expect(orderList.exists()).toBeTruthy();
+    });
+
+    /** @characterization */
+    it('should mark test orders with a label next to the order number', async () => {
+        wrapper = await createWrapper(
+            [
+                { ...orderFixture[0], id: 'live-order', orderNumber: '10062', isTest: false },
+                { ...orderFixture[0], id: 'test-order', orderNumber: '10063', isTest: true },
+            ],
+            {
+                'sw-entity-listing': {
+                    props: ['dataSource'],
+                    template: `<div>
+                        <div v-for="item in dataSource" :key="item.id" class="order-row">
+                            <slot name="column-orderNumber" v-bind="{ item }"></slot>
+                        </div>
+                    </div>`,
+                },
+                'mt-link': { template: '<a><slot></slot></a>' },
+                'sw-label': { template: '<span><slot></slot></span>' },
+            },
+        );
+        await flushPromises();
+
+        const rows = wrapper.findAll('.order-row');
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0].find('.sw-customer-detail-order__test-order-label').exists()).toBe(false);
+        expect(rows[1].find('.sw-customer-detail-order__test-order-label').text()).toBe(
+            'sw-customer.detailOrder.labelTestOrder',
+        );
     });
 });

@@ -19,6 +19,7 @@ data
     custom: object
       creditNoteNumber: any
       invoiceNumber: any
+    documentNumber: any
   invoiceNumbers: any
 
 computed

@@ -185,6 +185,7 @@
     "detailOrder": {
       "searchbarPlaceholder": "Suche nach Bestellungen",
       "columnNumber": "Bestellnummer",
+      "labelTestOrder": "Test",
       "columnAmount": "Betrag",
       "columnOrderState": "Bestellstatus",
       "columnOrderDate": "Bestelldatum",

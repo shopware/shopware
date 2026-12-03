@@ -405,6 +405,7 @@ export default Shopware.Component.wrapComponentConfig({
             criteria.addAssociation('stateMachineState');
 
             criteria.addFilter(Criteria.equals('orderDate', this.formatDateToISO(new Date())));
+            criteria.addFilter(Criteria.equals('isTest', false));
             criteria.addSorting(Criteria.sort(this.todayOrderDataSortBy, this.todayOrderDataSortDirection));
 
             return this.orderRepository.search(criteria);

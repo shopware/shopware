@@ -51,4 +51,7 @@ blocks
       sw_multi_select_filter_content_path_label  [scope: filter] [private]
       sw_multi_select_filter_content_path_result_item  [scope: filter] [private]
         sw_multi_select_filter_content_path_result_label  [scope: filter, index, item] [private]
+
+crossings
+  v-if  sw_filter_panel_extension_point -> sw_filter_panel_item  [private]
 ```

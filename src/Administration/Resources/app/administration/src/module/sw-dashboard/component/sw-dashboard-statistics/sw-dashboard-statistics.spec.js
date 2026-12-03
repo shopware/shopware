@@ -172,6 +172,26 @@ describe('module/sw-dashboard/component/sw-dashboard-statistics', () => {
         expect(orderSearchResult.search.mock.lastCall[0].associations[1].association).toBe('stateMachineState');
     });
 
+    /**
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('should leave test orders out of the orders of today', async () => {
+        const orderRepository = {
+            search: jest.fn().mockResolvedValue([]),
+        };
+
+        wrapper = await createWrapper(['order.viewer'], orderRepository);
+        await flushPromises();
+
+        expect(orderRepository.search).toHaveBeenCalledTimes(1);
+        expect(orderRepository.search.mock.calls[0][0].parse().filter).toContainEqual({
+            type: 'equals',
+            field: 'isTest',
+            value: false,
+        });
+    });
+
     it('should not exceed decimal places of two', async () => {
         wrapper = await createWrapper(['order.viewer']);
         await flushPromises();

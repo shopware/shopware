@@ -810,6 +810,13 @@ export const CONDITIONS: ConditionDefinition[] = [
         group: GROUPS.ORDER,
     },
     {
+        type: 'orderIsTest',
+        component: COMPONENTS.GENERIC,
+        label: 'global.sw-condition.condition.orderIsTestRule',
+        scopes: [SCOPES.FLOW],
+        group: GROUPS.ORDER,
+    },
+    {
         type: 'orderCustomField',
         component: COMPONENTS.ORDER_CUSTOM_FIELD,
         label: 'global.sw-condition.condition.orderCustomFieldRule',

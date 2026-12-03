@@ -404,6 +404,46 @@ class OrderStockSubscriberTest extends TestCase
         $stockSubscriber->stateChanged($event);
     }
 
+    #[DataProvider('stateTransitionOfATestOrderProvider')]
+    #[TestDox('leaves the stock untouched when a test order is cancelled or reopened')]
+    public function testStateChangeIgnoresTestOrders(string $fromStateName, string $toStateName): void
+    {
+        $fromState = new StateMachineStateEntity();
+        $fromState->setTechnicalName($fromStateName);
+
+        $toState = new StateMachineStateEntity();
+        $toState->setTechnicalName($toStateName);
+
+        $event = new StateMachineTransitionEvent(OrderDefinition::ENTITY_NAME, $this->ids->get('order-1'), $fromState, $toState, Context::createDefaultContext());
+
+        // `order.is_test` of the transitioned order
+        $this->connection->method('fetchOne')->willReturn('1');
+        $this->connection->method('fetchAllAssociative')->willReturn([
+            ['id' => $this->ids->get('item-1'), 'quantity' => '10', 'product_id' => $this->ids->get('product-1')],
+        ]);
+
+        $this->stockStorage->expects($this->never())->method('alter');
+
+        $stockSubscriber = new OrderStockSubscriber($this->connection, $this->stockStorage, true);
+
+        $stockSubscriber->stateChanged($event);
+    }
+
+    /**
+     * @return iterable<string, array{fromStateName: string, toStateName: string}>
+     */
+    public static function stateTransitionOfATestOrderProvider(): iterable
+    {
+        yield 'cancelling a test order gives no stock back' => [
+            'fromStateName' => OrderStates::STATE_OPEN,
+            'toStateName' => OrderStates::STATE_CANCELLED,
+        ];
+        yield 'reopening a test order takes no stock' => [
+            'fromStateName' => OrderStates::STATE_CANCELLED,
+            'toStateName' => OrderStates::STATE_OPEN,
+        ];
+    }
+
     /**
      * @return iterable<string, array{fromStateName: string, toStateName: string, quantityBefore: int, quantityAfter: int}>
      */

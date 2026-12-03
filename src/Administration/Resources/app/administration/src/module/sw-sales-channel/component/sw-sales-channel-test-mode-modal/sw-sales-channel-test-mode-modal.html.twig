@@ -1,0 +1,126 @@
+{% block sw_sales_channel_test_mode_modal %}
+<mt-modal-root
+    :is-open="true"
+    @change="onModalRootChange"
+>
+    <mt-modal
+        :title="$t('sw-sales-channel.detail.testMode.modal.title')"
+        :subtitle="salesChannelName"
+    >
+        <div class="sw-sales-channel-test-mode-modal">
+            <mt-loader v-if="isLoading" />
+
+            {% block sw_sales_channel_test_mode_modal_inactive %}
+            <mt-banner
+                v-if="!isSalesChannelActive"
+                class="sw-sales-channel-test-mode-modal__inactive"
+                variant="info"
+            >
+                {{ $t('sw-sales-channel.detail.testMode.modal.infoInactive') }}
+            </mt-banner>
+            {% endblock %}
+
+            {% block sw_sales_channel_test_mode_modal_maintenance %}
+            <mt-banner
+                v-if="isSalesChannelActive && isSalesChannelInMaintenance"
+                class="sw-sales-channel-test-mode-modal__maintenance"
+                variant="info"
+            >
+                {{ $t('sw-sales-channel.detail.testMode.modal.infoMaintenance') }}
+            </mt-banner>
+            {% endblock %}
+
+            {% block sw_sales_channel_test_mode_modal_error %}
+            <mt-banner
+                v-if="showSessionError"
+                class="sw-sales-channel-test-mode-modal__error"
+                variant="critical"
+            >
+                {{ $t('sw-sales-channel.detail.testMode.modal.errorCreateSession') }}
+            </mt-banner>
+            {% endblock %}
+
+            {% block sw_sales_channel_test_mode_modal_no_domains %}
+            <mt-banner
+                v-if="showNoDomains"
+                class="sw-sales-channel-test-mode-modal__no-domains"
+                variant="info"
+            >
+                {{ $t('sw-sales-channel.detail.testMode.modal.infoNoDomains') }}
+            </mt-banner>
+            {% endblock %}
+
+            {% block sw_sales_channel_test_mode_modal_domains %}
+            <div
+                v-if="showDomains"
+                class="sw-sales-channel-test-mode-modal__result"
+            >
+                {% block sw_sales_channel_test_mode_modal_payments %}
+                <mt-banner
+                    class="sw-sales-channel-test-mode-modal__payments"
+                    variant="attention"
+                >
+                    {{ $t('sw-sales-channel.detail.testMode.modal.infoPayments') }}
+                </mt-banner>
+                {% endblock %}
+
+                <p class="sw-sales-channel-test-mode-modal__description">
+                    {{ $t('sw-sales-channel.detail.testMode.modal.description') }}
+                </p>
+
+                <ul class="sw-sales-channel-test-mode-modal__domains">
+                    <li
+                        v-for="domain in session.domains"
+                        :key="domain.id"
+                    >
+                        <button
+                            type="button"
+                            class="sw-sales-channel-test-mode-modal__domain"
+                            :disabled="!canOpenDomain(domain)"
+                            @click="onOpenDomain(domain)"
+                        >
+                            <span class="sw-sales-channel-test-mode-modal__domain-text">
+                                <span
+                                    v-if="domainLabels[domain.id]"
+                                    class="sw-sales-channel-test-mode-modal__domain-label"
+                                >
+                                    {{ domainLabels[domain.id] }}
+                                </span>
+
+                                <span class="sw-sales-channel-test-mode-modal__domain-url">
+                                    {{ domain.url }}
+                                </span>
+                            </span>
+
+                            <mt-icon
+                                name="regular-external-link-s"
+                                size="14px"
+                                decorative
+                            />
+                        </button>
+                    </li>
+                </ul>
+
+                <p class="sw-sales-channel-test-mode-modal__valid-until">
+                    {{ $t('sw-sales-channel.detail.testMode.modal.validUntil', { date: validUntil }) }}
+                </p>
+            </div>
+            {% endblock %}
+        </div>
+
+        {% block sw_sales_channel_test_mode_modal_footer %}
+        <template #footer>
+            <div class="sw-sales-channel-test-mode-modal__footer">
+                <mt-modal-close
+                    as="mt-button"
+                    size="small"
+                    variant="secondary"
+                >
+                    {{ $t('global.default.close') }}
+                </mt-modal-close>
+            </div>
+        </template>
+        {% endblock %}
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

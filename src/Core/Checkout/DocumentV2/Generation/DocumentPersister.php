@@ -18,6 +18,7 @@ use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
@@ -62,6 +63,7 @@ final readonly class DocumentPersister
         private EventDispatcherInterface $eventDispatcher,
         private EntityRepository $orderRepository,
         private DocumentConfigLoader $documentConfigLoader,
+        private TestOrderDocumentNumberGenerator $testOrderDocumentNumbers,
     ) {
     }
 
@@ -142,13 +144,20 @@ final readonly class DocumentPersister
     ): DocumentEntity {
         $documentId = Uuid::randomHex();
 
-        $salesChannelId = $this->orderRepository->search(
-            (new Criteria([$orderId]))->addFields(['salesChannelId']),
+        $order = $this->orderRepository->search(
+            new Criteria([$orderId]),
             $context->createWithVersionId($orderVersionId),
-        )->getEntities()->first()?->get('salesChannelId');
+        )->getEntities()->first();
 
-        if (!\is_string($salesChannelId)) {
+        if ($order === null) {
             throw DocumentV2Exception::orderNotFound($orderId);
+        }
+
+        $salesChannelId = $order->getSalesChannelId();
+
+        // a test order's document never stays without a number: it gets a TEST number like a generated document
+        if ($documentNumber === '' && $order->isTest()) {
+            $documentNumber = $this->testOrderDocumentNumbers->generate($order, $context);
         }
 
         $config = $this->documentConfigLoader->loadLegacyConfig($documentType, $salesChannelId, $context);

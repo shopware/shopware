@@ -72,6 +72,8 @@ use Shopware\Storefront\Checkout\Customer\CustomerGroupSubscriber;
 use Shopware\Storefront\Checkout\Order\OrderProductAvailabilityResolver;
 use Shopware\Storefront\Checkout\Payment\BlockedPaymentMethodSwitcher;
 use Shopware\Storefront\Checkout\Shipping\BlockedShippingMethodSwitcher;
+use Shopware\Storefront\Checkout\TestOrder\TestSessionLogoutSubscriber;
+use Shopware\Storefront\Checkout\TestOrder\TestSessionMarkerCookieSubscriber;
 use Shopware\Storefront\Controller\ScriptController;
 use Shopware\Storefront\Event\CartMergedSubscriber;
 use Shopware\Storefront\Framework\AffiliateTracking\AffiliateTrackingListener;
@@ -237,6 +239,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(PaymentMethodRoute::class),
         ]);
+
+    $services->set(TestSessionLogoutSubscriber::class)
+        ->args([
+            service('request_stack'),
+            service('translator'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(TestSessionMarkerCookieSubscriber::class)
+        ->tag('kernel.event_subscriber');
 
     $services->set(CacheCookieEventSubscriber::class)
         ->args([

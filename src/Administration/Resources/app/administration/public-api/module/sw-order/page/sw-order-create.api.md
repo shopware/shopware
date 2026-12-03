@@ -36,6 +36,7 @@ computed
   orderValidateErrorMessage: string | null
   paymentMethodRepository: Repository<'payment_method'>
   showInitialModal: boolean
+  testOrder: boolean
 
 methods
   closeInvalidCodeModal(): any
@@ -70,6 +71,7 @@ blocks
         sw_order_create_smart_bar_actions_add
         sw_order_create_smart_bar_actions_cancel
     sw_order_create_smart_bar_header
+      sw_order_create_smart_bar_header_label_test_order  [after v-if]
       sw_order_create_smart_bar_header_title
         sw_order_create_smart_bar_header_title_text
 ```

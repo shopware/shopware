@@ -140,6 +140,17 @@
                     </sw-label>
                     {% endblock %}
 
+                    {% block sw_order_list_grid_label_test_order %}
+                    <sw-label
+                        v-if="item.isTest"
+                        appearance="pill"
+                        size="small"
+                        class="sw-order-list__test-order-label"
+                    >
+                        {{ $t('sw-order.list.labelTestOrder') }}
+                    </sw-label>
+                    {% endblock %}
+
                     <mt-button
                         v-if="item.customerComment"
                         v-tooltip="{ message: $t('sw-order.list.tooltipCustomerComment', { comment: `${item.customerComment}` }) }"

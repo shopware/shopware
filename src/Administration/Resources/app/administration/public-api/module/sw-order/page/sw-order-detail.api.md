@@ -114,10 +114,13 @@ blocks
         sw_order_detail_content_tabs_documents  [until v6.8.0]
         sw_order_detail_content_tabs_extension  [until v6.8.0]
         sw_order_detail_content_tabs_general  [until v6.8.0]
+      sw_order_detail_content_test_order_alert
+      sw_order_detail_content_test_order_stamp
       sw_order_detail_content_view
     sw_order_detail_header
       sw_order_detail_header_title
         sw_order_detail_header_label_manual_order
+        sw_order_detail_header_label_test_order  [after v-if]
       sw_order_detail_header_title_new  [after v-if]
     sw_order_detail_language_switch
 

@@ -1,6 +1,13 @@
 {% block sw_sales_channel_detail_base %}
 <div class="sw-sales-channel-detail-base">
 
+    {% block sw_sales_channel_detail_base_test_mode %}
+    <sw-sales-channel-detail-test-mode
+        v-if="salesChannel && isStorefront && !salesChannel._isNew"
+        :sales-channel="salesChannel"
+    />
+    {% endblock %}
+
     {% block sw_sales_channel_detail_base_general %}
     <mt-card
         v-if="salesChannel"

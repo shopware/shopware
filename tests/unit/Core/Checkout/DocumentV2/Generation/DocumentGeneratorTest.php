@@ -33,6 +33,7 @@ use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Defaults;
@@ -663,7 +664,7 @@ class DocumentGeneratorTest extends TestCase
         $generator = new DocumentGenerator(
             $providerRegistry,
             $rendererRegistry,
-            new DocumentNumberGenerator($numberRangeValueGenerator),
+            new DocumentNumberGenerator($numberRangeValueGenerator, static::createStub(TestOrderDocumentNumberGenerator::class)),
             new DocumentPersister(
                 $documentRepository,
                 $documentFileRepository,
@@ -674,6 +675,7 @@ class DocumentGeneratorTest extends TestCase
                 static::createStub(EventDispatcherInterface::class),
                 $orderRepository,
                 DocumentConfigLoaderFactory::create($documentTypeRegistry, static::createStub(SystemConfigService::class)),
+                static::createStub(TestOrderDocumentNumberGenerator::class),
             ),
             new DocumentDependencyResolver($rendererRegistry),
             new ReferencedDocumentResolver(new ReferenceInvoiceLoader($connection), $connection),

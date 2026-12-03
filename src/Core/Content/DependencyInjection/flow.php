@@ -68,6 +68,7 @@ use Shopware\Core\Content\Flow\Rule\OrderDaysSincePlacedRule;
 use Shopware\Core\Content\Flow\Rule\OrderDeliveryStatusRule;
 use Shopware\Core\Content\Flow\Rule\OrderDocumentTypeRule;
 use Shopware\Core\Content\Flow\Rule\OrderDocumentTypeSentRule;
+use Shopware\Core\Content\Flow\Rule\OrderIsTestRule;
 use Shopware\Core\Content\Flow\Rule\OrderStatusRule;
 use Shopware\Core\Content\Flow\Rule\OrderTagRule;
 use Shopware\Core\Content\Flow\Rule\OrderTrackingCodeRule;
@@ -462,6 +463,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.rule.definition');
 
     $services->set(OrderCreatedByAdminRule::class)
+        ->tag('shopware.rule.definition');
+
+    $services->set(OrderIsTestRule::class)
         ->tag('shopware.rule.definition');
 
     $services->set(OrderTransactionStatusRule::class)

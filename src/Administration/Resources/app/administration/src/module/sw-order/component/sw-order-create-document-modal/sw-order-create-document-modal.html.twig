@@ -58,7 +58,9 @@
                     class="sw-order-create-document-modal__document-number"
                     :label="isStornoDocument ? $t('sw-order.documentModal.labelDocumentStornoNumber') : $t('sw-order.documentModal.labelDocumentNumber')"
                     :error="documentNumberErrorMessage"
-                    required
+                    :hint="documentNumberHint"
+                    :disabled="isTestOrder"
+                    :required="!isTestOrder"
                 />
 
                 <mt-select

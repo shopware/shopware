@@ -55,6 +55,7 @@ export default {
                 'shipping-country-filter',
                 'tag-filter',
                 'line-item-filter',
+                'test-order-filter',
             ],
             storeKey: 'grid.filter.order',
             activeFilterNumber: 0,
@@ -268,6 +269,11 @@ export default {
                     placeholder: this.$t('sw-order.filters.productFilter.placeholder'),
                     criteria: this.productCriteria,
                     displayVariants: true,
+                },
+                'test-order-filter': {
+                    property: 'isTest',
+                    type: 'test-order-filter',
+                    label: this.$t('sw-order.filters.testOrderFilter.label'),
                 },
             };
         },

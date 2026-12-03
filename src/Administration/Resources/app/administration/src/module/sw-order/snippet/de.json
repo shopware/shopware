@@ -31,6 +31,7 @@
       "titleSidebarItemFilterCampaignCode": "Kampagnen-Code",
       "textDeleteConfirm": "Möchten Sie diese Bestellung ({orderNumber}) wirklich löschen?",
       "labelManualOrder": "Erstellt von Admin",
+      "labelTestOrder": "Test",
       "tooltipCustomerComment": "Zusätzliche Informationen: {comment}",
       "tooltipInternalComment": "Interner Kommentar: {comment}"
     },
@@ -47,7 +48,10 @@
       "messageSaveError": "Beim Speichern ist ein Fehler aufgetreten",
       "messageShippingNotAvailable": "Lieferung in das Zielland nicht möglich.",
       "labelManualOrder": "Erstellt von Admin",
+      "labelTestOrder": "Test",
+      "stampTestOrder": "TESTBESTELLUNG",
       "textUnsavedOrderWarning": "Es gibt ungespeicherte Änderungen. Bitte speichere die Bestellung, bevor Du diese Seite verlässt.",
+      "textTestOrderInfo": "Dies ist eine Testbestellung. Sie lässt Lagerbestand, Rabattaktionen und Kundenstatistiken unverändert, und ihre Dokumente erhalten TEST-Nummern. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
       "messageEmptyLineItems": "Bestellung konnte nicht gespeichert werden. Es gibt keine Positionen."
     },
     "create": {
@@ -91,6 +95,8 @@
       "helpTextPaymentMethod": "Es werden nur Zahlungsarten angezeigt, die nach dem Bestellabschluss gewechselt werden können.",
       "labelToggleAutomaticPromotions": "Automatische hinzugefügte Rabattaktionen deaktivieren",
       "labelSendOrderConfirmationMail": "Bestellbestätigung per E-Mail an Kunden senden",
+      "labelTestOrder": "Testbestellung",
+      "helpTextTestOrder": "Testbestellungen werden markiert, lassen Lagerbestand und Rabattaktionen unverändert und erhalten TEST-Dokumentnummern. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen. Diese Einstellung lässt sich nach dem Speichern der Bestellung nicht mehr ändern.",
       "labelPromotions": "Rabattaktionen",
       "generalTab": {
         "labelLineItemsCard": "Positionen"
@@ -445,6 +451,7 @@
       "labelDocumentDate": "Datum",
       "labelDeliveryDate": "Lieferdatum",
       "labelDocumentNumber": "Nummer",
+      "hintTestOrderDocumentNumber": "Testbestellungen erhalten TEST-Nummern, die aus der Bestellnummer abgeleitet werden.",
       "labelDocumentStornoNumber": "Stornonummer",
       "labelInvoiceNumber": "Rechnung",
       "selectInvoiceNumber": "Rechnung wählen",
@@ -552,6 +559,12 @@
         "placeholder": "Dokumentstatus auswählen ...",
         "textHasCriteria": "Verfügt über mind. ein Dokument",
         "textNoCriteria": "Keine Dokumente zugewiesen"
+      },
+      "testOrderFilter": {
+        "label": "Bestellart",
+        "optionAllOrders": "Alle Bestellungen",
+        "optionRealOrders": "Nur echte Bestellungen",
+        "optionTestOrders": "Nur Testbestellungen"
       },
       "orderDateFilter": {
         "label": "Bestelldatum",
@@ -715,7 +728,8 @@
     },
     "additional_permissions": {
       "orders": {
-        "create_discounts": "Gutschriften erstellen"
+        "create_discounts": "Gutschriften erstellen",
+        "create_test_orders": "Testbestellungen erstellen und Testsitzungen starten"
       }
     }
   }

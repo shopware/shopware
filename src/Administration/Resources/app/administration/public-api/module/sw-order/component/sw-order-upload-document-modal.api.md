@@ -45,12 +45,14 @@ computed
   currentTechnicalName: string | null  [private]
   documentFamily: string | null  [private]
   documentNumberErrorMessage: { detail: string } | null  [private]
+  documentNumberHint: string | null  [private]
   documentTypeOptions: { label: string; value: string }[]  [private]
   fileAcceptTypes: string  [private]
   fileFormatOptions: { label: string; value: string }[]  [private]
   invalidInput: boolean  [private]
   isModalLoading: boolean  [private]
   isStornoDocument: boolean  [private]
+  isTestOrder: boolean  [private]
   mediaRepository: RepositoryType<'media'>  [private]
 
 methods

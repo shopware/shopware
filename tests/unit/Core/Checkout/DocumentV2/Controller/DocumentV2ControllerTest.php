@@ -40,6 +40,7 @@ use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\File\MediaFile;
@@ -1427,6 +1428,7 @@ class DocumentV2ControllerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             new StaticEntityRepository([new OrderCollection([$order])]),
             DocumentConfigLoaderFactory::create($documentTypeRegistry ?? $this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
     }
 
@@ -1576,7 +1578,7 @@ class DocumentV2ControllerTest extends TestCase
                 new StaticDocumentDataProvider([DocumentType::INVOICE->value], DocumentMetaProvider::KEY),
             ]),
             $rendererRegistry,
-            new DocumentNumberGenerator($numberGenerator),
+            new DocumentNumberGenerator($numberGenerator, static::createStub(TestOrderDocumentNumberGenerator::class)),
             new DocumentPersister(
                 $documentRepository,
                 $documentFileRepository,
@@ -1587,6 +1589,7 @@ class DocumentV2ControllerTest extends TestCase
                 static::createStub(EventDispatcherInterface::class),
                 $orderRepository,
                 DocumentConfigLoaderFactory::create($this->createTypeRegistry(), static::createStub(SystemConfigService::class)),
+                static::createStub(TestOrderDocumentNumberGenerator::class),
             ),
             new DocumentDependencyResolver($rendererRegistry),
             new ReferencedDocumentResolver(new ReferenceInvoiceLoader($connection), $connection),

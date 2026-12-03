@@ -441,6 +441,24 @@
                 "labelUnitSystem": "Unit system",
                 "labelLengthUnit": "Length unit",
                 "labelWeightUnit": "Weight unit"
+            },
+            "testMode": {
+                "cardTitle": "Test mode",
+                "headline": "Test mode for this sales channel",
+                "description": "Open your storefront in a personal test session: orders placed there are test orders and leave stock, promotions and customer statistics untouched. Other visitors are not affected. Payments are real unless the payment provider supports test orders.",
+                "buttonOpen": "Open in test mode",
+                "modal": {
+                    "title": "Open in test mode",
+                    "description": "Open a domain to start a test session in a new tab. All orders placed in it are test orders.",
+                    "infoPayments": "Payments are real unless the payment provider supports test orders.",
+                    "validUntil": "These links are valid until {date}.",
+                    "infoNoDomains": "This sales channel has no saved domain. Add one and save the sales channel to open it in test mode.",
+                    "notificationError": "The test session could not be created.",
+                    "notificationRenewed": "The links had expired and have been renewed. Open the domain again.",
+                    "infoInactive": "This sales channel is inactive. Activate and save it to open it in test mode.",
+                    "infoMaintenance": "This sales channel is in maintenance mode. Only IP addresses on its allowlist can open it.",
+                    "errorCreateSession": "The test session could not be created. Close this window and try again."
+                }
             }
         },
         "sw-sales-channel-defaults-select": {

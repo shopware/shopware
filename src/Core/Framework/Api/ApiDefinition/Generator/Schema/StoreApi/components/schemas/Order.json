@@ -202,6 +202,11 @@
                     "taxCalculationType": {
                         "type": "string"
                     },
+                    "isTest": {
+                        "description": "Marks a test order: placed in a test session or created as a test order in the Administration. Only the system scope writes it.",
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "customFields": {
                         "type": "object"
                     },

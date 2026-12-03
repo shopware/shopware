@@ -1,0 +1,31 @@
+{# @sw-package checkout #}
+
+{# The bar is part of the cached page and the same for every visitor: it stays hidden until the TestSessionBar plugin finds the test session's marker cookie. #}
+{% block utilities_test_session_bar %}
+    <div class="test-session-bar"
+         role="region"
+         aria-labelledby="test-session-bar-status"
+         data-test-session-bar="true"
+         hidden>
+        {% block utilities_test_session_bar_inner %}
+            <div class="container test-session-bar-container">
+                {% block utilities_test_session_bar_message %}
+                    <p class="test-session-bar-message">
+                        <strong id="test-session-bar-status" class="fw-semibold">{{ 'checkout.testSession.barStatus'|trans|sw_sanitize }}</strong>
+                        {{ 'checkout.testSession.barMessage'|trans|sw_sanitize }}
+                    </p>
+                {% endblock %}
+
+                {% block utilities_test_session_bar_form %}
+                    <form action="{{ path('frontend.test-session.end') }}"
+                          method="post"
+                          class="test-session-bar-form">
+                        <button type="submit" class="btn btn-outline-secondary">
+                            {{ 'checkout.testSession.endButton'|trans|sw_sanitize }}
+                        </button>
+                    </form>
+                {% endblock %}
+            </div>
+        {% endblock %}
+    </div>
+{% endblock %}

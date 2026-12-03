@@ -105,6 +105,7 @@ const EXPECTED_CONDITION_TYPES = [
     'orderTransactionStatus',
     'orderStatus',
     'orderCreatedByAdmin',
+    'orderIsTest',
     'orderCustomField',
     'orderDocumentType',
     'orderDocumentTypeSent',

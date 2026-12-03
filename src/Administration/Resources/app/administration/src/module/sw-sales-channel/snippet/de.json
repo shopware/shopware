@@ -441,6 +441,24 @@
                 "labelUnitSystem": "Einheitensystem",
                 "labelLengthUnit": "Längeneinheit",
                 "labelWeightUnit": "Gewichtseinheit"
+            },
+            "testMode": {
+                "cardTitle": "Testmodus",
+                "headline": "Testmodus für diesen Verkaufskanal",
+                "description": "Öffne Deine Storefront in einer persönlichen Testsitzung: Bestellungen dort sind Testbestellungen und lassen Lagerbestand, Rabattaktionen und Kundenstatistiken unverändert. Andere Besucher sind nicht betroffen. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
+                "buttonOpen": "Im Testmodus öffnen",
+                "modal": {
+                    "title": "Im Testmodus öffnen",
+                    "description": "Öffne eine Domain, um in einem neuen Tab eine Testsitzung zu starten. Alle Bestellungen darin sind Testbestellungen.",
+                    "infoPayments": "Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
+                    "validUntil": "Diese Links sind bis {date} gültig.",
+                    "infoNoDomains": "Dieser Verkaufskanal hat keine gespeicherte Domain. Füge eine hinzu und speichere den Verkaufskanal, um ihn im Testmodus zu öffnen.",
+                    "notificationError": "Die Testsitzung konnte nicht erstellt werden.",
+                    "notificationRenewed": "Die Links waren abgelaufen und wurden erneuert. Öffne die Domain erneut.",
+                    "infoInactive": "Dieser Verkaufskanal ist inaktiv. Aktiviere und speichere ihn, um ihn im Testmodus zu öffnen.",
+                    "infoMaintenance": "Dieser Verkaufskanal ist im Wartungsmodus. Nur IP-Adressen auf seiner Allowlist können ihn öffnen.",
+                    "errorCreateSession": "Die Testsitzung konnte nicht erstellt werden. Schließe dieses Fenster und versuche es erneut."
+                }
             }
         },
         "sw-sales-channel-defaults-select": {

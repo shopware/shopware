@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -20,12 +21,15 @@ use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Service\PdfRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -279,6 +283,33 @@ class StornoRendererTest extends TestCase
                 static::assertSame('cancellation_invoice_STORNO_9999', $rendered->getName());
             },
         ];
+    }
+
+    public function testTestOrderClaimsNoNumberRangeValue(): void
+    {
+        $this->salesChannelContext->addState(CheckoutTestMode::STATE);
+        $orderId = $this->cartService->order($this->generateDemoCart([7]), $this->salesChannelContext, new RequestDataBag());
+
+        $order = static::getContainer()->get('order.repository')->search(new Criteria([$orderId]), $this->context)->getEntities()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+        static::assertTrue($order->isTest());
+
+        $invoice = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => new DocumentGenerateOperation($orderId)], $this->context)->getSuccess()->first();
+        static::assertNotNull($invoice);
+
+        $connection = static::getContainer()->get(Connection::class);
+        $numberRangeStates = $connection->fetchAllAssociative('SELECT * FROM number_range_state');
+
+        $result = $this->stornoRenderer->render(
+            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION, [], $invoice->getId())],
+            $this->context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame([], $result->getErrors());
+        // the invoice took the order number
+        static::assertSame('TEST-' . $order->getOrderNumber() . '-2', $result->getOrderSuccess($orderId)?->getNumber());
+        static::assertSame($numberRangeStates, $connection->fetchAllAssociative('SELECT * FROM number_range_state'));
     }
 
     public function testUsingTheSameOrderVersionIdWithReferenceDocument(): void

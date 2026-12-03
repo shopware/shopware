@@ -23,6 +23,7 @@ export default {
                     creditNoteNumber: '',
                     invoiceNumber: '',
                 },
+                documentNumber: '',
             },
             invoiceNumbers: [],
         };
@@ -106,7 +107,7 @@ export default {
                 return item.config.custom.invoiceNumber === this.documentConfig.custom.invoiceNumber;
             });
 
-            if (this.documentNumberPreview === this.documentConfig.documentNumber) {
+            if (!this.isTestOrder && this.documentNumberPreview === this.documentConfig.documentNumber) {
                 const number = await this.reserveDocumentNumber();
 
                 this.documentConfig.custom.creditNoteNumber = number;

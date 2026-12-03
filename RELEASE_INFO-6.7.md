@@ -39,7 +39,8 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 `shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` now default to `auto` instead of `legacy`.
 `/api/_mcp` and `/store-api/_mcp` answer `server/discover` and stateless `2026-07-28` requests out of the box, next to the handshake revisions up to `2025-11-25`.
 MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
-A `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+`/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
 
 To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
 

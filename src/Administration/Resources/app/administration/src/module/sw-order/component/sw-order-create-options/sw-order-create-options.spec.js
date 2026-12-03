@@ -133,8 +133,9 @@ async function createWrapper() {
                 'sw-container': {
                     template: '<div class="sw-container"><slot></slot></div>',
                 },
-                'sw-popover': {
-                    template: '<div class="sw-popover"><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-single-select': await wrapTestComponent('sw-single-select', { sync: true }),
                 'sw-select-result-list': await wrapTestComponent('sw-select-result-list', { sync: true }),
@@ -346,6 +347,11 @@ describe('src/module/sw-order/view/sw-order-create-options', () => {
         expect(shippingCostField.text()).toBe('$');
     });
 
+    /**
+     * Order creation sent no-op context updates that failed with 403.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13945
+     */
     it('should not update cart context while hydrating existing sales channel values', async () => {
         const wrapper = await createWrapper();
         const updateOrderContextSpy = jest.spyOn(Shopware.Store.get('swOrder'), 'updateOrderContext');

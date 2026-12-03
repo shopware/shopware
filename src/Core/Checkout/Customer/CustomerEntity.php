@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -149,6 +150,9 @@ class CustomerEntity extends Entity implements \Stringable
 
     protected ?PromotionCollection $promotions = null;
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     protected ?CustomerRecoveryEntity $recoveryCustomer = null;
 
     protected ?ProductReviewCollection $productReviews = null;
@@ -173,9 +177,30 @@ class CustomerEntity extends Entity implements \Stringable
 
     protected ?UserEntity $updatedBy = null;
 
+    protected string $displayName = '';
+
     public function __toString(): string
     {
+        if ($this->displayName !== '') {
+            return $this->displayName;
+        }
+
         return $this->getFirstName() . ' ' . $this->getLastName();
+    }
+
+    public function isBusinessAccount(): bool
+    {
+        return isset($this->accountType) && $this->accountType === self::ACCOUNT_TYPE_BUSINESS;
+    }
+
+    public function getDisplayName(): string
+    {
+        return $this->displayName;
+    }
+
+    public function setDisplayName(string $displayName): void
+    {
+        $this->displayName = $displayName;
     }
 
     public function getGroupId(): string
@@ -711,13 +736,23 @@ class CustomerEntity extends Entity implements \Stringable
         $this->productReviews = $productReviews;
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     public function getRecoveryCustomer(): ?CustomerRecoveryEntity
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'The recoveryCustomer association was removed.');
+
         return $this->recoveryCustomer;
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     public function setRecoveryCustomer(?CustomerRecoveryEntity $recoveryCustomer): void
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'The recoveryCustomer association was removed.');
+
         $this->recoveryCustomer = $recoveryCustomer;
     }
 

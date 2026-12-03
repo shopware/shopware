@@ -9,7 +9,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPri
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -42,15 +42,7 @@ class CheapestPriceUpdater
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
-        $cheapestPrice = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET cheapest_price = :price WHERE id = :id AND version_id = :version')
-        );
-
-        $accessorQuery = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
-        );
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product');
 
         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
@@ -74,11 +66,7 @@ class CheapestPriceUpdater
         foreach ($all as $productId => $prices) {
             $container = new CheapestPriceContainer($prices);
 
-            $cheapestPrice->execute([
-                'price' => serialize($container),
-                'id' => Uuid::fromHexToBytes($productId),
-                'version' => $versionId,
-            ]);
+            $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price' => serialize($container)]);
 
             $variantIds = $container->getVariantIds();
 
@@ -99,13 +87,11 @@ class CheapestPriceUpdater
                     $variantIdsUpdated[] = $variantId;
                 }
 
-                $accessorQuery->execute([
-                    'accessor' => $accessor,
-                    'id' => Uuid::fromHexToBytes($variantId),
-                    'version' => $versionId,
-                ]);
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($variantId), ['cheapest_price_accessor' => $accessor]);
             }
         }
+
+        $updateQueue->execute(['version_id' => $versionId]);
 
         if ($variantIdsUpdated !== []) {
             $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url']));
@@ -259,7 +245,6 @@ class CheapestPriceUpdater
         $grouped = [];
         foreach ($data as $row) {
             $row['price'] = json_decode((string) $row['price'], true, 512, \JSON_THROW_ON_ERROR);
-            $row['sales_channel_ids'] = $visibilityMap[$row['variant_id']] ?? $visibilityMap[$row['parent_id']] ?? [];
             $grouped[(string) $row['parent_id']][(string) $row['variant_id']][(string) $row['rule_id']] = $row;
         }
 
@@ -272,7 +257,6 @@ class CheapestPriceUpdater
 
             $row['price'] = json_decode((string) $row['price'], true, 512, \JSON_THROW_ON_ERROR);
             $row['price'] = $this->normalizePrices($row['price']);
-            $row['sales_channel_ids'] = $visibilityMap[$row['variant_id']] ?? $visibilityMap[$row['parent_id']] ?? [];
 
             if ($row['child_count'] > 0) {
                 $grouped[(string) $row['parent_id']]['default'] = $row;
@@ -283,7 +267,43 @@ class CheapestPriceUpdater
             $grouped[(string) $row['parent_id']][(string) $row['variant_id']]['default'] = $row;
         }
 
+        foreach ($grouped as $parentId => $variants) {
+            $grouped[$parentId]['sales_channel_ids'] = $this->buildSalesChannelIds($parentId, array_keys($variants), $visibilityMap);
+        }
+
         return $grouped;
+    }
+
+    /**
+     * @param array<int|string> $variantIds
+     * @param array<string, array<string>> $visibilityMap
+     *
+     * @return array{parent: list<string>, variants: array<string, list<string>>}
+     */
+    private function buildSalesChannelIds(string $parentId, array $variantIds, array $visibilityMap): array
+    {
+        $parentSalesChannelIds = array_values($visibilityMap[$parentId] ?? []);
+        $sortedParentSalesChannelIds = $parentSalesChannelIds;
+        sort($sortedParentSalesChannelIds);
+
+        $variants = [];
+        foreach ($variantIds as $variantId) {
+            $variantId = (string) $variantId;
+
+            if ($variantId === $parentId || $variantId === 'default' || !isset($visibilityMap[$variantId])) {
+                continue;
+            }
+
+            $variantSalesChannelIds = array_values($visibilityMap[$variantId]);
+            $sortedVariantSalesChannelIds = $variantSalesChannelIds;
+            sort($sortedVariantSalesChannelIds);
+
+            if ($sortedVariantSalesChannelIds !== $sortedParentSalesChannelIds) {
+                $variants[$variantId] = $variantSalesChannelIds;
+            }
+        }
+
+        return ['parent' => $parentSalesChannelIds, 'variants' => $variants];
     }
 
     /**

@@ -119,6 +119,32 @@ class OrderLineItemCollectionTest extends TestCase
         static::assertSame(['first', 'second'], $collection->getKeys());
     }
 
+    public function testSortByPositionPreservesStableTiesKeysAndEntities(): void
+    {
+        $firstTie = $this->createLineItem('z');
+        $firstTie->setPosition(10);
+        $secondTie = $this->createLineItem('a');
+        $secondTie->setPosition(10);
+        $first = $this->createLineItem('first');
+        $first->setPosition(0);
+        $collection = new OrderLineItemCollection([$firstTie, $secondTie, $first]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['first' => $first, 'z' => $firstTie, 'a' => $secondTie], $collection->getElements());
+    }
+
+    public function testSortByPositionDoesNotReadAnUninitializedSinglePosition(): void
+    {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId('single');
+        $collection = new OrderLineItemCollection([$lineItem]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['single' => $lineItem], $collection->getElements());
+    }
+
     public function testFilterByType(): void
     {
         $product = $this->createLineItem('product-item');

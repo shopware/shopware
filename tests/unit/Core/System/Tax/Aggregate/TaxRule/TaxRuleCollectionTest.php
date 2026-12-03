@@ -16,6 +16,35 @@ use Shopware\Core\System\Tax\Aggregate\TaxRuleType\TaxRuleTypeEntity;
 #[CoversClass(TaxRuleCollection::class)]
 class TaxRuleCollectionTest extends TestCase
 {
+    public function testSortByTypePositionPreservesStableTiesKeysAndEntities(): void
+    {
+        $rules = [];
+        foreach (['z' => 10, 'first' => -1, 'a' => 10] as $id => $position) {
+            $type = new TaxRuleTypeEntity();
+            $type->setPosition($position);
+            $rule = new TaxRuleEntity();
+            $rule->setId($id);
+            $rule->setType($type);
+            $rules[$id] = $rule;
+        }
+        $collection = new TaxRuleCollection($rules);
+
+        $collection->sortByTypePosition();
+
+        static::assertSame(['first' => $rules['first'], 'z' => $rules['z'], 'a' => $rules['a']], $collection->getElements());
+    }
+
+    public function testSortByTypePositionDoesNotReadAnUninitializedSingleType(): void
+    {
+        $rule = new TaxRuleEntity();
+        $rule->setId('single');
+        $collection = new TaxRuleCollection([$rule]);
+
+        $collection->sortByTypePosition();
+
+        static::assertSame(['single' => $rule], $collection->getElements());
+    }
+
     public function testLatestActivationDate(): void
     {
         $rule1 = new TaxRuleEntity();

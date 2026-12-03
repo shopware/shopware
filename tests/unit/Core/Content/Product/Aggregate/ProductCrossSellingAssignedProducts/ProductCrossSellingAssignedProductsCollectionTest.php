@@ -28,6 +28,29 @@ class ProductCrossSellingAssignedProductsCollectionTest extends TestCase
         static::assertSame(['a', 'b', 'c'], array_keys($collection->getElements()));
     }
 
+    public function testSortByPositionPreservesStableTiesKeysAndEntities(): void
+    {
+        $firstTie = $this->assignment('z', 10);
+        $secondTie = $this->assignment('a', 10);
+        $first = $this->assignment('first', 0);
+        $collection = new ProductCrossSellingAssignedProductsCollection([$firstTie, $secondTie, $first]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['first' => $first, 'z' => $firstTie, 'a' => $secondTie], $collection->getElements());
+    }
+
+    public function testSortByPositionDoesNotReadAnUninitializedSinglePosition(): void
+    {
+        $assignment = new ProductCrossSellingAssignedProductsEntity();
+        $assignment->setId('single');
+        $collection = new ProductCrossSellingAssignedProductsCollection([$assignment]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['single' => $assignment], $collection->getElements());
+    }
+
     public function testGetProductIdsAndApiAlias(): void
     {
         $a = $this->assignment('a', 1);

@@ -28,6 +28,31 @@ class CategoryCollectionTest extends TestCase
         static::assertSame(['b', 'a', 'c'], array_keys($collection->getElements()));
     }
 
+    public function testSortByNamePreservesTheExistingOrderAndEntities(): void
+    {
+        $names = ['Shoes 10', 'shoes 2', 'SHOES 2', 'Äpfel', 'äpfel', '', '  Shoes 2', 'Shoes 02', '10', '2'];
+        $categories = [];
+        foreach ($names as $index => $name) {
+            $categories[] = $this->category('category-' . $index, $name);
+        }
+
+        $collection = new CategoryCollection($categories);
+        $expected = $collection->getElements();
+        uasort($expected, static fn (CategoryEntity $a, CategoryEntity $b) => strnatcasecmp((string) $a->getTranslated()['name'], (string) $b->getTranslated()['name']));
+
+        $collection->sortByName();
+
+        static::assertSame($expected, $collection->getElements());
+    }
+
+    public function testSortByNameAcceptsAnEmptyCollection(): void
+    {
+        $collection = new CategoryCollection();
+
+        static::assertSame($collection, $collection->sortByName());
+        static::assertSame([], $collection->getElements());
+    }
+
     public function testIdAccessorsAndFilters(): void
     {
         $root = $this->category('root', 'Root');

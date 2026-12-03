@@ -45,7 +45,9 @@ use Shopware\Core\Framework\Adapter\Twig\Filter\CurrencyFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\EmailIdnTwigFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\LeadingSpacesFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\ReplaceRecursiveFilter;
+use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\SecurityExtension;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
@@ -117,6 +119,7 @@ use Shopware\Core\Framework\Routing\Validation\RouteBlocklistService;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Store\InAppPurchase;
 use Shopware\Core\Framework\Struct\Serializer\StructNormalizer;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Util\Backtrace\BacktraceCollector;
 use Shopware\Core\Framework\Util\HtmlPurifierConfigProvider;
@@ -196,6 +199,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         'storefront' => '',
         'installer' => '',
     ]);
+
+    $parameters->set('shopware.security.private_media_csp', 'script-src \'none\'; object-src \'none\'; frame-src \'none\'; base-uri \'none\'; form-action \'none\'');
 
     $parameters->set('shopware_http_cache_enabled_default', 1);
     $parameters->set('shopware.http.cache.enabled', env('SHOPWARE_HTTP_CACHE_ENABLED')->default('shopware_http_cache_enabled_default'));
@@ -420,6 +425,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(DomainResolver::class)
         ->args([
+            service(LabelMappingRegistry::class),
             service(EntityGroupResolver::class),
         ]);
 
@@ -587,10 +593,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('twig'),
             service('twig.loader'),
             param('twig.cache'),
+            service(CurrentNamespaceHierarchy::class),
+            service(TemplateScopeDetector::class),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(CurrentNamespaceHierarchy::class)
+        ->args([
             service(NamespaceHierarchyBuilder::class),
             service(TemplateScopeDetector::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(HierarchyAwareLoader::class)
+        ->decorate('twig.loader')
+        ->args([
+            service(HierarchyAwareLoader::class . '.inner'),
+            service(CurrentNamespaceHierarchy::class),
+        ]);
 
     $services->set(NamespaceHierarchyBuilder::class)
         ->args([

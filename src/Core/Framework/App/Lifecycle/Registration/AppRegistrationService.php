@@ -17,8 +17,6 @@ use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
-use Shopware\Core\Framework\App\Url\AppUrlVerifier;
-use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -49,7 +47,6 @@ class AppRegistrationService
         private readonly string $shopwareVersion,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
-        private readonly AppUrlVerifier $appUrlVerifier,
     ) {
     }
 
@@ -90,7 +87,6 @@ class AppRegistrationService
 
         $app = $this->fetchApp($id, $context);
         $shopId = $this->fetchShopId($app);
-        $this->verifyAppUrl();
 
         $currentSecret = $appHeldSecret ?? $app->getAppSecret();
         $logContext = ['appId' => $app->getId(), 'appName' => $app->getName()];
@@ -153,15 +149,6 @@ class AppRegistrationService
             return $this->shopIdProvider->getShopId();
         } catch (ShopIdChangeSuggestedException $e) {
             throw AppException::registrationFailed($app->getName(), $e->getMessage());
-        }
-    }
-
-    private function verifyAppUrl(): void
-    {
-        $state = $this->appUrlVerifier->forceVerify();
-
-        if (!$state->is(VerificationStatus::PASS)) {
-            throw AppException::appUrlFailedVerification($state);
         }
     }
 
@@ -308,6 +295,14 @@ class AppRegistrationService
 
         if (!hash_equals($handshake->fetchAppProof(), trim($proof))) {
             throw AppException::registrationFailed($appName, 'The app server provided an invalid proof');
+        }
+
+        if (!isset($data['secret']) || !\is_string($data['secret']) || $data['secret'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no secret');
+        }
+
+        if (!isset($data['confirmation_url']) || !\is_string($data['confirmation_url']) || $data['confirmation_url'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no confirmation URL');
         }
 
         return $data;

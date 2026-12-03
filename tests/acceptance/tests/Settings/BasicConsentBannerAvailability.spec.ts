@@ -35,7 +35,13 @@ test(
         await test.step('Configure cookie settings', async () => {
             await ShopCustomer.presses(StorefrontHome.consentConfigureButton);
             await ShopCustomer.expects(StorefrontHome.consentDialogTechnicallyRequiredCheckbox).toBeChecked();
-            await ShopCustomer.expects(StorefrontHome.consentDialog.getByRole('switch')).toHaveCount(2);
+            // Without sales channel analytics there are no statistics or marketing groups. Don't count all groups:
+            // apps and services installed in the background add their own groups at any time.
+            await ShopCustomer.expects(StorefrontHome.consentDialogStatisticsCheckbox).toHaveCount(0);
+            await ShopCustomer.expects(StorefrontHome.consentDialogMarketingCheckbox).toHaveCount(0);
+            await ShopCustomer.expects(
+                StorefrontHome.consentDialog.locator('[data-cookie="google-analytics-enabled"]'),
+            ).toHaveCount(0);
             await ShopCustomer.presses(StorefrontHome.consentDialogSaveButton);
 
             // Wait for dialog to close, which indicates cookies have been processed

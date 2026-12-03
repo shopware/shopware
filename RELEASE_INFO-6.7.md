@@ -487,6 +487,7 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
 ### Main product detail pages can redirect to the displayed variant
 
 The new listing setting `core.listing.redirectMainProductToVariant` ("Redirect main product to displayed variant") is disabled by default.

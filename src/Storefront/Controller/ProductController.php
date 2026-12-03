@@ -5,15 +5,16 @@ namespace Shopware\Storefront\Controller;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\Exception\ReviewNotActiveExeption;
 use Shopware\Core\Content\Product\Exception\VariantNotFoundException;
+use Shopware\Core\Content\Product\SalesChannel\Detail\AbstractProductDetailRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\AbstractFindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\AbstractGaranLabelRoute;
 use Shopware\Core\Content\Product\SalesChannel\PurchaseLimit\AbstractProductPurchaseLimitRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewLoader;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewSaveRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewsWidgetLoadedHook;
-use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -56,6 +57,7 @@ class ProductController extends StorefrontController
         private readonly AbstractProductPurchaseLimitRoute $productPurchaseLimitRoute,
         private readonly AbstractGaranLabelRoute $garanLabelRoute,
         private readonly SystemConfigService $systemConfigService,
+        private readonly AbstractProductDetailRoute $productDetailRoute,
     ) {
     }
 
@@ -67,12 +69,12 @@ class ProductController extends StorefrontController
     )]
     public function index(SalesChannelContext $context, Request $request): Response
     {
-        $page = $this->productPageLoader->load($request, $context);
-
-        $variantRedirect = $this->getDisplayedVariantRedirect($page->getProduct(), $request, $context);
+        $variantRedirect = $this->getDisplayedVariantRedirect($request, $context);
         if ($variantRedirect !== null) {
             return $variantRedirect;
         }
+
+        $page = $this->productPageLoader->load($request, $context);
 
         $this->hook(new ProductPageLoadedHook($page, $context));
 
@@ -271,22 +273,33 @@ class ProductController extends StorefrontController
         return $this->renderStorefront('@Storefront/storefront/component/product/garan-label-modal.html.twig', ['garanLabel' => $garanLabel]);
     }
 
-    private function getDisplayedVariantRedirect(SalesChannelProductEntity $product, Request $request, SalesChannelContext $context): ?RedirectResponse
+    private function getDisplayedVariantRedirect(Request $request, SalesChannelContext $context): ?RedirectResponse
     {
-        $parentId = $product->getParentId();
-        if ($parentId === null || $parentId !== $request->attributes->get('productId')) {
-            return null;
-        }
-
         if (!$this->systemConfigService->getBool('core.listing.redirectMainProductToVariant', $context->getSalesChannelId())) {
             return null;
         }
 
-        $url = $this->generateProductUrl($product->getId(), $request, $context);
+        $productId = $request->attributes->get('productId');
+        if (!\is_string($productId)) {
+            return null;
+        }
+
+        $routeRequest = $request->duplicate(query: [
+            ...$request->query->all(),
+            'skipCmsPage' => true,
+            'skipConfigurator' => true,
+        ]);
+
+        $displayedProductId = $this->productDetailRoute->load($productId, $routeRequest, $context, new Criteria())->getProduct()->getId();
+        if ($displayedProductId === $productId) {
+            return null;
+        }
+
+        $url = $this->generateProductUrl($displayedProductId, $request, $context);
 
         $queryString = $request->getQueryString();
-        if ($queryString !== null) {
-            $url .= (str_contains($url, '?') ? '&' : '?') . $queryString;
+        if ($queryString !== null && parse_url($url, \PHP_URL_QUERY) === null) {
+            $url .= '?' . $queryString;
         }
 
         return new RedirectResponse($url);

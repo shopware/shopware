@@ -11,7 +11,6 @@ use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
@@ -27,7 +26,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\IgnoreInOpenapiSchem
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Since;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -515,7 +513,7 @@ class OpenApiDefinitionSchemaBuilder
                 continue;
             }
 
-            if ($this->isWriteProtected($field)) {
+            if ($this->constraintResolver->isReadOnly($field)) {
                 $schema->readOnly = true;
             }
 
@@ -579,7 +577,7 @@ class OpenApiDefinitionSchemaBuilder
         if ($required !== []) {
             $definition->required = $required;
         }
-        if ($this->isWriteProtected($jsonField)) {
+        if ($this->constraintResolver->isReadOnly($jsonField)) {
             $definition->readOnly = true;
         }
 
@@ -683,13 +681,6 @@ class OpenApiDefinitionSchemaBuilder
         }
 
         return 'string';
-    }
-
-    private function isWriteProtected(Field $field): bool
-    {
-        $writeProtection = $field->getFlag(WriteProtected::class);
-
-        return $writeProtection && !$writeProtection->isAllowed(Context::USER_SCOPE);
     }
 
     private function isDeprecated(Field $field): bool

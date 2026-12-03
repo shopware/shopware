@@ -210,6 +210,7 @@ An unknown field has the code `unknown_field` and names the closest writable fie
 A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
 Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
 The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
 The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 
 ## API

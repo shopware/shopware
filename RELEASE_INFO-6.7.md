@@ -267,6 +267,16 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### MCP feedback tool
+
+The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
+An agent that is stuck calls it to get an anonymised report and a prefilled link to https://github.com/shopware/shopware-mcp-feedback.
+The tool sends nothing: the user opens the link and submits the issue with their own GitHub account.
+Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
+
+Integrations with an MCP allowlist have to add the tool to be able to use it.
+Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+
 ## App System
 
 ### Deprecated the old shop ID format

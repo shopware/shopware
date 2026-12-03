@@ -151,21 +151,23 @@ class McpDualEraConformanceTest extends TestCase
     }
 
     #[DataProvider('endpointProvider')]
-    #[TestDox('Without ?toolsets= the $_dataName advertises only the discovery tools on the handshake era')]
+    #[TestDox('Without ?toolsets= the $_dataName advertises only the discovery tools and, on the Admin API, the feedback tool on the handshake era')]
     public function testHandshakeToolsListWithoutToolsetsAdvertisesOnlyDiscoveryTools(string $endpoint): void
     {
         $tools = $this->client($endpoint, McpEra::Handshake)->toolNames();
 
-        static::assertEqualsCanonicalizing(self::DISCOVERY_TOOLS, $tools);
+        // Only the Admin endpoint has the feedback tool, which is advertised up front too.
+        $expected = $endpoint === self::ADMIN ? [...self::DISCOVERY_TOOLS, 'shopware-mcp-feedback'] : self::DISCOVERY_TOOLS;
+        static::assertEqualsCanonicalizing($expected, $tools);
     }
 
     #[DataProvider('endpointProvider')]
-    #[TestDox('Without ?toolsets= the $_dataName advertises only tool search on the stateless era, which has no session to enable a toolset in')]
+    #[TestDox('Without ?toolsets= the $_dataName advertises only tool search and, on the Admin API, the feedback tool on the stateless era, which has no session to enable a toolset in')]
     public function testStatelessToolsListWithoutToolsetsAdvertisesOnlyToolSearch(string $endpoint): void
     {
         $tools = $this->client($endpoint, McpEra::Stateless)->toolNames();
 
-        static::assertSame(['shopware-tool-search'], $tools);
+        static::assertSame($endpoint === self::ADMIN ? ['shopware-tool-search', 'shopware-mcp-feedback'] : ['shopware-tool-search'], $tools);
     }
 
     #[DataProvider('endpointAndEraProvider')]

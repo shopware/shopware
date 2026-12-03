@@ -122,6 +122,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
+| `shopware-mcp-feedback` | none, `#[McpToolRequiresNoPrivilege]` (reads no shop data, sends nothing) |
 
 ## Response format convention
 All tools must extend the `McpToolResponse` abstract class.
@@ -335,6 +336,7 @@ How to choose:
 | `shopware-tool-search`, `shopware-toolsets-list` (Admin and Store API) | true | | | false |
 | `shopware-store-api-context` (Store API) | true | | | false |
 | `shopware-toolset-enable` (Admin and Store API) | false | false | true | false |
+| `shopware-mcp-feedback` (Admin API) | true | | | true |
 | `shopware-entity-upsert` | false | true | false | false |
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
@@ -344,6 +346,8 @@ How to choose:
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 
 Notes on the less obvious rows:
+- `shopware-mcp-feedback` writes nothing and sends nothing, so it is read-only.
+  It is open-world because its result is a link that the user opens to file the report outside the shop.
 - `shopware-toolset-enable` changes which tools the session advertises, so it is not read-only.
   It touches no shop data, and enabling a toolset twice changes nothing.
 - `shopware-entity-upsert` is destructive because an update overwrites existing fields, even though it removes no record.
@@ -354,6 +358,45 @@ Notes on the less obvious rows:
 - `shopware-theme-config` has a read action too, but the tool as a whole can overwrite theme settings.
 
 App tools from `mcp.xml` carry no annotations yet.
+
+## Feedback tool (`shopware-mcp-feedback`)
+
+An agent that is stuck calls `FeedbackTool` (a tool error it cannot resolve, a loop without progress, no tool that fits, an unclear tool description, or the user asks for it).
+The tool **sends nothing**.
+It returns an anonymised report and a prefilled "new issue" link to https://github.com/shopware/shopware-mcp-feedback.
+The user opens the link, reads the form and submits it with their own GitHub account, so nothing becomes public without a human seeing it and the shop holds no token.
+
+The feedback repository is public.
+The scrubbing therefore happens on the shop, in `Mcp/Feedback/McpFeedbackScrubber`, and its test (`McpFeedbackScrubberTest`) is the privacy contract.
+Add a test case there for every rule you add or change.
+
+- **The tool.** It is advertised on the first `tools/list` (group `discovery`, see "Tool discovery" in `../AGENTS.md`) and on both protocol eras, but unlike the three discovery meta-tools it follows the allowlist of the caller.
+  `shopware.mcp.feedback_tool_enabled` (default `true`) removes it at compile time when set to `false`.
+- **Input.** Structured fields only: `category` (`error`, `loop`, `missing_capability`, `unclear_tool`, `other`), `goal`, `steps` (tool and outcome), `errors` (code, message, tool, parameters), `expected`, `actual`.
+  Tool names in `steps` and `errors` must be tools the caller can use; anything else is refused, so the field cannot carry free text.
+  An error code is any string.
+  It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
+- **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
+  It never adds the shop URL, the principal or an id, and the shop's own host is removed from every free-text field even when no pattern would match it.
+- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed), then these are replaced by a placeholder in square brackets, because GitHub drops unknown HTML tags such as `<id>`:
+  - URLs, `mailto:` and `javascript:` links: `[url]`
+  - email addresses: `[email]`
+  - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
+  - IPv4 and IPv6 addresses, with port and zone: `[ip]`
+  - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`): `[host]`
+  - bearer tokens, JWTs and words of 20 or more characters that mix letters and digits: `[token]`
+  - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
+  - `@name` mentions: `[mention]`
+  - the shop host, and the values of an error's parameters inside that error's message: `[redacted]`
+  - Error parameters keep their names and lose their values.
+- **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
+  Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.
+  A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
+- **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.
+  Cutting happens after scrubbing, and input that is cut before scrubbing is cut back to a whole token, so half an id never stays behind.
+- **The link** (`McpFeedbackIssueLink`) carries the `template` of the issue form and one query parameter per field id.
+  It is built to at most `McpFeedbackIssueLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
+- **The issue form** `mcp-feedback.yml` in the feedback repository needs these field ids: `category` (dropdown), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (textareas), and one label per category named `feedback:<category>`.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection

@@ -24,6 +24,11 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Partial reads load inherited to-many associations of variants
+
+A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
+When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

@@ -318,7 +318,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
 
     describe('core use of the deprecated shipping cost members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with `shippingCosts` and `onShippingChargeEdited`.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             const shippingCostsSetter = jest.fn();
             const onShippingChargeEdited = jest.fn();
             Shopware.Component.override('sw-order-detail-details', {

@@ -403,7 +403,7 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
 
     describe('core use of the deprecated automatic promotion members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             const toggleOverride = jest.fn(() => Promise.resolve());
             const emitLoadingChangeOverride = jest.fn();
             Shopware.Component.override('sw-order-promotion-field', {

@@ -168,7 +168,7 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
 
     describe('core use of the deprecated members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState` and `getTransactionState`.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             Shopware.Component.override('sw-order-list', {
                 methods: {
                     getDeliveryAddress() {

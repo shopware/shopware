@@ -158,15 +158,18 @@ export default {
          */
         schema: {
             handler(newSchema) {
-                if (Shopware.Feature.isActive('V6_8_0_0') || this.isSyncingFromConfig) {
-                    return;
-                }
+                // @deprecated tag:v6.8.0 - Will be removed together with config data prop.
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    if (this.isSyncingFromConfig) {
+                        return;
+                    }
 
-                this.isSyncingFromSchema = true;
-                this.config = this._schemaToConfig(newSchema);
-                this.$nextTick(() => {
-                    this.isSyncingFromSchema = false;
-                });
+                    this.isSyncingFromSchema = true;
+                    this.config = Shopware.Feature.silence('V6_8_0_0', () => this.schemaToConfig(newSchema));
+                    this.$nextTick(() => {
+                        this.isSyncingFromSchema = false;
+                    });
+                }
             },
             deep: true,
         },
@@ -176,15 +179,18 @@ export default {
          */
         config: {
             handler(newConfig) {
-                if (Shopware.Feature.isActive('V6_8_0_0') || this.isSyncingFromSchema) {
-                    return;
-                }
+                // @deprecated tag:v6.8.0 - Will be removed together with config data prop.
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    if (this.isSyncingFromSchema) {
+                        return;
+                    }
 
-                this.isSyncingFromConfig = true;
-                this.schema = this._configToSchema(newConfig, this.schema);
-                this.$nextTick(() => {
-                    this.isSyncingFromConfig = false;
-                });
+                    this.isSyncingFromConfig = true;
+                    this.schema = Shopware.Feature.silence('V6_8_0_0', () => this.configToSchema(newConfig, this.schema));
+                    this.$nextTick(() => {
+                        this.isSyncingFromConfig = false;
+                    });
+                }
             },
             deep: true,
         },
@@ -224,13 +230,22 @@ export default {
         },
 
         async readConfig() {
-            if (Shopware.Feature.isActive('V6_8_0_0')) {
-                this.schema = await this.systemConfigApiService.getSchema(this.domain);
-            } else {
-                // @deprecated tag:v6.8.0 - The else branch will be removed together with config data prop.
-                const schema = await this._getSchemaForDomain();
-                this._assignConfigIds(schema);
+            // @deprecated tag:v6.8.0 - The `if` branch will be removed and only the content of the `else` branch stays, the config data prop goes and the schema comes from `getSchema()` alone.
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                let schemaLoading;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    schemaLoading = this.getSchemaForDomain();
+                });
+                const schema = await schemaLoading;
+
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.assignConfigIds(schema);
+                });
+
                 this.schema = schema;
+            } else {
+                this.schema = await this.systemConfigApiService.getSchema(this.domain);
             }
 
             this.schema.every((tab) => {
@@ -258,17 +273,9 @@ export default {
                 'V6_8_0_0',
                 'sw-system-config.getSchemaForDomain() is deprecated. Will be removed together with config data prop.',
             );
+            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
+            await Promise.resolve();
 
-            return this._getSchemaForDomain();
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed together with config data prop.
-         *
-         * Unguarded implementation of getSchemaForDomain(), so core's own calls do not report the deprecation.
-         */
-        async _getSchemaForDomain() {
             const getConfig = this.systemConfigApiService.getConfig;
             const defaultGetConfig = Object.getPrototypeOf(this.systemConfigApiService)?.getConfig;
 
@@ -284,7 +291,7 @@ export default {
                 return schema;
             }
 
-            return this._configToSchema(config, schema);
+            return Shopware.Feature.silence('V6_8_0_0', () => this.configToSchema(config, schema));
         },
 
         /**
@@ -301,16 +308,6 @@ export default {
                 'sw-system-config.assignConfigIds() is deprecated. Will be removed together with config data prop.',
             );
 
-            this._assignConfigIds(schema);
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed together with config data prop.
-         *
-         * Unguarded implementation of assignConfigIds(), so core's own calls do not report the deprecation.
-         */
-        _assignConfigIds(schema) {
             (schema ?? []).forEach((tab) => {
                 (tab.cards ?? []).forEach((card) => {
                     card.__configId = utils.createId();
@@ -656,16 +653,6 @@ export default {
                 'sw-system-config.schemaToConfig() is deprecated. Will be removed together with config data prop.',
             );
 
-            return this._schemaToConfig(schema);
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed together with config data prop.
-         *
-         * Unguarded implementation of schemaToConfig(), so core's own calls do not report the deprecation.
-         */
-        _schemaToConfig(schema) {
             return (schema ?? []).flatMap((tab) => tab?.cards ?? []);
         },
 
@@ -685,16 +672,6 @@ export default {
                 'sw-system-config.getTabIndexByElementOverlap() is deprecated. Will be removed together with config data prop.',
             );
 
-            return this._getTabIndexByElementOverlap(card, elementNameToTabIndex);
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed together with config data prop.
-         *
-         * Unguarded implementation of getTabIndexByElementOverlap(), so core's own calls do not report the deprecation.
-         */
-        _getTabIndexByElementOverlap(card, elementNameToTabIndex) {
             const voteCountByTabIndex = new Map();
 
             (card.elements ?? []).forEach((element) => {
@@ -736,16 +713,6 @@ export default {
                 'sw-system-config.configToSchema() is deprecated. Will be removed together with config data prop.',
             );
 
-            return this._configToSchema(config, previousSchema);
-        },
-
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed together with config data prop.
-         *
-         * Unguarded implementation of configToSchema(), so core's own calls do not report the deprecation.
-         */
-        _configToSchema(config, previousSchema) {
             const cards = config ?? [];
             const previousTabs =
                 previousSchema && previousSchema.length > 0
@@ -782,7 +749,9 @@ export default {
                 if (idToTabIndex.has(card.__configId)) {
                     tabIndex = idToTabIndex.get(card.__configId);
                 } else {
-                    const overlapTabIndex = this._getTabIndexByElementOverlap(card, elementNameToTabIndex);
+                    const overlapTabIndex = Shopware.Feature.silence('V6_8_0_0', () =>
+                        this.getTabIndexByElementOverlap(card, elementNameToTabIndex),
+                    );
                     if (overlapTabIndex !== null) {
                         tabIndex = overlapTabIndex;
                     }

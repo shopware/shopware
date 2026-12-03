@@ -1995,7 +1995,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should not call the inherited default getConfig implementation when it was not overridden',
         async () => {
@@ -2008,7 +2010,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should consider custom legacy getConfig overrides when loading the schema', async () => {
         numberOfTabs = 2;
 
@@ -2040,7 +2044,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.schema[0].cards.map((card) => card.title?.['en-GB'])).toContain('Custom card via legacy override');
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should keep a card on its original tab when a new element is added to it via a legacy getConfig override',
         async () => {
@@ -2080,7 +2086,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should fall back to the schema when a legacy getConfig override resolves to a non-array value',
         async () => {
@@ -2105,7 +2113,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should mirror the schema into the deprecated config prop', async () => {
         numberOfTabs = 2;
 
@@ -2115,7 +2125,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.config).toEqual(wrapper.vm.schema.flatMap((tab) => tab.cards));
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should keep existing tabs when the deprecated config prop is mutated', async () => {
         numberOfTabs = 2;
 
@@ -2153,7 +2165,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         ]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should remove a card from its original tab when it is removed from the deprecated config prop',
         async () => {
@@ -2175,7 +2189,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should keep existing tabs when a card is replaced immutably in the deprecated config prop',
         async () => {
@@ -2200,7 +2216,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should keep existing tabs when cards are reordered in the deprecated config prop',
         async () => {
@@ -2225,7 +2243,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should keep a newly added card in place across further edits via the deprecated config prop',
         async () => {
@@ -2260,7 +2280,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should change a card title on an existing tab via the deprecated config prop', async () => {
         numberOfTabs = 2;
 
@@ -2282,7 +2304,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.find('.mt-card__title').text()).not.toBe('Custom card 1');
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should add an element to an existing card on an existing tab via the deprecated config prop',
         async () => {
@@ -2311,7 +2335,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should change an element on an existing card via the deprecated config prop', async () => {
         wrapper = await createWrapper();
         await flushPromises();
@@ -2329,7 +2355,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(updatedTextField.config.label).toEqual({ 'en-GB': 'Renamed text field' });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')('should mirror an added card on the schema prop into the deprecated config prop', async () => {
         numberOfTabs = 2;
 
@@ -2354,7 +2382,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         ]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should mirror a changed card title on the schema prop into the deprecated config prop',
         async () => {
@@ -2372,7 +2402,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should mirror a removed card on the schema prop into the deprecated config prop',
         async () => {
@@ -2392,7 +2424,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should mirror an added element on the schema prop into the deprecated config prop',
         async () => {
@@ -2417,7 +2451,9 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+     */
     it.deprecated('v6.8.0.0')(
         'should mirror a changed element on the schema prop into the deprecated config prop',
         async () => {
@@ -2431,22 +2467,105 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         },
     );
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-    it.deprecated('v6.8.0.0')(
-        'should merge a legacy getConfig override without reporting its own deprecations',
-        async () => {
+    describe('core use of the deprecated config members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-system-config');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('merges a legacy getConfig override without reporting the config members', async () => {
             wrapper = await createWrapper({}, createConfig(), {}, {}, createRenamedLegacyConfig());
             await flushPromises();
 
             expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('Renamed via legacy override');
             expect(deprecations).not.toHaveTriggered('sw-system-config.');
-        },
-    );
+        });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('should ignore a legacy getConfig override in the next major', async () => {
-        wrapper = await createWrapper({}, createConfig(), {}, {}, createRenamedLegacyConfig());
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('applies overrides of the config members without reporting them', async () => {
+            const overrideCalls = new Set();
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-system-config', {
+                    methods: {
+                        async getSchemaForDomain() {
+                            overrideCalls.add('getSchemaForDomain');
+                            return this.$super('getSchemaForDomain');
+                        },
+                        assignConfigIds(schema) {
+                            overrideCalls.add('assignConfigIds');
+                            this.$super('assignConfigIds', schema);
+                        },
+                        schemaToConfig(schema) {
+                            overrideCalls.add('schemaToConfig');
+                            return this.$super('schemaToConfig', schema);
+                        },
+                        configToSchema(config, previousSchema) {
+                            overrideCalls.add('configToSchema');
+                            return this.$super('configToSchema', config, previousSchema);
+                        },
+                        getTabIndexByElementOverlap(card, elementNameToTabIndex) {
+                            overrideCalls.add('getTabIndexByElementOverlap');
+                            return this.$super('getTabIndexByElementOverlap', card, elementNameToTabIndex);
+                        },
+                    },
+                }),
+            );
+
+            wrapper = await createWrapper({}, createConfig(), {}, {}, createRenamedLegacyConfig());
+            await flushPromises();
+
+            expect([...overrideCalls].sort()).toEqual([
+                'assignConfigIds',
+                'configToSchema',
+                'getSchemaForDomain',
+                'getTabIndexByElementOverlap',
+                'schemaToConfig',
+            ]);
+            expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('Renamed via legacy override');
+            expect(deprecations).not.toHaveTriggered('sw-system-config.');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('still reports the deprecations of the services the schema loads from', async () => {
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            wrapper.systemConfigApiService.getSchema.mockImplementation(() => {
+                Shopware.Feature.triggerDeprecationOrThrow(
+                    'V6_8_0_0',
+                    'decoratedSystemConfigApiService.getSchema() is deprecated. Will be removed.',
+                );
+                return Promise.resolve(createConfig());
+            });
+            await wrapper.setProps({ domain: 'jest.test' });
+            await flushPromises();
+
+            expect(deprecations).toHaveTriggered('decoratedSystemConfigApiService.getSchema() is deprecated.');
+        });
+    });
+
+    /**
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('renders the cards the schema endpoint returns', async () => {
+        numberOfTabs = 2;
+
+        wrapper = await createWrapper();
         await flushPromises();
 
-        expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('First card');
+        expect(wrapper.systemConfigApiService.getSchema).toHaveBeenCalledWith('ConfigRenderer.config');
+        expect(wrapper.findAll('.mt-card__title').map((title) => title.text())).toEqual([
+            'First card',
+            'Card with AI badge',
+        ]);
     });
 });

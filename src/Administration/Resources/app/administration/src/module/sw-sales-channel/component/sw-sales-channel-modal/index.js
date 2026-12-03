@@ -102,6 +102,9 @@ export default {
         isProductComparisonSalesChannelType(salesChannelTypeId) {
             return (
                 salesChannelTypeId === Defaults.productComparisonTypeId ||
+                /**
+                 * @deprecated tag:v6.8.0 - condition will be removed, SwagAgenticCommerce adds it in its override.
+                 */
                 salesChannelTypeId === Defaults.agenticCommerceTypeId
             );
         },

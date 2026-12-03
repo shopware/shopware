@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\Framework\Rule\SalesChannelRule;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 
 /**
@@ -88,52 +89,26 @@ class SalesChannelRuleTest extends TestCase
         ];
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, the Agentic Commerce sales channel type moves to SwagAgenticCommerce.
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testItGetsConfig(): void
     {
-        $salesChannelRule = new SalesChannelRule(Rule::OPERATOR_EQ, []);
-
-        $config = $salesChannelRule->getConfig();
+        $config = (new SalesChannelRule(Rule::OPERATOR_EQ, []))->getConfig();
 
         static::assertSame(
-            [
-                'operatorSet' => [
-                    'operators' => [
-                        '=',
-                        '!=',
-                    ],
-                    'isMatchAny' => false,
-                ],
-                'fields' => [
-                    'salesChannelIds' => [
-                        'name' => 'salesChannelIds',
-                        'type' => 'multi-entity-id-select',
-                        'config' => [
-                            'entity' => 'sales_channel',
-                            'criteria' => [
-                                'associations' => [
-                                    'type',
-                                ],
-                                'filters' => [
-                                    [
-                                        'type' => 'not',
-                                        'operator' => 'AND',
-                                        'queries' => [
-                                            [
-                                                'type' => 'equalsAny',
-                                                'field' => 'type.id',
-                                                'value' => [
-                                                    Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON,
-                                                    Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE,
-                                                ],
-                                            ],
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
+            $this->expectedConfig([Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON, Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE]),
+            $config->getData()
+        );
+    }
+
+    public function testItGetsConfigWithoutTheAgenticCommerceTypeInTheMajor(): void
+    {
+        $config = (new SalesChannelRule(Rule::OPERATOR_EQ, []))->getConfig();
+
+        static::assertSame(
+            $this->expectedConfig([Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON]),
             $config->getData()
         );
     }
@@ -148,6 +123,51 @@ class SalesChannelRuleTest extends TestCase
 
         static::assertArrayHasKey('operator', $constraints);
         static::assertEquals(RuleConstraints::uuidOperators(false), $constraints['operator']);
+    }
+
+    /**
+     * @param list<string> $excludedTypeIds
+     *
+     * @return array<string, mixed>
+     */
+    private function expectedConfig(array $excludedTypeIds): array
+    {
+        return [
+            'operatorSet' => [
+                'operators' => [
+                    '=',
+                    '!=',
+                ],
+                'isMatchAny' => false,
+            ],
+            'fields' => [
+                'salesChannelIds' => [
+                    'name' => 'salesChannelIds',
+                    'type' => 'multi-entity-id-select',
+                    'config' => [
+                        'entity' => 'sales_channel',
+                        'criteria' => [
+                            'associations' => [
+                                'type',
+                            ],
+                            'filters' => [
+                                [
+                                    'type' => 'not',
+                                    'operator' => 'AND',
+                                    'queries' => [
+                                        [
+                                            'type' => 'equalsAny',
+                                            'field' => 'type.id',
+                                            'value' => $excludedTypeIds,
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     private function createRuleScope(string $salesChannelId): RuleScope

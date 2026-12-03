@@ -248,6 +248,7 @@ shopware:
                     8a243080f92e4c719546314b577cf82b: storefront        # SALES_CHANNEL_TYPE_STOREFRONT
                     f183ee5650cf4bdb8a774337575067a6: api               # SALES_CHANNEL_TYPE_API
                     ed535e5722134ac1aa6524f73e26881b: product_comparison # SALES_CHANNEL_TYPE_PRODUCT_COMPARISON
+                    # @deprecated tag:v6.8.0 - entry will be removed, SwagAgenticCommerce maps its own sales channel type
                     5e29f9890c4d4d519a1c7f9d5c24b7c1: agentic_commerce  # SALES_CHANNEL_TYPE_AGENTIC_COMMERCE
 
                 # scheduled-task technical name, passed through (TaskNameResolver keeps the core task names

@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Rule;
 
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 
@@ -60,10 +61,7 @@ class SalesChannelRule extends Rule
                                     [
                                         'type' => 'equalsAny',
                                         'field' => 'type.id',
-                                        'value' => [
-                                            Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON,
-                                            Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE,
-                                        ],
+                                        'value' => $this->getExcludedSalesChannelTypeIds(),
                                     ],
                                 ],
                             ],
@@ -71,5 +69,20 @@ class SalesChannelRule extends Rule
                     ],
                 ]
             );
+    }
+
+    /**
+     * Sales channel types without a customer session, which this rule never matches.
+     *
+     * @return list<string>
+     */
+    private function getExcludedSalesChannelTypeIds(): array
+    {
+        // @deprecated tag:v6.8.0 - keep only this branch, the Agentic Commerce sales channel type moves to SwagAgenticCommerce
+        if (Feature::isActive('v6.8.0.0')) {
+            return [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON];
+        }
+
+        return [Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON, Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE];
     }
 }

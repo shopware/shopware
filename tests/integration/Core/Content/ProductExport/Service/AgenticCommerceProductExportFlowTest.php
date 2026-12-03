@@ -24,6 +24,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TranslationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Migration\V6_7\Migration1773329152AddAgenticAiSalesChannelType;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -53,6 +54,9 @@ class AgenticCommerceProductExportFlowTest extends TestCase
     protected function setUp(): void
     {
         Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        // The 6.8 migrations remove the type from shops without Agentic Commerce sales channels.
+        (new Migration1773329152AddAgenticAiSalesChannelType())->update(static::getContainer()->get(Connection::class));
 
         $this->productExportRepository = static::getContainer()->get('product_export.repository');
         $this->productExportGenerator = static::getContainer()->get(ProductExportGenerator::class);

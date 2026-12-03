@@ -339,6 +339,16 @@ The Agentic Commerce sales channel features — including product export provide
 
 > Install the **Agentic Commerce extension (SwagAgenticCommerce)** from the Shopware Store **before** updating to 6.8 to retain this functionality and preserve any already configured Agentic Commerce sales channels.
 
+### Sales channel type
+
+The Agentic Commerce sales channel type belongs to SwagAgenticCommerce as well.
+
+- `Shopware\Core\Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` was removed.
+  Use `Swag\AgenticCommerce\SwagAgenticCommerce::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE` or the id `5e29f9890c4d4d519a1c7f9d5c24b7c1` instead.
+- The update removed the type from shops without Agentic Commerce sales channels that had not installed SwagAgenticCommerce, or had uninstalled it together with its data.
+  Installing SwagAgenticCommerce adds it again.
+- The core no longer protects the type from deletion, no longer hides its sales channels in the "Sales Channel" rule condition, and no longer maps it to the `agentic_commerce` telemetry label.
+
 ### Administration
 
 The Agentic Commerce parts of the sales channel module were removed from the Administration; SwagAgenticCommerce provides them instead:
@@ -351,6 +361,9 @@ The Agentic Commerce parts of the sales channel module were removed from the Adm
 - `sw-sales-channel-detail-product-comparison`: the computed property `isAgenticCommerce`
 - the view `sw-sales-channel-detail-agentic-commerce-integration` with its route `sw.sales.channel.detail.agenticCommerceIntegration`
 - `Shopware.Defaults.agenticCommerceTypeId`
+- `sw-sales-channel-modal`: the Agentic Commerce type check in the method `isProductComparisonSalesChannelType()`
+
+The computed property `isUnsupportedSalesChannel` of `sw-seo-url` no longer treats Agentic Commerce sales channels as unsupported.
 
 ## Document rendering no longer falls back to the Storefront browser timezone
 

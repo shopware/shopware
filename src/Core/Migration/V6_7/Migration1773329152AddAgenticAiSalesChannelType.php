@@ -14,6 +14,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class Migration1773329152AddAgenticAiSalesChannelType extends MigrationStep
 {
+    public const SALES_CHANNEL_TYPE_ID = '5e29f9890c4d4d519a1c7f9d5c24b7c1';
+
     public function getCreationTimestamp(): int
     {
         return 1773329152;
@@ -21,7 +23,7 @@ class Migration1773329152AddAgenticAiSalesChannelType extends MigrationStep
 
     public function update(Connection $connection): void
     {
-        $salesChannelTypeId = Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE);
+        $salesChannelTypeId = Uuid::fromHexToBytes(self::SALES_CHANNEL_TYPE_ID);
 
         if ($connection->fetchOne(
             'SELECT 1 FROM `sales_channel_type` WHERE `id` = :id',

@@ -336,11 +336,11 @@ export default {
             }
 
             // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria);
-            variantCriteria.setPage(1);
+            const variantCriteria = cloneDeep(criteria).setPage(1);
             variantCriteria.resetSorting();
             variantCriteria.associations = [];
             variantCriteria.setTotalCountMode(0);
+            variantCriteria.addFields('parentId');
             variantCriteria.addIncludes({ product: ['id', 'parentId'] });
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));

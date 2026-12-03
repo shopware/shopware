@@ -80,6 +80,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         expect(variantCriteria.sortings).toEqual([]);
         expect(variantCriteria.associations).toEqual([]);
         expect(variantCriteria.totalCountMode).toBe(0);
+        expect(variantCriteria.fields).toEqual(['parentId']);
         expect(variantCriteria.includes).toEqual({ product: ['id', 'parentId'] });
 
         const [listCriteria] = search.mock.calls[1];

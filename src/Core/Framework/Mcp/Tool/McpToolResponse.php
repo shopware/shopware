@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
@@ -81,6 +82,21 @@ abstract class McpToolResponse
     protected function errorResult(string $message, string $code = McpToolError::TOOL_ERROR, array $details = []): McpToolResult
     {
         return McpToolResult::failure($message, $code, $details);
+    }
+
+    /**
+     * The answer to an entity name the registry does not know, with the entity the caller most likely meant
+     * in the message and in `details.suggestion`.
+     */
+    protected function unknownEntityResult(DefinitionInstanceRegistry $registry, string $entity): McpToolResult
+    {
+        $suggestion = McpUnknownEntity::suggest($registry, $entity);
+
+        return $this->errorResult(
+            McpUnknownEntity::message($entity, $suggestion),
+            McpToolError::INVALID_ARGUMENTS,
+            $suggestion === null ? [] : ['suggestion' => $suggestion],
+        );
     }
 
     /**

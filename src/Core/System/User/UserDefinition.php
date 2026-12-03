@@ -105,7 +105,7 @@ class UserDefinition extends EntityDefinition
                 'Optional per-type MCP allowlist for this user. Structured as {tools, resources, prompts} '
                 . 'where each key is null (unrestricted) or a list of allowed names/URIs.'
             ),
-            (new DateTimeField('last_updated_password_at', 'lastUpdatedPasswordAt'))->setDescription('Parameter that indicates when the password was last updated by the user.'),
+            (new DateTimeField('last_updated_password_at', 'lastUpdatedPasswordAt'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Parameter that indicates when the password was last updated by the user.'),
             (new TimeZoneField('time_zone', 'timeZone'))->addFlags(new Required())->setDescription('Time configuration in the user\'s profile.'),
             (new CustomFields())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),
             new ManyToOneAssociationField('locale', 'locale_id', LocaleDefinition::class, 'id', false),

@@ -10,10 +10,12 @@ use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\OAuth\Scope\UserVerifiedScope;
 use Shopware\Core\Framework\Api\Util\AccessKeyHelper;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
@@ -587,6 +589,78 @@ class UserControllerTest extends TestCase
             'SELECT username FROM user WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($userId)]
         ));
+    }
+
+    #[DataProvider('passwordTimestampWriters')]
+    public function testPreventUpdatingPasswordTimestampThroughApi(bool $admin): void
+    {
+        $userId = $this->createUser(admin: false);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], $admin ? null : ['user:update']);
+        $connection = static::getContainer()->get(Connection::class);
+        $original = $connection->fetchOne('SELECT last_updated_password_at FROM user WHERE id = UNHEX(:id)', ['id' => $userId]);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['lastUpdatedPasswordAt' => null]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertSame($original, $connection->fetchOne('SELECT last_updated_password_at FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function passwordTimestampWriters(): iterable
+    {
+        yield 'administrator' => [true];
+        yield 'non-admin user manager' => [false];
+    }
+
+    public function testPreventCreatingUserWithPasswordTimestamp(): void
+    {
+        $userId = Uuid::randomHex();
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
+        $connection = static::getContainer()->get(Connection::class);
+
+        $browser->jsonRequest('POST', '/api/user', [
+            'id' => $userId,
+            'username' => $userId,
+            'email' => $userId . '@example.com',
+            'firstName' => 'Firstname',
+            'lastName' => 'Lastname',
+            'password' => 'initial-password-123',
+            'localeId' => $connection->fetchOne('SELECT LOWER(HEX(id)) FROM locale LIMIT 1'),
+            'lastUpdatedPasswordAt' => '2000-01-01T00:00:00.000+00:00',
+        ]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertFalse($connection->fetchOne('SELECT id FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
+    }
+
+    public function testPasswordChangeUpdatesPasswordTimestamp(): void
+    {
+        $userId = $this->createUser(admin: false);
+        Context::createDefaultContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($userId): void {
+            static::getContainer()->get('user.repository')->update([[
+                'id' => $userId,
+                'lastUpdatedPasswordAt' => '2000-01-01T00:00:00.000+00:00',
+            ]], $context);
+        });
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
+        $before = new \DateTimeImmutable();
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['password' => 'changed-password-123']);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
+        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        static::assertNotNull($user->getLastUpdatedPasswordAt());
+        static::assertGreaterThanOrEqual($before->getTimestamp(), $user->getLastUpdatedPasswordAt()->getTimestamp());
+        static::assertLessThanOrEqual(time(), $user->getLastUpdatedPasswordAt()->getTimestamp());
+        static::assertTrue(password_verify('changed-password-123', $user->getPassword()));
     }
 
     #[DataProvider('protectedUserFields')]

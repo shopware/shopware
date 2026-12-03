@@ -29,6 +29,8 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 Admin API callers with `user:update` can update other users' usernames and profile fields again.
 Changing another user's password or email still requires administrator privileges.
 Restrictions on deleting users and managing their access keys remain unchanged.
+The user field `lastUpdatedPasswordAt` is server-managed and write-protected.
+API clients must omit it from user write payloads.
 
 ### Company accounts can register without a contact person
 

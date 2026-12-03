@@ -4,6 +4,8 @@
  * What the snapshot says about the snippet keys of a folder: which folders count, how the keys and their
  * signatures read, which file wins, and what `deprecated.json` announces.
  */
+import { version as PARSER_VERSION } from '@intlify/message-compiler/package.json';
+import { version as VUE_I18N_VERSION } from 'vue-i18n/package.json';
 import type { SourceTree } from '../../source/source-tree';
 import { snapshotOf } from '../../snapshot/snapshot';
 import { OPTIONS } from '../../testing/example-components';
@@ -31,6 +33,10 @@ function index(tree: SourceTree): Record<string, unknown> {
 }
 
 describe('scripts/generate-public-api/read/snippets/snippet-units', () => {
+    it('reads the texts with the parser of the vue-i18n version that the Administration uses', () => {
+        expect(PARSER_VERSION).toBe(VUE_I18N_VERSION);
+    });
+
     describe('the folders', () => {
         it('reports every folder the server loads, named by the folder above it', () => {
             const tree = snippetsTree({

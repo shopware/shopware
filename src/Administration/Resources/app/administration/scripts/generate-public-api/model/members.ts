@@ -173,6 +173,16 @@ interface SnippetDetails {
     snippet: AlwaysPublic & { placeholders: string[]; forms: number; list: boolean };
 }
 
+/**
+ * @private
+ *
+ * The placeholders of a text with plural forms that vue-i18n fills from the plural count of `$t`.
+ */
+export const PLURAL_COUNT_PLACEHOLDERS = [
+    'count',
+    'n',
+];
+
 type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails & ModuleDetails & SnippetDetails;
 
 /** @private */

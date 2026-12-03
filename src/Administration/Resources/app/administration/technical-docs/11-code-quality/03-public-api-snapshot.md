@@ -941,9 +941,10 @@ A folder that comes or goes is no finding of its own.
 | `snippet_added` | Addition | A new key | Nothing, plugins can rely on it from now on |
 | `snippet_param_added` | Break | The English text has a placeholder it did not have | Plugin code passes no value for it, and the text has a gap |
 | `snippet_param_missing` | Info | The English text lost a placeholder | A plugin text that overrides the key and uses the placeholder shows nothing for it |
-| `snippet_plural_forms_changed` | Info | The text has another number of plural forms | A count can select another form, and a plugin text that overrides the key has other forms |
+| `snippet_list_changed` | Break | A text became a list of texts, or a list a text | `$t` shows the key of a list, and `$tm` returns a text instead of a list |
+| `snippet_plural_forms_changed` | Info | The text has another number of plural forms | A count can select another form, a caller without a count gets the first form, and a plugin text that overrides the key has other forms |
 
-- `{count}` and `{n}` in a text with plural forms are no new placeholder, because `$tc` fills them with the count.
+- `{count}` and `{n}` are no new placeholder in a text that had plural forms before, because `$t` fills them with the plural count that its callers pass.
 - A key that moves to another folder is no finding, and it is compared with what it is there.
 - A `@deprecated` marker in `deprecated.json` announces `snippet_missing`.
   Callers cannot know a new placeholder, so the fix of `snippet_param_added` keeps the old key with its text and adds the new text under a new key.

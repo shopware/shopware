@@ -127,6 +127,49 @@ describe('scripts/generate-public-api/break-check/break-check snippet rules', ()
             expect(check(before, texts({ title: `One example | {${placeholder}} examples` }))).toEqual([]);
         });
 
+        it('reports {count} as a new placeholder of a text that had no plural forms, whose callers pass no count', () => {
+            expect(summary(check(texts({ title: 'Examples' }), texts({ title: 'One example | {count} examples' })))).toEqual(
+                [
+                    `Break  snippet_param_added  snippets:sw-example/snippet:${KEY}`,
+                    `Info  snippet_plural_forms_changed  snippets:sw-example/snippet:${KEY}`,
+                ],
+            );
+        });
+
+        it('tells that callers of a text without plural forms get the first of its new forms', () => {
+            expect(check(texts({ title: 'Examples' }), texts({ title: 'One example | Many examples' }))).toMatchObject([
+                {
+                    group: 'Info',
+                    rule: 'snippet_plural_forms_changed',
+                    explanation:
+                        `The English text of ${KEY} now has 2 plural forms instead of none, so plugin code that ` +
+                        `translates ${KEY} without a plural count shows its first form, and plugin texts that ` +
+                        `override ${KEY} no longer have the same forms.`,
+                },
+            ]);
+        });
+
+        it('reports a text that becomes a list as a break, because $t shows the key of a list', () => {
+            expect(check(texts({ title: 'Open' }), texts({ title: ['Open', 'Save'] }))).toMatchObject([
+                {
+                    group: 'Break',
+                    rule: 'snippet_list_changed',
+                    explanation:
+                        `The English text of ${KEY} is a list of texts now, so plugin code that translates ${KEY} ` +
+                        'with $t shows the key instead of a text.',
+                    fix:
+                        `pattern "Rename". Keep ${KEY} as it was, add the new text under a new key, and add ` +
+                        `"${KEY}": "@deprecated tag:v6.8.0 - Use {@link <new key>} instead." to deprecated.json in its snippet folder.`,
+                },
+            ]);
+        });
+
+        it('reports a list that becomes a text as a break, because $tm returns a text then', () => {
+            expect(summary(check(texts({ title: ['Open', 'Save'] }), texts({ title: 'Open' })))).toEqual([
+                `Break  snippet_list_changed  snippets:sw-example/snippet:${KEY}`,
+            ]);
+        });
+
         it('reports placeholders that the text no longer has as information for texts that override it', () => {
             expect(check(texts({ title: 'Example of {firstname} {lastname}' }), texts({ title: 'Example' }))).toMatchObject([
                 {
@@ -159,7 +202,8 @@ describe('scripts/generate-public-api/break-check/break-check snippet rules', ()
             [{ title: 'Example' }, ["const text = this.$t('sw-example.title');"]],
             [{ title: 'Example of {name}' }, ["const text = this.$t('sw-example.title', { name });"]],
             [{ title: 'Row {0} of {1}' }, ["const text = this.$t('sw-example.title', [value0, value1]);"]],
-            [{ title: 'One | {count} of {name}' }, ["const text = this.$tc('sw-example.title', count, { count, name });"]],
+            [{ title: 'One | {count} of {name}' }, ["const text = this.$t('sw-example.title', { name }, count);"]],
+            [{ title: 'One | {n} examples' }, ["const text = this.$t('sw-example.title', count);"]],
             [{ title: ['Open', 'Save'] }, ["const texts = this.$tm('sw-example.title');"]],
         ])('translates %j as plugin code does', (snippets, lines) => {
             expect(example(texts(snippets), texts({}))).toEqual(lines);

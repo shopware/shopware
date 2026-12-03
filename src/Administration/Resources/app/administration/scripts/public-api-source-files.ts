@@ -41,7 +41,7 @@ const SNIPPET_FILE_NAMES = [
     SNIPPET_MARKER_FILE,
 ];
 
-const SNIPPET_FILE = new RegExp(
+const SNIPPET_FILE_REGEX = new RegExp(
     `^(${SNIPPET_FOLDERS.map((folder) => folder.replaceAll('*', '[^/]+')).join('|')})/(?:.+/)?(?:${SNIPPET_FILE_NAMES.join(
         '|',
     ).replaceAll('.', '\\.')})$`,
@@ -52,7 +52,7 @@ const SNIPPET_FILE = new RegExp(
  * snapshot.
  */
 export function snippetFolderOf(filePath: string): string | null {
-    return FIXTURE_PATH_REGEX.test(filePath) ? null : (SNIPPET_FILE.exec(filePath)?.[1] ?? null);
+    return FIXTURE_PATH_REGEX.test(filePath) ? null : (SNIPPET_FILE_REGEX.exec(filePath)?.[1] ?? null);
 }
 
 const isScriptOrTemplateFile = isSourceFile(/(?<!\.spec|\.d)\.(?:js|ts|vue|html\.twig)$/);

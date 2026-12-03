@@ -247,7 +247,7 @@ export default {
 
             // @deprecated tag:v6.8.0 - Will be removed, `loadSalesChannels()` is replaced by `buildSelectedSalesChannelsCollection()`
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                // An override may be async, and `silence()` throws on a returned promise.
                 let salesChannelsLoading;
                 Shopware.Feature.silence('V6_8_0_0', () => {
                     salesChannelsLoading = this.loadSalesChannels();

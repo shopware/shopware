@@ -49,6 +49,32 @@ class OrderPromotionPaymentCheckerTest extends TestCase
         static::assertSame([], $repository->searchedCriteria);
     }
 
+    #[DataProvider('invalidPromotionIdProvider')]
+    public function testLineItemWithoutAValidPromotionIdDoesNotLoadPromotions(mixed $promotionId): void
+    {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId(Uuid::randomHex());
+        $lineItem->setPayload(['promotionId' => $promotionId]);
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setLineItems(new OrderLineItemCollection([$lineItem]));
+
+        $repository = new StaticEntityRepository([], new PromotionDefinition());
+
+        static::assertTrue((new OrderPromotionPaymentChecker($repository))->isPaymentChangeable($order, Context::createDefaultContext()));
+        static::assertSame([], $repository->searchedCriteria);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidPromotionIdProvider(): iterable
+    {
+        yield 'promotion id that is not a uuid' => ['not-a-uuid'];
+        yield 'promotion id that is not a string' => [42];
+    }
+
     public function testLoadsTheRulesOfTheOrderPromotions(): void
     {
         $promotion = self::createPromotion(new AndRule());

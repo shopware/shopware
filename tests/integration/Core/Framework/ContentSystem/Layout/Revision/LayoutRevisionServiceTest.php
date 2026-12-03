@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 /**
  * @internal
@@ -35,6 +36,7 @@ use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 #[Package('framework')]
 class LayoutRevisionServiceTest extends TestCase
 {
+    use ClockSensitiveTrait;
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
@@ -48,7 +50,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestDox('a draft records the admin user who created it, and a revision the one whose draft first published it')]
+    #[TestDox('records the admin user who created a draft, and on a revision the one whose draft first published it')]
     public function testDraftAndPublicationRecordTheAdminUser(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -76,7 +78,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($restorer, $history->revision($initial)?->publishedBy);
     }
 
-    #[TestDox('deleting an admin user keeps their drafts and revisions and forgets who created and published them')]
+    #[TestDox('keeps the drafts and revisions of a deleted admin user and forgets who created and published them')]
     public function testDeletingTheUserClearsTheAuthorship(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -85,6 +87,11 @@ class LayoutRevisionServiceTest extends TestCase
         $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head, $this->asUser($user));
         $kept = $this->service->createDraft($layoutId, $this->asUser($user));
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->asUser($user));
+        static::assertSame($user, $this->service->listDrafts($layoutId)[0]->createdBy);
+        $authored = $this->graph($layoutId)->revision($saved['revision']->id);
+        static::assertNotNull($authored);
+        static::assertSame($user, $authored->createdBy);
+        static::assertSame($user, $authored->publishedBy);
 
         static::getContainer()->get(Connection::class)->delete('user', ['id' => Uuid::fromHexToBytes($user)]);
 
@@ -96,7 +103,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertNull($published->publishedBy);
     }
 
-    #[TestDox('the first adoption dates the layout column from its last write, not from the layout creation')]
+    #[TestDox('dates the first adoption of the layout column from its last write, not from the layout creation')]
     public function testFirstAdoptionDatesTheColumnFromItsLastWrite(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -114,7 +121,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame('2026-06-01 12:00:00', $revision->lastLiveAt?->format('Y-m-d H:i:s'));
     }
 
-    #[TestDox('the first write adopts the layout column as the single live revision, however often it is written')]
+    #[TestDox('adopts the layout column on the first write as the single live revision, however often it is written')]
     public function testFirstWriteAdoptsTheLayoutColumn(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -131,7 +138,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertNull($adopted->publishedAt);
     }
 
-    #[TestDox('publishing a draft writes its head to the layout column, moves the live pointer and removes the draft')]
+    #[TestDox('writes the head of a published draft to the layout column, moves the live pointer onto it and removes the draft')]
     public function testPublishingADraft(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -147,7 +154,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame([], $this->service->listDrafts($layoutId));
     }
 
-    #[TestDox('publishing a head the caller has not seen fails without writing and keeps the draft')]
+    #[TestDox('rejects publishing a head the caller has not seen without writing and keeps the draft')]
     public function testPublishingAStaleHeadConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -162,7 +169,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertCount(1, $this->service->listDrafts($layoutId));
     }
 
-    #[TestDox('publishing a draft fails without writing once another draft went live after it was opened')]
+    #[TestDox('rejects publishing a draft without writing once another draft went live after it was opened')]
     public function testPublishingAStaleDraftConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -181,7 +188,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertCount(1, $this->service->listDrafts($layoutId));
     }
 
-    #[TestDox('a layout write that bypasses publishing becomes the live revision, so a draft opened before it cannot revert it')]
+    #[TestDox('adopts a layout write that bypasses publishing as the live revision, dated at its adoption, so a draft opened before it cannot revert it')]
     public function testDirectLayoutWriteIsAdopted(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -190,10 +197,19 @@ class LayoutRevisionServiceTest extends TestCase
         $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
 
         $this->repository()->update([['id' => $layoutId, 'layout' => $this->tree(['direct'])]], $this->context);
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `content_layout` SET `updated_at` = :updatedAt WHERE `id` = :id',
+            ['updatedAt' => '2025-01-01 00:00:00.000', 'id' => Uuid::fromHexToBytes($layoutId)],
+        );
+        static::mockTime(new \DateTimeImmutable('2026-06-01 12:00:00', new \DateTimeZone('UTC')));
 
         $adopted = $this->service->createDraft($layoutId, $this->context)->base;
+        $revision = $this->graph($layoutId)->revision($adopted);
+        static::assertNotNull($revision);
         static::assertNotSame($initial, $adopted);
-        static::assertSame($initial, $this->graph($layoutId)->revision($adopted)?->parent);
+        static::assertSame($initial, $revision->parent);
+        static::assertSame('2026-06-01 12:00:00', $revision->createdAt->format('Y-m-d H:i:s'));
+        static::assertSame('2026-06-01 12:00:00', $revision->lastLiveAt?->format('Y-m-d H:i:s'));
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
@@ -203,7 +219,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($adopted, $this->graph($layoutId)->live);
     }
 
-    #[TestDox('a write replacing the live revision it names records the written tree as the live revision, and the replaced one, never published, is compacted away')]
+    #[TestDox('records the written tree as the live revision when a write replaces the live revision it names, and compacts the replaced one away since it was never published')]
     public function testWriteRecordsTheWrittenTreeAsTheNewLiveRevision(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -224,7 +240,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($history->live, $this->service->liveRevisionId($layoutId));
     }
 
-    #[TestDox('a write naming a live revision that is no longer live conflicts and writes nothing')]
+    #[TestDox('rejects a write naming a live revision that is no longer live and writes nothing')]
     public function testWriteWithAStaleLiveRevisionConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -238,7 +254,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['first'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('a write without a live revision creates the layout and records its first revision, and conflicts on an existing layout')]
+    #[TestDox('creates the layout and records its first revision on a write without a live revision, and rejects that write for an existing layout')]
     public function testWriteWithoutALiveRevisionCreatesTheLayout(): void
     {
         $layoutId = Uuid::randomHex();
@@ -255,7 +271,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('a write of several layouts commits all or nothing')]
+    #[TestDox('commits a write of several layouts all or nothing')]
     public function testWriteOfSeveralLayoutsIsAtomic(): void
     {
         $first = $this->createLayout(['first']);
@@ -273,7 +289,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['first'], $this->liveIds($first));
     }
 
-    #[TestDox('a live write after a draft was opened makes publishing that draft conflict')]
+    #[TestDox('rejects publishing a draft opened before a live write')]
     public function testPublishingADraftOpenedBeforeALiveWriteConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -288,7 +304,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('the live revision id of a column a system-scope write changed is the id the next write adopts it under')]
+    #[TestDox('names the column a system-scope write changed by the revision id the next write adopts it under')]
     public function testLiveRevisionIdNamesTheColumnBeforeItIsAdopted(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -305,7 +321,7 @@ class LayoutRevisionServiceTest extends TestCase
         )));
     }
 
-    #[TestDox('a head the write gate changes on publishing goes live as the column holds it, predicted before the write, so the next write adopts nothing')]
+    #[TestDox('publishes a head the write gate changes as the column holds it, so the next write adopts nothing')]
     public function testPublishingAHeadTheWriteGateChangesPublishesTheColumn(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -323,15 +339,11 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($draft->head, $live->parent);
         static::assertSame($publisher, $live->publishedBy);
         static::assertEquals($headLastLive, $history->revision($draft->head)?->lastLiveAt);
-        $checksum = static::getContainer()->get(Connection::class)->fetchOne(
-            'SELECT SHA2(`layout`, 256) FROM `content_layout` WHERE `id` = :id',
-            ['id' => Uuid::fromHexToBytes($layoutId)],
-        );
-        static::assertNotSame(Uuid::fromStringToHex('content-layout-revision:' . $layoutId . ':' . $checksum), $live->id, 'The column was adopted after the write instead of predicted before it.');
+        static::assertEquals(static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $live->id), $this->liveLayout($layoutId));
         static::assertSame($live->id, $this->service->createDraft($layoutId, $this->context)->base);
     }
 
-    #[TestDox('a draft opened from an older revision rolls the layout back and the live pointer follows it')]
+    #[TestDox('rolls the layout back by publishing a draft opened from an older revision, and moves the live pointer with it')]
     public function testDraftOpenedFromHistoryCanBePublished(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -349,7 +361,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertCount(2, $history->revisions);
     }
 
-    #[TestDox('publishing a draft opened before a rollback fails without writing, although the draft descends from the restored revision')]
+    #[TestDox('rejects publishing a draft opened before a rollback without writing, although the draft descends from the restored revision')]
     public function testPublishingADraftOpenedBeforeARollbackConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -415,7 +427,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('a draft branched from another draft can be published after it, since live only moved forward into the draft')]
+    #[TestDox('publishes a draft branched from another draft after that one, since live only moved forward into the branch')]
     public function testDraftBranchedFromAnotherDraftCanBePublishedAfterIt(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -432,7 +444,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($branchedSaved['revision']->id, $this->graph($layoutId)->live);
     }
 
-    #[TestDox('a draft branched from another draft\'s head conflicts after that draft when the write gate changed the head on publishing it, since live then moved onto a revision the branch does not contain')]
+    #[TestDox('rejects publishing a draft branched from another draft\'s head after that draft when the write gate changed the head on publishing it, since live then moved onto a revision the branch does not contain')]
     public function testDraftBranchedFromAHeadTheWriteGateChangesConflicts(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -454,10 +466,11 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($branchedHead, $this->service->getDraft($layoutId, $branched->id)['draft']->head);
     }
 
-    #[TestDox('discarding a draft deletes its head and keeps the published revisions')]
+    #[TestDox('deletes the head of a discarded draft and keeps the published revisions')]
     public function testDiscardingADraftDeletesItsRevisions(): void
     {
         $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
         $published = $this->service->createDraft($layoutId, $this->context);
         $publishedSaved = $this->save($layoutId, $published->id, ['published'], $published->head);
         $this->service->publish($layoutId, $published->id, $publishedSaved['draft']->head, $this->context);
@@ -472,10 +485,12 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertCount(2, $history->revisions);
+        static::assertNull($history->revision($second['revision']->id));
+        static::assertNotNull($history->revision($initial));
         static::assertSame($publishedSaved['revision']->id, $history->live);
     }
 
-    #[TestDox('a draft keeps only its head, attached to the revision it started from')]
+    #[TestDox('keeps only the head of a draft, attached to the revision it started from')]
     public function testADraftKeepsOnlyItsHead(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -490,7 +505,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($draft->base, $history->revision($head)?->parent);
     }
 
-    #[TestDox('publishing keeps the 20 most recently live revisions, so an older one can no longer be restored')]
+    #[TestDox('keeps the 20 most recently live revisions on publishing, so an older one can no longer be restored')]
     public function testPublishingKeepsTheLatestPublishedRevisions(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -508,7 +523,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('a revision restored by a rollback counts as recently live, so the publish after the rollback can be undone too')]
+    #[TestDox('counts a revision restored by a rollback as recently live, so the publish after the rollback can be undone too')]
     public function testARollbackRenewsTheRestoredRevision(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -526,7 +541,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('publishing a draft the write gate refuses keeps the draft, the live pointer and the layout column')]
+    #[TestDox('keeps the draft, the live pointer and the layout column when the write gate refuses the published draft')]
     public function testPublishingARefusedDraftKeepsTheDraft(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -552,7 +567,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('the published revisions are the rollback targets, most recently live first, read without adopting a direct write')]
+    #[TestDox('lists the published revisions as rollback targets, most recently live first, without adopting a direct write')]
     public function testPublishedRevisionsListTheRollbackTargets(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -569,6 +584,11 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame([$initial, $saved['revision']->id], array_map(static fn (array $entry): string => $entry['revision']->id, $published));
         static::assertSame([false, false], array_column($published, 'live'), 'The column holds a write no revision records yet.');
         static::assertGreaterThan($published[1]['revision']->liveSequence, $published[0]['revision']->liveSequence);
+    }
+
+    #[TestDox('answers a layout not found for the published revisions of a layout that does not exist')]
+    public function testPublishedRevisionsOfAnUnknownLayoutIsNotFound(): void
+    {
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->publishedRevisions(Uuid::randomHex()));
     }
 
@@ -602,7 +622,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame([$second, $initial], $listed);
     }
 
-    #[TestDox('an open draft keeps the live revision it was opened from beyond the published window, so publishing it still conflicts')]
+    #[TestDox('keeps the revision live when a draft was opened beyond the published window, so publishing the draft still conflicts')]
     public function testAnOpenDraftKeepsItsLiveAtOpenRevision(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -624,7 +644,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('opening a draft from a head another draft has moved past is a revision not found, since compaction deleted it')]
+    #[TestDox('answers a revision not found for opening a draft from a head another draft has moved past, since compaction deleted it')]
     public function testBranchingFromASupersededHeadIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -638,7 +658,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('listing and reading drafts never write: a layout write past publishing is adopted only by the next write')]
+    #[TestDox('lists and reads drafts without writing, so a layout write past publishing is adopted only by the next write')]
     public function testReadingDraftsDoesNotReconcile(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -657,7 +677,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($rowsBefore + 1, $this->revisionRows($layoutId));
     }
 
-    #[TestDox('listing or reading drafts of a layout that does not exist is a layout not found, not an empty answer')]
+    #[TestDox('answers a layout not found, not an empty answer, for listing or reading the drafts of a layout that does not exist')]
     public function testReadingDraftsOfAnUnknownLayoutIsNotFound(): void
     {
         $layoutId = Uuid::randomHex();
@@ -666,7 +686,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, Uuid::randomHex()));
     }
 
-    #[TestDox('reading a draft the layout does not have is a draft not found')]
+    #[TestDox('answers a draft not found for reading a draft the layout does not have')]
     public function testReadingAnUnknownDraftIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -674,7 +694,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, Uuid::randomHex()));
     }
 
-    #[TestDox('a draft of another layout is not found through this layout, whether read, edited, published or discarded')]
+    #[TestDox('finds no draft of another layout through this layout, whether read, edited, published or discarded')]
     public function testAnotherLayoutsDraftIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -692,7 +712,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-b'], $this->liveIds($otherLayoutId));
     }
 
-    #[TestDox('a draft cannot be opened from a revision of another layout')]
+    #[TestDox('refuses to open a draft from a revision of another layout')]
     public function testDraftFromAnotherLayoutsRevisionIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -708,7 +728,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame([], $this->service->listDrafts($layoutId));
     }
 
-    #[TestDox('discarding a draft the layout does not have, or no longer has after publishing it, is a draft not found')]
+    #[TestDox('answers a draft not found for discarding a draft the layout does not have, or no longer has after publishing it')]
     public function testDiscardingAnUnknownOrPublishedDraftIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -719,7 +739,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $draft->id, $draft->head));
     }
 
-    #[TestDox('the revision rows of a layout are removed with the layout')]
+    #[TestDox('removes the revision rows of a layout with the layout')]
     public function testRevisionsAreDeletedWithTheLayout(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -737,7 +757,7 @@ class LayoutRevisionServiceTest extends TestCase
         }
     }
 
-    #[TestDox('appending a revision derives the new tree from the draft head and moves the head onto it')]
+    #[TestDox('derives an appended revision from the draft head and moves the head onto it')]
     public function testAppendRevisionDerivesFromTheHead(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -764,7 +784,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('a stale head is rejected before the new tree is derived')]
+    #[TestDox('rejects a stale head before deriving the new tree')]
     public function testAppendRevisionWithStaleHeadNeverDerives(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -783,7 +803,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('a derived tree that is not well-formed is rejected and leaves the head where it was')]
+    #[TestDox('rejects a derived tree that is not well-formed and leaves the head where it was')]
     public function testAppendRevisionRejectsANonWellFormedDerivedTree(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -988,10 +1008,18 @@ class LayoutRevisionServiceTest extends TestCase
      */
     private function liveIds(string $layoutId): array
     {
+        return array_map(static fn (StoredElement $element): string => $element->id, $this->liveLayout($layoutId));
+    }
+
+    /**
+     * @return list<StoredElement>
+     */
+    private function liveLayout(string $layoutId): array
+    {
         $layout = $this->repository()->search(new Criteria([$layoutId]), $this->context)->getEntities()->first();
         static::assertInstanceOf(ContentLayoutEntity::class, $layout);
 
-        return array_map(static fn (StoredElement $element): string => $element->id, $layout->getLayout());
+        return $layout->getLayout();
     }
 
     /**

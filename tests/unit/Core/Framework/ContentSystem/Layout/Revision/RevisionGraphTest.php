@@ -17,7 +17,7 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(RevisionGraph::class)]
 class RevisionGraphTest extends TestCase
 {
-    #[TestDox('compaction keeps live, the most recently published revisions and what each draft points at, and deletes the rest')]
+    #[TestDox('keeps the live revision, the most recently published ones and the base, head and live-at-open revision of each draft through compaction, and deletes the rest')]
     public function testCompactionKeepsLiveRecentlyPublishedAndDraftRevisions(): void
     {
         $graph = $this->graph(
@@ -40,7 +40,7 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['discarded', 'edit-1', 'p1'], $delete);
     }
 
-    #[TestDox('compaction ranks revisions live within the same millisecond by the order they went live, not by their id')]
+    #[TestDox('ranks revisions live within the same millisecond by the order they went live, not by their id')]
     public function testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence(): void
     {
         $graph = $this->graph(
@@ -55,7 +55,7 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['b'], $graph->compaction(2)['delete']);
     }
 
-    #[TestDox('compaction counts only the latest of consecutive live states no draft published, so they never push a publication out')]
+    #[TestDox('counts only the latest of consecutive live states no draft published, so they never push a publication out of the history')]
     public function testCompactionCollapsesConsecutiveUnpublishedLiveStates(): void
     {
         $graph = $this->graph(
@@ -72,7 +72,7 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['l2'], $graph->compaction(4)['delete']);
     }
 
-    #[TestDox('compaction re-parents a survivor onto no revision when every ancestor it had is deleted')]
+    #[TestDox('re-parents a survivor onto no revision when compaction deletes every ancestor it had')]
     public function testCompactionReparentsOntoNothingWhenNoAncestorSurvives(): void
     {
         $graph = $this->graph(
@@ -88,7 +88,7 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['p2' => null, 'head' => null], $graph->compaction(1)['reparent']);
     }
 
-    #[TestDox('compaction ranks published revisions by the last time they were live, so a revision restored by a rollback outranks one published after it first went live')]
+    #[TestDox('ranks published revisions by the last time they were live, so a revision restored by a rollback outranks one published after it first went live')]
     public function testCompactionRanksByTheLastTimeLive(): void
     {
         $graph = $this->graph(
@@ -107,7 +107,7 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['p2', 'p3'], $delete);
     }
 
-    #[TestDox('compaction re-parents each survivor onto its nearest surviving ancestor, so ancestry among survivors is unchanged')]
+    #[TestDox('re-parents each survivor of compaction onto its nearest surviving ancestor, so ancestry among survivors is unchanged')]
     public function testCompactionPreservesAncestryAmongSurvivors(): void
     {
         $revisions = [
@@ -150,7 +150,7 @@ class RevisionGraphTest extends TestCase
         }
     }
 
-    #[TestDox('isAncestorOrSelf follows the parent chain of the descendant only')]
+    #[TestDox('finds an ancestor by following the parent chain of the descendant only')]
     public function testIsAncestorOrSelf(): void
     {
         $graph = $this->graph(

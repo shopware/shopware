@@ -86,14 +86,15 @@ class StoredElementListFieldSerializerTest extends TestCase
         static::assertSame([['id' => 'el', 'component' => 'Sw:Block', 'properties' => ['headline' => 'Hi']]], $result['elements']);
     }
 
-    #[TestDox('leaves a non-list layout value untouched')]
-    public function testNormalizeLeavesNonListValueUntouched(): void
+    #[DataProvider('nonListValueProvider')]
+    #[TestDox('leaves $_dataName as the layout value untouched')]
+    public function testNormalizeLeavesNonListValueUntouched(mixed $value): void
     {
         $field = $this->createField();
 
-        $result = $this->serializerWithRealSeeder()->normalize($field, ['elements' => 'not-a-list'], $this->parameters());
+        $result = $this->serializerWithRealSeeder()->normalize($field, ['elements' => $value], $this->parameters());
 
-        static::assertSame(['elements' => 'not-a-list'], $result);
+        static::assertSame(['elements' => $value], $result);
     }
 
     /**
@@ -148,7 +149,7 @@ class StoredElementListFieldSerializerTest extends TestCase
     }
 
     #[TestDox('rejects a forest repeating an element id before any write-boundary pass runs')]
-    public function testNormalizeRejectsADuplicateElementIdBeforeTheBoundary(): void
+    public function testNormalizeRejectsADuplicateElementIdBeforeEveryWriteBoundaryPass(): void
     {
         $calls = [];
         $field = $this->createField();
@@ -165,7 +166,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $exception = $caught;
         }
 
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Expected the tree-global validation step to reject the payload.');
+        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Expected LayoutWriteBoundary to reject the repeated element id.');
         static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
         static::assertSame([], $calls);
     }
@@ -389,7 +390,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         // "slots" carrying an empty list and "style" carrying nothing are both dropped by the canonical shape,
         // which is what distinguishes a codec round trip from passing the raw payload through verbatim.
         $kvPair = new KeyValuePair('elements', [
-            ['id' => 'elem-1', 'component' => 'text', 'properties' => ['headline' => 'Hi'], 'style' => []],
+            ['id' => 'elem-1', 'component' => 'text', 'properties' => ['headline' => 'Hi'], 'slots' => [], 'style' => []],
         ], false);
 
         $result = iterator_to_array(
@@ -560,16 +561,15 @@ class StoredElementListFieldSerializerTest extends TestCase
     {
         $field = $this->createField();
 
-        $json = json_encode([
-            ['id' => 'elem-1', 'component' => 'text', 'properties' => []],
-            ['id' => 'elem-2', 'component' => 'image', 'properties' => []],
-        ], \JSON_THROW_ON_ERROR);
+        $stored = [
+            ['id' => 'elem-1', 'component' => 'text', 'properties' => ['headline' => 'Hi']],
+            ['id' => 'elem-2', 'component' => 'image', 'properties' => ['alt' => 'A cat']],
+        ];
 
-        $result = $this->serializer()->decode($field, $json);
+        $result = $this->serializer()->decode($field, json_encode($stored, \JSON_THROW_ON_ERROR));
 
         static::assertIsArray($result);
-        static::assertContainsOnlyInstancesOf(StoredElement::class, $result);
-        static::assertSame(['elem-1', 'elem-2'], array_map(static fn (StoredElement $e): string => $e->id, $result));
+        static::assertSame($stored, array_map(static fn (StoredElement $e): array => $e->jsonSerialize(), $result));
     }
 
     #[TestDox('decodes an array directly to a stored element list')]
@@ -577,12 +577,12 @@ class StoredElementListFieldSerializerTest extends TestCase
     {
         $field = $this->createField();
 
-        $result = $this->serializer()->decode($field, [
-            ['id' => 'elem-1', 'component' => 'text', 'properties' => []],
-        ]);
+        $stored = [['id' => 'elem-1', 'component' => 'text', 'properties' => ['headline' => 'Hi']]];
+
+        $result = $this->serializer()->decode($field, $stored);
 
         static::assertIsArray($result);
-        static::assertSame(['elem-1'], array_map(static fn (StoredElement $e): string => $e->id, $result));
+        static::assertSame($stored, array_map(static fn (StoredElement $e): array => $e->jsonSerialize(), $result));
     }
 
     #[TestDox('decodes null to null')]
@@ -633,7 +633,7 @@ class StoredElementListFieldSerializerTest extends TestCase
      * pass while the two drifted. What the descriptor itself admits and refuses is StoredTreeConstraintsTest's,
      * and its agreement with decode is StoredTreeShapeConformanceTest's.
      */
-    #[TestDox('hands through the codec constraint descriptor unwrapped when the field is not required')]
+    #[TestDox('hands through the top-level classes of the codec constraint descriptor unwrapped when the field is not required, leaving nested constraints to the descriptor tests')]
     public function testBuildConstraintsReturnsTheCodecDescriptor(): void
     {
         $constraints = $this->serializer()->buildConstraints($this->createField());
@@ -641,12 +641,13 @@ class StoredElementListFieldSerializerTest extends TestCase
         static::assertSame(array_map(get_class(...), $this->treeConstraints()->build()), array_map(get_class(...), $constraints));
     }
 
-    #[TestDox('appends NotBlank to the codec constraint descriptor when the field has the Required flag')]
+    #[TestDox('rejects an empty element list as blank when the field has the Required flag')]
     public function testBuildConstraintsWithRequiredFlagAddsNotBlank(): void
     {
-        $constraints = $this->serializer()->buildConstraints($this->createRequiredField());
+        $violations = $this->validator()->validate([], $this->serializer()->buildConstraints($this->createRequiredField()));
 
-        static::assertSame([...array_map(get_class(...), $this->treeConstraints()->build()), NotBlank::class], array_map(get_class(...), $constraints));
+        static::assertCount(1, $violations);
+        static::assertSame(NotBlank::IS_BLANK_ERROR, $violations->get(0)->getCode());
     }
 
     #[TestDox('rejects a null root element, which the retired per-field graph admitted')]
@@ -696,6 +697,16 @@ class StoredElementListFieldSerializerTest extends TestCase
                 'slots' => [3 => [['id' => 'child-1', 'component' => 'text']]],
             ],
         ];
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function nonListValueProvider(): iterable
+    {
+        yield 'a string' => ['not-a-list'];
+
+        yield 'an associative array' => [['first' => ['id' => 'el', 'component' => 'Sw:Block', 'properties' => []]]];
     }
 
     /**

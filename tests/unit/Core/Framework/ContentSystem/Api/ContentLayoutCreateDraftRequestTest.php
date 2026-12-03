@@ -17,7 +17,7 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(ContentLayoutCreateDraftRequest::class)]
 class ContentLayoutCreateDraftRequestTest extends TestCase
 {
-    #[TestDox('both fields are optional, so an empty body opens an unnamed draft of the live revision')]
+    #[TestDox('accepts an empty body, which opens an unnamed draft of the live revision')]
     public function testBothFieldsAreOptional(): void
     {
         $request = new ContentLayoutCreateDraftRequest();
@@ -27,16 +27,7 @@ class ContentLayoutCreateDraftRequestTest extends TestCase
         static::assertCount(0, Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($request));
     }
 
-    #[TestDox('carries the draft name and the revision to open the draft from')]
-    public function testCarriesTheNameAndTheRevision(): void
-    {
-        $request = new ContentLayoutCreateDraftRequest('Summer campaign', 'revision-1');
-
-        static::assertSame('Summer campaign', $request->name);
-        static::assertSame('revision-1', $request->fromRevisionId);
-    }
-
-    #[DataProvider('invalidNames')]
+    #[DataProvider('invalidNameProvider')]
     #[TestDox('rejects $_dataName')]
     public function testRejectsAnInvalidName(string $name): void
     {
@@ -50,7 +41,7 @@ class ContentLayoutCreateDraftRequestTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function invalidNames(): iterable
+    public static function invalidNameProvider(): iterable
     {
         yield 'an empty name' => [''];
         yield 'a whitespace-only name' => ['   '];

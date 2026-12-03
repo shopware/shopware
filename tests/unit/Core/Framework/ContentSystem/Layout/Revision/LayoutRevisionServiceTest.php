@@ -61,7 +61,7 @@ class LayoutRevisionServiceTest extends TestCase
 
     private const LIVE = 'live';
 
-    #[TestDox('an internal fault of the write boundary on a draft edit propagates instead of being reported as an invalid layout')]
+    #[TestDox('propagates an internal write-boundary fault on a draft edit instead of reporting an invalid layout')]
     public function testAppendRevisionPropagatesAnInternalBoundaryFault(): void
     {
         $fault = ContentSystemException::bindingSpecificationCanonicalizationFailed('Sw:Block', 'unexpanded sugar');
@@ -71,15 +71,19 @@ class LayoutRevisionServiceTest extends TestCase
         $this->appendThroughBoundaryFailing($fault);
     }
 
-    #[TestDox('a draft edit repeating an element id is rejected as an invalid layout structure before the write boundary rebuilds it')]
+    #[TestDox('rejects a draft edit that repeats an element id as an invalid layout structure before any write-boundary pass runs')]
     public function testAppendRevisionRejectsADuplicateElementIdBeforeTheBoundaryPasses(): void
     {
         $reconciler = static::createStub(AttributionReconciler::class);
         $reconciler->method('reconcile')->willThrowException(ContentSystemException::invalidFieldValueType('layout', 'StoredElement', 'string'));
+        $seeder = $this->createMock(LayoutDefaultSeeder::class);
+        $seeder->expects($this->never())->method('seed');
+        $styleOptions = $this->createMock(AbstractContentSystemStyleOptionRegistry::class);
+        $styleOptions->expects($this->never())->method('all');
         $events = [];
 
         try {
-            $this->service($reconciler, $this->observedRowLock($events), $this->store($events))->appendRevision(
+            $this->service($reconciler, $this->observedRowLock($events), $this->store($events), seeder: $seeder, styleOptions: $styleOptions)->appendRevision(
                 self::LAYOUT_ID,
                 self::DRAFT_ID,
                 self::HEAD,
@@ -95,7 +99,7 @@ class LayoutRevisionServiceTest extends TestCase
         }
     }
 
-    #[TestDox('a client defect the write boundary finds on a draft edit is rejected as an invalid layout write')]
+    #[TestDox('rejects a client defect the write boundary finds on a draft edit as an invalid layout write')]
     public function testAppendRevisionRejectsABoundaryClientDefect(): void
     {
         $defect = ContentSystemException::invalidFieldValueType('layout', 'StoredElement', 'string');
@@ -110,10 +114,11 @@ class LayoutRevisionServiceTest extends TestCase
 
     /**
      * @param \Closure(LayoutRevisionService): mixed $operation
+     * @param list<string> $accesses
      */
-    #[DataProvider('graphOperations')]
-    #[TestDox('$_dataName reads the live state and writes the revision graph only inside the layout row lock')]
-    public function testRunsInsideTheRowLock(\Closure $operation, string $write): void
+    #[DataProvider('graphOperationProvider')]
+    #[TestDox('reads the live state, the draft and the revision graph and writes the graph only inside the layout row lock when $_dataName')]
+    public function testRunsInsideTheRowLock(\Closure $operation, array $accesses): void
     {
         $events = [];
 
@@ -122,12 +127,14 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame('enter', array_shift($events));
         static::assertSame('publication', array_shift($events));
         static::assertSame('commit', array_pop($events));
-        static::assertContains($write, $events);
+        foreach ($accesses as $access) {
+            static::assertContains($access, $events);
+        }
         static::assertNotContains('enter', $events);
         static::assertNotContains('commit', $events);
     }
 
-    #[TestDox('publishing invalidates the layout cache once the row lock transaction has committed')]
+    #[TestDox('invalidates the layout cache on publishing once the row lock transaction has committed')]
     public function testPublishingInvalidatesTheLayoutCacheAfterTheCommit(): void
     {
         $events = [];
@@ -143,7 +150,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame('invalidate ' . ContentSection::MAIN->buildLayoutTag(self::LAYOUT_ID), $events[\count($events) - 1]);
     }
 
-    #[TestDox('publishing moves the live pointer before the DAL write, so a deadlock on the live index is still retried')]
+    #[TestDox('moves the live pointer before the DAL write on publishing, so a deadlock on the live index is still retried')]
     public function testPublishingMovesTheLivePointerBeforeTheDalWrite(): void
     {
         $events = [];
@@ -156,32 +163,34 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertContains('moveLivePointer', \array_slice($events, 0, $update));
     }
 
-    #[TestDox('a publish whose head the write boundary changes moves the live pointer once, before the DAL write, onto the predicted revision')]
+    #[TestDox('moves the live pointer once, before the DAL write, onto the predicted revision when the write boundary changes the published head')]
     public function testDivergentPublishMovesOntoThePredictedRevision(): void
     {
-        $moves = [];
-        $recorded = [];
         $inserted = [];
         $reconciler = static::createStub(AttributionReconciler::class);
         $reconciler->method('reconcile')->willReturn([StoredElementBuilder::create('Sw:Block', 'seeded')->build()]);
         $events = [];
 
-        $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $moves, $recorded, $inserted))
+        $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $events, $inserted), null, $this->observedRepository($events))
             ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
 
         static::assertCount(1, $inserted);
         $predicted = $inserted[0]['revision'];
         static::assertSame(self::HEAD, $predicted->parent);
         static::assertSame(['seeded'], array_map(static fn (StoredElement $element): string => $element->id, $inserted[0]['tree']));
-        static::assertSame([[$predicted->id, self::LIVE]], $moves);
-        static::assertSame([$predicted->id], $recorded);
+        static::assertSame([
+            'enter',
+            'insertRevision ' . $predicted->id,
+            'moveLivePointer ' . $predicted->id . ' from ' . self::LIVE,
+            'update',
+            'recordLive ' . $predicted->id,
+            'commit',
+        ], $events);
     }
 
-    #[TestDox('an internal fault of the write boundary while predicting the published revision propagates and moves no live pointer')]
+    #[TestDox('propagates an internal write-boundary fault while predicting the published revision and moves no live pointer')]
     public function testPublishPropagatesAnInternalBoundaryFault(): void
     {
-        $moves = [];
-        $recorded = [];
         $inserted = [];
         $fault = ContentSystemException::bindingSpecificationCanonicalizationFailed('Sw:Block', 'unexpanded sugar');
         $reconciler = static::createStub(AttributionReconciler::class);
@@ -189,39 +198,43 @@ class LayoutRevisionServiceTest extends TestCase
         $events = [];
 
         try {
-            $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $moves, $recorded, $inserted))
+            $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $events, $inserted), null, $this->observedRepository($events))
                 ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
             static::fail('Expected the internal fault to propagate.');
         } catch (ContentSystemException $exception) {
             static::assertSame($fault, $exception);
         }
 
-        static::assertSame([], $moves);
-        static::assertSame([], $inserted);
+        static::assertSame(['enter'], $events);
     }
 
-    #[TestDox('a column that still differs from the predicted revision after the write is adopted, and only it is recorded as published')]
+    #[TestDox('adopts a column that still differs from the predicted revision after the write, and records only it as published')]
     public function testMispredictedPublishAdoptsTheColumn(): void
     {
-        $moves = [];
-        $recorded = [];
         $inserted = [];
         $events = [];
 
-        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->publishingStore('checksum', $moves, $recorded, $inserted))
+        $this->service(static::createStub(AttributionReconciler::class), $this->observedRowLock($events), $this->publishingStore('checksum', $events, $inserted), null, $this->observedRepository($events))
             ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
 
         $adopted = Uuid::fromStringToHex('content-layout-revision:' . self::LAYOUT_ID . ':checksum');
         static::assertSame([], $inserted);
-        static::assertSame([[self::HEAD, self::LIVE], [$adopted, self::HEAD]], $moves);
-        static::assertSame([$adopted], $recorded);
+        static::assertSame([
+            'enter',
+            'moveLivePointer ' . self::HEAD . ' from ' . self::LIVE,
+            'update',
+            'adoptLayoutColumn ' . $adopted . ' onto ' . self::HEAD,
+            'moveLivePointer ' . $adopted . ' from ' . self::HEAD,
+            'recordLive ' . $adopted,
+            'commit',
+        ], $events);
     }
 
-    public static function graphOperations(): \Generator
+    public static function graphOperationProvider(): \Generator
     {
         yield 'creating a draft' => [
             static fn (LayoutRevisionService $service): LayoutDraft => $service->createDraft(self::LAYOUT_ID, Context::createDefaultContext()),
-            'saveDraft',
+            ['graph', 'saveDraft'],
         ];
 
         yield 'editing a draft' => [
@@ -232,17 +245,17 @@ class LayoutRevisionServiceTest extends TestCase
                 static fn (): StoredTree => new StoredTree([StoredElementBuilder::create('Sw:Block', 'el')->build()]),
                 Context::createDefaultContext(),
             ),
-            'insertRevision',
+            ['draft', 'tree', 'insertRevision', 'graph'],
         ];
 
         yield 'publishing a draft' => [
             static fn (LayoutRevisionService $service) => $service->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext()),
-            'recordLive',
+            ['draft', 'graph', 'tree', 'recordLive'],
         ];
 
         yield 'discarding a draft' => [
             static fn (LayoutRevisionService $service) => $service->discardDraft(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD),
-            'deleteDraft',
+            ['draft', 'deleteDraft', 'graph'],
         ];
     }
 
@@ -299,15 +312,15 @@ class LayoutRevisionServiceTest extends TestCase
     }
 
     /**
-     * A draft whose empty head is not live yet, with the column after the DAL write diverging by `$checksum`.
+     * A draft whose empty head is not live yet, with the column after the DAL write diverging by `$checksum`. Records
+     * every write to the revision graph that publishing makes, except compaction's.
      *
-     * @param list<array{0: string, 1: ?string}> $moves
-     * @param list<string> $recorded
+     * @param list<string> $events
      * @param list<array{revision: LayoutRevision, tree: list<StoredElement>}> $inserted
      */
-    private function publishingStore(?string $checksum, array &$moves, array &$recorded, array &$inserted): LayoutRevisionStore
+    private function publishingStore(?string $checksum, array &$events, array &$inserted): LayoutRevisionStore
     {
-        $now = new \DateTimeImmutable();
+        $now = new \DateTimeImmutable('2026-01-01 00:00:00');
 
         $store = static::createStub(LayoutRevisionStore::class);
         $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
@@ -315,27 +328,31 @@ class LayoutRevisionServiceTest extends TestCase
         $store->method('tree')->willReturn([]);
         $store->method('divergentLayoutChecksum')->willReturn($checksum);
         $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
-        $store->method('insertRevision')->willReturnCallback(static function (string $layoutId, LayoutRevision $revision, array $tree) use (&$inserted): void {
+        $store->method('insertRevision')->willReturnCallback(static function (string $layoutId, LayoutRevision $revision, array $tree) use (&$events, &$inserted): void {
+            $events[] = 'insertRevision ' . $revision->id;
             $inserted[] = ['revision' => $revision, 'tree' => $tree];
         });
-        $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$moves): void {
-            $moves[] = [$revisionId, $previous];
+        $store->method('adoptLayoutColumn')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $parentId) use (&$events): void {
+            $events[] = 'adoptLayoutColumn ' . $revisionId . ' onto ' . $parentId;
         });
-        $store->method('recordLive')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
-            $recorded[] = $revisionId;
+        $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$events): void {
+            $events[] = 'moveLivePointer ' . $revisionId . ' from ' . $previous;
+        });
+        $store->method('recordLive')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$events): void {
+            $events[] = 'recordLive ' . $revisionId;
         });
 
         return $store;
     }
 
     /**
-     * Records the read of the live state and every write to the revision graph.
+     * Records the reads of the live state, the draft, its tree and the graph, and every write to the revision graph.
      *
      * @param list<string> $events
      */
     private function store(array &$events): LayoutRevisionStore
     {
-        $now = new \DateTimeImmutable();
+        $now = new \DateTimeImmutable('2026-01-01 00:00:00');
         $record = static function (string $event) use (&$events): void {
             $events[] = $event;
         };
@@ -346,12 +363,24 @@ class LayoutRevisionServiceTest extends TestCase
 
             return ['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => ''];
         });
-        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, 0, $now, null, $now));
-        $store->method('tree')->willReturn([]);
-        $store->method('graph')->willReturn(new RevisionGraph([
-            self::LIVE => new LayoutRevision(self::LIVE, null, $now, null),
-            self::HEAD => new LayoutRevision(self::HEAD, self::LIVE, $now, null),
-        ], [], self::LIVE));
+        $store->method('draft')->willReturnCallback(static function () use ($record, $now): LayoutDraft {
+            $record('draft');
+
+            return new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, 0, $now, null, $now);
+        });
+        $store->method('tree')->willReturnCallback(static function () use ($record): array {
+            $record('tree');
+
+            return [];
+        });
+        $store->method('graph')->willReturnCallback(static function () use ($record, $now): RevisionGraph {
+            $record('graph');
+
+            return new RevisionGraph([
+                self::LIVE => new LayoutRevision(self::LIVE, null, $now, null),
+                self::HEAD => new LayoutRevision(self::HEAD, self::LIVE, $now, null),
+            ], [], self::LIVE);
+        });
 
         foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'moveLivePointer', 'recordLive', 'reparent', 'deleteRevisions'] as $write) {
             $store->method($write)->willReturnCallback(static fn () => $record($write));
@@ -363,13 +392,24 @@ class LayoutRevisionServiceTest extends TestCase
     /**
      * @param EntityRepository<ContentLayoutCollection>|null $repository
      */
-    private function service(AttributionReconciler $reconciler, LayoutRowLock $rowLock, LayoutRevisionStore $store, ?CacheInvalidator $cacheInvalidator = null, ?EntityRepository $repository = null): LayoutRevisionService
-    {
-        $seeder = static::createStub(LayoutDefaultSeeder::class);
-        $seeder->method('seed')->willReturnArgument(0);
+    private function service(
+        AttributionReconciler $reconciler,
+        LayoutRowLock $rowLock,
+        LayoutRevisionStore $store,
+        ?CacheInvalidator $cacheInvalidator = null,
+        ?EntityRepository $repository = null,
+        ?LayoutDefaultSeeder $seeder = null,
+        ?AbstractContentSystemStyleOptionRegistry $styleOptions = null,
+    ): LayoutRevisionService {
+        if ($seeder === null) {
+            $seeder = static::createStub(LayoutDefaultSeeder::class);
+            $seeder->method('seed')->willReturnArgument(0);
+        }
 
-        $styleOptions = static::createStub(AbstractContentSystemStyleOptionRegistry::class);
-        $styleOptions->method('all')->willReturn([]);
+        if ($styleOptions === null) {
+            $styleOptions = static::createStub(AbstractContentSystemStyleOptionRegistry::class);
+            $styleOptions->method('all')->willReturn([]);
+        }
 
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);
 

@@ -30,7 +30,7 @@ class ContentLayoutDraftControllerTest extends TestCase
 
     private const BASE_URL = '/api/_action/content-system/layout/';
 
-    #[TestDox('a draft is created, edited through a mutation route, listed, read and published')]
+    #[TestDox('creates a draft, edits it through a mutation route, lists, reads and publishes it')]
     public function testDraftRoundTrip(): void
     {
         $layoutId = $this->createLayout();
@@ -40,11 +40,7 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertIsString($draft['createdById']);
         static::assertSame($draft['baseRevisionId'], $draft['liveAtOpenRevisionId']);
 
-        $edited = $this->json('POST', $layoutId . '/remove-element', [
-            'elementId' => 'other',
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
-        ]);
+        $edited = $this->removeElement($layoutId, $draft);
         static::assertSame($draft['id'], $edited['draft']['id']);
         static::assertSame(['live'], array_column($edited['layout'], 'id'));
 
@@ -65,28 +61,38 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
     }
 
-    #[TestDox('the published revisions list the rollback targets, and a draft opened from one restores it')]
-    public function testPublishedRevisionsAreRollbackTargets(): void
+    #[TestDox('lists the published revisions newest first, flags the live one and answers the declared fields')]
+    public function testPublishedRevisionsListNewestFirstWithTheLiveFlag(): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
-        $edited = $this->json('POST', $layoutId . '/remove-element', [
-            'elementId' => 'other',
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
-        ]);
+        $edited = $this->removeElement($layoutId, $draft);
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', [
             'draftId' => $draft['id'],
             'expectedHeadRevisionId' => $edited['draft']['headRevisionId'],
         ]);
 
         $revisions = $this->json('GET', $layoutId . '/published-revisions')['revisions'];
+
         static::assertSame([$edited['draft']['headRevisionId'], $draft['baseRevisionId']], array_column($revisions, 'id'));
         static::assertSame([true, false], array_column($revisions, 'live'));
-        static::assertSame(
+        static::assertEqualsCanonicalizing(
             ['id', 'live', 'createdAt', 'createdById', 'publishedAt', 'publishedById', 'lastLiveAt'],
             array_keys($revisions[0]),
         );
+    }
+
+    #[TestDox('restores a published revision by publishing a draft opened from it')]
+    public function testADraftOpenedFromAPublishedRevisionRestoresIt(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
+        $edited = $this->removeElement($layoutId, $draft);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', [
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $edited['draft']['headRevisionId'],
+        ]);
+        $revisions = $this->json('GET', $layoutId . '/published-revisions')['revisions'];
 
         $rollback = $this->json('POST', $layoutId . '/create-draft', ['fromRevisionId' => $revisions[1]['id']])['draft'];
         static::assertSame($revisions[1]['id'], $rollback['baseRevisionId']);
@@ -100,7 +106,7 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame($draft['baseRevisionId'], $this->json('GET', $layoutId . '/published-revisions')['revisions'][0]['id']);
     }
 
-    #[TestDox('the published revisions of an unknown layout answer 404')]
+    #[TestDox('answers 404 for the published revisions of an unknown layout')]
     public function testPublishedRevisionsOfAnUnknownLayoutAreNotFound(): void
     {
         $this->getBrowser()->jsonRequest('GET', self::BASE_URL . Uuid::randomHex() . '/published-revisions');
@@ -108,15 +114,16 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([ContentSystemException::CONTENT_LAYOUT_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
     }
 
-    #[TestDox('a discarded draft is gone and the live layout is untouched')]
+    #[TestDox('discards an edited draft without publishing its head')]
     public function testDiscardDraft(): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
+        $edited = $this->removeElement($layoutId, $draft)['draft'];
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
             'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
+            'expectedHeadRevisionId' => $edited['headRevisionId'],
         ]);
         static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
 
@@ -124,16 +131,12 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('discarding a head the client has not seen answers 409 and keeps the draft')]
+    #[TestDox('rejects discarding a head the client has not seen with a 409 and keeps the draft')]
     public function testDiscardWithAStaleHeadConflicts(): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
-        $edited = $this->json('POST', $layoutId . '/remove-element', [
-            'elementId' => 'other',
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
-        ])['draft'];
+        $edited = $this->removeElement($layoutId, $draft)['draft'];
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
             'draftId' => $draft['id'],
@@ -144,16 +147,12 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([$edited['headRevisionId']], array_column($this->json('GET', $layoutId . '/drafts')['drafts'], 'headRevisionId'));
     }
 
-    #[TestDox('publishing a head the client has not seen answers 409 without writing')]
+    #[TestDox('rejects publishing a head the client has not seen with a 409, keeping the draft and the live layout')]
     public function testPublishWithAStaleHeadConflicts(): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
-        $this->json('POST', $layoutId . '/remove-element', [
-            'elementId' => 'other',
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
-        ]);
+        $edited = $this->removeElement($layoutId, $draft)['draft'];
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', [
             'draftId' => $draft['id'],
@@ -163,10 +162,11 @@ class ContentLayoutDraftControllerTest extends TestCase
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_CONFLICT, $response->getStatusCode());
         static::assertStringContainsString(ContentSystemException::LAYOUT_VERSION_CONFLICT, (string) $response->getContent());
+        static::assertSame([$edited['headRevisionId']], array_column($this->json('GET', $layoutId . '/drafts')['drafts'], 'headRevisionId'));
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('an unknown draft answers 404')]
+    #[TestDox('answers 404 for an unknown draft')]
     public function testUnknownDraftIsNotFound(): void
     {
         $layoutId = $this->createLayout();
@@ -178,7 +178,7 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertStringContainsString(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, (string) $response->getContent());
     }
 
-    #[TestDox('publishing without the head token is a client error')]
+    #[TestDox('rejects publishing without the head token with a 400')]
     public function testPublishWithoutExpectedHeadIsABadRequest(): void
     {
         $layoutId = $this->createLayout();
@@ -190,8 +190,8 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
     }
 
-    #[DataProvider('draftRoutes')]
-    #[TestDox('$_dataName with an upper-case draft id is a 400, not a missing draft')]
+    #[DataProvider('draftRouteProvider')]
+    #[TestDox('rejects $_dataName with an upper-case draft id as a 400, not a missing draft')]
     public function testUpperCaseDraftIdIsABadRequest(string $route): void
     {
         $layoutId = $this->createLayout();
@@ -210,13 +210,13 @@ class ContentLayoutDraftControllerTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function draftRoutes(): iterable
+    public static function draftRouteProvider(): iterable
     {
         yield 'discarding a draft' => ['discard-draft'];
         yield 'publishing a draft' => ['publish-draft'];
     }
 
-    #[TestDox('a body field the draft route does not declare is a client error, not silently ignored')]
+    #[TestDox('rejects a body field the draft route does not declare with a 400 instead of ignoring it')]
     public function testUnknownBodyFieldIsABadRequest(): void
     {
         $layoutId = $this->createLayout();
@@ -227,7 +227,7 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
     }
 
-    #[TestDox('a non-string fromRevisionId is a client error instead of a draft of the live revision')]
+    #[TestDox('rejects a non-string fromRevisionId with a 400 instead of opening a draft of the live revision')]
     public function testNonStringFromRevisionIdIsABadRequest(): void
     {
         $layoutId = $this->createLayout();
@@ -238,7 +238,7 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
     }
 
-    #[TestDox('an unknown fromRevisionId answers 404')]
+    #[TestDox('answers 404 for an unknown fromRevisionId')]
     public function testUnknownFromRevisionIdIsNotFound(): void
     {
         $layoutId = $this->createLayout();
@@ -248,8 +248,8 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
     }
 
-    #[DataProvider('invalidDraftNames')]
-    #[TestDox('a draft name the draft table cannot hold meaningfully is a client error')]
+    #[DataProvider('invalidDraftNameProvider')]
+    #[TestDox('rejects a draft name the draft table cannot hold meaningfully with a 400')]
     public function testInvalidDraftNameIsABadRequest(string $name): void
     {
         $layoutId = $this->createLayout();
@@ -263,15 +263,15 @@ class ContentLayoutDraftControllerTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function invalidDraftNames(): iterable
+    public static function invalidDraftNameProvider(): iterable
     {
         yield 'an empty name is blank' => [''];
         yield 'a whitespace-only name is blank after trimming' => ['   '];
         yield 'a name longer than the 255-character column' => [str_repeat('a', 256)];
     }
 
-    #[DataProvider('writingRoutes')]
-    #[TestDox('$_dataName requires the update privilege and changes nothing without it')]
+    #[DataProvider('writingRouteProvider')]
+    #[TestDox('requires the update privilege for $_dataName and changes nothing without it')]
     public function testWritingRouteRequiresTheUpdatePrivilege(string $route, bool $sendsDraft): void
     {
         $layoutId = $this->createLayout();
@@ -291,14 +291,14 @@ class ContentLayoutDraftControllerTest extends TestCase
     /**
      * @return iterable<string, array{string, bool}>
      */
-    public static function writingRoutes(): iterable
+    public static function writingRouteProvider(): iterable
     {
         yield 'creating a draft' => ['create-draft', false];
         yield 'discarding a draft' => ['discard-draft', true];
         yield 'publishing a draft' => ['publish-draft', true];
     }
 
-    #[TestDox('the drafts, a draft and the published revisions can be read with the read privilege alone')]
+    #[TestDox('reads the drafts, a draft and the published revisions with the read privilege alone')]
     public function testReadingRoutesNeedOnlyTheReadPrivilege(): void
     {
         $layoutId = $this->createLayout();
@@ -310,8 +310,8 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame([$draft['baseRevisionId']], array_column($this->json('GET', $layoutId . '/published-revisions')['revisions'], 'id'));
     }
 
-    #[DataProvider('readingRoutes')]
-    #[TestDox('reading $_dataName requires the read privilege')]
+    #[DataProvider('readingRouteProvider')]
+    #[TestDox('requires the read privilege for reading $_dataName')]
     public function testReadingRouteRequiresTheReadPrivilege(string $path): void
     {
         $layoutId = $this->createLayout();
@@ -326,7 +326,7 @@ class ContentLayoutDraftControllerTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function readingRoutes(): iterable
+    public static function readingRouteProvider(): iterable
     {
         yield 'the drafts' => ['/drafts'];
         yield 'a draft' => ['/drafts/{draftId}'];
@@ -379,6 +379,20 @@ class ContentLayoutDraftControllerTest extends TestCase
 
         $detail = json_decode($error['detail'], true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame([$privilege], $detail['missingPrivileges']);
+    }
+
+    /**
+     * @param array<string, mixed> $draft
+     *
+     * @return array<string, mixed>
+     */
+    private function removeElement(string $layoutId, array $draft): array
+    {
+        return $this->json('POST', $layoutId . '/remove-element', [
+            'elementId' => 'other',
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $draft['headRevisionId'],
+        ]);
     }
 
     /**

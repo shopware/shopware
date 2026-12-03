@@ -47,23 +47,23 @@ class PersistedDraftMutationTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestDox('a mutation on a draft appends one revision on the head and leaves the live layout alone')]
+    #[TestDox('appends one revision on the draft head and leaves the live layout alone')]
     public function testMutationAppendsOneRevisionOnTheDraft(): void
     {
         $layoutId = $this->createLayout(['a', 'b']);
         $draft = $this->revisions->createDraft($layoutId, $this->context);
-        $revisionsBefore = $this->revisionRows($layoutId);
+        $revisionsBefore = \count($this->revisionIds($layoutId));
 
         $result = $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context);
 
         static::assertSame($draft->head, $this->parentOf($result->draft->head));
         static::assertSame(['b'], $this->ids($result->mutation->layout->roots));
         static::assertSame(['b'], $this->ids($this->revisions->getDraft($layoutId, $draft->id)['layout']));
-        static::assertSame($revisionsBefore + 1, $this->revisionRows($layoutId));
+        static::assertCount($revisionsBefore + 1, $this->revisionIds($layoutId));
         static::assertSame(['a', 'b'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('consecutive mutations chain their revisions through the head each one returns')]
+    #[TestDox('chains consecutive mutations through the head each one returns and compacts the intermediate revision away')]
     public function testConsecutiveMutationsChainOnTheReturnedHead(): void
     {
         $layoutId = $this->createLayout(['a', 'b', 'c']);
@@ -73,10 +73,11 @@ class PersistedDraftMutationTest extends TestCase
         $second = $this->mutator->mutateDraft($layoutId, $draft->id, $first->draft->head, new RemoveElement('b'), $this->context);
 
         static::assertSame($draft->base, $this->parentOf($second->draft->head), 'compaction re-parents the second head past the first');
+        static::assertNotContains($first->draft->head, $this->revisionIds($layoutId));
         static::assertSame(['c'], $this->ids($second->mutation->layout->roots));
     }
 
-    #[TestDox('a stale head is a version conflict and appends nothing')]
+    #[TestDox('rejects a stale head as a version conflict and leaves the draft head and its revisions unchanged')]
     public function testStaleHeadConflicts(): void
     {
         $layoutId = $this->createLayout(['a', 'b']);
@@ -85,12 +86,13 @@ class PersistedDraftMutationTest extends TestCase
 
         $this->assertFailsWithoutAppending(
             $layoutId,
+            $draft->id,
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
             fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('b'), $this->context),
         );
     }
 
-    #[TestDox('an operation that rejects the edit appends nothing and leaves the head where it was')]
+    #[TestDox('leaves the draft head and its revisions unchanged when the operation rejects the edit')]
     public function testRejectedOperationAppendsNothing(): void
     {
         $layoutId = $this->createLayout(['a']);
@@ -98,14 +100,13 @@ class PersistedDraftMutationTest extends TestCase
 
         $this->assertFailsWithoutAppending(
             $layoutId,
+            $draft->id,
             ContentSystemException::MUTATION_TARGET_NOT_FOUND,
             fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('unknown'), $this->context),
         );
-
-        static::assertSame($draft->head, $this->draft($layoutId, $draft->id)->head);
     }
 
-    #[TestDox('an unknown draft is not found')]
+    #[TestDox('rejects an unknown draft as not found')]
     public function testUnknownDraftIsNotFound(): void
     {
         $layoutId = $this->createLayout(['a']);
@@ -116,35 +117,35 @@ class PersistedDraftMutationTest extends TestCase
         $this->mutator->mutateDraft($layoutId, $draftId, Uuid::randomHex(), new RemoveElement('a'), $this->context);
     }
 
-    #[TestDox('a declared write privilege the caller lacks is a 403 before the draft is touched')]
+    #[TestDox('rejects a caller lacking the declared write privilege with a 403 before the draft is read, so an unknown draft is not reported')]
     public function testDeclaredWritePrivilegeIsRequired(): void
     {
         $layoutId = $this->createLayout(['a']);
-        $draft = $this->revisions->createDraft($layoutId, $this->context);
         $mutation = $this->createMock(LayoutMutation::class);
         $mutation->method('writePrivilege')->willReturn('content_layout:translate');
         $mutation->expects($this->never())->method('apply');
         $source = new AdminApiSource(null);
         $source->setPermissions(['content_layout:read', 'content_layout:update']);
 
-        $revisionsBefore = $this->revisionRows($layoutId);
+        $revisionsBefore = $this->revisionIds($layoutId);
 
         try {
-            $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, $mutation, Context::createDefaultContext($source));
+            $this->mutator->mutateDraft($layoutId, Uuid::randomHex(), Uuid::randomHex(), $mutation, Context::createDefaultContext($source));
             static::fail('Expected the missing translate privilege to be rejected.');
         } catch (MissingPrivilegeException $exception) {
             static::assertSame(ContentSystemException::missingPrivileges(['content_layout:translate'])->getMessage(), $exception->getMessage());
         }
 
-        static::assertSame($revisionsBefore, $this->revisionRows($layoutId));
+        static::assertSame($revisionsBefore, $this->revisionIds($layoutId));
     }
 
     /**
      * @param \Closure(): mixed $operation
      */
-    private function assertFailsWithoutAppending(string $layoutId, string $errorCode, \Closure $operation): void
+    private function assertFailsWithoutAppending(string $layoutId, string $draftId, string $errorCode, \Closure $operation): void
     {
-        $revisionsBefore = $this->revisionRows($layoutId);
+        $headBefore = $this->draft($layoutId, $draftId)->head;
+        $revisionsBefore = $this->revisionIds($layoutId);
 
         try {
             $operation();
@@ -153,7 +154,8 @@ class PersistedDraftMutationTest extends TestCase
             static::assertSame($errorCode, $exception->getErrorCode());
         }
 
-        static::assertSame($revisionsBefore, $this->revisionRows($layoutId));
+        static::assertSame($headBefore, $this->draft($layoutId, $draftId)->head);
+        static::assertSame($revisionsBefore, $this->revisionIds($layoutId));
     }
 
     private function parentOf(string $revisionId): ?string
@@ -166,10 +168,13 @@ class PersistedDraftMutationTest extends TestCase
         return \is_string($parent) ? $parent : null;
     }
 
-    private function revisionRows(string $layoutId): int
+    /**
+     * @return list<string>
+     */
+    private function revisionIds(string $layoutId): array
     {
-        return (int) static::getContainer()->get(Connection::class)->fetchOne(
-            'SELECT COUNT(*) FROM `content_layout_revision` WHERE `content_layout_id` = :id',
+        return static::getContainer()->get(Connection::class)->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `content_layout_revision` WHERE `content_layout_id` = :id ORDER BY `id`',
             ['id' => Uuid::fromHexToBytes($layoutId)],
         );
     }

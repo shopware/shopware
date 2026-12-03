@@ -40,42 +40,52 @@ class LayoutAdmissionParityTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{list<array<string, mixed>>, bool}>
+     * @return iterable<string, array{list<array<string, mixed>>, int}>
      */
-    public static function wellFormednessCases(): iterable
+    public static function wellFormednessCaseProvider(): iterable
     {
-        yield 'a well-formed tree, admitted by both' => [[self::element('a')], false];
+        yield 'a well-formed tree, admitted by both' => [[self::element('a')], 0];
 
-        yield 'a repeated element id, rejected by the write boundary' => [[self::element('twin'), self::element('twin')], true];
+        yield 'a repeated element id, rejected by the write boundary' => [[self::element('twin'), self::element('twin')], 1];
 
         yield 'an unregistered component, rejected by the gate' => [[
             ['id' => 'a', 'component' => 'Sw:Test:DoesNotExist', 'properties' => []],
-        ], true];
+        ], 1];
 
         yield 'an unknown style option, rejected by the constraint descriptor before the gate' => [[
             [...self::element('a'), 'style' => ['no-such-option' => 'x']],
-        ], true];
+        ], 1];
 
         yield 'a property of the wrong type, rejected by the constraint descriptor before the gate' => [[
             ['id' => 'a', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => ['nested' => true]]],
-        ], true];
+        ], 1];
+
+        yield 'two unknown style options, rejected by the constraint descriptor in tree order' => [[
+            [...self::element('b'), 'style' => ['no-such-option' => 'x']],
+            [...self::element('a'), 'style' => ['another-unknown-option' => 'y']],
+        ], 2];
+
+        yield 'two unregistered components, rejected by the gate in tree order' => [[
+            ['id' => 'b', 'component' => 'Sw:Test:DoesNotExist', 'properties' => []],
+            ['id' => 'a', 'component' => 'Sw:Test:AlsoMissing', 'properties' => []],
+        ], 2];
     }
 
     /**
      * @param list<array<string, mixed>> $tree
      */
-    #[DataProvider('wellFormednessCases')]
-    #[TestDox('a draft revision and a layout write reject the same tree for the same reasons: $_dataName')]
-    public function testDraftAndLayoutWriteRejectTheSameTreeAlike(array $tree, bool $rejected): void
+    #[DataProvider('wellFormednessCaseProvider')]
+    #[TestDox('rejects a tree in a draft revision for the same reasons, in the same order, as in a layout write: $_dataName')]
+    public function testDraftAndLayoutWriteRejectTheSameTreeAlike(array $tree, int $reasons): void
     {
         $layoutId = $this->createLayout();
         $draftRejection = $this->draftRejection($layoutId, $tree);
 
         static::assertSame($this->layoutWriteRejection($layoutId, $tree), $draftRejection);
-        static::assertSame($rejected, $draftRejection !== []);
+        static::assertCount($reasons, $draftRejection);
     }
 
-    #[TestDox('a draft revision admits an unresolvable tree that a layout write rejects, since only publishing enforces resolvability')]
+    #[TestDox('admits an unresolvable tree in a draft revision that a layout write rejects, since only publishing enforces resolvability')]
     public function testOnlyTheLayoutWriteEnforcesResolvability(): void
     {
         $layoutId = $this->createLayout();
@@ -110,7 +120,7 @@ class LayoutAdmissionParityTest extends TestCase
                 $violations = [...$violations, ...$this->violations($inner)];
             }
 
-            return $this->sorted($violations);
+            return $violations;
         }
 
         return [];
@@ -130,7 +140,7 @@ class LayoutAdmissionParityTest extends TestCase
         try {
             $service->appendRevision($layoutId, $draft->id, $draft->head, static fn () => $decoded, $this->context);
         } catch (WriteConstraintViolationException $exception) {
-            return $this->sorted($this->violations($exception));
+            return $this->violations($exception);
         }
 
         return [];
@@ -146,18 +156,6 @@ class LayoutAdmissionParityTest extends TestCase
         foreach ($exception->getViolations() as $violation) {
             $violations[] = ['code' => $violation->getCode(), 'path' => $violation->getPropertyPath(), 'message' => (string) $violation->getMessage()];
         }
-
-        return $violations;
-    }
-
-    /**
-     * @param list<array{code: ?string, path: string, message: string}> $violations
-     *
-     * @return list<array{code: ?string, path: string, message: string}>
-     */
-    private function sorted(array $violations): array
-    {
-        usort($violations, static fn (array $a, array $b): int => [$a['path'], $a['code'], $a['message']] <=> [$b['path'], $b['code'], $b['message']]);
 
         return $violations;
     }

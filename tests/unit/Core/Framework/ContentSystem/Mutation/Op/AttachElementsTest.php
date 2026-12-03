@@ -72,7 +72,7 @@ class AttachElementsTest extends TestCase
         ], $op->freshlyScaffolded());
     }
 
-    #[TestDox('applied again, as a retried transaction does, it reports only the last application')]
+    #[TestDox('reports only the last application when applied again, as a retried transaction does')]
     public function testReapplyingReportsOnlyTheLastApplication(): void
     {
         $op = $this->op([new StoredElement('first', 'Sw:Block')], isNewScaffold: true);
@@ -107,10 +107,12 @@ class AttachElementsTest extends TestCase
     #[TestDox('leaves the tree untouched for an empty element list')]
     public function testEmptyListInsertsNothing(): void
     {
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
         $op = $this->op([]);
-        $result = $op->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')]));
 
-        static::assertCount(1, $result->roots);
+        $result = $op->apply($tree);
+
+        static::assertSame($tree, $result);
         static::assertSame([], $op->affected());
     }
 

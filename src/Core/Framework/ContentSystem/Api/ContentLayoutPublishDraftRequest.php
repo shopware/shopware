@@ -9,6 +9,10 @@ use Shopware\Core\Framework\Log\Package;
  * checked through {@see MutationTarget}, so a missing or malformed one answers the same 400 as on the mutation routes.
  *
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Framework\ContentSystem\Api\ContentLayoutDraftControllerTest
  */
 #[Package('framework')]
 final readonly class ContentLayoutPublishDraftRequest

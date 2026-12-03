@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Revision;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -52,6 +53,13 @@ class LayoutRevisionConcurrencyTest extends TestCase
     {
         $this->connection = static::getContainer()->get(Connection::class);
         $this->context = Context::createDefaultContext();
+
+        // The fixed ids are committed outside a test transaction, so a run aborted before tearDown() leaves them behind.
+        $this->connection->executeStatement(
+            'DELETE FROM `content_layout` WHERE `id` IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList([self::FIRST_LAYOUT_ID, self::SECOND_LAYOUT_ID])],
+            ['ids' => ArrayParameterType::BINARY],
+        );
     }
 
     protected function tearDown(): void
@@ -61,7 +69,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
         }
     }
 
-    #[TestDox('the first adoptions of two adjacent layouts do not wait on each other')]
+    #[TestDox('adopts the columns of two adjacent layouts without one first adoption waiting on the other')]
     public function testFirstAdoptionsOfAdjacentLayoutsDoNotWaitOnEachOther(): void
     {
         $this->createLayout(self::FIRST_LAYOUT_ID);
@@ -83,20 +91,23 @@ class LayoutRevisionConcurrencyTest extends TestCase
 
             static::assertSame($draft->liveAtOpen, static::getContainer()->get(LayoutRevisionStore::class)->publication(self::FIRST_LAYOUT_ID)['revisionId'] ?? null);
         } finally {
-            $other->rollBack();
-            $other->close();
-            $this->connection->executeStatement('SET SESSION innodb_lock_wait_timeout = ' . (int) $lockWaitTimeout);
+            try {
+                $other->rollBack();
+                $other->close();
+            } finally {
+                $this->connection->executeStatement('SET SESSION innodb_lock_wait_timeout = ' . (int) $lockWaitTimeout);
+            }
         }
     }
 
-    #[TestDox('a publish that waited on the layout lock sees the layout write committed meanwhile and conflicts')]
+    #[TestDox('rejects a publish that waited on the layout lock, since it sees the layout write committed meanwhile')]
     public function testAPublishThatWaitedSeesTheCommittedWrite(): void
     {
         $layoutId = Uuid::randomHex();
         $this->createLayout($layoutId);
         $draft = $this->service()->createDraft($layoutId, $this->context);
 
-        $writer = $this->writeInAnotherProcess($layoutId, [new StoredElement('meanwhile', TestElementTypeLoader::RESOLVABLE)]);
+        $writer = $this->writeInAnotherProcess($layoutId, [new StoredElement('meanwhile', TestElementTypeLoader::RESOLVABLE)], (int) $this->connection->fetchOne('SELECT CONNECTION_ID()'));
         $writer->start();
         $writer->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'locked'));
 
@@ -110,7 +121,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
         }
 
         static::assertTrue($writer->isSuccessful(), $writer->getErrorOutput());
-        static::assertStringContainsString('waited', $writer->getOutput());
+        static::assertSame("locked\npublish waited\n", $writer->getOutput());
         static::assertStringContainsString('meanwhile', (string) $this->connection->fetchOne(
             'SELECT `layout` FROM `content_layout` WHERE `id` = :id',
             ['id' => Uuid::fromHexToBytes($layoutId)],
@@ -118,11 +129,12 @@ class LayoutRevisionConcurrencyTest extends TestCase
     }
 
     /**
-     * Locks the layout row, writes the column and holds the lock until another transaction waits for it, then commits.
+     * Locks the layout row, writes the column and holds the lock until the session `$waiterConnectionId` waits for a
+     * lock, then commits.
      *
      * @param list<StoredElement> $tree
      */
-    private function writeInAnotherProcess(string $layoutId, array $tree): PhpProcess
+    private function writeInAnotherProcess(string $layoutId, array $tree, int $waiterConnectionId): PhpProcess
     {
         $params = $this->connection->getParams();
         $dsn = \sprintf('mysql:host=%s;port=%d;dbname=%s', $params['host'] ?? '127.0.0.1', $params['port'] ?? 3306, $params['dbname'] ?? '');
@@ -139,10 +151,10 @@ class LayoutRevisionConcurrencyTest extends TestCase
                 $waited = false;
                 for ($i = 0; $i < 200 && !$waited; ++$i) {
                     usleep(50000);
-                    $waited = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")->fetchColumn() > 0;
+                    $waited = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND trx_mysql_thread_id = %d")->fetchColumn() > 0;
                 }
                 $pdo->commit();
-                echo $waited ? "waited\n" : "nobody waited\n";
+                echo $waited ? "publish waited\n" : "publish never waited\n";
                 PHP,
             var_export($dsn, true),
             var_export($params['user'] ?? 'root', true),
@@ -150,6 +162,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
             var_export($layoutId, true),
             var_export($layout, true),
             var_export($layoutId, true),
+            $waiterConnectionId,
         ));
     }
 

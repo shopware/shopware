@@ -45,14 +45,14 @@ class PersistedLayoutMutatorTest extends TestCase
     /**
      * @return iterable<string, array{bool}>
      */
-    public static function targets(): iterable
+    public static function targetProvider(): iterable
     {
         yield 'a live mutation' => [false];
         yield 'a draft mutation' => [true];
     }
 
-    #[DataProvider('targets')]
-    #[TestDox('$_dataName runs the draft pipeline, consumer mirroring included, on the target tree with the layout\'s root source and context')]
+    #[DataProvider('targetProvider')]
+    #[TestDox('runs the draft pipeline, consumer mirroring included, on the target tree of $_dataName with the layout\'s root source and context')]
     public function testRunsThePipelineOnTheTargetTree(bool $draft): void
     {
         $context = Context::createDefaultContext();
@@ -71,8 +71,8 @@ class PersistedLayoutMutatorTest extends TestCase
         $this->mutate($draft, $this->mutator($this->revisions($tree), $registry, $pipeline), $mutation, $context);
     }
 
-    #[DataProvider('targets')]
-    #[TestDox('$_dataName answers the tree the write boundary stored, diagnosed against the layout\'s root context')]
+    #[DataProvider('targetProvider')]
+    #[TestDox('answers the tree the write boundary stored for $_dataName, diagnosed against the layout\'s root context')]
     public function testAnswersTheStoredTree(bool $draft): void
     {
         $mutation = new RemoveElement('block-a');
@@ -93,7 +93,7 @@ class PersistedLayoutMutatorTest extends TestCase
         static::assertSame(['block-b'], $result->affectedElementIds);
     }
 
-    #[TestDox('a live mutation passes the live revision the caller saw and answers the revision it made live')]
+    #[TestDox('passes the live revision the caller saw to the live edit and answers the revision it made live')]
     public function testALiveMutationAnswersTheNewLiveRevision(): void
     {
         $revisions = $this->revisions([new StoredElement('block-a', 'text')]);
@@ -103,7 +103,7 @@ class PersistedLayoutMutatorTest extends TestCase
         static::assertSame('written-revision', $result->liveRevisionId);
     }
 
-    #[TestDox('a derivation the lock retries reports the mutation of the last attempt only')]
+    #[TestDox('reports only the mutation of the last attempt when the lock retries the derivation')]
     public function testARetriedDerivationReportsTheLastAttemptOnly(): void
     {
         $revisions = static::createStub(LayoutRevisionService::class);
@@ -126,14 +126,14 @@ class PersistedLayoutMutatorTest extends TestCase
     /**
      * @return iterable<string, array{?string, bool}>
      */
-    public static function writePrivileges(): iterable
+    public static function writePrivilegeProvider(): iterable
     {
-        yield 'an operation declaring no write privilege writes in the caller\'s scope' => [null, false];
-        yield 'an operation declaring a write privilege its caller holds writes in system scope' => ['content_layout:translate', true];
+        yield 'the caller\'s scope for an operation declaring no write privilege' => [null, false];
+        yield 'system scope for an operation declaring a write privilege its caller holds' => ['content_layout:translate', true];
     }
 
-    #[DataProvider('writePrivileges')]
-    #[TestDox('$_dataName')]
+    #[DataProvider('writePrivilegeProvider')]
+    #[TestDox('writes the live tree in $_dataName')]
     public function testScopesTheLiveWriteByTheDeclaredWritePrivilege(?string $writePrivilege, bool $systemScope): void
     {
         $mutation = $writePrivilege === null ? new RemoveElement('block-a') : $this->privilegedMutation();
@@ -149,8 +149,8 @@ class PersistedLayoutMutatorTest extends TestCase
         $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, $mutation, $this->adminApiContext(['content_layout:translate']));
     }
 
-    #[DataProvider('targets')]
-    #[TestDox('$_dataName by a caller lacking the declared write privilege is a 403 before anything is read or written')]
+    #[DataProvider('targetProvider')]
+    #[TestDox('rejects $_dataName by a caller lacking the declared write privilege with a 403 before anything is read or written')]
     public function testRejectsACallerLackingTheWritePrivilegeFirst(bool $draft): void
     {
         $revisions = $this->createMock(LayoutRevisionService::class);
@@ -164,8 +164,8 @@ class PersistedLayoutMutatorTest extends TestCase
         }
     }
 
-    #[DataProvider('targets')]
-    #[TestDox('$_dataName of a layout that does not exist is not found')]
+    #[DataProvider('targetProvider')]
+    #[TestDox('rejects $_dataName of a layout that does not exist as not found')]
     public function testALayoutThatDoesNotExistIsNotFound(bool $draft): void
     {
         $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound(self::LAYOUT_ID));
@@ -173,7 +173,7 @@ class PersistedLayoutMutatorTest extends TestCase
         $this->mutate($draft, $this->mutator($this->revisions([]), null, null, null, null), new RemoveElement('block-a'), Context::createDefaultContext());
     }
 
-    #[TestDox('a draft mutation answers the moved draft')]
+    #[TestDox('answers the moved draft for a draft mutation')]
     public function testADraftMutationAnswersTheMovedDraft(): void
     {
         $revisions = $this->revisions([new StoredElement('block-a', 'text')]);

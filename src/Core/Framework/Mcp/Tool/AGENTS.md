@@ -273,7 +273,7 @@ Entity tools (`EntitySearchTool`, `EntityReadTool`, and the plugin's `Storefront
 2. Only associations explicitly requested in the criteria are included
 3. Unrequested auto-loaded associations (thumbnails, extensions, translated duplicates) are stripped
 4. The `translated` pseudo-field is always injected for entities with `TranslatedField` instances, ensuring inherited/resolved values (e.g. variant product names) are never lost
-5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected
+5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected, but narrowed to the translated fields the caller listed (see below)
 
 **Usage in tools:**
 ```php
@@ -286,6 +286,11 @@ $this->applyDefaultIncludes($definition, $criteriaObj);
 `applyDefaultIncludes()` handles two cases:
 - **No includes provided**: builds smart defaults from the definition (scalar fields + requested associations + `translated`)
 - **User-provided includes**: injects `translated` into the includes for any entity with translated fields, recursing into loaded associations
+
+`translated` is a plain array on the entity, so `includes` cannot narrow it inside the encoder. Tools therefore keep the return value of `applyDefaultIncludes()` (the entities whose `translated` was injected) and pass each encoded row through `narrowTranslated()`:
+- `translated` keeps only the keys the caller listed in `includes` for that entity, for the root entity and for every encoded association that has its own `includes` entry
+- A `translated` block that would be empty is dropped
+- Entities where the caller listed `translated` themselves, associations without an `includes` entry, and calls without caller `includes` are left as they are
 
 All entity read tools use `JsonEntityEncoder` for serialization (not the Store API serializer), so `includes`/`excludes` filtering works consistently regardless of whether the data comes from a regular or sales channel repository.
 

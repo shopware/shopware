@@ -57,6 +57,11 @@ class McpToolReadOnlyAnnotationRule implements Rule
      */
     private const READ_ONLY_HINT_POSITION = 1;
 
+    /**
+     * Position of `entityKey` in the constructor of `McpToolRequires`.
+     */
+    private const ENTITY_KEY_POSITION = 7;
+
     public function getNodeType(): string
     {
         return InClassNode::class;
@@ -193,9 +198,11 @@ class McpToolReadOnlyAnnotationRule implements Rule
                 continue;
             }
 
-            $entityParam = $this->argument($requires->args, 'entityParam', 1);
+            // The entity comes from one argument (`entityParam`) or from a key of each record (`entityKey`).
+            $entity = $this->argument($requires->args, 'entityParam', 1)
+                ?? $this->argument($requires->args, 'entityKey', self::ENTITY_KEY_POSITION);
             $operations = $this->argument($requires->args, 'operations', 2);
-            if ($entityParam === null || $operations === null || !$operations->value instanceof Array_) {
+            if ($entity === null || $operations === null || !$operations->value instanceof Array_) {
                 return null;
             }
 

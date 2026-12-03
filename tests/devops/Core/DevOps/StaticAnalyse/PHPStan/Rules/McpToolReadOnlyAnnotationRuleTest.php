@@ -72,6 +72,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         yield 'read and update' => ['ReadOnlyWithWritePrivilege', 'product:update'];
         yield 'conditional update' => ['ReadOnlyWithConditionalWritePrivilege', 'theme:update'];
         yield 'entity privilege with write operations' => ['ReadOnlyWithDynamicWritePrivilege', '<entity>:create", "<entity>:update'];
+        yield 'entity named by each record' => ['ReadOnlyWithRecordEntityWritePrivilege', '<entity>:update'];
         yield 'privilege that is not an entity privilege' => ['ReadOnlyWithAdditionalPrivilege', 'system:clear:cache'];
     }
 

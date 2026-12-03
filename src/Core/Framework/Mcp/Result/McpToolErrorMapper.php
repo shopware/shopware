@@ -129,7 +129,7 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof MissingPrivilegeException) {
-            return [new McpToolError($this->missingPrivilegeMessage($exception), McpToolError::MISSING_PRIVILEGE)];
+            return [$this->missingPrivilege($exception)];
         }
 
         if ($exception instanceof McpException && $exception->getErrorCode() === McpException::DRY_RUN_ROLLBACK_FAILED) {
@@ -235,17 +235,25 @@ final class McpToolErrorMapper
     }
 
     /**
-     * The same wording as `McpToolResponse::missingPrivilegesResult()`. The exception only carries the privileges
-     * in its JSON message.
+     * The same error as `McpToolResponse::missingPrivilegesResult()`, with the privileges in `details.privileges`.
+     * The exception only carries the privileges in its JSON message.
      */
-    private function missingPrivilegeMessage(MissingPrivilegeException $exception): string
+    private function missingPrivilege(MissingPrivilegeException $exception): McpToolError
     {
         $decoded = json_decode($exception->getMessage(), true);
         $privileges = \is_array($decoded) && \is_array($decoded['missingPrivileges'] ?? null)
-            ? array_filter($decoded['missingPrivileges'], \is_string(...))
+            ? array_values(array_filter($decoded['missingPrivileges'], \is_string(...)))
             : [];
 
-        return $privileges === [] ? 'Missing privilege.' : \sprintf('Missing privilege: %s', implode(', ', $privileges));
+        if ($privileges === []) {
+            return new McpToolError('Missing privilege.', McpToolError::MISSING_PRIVILEGE);
+        }
+
+        return new McpToolError(
+            \sprintf('Missing privilege: %s', implode(', ', $privileges)),
+            McpToolError::MISSING_PRIVILEGE,
+            ['privileges' => $privileges],
+        );
     }
 
     private function internal(\Throwable $exception): McpToolError

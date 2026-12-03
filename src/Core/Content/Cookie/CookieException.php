@@ -17,6 +17,7 @@ class CookieException extends HttpException
     final public const HASH_GENERATION_FAILED = 'CONTENT__COOKIE_HASH_GENERATION_FAILED';
     final public const CONSENT_LOG_STORAGE_NOT_FOUND = 'CONTENT__COOKIE_CONSENT_LOG_STORAGE_NOT_FOUND';
     final public const INVALID_CONSENT_ID = 'CONTENT__COOKIE_INVALID_CONSENT_ID';
+    final public const INVALID_CONSENT_SNAPSHOT_JSON = 'CONTENT__COOKIE_INVALID_CONSENT_SNAPSHOT_JSON';
 
     public static function notAllowedPropertyAssignment(string $propertyToBeAssigned, string $alreadyAssignedProperty): self
     {
@@ -104,6 +105,16 @@ class CookieException extends HttpException
             self::INVALID_CONSENT_ID,
             'The cookie consent id "{{ consentId }}" does not match the pattern {{ pattern }}',
             ['consentId' => $consentId, 'pattern' => CookieConsentRecord::CONSENT_ID_PATTERN],
+        );
+    }
+
+    public static function invalidConsentSnapshotJson(string $configHash): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_CONSENT_SNAPSHOT_JSON,
+            'Expected a JSON object for cookie consent snapshot "{{ configHash }}".',
+            ['configHash' => $configHash],
         );
     }
 }

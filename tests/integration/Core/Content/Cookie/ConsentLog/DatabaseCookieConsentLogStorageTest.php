@@ -81,6 +81,34 @@ class DatabaseCookieConsentLogStorageTest extends TestCase
         static::assertSame('lorem', $cookieGroups[0]['entries'][0]['cookie']);
     }
 
+    public function testAStoredSnapshotRetainsItsCookieGroupsAndIsReadBackInUtc(): void
+    {
+        $group = new CookieGroup('cookie.groupStatistical');
+        $group->addArrayExtension('custom', ['settings' => new \stdClass(), 'options' => (object) ['a', 'b']]);
+
+        $groups = new CookieGroupCollection([$group]);
+        $snapshot = new CookieConsentConfigSnapshot('hash', $groups, new \DateTimeImmutable('2026-07-13 14:00:00', new \DateTimeZone('Europe/Berlin')));
+        $this->storage->snapshot($snapshot);
+
+        $storedJson = $this->storage->getSnapshotJson('hash');
+
+        static::assertNotNull($storedJson);
+        $expectedJson = json_encode([
+            'configHash' => 'hash',
+            'cookieGroups' => $groups,
+            'createdAt' => '2026-07-13T12:00:00.000+00:00',
+        ], \JSON_THROW_ON_ERROR);
+        static::assertEquals(
+            json_decode($expectedJson, flags: \JSON_THROW_ON_ERROR),
+            json_decode($storedJson, flags: \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function testAnUnknownSnapshotIsNull(): void
+    {
+        static::assertNull($this->storage->getSnapshotJson('unknown-hash'));
+    }
+
     public function testASnapshotThatCannotBeStoredIsNotSkippedSilently(): void
     {
         // Longer than the `config_hash` column, so the database rejects it instead of treating it as a duplicate

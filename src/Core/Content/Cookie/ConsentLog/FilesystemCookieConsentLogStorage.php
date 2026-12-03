@@ -67,6 +67,16 @@ final class FilesystemCookieConsentLogStorage implements CookieConsentLogStorage
         $this->filesystem->write($location, json_encode($snapshot, \JSON_THROW_ON_ERROR));
     }
 
+    public function getSnapshotJson(string $configHash): ?string
+    {
+        $location = $this->snapshotLocation($configHash);
+        if (!$this->filesystem->fileExists($location)) {
+            return null;
+        }
+
+        return $this->filesystem->read($location);
+    }
+
     public function cleanup(\DateTimeInterface $before): void
     {
         $this->prune(self::PATH, [], $this->toUtc($before));

@@ -416,6 +416,13 @@ class InMemoryCookieConsentLogStorage implements CookieConsentLogStorageInterfac
         $this->snapshots[] = $snapshot;
     }
 
+    public function getSnapshotJson(string $configHash): ?string
+    {
+        $this->calls[] = 'getSnapshotJson';
+
+        return null;
+    }
+
     public function cleanup(\DateTimeInterface $before): void
     {
         $this->calls[] = 'cleanup';

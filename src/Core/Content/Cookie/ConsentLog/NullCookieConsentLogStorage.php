@@ -23,6 +23,11 @@ final class NullCookieConsentLogStorage implements CookieConsentLogStorageInterf
     {
     }
 
+    public function getSnapshotJson(string $configHash): ?string
+    {
+        return null;
+    }
+
     public function cleanup(\DateTimeInterface $before): void
     {
     }

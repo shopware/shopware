@@ -37,5 +37,6 @@ class NullCookieConsentLogStorageTest extends TestCase
         $storage->cleanup($now);
 
         static::assertSame([], [...$storage->iterate(new \DateTimeImmutable('2020-01-01'), new \DateTimeImmutable('2030-01-01'))]);
+        static::assertNull($storage->getSnapshotJson('hash'));
     }
 }

@@ -87,6 +87,27 @@ final class DatabaseCookieConsentLogStorage implements CookieConsentLogStorageIn
         );
     }
 
+    public function getSnapshotJson(string $configHash): ?string
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT `config_hash`, `cookie_groups`, `created_at` FROM `cookie_consent_config_snapshot` WHERE `config_hash` = :configHash',
+            ['configHash' => $configHash],
+        );
+
+        if ($row === false) {
+            return null;
+        }
+
+        $createdAt = new \DateTimeImmutable($row['created_at'], new \DateTimeZone('UTC'));
+
+        return \sprintf(
+            '{"configHash":%s,"cookieGroups":%s,"createdAt":%s}',
+            json_encode($row['config_hash'], \JSON_THROW_ON_ERROR),
+            $row['cookie_groups'],
+            json_encode($createdAt->format(\DateTimeInterface::RFC3339_EXTENDED), \JSON_THROW_ON_ERROR),
+        );
+    }
+
     /**
      * Deletes in batches so a large table does not hold locks for too long
      */

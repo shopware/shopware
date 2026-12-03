@@ -74,6 +74,19 @@ class FilesystemCookieConsentLogStorageTest extends TestCase
         );
     }
 
+    public function testAnExistingSnapshotIsReadBackAsStored(): void
+    {
+        $storedJson = '{"configHash":"hash", "cookieGroups":[{"technicalName":"required","extensions":{"settings":{}}}], "createdAt":"2026-07-13T12:00:00.000+00:00"}';
+        $this->filesystem->write('cookie-consent/snapshots/hash.json', $storedJson);
+
+        static::assertSame($storedJson, $this->storage->getSnapshotJson('hash'));
+    }
+
+    public function testAnUnknownSnapshotIsNull(): void
+    {
+        static::assertNull($this->storage->getSnapshotJson('unknown-hash'));
+    }
+
     public function testCleanupDeletesExpiredHourDirectoriesAndEmptyParents(): void
     {
         $this->storage->log($this->record('old-year', new \DateTimeImmutable('2025-12-31 23:59:59')));

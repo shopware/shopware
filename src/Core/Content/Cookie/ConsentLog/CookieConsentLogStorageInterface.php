@@ -22,6 +22,12 @@ interface CookieConsentLogStorageInterface
     public function snapshot(CookieConsentConfigSnapshot $snapshot): void;
 
     /**
+     * Returns the stored snapshot as a JSON object with the fields of CookieConsentConfigSnapshot::jsonSerialize(),
+     * or null if the storage holds no snapshot for the configuration hash
+     */
+    public function getSnapshotJson(string $configHash): ?string;
+
+    /**
      * Deletes the decisions recorded before the given time
      */
     public function cleanup(\DateTimeInterface $before): void;

@@ -4,6 +4,7 @@ namespace Shopware\Core\Content\Cookie\ConsentLog\Command;
 
 use Shopware\Core\Content\Cookie\ConsentLog\CookieConsentLogStorageInterface;
 use Shopware\Core\Content\Cookie\ConsentLog\CookieConsentRecord;
+use Shopware\Core\Content\Cookie\CookieException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -55,7 +56,7 @@ class ExportCookieConsentLogCommand extends Command
         ?string $to = null,
         #[Option(description: 'Only decisions of this sales channel id')]
         ?string $salesChannelId = null,
-        #[Option(description: 'Output format: json (one array) or csv')]
+        #[Option(description: 'Output format: json (decisions and banner snapshots) or csv (decisions only)')]
         string $format = self::FORMAT_JSON,
     ): int {
         $errorIo = $io->getErrorStyle();
@@ -93,18 +94,16 @@ class ExportCookieConsentLogCommand extends Command
     }
 
     /**
+     * Writes `{"records": [...], "snapshots": {"<configHash>": {...}}}`. The snapshots follow the
+     * records, so the records are streamed in one pass and only the snapshots they refer to are
+     * loaded. A hash without a stored snapshot is written as null.
+     *
      * @param iterable<CookieConsentRecord> $records
      */
     private function writeJson(OutputInterface $output, iterable $records): void
     {
-        $chunks = $this->jsonWriter->write(
-            $records,
-            Type::iterable(Type::object(CookieConsentRecord::class), Type::int()),
-            [DateTimeToStringValueTransformer::FORMAT_KEY => \DateTimeInterface::RFC3339_EXTENDED],
-        );
-
         $block = '';
-        foreach ($chunks as $chunk) {
+        foreach ($this->jsonChunks($records) as $chunk) {
             $block .= $chunk;
             if (\strlen($block) >= self::JSON_BLOCK_SIZE) {
                 $output->write($block, false, OutputInterface::OUTPUT_RAW);
@@ -113,6 +112,53 @@ class ExportCookieConsentLogCommand extends Command
         }
 
         $output->writeln($block, OutputInterface::OUTPUT_RAW);
+    }
+
+    /**
+     * @param iterable<CookieConsentRecord> $records
+     *
+     * @return iterable<string>
+     */
+    private function jsonChunks(iterable $records): iterable
+    {
+        yield '{"records":';
+
+        $configHashes = [];
+        yield from $this->jsonWriter->write(
+            $this->collectConfigHashes($records, $configHashes),
+            Type::iterable(Type::object(CookieConsentRecord::class), Type::int()),
+            [DateTimeToStringValueTransformer::FORMAT_KEY => \DateTimeInterface::RFC3339_EXTENDED],
+        );
+
+        yield ',"snapshots":{';
+
+        $separator = '';
+        foreach ($configHashes as $configHash) {
+            $snapshot = $this->storage->getSnapshotJson($configHash);
+            if ($snapshot !== null && (!json_validate($snapshot) || !str_starts_with(ltrim($snapshot), '{'))) {
+                throw CookieException::invalidConsentSnapshotJson($configHash);
+            }
+
+            yield $separator . json_encode($configHash, \JSON_THROW_ON_ERROR) . ':' . ($snapshot ?? 'null');
+            $separator = ',';
+        }
+
+        yield '}}';
+    }
+
+    /**
+     * @param iterable<CookieConsentRecord> $records
+     * @param array<string, string> $configHashes
+     *
+     * @return \Generator<int, CookieConsentRecord>
+     */
+    private function collectConfigHashes(iterable $records, array &$configHashes): \Generator
+    {
+        foreach ($records as $record) {
+            $configHashes[$record->configHash] = $record->configHash;
+
+            yield $record;
+        }
     }
 
     /**

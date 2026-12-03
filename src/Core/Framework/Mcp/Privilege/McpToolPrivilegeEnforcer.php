@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
  * read from the app storage. See McpToolPrivilegeReferenceHandler for where this runs, and
  * adr/2026-12-03-mcp-conditional-privileges.md for the conditional forms.
  *
- * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string}
+ * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}
  */
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
@@ -123,6 +123,10 @@ class McpToolPrivilegeEnforcer
             return [$rule['privilege']];
         }
 
+        if ($rule['operationsArgument'] !== null) {
+            return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null);
+        }
+
         $entityParam = $rule['entityParam'];
         $entity = $entityParam !== null ? ($arguments[$entityParam] ?? null) : null;
 
@@ -180,5 +184,48 @@ class McpToolPrivilegeEnforcer
                 default => true,
             },
         ));
+    }
+
+    /**
+     * The privileges of a batch: `delete` for a delete operation, `create` for an upsert record without an `id`
+     * and `update` for one with an `id`, on the entity of each operation. An operation without an entity, or a
+     * batch that is no valid JSON, names no privilege: the tool rejects it as invalid before it writes anything.
+     *
+     * @param list<string> $operations the operations the instance allows
+     *
+     * @return list<string>
+     */
+    private function privilegesOfOperations(?string $entityKey, array $operations, mixed $batch): array
+    {
+        $decoded = \is_string($batch) ? json_decode($batch, true) : null;
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        $privileges = [];
+        foreach ($decoded as $operation) {
+            $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
+            if (!\is_string($entity) || $entity === '') {
+                continue;
+            }
+
+            if (($operation['action'] ?? null) === 'delete') {
+                $needed = ['delete'];
+            } else {
+                $rows = \is_array($operation['payload'] ?? null) ? $operation['payload'] : [];
+                $needed = [];
+                foreach ($rows as $row) {
+                    $needed[] = \is_array($row) && isset($row['id']) ? 'update' : 'create';
+                }
+            }
+
+            foreach (array_unique($needed) as $needs) {
+                if (\in_array($needs, $operations, true)) {
+                    $privileges[] = $entity . ':' . $needs;
+                }
+            }
+        }
+
+        return array_values(array_unique($privileges));
     }
 }

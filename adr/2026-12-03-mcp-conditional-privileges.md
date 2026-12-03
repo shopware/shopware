@@ -44,6 +44,7 @@ An instance gets one of these optional conditions:
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
 - `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record without an `id` and `update` for one with an `id`.
+- `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
 
 The enforcer reads the arguments as the client sent them and does not apply the defaults of the tool, so a missing argument counts as not set, except `dryRun`, which defaults to a dry run on every write tool.
 A value it cannot interpret, such as records that are no valid JSON, needs every privilege of the instance, so the stricter reading never lets a call through that the tool would run.

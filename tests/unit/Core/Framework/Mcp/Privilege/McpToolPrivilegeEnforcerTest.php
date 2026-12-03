@@ -182,6 +182,36 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'a null id is no id' => [['payload' => '{"id":null,"name":"a"}'], ['product:create']];
     }
 
+    /**
+     * @param array<string, mixed> $arguments
+     * @param list<string> $expected
+     */
+    #[DataProvider('operationsProvider')]
+    public function testOperationsArgumentPicksThePrivilegesOfEveryOperation(array $arguments, array $expected): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations'),
+        ]]);
+
+        static::assertSame($expected, $enforcer->requiredPrivileges('tool', $arguments));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function operationsProvider(): iterable
+    {
+        yield 'a delete needs delete' => [['operations' => '[{"entity":"product","action":"delete","payload":[{"id":"1"}]}]'], ['product:delete']];
+        yield 'a delete by criteria needs delete' => [['operations' => '[{"entity":"product","action":"delete","criteria":[]}]'], ['product:delete']];
+        yield 'an upsert picks create and update per record' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"name":"a"},{"id":"1"}]}]'], ['product:create', 'product:update']];
+        yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"1"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['product:update', 'category:delete']];
+        yield 'operations keyed by name' => [['operations' => '{"a":{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}}'], ['tax:create']];
+        yield 'an upsert without records needs nothing' => [['operations' => '[{"entity":"product","action":"upsert","payload":[]}]'], []];
+        yield 'an operation without entity names nothing' => [['operations' => '[{"action":"delete","payload":[{"id":"1"}]},"x"]'], []];
+        yield 'invalid json names nothing' => [['operations' => '{nope'], []];
+        yield 'missing operations name nothing' => [[], []];
+    }
+
     public function testMissingPrivilegesAreTheRequiredOnesTheContextLacks(): void
     {
         $enforcer = $this->enforcer(['tool' => [
@@ -264,6 +294,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         ?string $whenArgumentEquals = null,
         bool $exceptDryRun = false,
         ?string $recordsArgument = null,
+        ?string $operationsArgument = null,
     ): array {
         return [
             'privilege' => $privilege,
@@ -273,6 +304,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             'whenArgumentEquals' => $whenArgumentEquals,
             'exceptDryRun' => $exceptDryRun,
             'recordsArgument' => $recordsArgument,
+            'operationsArgument' => $operationsArgument,
         ];
     }
 

@@ -332,6 +332,38 @@ class McpToolErrorMapperTest extends TestCase
         );
     }
 
+    public function testAWriteThatHasItsOwnPathSchemeSuppliesWhereTheErrorHappened(): void
+    {
+        $error = $this->mapper()->map(
+            $this->writeException(new WriteConstraintViolationException(new ConstraintViolationList([
+                new ConstraintViolation('This value is not valid.', null, [], null, '/name', null, null, 'x'),
+            ]), '/products/2')),
+            static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
+        );
+
+        static::assertSame(McpToolError::VALIDATION_FAILED, $error->code);
+        static::assertSame('/name', $error->pointer);
+        static::assertSame(7, $error->recordIndex);
+        static::assertSame(['operation' => 'products'], $error->details);
+        static::assertSame('operation "products", record 7, /name: This value is not valid.', $error->message);
+    }
+
+    public function testAnOperationOfAnErrorIsKeptInTheViolationsOfSeveralErrors(): void
+    {
+        $mapper = $this->mapper();
+
+        $error = $mapper->combine([
+            $mapper->located('is wrong', McpToolError::VALIDATION_FAILED, '/a', 1, ['operation' => 'first']),
+            $mapper->located('is wrong too', McpToolError::VALIDATION_FAILED, '/b', 2),
+        ]);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertSame([
+            ['code' => 'validation_failed', 'message' => 'operation "first", record 1, /a: is wrong', 'pointer' => '/a', 'recordIndex' => 1, 'operation' => 'first'],
+            ['code' => 'validation_failed', 'message' => 'record 2, /b: is wrong too', 'pointer' => '/b', 'recordIndex' => 2],
+        ], $error->details['violations']);
+    }
+
     private function mapper(?LoggerInterface $logger = null): McpToolErrorMapper
     {
         return new McpToolErrorMapper($logger ?? static::createStub(LoggerInterface::class), $this->registry());

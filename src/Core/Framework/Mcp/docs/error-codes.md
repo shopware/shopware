@@ -28,6 +28,9 @@ Older clients get the legacy envelope `{"success": false, "error": "…", "code"
 A write of one object is a batch of one, so its record index is 0.
 `pointer` is a JSON pointer into that record, for example `/price/0/gross` or `/translations/<languageId>/name`.
 
+A call that writes several operations, such as `shopware-entity-sync`, counts the records across all operations in the order of the call.
+The operation is named in `details.operation`, and in each entry of `details.violations`, with the key of the operation.
+
 The DAL reports field violations with the index of the record.
 A failure that the database reports, a missing reference or a duplicate value, names the field of the failing row but not the record, so `recordIndex` is not set.
 A duplicate value has a pointer only when its unique key is named `uniq.<table>.<column>` and the DAL knows the column.

@@ -17,11 +17,13 @@ use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
@@ -60,6 +62,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     private const MISSING_ID = '0192d6a0e8b97a8aa5c1e4b7a3c11111';
 
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
      */
@@ -74,11 +77,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         static::assertNotSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf(
             'The tool needs a privilege it does not declare: %s',
-            $result->error?->message ?? '',
+            (string) $result->error?->message,
         ));
     }
 
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
      */
@@ -123,6 +127,10 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
         yield 'order state commit' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'transactionAction' => 'paid', 'deliveryAction' => 'ship', 'dryRun' => false], ['order:read', 'order:update', 'order_transaction:update', 'order_delivery:update']];
+        yield 'entity sync creates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]'], ['tax:create']];
+        yield 'entity sync updates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP"}]}]'], ['tax:update']];
+        yield 'entity sync deletes' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:delete']];
+        yield 'entity sync creates, updates and deletes on several entities' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]},{"entity":"currency","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP"}]},{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:create', 'currency:update', 'tax:delete']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
@@ -148,7 +156,14 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         $reference = new ToolReference(new Tool($toolName, null, ['type' => 'object', 'properties' => []], null, null), $toolClass);
 
-        $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        try {
+            $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        } catch (\Throwable $exception) {
+            // What McpToolResultReferenceHandler does in front of this handler on a server
+            $mapper = $container->get(McpToolErrorMapper::class);
+            \assert($mapper instanceof McpToolErrorMapper);
+            $result = new McpToolResult(error: $mapper->map($exception));
+        }
 
         static::assertInstanceOf(McpToolResult::class, $result);
 

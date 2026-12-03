@@ -15,7 +15,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -53,11 +56,7 @@ class EntitySyncToolIntegrationTest extends TestCase
         static::assertNull($result->error, (string) $result->error?->message);
         static::assertTrue($result->meta['dryRun']);
         static::assertIsArray($result->data);
-        static::assertContains($this->ids->get('new-tax'), $result->data['written']['tax']);
-        static::assertSame(
-            [['productId' => $this->ids->get('p1'), 'categoryId' => $this->ids->get('remove')]],
-            $result->data['deleted']['product_category'],
-        );
+        static::assertSame($this->expectedResults(), $this->resultsOf($result));
 
         static::assertNull($this->loadTax($this->ids->get('new-tax')), 'A dry run must not create the tax');
         $product = $this->loadProduct();
@@ -71,6 +70,7 @@ class EntitySyncToolIntegrationTest extends TestCase
 
         static::assertNull($result->error, (string) $result->error?->message);
         static::assertFalse($result->meta['dryRun']);
+        static::assertSame($this->expectedResults(), $this->resultsOf($result), 'a write reports what a dry run reported');
 
         static::assertSame('Sync tax', $this->loadTax($this->ids->get('new-tax')));
         $product = $this->loadProduct();
@@ -88,8 +88,10 @@ class EntitySyncToolIntegrationTest extends TestCase
 
         $result = $this->tool()($operations, false);
 
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
-        static::assertStringContainsString('/broken/0/stock', $result->error->message);
+        static::assertSame(McpToolError::VALIDATION_FAILED, $result->error?->code);
+        static::assertSame('/stock', $result->error->pointer);
+        static::assertSame(1, $result->error->recordIndex, 'the record is counted across the batch');
+        static::assertSame('broken', $result->error->details['operation']);
         static::assertNull($this->loadTax($this->ids->get('new-tax')), 'The sync is one transaction');
     }
 
@@ -112,6 +114,49 @@ class EntitySyncToolIntegrationTest extends TestCase
         static::assertFalse($this->categoryExists($this->ids->get('new-category')));
     }
 
+    public function testAMixedBatchReportsTheOperationOfEveryRecord(): void
+    {
+        $dryRun = $this->tool()($this->operations());
+        $write = $this->tool()($this->operations(), false);
+
+        static::assertNull($dryRun->error, (string) $dryRun->error?->message);
+        static::assertNull($write->error, (string) $write->error?->message);
+
+        $expected = $this->expectedResults();
+        static::assertContains(['entity' => 'tax', 'ids' => [$this->ids->get('new-tax')], 'operation' => 'insert'], $expected);
+        static::assertContains(['entity' => 'product', 'ids' => [$this->ids->get('p1')], 'operation' => 'update'], $expected);
+        static::assertSame($expected, $this->resultsOf($dryRun));
+        static::assertSame($expected, $this->resultsOf($write));
+        static::assertStringContainsString('inserted', (string) $dryRun->summary);
+    }
+
+    public function testAReferenceInsideTheBatchIsResolvedInTheDryRun(): void
+    {
+        $manufacturerId = Uuid::randomHex();
+        $product = (new ProductBuilder($this->ids, 'referencing'))->price(10.00)->stock(1)->build();
+        $product['manufacturerId'] = $manufacturerId;
+        unset($product['manufacturer']);
+
+        // the product comes first, the manufacturer it points at is only written by the second operation
+        $operations = json_encode([
+            ['key' => 'product', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$product]],
+            ['key' => 'manufacturer', 'entity' => 'product_manufacturer', 'action' => 'upsert', 'payload' => [['id' => $manufacturerId, 'name' => 'In the batch']]],
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = $this->tool()($operations);
+
+        static::assertNull($result->error, (string) $result->error?->message);
+        static::assertContains(['entity' => 'product_manufacturer', 'ids' => [$manufacturerId], 'operation' => 'insert'], $this->resultsOf($result, ['product_manufacturer']));
+        static::assertSame(0, (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM product_manufacturer WHERE id = :id', ['id' => Uuid::fromHexToBytes($manufacturerId)]), 'the dry run is rolled back');
+
+        // a reference to nothing, neither in the batch nor stored, fails the same dry run
+        $product['manufacturerId'] = Uuid::randomHex();
+        $result = $this->tool()(json_encode([['key' => 'product', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$product]]], \JSON_THROW_ON_ERROR));
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $result->error->code, $result->error->message);
+    }
+
     private function operations(): string
     {
         return json_encode([
@@ -119,6 +164,53 @@ class EntitySyncToolIntegrationTest extends TestCase
             ['key' => 'stock', 'entity' => 'product', 'action' => 'upsert', 'payload' => [['id' => $this->ids->get('p1'), 'stock' => 42]]],
             ['key' => 'unlink', 'entity' => 'product_category', 'action' => 'delete', 'payload' => [['productId' => $this->ids->get('p1'), 'categoryId' => $this->ids->get('remove')]]],
         ], \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * What the two writes of {@see self::operations()} do, per entity and operation.
+     *
+     * @return list<array{entity: string, ids: list<mixed>, operation: string}>
+     */
+    private function expectedResults(): array
+    {
+        return [
+            ['entity' => 'tax', 'ids' => [$this->ids->get('new-tax')], 'operation' => 'insert'],
+            ['entity' => 'product', 'ids' => [$this->ids->get('p1')], 'operation' => 'update'],
+            ['entity' => 'product_category', 'ids' => [['productId' => $this->ids->get('p1'), 'categoryId' => $this->ids->get('remove')]], 'operation' => 'delete'],
+        ];
+    }
+
+    /**
+     * The results of the entities the tests are about: a write also reports the side entities it touched, such as
+     * a product translation or the side of a link, each with its own operation.
+     *
+     * @param list<string> $entities
+     *
+     * @return list<array{entity: string, ids: list<mixed>, operation: string}>
+     */
+    private function resultsOf(McpToolResult $result, array $entities = ['tax', 'product', 'product_category']): array
+    {
+        static::assertIsArray($result->data);
+        $results = $result->data['results'];
+        static::assertIsArray($results);
+
+        $mine = [];
+        foreach ($results as $row) {
+            if (!\is_array($row) || !\in_array($row['entity'], $entities, true)) {
+                continue;
+            }
+
+            // an entity touched twice, like the product of an update that also loses a link, lists its id twice
+            $mine[] = [
+                'entity' => $row['entity'],
+                'ids' => array_values(array_unique((array) $row['ids'], \SORT_REGULAR)),
+                'operation' => (string) $row['operation'],
+            ];
+        }
+
+        usort($mine, static fn (array $a, array $b): int => array_search($a['entity'], $entities, true) <=> array_search($b['entity'], $entities, true));
+
+        return $mine;
     }
 
     private function tool(?Context $context = null): EntitySyncTool
@@ -131,6 +223,8 @@ class EntitySyncToolIntegrationTest extends TestCase
             static::getContainer()->get(DefinitionInstanceRegistry::class),
             $contextProvider,
             static::getContainer()->get(Connection::class),
+            static::getContainer()->get(McpWritePayloadValidator::class),
+            static::getContainer()->get(McpToolErrorMapper::class),
         );
     }
 

@@ -34,6 +34,12 @@ use Shopware\Core\Framework\Log\Package;
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
  *   or a list of records as JSON, `create` is needed when a record has no `id`, `update` when one has an `id`.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ * - `operationsArgument` (with `entityParam` and the operations `create`, `update` and `delete`): the argument holds
+ *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like
+ *   the Admin API sync endpoint reads them, as a list or as an object keyed by operation name. `entityParam` then names
+ *   the key that holds the entity of an operation. A delete needs `delete` on its entity, an upsert needs `create`
+ *   for a record without an `id` and `update` for one with an `id`, so the batch needs the privileges of all of its operations.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
@@ -50,6 +56,7 @@ final class McpToolRequires
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
+     * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -59,6 +66,7 @@ final class McpToolRequires
         public readonly ?string $whenArgumentEquals = null,
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
+        public readonly ?string $operationsArgument = null,
     ) {
     }
 }

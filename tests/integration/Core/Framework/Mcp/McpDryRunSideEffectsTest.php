@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Cache\InvalidateCacheEvent;
+use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -17,10 +18,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\MessageQueue\AsyncMessageInterface;
 use Shopware\Core\Framework\MessageQueue\Middleware\DryRunMiddleware;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
@@ -65,6 +70,8 @@ class McpDryRunSideEffectsTest extends TestCase
 
     private EntityDeleteTool $deleteTool;
 
+    private EntitySyncTool $syncTool;
+
     private int $writtenEvents = 0;
 
     private int $successCallbacks = 0;
@@ -93,8 +100,16 @@ class McpDryRunSideEffectsTest extends TestCase
         $contextProvider->method('getContext')->willReturn($this->context);
 
         $registry = $container->get(DefinitionInstanceRegistry::class);
-        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection);
+        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection, $container->get(McpWritePayloadValidator::class));
         $this->deleteTool = new EntityDeleteTool($registry, $contextProvider, $this->connection);
+        $this->syncTool = new EntitySyncTool(
+            $container->get(SyncService::class),
+            $registry,
+            $contextProvider,
+            $this->connection,
+            $container->get(McpWritePayloadValidator::class),
+            $container->get(McpToolErrorMapper::class),
+        );
 
         // Redis and AMQP are not part of the database transaction, an in-memory transport behaves the same way
         $this->nonTransactionalTransport = new InMemoryTransport();
@@ -245,6 +260,92 @@ class McpDryRunSideEffectsTest extends TestCase
             static::assertSame(2, $this->writtenEvents);
             static::assertSame(4, $this->getRequestCount(), 'two records, two webhooks each');
             static::assertCount(2, $this->nonTransactionalTransport->getSent());
+        });
+    }
+
+    /**
+     * The Sync tool runs the whole batch in one dry-run. The delete of the second operation and the writes of the
+     * first one must leave nothing behind either.
+     */
+    #[DataProvider('webhookRework')]
+    public function testDryRunSyncOfAMixedBatchLeavesNoEffectBehindAndThePairedWriteDoes(bool $rework): void
+    {
+        $this->withRework($rework, function (): void {
+            $existing = $this->product();
+            ($this->upsertTool)('product', $this->encode([$existing]), false);
+            $this->drainDelayedWork();
+            $this->resetEffects();
+
+            $new = $this->product();
+            $operations = $this->encode([
+                ['key' => 'create', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$new]],
+                ['key' => 'remove', 'entity' => 'product', 'action' => 'delete', 'payload' => [['id' => $existing['id']]]],
+            ]);
+
+            $result = ($this->syncTool)($operations, true);
+            static::assertFalse($result->isError(), (string) $result->error?->message);
+            static::assertIsArray($result->data);
+            static::assertContains(['entity' => 'product', 'ids' => [$new['id']], 'operation' => 'insert'], $result->data['results']);
+            static::assertContains(['entity' => 'product', 'ids' => [$existing['id']], 'operation' => 'delete'], $result->data['results']);
+            $this->drainDelayedWork();
+            $this->assertNoEffect();
+            static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($new['id'])]), 'the new product is rolled back');
+            static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($existing['id'])]), 'the deleted product is back');
+
+            $result = ($this->syncTool)($operations, false);
+            static::assertFalse($result->isError(), (string) $result->error?->message);
+            $this->drainDelayedWork();
+            static::assertSame(1, $this->writtenEvents, 'the written event of the sync reaches its listeners');
+            static::assertGreaterThanOrEqual(1, $this->cacheInvalidations, 'the cache is invalidated');
+            static::assertCount(1, $this->nonTransactionalTransport->getSent(), 'the message reaches the transport');
+            static::assertGreaterThanOrEqual(2, $this->getRequestCount(), 'the webhooks of the write are delivered');
+            static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($new['id'])]));
+            static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($existing['id'])]));
+        });
+    }
+
+    #[DataProvider('webhookRework')]
+    public function testSyncBatchWhoseLastRecordFailsLeavesNoEffectOfTheEarlierOperations(bool $rework): void
+    {
+        $this->withRework($rework, function (): void {
+            $first = $this->product();
+            $second = $this->product();
+            $operations = $this->encode([
+                ['key' => 'first', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$first]],
+                ['key' => 'second', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$second, ['id' => Uuid::randomHex(), 'name' => 'no price, no tax, no number']]],
+            ]);
+
+            $result = ($this->syncTool)($operations, true);
+            static::assertTrue($result->isError(), 'the invalid last record fails the batch');
+            static::assertNotNull($result->error);
+            static::assertSame(McpToolError::WRITE_FAILED, $result->error->code);
+            foreach ($result->error->details['violations'] as $violation) {
+                static::assertSame(2, $violation['recordIndex'], 'the record is counted across the batch');
+                static::assertSame('second', $violation['operation']);
+            }
+            $this->drainDelayedWork();
+            $this->assertNoEffect();
+            static::assertSame(0, (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM product WHERE id IN (:ids)',
+                ['ids' => [Uuid::fromHexToBytes($first['id']), Uuid::fromHexToBytes($second['id'])]],
+                ['ids' => ArrayParameterType::STRING]
+            ), 'the earlier records are rolled back');
+
+            // without the invalid record the same batch is a success, still without an effect
+            $valid = $this->encode([
+                ['key' => 'first', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$first]],
+                ['key' => 'second', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$second]],
+            ]);
+            $result = ($this->syncTool)($valid, true);
+            static::assertFalse($result->isError(), (string) $result->error?->message);
+            $this->drainDelayedWork();
+            $this->assertNoEffect();
+
+            $result = ($this->syncTool)($valid, false);
+            static::assertFalse($result->isError(), (string) $result->error?->message);
+            $this->drainDelayedWork();
+            static::assertSame(1, $this->writtenEvents);
+            static::assertSame(2, $this->getRequestCount(), 'one written event for the batch, delivered to the app webhook and the webhook of the user');
         });
     }
 
@@ -442,11 +543,16 @@ class BatchTool extends McpToolResponse
      */
     public function dryRun(array $records): McpToolResult
     {
-        return $this->executeWithDryRunResult($this->connection, $this->context, function () use ($records): McpToolResult {
-            $this->write($records);
+        try {
+            return $this->executeWithDryRunResult($this->connection, $this->context, function () use ($records): McpToolResult {
+                $this->write($records);
 
-            return $this->successResult(['records' => \count($records)], ['dryRun' => true]);
-        });
+                return $this->successResult(['records' => \count($records)], ['dryRun' => true]);
+            });
+        } catch (\Throwable $e) {
+            // The failure is rethrown after the rollback, McpToolResultReferenceHandler makes the coded error of it on a server.
+            return $this->errorResult($e->getMessage());
+        }
     }
 
     /**

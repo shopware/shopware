@@ -67,6 +67,7 @@ class EntityDeleteTool extends McpToolResponse { ... }
 | `shopware-entity-aggregate` | `shopware-entity-schema` |
 | `shopware-entity-upsert` | `shopware-entity-schema` |
 | `shopware-entity-delete` | `shopware-entity-search` (→ `shopware-entity-schema`) |
+| `shopware-entity-sync` | `shopware-entity-schema` |
 | `shopware-system-config-write` | `shopware-system-config-read` |
 | `merchant-cart-checkout` | `merchant-cart-manage` |
 
@@ -98,7 +99,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -114,6 +115,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
 | `shopware-entity-upsert` | `<entity>:create`, `<entity>:update` (dynamic) |
 | `shopware-entity-delete` | `<entity>:delete` (dynamic) |
+| `shopware-entity-sync` | `<entity>:create`, `<entity>:update`, `<entity>:delete` (dynamic, per operation of the batch) |
 | `shopware-theme-config` (Storefront) | `theme:read`, `theme:update` |
 | `shopware-entity-schema` | none, `#[McpToolRequiresNoPrivilege]` (reads entity definitions only) |
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
@@ -330,6 +332,7 @@ How to choose:
 | `shopware-entity-upsert` | false | true | false | false |
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
+| `shopware-entity-sync` | false | true | false | false |
 | `shopware-order-state` | false | true | false | false |
 | `shopware-system-config-write` | false | true | true | false |
 | `shopware-theme-config` (Storefront) | false | true | true | false |
@@ -356,9 +359,34 @@ App tools from `mcp.xml` carry no annotations yet.
 ## Write tools
 - `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
+- `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values
 - `OrderStateTool` (`shopware-order-state`) -- change the state of an order, its transactions, and/or deliveries in one call
 - `MediaUploadTool` (`shopware-media-upload`) -- upload media from URL, optionally assign to product as cover image
+
+### Bulk writes with `shopware-entity-sync`
+
+`shopware-entity-sync` is the Admin API sync endpoint (`POST /api/_action/sync`) as a tool.
+`operations` takes the same body as the endpoint: a list of `{"entity", "action", "payload"}` objects, or an object keyed by operation name, and a delete may use `criteria` instead of `payload`.
+`SyncService` runs the operations in one call, in the `CRUD_API_SCOPE` the endpoint uses, so a failing operation writes nothing.
+Its description tells the model to use it instead of `shopware-entity-upsert` and `shopware-entity-delete` for imports and bulk changes, and when writes on several entities belong to one change.
+
+- **Dry run.** `dryRun` defaults to `true` and runs through `executeWithDryRunResult()` like every other write tool: the whole batch is written in one transaction in a `DryRunScope` and rolled back, also when its last operation fails.
+  A reference from one operation to a record another operation creates is therefore checked, in either order.
+  `SyncService` does not dispatch the written event of a dry run (see `Context::DRY_RUN`), so listeners, indexers and cache invalidation never see rolled back data.
+  Nothing is excluded per entity: a dry run is available for every entity the DAL writes in a transaction.
+- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record without an `id` and `<entity>:update` for each one with an `id`.
+  A dry run needs the same privileges as the write, so it shows permission failures.
+  A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
+- **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.
+  The primary key of each delete row of a mapping entity is checked like in `shopware-entity-delete`.
+- **Errors.** An error names the record by its position counted across the whole batch (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
+  The failures of all operations are reported together as one `write_failed` error with `details.violations`.
+  Operations should have their own `key`, a repeated key is rejected because the DAL names the failing field by it.
+- **Result.** `data.results` lists, per entity and operation, what the DAL did (`insert`, `update`, `delete`), the same shape `shopware-entity-upsert` and `shopware-entity-delete` return; `data.notFound` lists deletes of records that do not exist.
+  A write also reports the entities it touched on the side, see `formatWriteEvents()`.
+- **`indexingBehavior` and `skipTriggerFlow`** work like the `indexing-behavior` and `sw-skip-trigger-flow` headers and are independent of `dryRun`.
+  `use-queue-indexing` is accepted; `disable-indexing` and any other value are rejected, because the written data would stay unindexed until a full reindex.
 
 ### Removing many-to-many links
 
@@ -366,7 +394,7 @@ A many-to-many link (a product's categories, properties, tags, ...) is a row of 
 
 Version fields of the composite key (`productVersionId`, `categoryVersionId`) are optional in the key objects and default to the live version. In a versioned context (a non-live `sw-version-id`) the tool refuses to guess and asks for them: the Admin API unlinks with the context version for the parent and the live version for the referenced side, a mapping row does not say which side is which, and a wrong guess matches no row and removes nothing without an error.
 
-We deliberately don't add a dedicated "unlink" tool for now. The planned Sync tool (#20520) removes links the same way, so one model covers delete, sync and the Admin API. A new tool would also stay invisible to existing integrations until operators add it to their allowlist. Revisit this if evaluations show that models don't find the delete path, and build such a tool on the same key handling.
+We deliberately don't add a dedicated "unlink" tool for now. `shopware-entity-sync` (#20520) removes links the same way, so one model covers delete, sync and the Admin API. A new tool would also stay invisible to existing integrations until operators add it to their allowlist. Revisit this if evaluations show that models don't find the delete path, and build such a tool on the same key handling.
 
 Don't add a "remove" flag to upsert payloads: the DAL writes every field sent on an associated record to that record.
 

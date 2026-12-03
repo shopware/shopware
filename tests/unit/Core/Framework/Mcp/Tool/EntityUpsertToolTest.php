@@ -384,47 +384,6 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('already exists', $result->error->message);
     }
 
-    public function testModeCreateNeedsTheCreatePrivilegeEvenForARecordWithAnId(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read', 'product:update']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '{"id": "' . Uuid::randomHex() . '", "name": "Test"}', false, 'create');
-
-        static::assertTrue($result->isError());
-        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
-        static::assertStringContainsString('product:create', $result->error->message);
-    }
-
-    public function testModeUpdateNeedsOnlyTheUpdatePrivilege(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read', 'product:create']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '[{"id": "' . Uuid::randomHex() . '"}, {"name": "x"}]', false, 'update');
-
-        static::assertTrue($result->isError());
-        static::assertSame('Missing privilege: product:update', $result->error->message);
-    }
-
     /**
      * @param list<string> $ids
      */

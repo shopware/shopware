@@ -63,6 +63,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
 
         $lineItem = new OrderLineItemEntity();
@@ -115,6 +116,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
         $customer->setOrderId($order->getId());
 
@@ -283,6 +285,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
 
         $lineItem = new OrderLineItemEntity();

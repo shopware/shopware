@@ -24,6 +24,32 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Larger batches for dynamic product group rebuilds
+
+Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
+With OpenSearch enabled, batches are limited by the configured `elasticsearch.index_settings.max_result_window`, which defaults to 10,000.
+Larger batches reduce query round trips and increase peak memory per batch.
+
+### Rule Builder: new "Item with longest and shortest side" condition
+
+A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
+### Company accounts can register without a contact person
+
+`Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.
+
+The `firstName` and `lastName` fields of `customer`, `customer_address`, `order_customer` and `order_address` carry the `AllowEmptyString` flag.
+An extension that copies them into its own `Required` field needs the flag there too, or it rejects a company account without a contact person.
+
+`customer` and `order_customer` gain a runtime field `displayName`. It holds the person name, or the company when there is no contact person. `CustomerEntity::getDisplayName()` and `OrderCustomerEntity::getDisplayName()` return it once the entity is loaded. Read the name through it instead of joining `firstName` and `lastName`:
+
+```twig
+{{ customer.displayName }}
+{{ order.orderCustomer.displayName }}
+```
+
+The shipped customer and order mail templates, the mail recipient names, the Storefront account pages, the document buyer name and the Administration lists use the display name now. Two migrations rewrite the shipped mail templates a shop has not edited. A template of your own that greets by name needs the same change.
+
 ### Locale codes in translations resolve to the system language first
 
 When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.
@@ -69,6 +95,11 @@ Invalidate the tag instead.
 DAL writes avoid redundant database queries for versioned entities and translations.
 Local benchmarks on a catalogue with three million products showed approximately 20% lower write times without indexing on MySQL and MariaDB.
 
+### Import updates existing one-to-one associations without their id
+
+The import now updates the existing entity of a one-to-one association whose foreign key lives on the associated entity, for example `order.orderCustomer` or an entity extension referencing `product_id`, when the CSV contains the parent's id but leaves out the associated entity's id or leaves its column empty.
+Before, it tried to create a second associated entity and the row failed.
+
 ### Moving a category re-indexes its products
 
 Changing the `parentId` of a category now queues the product indexer for all products assigned to that category or one of its descendants.
@@ -76,6 +107,12 @@ Before, `product.categoryTree` and `product.categoriesRo` kept the old parents, 
 Integrations that called `POST /api/_action/index-products` after moving a category no longer need to.
 The Administration category tree no longer sends these requests after a drag and drop.
 Its `syncProducts()` and `indexProducts()` methods and its `productRepository` computed property are deprecated and will be removed in 6.8.
+
+### Memoized product search configuration
+
+Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
+The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
+The PHP class is deprecated and will be removed in 6.8.
 
 ### Environment-specific bundle and plugin configuration
 
@@ -100,6 +137,20 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### PHPUnit 13 allowed
+
+The platform's development dependency on PHPUnit now allows version 13 next to version 11.
+A fresh `composer install` on PHP 8.4.1 or newer resolves PHPUnit 13, older PHP versions keep PHPUnit 11.
+If your extension's test pipeline runs the platform's `vendor/bin/phpunit`, make the tests pass on both versions, or require the PHPUnit version you expect in your extension and use that installation.
+
+Tests written for PHPUnit 11 typically break on PHPUnit 13 in three ways:
+
+- Docblock annotations such as `@dataProvider`, `@covers` or `@group` are ignored since PHPUnit 12.
+  Use the PHP attributes instead, which PHPUnit 11 supports as well.
+- Mock builder methods that PHPUnit 11 deprecated are removed, for example `addMethods()`, `getMockForAbstractClass()` and `getMockForTrait()`.
+- New notices, warnings and deprecations are reported, for example for a mock object without expectations, for `with()` without `expects()`, and for a data set with more arguments than the test method accepts.
+  PHPUnit 13 fails a run on its own warnings by default, and on notices and deprecations with `--fail-on-phpunit-notice` and `--fail-on-phpunit-deprecation`.
+
 ### Cart deliveries and transactions have an identifier
 
 `Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery` and `Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction` take a new last constructor argument `identifier`, read through `getIdentifier()`.
@@ -114,6 +165,12 @@ Converting such an order to a cart names them by their order delivery or order t
 Recalculating the order stores that id as their identifier, for transactions only while the order is awaiting payment.
 Not passing an identifier is deprecated, it becomes required in 6.8.
 Converting a cart that holds two deliveries or two transactions with the same identifier to an order is deprecated too, it throws an `OrderException` in 6.8.
+
+### Google product export templates export the price of the minimum quantity
+
+The Google body templates now export the price of the first quantity tier in `<g:price>`, the price of the minimum purchase quantity, instead of the last tier.
+A migration updates stored Google templates that are unmodified shipped versions.
+If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
 
 ### `AbstractProductStreamBuilder` can be autowired
 
@@ -144,6 +201,11 @@ Plugins with their own document renderers get test document numbers from `Shopwa
 The new flow rule `orderIsTest` (`OrderIsTestRule`) checks the flag, and mails whose template data contains a test order get the subject prefix `[TEST] `.
 
 ## API
+
+### Guest order lookup and document downloads accept internationalized email domains
+
+Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
+This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
 
 ### Newsletter unsubscribe accepts internationalized domains
 
@@ -217,6 +279,24 @@ They describe the visitor's session, so once the order exists, `order.isTest` in
 
 ## Administration
 
+### Meteor Component Library updated to 5.12.0
+
+The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+
+Check your Administration extensions for these changes:
+
+- Icons in `mt-action-menu-item` switch from solid to regular.
+- `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
+- The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
+- The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
+- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+
+### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, the prices card in product bulk edit shows the purchase price as the last price field, and the tax rate options include the localized tax rate, for example `Standard rate (19%)`.
+Without the flag, the card keeps its current order and labels.
+
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
@@ -225,7 +305,7 @@ Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.la
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
-`sw-context-button`, `sw-select-result-list` and `sw-multi-tag-select` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.
+`sw-context-button`, `sw-select-result-list`, `sw-multi-tag-select`, `sw-media-field` and `sw-condition-unit-menu` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.
 `sw-category-tree-field` renders its dropdown with `mt-floating-ui` instead of `sw-popover-deprecated`.
 An open select dropdown now follows its field while the page scrolls, instead of staying where it was when it opened.
 
@@ -242,6 +322,10 @@ Extensions have to be adjusted:
   Scope a rule with `.mt-floating-ui__content` to keep it on the popover.
 - The popovers stack at `$z-index-context-menu` (1100) through `.mt-floating-ui__content`.
   The private `zIndex` prop of `sw-context-button` was removed.
+- The `sw-media-field` picker is mounted to `<body>` also inside a modal, instead of into the modal.
+- The `.sw-media-field__popover` class is removed.
+  `.sw-media-field__expanded-content` matches two elements: the wrapper inside the field and the picker.
+  Scope a rule with `.mt-floating-ui__content` to keep it on the picker.
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
@@ -262,6 +346,12 @@ The Product module now lists `product_document` as a child entity.
 If two modules list the same child entity, the first registered module wins.
 The warning about it is only logged in development builds.
 
+### The order detail page no longer passes `isSaveSuccessful` to its tabs
+
+`sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
+Overrides of these tabs that read the prop get its default `false`.
+The prop is removed in 6.8 without replacement.
+
 ### Deprecated index request of the variant generator
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
@@ -273,6 +363,52 @@ The `saveOrder` action of the `swOrder` store sends the new `testOrder` flag nex
 Extensions that replace `saveOrder` have to pass both on, otherwise a test order is created as a live order.
 The new "Order type" filter of the order list is rendered in the `sw_filter_panel_extension_point` block of `sw-filter-panel`, so overrides of that block have to keep `{% parent %}`.
 The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
+
+### Variants lead back to their main product
+
+The back button of the variant detail page now leads to its main product and reads "Main product".
+The back link above its content is removed.
+The block `sw_product_detail_content_top` stays and only holds an empty `v-if` template, so overrides that continue its `v-if` chain keep working.
+
+### Settings smart bar titles drop the "Settings ›" prefix
+
+Settings pages no longer start their smart bar title with "Settings ›", since the back button names the settings.
+Settings pages of extensions can drop that prefix as well.
+
+### Extension points for media usages in the delete dialog and the "Used in" list
+
+Apps and plugins can now show their own usages of media in the media module:
+
+- The media delete dialog renders the component section `sw-media-modal-delete-usage` and publishes the ids of the media selected for deletion as the dataset `sw-media-modal-delete__mediaIds`.
+  Media inside selected folders are not included, like in the dialog's own usage check.
+- The "Used in" list of the media sidebar renders the component section `sw-media-quickinfo-usage` below the list and publishes the id of the shown media as the dataset `sw-media-quickinfo-usage__mediaId`.
+  The dataset changes when another media is selected.
+
+When the delete dialog shows the "Used in" list of the media to delete, that list renders no section and publishes no dataset, so an extension appears only once in the dialog.
+
+Read the datasets with `data.subscribe()`: it answers with the current value right away and again on every change.
+`data.get()` answers `null` for a short while after the dialog or the list appeared, because the Administration makes published datasets readable with a delay.
+
+```js
+ui.componentSection.add({
+    component: 'div',
+    positionId: 'sw-media-modal-delete-usage',
+    props: { locationId: 'my-app-media-delete-usage' },
+});
+
+// In the iframe of the location `my-app-media-delete-usage`
+data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
+    showUsagesOf(mediaIds);
+});
+```
+
+### More 6.8 codemods in `administration:upgrade-extensions`
+
+`administration:upgrade-extensions --target=6.8` now also covers Administration changes of Shopware 6.8.
+Where the result works on Shopware 6.7.17 and 6.8 alike, it rewrites the code, for example components that are replaced by `mt-*` components and renamed Twig blocks.
+Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot.
+The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
+`UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
 
@@ -310,6 +446,26 @@ A customer's logout ends the test session too, a guest's logout after checkout d
 The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
 The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
 During a test session, the app client caches app tokens under `app-system.<name>.test-session`.
+
+### The spatial gallery viewers show scene states
+
+The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`, which defaults to `null`.
+When it is set, the viewer fetches the DIVE scene state JSON from that URL and shows the whole scene instead of the model behind `modelUrl`.
+Without it, the viewers show the model as before.
+A state that cannot be fetched within 15 seconds or is not a JSON object disables the slide, as a model that cannot be loaded does.
+
+```twig
+<canvas
+    data-spatial-gallery-slider-viewer
+    data-spatial-gallery-slider-viewer-options="{{ { sceneStateUrl: stateUrl, sliderPosition: 0 }|json_encode }}"
+></canvas>
+```
+
+A state URL on another host needs CORS headers that allow the shop's origin.
+The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins that override it to load a state themselves keep working unchanged.
+To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
+
+The option is experimental and becomes stable with 6.8.0.
 
 ## Hosting & Configuration
 

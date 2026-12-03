@@ -140,6 +140,23 @@ class OrderStockSubscriberTest extends TestCase
         $event->success();
     }
 
+    #[TestDox('does not call the stock storage when the write changed no line item of a live order')]
+    public function testBeforeWriteSkipsTheStockStorageWithoutChanges(): void
+    {
+        // the queries only read line items of live orders, so a write of test order line items finds none
+        $this->connection->method('fetchAllAssociativeIndexed')->willReturn([]);
+
+        $this->stockStorage->expects($this->never())->method('alter');
+
+        $stockSubscriber = new OrderStockSubscriber($this->connection, $this->stockStorage, true);
+
+        $event = EntityWriteEvent::create(WriteContext::createFromContext(Context::createDefaultContext()), [
+            new InsertCommand($this->definition, [], ['id' => $this->ids->getBytes('item-1')], $this->buildExistence($this->ids->get('item-1'), false), '/0'),
+        ]);
+        $stockSubscriber->beforeWriteOrderItems($event);
+        $event->success();
+    }
+
     #[TestDox('increases stock when new order line items are inserted')]
     public function testInsertedOrderItemsUpdateStock(): void
     {

@@ -10,7 +10,22 @@ acl sw-settings-language
 
 privileges
   language.creator  category=permissions  parent=settings
+    dependency  language.editor
+    dependency  language.viewer
+    privilege  language:create
   language.deleter  category=permissions  parent=settings
+    dependency  language.viewer
+    privilege  language:delete
+    privilege  system:translation:delete
   language.editor  category=permissions  parent=settings
+    dependency  language.viewer
+    privilege  language:update
+    privilege  system:translation:create
   language.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  language:read
+    privilege  sales_channel:read
+    privilege  system:translation:read
 ```

@@ -10,4 +10,8 @@ acl sw-settings-logging
 
 privileges
   system.logging  category=additional_permissions
+    privilege  log_entry:create
+    privilege  log_entry:delete
+    privilege  log_entry:read
+    privilege  log_entry:update
 ```

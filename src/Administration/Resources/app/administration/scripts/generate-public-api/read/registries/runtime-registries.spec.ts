@@ -19,7 +19,7 @@ interface PrivilegeMapping {
     category: string;
     parent: string | null;
     key: string;
-    roles: Record<string, unknown>;
+    roles: Record<string, { dependencies?: string[]; privileges?: (string | (() => string[]))[] }>;
 }
 
 declare const Shopware: {
@@ -60,6 +60,13 @@ function privilegeText(name: string, category: string | null, parent: string | n
     return `${name}  category=${category ?? '-'}  parent=${parent ?? '-'}`;
 }
 
+/** What a role selects and grants. The service holds a `getPrivileges` call as a function, so it counts those. */
+function roleText(name: string, dependencies: string[], privileges: string[], references: number): string {
+    const sorted = (items: string[]) => [...new Set(items)].sort().join(', ');
+
+    return `${name}  dependencies=${sorted(dependencies)}  privileges=${sorted(privileges)}  references=${references}`;
+}
+
 describe('scripts/generate-public-api/read/registries against the registries', () => {
     let model: Model;
     let state: FlagState;
@@ -97,6 +104,41 @@ describe('scripts/generate-public-api/read/registries against the registries', (
             membersIn(model.folders.acl, state)
                 .filter(isKind('privilege'))
                 .map(({ name, category, parent }) => privilegeText(name, category, parent))
+                .sort(),
+        ).toEqual(runtime.sort());
+    });
+
+    /**
+     * Plugin roles that depend on a core role lost rights unnoticed when the core role lost a dependency or a
+     * privilege, because the snapshot did not list them.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23713
+     */
+    it('lists what every role of the privileges service selects and grants', () => {
+        const runtime = mappings.flatMap(({ key, roles }) =>
+            Object.entries(roles).map(([role, { dependencies = [], privileges = [] }]) =>
+                roleText(
+                    `${key}.${role}`,
+                    dependencies,
+                    privileges.filter((privilege) => typeof privilege === 'string'),
+                    privileges.filter((privilege) => typeof privilege === 'function').length,
+                ),
+            ),
+        );
+
+        expect(
+            membersIn(model.folders.acl, state)
+                .filter(isKind('privilege'))
+                .map(({ name, dependencies, privileges }) => {
+                    const references = privileges.filter((item) => item.name.startsWith('getPrivileges('));
+
+                    return roleText(
+                        name,
+                        dependencies.map((item) => item.name),
+                        privileges.filter((item) => !references.includes(item)).map((item) => item.name),
+                        references.length,
+                    );
+                })
                 .sort(),
         ).toEqual(runtime.sort());
     });

@@ -10,5 +10,10 @@ acl sw-settings-state-machine
 
 privileges
   state_machine.editor  category=permissions  parent=settings
+    dependency  state_machine.viewer
+    privilege  state_machine:update
+    privilege  state_machine_state:update
   state_machine.viewer  category=permissions  parent=settings
+    privilege  state_machine:read
+    privilege  state_machine_state:read
 ```

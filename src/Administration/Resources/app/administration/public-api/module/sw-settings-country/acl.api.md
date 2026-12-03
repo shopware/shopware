@@ -10,7 +10,28 @@ acl sw-settings-country
 
 privileges
   country.creator  category=permissions  parent=settings
+    dependency  country.editor
+    dependency  country.viewer
+    privilege  country:create
   country.deleter  category=permissions  parent=settings
+    dependency  country.viewer
+    privilege  country:delete
   country.editor  category=permissions  parent=settings
+    dependency  country.viewer
+    privilege  country:update
+    privilege  country_state:create
+    privilege  country_state:delete
+    privilege  country_state:read
+    privilege  country_state:update
   country.viewer  category=permissions  parent=settings
+    privilege  country:read
+    privilege  country_state:read
+    privilege  currency:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  customer:read
+    privilege  customer_address:read
+    privilege  salutation:read
+    privilege  user_config:read
 ```

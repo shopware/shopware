@@ -10,7 +10,15 @@ acl sw-example
 
 privileges
   example.creator  category=permissions  parent=examples
+    dependency  example.viewer
+    privilege  example:create
+    privilege  example:update
   example.editor  category=permissions  parent=examples  [deprecated tag:v6.8.0]
+    dependency  example.viewer
+    privilege  example:update
   example.viewer  category=permissions  parent=examples
+    privilege  example:read
+    privilege  getPrivileges(media.viewer)
   example_settings.viewer  category=additional_permissions  parent=settings
+    privilege  system_config:read
 ```

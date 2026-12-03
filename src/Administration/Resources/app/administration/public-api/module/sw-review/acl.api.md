@@ -10,7 +10,24 @@ acl sw-review
 
 privileges
   review.creator  category=permissions  parent=catalogues
+    dependency  review.editor
+    dependency  review.viewer
+    privilege  product_review:create
   review.deleter  category=permissions  parent=catalogues
+    dependency  review.viewer
+    privilege  product_review:delete
   review.editor  category=permissions  parent=catalogues
+    dependency  review.viewer
+    privilege  product_review:update
   review.viewer  category=permissions  parent=catalogues
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  customer:read
+    privilege  product:read
+    privilege  product_review:read
+    privilege  sales_channel:read
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

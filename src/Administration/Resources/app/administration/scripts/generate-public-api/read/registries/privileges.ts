@@ -6,7 +6,7 @@
  */
 import ts from 'typescript';
 import type { FlagContext } from '../../model/flag-states';
-import type { Member } from '../../model/members';
+import type { Member, RoleItem } from '../../model/members';
 import type { SourceTree } from '../../source/source-tree';
 import type { Declarations } from '../declarations';
 import type { Reading } from '../member-reading';
@@ -61,6 +61,80 @@ function plainString(entry: ts.ObjectLiteralExpression, key: string, reading: Re
     return null;
 }
 
+/** `Shopware.Service('privileges').getPrivileges('media.viewer')`, which grants what that role grants. */
+function referencedRole(element: ts.Expression): string | null {
+    if (!isMethodCall(element) || element.expression.name.text !== 'getPrivileges') {
+        return null;
+    }
+
+    const [role] = element.arguments;
+
+    return role !== undefined && ts.isStringLiteralLike(role) ? role.text : null;
+}
+
+function itemOf(element: ts.Expression): Pick<RoleItem, 'name' | 'grantsOf'> | null {
+    if (ts.isStringLiteralLike(element)) {
+        return { name: element.text, grantsOf: null };
+    }
+
+    const role = referencedRole(element);
+
+    return role === null ? null : { name: `getPrivileges(${role})`, grantsOf: role };
+}
+
+/** The items of a list of the role, in source order and once each. A list the role leaves out is empty. */
+function roleItems(role: ts.ObjectLiteralExpression, list: string, source: ts.SourceFile, reading: Reading): RoleItem[] {
+    const value = optionValue(role, list);
+
+    if (value === undefined) {
+        return [];
+    }
+
+    if (!ts.isArrayLiteralExpression(value)) {
+        reading.unresolved('privileges', value);
+
+        return [];
+    }
+
+    const items = new Map<string, RoleItem>();
+
+    value.elements.forEach((element) => {
+        const item = itemOf(element);
+
+        if (item === null) {
+            reading.unresolved('privileges', element);
+
+            return;
+        }
+
+        const { markers } = docOf(commentsAt(element.getFullStart(), source));
+
+        items.set(item.name, { ...item, markers: [...(items.get(item.name)?.markers ?? []), ...markers] });
+    });
+
+    return [...items.values()];
+}
+
+/** What a role selects and grants, empty with a note when the role is no object literal. */
+function roleLists(
+    property: ts.ObjectLiteralElementLike,
+    source: ts.SourceFile,
+    reading: Reading,
+): Pick<Member<'privilege'>, 'dependencies' | 'privileges'> {
+    const role = ts.isPropertyAssignment(property) ? property.initializer : property;
+
+    if (!ts.isObjectLiteralExpression(role)) {
+        reading.unresolved('privileges', role);
+
+        return { dependencies: [], privileges: [] };
+    }
+
+    return {
+        dependencies: roleItems(role, 'dependencies', source, reading),
+        privileges: roleItems(role, 'privileges', source, reading),
+    };
+}
+
 /** One privilege per role of the entry. The comment above the entry speaks for each of them. */
 function privilegesOf({ name: key, states, call, entry, source }: PrivilegeEntry, reading: Reading): Member<'privilege'>[] {
     const roles = optionValue(entry, 'roles');
@@ -95,6 +169,7 @@ function privilegesOf({ name: key, states, call, entry, source }: PrivilegeEntry
                 states,
                 category,
                 parent,
+                ...roleLists(property, source, reading),
             },
         ];
     });

@@ -137,7 +137,9 @@ describe('scripts/generate-public-api/read/registries/registry-units', () => {
                 `  source ${ACL_FILE}`,
                 'privileges',
                 '  example.editor  category=permissions  parent=examples',
+                '    privilege  example:read',
                 '  example.viewer  category=permissions  parent=examples',
+                '    privilege  example:read',
             ]);
             expect(index(tree)).toMatchObject({
                 aclFiles: { 'sw-example': { file: 'module/sw-example/acl', sources: [ACL_FILE] } },
@@ -149,6 +151,7 @@ describe('scripts/generate-public-api/read/registries/registry-units', () => {
             expect(privileges(role('viewer'), "category: 'additional_permissions',\n    parent: null,")).toEqual([
                 'privileges',
                 '  example.viewer  category=additional_permissions',
+                '    privilege  example:read',
             ]);
         });
 
@@ -161,8 +164,67 @@ describe('scripts/generate-public-api/read/registries/registry-units', () => {
             expect(privileges(roles)).toEqual([
                 'privileges',
                 '  example.editor  category=permissions  parent=examples  [deprecated tag:v6.8.0]',
+                '    privilege  example:read',
                 '  example.viewer  category=permissions  parent=examples  [private]',
+                '    privilege  example:read',
             ]);
+        });
+
+        /**
+         * Plugin roles that depend on a core role lost rights unnoticed when the core role lost a dependency or a
+         * privilege, because the snapshot did not list them.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23713
+         */
+        describe('what a role selects and grants', () => {
+            /** @regression */
+            it('lists the dependencies and the privileges of a role sorted and once each, with their markers', () => {
+                const roles = [
+                    '        editor: {',
+                    "            dependencies: ['example.viewer', 'other.viewer'],",
+                    '            privileges: [',
+                    "                'example:update',",
+                    "                Shopware.Service('privileges').getPrivileges('media.viewer'),",
+                    '                /** @deprecated tag:v6.8.0 - Will be removed. */',
+                    "                'example:delete',",
+                    "                'example:update',",
+                    '            ],',
+                    '        },',
+                    "        viewer: { privileges: ['example:read'] },",
+                ].join('\n');
+
+                expect(privileges(roles)).toEqual([
+                    'privileges',
+                    '  example.editor  category=permissions  parent=examples',
+                    '    dependency  example.viewer',
+                    '    dependency  other.viewer',
+                    '    privilege  example:delete  [deprecated tag:v6.8.0]',
+                    '    privilege  example:update',
+                    '    privilege  getPrivileges(media.viewer)',
+                    '  example.viewer  category=permissions  parent=examples',
+                    '    privilege  example:read',
+                ]);
+            });
+
+            /** @regression */
+            it('notes the items and the roles it cannot read', () => {
+                const roles = [
+                    "        editor: { dependencies: DEPENDENCIES, privileges: ['example:update', ...shared, privilegeOf('x')] },",
+                    '        viewer: VIEWER,',
+                ].join('\n');
+
+                expect(privileges(roles)).toEqual([
+                    'privileges',
+                    '  example.editor  category=permissions  parent=examples',
+                    '    privilege  example:update',
+                    '  example.viewer  category=permissions  parent=examples',
+                    'notes',
+                    '  unresolved privileges ...shared',
+                    '  unresolved privileges DEPENDENCIES',
+                    '  unresolved privileges VIEWER',
+                    "  unresolved privileges privilegeOf('x')",
+                ]);
+            });
         });
 
         it('reads @private above an entry, whether it starts the chain of calls or follows in it', () => {

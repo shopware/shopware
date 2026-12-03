@@ -558,8 +558,11 @@ acl sw-order
   source src/module/sw-order/acl/index.js
 
 privileges
-  order.viewer  category=permissions  parent=orders
+  order.deleter  category=permissions  parent=orders
+    dependency  order.viewer
+    privilege  order:delete
   orders.create_discounts  category=additional_permissions
+    privilege  order:create:discount
 ```
 
 - A filter is listed with the signature of the function it registers, when the call holds that function or the same file declares it.
@@ -568,7 +571,10 @@ privileges
   What it does with its binding and its modifiers is not read.
 - A privilege is a role of an entry, named `<key>.<role>` as `acl.can` and the dependencies of other roles name it, with the `category` and the `parent` of the entry.
   A `parent` that is `null` is left out.
-- A `category` or `parent` that is no string literal, a spread in `roles`, and `roles` that are no object literal are notes, `unresolved privileges <value>`.
+- Below a privilege follow its `dependencies`, the roles that the role editor selects with it, and its `privileges`, what it grants, one line each, sorted and once each.
+  `Shopware.Service('privileges').getPrivileges('media.viewer')` grants what that role grants with its dependencies, and is listed as `getPrivileges(media.viewer)`.
+  A list that the role leaves out is empty.
+- A `category` or `parent` that is no string literal, a spread in `roles`, `roles` that are no object literal, a role that is no object literal, and a list or an item of a list that is no array literal, string literal or `getPrivileges` call are notes, `unresolved privileges <value>`.
   The Administration has none of these notes today.
 - A filter, a directive or a privilege that registers in one flag state only is marked like a member, as in `[from v6.8.0]`.
 - The Administration has 13 filters, 7 directives and 171 privileges in 46 folders.
@@ -577,7 +583,14 @@ privileges
 That makes five filters private today, `currency`, `decode-idn-email`, `fileSize`, `truncate` and `unicodeUri`, and the directive `responsive`.
 A privilege takes `@private` and its markers from the comment above its role in `roles`, and from the comment above its entry.
 For the first call of a chain that is the comment above the statement, and for a later call the comment directly in front of its `.addPrivilegeMappingEntry(`.
+A dependency or an item of `privileges` takes its markers from the comment above it in its list.
 A privilege of a private module stays public API, because plugin code names it without the module.
+
+`getPrivilegesForAdminPrivilegeKeys` of the privileges service resolves a role: its `privileges`, what its `getPrivileges` calls resolve to, and the privileges and names of its `dependencies` and theirs.
+The role editor saves a role with what the roles it selects resolve to, and `acl.can` and the API check what the role saved.
+When the role editor loads a role, it resolves its roles again and keeps every saved privilege that they no longer resolve to as a detailed privilege, so a role that was saved before a change keeps what it got.
+A role saved later, and a plugin role that depends on a core role, get what the core role resolves to then.
+The role editor also selects the dependencies of a role when a user selects the role, and keeps them selected while the role is.
 
 ### The Shopware object
 
@@ -695,7 +708,7 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A new required parameter in the path of a route is `route_path_changed` and no break.
 - `@bc-change` has no kind that announces `route_parent_changed` or `route_param_missing`.
 - A filter that moves to another folder and changes its signature in the same change is not compared, because the rules for parameters and return types only compare a member with itself in the same unit.
-- The `privileges` and `dependencies` of a role are not compared, so a role that grants less is no finding.
+- A new `@deprecated` above a dependency or an item of `privileges` is no finding.
 - The privileges that the Storefront bundle registers for `sw-theme-manager`, and those that apps add at runtime through `addPrivilegeMappingEntries`, are not listed.
 - The snippets that the Storefront bundle and plugins add to the Administration are not listed.
 - A text that changes and keeps its placeholders and plural forms is no finding, and neither is a key that only another language loses.
@@ -1028,6 +1041,10 @@ A folder that comes or goes is no finding of its own.
 | `privilege_added` | Addition | A new role | Nothing, plugins can rely on it from now on |
 | `privilege_parent_changed` | Info | The entry of the privilege has another `parent` | The role editor lists the privilege under another parent |
 | `privilege_category_changed` | Break | The entry of the privilege has another `category` | A plugin entry with the same key and the old category no longer extends it, so the privileges it adds to the role are not granted |
+| `privilege_dependency_missing` | Break | The role lost a dependency that it no longer resolves to | A role saved from now on, and a plugin role that depends on the privilege, no longer get the dependency and what it grants |
+| `privilege_grant_missing` | Break | The role lost an item of `privileges` that it no longer resolves to | A role saved from now on, and a plugin role that depends on the privilege, lack it |
+| `privilege_dependency_indirect`, `privilege_grant_indirect` | Info | The role lost a dependency or an item of `privileges`, but still resolves to it through its other items | Nothing, the role resolves to the same privileges |
+| `privilege_dependency_added`, `privilege_grant_added` | Info | The role has a new dependency or a new item of `privileges` | Nothing, a role saved from now on gets more rights |
 
 - A filter has the rules of a method for its parameters and its return type, such as `param_missing` and `return_type_changed`.
 - The privileges service merges a plugin entry into the entry of core with the same `category` and `key`.
@@ -1036,6 +1053,13 @@ A folder that comes or goes is no finding of its own.
 - A `category` that the snapshot cannot read is a note of the folder, and `privilege_category_changed` does not compare it.
 - A category changes without a break only in the major: keep the entry in the old category while the major flag is off, mark that entry `@bc-change RegistryGroupChange` with the next major as `version` and the new category as `group`, and register it in the new category only with the flag on.
   The marker counts from the current state, so it sits on the entry that the flag keeps.
+- A dependency or an item of `privileges` that a role no longer lists is compared with what the role resolves to at the head, through the roles of all ACL folders, as `_getPrivilegesWithDependencies` resolves it.
+  That visits every role once, the dependencies before the privileges in the order of the source, and adds the name of a role only when it reaches the role through dependencies alone.
+  A role that registers in several places is resolved with the items of all of them.
+  A privilege that moves into a role it depends on, a dependency that another dependency selects, and a `getPrivileges` call and the privileges it resolves to that replace each other are no break.
+  A `getPrivileges` call still counts as resolved when the role resolves to every privilege that its role resolved to at the base commit.
+- The lists of a role are compared with the items of all places of the role.
+  The finding names the item below the privilege, as in `acl:sw-product/privilege:product.editor/grant:product_media:create` and `acl:sw-product/privilege:product.creator/dependency:product.editor`.
 - A filter, a directive or a privilege that becomes `@private` is `visibility_became_private`, and one that is `@private` itself is listed as `Private`.
 - A filter, a directive or a privilege that moves to another folder is no finding.
 - A removed filter, directive or privilege points to the first registration of its folder in the head commit when one file registers into that folder.
@@ -1054,12 +1078,13 @@ The rule of a finding names the change, and its group says what the change count
 | `Private` | A change to a component, service, store, module or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
-A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, in the comment directly above the member, for a privilege also above its entry, or for a snippet key in `deprecated.json`:
+A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, in the comment directly above the member, for a privilege also above its entry, for an item of a role above the item, or for a snippet key in `deprecated.json`:
 
 | Marker | Announces | Rule of the finding |
 |---|---|---|
 | `@deprecated tag:vX.Y.Z` | `block_missing`, `<kind>_missing` | `deprecated_removal` |
 | `@deprecated tag:vX.Y.Z` for the key in `deprecated.json` | `snippet_missing` | `deprecated_removal` |
+| `@deprecated tag:vX.Y.Z` above a dependency or an item of `privileges` of a role | `privilege_dependency_missing`, `privilege_grant_missing` | `deprecated_removal` |
 | `@deprecated tag:vX.Y.Z` on a block, for the blocks inside it and for a slot or a ref inside it in every place | `block_missing`, `slot_missing`, `ref_missing` | `deprecated_removal` |
 | `@bc-change BlockMoved` with the new `parent` | `block_moved_parent` | `announced_change` |
 | `@bc-change ScopeVariableRemoval` with the `variable` | `block_scope_missing` | `announced_change` |

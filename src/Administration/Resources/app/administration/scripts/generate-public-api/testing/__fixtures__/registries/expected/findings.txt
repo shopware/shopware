@@ -17,8 +17,7 @@ Break (5)
     At: src/app/filter/price.filter.ts:1
   privilege_missing  acl:sw-example/privilege:example.deleter  current, major
     The privilege example.deleter is gone, so plugin roles that name example.deleter as a dependency no longer get its privileges, and the role editor no longer offers it.
-    Fix: pattern "Rename". Keep example.deleter and mark it /** @deprecated tag:v6.8.0 - Use {@link example.creator} instead. */.
-    Possible rename: example.creator.
+    Fix: pattern "Removal". Keep the privilege and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
     At: src/module/sw-example/acl/index.js:24
 
 Addition (3)
@@ -39,11 +38,14 @@ Allowed (1)
   deprecated_removal  filters:app/filter:legacy  current, major
     The filter carries @deprecated tag:v6.7.0, which announced that it goes away.
 
-Info (2)
+Info (3)
   deprecation_added  acl:sw-example/privilege:example.editor  current, major
     The privilege now carries @deprecated tag:v6.8.0, so its removal in v6.8.0 is announced.
     Fix: add an upgrade note for it to UPGRADE-6.8.md.
     At: src/module/sw-example/acl/index.js:14
+  privilege_grant_added  acl:sw-example/privilege:example.viewer  current, major
+    The privilege example.viewer now also grants the privileges of media.viewer, so a role that gets example.viewer in the role editor from now on gets more rights.
+    At: src/module/sw-example/acl/index.js:7
   privilege_parent_changed  acl:sw-example/privilege:example_settings.viewer  current, major
     The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor lists it under another parent.
     At: src/module/sw-example/acl/index.js:29

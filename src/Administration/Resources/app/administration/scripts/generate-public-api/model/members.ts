@@ -189,12 +189,27 @@ export const PLURAL_COUNT_PLACEHOLDERS = [
  * - `filter`: a filter of `Shopware.Filter.register`, which plugin code calls like a method.
  * - `directive`: a directive of `Shopware.Directive.register`, which plugin templates use as `v-<name>`.
  * - `privilege`: a role of `addPrivilegeMappingEntry`, named `<key>.<role>`. `category` and `parent` decide
- *   where the role editor shows it, `null` when the entry has no plain string for them.
+ *   where the role editor shows it, `null` when the entry has no plain string for them. `dependencies` are the
+ *   roles it selects with it, and `privileges` what it grants, a call of `getPrivileges` named
+ *   `getPrivileges(<role>)`. Both keep the order of the source, which the privileges service resolves them in,
+ *   and hold each name once.
  */
 interface RegistryDetails {
     filter: OptionDetails['method'];
     directive: object;
-    privilege: { category: string | null; parent: string | null };
+    privilege: { category: string | null; parent: string | null; dependencies: RoleItem[]; privileges: RoleItem[] };
+}
+
+/**
+ * @private
+ *
+ * A dependency or a privilege of a role, with the markers of the comment above it. `grantsOf` is the role whose
+ * privileges a `getPrivileges` call grants, `null` for every other item.
+ */
+export interface RoleItem {
+    name: string;
+    markers: Marker[];
+    grantsOf: string | null;
 }
 
 type MemberDetails = OptionDetails &

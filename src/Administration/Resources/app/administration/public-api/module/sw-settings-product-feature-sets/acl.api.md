@@ -10,7 +10,20 @@ acl sw-settings-product-feature-sets
 
 privileges
   product_feature_sets.creator  category=permissions  parent=settings
+    dependency  product_feature_sets.editor
+    dependency  product_feature_sets.viewer
+    privilege  product_feature_set:create
   product_feature_sets.deleter  category=permissions  parent=settings
+    dependency  product_feature_sets.viewer
+    privilege  product_feature_set:delete
   product_feature_sets.editor  category=permissions  parent=settings
+    dependency  product_feature_sets.viewer
+    privilege  product_feature_set:update
   product_feature_sets.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  product_feature_set:read
+    privilege  property_group:read
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

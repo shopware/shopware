@@ -10,7 +10,24 @@ acl sw-settings-document
 
 privileges
   document.creator  category=permissions  parent=settings
+    dependency  document.editor
+    dependency  document.viewer
+    privilege  document_base_config:create
+    privilege  document_base_config_sales_channel:create
   document.deleter  category=permissions  parent=settings
+    dependency  document.viewer
+    privilege  document_base_config:delete
   document.editor  category=permissions  parent=settings
+    dependency  document.viewer
+    privilege  document_base_config:update
   document.viewer  category=permissions  parent=settings
+    privilege  currency:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  document_base_config:read
+    privilege  document_base_config_sales_channel:read
+    privilege  document_type:read
+    privilege  order:read
+    privilege  sales_channel:read
 ```

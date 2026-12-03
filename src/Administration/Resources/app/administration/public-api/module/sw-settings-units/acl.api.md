@@ -10,7 +10,18 @@ acl sw-settings-units
 
 privileges
   scale_unit.creator  category=permissions  parent=settings
+    dependency  scale_unit.editor
+    dependency  scale_unit.viewer
+    privilege  unit:create
   scale_unit.deleter  category=permissions  parent=settings
+    dependency  scale_unit.viewer
+    privilege  unit:delete
   scale_unit.editor  category=permissions  parent=settings
+    dependency  scale_unit.viewer
+    privilege  unit:update
   scale_unit.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  unit:read
 ```

@@ -10,7 +10,28 @@ acl sw-mail-template
 
 privileges
   mail_templates.creator  category=permissions  parent=settings
+    dependency  mail_templates.editor
+    dependency  mail_templates.viewer
+    privilege  mail_header_footer:create
+    privilege  mail_template:create
   mail_templates.deleter  category=permissions  parent=settings
+    dependency  mail_templates.viewer
+    privilege  mail_header_footer:delete
+    privilege  mail_template:delete
   mail_templates.editor  category=permissions  parent=settings
+    dependency  mail_templates.viewer
+    privilege  api_send_email
+    privilege  getPrivileges(media.creator)
+    privilege  mail_header_footer:update
+    privilege  mail_template:update
+    privilege  mail_template_media:create
+    privilege  mail_template_media:delete
+    privilege  sales_channel:update
   mail_templates.viewer  category=permissions  parent=settings
+    privilege  getPrivileges(media.viewer)
+    privilege  mail_header_footer:read
+    privilege  mail_template:read
+    privilege  mail_template_media:read
+    privilege  mail_template_type:read
+    privilege  sales_channel:read
 ```

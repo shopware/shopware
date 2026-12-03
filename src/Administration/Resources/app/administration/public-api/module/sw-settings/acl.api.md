@@ -10,4 +10,20 @@ acl sw-settings
 
 privileges
   system.system_config  category=additional_permissions
+    privilege  cms_page:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  product_sorting:create
+    privilege  product_sorting:delete
+    privilege  product_sorting:read
+    privilege  product_sorting:update
+    privilege  sales_channel:read
+    privilege  seo_url_template:create
+    privilege  seo_url_template:read
+    privilege  seo_url_template:update
+    privilege  system_config:create
+    privilege  system_config:delete
+    privilege  system_config:read
+    privilege  system_config:update
 ```

@@ -5,7 +5,7 @@ Shopware.Service('privileges')
         key: 'example',
         roles: {
             viewer: {
-                privileges: ['example:read'],
+                privileges: ['example:read', Shopware.Service('privileges').getPrivileges('media.viewer')],
                 dependencies: [],
             },
             /**

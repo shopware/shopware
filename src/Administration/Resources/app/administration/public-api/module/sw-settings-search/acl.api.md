@@ -10,7 +10,32 @@ acl sw-settings-search
 
 privileges
   product_search_config.creator  category=permissions  parent=settings
+    dependency  product_search_config.editor
+    dependency  product_search_config.viewer
+    privilege  product_search_config:create
+    privilege  product_search_config_field:create
+    privilege  product_search_keyword:create
+    privilege  system:clear:cache
   product_search_config.deleter  category=permissions  parent=settings
+    dependency  product_search_config.viewer
+    privilege  product_search_config:delete
+    privilege  product_search_config:update
+    privilege  product_search_config_field:delete
+    privilege  product_search_keyword:delete
+    privilege  system:clear:cache
   product_search_config.editor  category=permissions  parent=settings
+    dependency  product_search_config.viewer
+    privilege  product_search_config:update
+    privilege  product_search_config_field:update
+    privilege  product_search_keyword:update
+    privilege  system:clear:cache
   product_search_config.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  product:read
+    privilege  product_search_config:read
+    privilege  product_search_config_field:read
+    privilege  product_search_keyword:read
+    privilege  sales_channel:read
+    privilege  system:clear:cache
 ```

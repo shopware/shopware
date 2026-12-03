@@ -10,7 +10,13 @@ acl sw-example
 
 privileges
   example.deleter  category=permissions  parent=examples
+    dependency  example.viewer
+    privilege  example:delete
   example.editor  category=permissions  parent=examples
+    dependency  example.viewer
+    privilege  example:update
   example.viewer  category=permissions  parent=examples
+    privilege  example:read
   example_settings.viewer  category=additional_permissions
+    privilege  system_config:read
 ```

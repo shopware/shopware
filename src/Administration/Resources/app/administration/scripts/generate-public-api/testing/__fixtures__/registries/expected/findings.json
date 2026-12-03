@@ -47,8 +47,7 @@
         "group": "Break",
         "rule": "privilege_missing",
         "explanation": "The privilege example.deleter is gone, so plugin roles that name example.deleter as a dependency no longer get its privileges, and the role editor no longer offers it.",
-        "fix": "pattern \"Rename\". Keep example.deleter and mark it /** @deprecated tag:v6.8.0 - Use {@link example.creator} instead. */.",
-        "possibleRename": "example.creator",
+        "fix": "pattern \"Removal\". Keep the privilege and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
         "element": "acl:sw-example/privilege:example.deleter",
         "states": [
             "current",
@@ -112,6 +111,17 @@
             "major"
         ],
         "at": "src/module/sw-example/acl/index.js:14"
+    },
+    {
+        "group": "Info",
+        "rule": "privilege_grant_added",
+        "explanation": "The privilege example.viewer now also grants the privileges of media.viewer, so a role that gets example.viewer in the role editor from now on gets more rights.",
+        "element": "acl:sw-example/privilege:example.viewer",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:7"
     },
     {
         "group": "Info",

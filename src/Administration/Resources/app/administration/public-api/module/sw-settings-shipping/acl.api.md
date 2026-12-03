@@ -10,7 +10,34 @@ acl sw-settings-shipping
 
 privileges
   shipping.creator  category=permissions  parent=settings
+    dependency  shipping.editor
+    dependency  shipping.viewer
+    privilege  shipping_method:create
   shipping.deleter  category=permissions  parent=settings
+    dependency  shipping.viewer
+    privilege  shipping_method:delete
   shipping.editor  category=permissions  parent=settings
+    dependency  shipping.viewer
+    privilege  getPrivileges(media.creator)
+    privilege  shipping_method:update
+    privilege  shipping_method_price:create
+    privilege  shipping_method_price:delete
+    privilege  shipping_method_price:update
+    privilege  shipping_method_tag:create
+    privilege  tag:create
   shipping.viewer  category=permissions  parent=settings
+    privilege  currency:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  delivery_time:read
+    privilege  getPrivileges(media.viewer)
+    privilege  media_folder:read
+    privilege  rule:read
+    privilege  rule_condition:read
+    privilege  sales_channel:read
+    privilege  shipping_method:read
+    privilege  shipping_method_price:read
+    privilege  tag:read
+    privilege  tax:read
 ```

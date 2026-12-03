@@ -10,6 +10,13 @@ acl sw-payments
 
 privileges
   sw-payments.creator  category=permissions  parent=settings
+    dependency  sw-payments.editor
+    dependency  sw-payments.viewer
   sw-payments.editor  category=permissions  parent=settings
+    dependency  payment.editor
+    dependency  sw-payments.viewer
   sw-payments.viewer  category=permissions  parent=settings
+    dependency  app.ShopwarePayments
+    dependency  payment.viewer
+    privilege  app.ShopwarePayments
 ```

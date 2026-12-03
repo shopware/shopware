@@ -10,7 +10,30 @@ acl sw-flow
 
 privileges
   flow.creator  category=permissions  parent=settings
+    dependency  flow.editor
+    dependency  flow.viewer
+    privilege  flow:create
   flow.deleter  category=permissions  parent=settings
+    dependency  flow.viewer
+    privilege  flow:delete
   flow.editor  category=permissions  parent=settings
+    dependency  flow.viewer
+    privilege  flow:dispatch
+    privilege  flow:update
+    privilege  flow_sequence:create
+    privilege  flow_sequence:delete
+    privilege  flow_sequence:update
+    privilege  getPrivileges(mail_templates.creator)
+    privilege  getPrivileges(rule.creator)
+    privilege  tag:create
   flow.viewer  category=permissions  parent=settings
+    privilege  document_type:read
+    privilege  flow:read
+    privilege  flow_sequence:read
+    privilege  mail_template:read
+    privilege  mail_template_type:read
+    privilege  rule:read
+    privilege  state_machine:read
+    privilege  state_machine_state:read
+    privilege  tag:read
 ```

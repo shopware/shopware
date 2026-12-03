@@ -10,7 +10,18 @@ acl sw-settings-delivery-times
 
 privileges
   delivery_times.creator  category=permissions  parent=settings
+    dependency  delivery_times.editor
+    dependency  delivery_times.viewer
+    privilege  delivery_time:create
   delivery_times.deleter  category=permissions  parent=settings
+    dependency  delivery_times.viewer
+    privilege  delivery_time:delete
   delivery_times.editor  category=permissions  parent=settings
+    dependency  delivery_times.viewer
+    privilege  delivery_time:update
   delivery_times.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  delivery_time:read
 ```

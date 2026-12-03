@@ -10,4 +10,9 @@ acl sw-profile
 
 privileges
   user.update_profile  category=additional_permissions
+    privilege  user:read
+    privilege  user_change_me
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

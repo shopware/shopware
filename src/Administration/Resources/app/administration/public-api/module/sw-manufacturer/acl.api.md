@@ -10,7 +10,23 @@ acl sw-manufacturer
 
 privileges
   product_manufacturer.creator  category=permissions  parent=catalogues
+    dependency  product_manufacturer.editor
+    dependency  product_manufacturer.viewer
+    privilege  product_manufacturer:create
   product_manufacturer.deleter  category=permissions  parent=catalogues
+    dependency  product_manufacturer.viewer
+    privilege  product_manufacturer:delete
   product_manufacturer.editor  category=permissions  parent=catalogues
+    dependency  product_manufacturer.viewer
+    privilege  getPrivileges(media.creator)
+    privilege  product_manufacturer:update
   product_manufacturer.viewer  category=permissions  parent=catalogues
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  getPrivileges(media.viewer)
+    privilege  product_manufacturer:read
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

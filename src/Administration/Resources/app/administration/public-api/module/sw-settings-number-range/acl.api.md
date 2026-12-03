@@ -10,7 +10,24 @@ acl sw-settings-number-range
 
 privileges
   number_ranges.creator  category=permissions  parent=settings
+    dependency  number_ranges.editor
+    dependency  number_ranges.viewer
+    privilege  number_range:create
+    privilege  number_range_sales_channel:create
   number_ranges.deleter  category=permissions  parent=settings
+    dependency  number_ranges.viewer
+    privilege  number_range:delete
   number_ranges.editor  category=permissions  parent=settings
+    dependency  number_ranges.viewer
+    privilege  number_range:update
+    privilege  number_range_sales_channel:delete
   number_ranges.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  number_range:read
+    privilege  number_range_sales_channel:read
+    privilege  number_range_state:read
+    privilege  number_range_type:read
+    privilege  sales_channel:read
 ```

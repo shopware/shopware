@@ -10,4 +10,13 @@ acl sw-import-export
 
 privileges
   system.import_export  category=additional_permissions
+    privilege  currency:read
+    privilege  import_export_file:create
+    privilege  import_export_file:read
+    privilege  import_export_file:update
+    privilege  import_export_log:read
+    privilege  import_export_profile:create
+    privilege  import_export_profile:delete
+    privilege  import_export_profile:read
+    privilege  user:read
 ```

@@ -10,4 +10,7 @@ acl sw-settings-cache
 
 privileges
   system.clear_cache  category=additional_permissions
+    privilege  api_action_cache_index
+    privilege  system:cache:info
+    privilege  system:clear:cache
 ```

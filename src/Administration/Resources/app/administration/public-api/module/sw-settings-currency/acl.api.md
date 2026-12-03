@@ -10,7 +10,25 @@ acl sw-settings-currency
 
 privileges
   currencies.creator  category=permissions  parent=settings
+    dependency  currencies.editor
+    dependency  currencies.viewer
+    privilege  currency:create
   currencies.deleter  category=permissions  parent=settings
+    dependency  currencies.viewer
+    privilege  currency:delete
   currencies.editor  category=permissions  parent=settings
+    dependency  currencies.viewer
+    privilege  currency:update
+    privilege  currency_country_rounding:delete
+    privilege  currency_country_rounding:update
   currencies.viewer  category=permissions  parent=settings
+    privilege  country:read
+    privilege  currency:read
+    privilege  currency_country_rounding:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

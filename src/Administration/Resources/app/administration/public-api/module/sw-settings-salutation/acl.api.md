@@ -10,7 +10,18 @@ acl sw-settings-salutation
 
 privileges
   salutation.creator  category=permissions  parent=settings
+    dependency  salutation.editor
+    dependency  salutation.viewer
+    privilege  salutation:create
   salutation.deleter  category=permissions  parent=settings
+    dependency  salutation.viewer
+    privilege  salutation:delete
   salutation.editor  category=permissions  parent=settings
+    dependency  salutation.viewer
+    privilege  salutation:update
   salutation.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  salutation:read
 ```

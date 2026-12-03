@@ -10,7 +10,20 @@ acl sw-settings-snippet
 
 privileges
   snippet.creator  category=permissions  parent=settings
+    dependency  snippet.editor
+    dependency  snippet.viewer
+    privilege  snippet_set:create
+    privilege  snippet_set:update
   snippet.deleter  category=permissions  parent=settings
+    dependency  snippet.editor
+    dependency  snippet.viewer
+    privilege  snippet:delete
+    privilege  snippet_set:delete
   snippet.editor  category=permissions  parent=settings
+    dependency  snippet.viewer
+    privilege  snippet:create
+    privilege  snippet:update
+    privilege  snippet_set:update
   snippet.viewer  category=permissions  parent=settings
+    privilege  snippet_set:read
 ```

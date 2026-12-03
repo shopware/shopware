@@ -10,7 +10,19 @@ acl sw-settings-measurement
 
 privileges
   measurement.creator  category=permissions  parent=settings
+    dependency  measurement.editor
+    dependency  measurement.viewer
+    privilege  measurement_display_unit:create
+    privilege  measurement_system:create
   measurement.deleter  category=permissions  parent=settings
+    dependency  measurement.viewer
+    privilege  measurement_display_unit:delete
+    privilege  measurement_system:delete
   measurement.editor  category=permissions  parent=settings
+    dependency  measurement.viewer
+    privilege  system_config:update
   measurement.viewer  category=permissions  parent=settings
+    privilege  measurement_display_unit:read
+    privilege  measurement_system:read
+    privilege  system_config:read
 ```

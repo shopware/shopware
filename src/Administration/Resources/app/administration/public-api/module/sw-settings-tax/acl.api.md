@@ -10,7 +10,28 @@ acl sw-settings-tax
 
 privileges
   tax.creator  category=permissions  parent=settings
+    dependency  tax.editor
+    dependency  tax.viewer
+    privilege  tax:create
   tax.deleter  category=permissions  parent=settings
+    dependency  tax.viewer
+    privilege  tax:delete
   tax.editor  category=permissions  parent=settings
+    dependency  tax.viewer
+    privilege  system_config:update
+    privilege  tax:update
+    privilege  tax_rule:create
+    privilege  tax_rule:delete
+    privilege  tax_rule:read
+    privilege  tax_rule:update
   tax.viewer  category=permissions  parent=settings
+    privilege  country:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  system_config:read
+    privilege  tax:read
+    privilege  tax_provider:read
+    privilege  tax_rule:read
+    privilege  tax_rule_type:read
 ```

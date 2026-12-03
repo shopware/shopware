@@ -10,6 +10,17 @@ acl sw-settings-shopware-updates
 
 privileges
   system.core_update  category=additional_permissions
+    privilege  system:core:update
+    privilege  system_config:read
   system.plugin_maintain  category=additional_permissions
+    privilege  plugin:update
+    privilege  system:app:change
+    privilege  system:clear:cache
+    privilege  system:plugin:maintain
+    privilege  system_config:read
   system.plugin_upload  category=additional_permissions
+    dependency  system.plugin_maintain
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

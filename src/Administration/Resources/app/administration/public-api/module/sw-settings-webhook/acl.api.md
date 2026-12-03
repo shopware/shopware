@@ -10,6 +10,16 @@ acl sw-settings-webhook
 
 privileges
   webhook.deleter  category=permissions  parent=settings
+    dependency  webhook.viewer
+    privilege  webhook:delete
   webhook.editor  category=permissions  parent=settings
+    dependency  webhook.viewer
+    privilege  webhook:update
   webhook.viewer  category=permissions  parent=settings
+    privilege  acl_role:read
+    privilege  app:read
+    privilege  integration:read
+    privilege  user:read
+    privilege  webhook:read
+    privilege  webhook_event_log:read
 ```

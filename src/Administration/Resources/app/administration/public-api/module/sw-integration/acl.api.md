@@ -10,8 +10,23 @@ acl sw-integration
 
 privileges
   integration.creator  category=permissions  parent=settings
+    dependency  integration.editor
+    dependency  integration.viewer
+    privilege  integration:create
   integration.deleter  category=permissions  parent=settings
+    dependency  integration.viewer
+    privilege  integration:delete
   integration.editor  category=permissions  parent=settings
+    dependency  integration.viewer
+    privilege  api_action_access-key_integration
+    privilege  integration:update
+    privilege  integration_role:create
+    privilege  integration_role:delete
   integration.viewer  category=permissions  parent=settings
+    privilege  acl_role:read
+    privilege  app:read
+    privilege  integration:read
   integration_mcp.editor  category=additional_permissions
+    dependency  integration.viewer
+    privilege  api_action_integration_mcp-allowlist
 ```

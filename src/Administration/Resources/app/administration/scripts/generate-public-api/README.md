@@ -122,7 +122,7 @@ A service has the member kinds `property` and `method`, so the printers and the 
 `read/stores/store-registry.ts` finds the `Store.register` calls, `store-members.ts` reads the state, getters and actions of an options store and of a setup store, and `store-units.ts` puts the units together.
 `read/admin-modules/module-registry.ts` finds the `Module.register` calls, `routes.ts` reads the routes and the navigation of a manifest with the names and paths that `src/core/factory/module.factory.ts` gives them, and `module-units.ts` puts the units together.
 `read/snippets/snippet-units.ts` reads the English files and the `deprecated.json` of every folder that `SNIPPET_FOLDERS` in `scripts/public-api-source-files.ts` names, and `snippet-signature.ts` reads the placeholders and plural forms of a text with the message parser of vue-i18n.
-`read/registries/named-registrations.ts` finds the `Filter.register` and `Directive.register` calls and reads the signature of a filter, `privileges.ts` reads the roles of every `addPrivilegeMappingEntry` call, and `registry-units.ts` groups what they read by folder.
+`read/registries/named-registrations.ts` finds the `Filter.register` and `Directive.register` calls and reads the signature of a filter, `privileges.ts` reads the roles of every `addPrivilegeMappingEntry` call with their dependencies and privileges, and `registry-units.ts` groups what they read by folder.
 A snippet folder and a registry folder are both a `FolderUnit`, which `read/folder-units.ts` builds from what their readers find, and `FOLDER_KINDS` in `model/model.ts` lists the kinds of folder.
 An action is a callable kind like a method, see `CALLABLE_KINDS` in `model/members.ts`, so the rules for a method run on it.
 `read/registered-units.ts` builds what a service and a store share: the files, the visibility and the markers of a unit that a script declares.
@@ -339,7 +339,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `read/admin-modules/runtime-routes.spec/` | The routes of the snapshot against the registry of the real module factory, with every module of the checkout registered, once per flag state |
 | `read/snippets/snippet-units.spec.ts` | How the snapshot shows the keys of a snippet folder, which folders and files it reads, and the files the generator rejects |
 | `read/registries/registry-units.spec.ts` | How the snapshot shows filters, directives and privileges, what a comment hides, what it notes, and the registrations the generator rejects |
-| `read/registries/runtime-registries.spec.ts` | The filters, directives and privileges of the snapshot against the filter and directive registries and the privileges service, with every module of the checkout registered |
+| `read/registries/runtime-registries.spec.ts` | The filters, directives and privileges of the snapshot, and what each role selects and grants, against the filter and directive registries and the privileges service, with every module of the checkout registered |
 | `read/globals/global-units.spec.ts` | How the snapshot shows the `Shopware` object and the objects below it, with their visibility |
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
@@ -353,6 +353,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/module-rules.spec.ts` | What the break check reports for a module that is gone, new or private, and for a change to its routes and navigation entries |
 | `break-check/break-check.spec/snippet-rules.spec.ts` | What the break check reports for a snippet key that is gone, new, announced or moved, and for a change to its placeholders and plural forms |
 | `break-check/break-check.spec/registry-rules.spec.ts` | What the break check reports for a filter, a directive or a privilege that is gone, new, announced, private or moved, for a change to the signature of a filter, and for a privilege with another category or parent |
+| `break-check/break-check.spec/role-rules.spec.ts` | What the break check reports for a role that selects or grants less or more, and for a dependency or a privilege that it still resolves to through its other items |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
 | `break-check/break-check.spec/finding-details.spec.ts` | What the break check says about a finding beyond the summary: the headline, the line at the base commit, the comment of the fix and the plugin code |
 | `break-check/finding-code.spec.ts` | The changed code for findings of two example trees |

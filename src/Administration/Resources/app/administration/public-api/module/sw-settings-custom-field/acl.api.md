@@ -10,7 +10,21 @@ acl sw-settings-custom-field
 
 privileges
   custom_field.creator  category=permissions  parent=settings
+    dependency  custom_field.editor
+    dependency  custom_field.viewer
+    privilege  custom_field_set:create
+    privilege  custom_field_set_relation:create
   custom_field.deleter  category=permissions  parent=settings
+    dependency  custom_field.viewer
+    privilege  custom_field_set:delete
   custom_field.editor  category=permissions  parent=settings
+    dependency  custom_field.viewer
+    privilege  custom_field:create
+    privilege  custom_field:delete
+    privilege  custom_field:update
+    privilege  custom_field_set:update
   custom_field.viewer  category=permissions  parent=settings
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
 ```

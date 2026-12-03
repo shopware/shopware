@@ -10,4 +10,5 @@ acl sw-extension
 
 privileges
   system.extension_store  category=additional_permissions
+    dependency  system.plugin_maintain
 ```

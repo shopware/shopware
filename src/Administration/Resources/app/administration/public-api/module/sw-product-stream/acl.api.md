@@ -10,7 +10,32 @@ acl sw-product-stream
 
 privileges
   product_stream.creator  category=permissions  parent=catalogues
+    dependency  product_stream.editor
+    dependency  product_stream.viewer
+    privilege  product_stream:create
   product_stream.deleter  category=permissions  parent=catalogues
+    dependency  product_stream.viewer
+    privilege  product_stream:delete
   product_stream.editor  category=permissions  parent=catalogues
+    dependency  product_stream.viewer
+    privilege  product_stream:update
+    privilege  product_stream_filter:create
+    privilege  product_stream_filter:delete
+    privilege  product_stream_filter:update
   product_stream.viewer  category=permissions  parent=catalogues
+    privilege  currency:read
+    privilege  custom_field:read
+    privilege  custom_field_set:read
+    privilege  custom_field_set_relation:read
+    privilege  product:read
+    privilege  product_manufacturer:read
+    privilege  product_stream:read
+    privilege  product_stream_filter:read
+    privilege  property_group:read
+    privilege  property_group_option:read
+    privilege  sales_channel:read
+    privilege  sales_channel_type:read
+    privilege  user_config:create
+    privilege  user_config:read
+    privilege  user_config:update
 ```

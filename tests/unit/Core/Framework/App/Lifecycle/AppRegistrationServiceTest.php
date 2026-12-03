@@ -25,9 +25,6 @@ use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
-use Shopware\Core\Framework\App\Url\AppUrlVerifier;
-use Shopware\Core\Framework\App\Url\VerificationState;
-use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -60,16 +57,9 @@ class AppRegistrationServiceTest extends TestCase
 
     private AppEntity $testApp;
 
-    private AppUrlVerifier&Stub $appUrlVerifier;
-
-    private VerificationState $appUrlVerification;
-
     protected function setUp(): void
     {
         $this->handshakeFactoryMock = $this->createMock(HandshakeFactory::class);
-        $this->appUrlVerification = new VerificationState('https://shopware.swag', VerificationStatus::PASS, 1, new \DateTimeImmutable(), info: null, statusCode: null);
-        $this->appUrlVerifier = static::createStub(AppUrlVerifier::class);
-        $this->appUrlVerifier->method('forceVerify')->willReturnCallback(fn (): VerificationState => $this->appUrlVerification);
 
         $this->mockHandler = new MockHandler([]);
         $this->appRepositoryMock = static::createStub(EntityRepository::class);
@@ -600,34 +590,6 @@ class AppRegistrationServiceTest extends TestCase
             ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
-    public function testRegistersOnceTheAppUrlIsVerified(): void
-    {
-        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
-
-        $this->handshakeFactoryMock->expects($this->once())
-            ->method('create')
-            ->willThrowException(AppException::registrationFailed('test', 'handshake'));
-
-        $this->expectExceptionObject(AppException::registrationFailed('test', 'handshake'));
-
-        $this->appRegistrationService
-            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
-    }
-
-    public function testFailsTheRegistrationWhenTheAppUrlVerificationSoftFailed(): void
-    {
-        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
-
-        $this->appUrlVerification = new VerificationState('https://shopware.swag', VerificationStatus::SOFT_FAIL, 1, new \DateTimeImmutable(), 'Failed to connect to APP_URL: timeout', statusCode: null);
-
-        $this->handshakeFactoryMock->expects($this->never())->method('create');
-
-        $this->expectExceptionObject(AppException::appUrlFailedVerification($this->appUrlVerification));
-
-        $this->appRegistrationService
-            ->reRegisterWithAppHeldSecret($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext(), 'app-held-secret');
-    }
-
     public function testFailsTheRegistrationWhenTheShopIdChangeIsSuggested(): void
     {
         $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
@@ -679,7 +641,6 @@ class AppRegistrationServiceTest extends TestCase
             '6.5.2.0',
             new NativeClock(),
             new NullLogger(),
-            $this->appUrlVerifier,
         );
     }
 

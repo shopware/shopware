@@ -410,6 +410,7 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
     {
         yield 'prompt' => ['shopware.store_api_mcp.prompt', 'mcp.prompt', 'prompts'];
         yield 'resource' => ['shopware.store_api_mcp.resource', 'mcp.resource', 'resources'];
+        yield 'resource template' => ['shopware.store_api_mcp.resource_template', 'mcp.resource_template', 'resource_templates'];
     }
 
     /**

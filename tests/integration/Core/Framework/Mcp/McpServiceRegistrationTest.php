@@ -19,6 +19,8 @@ use Shopware\Core\Framework\Mcp\Resource\EntityListResource;
 use Shopware\Core\Framework\Mcp\Resource\ExtensionsResource;
 use Shopware\Core\Framework\Mcp\Resource\FlowActionsResource;
 use Shopware\Core\Framework\Mcp\Resource\LanguageListResource;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityCompletionProvider;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
 use Shopware\Core\Framework\Mcp\Resource\SalesChannelListResource;
 use Shopware\Core\Framework\Mcp\Resource\StateMachineResource;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
@@ -33,6 +35,8 @@ use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource;
 
 /**
  * @internal
@@ -71,6 +75,10 @@ class McpServiceRegistrationTest extends TestCase
         yield LanguageListResource::class => [LanguageListResource::class];
         yield StateMachineResource::class => [StateMachineResource::class];
         yield ExtensionsResource::class => [ExtensionsResource::class];
+        yield OpenApiEntityResource::class => [OpenApiEntityResource::class];
+        yield OpenApiEntityCompletionProvider::class => [OpenApiEntityCompletionProvider::class];
+        yield StoreApiOpenApiEntityResource::class => [StoreApiOpenApiEntityResource::class];
+        yield StoreApiOpenApiEntityCompletionProvider::class => [StoreApiOpenApiEntityCompletionProvider::class];
         yield EntityAggregateTool::class => [EntityAggregateTool::class];
         yield AppMcpCapabilityExecutor::class => [AppMcpCapabilityExecutor::class];
         yield AppMcpToolLoader::class => [AppMcpToolLoader::class];

@@ -140,12 +140,14 @@
 
         {% block page_checkout_aside_cancel_order_modal_toggle %}
             {% if allowOrderCancellation %}
-                <button type="button"
-                        class="btn btn-light btn-block edit-order-cancel-order-modal-toggle-btn mt-3"
-                        data-bs-toggle="modal"
-                        data-bs-target="#cancelOrderModal-{{ page.order.id }}">
-                    {{ 'account.editOrderCancelOrderButton'|trans|sw_sanitize }}
-                </button>
+                <div class="d-grid">
+                    <button type="button"
+                            class="btn btn-light edit-order-cancel-order-modal-toggle-btn mt-3"
+                            data-bs-toggle="modal"
+                            data-bs-target="#cancelOrderModal-{{ page.order.id }}">
+                        {{ 'account.editOrderCancelOrderButton'|trans|sw_sanitize }}
+                    </button>
+                </div>
             {% endif %}
         {% endblock %}
 

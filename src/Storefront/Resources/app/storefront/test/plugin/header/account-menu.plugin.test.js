@@ -11,7 +11,7 @@ describe('OffCanvasAccountMenuPlugin tests', () => {
                     <span class="icon icon-avatar"></span>
                 </button>
 
-                <div class="dropdown-menu dropdown-menu-right account-menu-dropdown js-account-menu-dropdown" aria-labelledby="accountWidget">
+                <div class="dropdown-menu dropdown-menu-end account-menu-dropdown js-account-menu-dropdown" aria-labelledby="accountWidget">
                     <div class="offcanvas-header p-0">
                         <button class="btn btn-light offcanvas-close js-offcanvas-close">
                             <span class="icon icon-x icon-sm"></span>

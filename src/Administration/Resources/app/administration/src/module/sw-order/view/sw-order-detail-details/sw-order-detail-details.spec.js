@@ -346,7 +346,9 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
 
             expect(shippingCostsSetter).toHaveBeenCalledWith(20);
             expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
-            expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
+            expect(deprecations).toHaveTriggered('overrides the deprecated computed "shippingCosts"');
+            expect(deprecations).toHaveTriggered('overrides the deprecated method "onShippingChargeEdited"');
+            expect(deprecations).not.toHaveTriggered(/^sw-order-detail-details\./);
         });
     });
 

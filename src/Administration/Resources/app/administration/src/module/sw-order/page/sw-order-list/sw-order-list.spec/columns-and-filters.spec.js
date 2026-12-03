@@ -188,7 +188,10 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
             expect(wrapper.text()).toContain('Override Street 1');
             expect(wrapper.text()).toContain('Override Shipped');
             expect(wrapper.text()).toContain('Override Paid');
-            expect(deprecations).not.toHaveTriggered('sw-order-list.');
+            ['getDeliveryAddress', 'getDeliveryState', 'getTransactionState'].forEach((method) =>
+                expect(deprecations).toHaveTriggered(`overrides the deprecated method "${method}"`),
+            );
+            expect(deprecations).not.toHaveTriggered(/^sw-order-list\./);
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the fallback of `getDelivery` and `transaction`.

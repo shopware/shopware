@@ -100,6 +100,23 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         static::assertNull($secondResult->nextCursor);
     }
 
+    public function testResourcesListKeepsAConcreteResourceWhoseTemplateIsAllowlisted(): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(new ResourceDefinition('shopware://openapi/admin/entity/category', 'category', null, null, null, null, null), static fn (): string => '');
+        $registry->registerResource(new ResourceDefinition('shopware://openapi/store/entity/category', 'store-category', null, null, null, null, null), static fn (): string => '');
+        $registry->registerResource(new ResourceDefinition('shopware://currencies', 'currencies', null, null, null, null, null), static fn (): string => '');
+
+        $handler = $this->createHandler(
+            $registry,
+            new McpAllowlist(tools: null, resources: ['shopware://openapi/admin/entity/{entity}'], prompts: null),
+        );
+
+        $result = $this->handleResourcesList($handler, null);
+
+        static::assertSame(['shopware://openapi/admin/entity/category'], array_map(static fn (ResourceDefinition $resource): string => $resource->uri, $result->resources));
+    }
+
     public function testToolsListAlwaysAdvertisesToolSearch(): void
     {
         $registry = new Registry();

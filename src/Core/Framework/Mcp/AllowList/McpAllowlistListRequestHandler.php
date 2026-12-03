@@ -289,7 +289,7 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
                 continue;
             }
 
-            if ($allowedUris !== null && !\in_array($reference->uri, $allowedUris, true)) {
+            if ($allowedUris !== null && !McpResourceUriMatcher::isAllowed($reference->uri, $allowedUris)) {
                 continue;
             }
 

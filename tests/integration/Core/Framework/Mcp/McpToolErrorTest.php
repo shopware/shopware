@@ -127,9 +127,43 @@ class McpToolErrorTest extends TestCase
     }
 
     #[DataProvider('dryRunProvider')]
-    public function testATimestampIsRejected(bool $dryRun): void
+    public function testUpdatedAtIsRejected(bool $dryRun): void
     {
-        $error = $this->failedUpsert('tax', '{"name":"mcp_timestamp","taxRate":7,"createdAt":"2026-01-01T00:00:00+00:00"}', $dryRun);
+        $error = $this->failedUpsert('tax', '{"name":"mcp_timestamp","taxRate":7,"updatedAt":"2026-01-01T00:00:00+00:00"}', $dryRun);
+
+        static::assertSame('read_only_field', $error['code']);
+        static::assertSame('/updatedAt', $error['pointer']);
+        static::assertSame('timestamp', $error['details']['reason']);
+    }
+
+    public function testCreatedAtIsWrittenWhenTheRecordIsCreated(): void
+    {
+        $id = Uuid::randomHex();
+        $result = $this->callTool('shopware-entity-upsert', [
+            'entity' => 'tax',
+            'payload' => json_encode(['id' => $id, 'name' => 'mcp_created_at', 'taxRate' => 7, 'createdAt' => '2020-01-02T03:04:05+00:00'], \JSON_THROW_ON_ERROR),
+            'dryRun' => false,
+        ]);
+
+        static::assertFalse($result['isError'] ?? false, json_encode($result, \JSON_THROW_ON_ERROR));
+        static::assertSame(
+            '2020-01-02 03:04:05',
+            substr((string) $this->getContainer()->get(Connection::class)->fetchOne('SELECT created_at FROM tax WHERE id = :id', ['id' => Uuid::fromHexToBytes($id)]), 0, 19),
+        );
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testCreatedAtIsRejectedWhenTheRecordExists(bool $dryRun): void
+    {
+        $id = Uuid::randomHex();
+        $created = $this->callTool('shopware-entity-upsert', [
+            'entity' => 'tax',
+            'payload' => json_encode(['id' => $id, 'name' => 'mcp_exists', 'taxRate' => 7], \JSON_THROW_ON_ERROR),
+            'dryRun' => false,
+        ]);
+        static::assertFalse($created['isError'] ?? false, json_encode($created, \JSON_THROW_ON_ERROR));
+
+        $error = $this->failedUpsert('tax', json_encode(['id' => $id, 'createdAt' => '2020-01-02T03:04:05+00:00'], \JSON_THROW_ON_ERROR), $dryRun);
 
         static::assertSame('read_only_field', $error['code']);
         static::assertSame('/createdAt', $error['pointer']);

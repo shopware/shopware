@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -29,10 +30,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -121,8 +125,64 @@ class McpWritePayloadValidatorTest extends TestCase
         yield 'write-protected' => ['childCount', McpWritePayloadValidator::REASON_WRITE_PROTECTED];
         yield 'computed' => ['available', McpWritePayloadValidator::REASON_COMPUTED];
         yield 'runtime' => ['variation', McpWritePayloadValidator::REASON_RUNTIME];
-        yield 'created at' => ['createdAt', McpWritePayloadValidator::REASON_TIMESTAMP];
         yield 'updated at' => ['updatedAt', McpWritePayloadValidator::REASON_TIMESTAMP];
+    }
+
+    public function testACreatedAtIsAcceptedOnARecordThatIsCreated(): void
+    {
+        $newId = Uuid::randomHex();
+
+        // Without an id, and with an id nothing is stored under, the write creates the record and the DAL stores the value.
+        $validator = $this->validator([]);
+        static::assertNull($validator->validate($this->product(), [
+            ['productNumber' => 'SW-1', 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => $newId, 'productNumber' => 'SW-2', 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $this->userContext()));
+    }
+
+    public function testACreatedAtIsRejectedOnARecordThatExists(): void
+    {
+        $existingId = Uuid::randomHex();
+        $newId = Uuid::randomHex();
+
+        $error = $this->validator([$existingId])->validate($this->product(), [
+            ['id' => $newId, 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => strtoupper($existingId), 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $this->userContext());
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(1, $error->recordIndex);
+        static::assertSame(['reason' => McpWritePayloadValidator::REASON_TIMESTAMP], $error->details);
+    }
+
+    public function testTheExistenceOfTheRecordsIsLookedUpOnceAndOnlyForACreatedAt(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())->method('searchIds')->willReturnCallback(function (Criteria $criteria): IdSearchResult {
+            static::assertCount(2, $criteria->getIds());
+
+            return new IdSearchResult(0, [], $criteria, Context::createDefaultContext());
+        });
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+        $validator = new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
+
+        static::assertNull($validator->validate($this->product(), [
+            ['id' => Uuid::randomHex(), 'createdAt' => 'x'],
+            ['id' => Uuid::randomHex(), 'createdAt' => 'x'],
+            ['id' => Uuid::randomHex(), 'productNumber' => 'no createdAt, no lookup'],
+        ], $this->userContext()));
+    }
+
+    public function testACreatedAtOfANestedRecordIsRejected(): void
+    {
+        $error = $this->validator([])->validate($this->product(), [['createdAt' => 'x', 'manufacturer' => ['createdAt' => 'x']]], $this->userContext());
+
+        static::assertSame('/manufacturer/createdAt', $error?->pointer);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
     }
 
     public function testWriteProtectionIsDecidedByTheScopeOfTheContext(): void
@@ -175,7 +235,7 @@ class McpWritePayloadValidatorTest extends TestCase
     public function testEveryFailureOfTheWriteIsReported(): void
     {
         $error = $this->validator()->validate($this->product(), [
-            ['nmae' => 'x', 'createdAt' => 'y'],
+            ['nmae' => 'x', 'updatedAt' => 'y'],
             'not a record',
             ['manufacturer' => ['nmae' => 'x']],
         ], $this->userContext());
@@ -190,7 +250,7 @@ class McpWritePayloadValidatorTest extends TestCase
 
         static::assertSame([
             ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0],
-            ['code' => 'read_only_field', 'pointer' => '/createdAt', 'recordIndex' => 0],
+            ['code' => 'read_only_field', 'pointer' => '/updatedAt', 'recordIndex' => 0],
             ['code' => 'unknown_field', 'pointer' => '/manufacturer/nmae', 'recordIndex' => 2],
         ], $violations);
     }
@@ -206,9 +266,25 @@ class McpWritePayloadValidatorTest extends TestCase
         return $context;
     }
 
-    private function validator(): McpWritePayloadValidator
+    /**
+     * @param list<string> $existingIds the ids of the records of the product entity that exist
+     */
+    private function validator(array $existingIds = []): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)));
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('searchIds')->willReturnCallback(
+            static fn (Criteria $criteria, Context $context): IdSearchResult => new IdSearchResult(
+                \count($existingIds),
+                array_combine($found = array_values(array_intersect($criteria->getIds(), $existingIds)), array_map(static fn (string $id): array => ['primaryKey' => $id, 'data' => []], $found)),
+                $criteria,
+                $context,
+            )
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), $registry);
     }
 
     private function product(): EntityDefinition

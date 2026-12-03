@@ -205,11 +205,11 @@ class EntityUpsertToolTest extends TestCase
         $repository->expects($this->never())->method('upsert');
 
         $tool = $this->createTool($repository);
-        $result = ($tool)('product', '{"name": "Test", "createdAt": "2026-01-01T00:00:00+00:00"}', $dryRun);
+        $result = ($tool)('product', '{"name": "Test", "updatedAt": "2026-01-01T00:00:00+00:00"}', $dryRun);
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::READ_ONLY_FIELD, $result->error->code);
-        static::assertSame('/createdAt', $result->error->pointer);
+        static::assertSame('/updatedAt', $result->error->pointer);
         static::assertSame(0, $result->error->recordIndex);
     }
 
@@ -427,7 +427,7 @@ class EntityUpsertToolTest extends TestCase
 
     private function validator(): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)));
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), static::createStub(DefinitionInstanceRegistry::class));
     }
 
     private function definition(): EntityDefinition

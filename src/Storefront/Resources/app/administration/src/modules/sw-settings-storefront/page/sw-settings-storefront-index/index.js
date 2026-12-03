@@ -53,11 +53,21 @@ export default {
         },
 
         async loadPageContent() {
-            await this.loadstorefrontSettings();
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                await this.fetchStorefrontSettings();
+
+                return;
+            }
+
+            let loading;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                loading = this.loadstorefrontSettings();
+            });
+            await loading;
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Will be removed.
+         * @deprecated tag:v6.8.0 - Will be removed, use `loadPageContent()` instead.
          */
         async loadstorefrontSettings() {
             Shopware.Feature.triggerDeprecationOrThrow(
@@ -65,6 +75,13 @@ export default {
                 'sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.',
             );
 
+            await this.fetchStorefrontSettings();
+        },
+
+        /**
+         * @private
+         */
+        async fetchStorefrontSettings() {
             this.isLoading = true;
 
             try {
@@ -98,11 +115,21 @@ export default {
         },
 
         async saveStorefrontSettings() {
-            await this.savestorefrontSettings();
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                await this.persistStorefrontSettings();
+
+                return;
+            }
+
+            let saving;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                saving = this.savestorefrontSettings();
+            });
+            await saving;
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Will be removed.
+         * @deprecated tag:v6.8.0 - Will be removed, use `saveStorefrontSettings()` instead.
          */
         async savestorefrontSettings() {
             Shopware.Feature.triggerDeprecationOrThrow(
@@ -110,6 +137,13 @@ export default {
                 'sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.',
             );
 
+            await this.persistStorefrontSettings();
+        },
+
+        /**
+         * @private
+         */
+        async persistStorefrontSettings() {
             this.isLoading = true;
             this.isSaveSuccessful = false;
 

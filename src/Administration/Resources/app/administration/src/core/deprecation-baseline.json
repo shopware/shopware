@@ -378,18 +378,6 @@
             "major"
         ]
     },
-    "sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-system-config.assignConfigIds() is deprecated. Will be removed together with config data prop.": {
         "src/module/sw-extension/page/sw-extension-config/sw-extension-config.spec.js": [
             "default",

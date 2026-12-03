@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Cookie\ConsentLog\Command;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\ConsentLog\Command\ExportCookieConsentLogCommand;
 use Shopware\Core\Content\Cookie\ConsentLog\CookieConsentAction;
@@ -25,9 +26,10 @@ use Symfony\Component\JsonStreamer\JsonStreamWriter;
 #[CoversClass(ExportCookieConsentLogCommand::class)]
 class ExportCookieConsentLogCommandTest extends TestCase
 {
-    public function testItExportsTheRequestedRangeAsJson(): void
+    public function testItExportsTheRequestedRangeAsOneJsonArray(): void
     {
         $storage = $this->createMock(CookieConsentLogStorageInterface::class);
+        $storage->expects($this->never())->method('getSnapshotJson');
         $storage->expects($this->once())
             ->method('iterate')
             ->with(
@@ -48,16 +50,16 @@ class ExportCookieConsentLogCommandTest extends TestCase
 
         $output = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($output);
-        static::assertCount(2, $output['records']);
-        static::assertSame('visitor-a', $output['records'][0]['consentId']);
-        static::assertSame(['cookie.groupStatistical' => 'accepted'], $output['records'][0]['groupDecisions']);
-        static::assertSame(['lorem', 'ipsum'], $output['records'][0]['acceptedCookies']);
-        static::assertSame('accept_all', $output['records'][0]['consentAction']);
-        static::assertSame('2026-07-13T12:00:00.000+00:00', $output['records'][0]['createdAt']);
-        static::assertSame('visitor-b', $output['records'][1]['consentId']);
+        static::assertCount(2, $output);
+        static::assertSame('visitor-a', $output[0]['consentId']);
+        static::assertSame(['cookie.groupStatistical' => 'accepted'], $output[0]['groupDecisions']);
+        static::assertSame(['lorem', 'ipsum'], $output[0]['acceptedCookies']);
+        static::assertSame('accept_all', $output[0]['consentAction']);
+        static::assertSame('2026-07-13T12:00:00.000+00:00', $output[0]['createdAt']);
+        static::assertSame('visitor-b', $output[1]['consentId']);
     }
 
-    public function testJsonHoldsTheSnapshotOfEveryConfigHashOnce(): void
+    public function testSnapshotsAsJsonHoldTheSnapshotOfEveryConfigHashOnce(): void
     {
         $storage = $this->createMock(CookieConsentLogStorageInterface::class);
         $storage->method('iterate')->willReturn([
@@ -77,36 +79,36 @@ class ExportCookieConsentLogCommandTest extends TestCase
             ));
 
         $tester = new CommandTester($this->command($storage));
-        $tester->execute([]);
+        $exitCode = $tester->execute(['--snapshots' => true]);
+
+        static::assertSame(Command::SUCCESS, $exitCode);
 
         $output = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($output);
-        static::assertSame(['hash-a', 'hash-b'], array_keys($output['snapshots']));
+        static::assertSame(['hash-a', 'hash-b'], array_keys($output));
         static::assertSame(
             [
                 'configHash' => 'hash-b',
                 'cookieGroups' => [['technicalName' => 'cookie.groupStatistical', 'name' => 'Statistics']],
                 'createdAt' => '2026-07-13T12:00:00.000+00:00',
             ],
-            $output['snapshots']['hash-b'],
+            $output['hash-b'],
         );
     }
 
-    public function testAHashWithoutAStoredSnapshotIsExportedAsNull(): void
+    public function testASnapshotThatIsNotStoredIsNullInJson(): void
     {
         $storage = static::createStub(CookieConsentLogStorageInterface::class);
         $storage->method('iterate')->willReturn([$this->record('visitor-a', [])]);
         $storage->method('getSnapshotJson')->willReturn(null);
 
         $tester = new CommandTester($this->command($storage));
-        $tester->execute([]);
+        $tester->execute(['--snapshots' => true]);
 
-        $output = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertIsArray($output);
-        static::assertSame(['hash' => null], $output['snapshots']);
+        static::assertSame('{"hash":null}' . "\n", $tester->getDisplay());
     }
 
-    public function testJsonLargerThanOneBlockStaysOneValidDocument(): void
+    public function testJsonLargerThanOneBlockStaysOneValidArray(): void
     {
         // About 300 bytes per record, so this spans several blocks
         $records = (function () {
@@ -123,24 +125,34 @@ class ExportCookieConsentLogCommandTest extends TestCase
 
         $output = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($output);
-        static::assertCount(1000, $output['records']);
-        static::assertSame('visitor-999', $output['records'][999]['consentId']);
+        static::assertCount(1000, $output);
+        static::assertSame('visitor-999', $output[999]['consentId']);
     }
 
-    public function testJsonValuesAndStoredSnapshotStructureArePreserved(): void
+    public function testJsonValuesAreNotChangedByTheConsoleFormatter(): void
     {
-        $snapshotJson = '{"configHash":"hash","cookieGroups":[{"technicalName":"statistics","name":"<info>Statistics</info>","extensions":{"settings":{}}}],"createdAt":"2026-07-13T12:00:00.000+00:00"}';
         $storage = static::createStub(CookieConsentLogStorageInterface::class);
         $storage->method('iterate')->willReturn([$this->record('visitor-a', ['<info>lorem</info>'])]);
-        $storage->method('getSnapshotJson')->willReturn($snapshotJson);
 
         $tester = new CommandTester($this->command($storage));
         $tester->execute([]);
 
         $output = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($output);
-        static::assertSame(['<info>lorem</info>'], $output['records'][0]['acceptedCookies']);
-        static::assertStringContainsString($snapshotJson, $tester->getDisplay());
+        static::assertSame(['<info>lorem</info>'], $output[0]['acceptedCookies']);
+    }
+
+    public function testStoredSnapshotJsonIsExportedUnchanged(): void
+    {
+        $snapshotJson = '{"configHash":"hash","cookieGroups":[{"technicalName":"statistics","name":"<info>Statistics</info>","extensions":{"settings":{}}}],"createdAt":"2026-07-13T12:00:00.000+00:00"}';
+        $storage = static::createStub(CookieConsentLogStorageInterface::class);
+        $storage->method('iterate')->willReturn([$this->record('visitor-a', [])]);
+        $storage->method('getSnapshotJson')->willReturn($snapshotJson);
+
+        $tester = new CommandTester($this->command($storage));
+        $tester->execute(['--snapshots' => true]);
+
+        static::assertSame('{"hash":' . $snapshotJson . "}\n", $tester->getDisplay());
     }
 
     public function testInvalidSnapshotJsonFailsTheExport(): void
@@ -152,19 +164,31 @@ class ExportCookieConsentLogCommandTest extends TestCase
         $this->expectExceptionObject(CookieException::invalidConsentSnapshotJson('hash'));
 
         $tester = new CommandTester($this->command($storage));
-        $tester->execute([]);
+        $tester->execute(['--snapshots' => true]);
     }
 
-    public function testAnEmptyRangeHasNeitherRecordsNorSnapshots(): void
+    /**
+     * @param array<string, string|bool> $options
+     */
+    #[DataProvider('emptyExports')]
+    public function testAnEmptyRangeIsAnEmptyExport(array $options, string $expectedOutput): void
     {
         $storage = $this->createMock(CookieConsentLogStorageInterface::class);
         $storage->method('iterate')->willReturn([]);
         $storage->expects($this->never())->method('getSnapshotJson');
 
         $tester = new CommandTester($this->command($storage));
-        $tester->execute([]);
+        $tester->execute($options);
 
-        static::assertSame('{"records":[],"snapshots":{}}' . "\n", $tester->getDisplay());
+        static::assertSame($expectedOutput, $tester->getDisplay());
+    }
+
+    public static function emptyExports(): \Generator
+    {
+        yield 'decisions as JSON are an empty array' => [[], "[]\n"];
+        yield 'decisions as CSV are only the header row' => [['--format' => 'csv'], "consentId,createdAt,consentAction,salesChannelId,languageId,configHash,groupDecisions,acceptedCookies\n"];
+        yield 'snapshots as JSON are an empty object' => [['--snapshots' => true], "{}\n"];
+        yield 'snapshots as CSV are only the header row' => [['--snapshots' => true, '--format' => 'csv'], "configHash,createdAt,groupTechnicalName,groupName,groupDescription,groupIsRequired,cookie,cookieName,cookieDescription,cookieExpiration,cookieHidden\n"];
     }
 
     public function testItExportsCsvWithAHeaderRow(): void
@@ -189,6 +213,56 @@ class ExportCookieConsentLogCommandTest extends TestCase
             $lines[1],
         );
         static::assertStringStartsWith('visitor-b,', $lines[2]);
+    }
+
+    public function testSnapshotsAsCsvHaveOneRowPerCookie(): void
+    {
+        $storage = static::createStub(CookieConsentLogStorageInterface::class);
+        $storage->method('iterate')->willReturn([$this->record('visitor-a', [])]);
+        $storage->method('getSnapshotJson')->willReturn(json_encode([
+            'configHash' => 'hash',
+            'cookieGroups' => [
+                [
+                    'technicalName' => 'cookie.groupRequired',
+                    'name' => 'Technically required',
+                    'description' => 'Needed by the shop',
+                    'isRequired' => true,
+                    'entries' => [
+                        ['cookie' => 'session-', 'name' => 'Session', 'hidden' => false],
+                        ['cookie' => 'cookie-preference', 'name' => 'Cookie preferences', 'expiration' => 30, 'hidden' => true],
+                    ],
+                ],
+                // A group without entries is a cookie itself
+                ['technicalName' => 'cookie.groupMarketing', 'name' => 'Marketing', 'isRequired' => false, 'cookie' => 'marketing', 'expiration' => 30],
+            ],
+            'createdAt' => '2026-07-01T08:30:00.000+00:00',
+        ], \JSON_THROW_ON_ERROR));
+
+        $tester = new CommandTester($this->command($storage));
+        $exitCode = $tester->execute(['--snapshots' => true, '--format' => 'csv']);
+
+        static::assertSame(Command::SUCCESS, $exitCode);
+        static::assertSame(
+            [
+                'configHash,createdAt,groupTechnicalName,groupName,groupDescription,groupIsRequired,cookie,cookieName,cookieDescription,cookieExpiration,cookieHidden',
+                'hash,2026-07-01T08:30:00.000+00:00,cookie.groupRequired,"Technically required","Needed by the shop",1,session-,Session,,,0',
+                'hash,2026-07-01T08:30:00.000+00:00,cookie.groupRequired,"Technically required","Needed by the shop",1,cookie-preference,"Cookie preferences",,30,1',
+                'hash,2026-07-01T08:30:00.000+00:00,cookie.groupMarketing,Marketing,,0,marketing,,,30,0',
+            ],
+            explode("\n", trim($tester->getDisplay())),
+        );
+    }
+
+    public function testASnapshotThatIsNotStoredIsARowWithOnlyTheHashInCsv(): void
+    {
+        $storage = static::createStub(CookieConsentLogStorageInterface::class);
+        $storage->method('iterate')->willReturn([$this->record('visitor-a', [])]);
+        $storage->method('getSnapshotJson')->willReturn(null);
+
+        $tester = new CommandTester($this->command($storage));
+        $tester->execute(['--snapshots' => true, '--format' => 'csv']);
+
+        static::assertSame('hash,,,,,,,,,,', explode("\n", trim($tester->getDisplay()))[1]);
     }
 
     public function testCsvValuesAreNotChangedByTheConsoleFormatter(): void

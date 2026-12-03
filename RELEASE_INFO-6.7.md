@@ -142,10 +142,11 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 The built-in cookie banner can now record consent decisions on the server, as proof that consent was given. It is off by default. Enable it with `shopware.cookie_consent.log_storage`: `database` or `filesystem`, or your own storage implementing `CookieConsentLogStorageInterface`.
 
 - While logging is on, a new technically required cookie `cookie-consent-id` is set, and visitors see the banner once more.
-- Export the log with `bin/console cookie:consent:export`.
-  The JSON export contains a `records` array of decisions and a `snapshots` object with banner configurations keyed by configuration hash.
+- Export the log with `bin/console cookie:consent:export`, as JSON or CSV.
+  With `--snapshots`, the command exports the banner configurations of these decisions instead, once per configuration hash.
   Old records are deleted after `shopware.cookie_consent.retention_days` (default: 120).
 - Headless frontends log decisions via `POST /store-api/cookie-consent-log`.
+
 ### PHPUnit 13 allowed
 
 The platform's development dependency on PHPUnit now allows version 13 next to version 11.

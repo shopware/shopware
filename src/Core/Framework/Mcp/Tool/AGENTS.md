@@ -189,7 +189,7 @@ The negotiated protocol revision picks the format, never a feature flag.
     A dry-run write on 2025-06-18:
 
     ```json
-    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "upsert"}], "_meta": {"dryRun": true}}
+    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "insert"}], "_meta": {"dryRun": true}}
     ```
 
 - **Before 2025-06-18 (legacy envelope, deprecated):** the only text block is the envelope rebuilt from the `McpToolResult` (data, metadata, error message and code, but no summary or error details), or the tool's legacy `{"success": …}` string as it returned it.

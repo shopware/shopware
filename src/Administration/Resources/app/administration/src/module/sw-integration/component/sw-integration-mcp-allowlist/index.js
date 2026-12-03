@@ -2,7 +2,7 @@
  * @sw-package fundamentals@framework
  */
 import { computePrivilegeChips, isPrivilegeGranted } from 'src/core/helper/mcp-privilege.helper';
-import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
+import { buildGroups, humanizeLabel, humanizeCommonPrefix, isResourceUriAvailable } from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
 
@@ -148,7 +148,7 @@ export default {
         staleResourceUris() {
             if (this.resourcesAllowlist === null) return [];
             const available = this.availableResources.map((r) => r.uri);
-            return this.resourcesAllowlist.filter((uri) => !available.includes(uri));
+            return this.resourcesAllowlist.filter((uri) => !isResourceUriAvailable(uri, available));
         },
 
         stalePromptNames() {

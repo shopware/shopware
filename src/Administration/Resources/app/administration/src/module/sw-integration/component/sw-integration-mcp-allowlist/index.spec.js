@@ -292,6 +292,46 @@ describe('sw-integration-mcp-allowlist', () => {
         expect(wrapper.vm.staleResourceUris).not.toContain('shopware://entities');
     });
 
+    it('shows no stale warning for a concrete uri of an advertised resource template', async () => {
+        mcpToolService.getCapabilities.mockResolvedValueOnce({
+            ...defaultCapabilities,
+            resources: [
+                { uri: 'shopware://openapi/admin/entity/{entity}', name: 'Entity schema', mimeType: 'application/json' },
+            ],
+        });
+
+        const wrapper = await createWrapper({
+            allowlist: {
+                tools: ['shopware-entity-search'],
+                resources: ['shopware://openapi/admin/entity/{entity}', 'shopware://openapi/admin/entity/product'],
+                prompts: ['shopware-context'],
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__stale-banner').exists()).toBe(false);
+    });
+
+    it('shows the stale warning for a uri that matches no advertised resource or template', async () => {
+        mcpToolService.getCapabilities.mockResolvedValueOnce({
+            ...defaultCapabilities,
+            resources: [
+                { uri: 'shopware://openapi/admin/entity/{entity}', name: 'Entity schema', mimeType: 'application/json' },
+            ],
+        });
+
+        const wrapper = await createWrapper({
+            allowlist: {
+                tools: ['shopware-entity-search'],
+                resources: ['shopware://openapi/admin/entity/{entity}', 'shopware://openapi/store/entity/product'],
+                prompts: ['shopware-context'],
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__stale-banner').exists()).toBe(true);
+    });
+
     it('staleEntries includes stale prompt names', async () => {
         const wrapper = await createWrapper({
             allowlist: {

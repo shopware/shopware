@@ -44,8 +44,7 @@ export const REPORT_PATH = `reports/${BASE_COMMIT}..${HEAD_COMMIT}`;
 
 const blockMoved = fixtureCase('block-moved');
 
-/** @private */
-export const STORED_AT = new Date('2026-12-01T10:00:00Z');
+const STORED_AT = new Date('2026-12-01T10:00:00Z');
 
 /** @private */
 export function minutesAfterStoring(minutes: number): Date {

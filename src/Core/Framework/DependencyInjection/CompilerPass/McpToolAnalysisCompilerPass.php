@@ -132,7 +132,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      *
      * `tool_privileges` lists every privilege a tool can need, conditional ones included, for the API
      * endpoint, the CLI command and the Admin UI. `tool_privilege_rules` keeps each attribute with its
-     * conditions, and McpToolPrivilegeEnforcer enforces it before the tool runs.
+     * conditions, and McpToolPrivilegeEnforcer enforces it before the tool runs. `tool_names` lists every class-based
+     * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
@@ -142,6 +143,9 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}>> $ruleMap */
         $ruleMap = [];
 
+        /** @var list<string> $toolNames */
+        $toolNames = [];
+
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
             $class = $definition->getClass() ?? $serviceId;
@@ -150,6 +154,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
                 continue;
             }
+
+            $toolNames[] = $toolInfo['name'];
 
             $static = [];
             $entityParam = null;
@@ -191,6 +197,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
         $container->setParameter($paramPrefix . 'tool_privileges', $privilegeMap);
         $container->setParameter($paramPrefix . 'tool_privilege_rules', $ruleMap);
+        $container->setParameter($paramPrefix . 'tool_names', $toolNames);
     }
 
     /**

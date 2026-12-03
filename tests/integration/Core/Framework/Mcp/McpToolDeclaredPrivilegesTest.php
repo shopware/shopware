@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
+use Doctrine\DBAL\Connection;
 use Mcp\Capability\Registry\ReferenceHandler;
 use Mcp\Capability\Registry\ToolReference;
 use Mcp\Schema\Tool;
@@ -61,6 +62,20 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     use KernelTestBehaviour;
 
     private const MISSING_ID = '0192d6a0e8b97a8aa5c1e4b7a3c11111';
+
+    private const EXISTING_TAX_ID = '0192d6a0e8b97a8aa5c1e4b7a3c22222';
+
+    protected function setUp(): void
+    {
+        // The enforcer decides between create and update by whether the id exists, the transaction rolls this row back.
+        static::getContainer()->get(Connection::class)->insert('tax', [
+            'id' => Uuid::fromHexToBytes(self::EXISTING_TAX_ID),
+            'tax_rate' => 5,
+            'name' => 'MCP existing tax',
+            'position' => 1,
+            'created_at' => '2026-01-01 00:00:00.000',
+        ]);
+    }
 
     /**
      * @param class-string $toolClass
@@ -122,8 +137,9 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity aggregate' => ['shopware-entity-aggregate', EntityAggregateTool::class, ['entity' => 'tax', 'aggregations' => '[{"name":"c","type":"count","field":"id"}]'], ['tax:read']];
         yield 'entity delete' => ['shopware-entity-delete', EntityDeleteTool::class, ['entity' => 'tax', 'ids' => self::MISSING_ID], ['tax:delete']];
         yield 'entity upsert creates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"name":"MCP","taxRate":5}'], ['tax:create']];
-        yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP"}'], ['tax:update']];
-        yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::MISSING_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create']];
+        yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update']];
+        yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
         yield 'system config read' => ['shopware-system-config-read', SystemConfigReadTool::class, ['key' => 'core.listing.defaultSorting'], ['system_config:read']];
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];

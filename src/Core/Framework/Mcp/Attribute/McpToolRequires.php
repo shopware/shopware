@@ -32,7 +32,8 @@ use Shopware\Core\Framework\Log\Package;
  * - `exceptDryRun`: not needed while the call is a dry run, which is the default of the `dryRun` argument.
  *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
- *   or a list of records as JSON, `create` is needed when a record has no `id`, `update` when one has an `id`.
+ *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
+ *   `update` when its `id` exists. The executor looks the ids up with one query per call.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
  * - `operationsArgument` (with `entityParam` and the operations `create`, `update` and `delete`): the argument holds
  *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like

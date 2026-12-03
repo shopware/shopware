@@ -1,9 +1,9 @@
 # Behaviour specs
 
-This directory holds the behaviour specs of Shopware: what merchants, shoppers and integrators can do, the business rules behind it, and concrete examples.
-A spec is the handover from discovery to development, and the record of what we decided and why.
+This directory holds the behaviour specs of Shopware: what merchants, shoppers and integrators can do, the business rules behind it, and concrete examples. A spec is the handover from discovery to development, and the record of what we decided and why.
 
 How to write, change and verify a spec is described in [coding-guidelines/core/spec-driven-development.md](../coding-guidelines/core/spec-driven-development.md).
+
 The decision to work this way is recorded in [the ADR](../adr/2026-12-02-spec-driven-development.md).
 
 ## Layout
@@ -19,8 +19,7 @@ specs/
         └── <feature>.md       # one spec per feature, e.g. layout-presets.md
 ```
 
-- **Domain** is a product domain a merchant would recognise, not a team, a `#[Package]` or a code namespace.
-  Domains stay stable when teams or code are reorganised.
+- **Domain** is a product domain a merchant would recognise, not a team, a `#[Package]` or a code namespace. Domains stay stable when teams or code are reorganised.
 - **Area** is a coherent part of a domain, usually what a product team works on.
 - **Feature** is one capability that a user would name, for example "category page presets".
 - All names are kebab-case.

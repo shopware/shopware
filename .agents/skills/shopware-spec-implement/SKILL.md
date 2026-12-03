@@ -30,7 +30,7 @@ Read [coding-guidelines/core/spec-driven-development.md](../../../coding-guideli
    Run the tests and confirm they fail for the right reason.
 4. **Implement.**
    Follow `shopware-php-code`, `shopware-admin-js` or `shopware-storefront-component` for the code.
-   Make the tests pass without changing them to fit the code.
+   Make the tests pass without changing them to fit the code. If the code area you are working in has a principle file, or coding guidelines, check it for rules that apply to the implementation.
 5. **Validate.**
    Run `composer spec:check`, the touched test suites, and the linters from the File Linting table in `AGENTS.md`.
 6. **Report.**

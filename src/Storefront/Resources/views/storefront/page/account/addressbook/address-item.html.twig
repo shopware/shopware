@@ -32,6 +32,7 @@
                                     {% set showSetDefaultShipping = not defaultShipping %}
                                     {% set showSetDefaultBilling = not defaultBilling %}
                                     {% set showDelete = not (defaultShipping or defaultBilling) %}
+
                                     {% block address_item_dropdown_items %}
                                         {% block address_item_dropdown_item_edit %}
                                             <li>
@@ -43,6 +44,7 @@
                                                 </a>
                                             </li>
                                         {% endblock %}
+
                                         {% if showSetDefaultShipping %}
                                             {% block address_item_dropdown_item_set_default_shipping %}
                                                 <li>
@@ -61,6 +63,7 @@
                                                 </li>
                                             {% endblock %}
                                         {% endif %}
+
                                         {% if showSetDefaultBilling %}
                                             {% block address_item_dropdown_item_set_default_billing %}
                                                 <li>
@@ -79,6 +82,7 @@
                                                 </li>
                                             {% endblock %}
                                         {% endif %}
+
                                         {% if showDelete %}
                                             {% block address_item_dropdown_item_delete %}
                                                 <li>

@@ -7,7 +7,7 @@
         {% else %}
             {% set snippetName = "error.#{violation.code}" %}
         {% endif %}
-        
+
         {% set fieldName = violationLabel ? violationLabel : violation.propertyPath|split('/')|last|trim('/', 'left')|capitalize %}
 
         {% block utilities_form_violation_container %}

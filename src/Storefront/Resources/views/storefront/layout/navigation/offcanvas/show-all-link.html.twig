@@ -12,6 +12,7 @@
                     {% sw_icon 'stack' %}
                 </span>
             {% endblock %}
+
             {% block layout_navigation_offcanvas_navigation_home_link_text_text %}
                 <span {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %}>
                     {{ 'general.mainMenu'|trans|sw_sanitize }}

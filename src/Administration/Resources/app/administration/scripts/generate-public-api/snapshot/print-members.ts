@@ -106,6 +106,16 @@ function routeText({ name, path, ancestors, component, ...route }: Member<'route
     ].join('  ');
 }
 
+/** A key with its placeholders, its number of plural forms when it has several, and `list` for an array of texts. */
+function snippetText({ name, placeholders, forms, list }: Member<'snippet'>): string {
+    return [
+        name,
+        ...(placeholders.length === 0 ? [] : [`{${placeholders.join(', ')}}`]),
+        ...(forms > 1 ? [`plural/${forms}`] : []),
+        ...(list ? ['list'] : []),
+    ].join('  ');
+}
+
 const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } = {
     mixin: ({ name }) => name,
     inject: ({ name, from }) => (from === name ? name : `${name} from ${from}`),
@@ -123,6 +133,7 @@ const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } =
     action: callableText,
     route: routeText,
     navigation: ({ name, path, parent, privilege }) => [name, ...optionTexts({ path, parent, privilege })].join('  '),
+    snippet: snippetText,
     position: ({ name, host, block }) => `${name}  ${positionKind(host)}  host=${host}  block=${blockLabel(block)}`,
     dataset: ({ name, path }) => (path === null ? name : `${name}  path=${path}`),
     ref: ({ name, target, list, block }) => `${name}  -> ${target}${list ? '  list' : ''}  block=${blockLabel(block)}`,

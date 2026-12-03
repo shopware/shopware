@@ -279,12 +279,46 @@ function navigationExample({ name }: Member<'navigation'>): PluginExample {
     );
 }
 
+/** The values for the placeholders of a snippet: a list for `{0}`, an object for named ones. */
+function snippetValues(placeholders: string[]): string {
+    if (placeholders.length === 0) {
+        return '';
+    }
+
+    if (placeholders.every((placeholder) => /^\d+$/.test(placeholder))) {
+        return `, [${placeholders.map((placeholder) => `value${placeholder}`).join(', ')}]`;
+    }
+
+    const values = placeholders.map((placeholder) =>
+        /^[A-Za-z_$][\w$]*$/.test(placeholder) ? placeholder : `'${placeholder}': value`,
+    );
+
+    return `, { ${values.join(', ')} }`;
+}
+
+/** Plugin code translates a key with a value for every placeholder, and with a count when the text has plural forms. */
+function snippetExample({ name, placeholders, forms, list }: Member<'snippet'>): PluginExample {
+    if (list) {
+        return script([`const texts = this.$tm('${name}');`], 0);
+    }
+
+    return script(
+        [
+            forms > 1
+                ? `const text = this.$tc('${name}', count${snippetValues(placeholders)});`
+                : `const text = this.$t('${name}'${snippetValues(placeholders)});`,
+        ],
+        0,
+    );
+}
+
 /** How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them. */
 const SHARED_NAME_EXAMPLES: { [Kind in SharedNameKind]: (member: Member<Kind>) => PluginExample } = {
     position: positionExample,
     dataset: ({ name }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
     route: routeExample,
     navigation: navigationExample,
+    snippet: snippetExample,
 };
 
 /**
@@ -311,14 +345,11 @@ export function moduleUse(id: string): PluginUse {
 }
 
 /**
- * @private
- *
- * Plugin code reaches the members of a class through every service that is an instance of it. A class is never
- * reported as a whole, so `withoutUnit` only completes the type. Plugin code has no name for an instance, so
- * there is no code to show for it.
+ * A unit that plugin code has no name for. It is never reported as a whole, so `withoutUnit` only completes the
+ * type, and there is no code to show for it.
  */
-export function classUse(name: string): PluginUse {
-    const use = objectUse(`<instance of ${name}>`);
+function unnamedUse(unit: string): PluginUse {
+    const use = objectUse(unit);
 
     return {
         ...use,
@@ -326,4 +357,22 @@ export function classUse(name: string): PluginUse {
         unitExample: undefined,
         memberExample: () => undefined,
     };
+}
+
+/**
+ * @private
+ *
+ * Plugin code reaches the members of a class through every service that is an instance of it, see `unnamedUse`.
+ */
+export function classUse(name: string): PluginUse {
+    return unnamedUse(`<instance of ${name}>`);
+}
+
+/**
+ * @private
+ *
+ * Plugin code uses the keys of a snippet folder without the folder, see `unnamedUse` and `sharedNameExample`.
+ */
+export function snippetFolderUse(name: string): PluginUse {
+    return unnamedUse(`<snippet folder ${name}>`);
 }

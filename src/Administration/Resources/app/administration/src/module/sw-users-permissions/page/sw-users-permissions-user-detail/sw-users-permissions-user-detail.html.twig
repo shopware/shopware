@@ -101,6 +101,8 @@
                             :error-message="isUsernameUsed ? $t('sw-users-permissions.users.user-detail.errorUsernameUsed') : ''"
                             :error="userUsernameError"
                             :disabled="!canEditUserAccess || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditUserAccess
+                                ? $t('sw-users-permissions.users.user-detail.adminUsernameHelpText') : undefined"
                             required
                             :label="$t('sw-users-permissions.users.user-detail.labelUsername')"
                             @update:model-value="checkUsername"

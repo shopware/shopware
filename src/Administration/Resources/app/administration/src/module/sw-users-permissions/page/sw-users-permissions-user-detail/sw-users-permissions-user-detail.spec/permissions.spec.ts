@@ -203,6 +203,9 @@ describe('user detail permissions', () => {
             usernameDisabled,
         );
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-active').element.disabled).toBe(activeDisabled);
+        expect(wrapper.get('.sw-settings-user-detail__grid-username').attributes('data-help-text')).toBe(
+            help ? 'sw-users-permissions.users.user-detail.adminUsernameHelpText' : undefined,
+        );
         expect(wrapper.get('.sw-settings-user-detail__grid-active').attributes('data-help-text')).toBe(
             help ? 'sw-users-permissions.users.user-detail.adminActiveHelpText' : undefined,
         );

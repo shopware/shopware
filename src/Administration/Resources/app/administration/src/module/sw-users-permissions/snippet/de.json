@@ -154,6 +154,7 @@
                 "labelPassword": "Passwort",
                 "credentialsOwnershipHelpText": "Nur der Benutzer selbst oder ein Administrator kann die E-Mail-Adresse und das Passwort ändern.",
                 "adminActiveHelpText": "Nur Administratoren können Administratorkonten aktivieren oder deaktivieren.",
+                "adminUsernameHelpText": "Nur Administratoren können den Benutzernamen eines Administrators ändern.",
                 "labelProfilePicture": "Profilbild",
                 "labelUserInterface": "Benutzeroberfläche",
                 "labelLanguage": "Sprache",

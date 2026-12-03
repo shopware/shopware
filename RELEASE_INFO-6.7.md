@@ -31,6 +31,11 @@ The following new blocks have been added to the `letter_header.html.twig` docume
 - `document_side_info_company_name`
 - `document_side_info_company_address`
 
+### Invalid struct property values
+
+Pass values that match the declared property types when calling `assign()`, `assignRecursive()`, or `createFrom()`.
+Shopware 6.8 will report assignments that rely on ignored errors as deprecated, and Shopware 6.9 will throw an exception for those assignments.
+
 ### Cheapest-price blob storage
 
 Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.

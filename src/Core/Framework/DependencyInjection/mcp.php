@@ -381,7 +381,7 @@ return static function (ContainerConfigurator $container): void {
         ->tag('monolog.logger', ['channel' => 'mcp']);
 
     $services->set(McpWritePayloadValidator::class)
-        ->args([service(McpToolErrorMapper::class)]);
+        ->args([service(McpToolErrorMapper::class), service(DefinitionInstanceRegistry::class)]);
 
     $services->set(McpToolResultPointerSigner::class)
         ->args([param('kernel.secret'), service(ClockInterface::class)]);

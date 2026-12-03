@@ -5,7 +5,6 @@
 import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
-import { deprecations } from 'test/_helper_/deprecations';
 
 async function createWrapper(privileges = [], customers = null, stubs = {}) {
     return mount(await wrapTestComponent('sw-customer-list', { sync: true }), {
@@ -375,15 +374,15 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(manualLabel).toBeTruthy();
     });
 
-    /** @characterization */
-    it.activeFeatureFlags(['v6.8.0.0'])('applies the criteria of the sidebar filter panel', async () => {
-        const wrapper = await createWrapper([], null, interactiveStubs);
+    it('should consider criteria filters via updateCriteria', async () => {
+        const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
+        const filter = Criteria.equals('foo', 'bar');
+        wrapper.vm.updateCriteria([filter]);
         await flushPromises();
 
-        expect(wrapper.vm.filterCriteria).toContainEqual(sidebarFilter);
+        expect(wrapper.vm.filterCriteria).toContainEqual(filter);
     });
 
     /**
@@ -400,37 +399,30 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(customerGroupColumn.dataIndex).toBe('group.name');
     });
 
-    describe('core use of the deprecated updateCriteria() member', () => {
+    describe('updateCriteria() override', () => {
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
         });
 
-        /**
-         * @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria()`.
-         * @characterization
-         */
-        it.deprecated('v6.8.0.0')(
-            'passes the criteria of the sidebar filter panel to an override of updateCriteria()',
-            async () => {
-                const updateCriteria = jest.fn();
-                Shopware.Component.override('sw-customer-list', {
-                    methods: {
-                        updateCriteria(criteria) {
-                            updateCriteria(criteria);
-                            return this.$super('updateCriteria', criteria);
-                        },
+        /** @characterization */
+        it('passes the criteria of the sidebar filter panel to an override of updateCriteria()', async () => {
+            const updateCriteria = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    updateCriteria(criteria) {
+                        updateCriteria(criteria);
+                        return this.$super('updateCriteria', criteria);
                     },
-                });
+                },
+            });
 
-                const wrapper = await createWrapper([], null, interactiveStubs);
-                await flushPromises();
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
 
-                await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
+            await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
 
-                expect(updateCriteria).toHaveBeenCalledWith([sidebarFilter]);
-                expect(deprecations).not.toHaveTriggered('sw-customer-list.updateCriteria() is deprecated');
-            },
-        );
+            expect(updateCriteria).toHaveBeenCalledWith([sidebarFilter]);
+        });
     });
 
     describe('createdComponent() hook', () => {

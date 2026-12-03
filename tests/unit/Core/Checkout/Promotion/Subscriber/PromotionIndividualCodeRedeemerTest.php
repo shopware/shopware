@@ -177,6 +177,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName('foo');
         $customer->setLastName('bar');
+        $customer->setDisplayName('foo bar');
         $customer->setCustomerId(Uuid::randomHex());
         $customer->setOrderId($order->getId());
         $customer->setOrder($order);
@@ -322,6 +323,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $customer->setId(Uuid::randomHex());
         $customer->setFirstName($firstName);
         $customer->setLastName('Customer');
+        $customer->setDisplayName($firstName . ' Customer');
         $customer->setCustomerId(Uuid::randomHex());
         $customer->setOrderId($order->getId());
         $customer->setOrder($order);

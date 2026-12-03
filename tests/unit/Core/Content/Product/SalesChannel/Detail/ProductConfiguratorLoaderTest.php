@@ -29,7 +29,6 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
  */
 #[Package('inventory')]
 #[CoversClass(ProductConfiguratorLoader::class)]
-#[CoversClass(ProductConfiguratorMemo::class)]
 class ProductConfiguratorLoaderTest extends TestCase
 {
     private const PARENT_ID = '019daa897f1b704f86f41462be8afdf5';

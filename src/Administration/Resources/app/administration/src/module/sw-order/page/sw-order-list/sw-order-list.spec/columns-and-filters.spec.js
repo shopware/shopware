@@ -140,6 +140,24 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
         expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
     });
 
+    /** @characterization */
+    it('passes the criteria of the filter sidebar to an override of updateCriteria', async () => {
+        const updateCriteria = jest.fn();
+        Shopware.Component.override('sw-order-list', {
+            methods: {
+                updateCriteria(criteria) {
+                    updateCriteria(criteria);
+                    return this.$super('updateCriteria', criteria);
+                },
+            },
+        });
+        const wrapper = await createWrapper();
+        const filter = Criteria.equals('orderNumber', '10000');
+
+        expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
+        expect(updateCriteria).toHaveBeenCalledWith([filter]);
+    });
+
     it.activeFeatureFlags(['v6.8.0.0'])('does not fall back to other deliveries and transactions', async () => {
         const wrapper = await createWrapper();
         await showOrder(wrapper, createOrder({ primaryOrderDelivery: null, primaryOrderTransaction: null }));
@@ -172,29 +190,6 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
             expect(wrapper.text()).toContain('Override Paid');
             expect(deprecations).not.toHaveTriggered('sw-order-list.');
         });
-
-        // @deprecated tag:v6.8.0 - Test will be removed together with `updateCriteria`.
-        /** @characterization */
-        it.deprecated('v6.8.0.0')(
-            'passes the criteria of the filter sidebar to an override of updateCriteria without reporting',
-            async () => {
-                const updateCriteria = jest.fn();
-                Shopware.Component.override('sw-order-list', {
-                    methods: {
-                        updateCriteria(criteria) {
-                            updateCriteria(criteria);
-                            return this.$super('updateCriteria', criteria);
-                        },
-                    },
-                });
-                const wrapper = await createWrapper();
-                const filter = Criteria.equals('orderNumber', '10000');
-
-                expect(await changeFilterCriteria(wrapper, [filter])).toEqual([filter]);
-                expect(updateCriteria).toHaveBeenCalledWith([filter]);
-                expect(deprecations).not.toHaveTriggered('sw-order-list.updateCriteria() is deprecated');
-            },
-        );
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the fallback of `getDelivery` and `transaction`.
         it.deprecated('v6.8.0.0')('falls back to the other deliveries and transactions without reporting', async () => {

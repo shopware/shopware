@@ -263,15 +263,6 @@ Use the order properties instead, which the list already loads in 6.7:
 An override that builds its own `orderCriteria` without `this.$super('orderCriteria')` has to add these associations itself.
 
 The data property `filterLoading` and the computed property `filterSelectCriteria` of `sw-order-list` were removed without replacement.
-Its `updateCriteria()` method was removed as well; the `listing` mixin still provides it, so only `this.$super('updateCriteria')` in an override stops working.
-An override that calls `this.$super('updateCriteria', criteria)` calls the `listing` mixin instead:
-
-```js
-updateCriteria(criteria) {
-    // your changes
-    return Shopware.Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
-},
-```
 
 ## Flow Builder executions run after the main business process
 

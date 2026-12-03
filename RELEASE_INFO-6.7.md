@@ -31,6 +31,8 @@ Changing another user's password or email still requires administrator privilege
 Restrictions on deleting users and managing their access keys remain unchanged.
 The user field `lastUpdatedPasswordAt` is server-managed and write-protected.
 API clients must omit it from user write payloads.
+The `mcpAllowlist` fields on users and integrations are write-protected.
+API clients must update them through the dedicated MCP allowlist endpoints, which require both the allowlist action privilege and the corresponding entity update privilege.
 
 ### Company accounts can register without a contact person
 

@@ -101,7 +101,7 @@ class UserDefinition extends EntityDefinition
             // The regular Admin API CRUD endpoint authorizes elevated admin changes in the controller; direct DAL writes remain write-protected.
             // @see \Shopware\Core\Framework\Api\Controller\UserController
             (new BoolField('admin', 'admin'))->addFlags((new WriteProtected(Context::SYSTEM_SCOPE))->allowWriteThroughAdminApi())->setDescription('Parameter that indicates if the user is an admin.'),
-            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->setDescription(
+            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription(
                 'Optional per-type MCP allowlist for this user. Structured as {tools, resources, prompts} '
                 . 'where each key is null (unrestricted) or a list of allowed names/URIs.'
             ),

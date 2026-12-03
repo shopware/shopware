@@ -608,6 +608,83 @@ class UserControllerTest extends TestCase
     }
 
     /**
+     * @param array<string, list<string>>|null $allowlist
+     */
+    #[DataProvider('mcpAllowlistWritePermissions')]
+    public function testGenericUserUpdateRejectsMcpAllowlist(bool $withActionPrivilege, ?array $allowlist): void
+    {
+        $userId = $this->createUser(admin: false);
+        $privileges = ['user:update'];
+        if ($withActionPrivilege) {
+            $privileges[] = 'api_action_user_mcp-allowlist';
+        }
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], $privileges);
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, [
+            'username' => 'updated-user',
+            'mcpAllowlist' => $allowlist,
+        ]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        static::assertSame($userId, $user->getUsername());
+        static::assertNull($user->getMcpAllowlist());
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, list<string>>|null}>
+     */
+    public static function mcpAllowlistWritePermissions(): iterable
+    {
+        yield 'setting without action privilege' => [false, ['tools' => ['shopware-entity-search']]];
+        yield 'clearing without action privilege' => [false, null];
+        yield 'setting with action privilege' => [true, ['tools' => ['shopware-entity-search']]];
+        yield 'clearing with action privilege' => [true, null];
+    }
+
+    public function testGenericUserCreationRejectsMcpAllowlist(): void
+    {
+        $userId = Uuid::randomHex();
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['user:create', 'user:update', 'api_action_user_mcp-allowlist']);
+        $connection = static::getContainer()->get(Connection::class);
+
+        $browser->jsonRequest('POST', '/api/user', [
+            'id' => $userId,
+            'username' => $userId,
+            'email' => $userId . '@example.com',
+            'firstName' => 'Firstname',
+            'lastName' => 'Lastname',
+            'password' => 'initial-password-123',
+            'localeId' => $connection->fetchOne('SELECT LOWER(HEX(id)) FROM locale LIMIT 1'),
+            'mcpAllowlist' => ['tools' => ['shopware-entity-search']],
+        ]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertFalse($connection->fetchOne('SELECT id FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
+    }
+
+    public function testAdministratorCannotUpdateMcpAllowlistThroughGenericEndpoint(): void
+    {
+        $userId = $this->createUser(admin: false);
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
+        $allowlist = ['tools' => ['shopware-entity-search']];
+
+        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['mcpAllowlist' => $allowlist]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        static::assertNull($user->getMcpAllowlist());
+    }
+
+    /**
      * @return iterable<string, array{bool}>
      */
     public static function passwordTimestampWriters(): iterable

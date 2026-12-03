@@ -1,0 +1,291 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackIssueLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(FeedbackTool::class)]
+class FeedbackToolTest extends TestCase
+{
+    private const ID = '0190a1b2c3d44e5f8a9b0c1d2e3f4a5b';
+
+    private McpFeedbackEnvironment&Stub $environment;
+
+    protected function setUp(): void
+    {
+        $this->environment = static::createStub(McpFeedbackEnvironment::class);
+        $this->environment->method('unknownTools')->willReturnCallback(
+            static fn (array $names): array => array_values(array_diff($names, ['shopware-entity-search', 'shopware-entity-upsert'])),
+        );
+        $this->environment->method('shopLiterals')->willReturn(['customer-shop.example']);
+        $this->environment->method('describe')->willReturn([
+            'shopwareVersion' => '6.7.11.1',
+            'protocolVersion' => '2025-06-18',
+            'client' => ['name' => 'claude-code', 'version' => '2.1.0'],
+            'toolsets' => ['entity'],
+            'extensions' => [['type' => 'plugin', 'name' => 'AcmeMcpPlugin']],
+        ]);
+    }
+
+    public function testReturnsAScrubbedReportAndAPrefilledIssueLink(): void
+    {
+        $result = $this->tool()(
+            category: 'error',
+            goal: 'Rename the product ' . self::ID . ' of jane@example.com',
+            steps: [
+                ['tool' => 'shopware-entity-search', 'outcome' => 'found 1 record on https://customer-shop.example/admin'],
+                ['tool' => 'shopware-entity-upsert', 'outcome' => 'error invalid_arguments'],
+            ],
+            errors: [[
+                'code' => 'invalid_arguments',
+                'message' => 'Field "name" of ' . self::ID . ' is invalid for customer-shop.example',
+                'tool' => 'shopware-entity-upsert',
+                'parameters' => ['productId' => self::ID, 'name' => 'Summer Sale'],
+            ]],
+            expected: 'The product is renamed',
+            actual: 'An error from 203.0.113.42',
+        );
+
+        static::assertFalse($result->isError());
+        static::assertIsArray($result->data);
+        static::assertSame([
+            'category' => 'error',
+            'goal' => 'Rename the product [id] of [email]',
+            'steps' => [
+                ['tool' => 'shopware-entity-search', 'outcome' => 'found 1 record on [url]'],
+                ['tool' => 'shopware-entity-upsert', 'outcome' => 'error invalid_arguments'],
+            ],
+            'errors' => [[
+                'code' => 'invalid_arguments',
+                'message' => 'Field "name" of [id] is invalid for [host]',
+                'parameters' => ['productId', 'name'],
+                'tool' => 'shopware-entity-upsert',
+            ]],
+            'expected' => 'The product is renamed',
+            'actual' => 'An error from [ip]',
+            'environment' => [
+                'shopwareVersion' => '6.7.11.1',
+                'protocolVersion' => '2025-06-18',
+                'client' => ['name' => 'claude-code', 'version' => '2.1.0'],
+                'toolsets' => ['entity'],
+                'extensions' => [['type' => 'plugin', 'name' => 'AcmeMcpPlugin']],
+            ],
+        ], $result->data['report']);
+
+        static::assertFalse($result->data['issueUrlTruncated']);
+        static::assertStringStartsWith('https://github.com/shopware/shopware-mcp-feedback/issues/new?', $result->data['issueUrl']);
+        static::assertStringContainsString('Nothing has been sent', (string) $result->summary);
+    }
+
+    public function testNothingIdentifyingLeavesTheShopInTheResultOrTheLink(): void
+    {
+        $result = $this->tool()(
+            category: 'other',
+            goal: 'Work on https://customer-shop.example for jane@example.com, product ' . self::ID,
+            steps: [['tool' => 'shopware-entity-search', 'outcome' => 'listed customer-shop.example ' . self::ID]],
+            errors: [['code' => 'tool_error', 'message' => 'Summer Sale for customer-shop.example', 'parameters' => ['name' => 'Summer Sale']]],
+            expected: 'See ' . self::ID,
+            actual: 'Contact +49 170 1234567',
+        );
+
+        static::assertIsArray($result->data);
+        $everything = json_encode($result->data, \JSON_THROW_ON_ERROR) . rawurldecode($result->data['issueUrl']);
+
+        foreach (['customer-shop.example', 'jane@example.com', self::ID, 'Summer Sale', '1234567'] as $secret) {
+            static::assertStringNotContainsString($secret, $everything);
+        }
+    }
+
+    public function testLinkCarriesTheFieldsOfTheReportByFormFieldId(): void
+    {
+        $result = $this->tool()(
+            category: 'loop',
+            goal: 'Find a product',
+            steps: [['tool' => 'shopware-entity-search', 'outcome' => 'empty']],
+            errors: [['code' => 'not_found', 'message' => 'Nothing there', 'parameters' => ['id' => 'x']]],
+        );
+
+        static::assertIsArray($result->data);
+        $query = self::query($result->data['issueUrl']);
+
+        static::assertSame('mcp-feedback.yml', $query['template']);
+        static::assertSame('feedback:loop', $query['labels']);
+        static::assertSame('MCP feedback (loop): Find a product', $query['title']);
+        static::assertSame('loop', $query['category']);
+        static::assertSame('Find a product', $query['goal']);
+        static::assertSame('1. `shopware-entity-search`: empty', $query['steps']);
+        static::assertSame('- `not_found`: Nothing there Parameters: id.', $query['errors']);
+        static::assertStringContainsString('- Shopware: 6.7.11.1', $query['environment']);
+        static::assertStringContainsString('- Client: claude-code 2.1.0', $query['environment']);
+        static::assertStringContainsString('- Extensions: plugin AcmeMcpPlugin', $query['environment']);
+        static::assertArrayNotHasKey('expected', $query);
+        static::assertArrayNotHasKey('actual', $query);
+    }
+
+    public function testKeepsTheCompleteReportWhenTheLinkHasToBeShortened(): void
+    {
+        $steps = array_fill(0, 20, ['tool' => 'shopware-entity-search', 'outcome' => str_repeat('empty result, retried with other filters ', 4)]);
+        $errors = array_fill(0, 10, ['code' => 'invalid_arguments', 'message' => str_repeat('The filter is not valid for this entity. ', 8), 'parameters' => []]);
+
+        $result = $this->tool()(category: 'loop', goal: str_repeat('Find a product. ', 40), steps: $steps, errors: $errors, expected: str_repeat('e ', 300), actual: str_repeat('a ', 300));
+
+        static::assertIsArray($result->data);
+        static::assertTrue($result->data['issueUrlTruncated']);
+        static::assertLessThanOrEqual(McpFeedbackIssueLink::MAX_URL_LENGTH, \strlen($result->data['issueUrl']));
+        static::assertCount(20, $result->data['report']['steps']);
+        static::assertCount(10, $result->data['report']['errors']);
+        static::assertSame(str_repeat('empty result, retried with other filters ', 4), $result->data['report']['steps'][0]['outcome'] . ' ');
+        static::assertStringContainsString('shortened report', (string) $result->summary);
+    }
+
+    public function testCapsEveryField(): void
+    {
+        $steps = array_fill(0, 25, ['tool' => 'shopware-entity-search', 'outcome' => 'empty']);
+        $errors = array_fill(0, 12, ['code' => 'c', 'message' => 'm']);
+
+        $result = $this->tool()(
+            category: 'other',
+            goal: str_repeat('goal ', 200),
+            steps: $steps,
+            errors: $errors,
+            expected: str_repeat('expected ', 200),
+            actual: str_repeat('actual ', 200),
+        );
+
+        static::assertIsArray($result->data);
+        $report = $result->data['report'];
+        static::assertSame(FeedbackTool::MAX_GOAL_LENGTH, mb_strlen($report['goal']));
+        static::assertSame(FeedbackTool::MAX_EXPECTED_LENGTH, mb_strlen($report['expected']));
+        static::assertSame(FeedbackTool::MAX_ACTUAL_LENGTH, mb_strlen($report['actual']));
+        static::assertCount(FeedbackTool::MAX_STEPS, $report['steps']);
+        static::assertCount(FeedbackTool::MAX_ERRORS, $report['errors']);
+    }
+
+    public function testAcceptsAnyErrorCodeAndScrubsIt(): void
+    {
+        $result = $this->tool()(
+            category: 'error',
+            goal: 'g',
+            errors: [
+                ['code' => 'unprocessable_entity', 'message' => 'm'],
+                ['code' => 'code-' . self::ID, 'message' => 'm'],
+            ],
+        );
+
+        static::assertIsArray($result->data);
+        static::assertSame(['unprocessable_entity', 'code-[id]'], array_column($result->data['report']['errors'], 'code'));
+    }
+
+    public function testAcceptsErrorParametersAsAListOfNames(): void
+    {
+        $result = $this->tool()(category: 'error', goal: 'g', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
+
+        static::assertIsArray($result->data);
+        static::assertSame(['filters', 'limit'], $result->data['report']['errors'][0]['parameters']);
+    }
+
+    public function testRejectsAnUnknownCategory(): void
+    {
+        $result = $this->tool()(category: 'bug', goal: 'g');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertStringContainsString('error, loop, missing_capability, unclear_tool, other', $result->error->message);
+    }
+
+    public function testRejectsToolNamesThatAreNotInTheCatalogue(): void
+    {
+        $result = $this->tool()(
+            category: 'missing_capability',
+            goal: 'g',
+            steps: [['tool' => 'shopware-made-up', 'outcome' => 'x']],
+            errors: [['code' => 'c', 'message' => 'm', 'tool' => 'other-made-up']],
+        );
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertStringContainsString('shopware-made-up, other-made-up', $result->error->message);
+    }
+
+    public function testRejectsAGoalThatIsEmptyAfterScrubbing(): void
+    {
+        $result = $this->tool()(category: 'other', goal: '   ');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+    }
+
+    /**
+     * @param array<array-key, mixed> $steps
+     * @param array<array-key, mixed> $errors
+     */
+    #[DataProvider('malformedProvider')]
+    public function testRejectsMalformedStepsAndErrors(array $steps, array $errors): void
+    {
+        $result = $this->tool()(category: 'other', goal: 'g', steps: $steps, errors: $errors);
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+    }
+
+    /**
+     * @return \Generator<string, array{array<array-key, mixed>, array<array-key, mixed>}>
+     */
+    public static function malformedProvider(): \Generator
+    {
+        yield 'step is text' => [['shopware-entity-search'], []];
+        yield 'step without outcome' => [[['tool' => 'shopware-entity-search']], []];
+        yield 'step tool is not text' => [[['tool' => 5, 'outcome' => 'x']], []];
+        yield 'error without message' => [[], [['code' => 'c']]];
+        yield 'error is text' => [[], ['boom']];
+        yield 'error tool is not text' => [[], [['code' => 'c', 'message' => 'm', 'tool' => ['x']]]];
+        yield 'error parameters are text' => [[], [['code' => 'c', 'message' => 'm', 'parameters' => 'id']]];
+    }
+
+    public function testScrubsTheClientThatNamesItself(): void
+    {
+        $environment = static::createStub(McpFeedbackEnvironment::class);
+        $environment->method('unknownTools')->willReturn([]);
+        $environment->method('shopLiterals')->willReturn([]);
+        $environment->method('describe')->willReturn([
+            'shopwareVersion' => '6.7.11.1',
+            'protocolVersion' => null,
+            'client' => ['name' => 'agent of jane@example.com', 'version' => ''],
+            'toolsets' => [],
+            'extensions' => [],
+        ]);
+
+        $result = (new FeedbackTool(new McpFeedbackScrubber(), $environment, new McpFeedbackIssueLink()))(category: 'other', goal: 'g');
+
+        static::assertIsArray($result->data);
+        static::assertSame(['name' => 'agent of [email]', 'version' => null], $result->data['report']['environment']['client']);
+    }
+
+    private function tool(): FeedbackTool
+    {
+        return new FeedbackTool(new McpFeedbackScrubber(), $this->environment, new McpFeedbackIssueLink());
+    }
+
+    /**
+     * @return array<array-key, string>
+     */
+    private static function query(string $url): array
+    {
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+
+        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : '', $query);
+    }
+}

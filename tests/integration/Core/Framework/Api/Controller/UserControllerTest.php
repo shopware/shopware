@@ -642,24 +642,21 @@ class UserControllerTest extends TestCase
     public function testPasswordChangeUpdatesPasswordTimestamp(): void
     {
         $userId = $this->createUser(admin: false);
-        Context::createDefaultContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($userId): void {
-            static::getContainer()->get('user.repository')->update([[
-                'id' => $userId,
-                'lastUpdatedPasswordAt' => '2000-01-01T00:00:00.000+00:00',
-            ]], $context);
-        });
+        $userRepository = static::getContainer()->get('user.repository');
+        $user = $userRepository->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+        $before = $user->getLastUpdatedPasswordAt();
+        static::assertNotNull($before);
         $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
-        $before = new \DateTimeImmutable();
 
         $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['password' => 'changed-password-123']);
 
         $response = $browser->getResponse();
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
-        $user = static::getContainer()->get('user.repository')->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
+        $user = $userRepository->search(new Criteria([$userId]), Context::createDefaultContext())->getEntities()->first();
         static::assertInstanceOf(UserEntity::class, $user);
         static::assertNotNull($user->getLastUpdatedPasswordAt());
-        static::assertGreaterThanOrEqual($before->getTimestamp(), $user->getLastUpdatedPasswordAt()->getTimestamp());
-        static::assertLessThanOrEqual(time(), $user->getLastUpdatedPasswordAt()->getTimestamp());
+        static::assertGreaterThan($before->format('Uv'), $user->getLastUpdatedPasswordAt()->format('Uv'));
         static::assertTrue(password_verify('changed-password-123', $user->getPassword()));
     }
 

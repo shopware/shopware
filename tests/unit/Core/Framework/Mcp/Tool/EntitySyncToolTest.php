@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -27,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -37,8 +39,10 @@ use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -256,7 +260,31 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
         static::assertSame(['operation' => 'first'], $result->error->details);
-        static::assertStringContainsString('entity "nope" not found', $result->error->message);
+        static::assertStringContainsString('Operation "first": Entity "nope" not found.', $result->error->message);
+    }
+
+    public function testAnUnknownEntityNamesTheEntityTheCallerMeant(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class, ProductManufacturerDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        $tool = new EntitySyncTool(
+            $this->neverSyncs(),
+            $registry,
+            $this->contextProvider(Context::createDefaultContext()),
+            static::createStub(Connection::class),
+            $this->validator(),
+            $this->mapper(),
+        );
+
+        $result = $tool('[{"key":"brands","entity":"manufacturer","action":"upsert","payload":[{"name":"Acme"}]}]');
+
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
+        static::assertSame(['operation' => 'brands', 'suggestion' => 'product_manufacturer'], $result->error->details);
+        static::assertStringContainsString('Did you mean "product_manufacturer"?', $result->error->message);
     }
 
     public function testAnUnknownFieldFailsTheBatchWithTheOperationAndTheRecordIndexOfTheBatch(): void

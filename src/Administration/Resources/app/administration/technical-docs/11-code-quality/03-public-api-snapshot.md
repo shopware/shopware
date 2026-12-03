@@ -455,12 +455,14 @@ navigation
   `redirect`, `alias`, `privilege`, `parentPath` and `appSystemView` are listed when the route sets them, `coreRoute` for a core route and `propsMapper` for a route with `props`.
 - A value that a check of a major flag decides gives one line per flag state.
   The path is the exception, because the paths of the children build on it: it is read as in the current state, with a note.
+- A check of a major flag can also decide between two sets of routes or children, and each route exists in the flag states of its set.
+  `undefined` stands for no routes.
 - The routes or the children that a function of the same file returns are read from the object it returns.
 - A navigation entry is listed by its `id`, with its `path`, `parent` and `privilege`.
   An entry without an id is left out, because a plugin cannot name it.
 - An unreadable part is a line under `notes`, and the rest of the module is still listed: `unresolved routes ...`, `unresolved navigation ...`, or `unresolved module ...` for an option of the header that is no plain string.
   A spread is noted too, and so is an option that an object takes over from a variable of the same name, because only what the manifest writes itself is read.
-  `sw-mail-template` has the only note today: a function adds a redirect and two children to its `index` route behind the major flag.
+  The Administration has no note about routes today.
 
 A module is private when the comment directly above its registration has an `@private` tag, and its report says so with the line `visibility-source registration`.
 Its routes and navigation entries stay public API, because plugin code names them without the module.
@@ -468,7 +470,10 @@ Their lines in the report of a private module are marked `[public]`, as those of
 A single route or navigation entry is private when the comment directly above it says so.
 15 of the 71 core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
 
-`read/admin-modules/runtime-routes.spec.ts` registers every module of the checkout with the real module factory and compares the routes of the registry with the snapshot.
+`read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes of the registry with the snapshot, in both directions.
+`current.spec.ts` registers the modules with the major flags off and `major.spec.ts` with them on, whatever flags the Jest run has, because a manifest decides its routes while its file loads.
+Both fail for a note about routes, so a route that the generator cannot read never goes missing unnoticed.
+A route that a major flag decides is therefore written as a conditional expression in the manifest, not added by a function.
 
 ### The Shopware object
 
@@ -580,7 +585,7 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - `index.json` lists no position identifier with a runtime value.
 - A changed `path` of a data set shows in the report and is no finding.
 - The routes that `src/app/route/index.js` registers without a module are not listed, and neither are the modules of the Storefront plugin and the routes that an app adds at runtime.
-- What a function does to a route besides returning it is not read, see the note of `sw-mail-template` in "Modules and routes".
+- What a function does to a route besides returning it is not read, and `runtime-routes.spec/` fails for its note.
 - A changed `privilege`, `parentPath`, `redirect` or `alias` of a route shows in the report and is no finding.
   The same holds for the `path`, the `parent` and the `privilege` of a navigation entry.
 - A new required parameter in the path of a route is `route_path_changed` and no break.

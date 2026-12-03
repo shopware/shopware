@@ -7,12 +7,10 @@
 import { buildModel } from '../build-model';
 import type { SourceTree } from '../../source/source-tree';
 import { snapshotOf } from '../../snapshot/snapshot';
-import { MAJOR, OPTIONS, treeOf } from '../../testing/example-components';
+import { OPTIONS, treeOf } from '../../testing/example-components';
 import { MODULE_REPORT, moduleFile, modulesTree, moduleTree, routesTree } from '../../testing/example-modules';
 
 const INDEX_ROUTE = "index: { component: 'sw-example-list', path: 'index' }";
-
-const MAJOR_FLAG = `Shopware.${MAJOR.replace('feature', 'Feature')}`;
 
 function files(tree: SourceTree): Record<string, string> {
     return snapshotOf(tree, OPTIONS).files;
@@ -252,21 +250,6 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             ]);
         });
 
-        it('lists a route once per flag state when a major flag decides what it is', () => {
-            const tree = routesTree(
-                [
-                    "detail: { component: 'sw-example-detail', path: 'detail/:id', meta: {",
-                    `    parentPath: ${MAJOR_FLAG} ? 'sw.example.index.all' : 'sw.example.index',`,
-                    '} }',
-                ].join('\n'),
-            );
-
-            expect(routes(tree)).toEqual([
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  parentPath=sw.example.index  [until v6.8.0]',
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  parentPath=sw.example.index.all  [from v6.8.0]',
-            ]);
-        });
-
         it('carries the markers of the comment above a route', () => {
             const tree = routesTree(
                 [
@@ -297,31 +280,6 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             ]);
         });
 
-        it('reads a redirect that only one flag state has', () => {
-            const redirect = `${MAJOR_FLAG} ? { name: 'sw.example.index' } : undefined`;
-            const tree = routesTree(`detail: { component: 'sw-example-detail', path: 'detail/:id', redirect: ${redirect} }`);
-
-            expect(outline(tree).slice(4)).toEqual([
-                'routes',
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  [until v6.8.0]',
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  redirect=sw.example.index  [from v6.8.0]',
-            ]);
-        });
-
-        it('notes the value of one flag state that is no plain string', () => {
-            const tree = routesTree(
-                `detail: { component: ${MAJOR_FLAG} ? NewDetail : 'sw-example-detail', path: 'detail/:id' }`,
-            );
-
-            expect(outline(tree).slice(4)).toEqual([
-                'routes',
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail  [until v6.8.0]',
-                '  sw.example.detail  /sw/example/detail/:id  [from v6.8.0]',
-                'notes',
-                '  unresolved routes NewDetail',
-            ]);
-        });
-
         it('notes what a route takes over from another place: a spread, a shorthand and a meta that is no literal', () => {
             const tree = routesTree("detail: { component, path: 'detail/:id', meta: DETAIL_META, ...shared }");
 
@@ -344,37 +302,6 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
                 'notes',
                 '  unresolved module ...base',
                 '  unresolved navigation navigation',
-            ]);
-        });
-
-        it('notes a path that a major flag decides, and reads it as it is in the current state', () => {
-            const path = `${MAJOR_FLAG} ? 'show/:id' : 'detail/:id'`;
-            const tree = routesTree(`detail: { component: 'sw-example-detail', path: ${path} }`);
-
-            expect(outline(tree).slice(4)).toEqual([
-                'routes',
-                '  sw.example.detail  /sw/example/detail/:id  -> sw-example-detail',
-                'notes',
-                "  unresolved routes Shopware.Feature.isActive('v6.8.0.0') ? 'show/:id' : 'detail/:id'",
-            ]);
-        });
-
-        it('notes what a function does to a route besides returning it', () => {
-            const tree = routesTree(
-                [
-                    'index: (() => {',
-                    "    const route = { component: 'sw-example-list', path: 'index' };",
-                    `    if (${MAJOR_FLAG}) { route.children = {}; }`,
-                    '    return route;',
-                    '})()',
-                ].join('\n'),
-            );
-
-            expect(outline(tree).slice(4)).toEqual([
-                'routes',
-                '  sw.example.index  /sw/example/index  -> sw-example-list',
-                'notes',
-                "  unresolved routes if (Shopware.Feature.isActive('v6.8.0.0')) { route.children = {}; }",
             ]);
         });
     });

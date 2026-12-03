@@ -332,7 +332,8 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `read/services/service-units.spec.ts` | How the snapshot shows a service, for every way the sources register and declare one, and the registrations the generator rejects |
 | `read/stores/store-units.spec.ts` | How the snapshot shows an options store and a setup store, and the registrations the generator rejects |
 | `read/admin-modules/module-units.spec.ts` | How the snapshot shows a module, its routes and its navigation entries, and the registrations the generator rejects |
-| `read/admin-modules/runtime-routes.spec.ts` | The routes of the snapshot against the registry of the real module factory, with every module of the checkout registered |
+| `read/admin-modules/route-flag-states.spec.ts` | How the snapshot shows a route, its options and its children when a check of a major flag decides them, and what it notes when it cannot follow the check |
+| `read/admin-modules/runtime-routes.spec/` | The routes of the snapshot against the registry of the real module factory, with every module of the checkout registered, once per flag state |
 | `read/globals/global-units.spec.ts` | How the snapshot shows the `Shopware` object and the objects below it, with their visibility |
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |

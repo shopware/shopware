@@ -19,8 +19,8 @@ routes
   sw.mail.template.detail  /sw/mail/template/detail/:id  -> sw-mail-template-detail  privilege=mail_templates.viewer  parentPath=sw.mail.template.index
   sw.mail.template.detail_head_foot  /sw/mail/template/detail-head-foot/:id  -> sw-mail-header-footer-detail  privilege=mail_templates.viewer  parentPath=sw.mail.template.index  [until v6.8.0]
   sw.mail.template.detail_head_foot  /sw/mail/template/detail-head-foot/:id  -> sw-mail-header-footer-detail  privilege=mail_templates.viewer  parentPath=sw.mail.template.index.header_footer  [from v6.8.0]
-  sw.mail.template.index  /sw/mail/template/index  -> sw-mail-template-index  privilege=mail_templates.viewer  parentPath=sw.settings.index
-
-notes
-  unresolved routes if (Feature.isActive('V6_8_0_0')) { route.redirect = { name: 'sw.mail.template.i...
+  sw.mail.template.index  /sw/mail/template/index  -> sw-mail-template-index  privilege=mail_templates.viewer  parentPath=sw.settings.index  [until v6.8.0]
+  sw.mail.template.index  /sw/mail/template/index  -> sw-mail-template-index  redirect=sw.mail.template.index.templates  privilege=mail_templates.viewer  parentPath=sw.settings.index  [from v6.8.0]
+    sw.mail.template.index.header_footer  /sw/mail/template/index/header-footer  -> sw-mail-template-view-header-footer  privilege=mail_templates.viewer  parentPath=sw.settings.index  [from v6.8.0]
+    sw.mail.template.index.templates  /sw/mail/template/index/templates  -> sw-mail-template-view-templates  privilege=mail_templates.viewer  parentPath=sw.settings.index  [from v6.8.0]
 ```

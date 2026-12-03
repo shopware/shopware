@@ -3,16 +3,18 @@
  *
  * The routes of the snapshot against the routes the module factory builds when the modules of this checkout
  * register. The reader rebuilds the names and paths from the syntax of the manifests, so this is what shows
- * that it follows the factory.
+ * that it follows the factory. A manifest decides its routes while its file loads, so each flag state has a spec
+ * file of its own, which sets the flags before the modules register.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FlagState } from '../../model/flag-states';
-import { isKind } from '../../model/members';
-import type { Member } from '../../model/members';
-import type { ModuleUnit } from '../../model/model';
-import { generateCurrentSnapshot } from '../../snapshot/committed-snapshot';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../source/checkout';
+import { isSameFlag } from '../../../../feature-flags';
+import type { FlagState } from '../../../model/flag-states';
+import { isKind } from '../../../model/members';
+import type { Member } from '../../../model/members';
+import type { ModuleUnit } from '../../../model/model';
+import { generateCurrentSnapshot } from '../../../snapshot/committed-snapshot';
+import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../../source/checkout';
 
 /** What the spec reads of a route as the factory registers it. */
 interface RuntimeRoute {
@@ -30,8 +32,10 @@ interface RuntimeRoute {
 declare const Shopware: {
     Module: { getModuleRegistry: () => Map<string, { routes: Map<string, RuntimeRoute> }> };
     Application: { addServiceProvider: (name: string, provider: () => unknown) => unknown };
-    Feature: { isActive: (flag: string) => boolean };
 };
+
+/** What the feature service of the test environment reads, see `test/_setup/_mocks_/feature.service.mock.js`. */
+const environment = globalThis as unknown as { activeFeatureFlags: string[] };
 
 const MODULES_ROOT = path.join(ADMINISTRATION_ROOT, 'src/module');
 
@@ -43,16 +47,14 @@ const PRIVILEGES = {
     getPrivilegesMappings: (): unknown[] => [],
 };
 
-function registerEveryModule(): void {
-    Shopware.Application.addServiceProvider('privileges', () => PRIVILEGES);
+/** The flags of this run, with the major flags off in the current state and on in the major state. */
+function flagsIn(state: FlagState): string[] {
+    const majorFlags = currentMajorFlags();
+    const others = environment.activeFeatureFlags.filter(
+        (flag) => !majorFlags.some((majorFlag) => isSameFlag(flag, majorFlag)),
+    );
 
-    fs.readdirSync(MODULES_ROOT)
-        .flatMap((directory) => ['index.js', 'index.ts'].map((file) => path.join(MODULES_ROOT, directory, file)))
-        .filter((file) => fs.existsSync(file))
-        .forEach((file) => {
-            // eslint-disable-next-line @typescript-eslint/no-require-imports -- the files are only known at runtime
-            require(file);
-        });
+    return state === 'major' ? [...others, ...majorFlags] : others;
 }
 
 function text(value: unknown): string | null {
@@ -71,11 +73,6 @@ function described(route: Record<string, string | null>): string {
     return Object.entries(route)
         .map(([key, value]) => `${key}=${value ?? '-'}`)
         .join('  ');
-}
-
-/** The name, the path and the parent of a described route, which stand first in its line. */
-function placeOf(route: string): string {
-    return route.split('  ').slice(0, 3).join('  ');
 }
 
 function runtimeRoutes(routes: Map<string, RuntimeRoute>): string[] {
@@ -99,10 +96,6 @@ function runtimeRoutes(routes: Map<string, RuntimeRoute>): string[] {
         .sort();
 }
 
-function registryRoutes(module: string): Map<string, RuntimeRoute> {
-    return Shopware.Module.getModuleRegistry().get(module)?.routes ?? new Map<string, RuntimeRoute>();
-}
-
 function snapshotRoutes({ members }: ModuleUnit, state: FlagState): string[] {
     return members
         .filter(isKind('route'))
@@ -123,38 +116,60 @@ function snapshotRoutes({ members }: ModuleUnit, state: FlagState): string[] {
         .sort();
 }
 
-describe('scripts/generate-public-api/read/admin-modules against the module factory', () => {
-    let modules: ModuleUnit[];
-    let state: FlagState;
+/**
+ * The routes of every module of the checkout by module, as the registry holds them once the modules registered
+ * with the flags of `state`. The registry leaves out a module whose `flag` is off, so it is read with those flags.
+ */
+function registeredRoutes(state: FlagState): Record<string, string[]> {
+    const defaults = environment.activeFeatureFlags;
 
-    beforeAll(() => {
-        registerEveryModule();
-        modules = generateCurrentSnapshot().model.modules;
-        state = currentMajorFlags().every((flag) => Shopware.Feature.isActive(flag)) ? 'major' : 'current';
-    });
+    Shopware.Application.addServiceProvider('privileges', () => PRIVILEGES);
+    environment.activeFeatureFlags = flagsIn(state);
 
-    it('lists every module that registers', () => {
-        const registered = [...Shopware.Module.getModuleRegistry().keys()].sort();
+    try {
+        fs.readdirSync(MODULES_ROOT)
+            .flatMap((directory) => ['index.js', 'index.ts'].map((file) => path.join(MODULES_ROOT, directory, file)))
+            .filter((file) => fs.existsSync(file))
+            .forEach((file) => {
+                // eslint-disable-next-line @typescript-eslint/no-require-imports -- the files are only known at runtime
+                require(file);
+            });
 
-        expect(modules.map(({ name }) => name).sort()).toEqual(registered);
-    });
-
-    it('gives every route the name, the path, the parent and the details it has in the registry', () => {
-        const complete = modules.filter(({ notes }) => notes.length === 0);
-
-        expect(complete.length).toBeGreaterThan(60);
-        expect(Object.fromEntries(complete.map((unit) => [unit.name, snapshotRoutes(unit, state)]))).toEqual(
-            Object.fromEntries(complete.map(({ name }) => [name, runtimeRoutes(registryRoutes(name))])),
+        return Object.fromEntries(
+            [...Shopware.Module.getModuleRegistry()].map(([name, { routes }]) => [name, runtimeRoutes(routes)]),
         );
-    });
+    } finally {
+        environment.activeFeatureFlags = defaults;
+    }
+}
 
-    it('places no route where the registry has none for a module with a note about what it could not read', () => {
-        const withNotes = modules.filter(({ notes }) => notes.length > 0);
+/**
+ * @private
+ *
+ * The routes of every module that exists in `state`, by module, once as the snapshot lists them and once as the
+ * registry holds them, and the notes of the snapshot about routes it could not read.
+ */
+export interface RoutesInState {
+    snapshot: Record<string, string[]>;
+    registry: Record<string, string[]>;
+    notes: string[];
+}
 
-        withNotes.forEach((unit) => {
-            expect(runtimeRoutes(registryRoutes(unit.name)).map(placeOf)).toEqual(
-                expect.arrayContaining(snapshotRoutes(unit, state).map(placeOf)),
-            );
-        });
-    });
-});
+/**
+ * @private
+ *
+ * Registers every module of the checkout with the flags of `state`. A spec file calls it once, because a module
+ * registers only once.
+ */
+export function routesIn(state: FlagState): RoutesInState {
+    const registry = registeredRoutes(state);
+    const modules = generateCurrentSnapshot().model.modules.filter(({ states }) => states[state]);
+
+    return {
+        snapshot: Object.fromEntries(modules.map((unit) => [unit.name, snapshotRoutes(unit, state)])),
+        registry,
+        notes: modules.flatMap(({ name, notes }) =>
+            notes.filter((note) => note.startsWith('unresolved routes')).map((note) => `${name}: ${note}`),
+        ),
+    };
+}

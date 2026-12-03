@@ -6,8 +6,8 @@
  * knows at runtime.
  */
 import ts from 'typescript';
-import { FLAG_STATES, perState } from '../../model/flag-states';
-import type { FlagContext, FlagState } from '../../model/flag-states';
+import { BOTH_STATES, existingIn, FLAG_STATES, perState } from '../../model/flag-states';
+import type { FlagContext, FlagState, FlagStates } from '../../model/flag-states';
 import type { Member } from '../../model/members';
 import type { ModuleUnit } from '../../model/model';
 import type { Declarations } from '../declarations';
@@ -96,14 +96,14 @@ export function noteSpreads(object: ts.ObjectLiteralExpression, section: string,
 }
 
 /**
- * What `read` gives for an option in each flag state. A check of a major flag can decide between two values,
- * and each of them is read once.
+ * What `read` gives for an option, with the flag states in which it applies. A check of a major flag can decide
+ * between two values, and each of them is read once.
  */
-function perBranch<Value>(
+function branchesOf<Value>(
     expression: ts.Expression | undefined,
     { reading, flags }: RouteContext,
     read: (branch: ts.Expression | undefined) => Value,
-): PerState<Value> {
+): { value: Value; states: FlagStates }[] {
     const value = expression && withoutTypeSyntax(expression);
     const truths =
         value !== undefined && ts.isConditionalExpression(value)
@@ -111,15 +111,26 @@ function perBranch<Value>(
             : null;
 
     if (value === undefined || !ts.isConditionalExpression(value) || FLAG_STATES.some((state) => truths?.[state] == null)) {
-        const only = read(value);
-
-        return perState(() => only);
+        return [{ value: read(value), states: BOTH_STATES }];
     }
 
     const branches = perState((state) => (truths?.[state] ? value.whenTrue : value.whenFalse));
-    const values = new Map([...new Set(Object.values(branches))].map((branch) => [branch, read(branch)]));
 
-    return perState((state) => values.get(branches[state]) as Value);
+    return [...new Set(Object.values(branches))].map((branch) => ({
+        value: read(branch),
+        states: perState((state) => branches[state] === branch),
+    }));
+}
+
+/** What `read` gives for an option in each flag state. */
+function perBranch<Value>(
+    expression: ts.Expression | undefined,
+    context: RouteContext,
+    read: (branch: ts.Expression | undefined) => Value,
+): PerState<Value> {
+    const branches = branchesOf(expression, context, read);
+
+    return perState((state) => branches.find(({ states }) => states[state])?.value as Value);
 }
 
 function stringPerState(expression: ts.Expression | undefined, context: RouteContext): PerState<string | null> {
@@ -316,8 +327,7 @@ function readRoute(
     return [...routes, ...readRoutes(writtenIn(route, 'children', 'routes', reading), routes[0], context)];
 }
 
-/** The routes an option holds by their keys, each with the routes below it. */
-function readRoutes(
+function routesIn(
     option: ts.Expression | undefined,
     parent: Member<'route'> | null,
     context: RouteContext,
@@ -325,7 +335,7 @@ function readRoutes(
     const routes = objectBehind(option, context);
 
     if (routes === null) {
-        if (option !== undefined) {
+        if (option !== undefined && !isUnset(option)) {
             context.reading.unresolved('routes', option);
         }
 
@@ -334,6 +344,20 @@ function readRoutes(
 
     return entriesOf(routes, 'routes', context.reading).flatMap(({ name, member }) =>
         readRoute(name, member, parent, context),
+    );
+}
+
+/**
+ * The routes an option holds by their keys, each with the routes below it. A check of a major flag can decide
+ * between two sets of routes, and each route exists in the flag states of its set.
+ */
+function readRoutes(
+    option: ts.Expression | undefined,
+    parent: Member<'route'> | null,
+    context: RouteContext,
+): Member<'route'>[] {
+    return branchesOf(option, context, (branch) => routesIn(branch, parent, context)).flatMap(({ value, states }) =>
+        existingIn(states, value),
     );
 }
 

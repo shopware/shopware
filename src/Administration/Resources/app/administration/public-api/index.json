@@ -21377,6 +21377,12 @@
         "sw.mail.template.index": [
             "sw-mail-template"
         ],
+        "sw.mail.template.index.header_footer": [
+            "sw-mail-template"
+        ],
+        "sw.mail.template.index.templates": [
+            "sw-mail-template"
+        ],
         "sw.manufacturer.create": [
             "sw-manufacturer"
         ],

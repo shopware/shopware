@@ -349,14 +349,16 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
          */
         it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() on load and after the type changed', async () => {
             const loadSalesChannels = jest.fn();
-            Shopware.Component.override('sw-settings-number-range-detail', {
-                methods: {
-                    loadSalesChannels() {
-                        loadSalesChannels();
-                        return this.$super('loadSalesChannels');
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-settings-number-range-detail', {
+                    methods: {
+                        loadSalesChannels() {
+                            loadSalesChannels();
+                            return this.$super('loadSalesChannels');
+                        },
                     },
-                },
-            });
+                }),
+            );
 
             const wrapper = await createWrapper();
             await flushPromises();
@@ -375,15 +377,17 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
          */
         it.deprecated('v6.8.0.0')('waits for an asynchronous override of loadSalesChannels() while loading', async () => {
             let resolveSalesChannels;
-            Shopware.Component.override('sw-settings-number-range-detail', {
-                methods: {
-                    loadSalesChannels() {
-                        return new Promise((resolve) => {
-                            resolveSalesChannels = resolve;
-                        });
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-settings-number-range-detail', {
+                    methods: {
+                        loadSalesChannels() {
+                            return new Promise((resolve) => {
+                                resolveSalesChannels = resolve;
+                            });
+                        },
                     },
-                },
-            });
+                }),
+            );
 
             const wrapper = await createWrapper();
             await flushPromises();

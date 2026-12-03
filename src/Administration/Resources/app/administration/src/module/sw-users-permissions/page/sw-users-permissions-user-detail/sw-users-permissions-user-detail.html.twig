@@ -129,6 +129,8 @@
                             class="sw-settings-user-detail__grid-active"
                             :label="$t('sw-users-permissions.users.user-detail.labelActive')"
                             :disabled="isCurrentUser || !canEditUserAccess || undefined"
+                            :help-text="acl.can('users_and_permissions.editor') && !canEditUserAccess
+                                ? $t('sw-users-permissions.users.user-detail.adminActiveHelpText') : undefined"
                         />
                         {% endblock %}
 

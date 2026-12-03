@@ -152,35 +152,60 @@ describe('user detail permissions', () => {
 
     /** @behavior */
     it.each([
-        { name: 'another regular user', options: {}, usernameDisabled: false, activeDisabled: false },
-        { name: 'another administrator', options: { targetAdmin: true }, usernameDisabled: true, activeDisabled: true },
+        { name: 'another regular user', options: {}, usernameDisabled: false, activeDisabled: false, help: false },
+        {
+            name: 'another administrator',
+            options: { targetAdmin: true },
+            usernameDisabled: true,
+            activeDisabled: true,
+            help: true,
+        },
         {
             name: 'another administrator as administrator',
             options: { admin: true, targetAdmin: true },
             usernameDisabled: false,
             activeDisabled: false,
+            help: false,
         },
         {
             name: 'a new user',
             options: { existing: false, targetAdmin: true },
             usernameDisabled: false,
             activeDisabled: false,
+            help: false,
         },
-        { name: 'the current user', options: { self: true }, usernameDisabled: false, activeDisabled: true },
-        { name: 'a user without editor', options: { editor: false }, usernameDisabled: true, activeDisabled: true },
+        { name: 'the current user', options: { self: true }, usernameDisabled: false, activeDisabled: true, help: false },
+        {
+            name: 'a user without editor',
+            options: { editor: false },
+            usernameDisabled: true,
+            activeDisabled: true,
+            help: false,
+        },
+        {
+            name: 'another administrator without editor',
+            options: { targetAdmin: true, editor: false },
+            usernameDisabled: true,
+            activeDisabled: true,
+            help: false,
+        },
         {
             name: 'an administrator without editor',
             options: { admin: true, targetAdmin: true, editor: false },
             usernameDisabled: true,
             activeDisabled: true,
+            help: false,
         },
-    ])('sets username and active fields for $name', async ({ options, usernameDisabled, activeDisabled }) => {
+    ])('sets username and active fields for $name', async ({ options, usernameDisabled, activeDisabled, help }) => {
         await createWrapper(options);
 
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-username').element.disabled).toBe(
             usernameDisabled,
         );
         expect(wrapper.get<HTMLInputElement>('.sw-settings-user-detail__grid-active').element.disabled).toBe(activeDisabled);
+        expect(wrapper.get('.sw-settings-user-detail__grid-active').attributes('data-help-text')).toBe(
+            help ? 'sw-users-permissions.users.user-detail.adminActiveHelpText' : undefined,
+        );
     });
 
     /**

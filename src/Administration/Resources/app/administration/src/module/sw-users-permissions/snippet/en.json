@@ -153,6 +153,7 @@
                 "labelUsername": "User name",
                 "labelPassword": "Password",
                 "credentialsOwnershipHelpText": "Only this user or an administrator can change the email address and password.",
+                "adminActiveHelpText": "Only administrators can activate or deactivate administrator accounts.",
                 "labelProfilePicture": "Profile picture",
                 "labelUserInterface": "User interface",
                 "labelLanguage": "Language",

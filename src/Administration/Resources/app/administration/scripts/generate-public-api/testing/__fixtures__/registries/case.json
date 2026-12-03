@@ -1,0 +1,4 @@
+{
+    "description": "Filters, directives and ACL privileges are removed, added and announced, a filter loses a parameter, a directive only registers in the next major, and a privilege moves to another parent",
+    "majorFlags": ["v6.8.0.0"]
+}

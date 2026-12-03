@@ -111,7 +111,7 @@ function usageOf<Kind extends MemberKind>(
 ): ElementExample {
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
-    return (use) => sharedNameExample(member) ?? use.memberExample({ member, parameters: named });
+    return (use) => sharedNameExample({ member, parameters: named }) ?? use.memberExample({ member, parameters: named });
 }
 
 function samePlace(a: Member<'position'>, b: Member<'position'>): boolean {
@@ -406,6 +406,22 @@ const COMING_AND_GOING: Record<
     },
     dataset: {
         effect: (name) => `extensions that get, subscribe to or update ${name} through the Extension SDK receive no data`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    filter: {
+        effect: (name, use) => use.withoutMethod(name),
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    directive: {
+        effect: (name) => `plugin templates that use v-${name} fail to resolve the directive, so it does nothing there`,
+        removal: NAMED_IN_SCRIPT,
+        isAddition: true,
+    },
+    privilege: {
+        effect: (name) =>
+            `plugin roles that name ${name} as a dependency no longer get its privileges, and the role editor no longer offers it`,
         removal: NAMED_IN_SCRIPT,
         isAddition: true,
     },
@@ -709,6 +725,7 @@ const TYPED: {
     property: { typeOf: ({ type }) => type, retyped: heldValue },
     method: { typeOf: ({ returns }) => returns, retyped: 'returned' },
     action: { typeOf: ({ returns }) => returns, retyped: 'returned' },
+    filter: { typeOf: ({ returns }) => returns, retyped: 'returned' },
 };
 
 const TYPED_KINDS = Object.keys(TYPED) as TypedKind[];
@@ -1361,6 +1378,30 @@ const snippetPluralFormsChanged = keptMemberRule('snippet', {
     }),
 });
 
+function withoutParent(parent: string | null): string {
+    return parent ?? 'no parent';
+}
+
+/** The role editor groups the privileges by their parent. */
+const privilegeParentChanged = keptMemberRule('privilege', {
+    id: 'privilege_parent_changed',
+    group: 'Info',
+    change: (was, now) => (was.parent === now.parent ? null : { from: was.parent, to: now.parent }),
+    texts: ({ name, from, to }) => ({
+        explanation: `The privilege ${name} now has ${withoutParent(to)} instead of ${withoutParent(from)}, so the role editor shows it in another group.`,
+    }),
+});
+
+/** The privileges service merges an entry of a plugin into the entry of core with the same category and key. */
+const privilegeCategoryChanged = keptMemberRule('privilege', {
+    id: 'privilege_category_changed',
+    group: 'Info',
+    change: (was, now) => (was.category === now.category ? null : { from: was.category, to: now.category }),
+    texts: ({ name, from, to }) => ({
+        explanation: `The privilege ${name} is now in the category ${to ?? 'none'} instead of ${from ?? 'none'}, so the role editor shows it in another place, and plugin entries with its key and the category ${from ?? 'none'} no longer extend it.`,
+    }),
+});
+
 function markerText(marker: Marker): string {
     return marker.tag === 'deprecated'
         ? `@deprecated tag:${marker.version}`
@@ -1434,6 +1475,8 @@ export const MEMBER_RULES: readonly Rule[] = [
     snippetListChanged,
     snippetParamMissing,
     snippetPluralFormsChanged,
+    privilegeParentChanged,
+    privilegeCategoryChanged,
     markerAdded('deprecation_added', 'deprecated', 'its removal'),
     markerAdded('bc_change_added', 'bc-change', 'this change'),
 ];

@@ -472,6 +472,15 @@ A snippet key has no comment for a `@deprecated` marker, so core announces the r
 The server does not load that file.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### Filters, directives and ACL privileges are part of the public API snapshot
+
+The Administration now has one report per folder that registers filters, directives or ACL privileges in `public-api/`, for example `public-api/app/filter.api.md`, `public-api/app/directive.api.md` and `public-api/module/sw-order/acl.api.md`.
+A filter is listed with its parameters and its return type, a directive by its name, and a privilege as `<key>.<role>`, for example `order.viewer`, with its category and parent.
+`public-api/index.json` lists the folders under `filterFiles`, `directiveFiles` and `aclFiles`, and maps every name to the folders that register it under `filters`, `directives` and `privileges`.
+A filter, a directive or a privilege that is marked `@private` itself is left out of the index.
+Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
 
 ### Stable JSON-LD identifiers

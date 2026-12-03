@@ -228,8 +228,17 @@ function commentBody({ pos, end, kind }: ts.CommentRange, source: ts.SourceFile)
     return source.text.slice(pos + 2, kind === ts.SyntaxKind.MultiLineCommentTrivia ? end - 2 : end);
 }
 
+/**
+ * @private
+ *
+ * The content of the comments that start at `position`, as in front of the `.method(` of a chained call.
+ */
+export function commentsAt(position: number, source: ts.SourceFile): string[] {
+    return (ts.getLeadingCommentRanges(source.text, position) ?? []).map((range) => commentBody(range, source));
+}
+
 function commentsAbove(node: ts.Node, source: ts.SourceFile): string[] {
-    return (ts.getLeadingCommentRanges(source.text, node.getFullStart()) ?? []).map((range) => commentBody(range, source));
+    return commentsAt(node.getFullStart(), source);
 }
 
 /**

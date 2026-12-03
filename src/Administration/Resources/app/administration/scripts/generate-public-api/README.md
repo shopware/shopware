@@ -95,7 +95,7 @@ Every kind is a list of named members with a few details of its own, so the prin
 A new kind needs its details and its entry in `MEMBER_KINDS`, a reader, a line format in `snapshot/print-members.ts` and an entry in `COMING_AND_GOING` in `break-check/rules/member-rules.ts`.
 The compiler reports each of these while it is missing, and also a kind with a type that `TYPED` in `member-rules.ts` does not list.
 A kind that plugin code calls has to join `CALLABLE_KINDS` in `model/members.ts` by hand, which gives it the rules for parameters and results.
-A kind that extensions reach through the Extension SDK has to join `SDK_KINDS` there, which makes it public API in a private component and lists its names in `index.json`.
+A kind that extensions reach through the Extension SDK has to join `SDK_KINDS` there, which makes it public API in a private component, lists its names in `index.json` and lets the break check look for a name in all components.
 `read/options/option-members.ts` reads the kinds of the options object from the syntax tree, with one reader per option in `SECTIONS`, and never runs the source.
 `read/options/option-helpers.ts` lists the helpers that components spread into `computed` and `methods`, with the names each call adds.
 What the reader cannot resolve becomes a note in the report, because a member that silently goes missing would look like a removed API.
@@ -132,6 +132,7 @@ flowchart TD
         command["check-command.ts<br/>reads the arguments of check.ts and decides the exit code"]
         commits["commit-check.ts<br/>builds the models of two commits"]
         units["units.ts<br/>the components, services, stores and Shopware objects of a model as units, and what the check knows per kind"]
+        compared["compared-units.ts<br/>puts every unit beside itself at the other commit, with what all units share under a name"]
         facts["facts/<br/>what the rules compare about a unit in one flag state"]
         rules["rules/<br/>what a rule is made of, the rules per kind of change, and the list of all rules"]
         classify["break-check.ts<br/>runs the rules per unit and state, then decides the group"]
@@ -143,7 +144,7 @@ flowchart TD
     end
 
     command --> commits
-    git --> commits --> units --> classify
+    git --> commits --> units --> compared --> classify
     facts --> rules --> classify --> print
     print --> github
     units --> whole --> classify
@@ -158,6 +159,10 @@ It gets the facts of one unit in one state at the base and at the head, and retu
 `units.ts` turns the components, the services and the stores of a model into units, so the rules run on all of them.
 It also makes a unit of each class that services are instances of, which only reports a change that several of its services share.
 A service or a store has no template, so its facts hold no blocks and the block rules find nothing.
+`compared-units.ts` puts every unit beside itself at the other commit, and beside nothing when that commit does not have it.
+Most rules skip a unit, or a flag state of it, that only one commit has.
+A rule with `acrossUnits` does not: it is about a name that all units share, as the rules for position identifiers and data sets are.
+`reachable` in the facts says where a plugin finds a name at the commit, which for those kinds is any component, so such a rule sees that another component took a name over.
 `break-check.ts` joins what a rule found in both states, and then decides whether the unit is private and whether an extend child or a service only inherits the finding.
 `announcements.ts` decides whether a marker announced the change.
 The text of a finding gets the wording for its kind of unit from `plugin-use.ts`: a plugin reaches a method of a component through `$super`, one of a service through `Shopware.Service('<name>')`, and an action of a store through `Shopware.Store.get('<id>')`.
@@ -314,7 +319,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `read/globals/global-units.spec.ts` | How the snapshot shows the `Shopware` object and the objects below it, with their visibility |
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
-| `break-check/break-check.spec/extension-sdk-rules.spec.ts` | What the break check reports for a change to a position identifier or a data set, also in a private component |
+| `break-check/break-check.spec/extension-sdk-rules.spec.ts` | What the break check reports for a change to a position identifier or a data set, also in a private component and across components |
 | `break-check/break-check.spec/method-rules.spec.ts` | What each rule of the break check reports for a change to the parameters, the result and the return type of a method |
 | `break-check/break-check.spec/service-rules.spec.ts` | What the break check reports for a service that is gone, new or private, and for a change to its members |
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |

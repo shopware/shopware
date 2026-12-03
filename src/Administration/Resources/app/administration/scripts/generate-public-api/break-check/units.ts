@@ -10,7 +10,7 @@ import type { ComponentUnit, GlobalUnit, RegisteredUnit, Model } from '../model/
 import type { SourceLine } from '../model/source-line';
 import { withInheritedMembers } from './facts/member-facts';
 import { factsOf } from './facts/unit-facts';
-import type { UnitFacts } from './facts/unit-facts';
+import type { OwnFacts } from './facts/unit-facts';
 import { classUse, componentUse, globalUse, serviceUse, storeUse } from './plugin-use';
 import type { PluginUse } from './plugin-use';
 
@@ -31,7 +31,7 @@ interface UnitOfKind {
     states: FlagStates;
     markers: Marker[];
     at?: SourceLine;
-    facts: Record<FlagState, UnitFacts>;
+    facts: Record<FlagState, OwnFacts>;
 }
 
 /**
@@ -46,9 +46,9 @@ export interface CheckedUnit extends UnitOfKind {
 
 /**
  * What a unit of the kind is to plugin code. Plugins use an `api` unit, and `reportedAsWhole` says whether one that
- * only one commit has, or that became private, is a finding. Only the components that both commits register are
- * compared so far. A `grouping` unit is no API of its own and only reports a change that at least two units below
- * it share.
+ * only one commit has, or that became private, is a finding. A component that comes or goes is none so far, only
+ * what it holds under a name that all units share. A `grouping` unit is no API of its own and only reports a
+ * change that at least two units below it share.
  */
 type UnitRole = { is: 'api'; reportedAsWhole: boolean } | { is: 'grouping' };
 
@@ -129,6 +129,13 @@ export const UNIT_KINDS: Record<UnitKind, UnitKindDefinition> = {
     },
     class: { units: serviceClasses, use: classUse, role: { is: 'grouping' } },
 };
+
+/**
+ * @private
+ *
+ * The units of a commit by their ids.
+ */
+export type Units = ReadonlyMap<string, CheckedUnit>;
 
 /**
  * @private

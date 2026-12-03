@@ -121,7 +121,7 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
             ]);
         });
 
-        it('reads the markers and the visibility of a data set from the comment above its call', () => {
+        it('reads the markers of a data set from the comment above its call, which cannot make it private', () => {
             const options = `methods: {
                 createdComponent() {
                     /** @deprecated tag:v6.8.0 - Will be removed. */
@@ -132,15 +132,14 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
             }`;
 
             expect(section('data-sets', { options })).toEqual([
-                'sw-example-card__internal  path=internal  [private]',
+                'sw-example-card__internal  path=internal',
                 'sw-example-card__old  path=old  [deprecated tag:v6.8.0]',
             ]);
         });
 
-        it('takes the markers of a data set from all its calls, and its visibility only when all agree', () => {
+        it('takes the markers of a data set from all its calls', () => {
             const options = `methods: {
                 createdComponent() {
-                    /** @private */
                     Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__item', path: 'item', scope: this });
                 },
                 onReload() {
@@ -175,7 +174,7 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
     });
 
     describe('members that extensions reach through the Extension SDK', () => {
-        it('marks a position identifier and a data set of a private component as public', () => {
+        it('marks a position identifier and a data set of a private component as public, whatever a comment says', () => {
             const card = {
                 preamble: '/** @private */',
                 options: `methods: {
@@ -193,21 +192,19 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
                 'sw-example-card  card  host=mt-card  block=sw_example_card  [public]',
             ]);
             expect(section('data-sets', card)).toEqual([
-                'sw-example-card__internal  [private]',
+                'sw-example-card__internal  [public]',
                 'sw-example-card__item  path=item  [public]',
             ]);
             expect(section('methods', card)).toEqual(['createdComponent(): any  [private]']);
         });
 
-        it('lists them in the index with the components that offer them, without the private ones', () => {
+        it('lists them in the index with the components that offer them, also those of a private component', () => {
             const { files } = snapshotOf(
                 cardTree({
                     preamble: '/** @private */',
                     options: `methods: {
                         createdComponent() {
                             Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__item', path: 'item', scope: this });
-                            /** @private */
-                            Shopware.ExtensionAPI.publishData({ id: 'sw-example-card__internal', scope: this });
                         },
                     }`,
                     template:

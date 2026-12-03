@@ -3,7 +3,7 @@
  *
  * What a rule of the break check is made of. A rule compares one unit in one flag state at the base and at the
  * head commit. It knows nothing about flag states, markers or visibility, which `break-check.ts` and
- * `announcements.ts` add.
+ * `announcements.ts` add. It only says whether it is about one unit or about a name that all units share.
  */
 import type { Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagContext, FlagState } from '../../model/flag-states';
@@ -82,10 +82,16 @@ export interface Detection {
     announcement?: Announcement;
 }
 
-/** @private */
+/**
+ * @private
+ *
+ * `acrossUnits` says that the rule is about a name all units share. It then also compares a unit with nothing,
+ * in a flag state or at a commit that does not have the unit.
+ */
 export interface Rule {
     id: string;
     group: FindingGroup;
+    acrossUnits: boolean;
     detect: (base: UnitFacts, head: UnitFacts) => Detection[];
 }
 
@@ -115,6 +121,7 @@ type Element = Pick<Detection, 'element' | 'at' | 'atBase' | 'isGone' | 'isPriva
 export interface RuleDefinition<Change, Group extends FindingGroup = FindingGroup> {
     id: string;
     group: Group;
+    acrossUnits?: boolean;
     changes: (base: UnitFacts, head: UnitFacts) => (Change & Element)[];
     texts: (change: Change, context: TextContext) => Group extends 'Break' ? BreakTexts : FindingTexts;
     announcement?: Pick<Announcement, 'rule'> & {
@@ -129,6 +136,7 @@ export interface RuleDefinition<Change, Group extends FindingGroup = FindingGrou
 export function rule<Change, Group extends FindingGroup>({
     id,
     group,
+    acrossUnits = false,
     changes,
     texts,
     announcement,
@@ -136,6 +144,7 @@ export function rule<Change, Group extends FindingGroup>({
     return {
         id,
         group,
+        acrossUnits,
         detect: (base, head) =>
             changes(base, head).map((change) => {
                 const { element, at, atBase, isGone, isPrivate, isPublicInPrivateUnit, example, ...detail } = change;

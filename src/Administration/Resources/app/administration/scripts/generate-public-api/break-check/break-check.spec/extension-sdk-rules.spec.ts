@@ -6,7 +6,7 @@
  */
 import { CARD_FILE, MAJOR } from '../../testing/example-components';
 import type { Card, ExampleSources } from '../../testing/example-components';
-import { check, explain, memberSummary, methods, template } from './sources';
+import { check, checkComponents, explain, memberSummary, methods, summary, template } from './sources';
 
 const SCRIPT_FILE = 'src/module/sw-example/component/sw-example-card/index.js';
 
@@ -205,11 +205,110 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
             ]);
         });
 
-        it('reports a data set as private when the comment above its call says so', () => {
+        it('keeps a removed data set a break when the comment above its call says private', () => {
             const before = privateCard(publishing('/** @private */', publish('sw-example-card__item')));
             const after = privateCard(publishing());
 
-            expect(memberSummary(check(before, after))).toEqual(['Private  dataset_missing  dataset:sw-example-card__item']);
+            expect(memberSummary(check(before, after))).toEqual(['Break  dataset_missing  dataset:sw-example-card__item']);
+        });
+    });
+
+    describe('across components', () => {
+        const offering: Card = { template: position('sw-example'), ...publishing(publish('sw-example__item')) };
+        const offeringNothing = publishing();
+
+        it('reports what a removed component offered as breaks, also a private one, and what a new one offers', () => {
+            const before = { 'sw-example-card': privateCard(offering), 'sw-example-panel': {} };
+            const after = { 'sw-example-panel': {} };
+
+            expect(summary(checkComponents(before, after))).toEqual([
+                'Break  dataset_missing  sw-example-card/dataset:sw-example__item  current, major',
+                'Break  position_missing  sw-example-card/position:sw-example  current, major',
+            ]);
+            expect(summary(checkComponents(after, before))).toEqual([
+                'Addition  dataset_added  sw-example-card/dataset:sw-example__item  current, major',
+                'Addition  position_added  sw-example-card/position:sw-example  current, major',
+            ]);
+        });
+
+        it('reports what a component offered in the flag state that no longer registers it', () => {
+            const before = { 'sw-example-card': offering };
+            const after = {
+                'sw-example-card': { ...offering, registeredBy: (call: string) => `if (!${MAJOR}) {\n${call}\n}` },
+            };
+
+            expect(summary(checkComponents(before, after))).toEqual([
+                'Break  dataset_missing  sw-example-card/dataset:sw-example__item  major',
+                'Break  position_missing  sw-example-card/position:sw-example  major',
+            ]);
+        });
+
+        it('allows a position identifier to go away with its component in the major state, behind a deprecated block', () => {
+            const card: Card = {
+                template: `{# @deprecated tag:v6.8.0 - Will be removed. #}\n{% block sw_example_card %}${position('sw-example')}{% endblock %}`,
+            };
+            const after = { 'sw-example-card': { ...card, registeredBy: (call: string) => `if (!${MAJOR}) {\n${call}\n}` } };
+
+            expect(summary(checkComponents({ 'sw-example-card': card }, after))).toEqual([
+                'Allowed  deprecated_removal  sw-example-card/position:sw-example  major',
+            ]);
+        });
+
+        it('reports nothing when another component takes over a position identifier and a data set', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offeringNothing };
+            const after = { 'sw-example-card': offeringNothing, 'sw-example-panel': offering };
+
+            expect(checkComponents(before, after)).toEqual([]);
+            expect(checkComponents(before, { 'sw-example-panel': offering })).toEqual([]);
+        });
+
+        it('reports nothing when one of two components that offer the same drops it', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offering };
+
+            expect(checkComponents(before, { 'sw-example-card': offering, 'sw-example-panel': offeringNothing })).toEqual(
+                [],
+            );
+        });
+
+        it('reports a break on each component when both drop what they offered', () => {
+            const before = { 'sw-example-card': offering, 'sw-example-panel': offering };
+            const after = { 'sw-example-card': offeringNothing, 'sw-example-panel': offeringNothing };
+
+            expect(summary(checkComponents(before, after)).filter((line) => line.includes('position'))).toEqual([
+                'Break  position_missing  sw-example-card/position:sw-example  current, major',
+                'Break  position_missing  sw-example-panel/position:sw-example  current, major',
+            ]);
+        });
+
+        it('reports the kind of element a position identifier loses on its way to another component', () => {
+            const before = { 'sw-example-card': { template: position('sw-example', 'sw-tabs') }, 'sw-example-panel': {} };
+            const after = { 'sw-example-card': {}, 'sw-example-panel': { template: position('sw-example', 'mt-card') } };
+
+            expect(checkComponents(before, after)).toMatchObject([
+                {
+                    group: 'Break',
+                    rule: 'position_kind_changed',
+                    element: 'component:sw-example-card/position:sw-example',
+                    explanation:
+                        'The position identifier sw-example now sits on mt-card and no longer on sw-tabs, so what ' +
+                        'extensions add there for sw-tabs is no longer rendered.',
+                    at: `${CARD_FILE.replaceAll('sw-example-card', 'sw-example-panel')}:1`,
+                },
+            ]);
+        });
+
+        it('reports a lost kind of element only on the component that had it', () => {
+            const tabs = { template: position('sw-example', 'sw-tabs') };
+            const card = { template: position('sw-example', 'mt-card') };
+
+            expect(
+                summary(
+                    checkComponents(
+                        { 'sw-example-card': tabs, 'sw-example-panel': card },
+                        { 'sw-example-card': {}, 'sw-example-panel': card },
+                    ),
+                ),
+            ).toEqual(['Break  position_kind_changed  sw-example-card/position:sw-example  current, major']);
         });
     });
 

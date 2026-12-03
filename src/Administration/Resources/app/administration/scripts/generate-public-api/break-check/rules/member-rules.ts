@@ -10,7 +10,7 @@ import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
-    isPublicInPrivateUnit,
+    isSdkKind,
     isTemplateMember,
     KINDS,
     MEMBER_KINDS,
@@ -55,9 +55,10 @@ interface Kept<Kind extends MemberKind = MemberKind> {
     now: Member<Kind>;
 }
 
+/** A member the unit had and a plugin still finds: in the unit, or for a name all units share in any of them. */
 function inBoth<Kind extends MemberKind>(base: UnitFacts, head: UnitFacts, kind: Kind): Kept<Kind>[] {
     return membersOf(base, kind).flatMap((was) => {
-        const [now] = head.members[kind].get(was.name) ?? [];
+        const [now] = head.members[kind].get(was.name) ?? head.reachable[kind].get(was.name) ?? [];
 
         return now === undefined ? [] : [{ was, now }];
     });
@@ -83,7 +84,7 @@ function withoutNestedKeys<Item>(changed: Item[], memberOf: (item: Item) => { ki
 
 function onlyIn<Kind extends MemberKind>(facts: UnitFacts, other: UnitFacts, kind: Kind): Member<Kind>[] {
     return withoutNestedKeys(
-        membersOf(facts, kind).filter(({ name }) => !other.members[kind].has(name)),
+        membersOf(facts, kind).filter(({ name }) => !other.reachable[kind].has(name)),
         ({ name }) => ({ kind, name }),
     );
 }
@@ -111,7 +112,7 @@ function memberElement<Kind extends MemberKind>(member: Member<Kind>, below = ''
         element: `${memberId({ kind, name })}${below}`,
         at,
         isPrivate,
-        isPublicInPrivateUnit: isPublicInPrivateUnit(kind),
+        isPublicInPrivateUnit: isSdkKind(kind),
         kind,
         name,
         example: usageOf(member),
@@ -329,6 +330,7 @@ function memberMissing(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_missing`,
         group: 'Break',
+        acrossUnits: isSdkKind(kind),
         changes: (base, head) =>
             onlyIn(base, head, kind).map((removed) => ({
                 ...memberElement(removed),
@@ -364,6 +366,7 @@ function memberAdded(kind: MemberKind): Rule {
     return rule({
         id: `${kind}_added`,
         group: 'Addition',
+        acrossUnits: isSdkKind(kind),
         changes: (base, head) => onlyIn(head, base, kind).map((added) => memberElement(added)),
         texts: () => ({
             explanation: additionText(label(kind)),
@@ -988,9 +991,9 @@ const refTargetChanged = rule({
     }),
 });
 
-/** The elements that carry the position identifier in all its places. */
-function positionHosts(facts: UnitFacts, name: string): string[] {
-    return [...new Set((facts.members.position.get(name) ?? []).map(({ host }) => host))].sort();
+/** The elements that carry a position identifier in `places`. */
+function hostsOf(places: Member<'position'>[] = []): string[] {
+    return [...new Set(places.map(({ host }) => host))].sort();
 }
 
 /**
@@ -1003,15 +1006,19 @@ function hostsOfOtherKinds(hosts: string[], others: string[]): string[] {
     return hosts.filter((host) => !kinds.has(positionKind(host)));
 }
 
-/** A position identifier that only gains a kind of element still renders what extensions add for the others. */
+/**
+ * A position identifier that only gains a kind of element still renders what extensions add for the others. A
+ * unit answers for the hosts it had itself, which may live on in any unit.
+ */
 const positionKindChanged = rule({
     id: 'position_kind_changed',
     group: 'Break',
+    acrossUnits: true,
     changes: (base, head) =>
         inBoth(base, head, 'position')
             .map((position) => {
-                const from = positionHosts(base, position.was.name);
-                const to = positionHosts(head, position.now.name);
+                const from = hostsOf(base.members.position.get(position.was.name));
+                const to = hostsOf(head.reachable.position.get(position.now.name));
 
                 return {
                     ...keptElement(position),
@@ -1078,8 +1085,9 @@ function markerAdded(id: string, tag: Marker['tag'], announces: string): Rule {
 export const MEMBER_RULES: readonly Rule[] = [
     ...KINDS.map(memberMissing),
     ...KINDS.filter((kind) => COMING_AND_GOING[kind].isAddition).map(memberAdded),
-    // A member of the template carries no comment of its own, so it cannot become @private.
-    ...KINDS.filter((kind) => !MEMBER_KINDS[kind].fromTemplate).map(memberBecamePrivate),
+    // A member of the template carries no comment of its own, so it cannot become @private. Neither can a member
+    // that extensions reach through the Extension SDK, which is public whatever its comment says.
+    ...KINDS.filter((kind) => !MEMBER_KINDS[kind].fromTemplate && !isSdkKind(kind)).map(memberBecamePrivate),
     propNowRequired,
     propDefaultChanged,
     ...TYPED_KINDS.map(retyped),

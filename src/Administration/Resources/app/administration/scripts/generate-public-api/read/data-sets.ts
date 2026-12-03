@@ -77,8 +77,8 @@ function pathText(path: ts.Expression | undefined, reading: Reading): string | n
 }
 
 /**
- * The comment above the statement of the call speaks for the data set, as the comment above a method does for
- * the method.
+ * The comment above the statement of the call carries the markers of the data set, as the comment above a method
+ * does for the method. It cannot make the data set private: an extension reads it by its id from every component.
  */
 function readCall(call: ts.CallExpression, reading: Reading): Member<'dataset'>[] {
     const [argument] = call.arguments;
@@ -101,6 +101,7 @@ function readCall(call: ts.CallExpression, reading: Reading): Member<'dataset'>[
         {
             kind: 'dataset',
             ...reading.common(id.text, statementOf(call)),
+            isPrivate: false,
             path: pathText(option(options, 'path'), reading),
             at: lineOf(call, reading.source),
         },
@@ -122,10 +123,7 @@ function placeKey({ name, path }: Member<'dataset'>): string {
     return JSON.stringify([name, path]);
 }
 
-/**
- * One data set per id and path. The comment above any of its calls can carry a marker, and the data set is
- * private only when every call says so.
- */
+/** One data set per id and path. The comment above any of its calls can carry a marker. */
 function mergeCalls(calls: Member<'dataset'>[]): Member<'dataset'>[] {
     return mergeStates(calls, placeKey).map((dataSet) => {
         const same = calls.filter((call) => placeKey(call) === placeKey(dataSet));
@@ -133,7 +131,7 @@ function mergeCalls(calls: Member<'dataset'>[]): Member<'dataset'>[] {
             same.flatMap(({ markers: ofCall }) => ofCall).map((marker) => [JSON.stringify(marker), marker]),
         );
 
-        return { ...dataSet, markers: [...markers.values()], isPrivate: same.every(({ isPrivate }) => isPrivate) };
+        return { ...dataSet, markers: [...markers.values()] };
     });
 }
 

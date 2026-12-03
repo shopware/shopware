@@ -286,10 +286,18 @@ An app or a plugin names a position identifier or a data set through the Extensi
   A card also renders the positions `<id>__before` and `<id>__after`, which the report does not list.
 - A position identifier is read from the template after the merge along the extend chain, like a slot or a ref, and has one line per element and block that carries it.
 - A data set is a `publishData({ id, path, scope })` call anywhere in the script of the component, also in the `<script setup>` of a `.vue` file.
-  The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal, and `/** @private */` makes it private.
-  A data set that several calls publish has the markers of all of them, and is private only when every call says so.
+  The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal.
+  A data set that several calls publish has the markers of all of them.
+  An `@private` in that comment does not make the data set private, because an extension reads it by its id all the same.
 - A position identifier carries no comment of its own.
   It goes away with a deprecated block around it, like a slot or a ref.
+
+An extension names neither the component nor the block, so the break check looks for a position identifier and a data set in all components:
+
+- One that another component takes over is no finding.
+- One that goes away with its component is a break, also when only one flag state stops registering the component.
+- One that several components offer is a break once none of them offers it, reported on each of them.
+- `position_kind_changed` compares the elements that carried the position identifier in the component with those that carry it now in any component.
 
 `scripts/generate-public-api/read/extension-sdk.spec/sources.spec.ts` searches the text of every source file for both and compares the ids with the snapshot.
 The snapshot replaces `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which listed the ids without their component.
@@ -440,7 +448,6 @@ A private component stays in the snapshot, and its report marks every line `[pri
 A position identifier and a data set are the exception.
 An extension that uses one cannot see whether the component behind it is `@private`, so both are public API in every component.
 Their lines in the report of a private component are marked `[public]`, and the break check reports a change to them like one in a public component.
-Only a data set with `@private` in the comment above its call is private.
 A key inside a `@private` data object is private too.
 A service is private when the comment directly above its class, above the function that returns its object, or above the constant that holds that object has an `@private` tag.
 The comment above an `export default` of that class, function or constant below it counts too.
@@ -483,8 +490,6 @@ Whether the `.d.ts` contracts can be built from the syntax alone is open.
 - A native component declares its members in `<script setup>`, which is not read yet.
   Its report has the note `unresolved options` instead.
 - A mixin has no unit of its own, so a member that a mixin loses is not reported.
-- The position identifiers and data sets of a component that is removed as a whole are not reported by the break check, which compares the components of both commits.
-  `committed-snapshot.spec.ts` names them.
 - The positions `<id>__before` and `<id>__after` of a card are not listed, and neither is a position identifier or a data set id that gets its value at runtime.
 - `index.json` lists no position identifier with a runtime value.
 - A changed `path` of a data set shows in the report and is no finding.
@@ -644,6 +649,7 @@ A rule compares the blocks of one component in one flag state, and its text says
 - A removed block with exactly one new block under the same parent gets a `Possible rename`.
 - Only components that both commits register are compared, in the flag states both register them in.
   A component that comes or goes is not reported yet, and neither is a component that becomes `@private`.
+  Its position identifiers and data sets are the exception, because an extension uses them without the component.
 
 ### Rules for members
 
@@ -697,6 +703,7 @@ The rules below those are about what only one kind has.
 - `position_kind_changed` compares the kinds of "Position identifiers and data sets", so a migration from `sw-tabs` to `mt-tabs` or from `sw-card` to `mt-card` is no finding.
   A position identifier that only gains a kind is no finding either, and neither is one that leaves an `attribute` element.
 - A data set that another method publishes is the same data set, and a removed one points to the start of the script.
+- A position identifier or a data set is only gone or new when no component has it at the other commit, see "Position identifiers and data sets".
 - The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action`, `position`, `dataset` and `ref`.
   A nested data key is named by its path, `data:pagination.limit`, and a parameter below its method, `method:onDeleteItem/param:itemIndex`.
 - The arguments of an event and the props of a slot are not compared yet.

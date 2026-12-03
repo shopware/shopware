@@ -4,8 +4,8 @@
  * What the break check compares about the members of a unit in one flag state.
  */
 import type { FlagState } from '../../model/flag-states';
-import { isKind, isTemplateMember, KINDS, memberId, namePath } from '../../model/members';
-import type { UnitMembers, Member, MemberKind } from '../../model/members';
+import { isKind, isTemplateMember, KINDS, memberId, namePath, SDK_KINDS } from '../../model/members';
+import type { UnitMembers, Member, MemberKind, SdkKind } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import type { SourceLine } from '../../model/source-line';
 
@@ -16,6 +16,13 @@ import type { SourceLine } from '../../model/source-line';
  * one entry with all of them.
  */
 export type MembersByKind = { [Kind in MemberKind]: ReadonlyMap<string, Member<Kind>[]> };
+
+/**
+ * @private
+ *
+ * The members of the kinds whose names all units of a commit share, with the places of a name in every unit.
+ */
+export type MembersOfAllUnits = Pick<MembersByKind, SdkKind>;
 
 /**
  * @private
@@ -62,6 +69,14 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
         members: Object.fromEntries(KINDS.map((kind) => [kind, placesOf(existing, kind)])) as MembersByKind,
         sections: unit.sections,
     };
+}
+
+/** @private */
+export function membersOfAllUnits(units: MemberFacts[]): MembersOfAllUnits {
+    const kinds = Object.keys(SDK_KINDS) as SdkKind[];
+    const members = units.flatMap((unit) => kinds.flatMap((kind): Member[] => [...unit.members[kind].values()].flat()));
+
+    return Object.fromEntries(kinds.map((kind) => [kind, placesOf(members, kind)])) as MembersOfAllUnits;
 }
 
 /** A data key is overridden as a whole: a child that declares `pagination` drops every `pagination.*` it inherits. */

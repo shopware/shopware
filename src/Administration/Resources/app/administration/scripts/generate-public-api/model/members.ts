@@ -100,6 +100,11 @@ export interface TemplatePlace {
     block: string | null;
 }
 
+/** What extensions reach by a name alone has no component that could hide it, see `SDK_KINDS`. */
+interface AlwaysPublic {
+    isPrivate: false;
+}
+
 /**
  * What a kind of the template knows besides the name and its place. `ref.list` says that the ref sits inside a
  * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier.
@@ -108,7 +113,7 @@ export interface TemplatePlace {
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
     ref: TemplatePlace & { target: string; list: boolean };
-    position: TemplatePlace & { host: string };
+    position: TemplatePlace & AlwaysPublic & { host: string };
 }
 
 /**
@@ -117,7 +122,7 @@ interface TemplateDetails {
  * it, `null` when the call names no path.
  */
 interface PublishedDetails {
-    dataset: { path: string | null };
+    dataset: AlwaysPublic & { path: string | null };
 }
 
 type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails;
@@ -194,26 +199,25 @@ export type CallableKind = (typeof CALLABLE_KINDS)[number];
  * @private
  *
  * The kinds an extension reaches through the Extension SDK by a name alone, each with the key that holds its
- * names in `index.json`.
+ * names in `index.json`. The extension cannot see which component is behind the name. So a member of these kinds
+ * is public API in every component, and the break check looks for its name in all of them.
  */
 export const SDK_KINDS = {
     position: 'positionIdentifiers',
     dataset: 'dataSets',
 } as const satisfies Partial<Record<MemberKind, string>>;
 
-/**
- * @private
- *
- * An extension that uses a member of the kind cannot see whether the component behind it is `@private`. Such a
- * member is public API in every component, and private only when its own comment says so.
- */
-export function isPublicInPrivateUnit(kind: MemberKind): boolean {
-    return kind in SDK_KINDS;
+/** @private */
+export type SdkKind = keyof typeof SDK_KINDS;
+
+/** @private */
+export function isSdkKind(kind: MemberKind): kind is SdkKind {
+    return Object.hasOwn(SDK_KINDS, kind);
 }
 
 /** @private */
 export function isPublicApi({ kind, isPrivate }: Pick<Member, 'kind' | 'isPrivate'>, unit: 'public' | 'private'): boolean {
-    return !isPrivate && (unit === 'public' || isPublicInPrivateUnit(kind));
+    return isSdkKind(kind) || (!isPrivate && unit === 'public');
 }
 
 /**

@@ -30,8 +30,9 @@ use Shopware\Core\Framework\Util\Json;
  * invalidCriteriaResult(), decodeJsonOrErrorResult() and executeWithDryRunResult().
  *
  * Error handling for extension developers:
- * - Unhandled exceptions propagate to the MCP SDK's generic handler and produce
- *   a generic "Error while executing tool" message to the AI client.
+ * - Unhandled exceptions are turned into a coded failure by McpToolResultReferenceHandler: DAL write
+ *   errors keep their code, pointer and record index, everything unexpected becomes `internal_error`
+ *   without its message and is logged on the `mcp` channel. See McpToolErrorMapper.
  * - To expose error details, either throw a ToolCallException or return $this->errorResult().
  * - Use $this->errorResult() for expected/business errors (missing privilege, not found, etc.).
  * - Let unexpected exceptions propagate so they appear in logs without leaking internals.
@@ -168,7 +169,8 @@ abstract class McpToolResponse
      * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
      * still enqueue invalidations that are not reverted by the DB rollback.
      *
-     * A throwable of the operation and a failed rollback become a failure.
+     * A failed rollback becomes a failure. A throwable of the operation is rethrown after the rollback, and
+     * McpToolResultReferenceHandler turns it into the same coded failure as a write without a dry run.
      *
      * @param callable(): McpToolResult $operation
      */
@@ -300,10 +302,13 @@ abstract class McpToolResponse
 
         $connection->beginTransaction();
 
+        $failure = null;
+        $result = null;
+
         try {
             $result = $operation();
         } catch (\Throwable $e) {
-            $result = $error($e->getMessage());
+            $failure = $e;
         }
 
         $context->removeState(Context::SKIP_TRIGGER_FLOW);
@@ -311,8 +316,17 @@ abstract class McpToolResponse
         try {
             $connection->rollBack();
         } catch (\Throwable $rollbackException) {
-            return $error(\sprintf('Dry-run rollback failed: data may have been persisted. %s', $rollbackException->getMessage()));
+            // The rollback message can carry SQL, so it is left out and the cause stays in the exception chain.
+            return $error('Dry-run rollback failed: data may have been persisted.');
         }
+
+        // After the rollback, so the failure of the operation reaches the client the same way as without a
+        // dry run: as the coded error McpToolResultReferenceHandler makes of it.
+        if ($failure !== null) {
+            throw $failure;
+        }
+
+        \assert($result !== null);
 
         return $result;
     }

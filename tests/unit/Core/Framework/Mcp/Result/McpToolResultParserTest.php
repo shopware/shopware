@@ -93,6 +93,15 @@ class McpToolResultParserTest extends TestCase
         static::assertEquals(new McpToolError('Missing privilege: product:read', McpToolError::MISSING_PRIVILEGE), $result->error);
     }
 
+    public function testParsesThePointerAndTheRecordIndexOfAStringError(): void
+    {
+        $result = (new McpToolResultParser())->parse('{"success":false,"error":"Invalid.","code":"validation_failed","pointer":"/name","recordIndex":2}');
+
+        static::assertNotNull($result);
+        static::assertEquals(new McpToolError('Invalid.', McpToolError::VALIDATION_FAILED, [], '/name', 2), $result->error);
+        static::assertSame([], $result->meta);
+    }
+
     public function testAStringErrorWithoutCodeGetsTheGenericCode(): void
     {
         $result = (new McpToolResultParser())->parse('{"success":false,"error":"Entity \"x\" not found."}');

@@ -33,7 +33,12 @@ class HierarchyAwareLoader implements LoaderInterface
 
         // WHY: Shopware's tags, such as `sw_extends` and static `sw_include`, resolve their targets through TemplateFinder::find()
         // at compile time, and Twig derives the PHP class of a compiled template from this key and keeps it for the whole process.
-        return $cacheKey . ':' . $this->currentNamespaceHierarchy->getCompileKey();
+        return $cacheKey . ':' . $this->getCompileKey();
+    }
+
+    public function getCompileKey(): string
+    {
+        return $this->currentNamespaceHierarchy->getCompileKey();
     }
 
     public function isFresh(string $name, int $time): bool

@@ -8,6 +8,9 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\EscaperExtension;
+use Twig\Extension\ExtensionInterface;
+use Twig\Extension\SandboxExtension;
 use Twig\Loader\LoaderInterface;
 use Twig\Node\Node;
 use Twig\Runtime\EscaperRuntime;
@@ -22,6 +25,13 @@ class TwigEnvironment extends Environment implements ResetInterface
     private ?\DateTimeZone $configuredTimezone = null;
 
     /**
+     * Template classes for the current reset cycle; mutable loaders require reset() after changing cache keys.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private array $templateClasses = [];
+
+    /**
      * @param array<string, mixed> $options
      */
     public function __construct(LoaderInterface $loader, array $options = [])
@@ -30,6 +40,58 @@ class TwigEnvironment extends Environment implements ResetInterface
         $options['use_yield'] = true;
 
         parent::__construct($loader, $options);
+    }
+
+    public function getTemplateClass(string $name, ?int $index = null): string
+    {
+        // Keep Twig's live loader and sandbox checks where templates may change during rendering.
+        if ($this->isAutoReload() || $this->hasExtension(SandboxExtension::class)) {
+            $this->templateClasses = [];
+
+            return parent::getTemplateClass($name, $index);
+        }
+
+        $strategy = $this->hasExtension(EscaperExtension::class)
+            ? $this->getExtension(EscaperExtension::class)->getDefaultStrategy($name)
+            : false;
+        $key = ($index ?? '') . ':' . (int) $this->isDebug() . (int) $this->isStrictVariables()
+            . ':' . ($strategy === false ? '0' : '1' . $strategy);
+        $loader = $this->getLoader();
+        if ($loader instanceof HierarchyAwareLoader) {
+            $key .= ':' . $loader->getCompileKey();
+        }
+
+        return $this->templateClasses[$name][$key] ??= parent::getTemplateClass($name, $index);
+    }
+
+    public function setLoader(LoaderInterface $loader): void
+    {
+        $this->templateClasses = [];
+        parent::setLoader($loader);
+    }
+
+    public function addExtension(ExtensionInterface $extension): void
+    {
+        $this->templateClasses = [];
+        parent::addExtension($extension);
+    }
+
+    /**
+     * @param ExtensionInterface[] $extensions
+     */
+    public function setExtensions(array $extensions): void
+    {
+        $this->templateClasses = [];
+        parent::setExtensions($extensions);
+    }
+
+    public function removeCache(string $name): void
+    {
+        try {
+            parent::removeCache($name);
+        } finally {
+            unset($this->templateClasses[$name]);
+        }
     }
 
     /**
@@ -62,6 +124,7 @@ class TwigEnvironment extends Environment implements ResetInterface
      */
     public function reset(): void
     {
+        $this->templateClasses = [];
         CachedEscaperRuntime::resetEscapeCache();
         $this->resetGlobals();
     }

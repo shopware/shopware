@@ -34,6 +34,12 @@ Larger batches reduce query round trips and increase peak memory per batch.
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
 
+### Twig template-class lookups are cached per request
+
+Repeated template-class lookups are cached until the Twig environment is reset when auto-reload is disabled and no sandbox extension is installed.
+Custom loaders that change their cache keys within the same request must call `TwigEnvironment::reset()` after the change.
+Replacing the loader through `setLoader()` or removing a template through `removeCache()` invalidates the corresponding lookups automatically.
+
 ### Company accounts can register without a contact person
 
 `Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.

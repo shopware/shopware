@@ -263,7 +263,6 @@ Use the order properties instead, which the list already loads in 6.7:
 An override that builds its own `orderCriteria` without `this.$super('orderCriteria')` has to add these associations itself.
 
 The data property `filterLoading` and the computed property `filterSelectCriteria` of `sw-order-list` were removed without replacement.
-Its `updateCriteria()` method was removed as well; the `listing` mixin still provides it, so only `this.$super('updateCriteria')` in an override stops working.
 
 ## Flow Builder executions run after the main business process
 
@@ -1755,6 +1754,11 @@ Orders already saved with such duplicates can still be recalculated, converting 
 
 The constant was unused.
 Use `'sha256'` directly if you computed the imitation token hash yourself.
+
+## `RecurringDataStruct::getSubscriptionId()` and `getNextSchedule()` removed
+
+`RecurringDataStruct::getSubscriptionId()` and `RecurringDataStruct::getNextSchedule()` were removed.
+Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
 
 # Administration
 
@@ -3789,6 +3793,11 @@ Catch `AppException` and check the error codes `FRAMEWORK__APP_CMS_BLOCK_FILE_MI
 ## Old shop ID format no longer read
 
 The system config key `core.app.shopId` is no longer read, read the shop ID from `core.app.shopIdV2` instead.
+
+## `subscriptionId` and `nextSchedule` removed from the payment payload
+
+The `recurring` object of the payment payload no longer contains `subscriptionId` and `nextSchedule`.
+Use its `subscriptionIds` field instead of `subscriptionId`, and load the subscriptions by these IDs when you need their schedule.
 
 </details>
 

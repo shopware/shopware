@@ -4,7 +4,7 @@
 
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const orderMock = {
     orderCustomer: {
@@ -178,14 +178,10 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
     });
 
-    beforeEach(() => {
-        allowDeprecation('sw-order-detail-details.onShippingChargeEdited() is deprecated');
-        allowDeprecation('sw-order-detail-details.shippingCosts is deprecated');
-    });
-
     afterEach(() => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
         Shopware.Store.get('swOrderDetail').setOrderAddressIds(null);
+        Shopware.Component.getOverrideRegistry().delete('sw-order-detail-details');
     });
 
     // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
@@ -318,6 +314,48 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         expect(wrapper.vm.delivery.shippingCosts.unitPrice).toBe(20);
         expect(wrapper.vm.delivery.shippingCosts.totalPrice).toBe(20);
         expect(wrapper.emitted('save-and-recalculate')).toBeTruthy();
+    });
+
+    describe('core use of the deprecated shipping cost members', () => {
+        // @deprecated tag:v6.8.0 - Test will be removed together with `shippingCosts` and `onShippingChargeEdited`.
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+            const shippingCostsSetter = jest.fn();
+            const onShippingChargeEdited = jest.fn();
+            Shopware.Component.override('sw-order-detail-details', {
+                computed: {
+                    shippingCosts: {
+                        get() {
+                            return 42;
+                        },
+                        set: shippingCostsSetter,
+                    },
+                },
+                methods: {
+                    onShippingChargeEdited,
+                },
+            });
+            global.activeAclRoles = ['order.editor'];
+            wrapper = await createWrapper();
+
+            const shippingCostInput = wrapper.find('.sw-order-detail-details__shipping-cost input');
+            expect(shippingCostInput.element.value).toBe('42');
+
+            shippingCostInput.element.value = '20';
+            await shippingCostInput.trigger('input');
+            await shippingCostInput.trigger('change');
+
+            expect(shippingCostsSetter).toHaveBeenCalledWith(20);
+            expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
+        });
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the delivery card without a shipping cost field', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-order-detail-details__shipping-cost').exists()).toBe(false);
+        expect(wrapper.find(deliveryCardSelector).exists()).toBe(true);
     });
 
     it('should render a single delivery card for an order with one shipment', async () => {

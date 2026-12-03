@@ -39,7 +39,7 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('framework')]
 class SearchKeywordUpdater implements ResetInterface
 {
-    private const READ_BATCH_SIZE = 50;
+    private const READ_BATCH_SIZE = 500;
 
     /**
      * @var array<string, array<int, ConfigField>>

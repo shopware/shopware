@@ -286,13 +286,13 @@ class SearchKeywordUpdaterTest extends TestCase
     public function testUpdateReadsRemainingIdsAfterEmptyChunk(): void
     {
         $ids = [];
-        for ($i = 0; $i < 51; ++$i) {
+        for ($i = 0; $i < 501; ++$i) {
             $ids[] = Uuid::randomHex();
         }
-        $product = $this->createProduct($ids[50], null);
+        $product = $this->createProduct($ids[500], null);
         $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $criteria) use ($ids): ProductCollection {
-                static::assertSame(\array_slice($ids, 0, 50), $criteria->getIds());
+                static::assertSame(\array_slice($ids, 0, 500), $criteria->getIds());
 
                 return new ProductCollection();
             },

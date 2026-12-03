@@ -1,0 +1,105 @@
+# Revision graph
+
+A layout's saved states form a graph of revisions.
+The live pointer names the one revision the `layout` column holds, and layout drafts point into the same graph.
+
+## The `layout` column holds the live revision's tree, and drafts are pointers into the graph
+
+The `layout` column holds the live revision's tree, and storefront reads stay on that column.
+Exactly one revision per layout carries the live pointer: the revision whose tree the `layout` column holds.
+A [layout draft](README.md#terms-that-are-easy-to-confuse) is a named set of three pointers into the layout's revision graph: `base`, the revision it was opened from; `head`, its current state; and `liveAtOpen`, the revision live when it was opened.
+A revision's tree never changes after insert.
+Revisions and drafts live in `content_layout_revision` and `content_layout_draft`, which only `LayoutRevisionStore` reads and writes, over the connection.
+
+Why: A draft that stores its own tree has no ancestry, so a publish cannot tell whether it contains the live state.
+
+Decided against: A draft as a DAL version of the layout row, whose merge replaces the whole live tree unchecked, including a change made after the draft was opened.
+
+In code:
+
+- `RevisionGraph` holds the revisions, the drafts and the live pointer of one layout, without any tree.
+- `LayoutRevisionServiceTest::testPublishingADraft` pins that publishing writes the head to the column and moves the live pointer onto it.
+- See [Layout/README.md](../../Layout/README.md) and [persisted-mutation.md](../../Api/docs/persisted-mutation.md#drafts).
+
+## Every write of the `layout` column goes through the revision service under the layout's row lock
+
+The `layout` field is write-protected to `LayoutRevisionService::WRITE_SCOPE` and the system scope.
+Every write of the column through the revision service, by a persisted mutation, a publish or the layout write route, takes the layout's row lock and records the written tree as the new live revision.
+It runs in the dedicated write scope, which keeps the caller's ACL, or in the system scope for a mutation that checked its own write privilege.
+`LayoutRevisionService::write()` is the one bulk-capable write of the column; `edit()` and `publish()` write it for a live mutation and a publish.
+Every writer takes the row lock before its first read, so writers of one layout run one after the other.
+Every persisted mutation carries `expectedHeadRevisionId`, the revision the caller last read: the draft head with `draftId`, otherwise the live revision.
+The later of two writers from the same state therefore fails its `expectedHeadRevisionId` check with a `409`.
+
+A deadlock between writers of two layouts retries the whole locked operation until the DAL write starts its success callbacks.
+A listener on the write's pre-write events, such as `EntityWriteEvent` and `PreWriteValidationEvent`, therefore runs once per attempt.
+A success callback and `content_layout.written` run at most once, and may run for a write that a later deadlock in the same operation rolls back.
+No listener may assume exactly-once delivery.
+
+Why: Two writers that read before they write overwrite each other's change unless they serialize, and a token that names a revision tells the later one exactly what it missed.
+
+In code:
+
+- `LayoutRowLockConcurrencyTest::testAnotherWriterWaitsForTheLock` pins the serialization, `testDeadlockBeforeAWriteIsRetried` and `testDeadlockAfterAWriteIsNotRetried` the retry boundary.
+- `LayoutRevisionConcurrencyTest::testAPublishThatWaitedSeesTheCommittedWrite` pins that a waiting writer reads the committed state.
+- `ContentLayoutWriteControllerTest::testTheEntityApiCannotWriteALayoutTree` pins the write protection.
+- `LayoutRevisionServiceTest::testWriteWithAStaleLiveRevisionConflicts` pins the token check of a live write.
+- See [runners.md](../../Mutation/docs/runners.md#persistedlayoutmutator).
+
+## A column state that no revision holds is adopted before the next write
+
+Before every locked write, a column state that no revision holds becomes the live revision, with an id derived from the layout id and the column's checksum.
+Only a system-scope write, such as a clone or a migration, and raw SQL produce such a state.
+A layout that has no revision yet is adopted the same way on its first write, so existing layouts need no backfill.
+An adopted revision has no author.
+A tree that goes live again through adoption reuses its earlier revision, which keeps the parent and the author of the first adoption.
+Only the state present at an adoption becomes a revision: a column written and reverted between two writes through the revision service leaves no revision for the intermediate state.
+Reads take no lock and adopt nothing; `liveRevisionId()` answers the id the next write adopts the column under.
+
+Why: The system scope stays able to write the column, so a clone keeps its tree; a draft must still never silently revert such a write.
+
+In code:
+
+- `LayoutRevisionServiceTest::testDirectLayoutWriteIsAdopted` pins that a draft opened before a system-scope write cannot revert it.
+- `LayoutRevisionServiceTest::testFirstWriteAdoptsTheLayoutColumn` pins the single adoption of an unchanged column.
+- `LayoutRevisionServiceTest::testLiveRevisionIdNamesTheColumnBeforeItIsAdopted` and `testReadingDraftsDoesNotReconcile` pin the reads.
+
+## Publishing never replaces a live state the draft has not seen
+
+A publish succeeds only when live is the draft's `liveAtOpen` revision, or descends from it while the draft head descends from live, and no rollback happened since the draft was opened.
+Any other publish is a `409` `LAYOUT_PUBLISH_CONFLICT`, and a head that is no longer `expectedHeadRevisionId` a `409` `LAYOUT_VERSION_CONFLICT`.
+The live epoch counts the moves onto a revision that does not descend from the previous live one, so a draft can tell that a rollback happened since it was opened.
+A publish writes the draft head to the `layout` column in the dedicated write scope, so the write gate admits it, and a rejected tree leaves the draft and the live pointer unchanged.
+A rollback is a publish of a draft opened from an older revision.
+
+Why: Containment alone lets a draft opened before a rollback undo it, since it descends from the restored revision.
+
+Decided against: Accepting every head that descends from live.
+
+Exceptions: When the write boundary changes the head on publish, the live revision is a new child of the head, attributed to the publisher.
+A draft branched from that head then no longer contains live, so it conflicts.
+
+In code:
+
+- `LayoutRevisionServiceTest::testPublishingAStaleDraftConflicts` and `testPublishingADraftOpenedBeforeARollbackConflicts` pin the two conflicts.
+- `LayoutRevisionServiceTest::testDraftBranchedFromAnotherDraftCanBePublishedAfterIt` pins that live moving forward into the draft is accepted.
+- `LayoutRevisionServiceTest::testPublishingAHeadTheWriteGateChangesPublishesTheColumn` and `testDraftBranchedFromAHeadTheWriteGateChangesConflicts` pin the exception.
+- `LayoutRevisionServiceTest::testPublishingARefusedDraftKeepsTheDraft` pins the rejected publish.
+
+## Compaction bounds the history to the latest publications and the open drafts
+
+After every draft edit, discard, publish and live write, compaction keeps the live revision, the 20 most recently live entries of the live history and every pointer target of an open draft, and deletes every other revision.
+It ranks by the last time a revision was live, and by the live sequence within one timestamp.
+Of consecutive live states that no draft published, only the latest is an entry, so live writes never push a publication out of the history.
+Each survivor is re-parented onto its nearest surviving ancestor, so ancestry among the survivors stays as it was and the publish rule judges the same graph.
+A draft opens from any revision compaction kept; any other `fromRevisionId` is a `404` `CONTENT_LAYOUT_REVISION_NOT_FOUND`.
+
+Why: Every draft edit stores a full tree, so the history must not grow without bound.
+
+Decided against: Keeping every revision of a draft for server-side undo.
+
+In code:
+
+- `RevisionGraphTest::testCompactionKeepsLiveRecentlyPublishedAndDraftRevisions` pins the kept set, `testCompactionCollapsesConsecutiveUnpublishedLiveStates` the entries, `testCompactionRanksByTheLastTimeLive` and `testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence` the ranking.
+- `RevisionGraphTest::testCompactionPreservesAncestryAmongSurvivors` pins the re-parenting.
+- `LayoutRevisionServiceTest::testBranchingFromASupersededHeadIsNotFound` pins the `404` for a revision compaction removed.

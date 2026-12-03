@@ -624,7 +624,7 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
-    #[TestDox('a draft branches from another draft\'s current head only, since its earlier heads are deleted')]
+    #[TestDox('opening a draft from a head another draft has moved past is a revision not found, since compaction deleted it')]
     public function testBranchingFromASupersededHeadIsNotFound(): void
     {
         $layoutId = $this->createLayout(['live-a']);

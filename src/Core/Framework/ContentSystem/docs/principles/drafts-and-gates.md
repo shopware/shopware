@@ -9,7 +9,7 @@ The module holds a layout write to resolvability. `ContentLayoutWriteValidator` 
 | Gate | Input | What it rejects | Where it runs |
 |---|---|---|---|
 | Gate on a draft | an unsaved draft | only a tree that is not well-formed | a draft route, which at most reports resolvability |
-| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes: a constraint violation, an empty tree, or an intrinsic gate error | `Layout/LayoutAdmission::admit()`; publishing the draft runs the write gate, including the root-source check |
+| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes: a constraint violation, an empty tree, or an intrinsic gate error; a draft mutation rejects a layout whose root source is not registered before admission runs | `Layout/LayoutAdmission::admit()`; publishing the draft runs the write gate, including the root-source check |
 | [Write gate](README.md#terms-that-are-easy-to-confuse) | the tree a `content_layout` write stores | a tree that does not fully resolve against the layout's [root context](README.md#glossary), including a tree with an unfilled required property | `ContentLayoutWriteValidator`, on the write |
 
 Why: A draft under construction is legitimately unresolved, whether it is unsaved or stored. A served layout with an unfilled required property always renders empty.
@@ -25,11 +25,11 @@ Explicit `map-property` actions validate the requested source immediately, inclu
 
 ## Draft and persisted paths decode and check through the same components
 
-Every mutation operation has a draft route and a persisted route. The draft route is stateless, with no DAL write and no write event. The persisted route edits the live layout or, with `draftId`, appends a revision to a layout draft. Both paths decode through the one [paired codec](wire-contract.md#the-stored-elements-wire-shape-is-defined-once-by-one-paired-codec) and normalize style through one shared service. One input therefore yields one shape and meets the same codec rule on both paths. Giving one path its own component is a defect even with every test green.
+Every mutation operation except `insert-preset` has a draft route and a persisted route. The draft route is stateless, with no DAL write and no write event. The persisted route edits the live layout or, with `draftId`, appends a revision to a layout draft. Both paths decode through the one [paired codec](wire-contract.md#the-stored-elements-wire-shape-is-defined-once-by-one-paired-codec) and normalize style through one shared service. One input therefore yields one shape and meets the same codec rule on both paths. Giving one path its own component is a defect even with every test green.
 
 Why: Two decoders for one wire shape handle the same input differently. A draft then previews and fails on save.
 
-Exceptions: The default seeding and attribution reconciliation of the write boundary stay off the stateless draft route. A layout draft runs the whole boundary, because publishing stores its head.
+Exceptions: The default seeding and attribution reconciliation of the write boundary stay off the stateless draft route. A layout draft runs the whole boundary, because publishing writes its head through the write boundary; a head the boundary still changes then goes live as a child revision attributed to the publisher, see [revision-graph.md](revision-graph.md#publishing-never-replaces-a-live-state-the-draft-has-not-seen). A preset attached to a stored layout through the persisted `attach-element` route carries no fresh-scaffold intent, so it seeds no default mappings, where `insert-preset` on an unsaved draft does.
 
 In code:
 

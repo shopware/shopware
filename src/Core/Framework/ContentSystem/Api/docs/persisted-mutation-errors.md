@@ -8,6 +8,7 @@ In addition to the structural `400`s of the stateless endpoints (`mutationTarget
 
 | Condition                                                                         | HTTP | Factory / source                                                                                                                            |
 |-----------------------------------------------------------------------------------|------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| The caller lacks a privilege the route declares: `content_layout:update`, or `content_layout:read` and `content_layout:translate` on `translate-element` | 403 | `MissingPrivilegeException` from `AclAnnotationValidator`, before the controller runs |
 | `{layoutId}` names no stored layout                                               | 404  | `contentLayoutNotFound`                                                                                                                     |
 | Without `draftId`: `expectedHeadRevisionId` is no longer the live revision          | 409  | `layoutVersionConflict` (no write)                                                                                                          |
 | `draftId` names no draft of the layout                                            | 404  | `contentLayoutDraftNotFound`                                                                                                                |
@@ -31,6 +32,7 @@ The rejections of the draft routes of `ContentLayoutDraftController` ([persisted
 
 | Condition                                                                         | HTTP | Factory / source                                    |
 |-----------------------------------------------------------------------------------|------|-----------------------------------------------------|
+| The caller lacks the privilege the route declares: `content_layout:read` on the reads, `content_layout:update` on the `POST` routes | 403 | `MissingPrivilegeException` from `AclAnnotationValidator` |
 | `{layoutId}` names no stored layout                                               | 404  | `contentLayoutNotFound`                             |
 | A body field the route does not declare                                           | 400  | `unknownRequestField`                               |
 | A missing or wrongly typed body field, or a blank or over-long `name`             | 400  | `#[MapRequestPayload]` validation                   |
@@ -49,6 +51,7 @@ The rejections of the write route of `ContentLayoutWriteController` ([persisted-
 
 | Condition                                                                         | HTTP | Factory / source                                    |
 |-----------------------------------------------------------------------------------|------|-----------------------------------------------------|
+| The caller lacks `content_layout:update`, or `content_layout:read` on `live-revision`, or a create privilege a creating row needs, such as `content_layout:create` | 403 | `MissingPrivilegeException` from `AclAnnotationValidator` or the DAL write |
 | A body field the route does not declare, a missing field, or an `id` or `expectedHeadRevisionId` that is not a lower-case hex UUID | 400 | `#[MapRequestPayload]` validation |
 | A row's `layout` the codec cannot decode                                          | 400  | `layoutWriteRejection`, pointing at `/{row}/layout` |
 | `expectedHeadRevisionId` is no longer the live revision, or `null` for an existing layout | 409  | `layoutVersionConflict` (nothing written)           |

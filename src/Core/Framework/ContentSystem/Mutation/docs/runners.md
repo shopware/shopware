@@ -30,7 +30,7 @@ mirroring.
 
 `mutate()` first checks the mutation's declared write privilege (below), then hands a derivation to `Layout/Revision/LayoutRevisionService::edit()`.
 `edit()` runs inside `Layout/LayoutRowLock::run()`: one transaction that locks the layout row before it reads anything, the same lock publishing and every other revision write take, so they serialize and the later one sees the earlier one's write.
-A deadlock with a writer of another layout retries the whole transaction, derivation included.
+A deadlock with a writer of another layout retries the whole transaction, derivation included, until the DAL write starts its success callbacks; [revision-graph.md](../../docs/principles/revision-graph.md#every-write-of-the-layout-column-goes-through-the-revision-service-under-the-layouts-row-lock) states what that means for listeners.
 `expectedHeadRevisionId` is the live revision the caller last saw, as `live-revision`, the write route or the previous mutation answered it; any other revision is `layoutVersionConflict`, 409, before the derivation runs.
 The derivation loads the layout by id (`ContentSystemException::contentLayoutNotFound`, 404, if absent) and runs the pipeline against the live tree, its `root_source` and the resolved root context.
 `edit()` writes the result as the new live revision through the DAL, which runs the full write gate and rejects a resolvability-breaking edit, and answers the new live revision id and the tree the write boundary stored.

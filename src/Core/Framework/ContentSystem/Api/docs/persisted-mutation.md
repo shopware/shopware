@@ -20,7 +20,7 @@ A fresh insert with a required `resolvedBy` reference and no compatible mapping 
 
 A draft is a named pointer into the layout's revision graph (`Layout/Revision/LayoutRevisionService`); a layout can have several at once.
 `Api/ContentLayoutDraftController` manages them; every draft response carries the draft as `{id, name, baseRevisionId, headRevisionId, liveAtOpenRevisionId, createdAt, createdById, updatedAt}`.
-`baseRevisionId` is the revision the draft was opened from and `liveAtOpenRevisionId` the revision live at that moment; they differ only for a rollback or a draft branched from another draft's head.
+`baseRevisionId` is the revision the draft was opened from, for clients only, and `liveAtOpenRevisionId` the revision live at that moment; they differ whenever `fromRevisionId` named a revision that was not live.
 Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the binding answer is the `409` on publish, because a system-scope write of the column moves live only at the next revision write.
 
 | Route                                                    | Body                         | ACL                     | Response                  |
@@ -36,7 +36,7 @@ Each `POST` binds its body to a request DTO (`ContentLayoutCreateDraftRequest`, 
 A `draftId`, `expectedHeadRevisionId` or `fromRevisionId` that is not a lower-case hex UUID is a `400` `INVALID_REVISION_ID` rather than a `404` or `409`.
 Discarding a draft whose head is no longer `expectedHeadRevisionId` is a `409`, so a draft another client edited is not thrown away unseen.
 A `name` is at most 255 characters and not blank; without one the draft is named `Draft`.
-A new draft starts at the live revision, or at `fromRevisionId` to roll back.
+A new draft starts at the live revision, or at `fromRevisionId`, any revision compaction kept, for example to roll back.
 `published-revisions` lists the revisions a rollback can start from as `{id, live, createdAt, createdById, publishedAt, publishedById, lastLiveAt}`.
 Like the draft reads it takes no lock: `live` marks the revision the `layout` column holds, so after a system-scope write that no revision records yet, no entry is live until the next write adopts it.
 Publishing writes the draft head to the live layout through the DAL, which enforces resolvability, and removes the draft.
@@ -47,13 +47,13 @@ unless the write gate changed that draft's head on publishing it, for example by
 The client reopens a draft from the new live state or discards it; publishing never replaces a live state the draft has not seen.
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#draft-routes).
 
-Every draft edit stores the full tree as a new revision, and every edit, publish and discard then compacts the layout's history.
+Every draft edit stores the full tree as a new revision, and every edit, publish, discard and live write then compacts the layout's history, see [revision-graph.md](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts).
 It keeps the live revision, the 20 latest entries of the live history and each open draft's base, head and live-at-open revision, and deletes every other.
 Of consecutive live states no draft published, only the latest is an entry, so layout writes that bypass publishing never push a publication out of the history.
 A revision restored by a rollback counts from the rollback, not from its first publication.
 A draft therefore holds only its head, and a published draft leaves only the published state.
 Each surviving revision is re-parented onto its nearest surviving ancestor, so the publish rule above judges the same ancestry as before.
-A `fromRevisionId` that compaction removed is a `404`, so a draft branches from another draft's current head only, and a rollback reaches the last 20 live states.
+A `fromRevisionId` that compaction removed is a `404`.
 Compaction runs under the layout row lock, so no job is needed and an untouched draft costs at most three revisions.
 
 ## Live writes

@@ -68,6 +68,12 @@ export default Shopware.Component.wrapComponentConfig({
             type: String,
             required: true,
         },
+
+        hasUnsavedChanges: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     data(): {
@@ -98,10 +104,6 @@ export default Shopware.Component.wrapComponentConfig({
             const variation = variations.map(({ group, option }) => `${group}: ${option}`).join(' | ');
 
             return variation ? `${this.productName} (${variation})` : this.productName;
-        },
-
-        hasUnsavedChanges(): boolean {
-            return this.productRepository.hasChanges(this.product);
         },
 
         salesChannelOptions(): { value: string; label: string }[] {
@@ -186,14 +188,14 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         async createdComponent(): Promise<void> {
-            await this.loadSalesChannels();
+            await this.loadStorefronts();
 
             if (this.salesChannels.length === 1) {
                 this.selectedSalesChannelId = this.salesChannels[0].id;
             }
         },
 
-        async loadSalesChannels(): Promise<void> {
+        async loadStorefronts(): Promise<void> {
             this.isLoading = true;
 
             const criteria = new Criteria(1, 1);

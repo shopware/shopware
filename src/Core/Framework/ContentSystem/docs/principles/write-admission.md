@@ -12,7 +12,7 @@ Exceptions: Raw SQL and migrations bypass the write boundary, with the obligatio
 
 In code:
 
-- `StoredElementListFieldSerializer::normalize()` passes every layout tree through `LayoutWriteBoundary::apply()`.
+- `StoredElementListFieldSerializer::normalize()` passes every layout tree through `LayoutWriteBoundary::apply()`, by way of `LayoutAdmission::normalize()`, which a layout draft revision shares.
 - `ContentLayoutDefaultSeedingTest` pins that a plain DAL create, bypassing the mutation operations, still passes the write boundary's seeder.
 - See [layout-write-gates.md](../layout-write-gates.md).
 

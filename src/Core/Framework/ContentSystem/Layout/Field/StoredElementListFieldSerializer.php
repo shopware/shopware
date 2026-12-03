@@ -4,9 +4,8 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Field;
 
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
-use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeConstraints;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
-use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -21,7 +20,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\Constraint;
-use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -38,15 +36,14 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         ValidatorInterface $validator,
         DefinitionInstanceRegistry $definitionRegistry,
         private readonly StoredTreeCodec $treeCodec,
-        private readonly LayoutWriteBoundary $writeBoundary,
-        private readonly StoredTreeConstraints $treeConstraints
+        private readonly LayoutAdmission $admission,
     ) {
         parent::__construct($validator, $definitionRegistry);
     }
 
     /**
      * The write's first decode, and the admission that follows it. The payload is decoded into the typed tree,
-     * {@see LayoutWriteBoundary} admits it, rejecting a repeated element id first, and the result is
+     * {@see LayoutAdmission::normalize()} admits it, rejecting a repeated element id first, and the result is
      * re-encoded to the arrays the DAL's constraint pass and {@see encode()} expect.
      *
      * A client defect raised in that chain is remapped exactly as {@see encode()} remaps a codec defect: the
@@ -77,17 +74,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
         }
 
-        try {
-            $tree = $this->writeBoundary->apply($tree);
-        } catch (ContentSystemException $exception) {
-            if (!ContentSystemException::isClientDefect($exception) && $exception->getErrorCode() !== ContentSystemException::INVALID_LAYOUT_STRUCTURE) {
-                throw $exception;
-            }
-
-            throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
-        }
-
-        $data[$key] = $this->treeCodec->encode($tree);
+        $data[$key] = $this->treeCodec->encode($this->admission->normalize($tree, $key, $value, $parameters->getPath()));
 
         return $data;
     }
@@ -176,10 +163,9 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
     }
 
     /**
-     * The write's constraint pass, over the same wire shape {@see StoredTreeCodec} decodes: the descriptor is
-     * {@see StoredTreeConstraints}'s, so what the constraint pass admits and what the codec can decode are one
-     * expression rather than two that drift. The descriptor already covers the whole forest including its own
-     * `All()`, so nothing wraps it here; only the field's own `Required` flag is the DAL's to add.
+     * The write's constraint pass, {@see LayoutAdmission::constraints()}, which admits a draft revision too. The
+     * descriptor covers the whole forest including its own `All()`, so nothing wraps it here; the field's own
+     * `Required` flag decides whether it adds `NotBlank`.
      *
      * @return list<Constraint>
      */
@@ -189,13 +175,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::invalidFieldType(StoredElementListField::class, $field::class);
         }
 
-        $constraints = $this->treeConstraints->build();
-
-        if ($field->is(Required::class)) {
-            $constraints[] = new NotBlank();
-        }
-
-        return $constraints;
+        return $this->admission->constraints($field->is(Required::class));
     }
 
     protected function getConstraints(Field $field): array

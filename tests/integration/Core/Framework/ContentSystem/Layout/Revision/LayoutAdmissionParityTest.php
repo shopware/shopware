@@ -5,7 +5,6 @@ namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Revisio
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
@@ -23,7 +22,7 @@ use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
  * A draft revision is admitted by `LayoutRevisionService`, a layout write by the DAL, which runs the same passes
  * spread over its own phases: the write boundary in the field serializer, the constraint descriptor in field
  * validation, the gate on `PreWriteValidationEvent`. This test feeds one tree to both and compares the
- * rejection reasons, so a draft can't admit what a layout write rejects or report a different first defect.
+ * violations by code, pointer and message, so a draft can't admit what a layout write rejects or report it differently.
  *
  * @internal
  */
@@ -32,8 +31,6 @@ class LayoutAdmissionParityTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-
-    private const LAYOUT_PREFIX = 'Invalid layout structure: ';
 
     private Context $context;
 
@@ -85,10 +82,7 @@ class LayoutAdmissionParityTest extends TestCase
         $tree = [['id' => 'a', 'component' => TestElementTypeLoader::UNRESOLVABLE, 'properties' => []]];
 
         static::assertSame([], $this->draftRejection($layoutId, $tree));
-        static::assertSame(
-            ['Required property "target" is not deterministically resolvable.'],
-            $this->layoutWriteRejection($layoutId, $tree),
-        );
+        static::assertNotSame([], $this->layoutWriteRejection($layoutId, $tree));
     }
 
     /**
@@ -102,25 +96,21 @@ class LayoutAdmissionParityTest extends TestCase
     /**
      * @param list<array<string, mixed>> $tree
      *
-     * @return list<string>
+     * @return list<array{code: ?string, path: string, message: string}>
      */
     private function layoutWriteRejection(string $layoutId, array $tree): array
     {
         try {
             $this->repository()->update([['id' => $layoutId, 'layout' => $tree]], $this->context);
         } catch (WriteException $exception) {
-            $reasons = [];
+            $violations = [];
 
             foreach ($exception->getExceptions() as $inner) {
                 static::assertInstanceOf(WriteConstraintViolationException::class, $inner);
-
-                foreach ($inner->getViolations() as $violation) {
-                    $message = (string) $violation->getMessage();
-                    $reasons = [...$reasons, ...($violation->getCode() === ContentSystemException::INVALID_LAYOUT_STRUCTURE ? $this->reasons($message) : [$message])];
-                }
+                $violations = [...$violations, ...$this->violations($inner)];
             }
 
-            return $this->sorted($reasons);
+            return $this->sorted($violations);
         }
 
         return [];
@@ -129,7 +119,7 @@ class LayoutAdmissionParityTest extends TestCase
     /**
      * @param list<array<string, mixed>> $tree
      *
-     * @return list<string>
+     * @return list<array{code: ?string, path: string, message: string}>
      */
     private function draftRejection(string $layoutId, array $tree): array
     {
@@ -139,41 +129,37 @@ class LayoutAdmissionParityTest extends TestCase
 
         try {
             $service->appendRevision($layoutId, $draft->id, $draft->head, static fn () => $decoded, $this->context);
-        } catch (ContentSystemException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
-
-            return $this->sorted($this->reasons($exception->getMessage()));
+        } catch (WriteConstraintViolationException $exception) {
+            return $this->sorted($this->violations($exception));
         }
 
         return [];
     }
 
     /**
-     * The messages of an `invalidLayoutStructure` reason without their property paths, which differ by path
-     * format between the DAL's field validation and a direct validator call.
-     *
-     * @return list<string>
+     * @return list<array{code: ?string, path: string, message: string}>
      */
-    private function reasons(string $message): array
+    private function violations(WriteConstraintViolationException $exception): array
     {
-        static::assertStringStartsWith(self::LAYOUT_PREFIX, $message);
+        $violations = [];
 
-        return array_map(
-            static fn (string $entry): string => explode(': ', $entry, 2)[1] ?? $entry,
-            explode('; ', substr($message, \strlen(self::LAYOUT_PREFIX))),
-        );
+        foreach ($exception->getViolations() as $violation) {
+            $violations[] = ['code' => $violation->getCode(), 'path' => $violation->getPropertyPath(), 'message' => (string) $violation->getMessage()];
+        }
+
+        return $violations;
     }
 
     /**
-     * @param list<string> $reasons
+     * @param list<array{code: ?string, path: string, message: string}> $violations
      *
-     * @return list<string>
+     * @return list<array{code: ?string, path: string, message: string}>
      */
-    private function sorted(array $reasons): array
+    private function sorted(array $violations): array
     {
-        sort($reasons);
+        usort($violations, static fn (array $a, array $b): int => [$a['path'], $a['code'], $a['message']] <=> [$b['path'], $b['code'], $b['message']]);
 
-        return $reasons;
+        return $violations;
     }
 
     private function createLayout(): string

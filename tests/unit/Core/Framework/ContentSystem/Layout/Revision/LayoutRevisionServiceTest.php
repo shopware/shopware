@@ -21,6 +21,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyleNorma
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
+use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
@@ -88,8 +90,8 @@ class LayoutRevisionServiceTest extends TestCase
                 Context::createDefaultContext(),
             );
             static::fail('Expected the repeated element id to be rejected.');
-        } catch (ContentSystemException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
+        } catch (WriteConstraintViolationException $exception) {
+            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
         }
     }
 
@@ -173,6 +175,29 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['seeded'], array_map(static fn (StoredElement $element): string => $element->id, $inserted[0]['tree']));
         static::assertSame([[$predicted->id, self::LIVE]], $moves);
         static::assertSame([$predicted->id], $recorded);
+    }
+
+    #[TestDox('an internal fault of the write boundary while predicting the published revision propagates and moves no live pointer')]
+    public function testPublishPropagatesAnInternalBoundaryFault(): void
+    {
+        $moves = [];
+        $recorded = [];
+        $inserted = [];
+        $fault = ContentSystemException::bindingSpecificationCanonicalizationFailed('Sw:Block', 'unexpanded sugar');
+        $reconciler = static::createStub(AttributionReconciler::class);
+        $reconciler->method('reconcile')->willThrowException($fault);
+        $events = [];
+
+        try {
+            $this->service($reconciler, $this->observedRowLock($events), $this->publishingStore(null, $moves, $recorded, $inserted))
+                ->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext());
+            static::fail('Expected the internal fault to propagate.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame($fault, $exception);
+        }
+
+        static::assertSame([], $moves);
+        static::assertSame([], $inserted);
     }
 
     #[TestDox('a column that still differs from the predicted revision after the write is adopted, and only it is recorded as published')]
@@ -351,18 +376,21 @@ class LayoutRevisionServiceTest extends TestCase
         return new LayoutRevisionService(
             $rowLock,
             $store,
-            new LayoutWriteBoundary(
-                $seeder,
-                new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),
-                $reconciler,
+            new LayoutAdmission(
+                $codec = new StoredTreeCodec(new StoredElementCodec($configProvider)),
+                new LayoutWriteBoundary(
+                    $seeder,
+                    new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),
+                    $reconciler,
+                    new ViolationConstraintMapper(),
+                ),
+                new StoredTreeConstraints($styleOptions, new StyleOptionConstraintDeriver()),
+                static::createStub(ValidatorInterface::class),
+                $gate,
                 new ViolationConstraintMapper(),
             ),
-            new StoredTreeCodec(new StoredElementCodec($configProvider)),
-            new StoredTreeConstraints($styleOptions, new StyleOptionConstraintDeriver()),
-            static::createStub(ValidatorInterface::class),
-            $gate,
-            new ViolationConstraintMapper(),
-            $repository ?? StaticEntityRepository::of(ContentLayoutCollection::class, []),
+            $codec,
+            $repository ?? StaticEntityRepository::of(ContentLayoutCollection::class, [], new ContentLayoutDefinition()),
             new MockClock(),
             $cacheInvalidator ?? static::createStub(CacheInvalidator::class),
         );

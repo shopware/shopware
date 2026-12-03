@@ -8,20 +8,18 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\ContentSystem\ContentSection;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
-use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeConstraints;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
+use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
-use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
-use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 
 /**
  * Drafts of a content layout are named pointers into its revision graph. Every persisted edit appends a revision
@@ -51,12 +49,8 @@ readonly class LayoutRevisionService
     public function __construct(
         private LayoutRowLock $rowLock,
         private LayoutRevisionStore $store,
-        private LayoutWriteBoundary $writeBoundary,
+        private LayoutAdmission $admission,
         private StoredTreeCodec $treeCodec,
-        private StoredTreeConstraints $treeConstraints,
-        private ValidatorInterface $validator,
-        private LayoutGate $gate,
-        private ViolationConstraintMapper $violationMapper,
         private EntityRepository $contentLayoutRepository,
         private ClockInterface $clock,
         private CacheInvalidator $cacheInvalidator,
@@ -213,8 +207,8 @@ readonly class LayoutRevisionService
     private function revisionToWrite(string $layoutId, string $headId, array $head, Context $context): string
     {
         try {
-            $written = $this->writeBoundary->apply(new StoredTree($head))->roots;
-        } catch (ContentSystemException) {
+            $written = $this->admission->normalize(new StoredTree($head), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
+        } catch (WriteConstraintViolationException) {
             return $headId;
         }
 
@@ -290,38 +284,14 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * The layout write's well-formedness admission without its resolvability step, which only publishing
-     * enforces: the write boundary, the stored-tree constraints plus the `NotBlank` the required layout field
-     * adds, and the gate's intrinsic errors only once the constraints pass, as a DAL write never reaches its gate
-     * past a constraint error. `LayoutAdmissionParityTest` pins both paths to the same rejection.
-     *
      * @return list<StoredElement>
      */
     private function admit(StoredTree $tree): array
     {
-        try {
-            $tree = $this->writeBoundary->apply($tree);
-        } catch (ContentSystemException $exception) {
-            if (!ContentSystemException::isClientDefect($exception)) {
-                throw $exception;
-            }
+        $field = $this->contentLayoutRepository->getDefinition()->getField(ContentLayoutDefinition::LAYOUT_FIELD);
+        \assert($field !== null);
 
-            throw ContentSystemException::layoutWriteRejection($exception, 'layout', $this->treeCodec->encode($tree), '');
-        }
-
-        $violations = $this->validator->validate($this->treeCodec->encode($tree), [...$this->treeConstraints->build(), new NotBlank()]);
-
-        if ($violations->count() === 0) {
-            $violations = $this->violationMapper->toConstraintViolationList(
-                $this->gate->wellFormedness($tree->roots)->intrinsicErrors()
-            );
-        }
-
-        if ($violations->count() > 0) {
-            throw ContentSystemException::invalidLayoutStructure($violations);
-        }
-
-        return $tree->roots;
+        return $this->admission->admit($tree, ContentLayoutDefinition::LAYOUT_FIELD, $field->is(Required::class));
     }
 
     /**

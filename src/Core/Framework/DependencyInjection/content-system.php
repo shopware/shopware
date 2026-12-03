@@ -70,6 +70,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleO
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
@@ -208,8 +209,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ValidatorInterface::class),
             service(DefinitionInstanceRegistry::class),
             service(StoredTreeCodec::class),
-            service(LayoutWriteBoundary::class),
-            service(StoredTreeConstraints::class),
+            service(LayoutAdmission::class),
         ])
         ->tag('shopware.field_serializer');
 
@@ -259,6 +259,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutDefaultSeeder::class),
             service(StoredTreeStyleNormalizer::class),
             service(AttributionReconciler::class),
+            service(ViolationConstraintMapper::class),
+        ]);
+
+    // The well-formedness admission both layout write paths share: the DAL write in phases, a draft revision at once
+    $services->set(LayoutAdmission::class)
+        ->args([
+            service(StoredTreeCodec::class),
+            service(LayoutWriteBoundary::class),
+            service(StoredTreeConstraints::class),
+            service('validator'),
+            service(LayoutGate::class),
             service(ViolationConstraintMapper::class),
         ]);
 
@@ -866,6 +877,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(LayoutGate::class),
             service(ViolationConstraintMapper::class),
+            service(LayoutAdmission::class),
             service(RootSourceRegistry::class),
             service(WriteOutcome::class),
             service(StoredMappingValidator::class),
@@ -1028,12 +1040,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(LayoutRowLock::class),
             service(LayoutRevisionStore::class),
-            service(LayoutWriteBoundary::class),
+            service(LayoutAdmission::class),
             service(StoredTreeCodec::class),
-            service(StoredTreeConstraints::class),
-            service('validator'),
-            service(LayoutGate::class),
-            service(ViolationConstraintMapper::class),
             service('content_layout.repository'),
             service(ClockInterface::class),
             service(CacheInvalidator::class),

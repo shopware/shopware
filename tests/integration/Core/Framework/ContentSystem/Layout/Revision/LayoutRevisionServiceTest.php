@@ -26,6 +26,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 
 /**
@@ -681,7 +682,7 @@ class LayoutRevisionServiceTest extends TestCase
     }
 
     #[TestDox('a derived tree that is not well-formed is rejected and leaves the head where it was')]
-    public function testAppendRevisionAdmitsTheDerivedTree(): void
+    public function testAppendRevisionRejectsANonWellFormedDerivedTree(): void
     {
         $layoutId = $this->createLayout(['live-a']);
         $draft = $this->service->createDraft($layoutId, $this->context);
@@ -695,8 +696,8 @@ class LayoutRevisionServiceTest extends TestCase
                 $this->context,
             );
             static::fail('Expected the duplicate element id to be rejected.');
-        } catch (ContentSystemException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
+        } catch (WriteConstraintViolationException $exception) {
+            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
         }
 
         static::assertSame($draft->head, $this->service->getDraft($layoutId, $draft->id)['draft']->head);

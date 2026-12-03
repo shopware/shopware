@@ -9,7 +9,7 @@ The module holds a layout write to resolvability. `ContentLayoutWriteValidator` 
 | Gate | Input | What it rejects | Where it runs |
 |---|---|---|---|
 | Gate on a draft | an unsaved draft | only a tree that is not well-formed | a draft route, which at most reports resolvability |
-| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes | `LayoutRevisionService::admit()`; publishing the draft runs the write gate |
+| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes: a constraint violation, an empty tree, or an intrinsic gate error | `Layout/LayoutAdmission::admit()`; publishing the draft runs the write gate, including the root-source check |
 | [Write gate](README.md#terms-that-are-easy-to-confuse) | the tree a `content_layout` write stores | a tree that does not fully resolve against the layout's [root context](README.md#glossary), including a tree with an unfilled required property | `ContentLayoutWriteValidator`, on the write |
 
 Why: A draft under construction is legitimately unresolved, whether it is unsaved or stored. A served layout with an unfilled required property always renders empty.
@@ -18,7 +18,7 @@ In code:
 
 - `DraftLayoutChecker` keeps only well-formedness errors.
 - `ContentLayoutWriteValidator` rejects a `content_layout` write on the binding errors of `LayoutGate::resolvability()`.
-- `LayoutRevisionService::admit()` admits a layout draft revision without the resolvability step; `LayoutAdmissionParityTest` pins that it rejects what a layout write rejects.
+- `LayoutAdmission` runs the write boundary, the constraint descriptor and the gate's well-formedness step for both paths; `admit()` admits a layout draft revision without the resolvability step, and `LayoutAdmissionParityTest` pins that it rejects what a layout write rejects, with the same codes and pointers.
 - See [Diagnostics/README.md](../../Diagnostics/README.md).
 
 Explicit `map-property` actions validate the requested source immediately, including property opt-in and exact catalogue admission. Rejecting an invalid requested operation with 400 does not require every other mapping in an unbound draft to be resolvable. Source-less diagnosis can still report explicit inline tokens as binding findings; see [mapping checks](../../Diagnostics/README.md#mapping-checks).

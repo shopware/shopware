@@ -23,6 +23,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\Sty
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListField;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
@@ -30,6 +31,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredDefaultProvider;
+use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -187,8 +189,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $this->validator(),
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $boundary,
-            $this->treeConstraints(),
+            $this->admission($boundary, $this->treeConstraints()),
         );
 
         $this->expectExceptionObject($failure);
@@ -227,8 +228,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $this->validator(),
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $this->boundary($seeder),
-            $this->treeConstraints(),
+            $this->admission($this->boundary($seeder), $this->treeConstraints()),
         );
 
         $exception = null;
@@ -732,8 +732,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $this->validator(),
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $this->boundary($this->passthroughSeeder()),
-            new StoredTreeConstraints($registry, new StyleOptionConstraintDeriver()),
+            $this->admission($this->boundary($this->passthroughSeeder()), new StoredTreeConstraints($registry, new StyleOptionConstraintDeriver())),
         );
     }
 
@@ -783,8 +782,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $validator,
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $this->boundary($this->passthroughSeeder()),
-            $this->treeConstraints(),
+            $this->admission($this->boundary($this->passthroughSeeder()), $this->treeConstraints()),
         );
     }
 
@@ -801,8 +799,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             $passthroughValidator,
             static::createStub(DefinitionInstanceRegistry::class),
             $codec ?? $this->codec(),
-            $this->boundary($this->passthroughSeeder()),
-            $this->treeConstraints(),
+            $this->admission($this->boundary($this->passthroughSeeder()), $this->treeConstraints()),
         );
     }
 
@@ -818,8 +815,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $this->boundary(new LayoutDefaultSeeder($registry, new StoredDefaultProvider())),
-            $this->treeConstraints(),
+            $this->admission($this->boundary(new LayoutDefaultSeeder($registry, new StoredDefaultProvider())), $this->treeConstraints()),
         );
     }
 
@@ -884,8 +880,7 @@ class StoredElementListFieldSerializerTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(DefinitionInstanceRegistry::class),
             $this->codec(),
-            $boundary,
-            $this->treeConstraints(),
+            $this->admission($boundary, $this->treeConstraints()),
         );
     }
 
@@ -993,5 +988,17 @@ class StoredElementListFieldSerializerTest extends TestCase
         $field->compile(static::createStub(DefinitionInstanceRegistry::class));
 
         return $field;
+    }
+
+    private function admission(LayoutWriteBoundary $boundary, StoredTreeConstraints $treeConstraints): LayoutAdmission
+    {
+        return new LayoutAdmission(
+            $this->codec(),
+            $boundary,
+            $treeConstraints,
+            $this->validator(),
+            static::createStub(LayoutGate::class),
+            new ViolationConstraintMapper(),
+        );
     }
 }

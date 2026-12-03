@@ -331,7 +331,7 @@ How to choose:
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
 | `shopware-order-state` | false | true | false | false |
-| `shopware-state-transition` | false | false | false | false |
+| `shopware-state-transition` | false | true | false | false |
 | `shopware-system-config-write` | false | true | true | false |
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 

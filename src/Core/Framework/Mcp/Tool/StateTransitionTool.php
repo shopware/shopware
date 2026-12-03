@@ -30,7 +30,7 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
 #[McpTool(
     name: 'shopware-state-transition',
     title: 'State Transition',
-    annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false),
+    annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
     description: 'Move records through their state machine in one call, for example cancel or complete an order, mark a transaction as paid, refund or capture a payment, ship a delivery, or move a return, a quote or a subscription on. Works for every entity that has a state machine, and a call can move several records, even of different entities. All transitions run in one database transaction: if one fails, none is applied. Always use dryRun=true (default) first: it changes nothing and returns the current state and the available transitions of each record. See the shopware://state-machines resource for all valid states and transitions.'
 )]
 #[McpToolGroup('state', description: 'Move orders, payments, deliveries and every other record with a state machine to another state, for example cancel an order, mark it as paid, refund a payment or ship a delivery. Reading the records is in the entity toolset.')]
@@ -178,7 +178,26 @@ class StateTransitionTool extends McpToolResponse
     private function preview(array $items, Context $context): array|McpToolResult
     {
         $previews = [];
+        $seen = [];
         foreach ($items as $index => $item) {
+            $key = $item['entity'] . '/' . $item['id'] . '/' . $item['stateField'];
+
+            if (isset($seen[$key])) {
+                // The record is only read once: a later action depends on the state the earlier ones leave behind.
+                $previews[] = [
+                    'index' => $index,
+                    'entity' => $item['entity'],
+                    'stateField' => $item['stateField'],
+                    'id' => $item['id'],
+                    'action' => $item['action'],
+                    'actionValid' => null,
+                    'note' => 'Depends on the earlier transitions of this record, so it is checked when applying.',
+                ];
+
+                continue;
+            }
+
+            $seen[$key] = true;
             $preview = $this->previewItem($index, $item, $context);
 
             if ($preview instanceof McpToolResult) {

@@ -104,14 +104,14 @@ class StateTransitionToolTest extends TestCase
 
     public function testAnUnavailableActionRollsBackWhatWasApplied(): void
     {
-        // The check up front passes for both, as the second action is on the record the first one moves.
+        // The check up front only reads the record once and passes, as the second action depends on the state the first one leaves.
         // While applying, the record is in its new state and no longer offers the second action.
         $calls = 0;
         $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
         $stateMachineRegistry->method('getAvailableTransitions')->willReturnCallback(function () use (&$calls): array {
             ++$calls;
 
-            return $calls === 4 ? [] : [$this->transition('cancel', 'cancelled')];
+            return $calls === 3 ? [] : [$this->transition('cancel', 'cancelled')];
         });
         $stateMachineRegistry->expects($this->once())->method('transition')->willReturn(new StateMachineStateCollection());
 

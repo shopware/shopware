@@ -119,7 +119,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-entity-delete` | `<entity>:delete` (dynamic) |
 | `shopware-entity-sync` | `<entity>:create`, `<entity>:update`, `<entity>:delete` (dynamic, per operation of the batch) |
 | `shopware-theme-config` (Storefront) | `theme:read`, `theme:update` |
-| `shopware-entity-schema` | `<entity>:read` (dynamic), only enforced for `includeStoredValues`; the plain schema reads entity definitions only |
+| `shopware-entity-schema` | `<entity>:read` (dynamic), declared with `whenArgument: 'includeStoredValues'` and `whenArgumentEquals: '1'` (a boolean true), so only a call with `includeStoredValues` needs it; the plain schema reads entity definitions only |
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |

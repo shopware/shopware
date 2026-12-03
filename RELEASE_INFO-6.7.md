@@ -88,12 +88,14 @@ Read `media.thumbnails` through the DAL.
 The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
 Stored thumbnail fields are selected and decoded from `MediaThumbnailDefinition`.
 Extensions that rely on thumbnail-loaded subscribers should request the explicit association.
-`MediaIndexerEvent` is deprecated and is no longer dispatched. Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
+`MediaIndexerEvent` is deprecated and is no longer dispatched.
+Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
 Extensions calling `CacheInvalidationSubscriber::invalidateMedia()` directly can pass the media IDs to `invalidateMediaIds()` instead.
 
 The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
 During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
 On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
+
 ### Search config cache is kept per language
 
 `CachedSearchConfigLoader` now caches the search config per language id chain and tags each entry with `CachedSearchConfigLoader::CACHE_KEY`.
@@ -148,14 +150,6 @@ Each product displays the variant that determines its position instead: the chea
 The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPriceSorting`.
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
-## Core
-
-### Media thumbnails are available immediately after a write
-
-Read `media.thumbnails` through the DAL.
-The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
-Extensions that need additional thumbnail fields or thumbnail-loaded subscribers should request the explicit association.
-`MediaIndexerEvent` is deprecated and is no longer dispatched. Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
 
 ### PHPUnit 13 allowed
 
@@ -208,24 +202,6 @@ When several raisers block the same shipping method, like the delivery calculato
 Deliveries without an identifier and deliveries with negative shipping costs, like shipping discounts, are left out of the list.
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
-The 6.7 destructive migrations clear the cached values in `media.thumbnails_ro` in batches.
-Run them after all storefront, API, and worker instances have switched to the projected thumbnails.
-The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
-During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
-On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
-
-### Moving a category re-indexes its products
-
-Changing the `parentId` of a category now queues the product indexer for all products assigned to that category or one of its descendants.
-Before, `product.categoryTree` and `product.categoriesRo` kept the old parents, so listings and "line item in category" rules were wrong until the products were re-indexed.
-Integrations that called `POST /api/_action/index-products` after moving a category no longer need to.
-The Administration category tree no longer sends these requests after a drag and drop.
-Its `syncProducts()` and `indexProducts()` methods and its `productRepository` computed property are deprecated and will be removed in 6.8.
-### Environment-specific bundle and plugin configuration
-
-Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.
-PHP configuration files also receive the current environment through `$container->env()`.
-Check existing environment-specific configuration that was previously ignored, including Monolog handler levels.
 
 ### Subscription IDs on `RecurringDataStruct`
 

@@ -227,7 +227,7 @@ class DataAbstractionLayerException extends HttpException
         return new self(
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::INVALID_PROJECTION,
-            'Projection service "{{ serviceId }}" must implement "{{ interface }}".',
+            'Projection service "{{ serviceId }}" must implement the "{{ interface }}" interface and be tagged with "shopware.dal.projection".',
             ['serviceId' => $serviceId, 'interface' => Projection::class],
         );
     }

@@ -7,6 +7,7 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Dbal;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -66,14 +67,8 @@ class EntityReaderTest extends TestCase
     }
 
     #[DataProvider('invalidProjectionProvider')]
-    public function testReadRejectsInvalidProjectionService(bool $configureLocator): void
+    public function testReadRejectsInvalidProjectionService(?ContainerInterface $projections): void
     {
-        $projections = null;
-        if ($configureLocator) {
-            $projections = new Container();
-            $projections->set(ThumbnailReadProjection::class, new \stdClass());
-        }
-
         $reader = new EntityReader(
             static::getContainer()->get(Connection::class),
             static::getContainer()->get(EntityHydrator::class),
@@ -91,12 +86,17 @@ class EntityReaderTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool}>
+     * @return iterable<string, array{ContainerInterface|null}>
      */
     public static function invalidProjectionProvider(): iterable
     {
-        yield 'missing locator' => [false];
-        yield 'service does not implement Projection' => [true];
+        yield 'missing locator' => [null];
+        yield 'service missing from locator' => [new Container()];
+
+        $projections = new Container();
+        $projections->set(ThumbnailReadProjection::class, new \stdClass());
+
+        yield 'service does not implement Projection' => [$projections];
     }
 
     public function testReadLoadsTranslationsAssociations(): void

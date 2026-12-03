@@ -20,12 +20,12 @@ class LayoutDraftTest extends TestCase
     {
         $createdAt = new \DateTimeImmutable('2026-11-01 10:00:00');
         $updatedAt = new \DateTimeImmutable('2026-11-02 10:00:00');
-        $draft = new LayoutDraft('draft-1', 'Summer campaign', 'base', 'head', 'live', $createdAt, 'user-1', $createdAt);
+        $draft = new LayoutDraft('draft-1', 'Summer campaign', 'base', 'head', 'live', 3, $createdAt, 'user-1', $createdAt);
 
         $moved = $draft->withHead('next-head', $updatedAt);
 
         static::assertEquals(
-            new LayoutDraft('draft-1', 'Summer campaign', 'base', 'next-head', 'live', $createdAt, 'user-1', $updatedAt),
+            new LayoutDraft('draft-1', 'Summer campaign', 'base', 'next-head', 'live', 3, $createdAt, 'user-1', $updatedAt),
             $moved,
         );
         static::assertSame('head', $draft->head);

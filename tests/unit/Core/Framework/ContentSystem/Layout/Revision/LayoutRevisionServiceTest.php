@@ -212,7 +212,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         yield 'publishing a draft' => [
             static fn (LayoutRevisionService $service) => $service->publish(self::LAYOUT_ID, self::DRAFT_ID, self::HEAD, Context::createDefaultContext()),
-            'recordPublication',
+            'recordLive',
         ];
 
         yield 'discarding a draft' => [
@@ -286,7 +286,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $store = static::createStub(LayoutRevisionStore::class);
         $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
-        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, $now, null, $now));
+        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, 0, $now, null, $now));
         $store->method('tree')->willReturn([]);
         $store->method('divergentLayoutChecksum')->willReturn($checksum);
         $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
@@ -296,7 +296,7 @@ class LayoutRevisionServiceTest extends TestCase
         $store->method('moveLivePointer')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $previous) use (&$moves): void {
             $moves[] = [$revisionId, $previous];
         });
-        $store->method('recordPublication')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
+        $store->method('recordLive')->willReturnCallback(static function (string $layoutId, string $revisionId) use (&$recorded): void {
             $recorded[] = $revisionId;
         });
 
@@ -321,11 +321,11 @@ class LayoutRevisionServiceTest extends TestCase
 
             return ['revisionId' => self::HEAD, 'current' => true, 'writtenAt' => $now, 'checksum' => ''];
         });
-        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::HEAD, self::HEAD, self::HEAD, $now, null, $now));
+        $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::HEAD, self::HEAD, self::HEAD, 0, $now, null, $now));
         $store->method('tree')->willReturn([]);
         $store->method('graph')->willReturn(new RevisionGraph([self::HEAD => new LayoutRevision(self::HEAD, null, $now, null)], [], self::HEAD));
 
-        foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'moveLivePointer', 'recordPublication', 'reparent', 'deleteRevisions'] as $write) {
+        foreach (['saveDraft', 'insertRevision', 'deleteDraft', 'adoptLayoutColumn', 'moveLivePointer', 'recordLive', 'reparent', 'deleteRevisions'] as $write) {
             $store->method($write)->willReturnCallback(static fn () => $record($write));
         }
 

@@ -47,7 +47,7 @@ class LayoutRevisionServiceTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestDox('a draft records the admin user who created it, and a revision the one who first published it')]
+    #[TestDox('a draft records the admin user who created it, and a revision the one whose draft first published it')]
     public function testDraftAndPublicationRecordTheAdminUser(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -62,12 +62,17 @@ class LayoutRevisionServiceTest extends TestCase
         $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->asUser($publisher));
 
+        $adopted = $this->graph($layoutId)->revision($initial);
+        static::assertNotNull($adopted);
+        static::assertNull($adopted->publishedBy);
+
+        $restorer = $this->createUser();
         $restore = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial);
-        $this->service->publish($layoutId, $restore->id, $restore->head, $this->asUser($this->createUser()));
+        $this->service->publish($layoutId, $restore->id, $restore->head, $this->asUser($restorer));
 
         $history = $this->graph($layoutId);
         static::assertSame($publisher, $history->revision($saved['revision']->id)?->publishedBy);
-        static::assertNull($history->revision($initial)?->publishedBy);
+        static::assertSame($restorer, $history->revision($initial)?->publishedBy);
     }
 
     #[TestDox('deleting an admin user keeps their drafts and revisions and forgets who created and published them')]
@@ -104,11 +109,11 @@ class LayoutRevisionServiceTest extends TestCase
 
         static::assertNotNull($revision);
         static::assertSame('2026-06-01 12:00:00', $revision->createdAt->format('Y-m-d H:i:s'));
-        static::assertSame('2026-06-01 12:00:00', $revision->publishedAt?->format('Y-m-d H:i:s'));
+        static::assertNull($revision->publishedAt);
         static::assertSame('2026-06-01 12:00:00', $revision->lastLiveAt?->format('Y-m-d H:i:s'));
     }
 
-    #[TestDox('the first write adopts the layout column as the single published revision, however often it is written')]
+    #[TestDox('the first write adopts the layout column as the single live revision, however often it is written')]
     public function testFirstWriteAdoptsTheLayoutColumn(): void
     {
         $layoutId = $this->createLayout(['live-a']);
@@ -119,7 +124,10 @@ class LayoutRevisionServiceTest extends TestCase
         $history = $this->graph($layoutId);
         static::assertSame($first, $second);
         static::assertCount(1, $history->revisions);
-        static::assertNotNull($history->revision($first)?->publishedAt);
+        $adopted = $history->revision($first);
+        static::assertNotNull($adopted);
+        static::assertNotNull($adopted->lastLiveAt);
+        static::assertNull($adopted->publishedAt);
     }
 
     #[TestDox('publishing a draft writes its head to the layout column, moves the live pointer and removes the draft')]
@@ -260,6 +268,48 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['live-a'], $this->liveIds($layoutId));
         static::assertSame($initial, $this->graph($layoutId)->live);
         static::assertCount(1, $this->service->listDrafts($layoutId));
+    }
+
+    #[TestDox('rejects publishing a draft branched from an unpublished head once a rollback removed that head from live')]
+    public function testADraftBranchedBeforeARollbackCannotRepublishWhatTheRollbackRemoved(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $edit = $this->service->createDraft($layoutId, $this->context);
+        $editHead = $this->save($layoutId, $edit->id, ['removed'], $edit->head)['draft']->head;
+        $branched = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $editHead);
+
+        $this->service->publish($layoutId, $edit->id, $editHead, $this->context);
+        $rollback = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial);
+        $this->service->publish($layoutId, $rollback->id, $rollback->head, $this->context);
+
+        static::assertSame($initial, $branched->liveAtOpen);
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
+            fn () => $this->service->publish($layoutId, $branched->id, $branched->head, $this->context),
+        );
+        static::assertSame(['live-a'], $this->liveIds($layoutId));
+        static::assertSame($initial, $this->graph($layoutId)->live);
+    }
+
+    #[TestDox('rejects publishing a draft opened from a published revision once a later rollback moved live back to where the draft was opened')]
+    public function testADraftOpenedBeforeASecondRollbackCannotRepublishWhatItRemoved(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $this->publishEdit($layoutId, ['removed']);
+        $removed = $this->graph($layoutId)->live;
+        $this->rollBackTo($layoutId, $initial);
+
+        $branched = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $removed);
+        $this->rollBackTo($layoutId, $removed);
+        $this->rollBackTo($layoutId, $initial);
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
+            fn () => $this->service->publish($layoutId, $branched->id, $branched->head, $this->context),
+        );
+        static::assertSame(['live-a'], $this->liveIds($layoutId));
     }
 
     #[TestDox('a draft branched from another draft can be published after it, since live only moved forward into the draft')]
@@ -415,8 +465,38 @@ class LayoutRevisionServiceTest extends TestCase
 
         static::assertSame([$initial, $saved['revision']->id], array_map(static fn (array $entry): string => $entry['revision']->id, $published));
         static::assertSame([true, false], array_column($published, 'live'));
-        static::assertGreaterThan($published[0]['revision']->publishedAt, $published[0]['revision']->lastLiveAt);
+        static::assertGreaterThan($published[1]['revision']->liveSequence, $published[0]['revision']->liveSequence);
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->publishedRevisions(Uuid::randomHex()));
+    }
+
+    #[TestDox('lists no revision that was never live, such as the head of an open draft')]
+    public function testPublishedRevisionsOmitAnUnpublishedDraftHead(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $this->save($layoutId, $draft->id, ['unpublished'], $draft->head);
+
+        $listed = array_map(static fn (array $entry): string => $entry['revision']->id, $this->service->publishedRevisions($layoutId));
+
+        static::assertSame([$initial], $listed);
+    }
+
+    #[TestDox('lists revisions live within the same millisecond in the order they went live')]
+    public function testPublishedRevisionsOrderAMillisecondTieByTheLiveSequence(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $this->publishEdit($layoutId, ['second']);
+        $second = $this->graph($layoutId)->live;
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `content_layout_revision` SET `last_live_at` = :at WHERE `content_layout_id` = :id',
+            ['at' => '2026-06-01 12:00:00.000', 'id' => Uuid::fromHexToBytes($layoutId)],
+        );
+
+        $listed = array_map(static fn (array $entry): string => $entry['revision']->id, $this->service->publishedRevisions($layoutId));
+
+        static::assertSame([$second, $initial], $listed);
     }
 
     #[TestDox('an open draft keeps the live revision it was opened from beyond the published window, so publishing it still conflicts')]
@@ -424,13 +504,17 @@ class LayoutRevisionServiceTest extends TestCase
     {
         $layoutId = $this->createLayout(['live-a']);
         $initial = $this->adoptLiveRevision($layoutId);
-        $stale = $this->service->createDraft($layoutId, $this->context);
+        $this->publishEdit($layoutId, ['opened-at']);
+        $openedAt = $this->graph($layoutId)->live;
+        $stale = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial);
         $staleSaved = $this->save($layoutId, $stale->id, ['stale'], $stale->head);
         for ($i = 1; $i <= 20; ++$i) {
             $this->publishEdit($layoutId, ['edit-' . $i]);
         }
 
-        static::assertNotNull($this->graph($layoutId)->revision($initial));
+        static::assertSame($openedAt, $stale->liveAtOpen);
+        static::assertNotSame($stale->base, $stale->liveAtOpen);
+        static::assertNotNull($this->graph($layoutId)->revision($openedAt));
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
             fn () => $this->service->publish($layoutId, $stale->id, $staleSaved['draft']->head, $this->context),
@@ -696,6 +780,12 @@ class LayoutRevisionServiceTest extends TestCase
         $draft = $this->service->createDraft($layoutId, $this->context);
         $saved = $this->save($layoutId, $draft->id, $elementIds, $draft->head);
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context);
+    }
+
+    private function rollBackTo(string $layoutId, string $revisionId): void
+    {
+        $rollback = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $revisionId);
+        $this->service->publish($layoutId, $rollback->id, $rollback->head, $this->context);
     }
 
     private function createUser(): string

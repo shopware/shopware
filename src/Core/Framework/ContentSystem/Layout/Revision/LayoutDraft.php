@@ -6,8 +6,9 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * A named pointer into the revision graph: `base` is the revision it was opened from, `head` the latest one
- * saved on it, and `liveAtOpen` the live revision when it was opened. The publish rule reads `liveAtOpen`, see
- * {@see LayoutRevisionService::publish()}; `base` keeps the origin of a rollback or branched draft.
+ * saved on it, and `liveAtOpen` and `liveEpochAtOpen` the live revision and rollback epoch when it was opened. The
+ * publish rule reads those two, see {@see LayoutRevisionService::publish()}; `base` keeps the origin of a rollback or
+ * branched draft.
  *
  * @internal
  */
@@ -20,6 +21,7 @@ final readonly class LayoutDraft
         public string $base,
         public string $head,
         public string $liveAtOpen,
+        public int $liveEpochAtOpen,
         public \DateTimeImmutable $createdAt,
         public ?string $createdBy,
         public \DateTimeImmutable $updatedAt,
@@ -28,6 +30,6 @@ final readonly class LayoutDraft
 
     public function withHead(string $head, \DateTimeImmutable $updatedAt): self
     {
-        return new self($this->id, $this->name, $this->base, $head, $this->liveAtOpen, $this->createdAt, $this->createdBy, $updatedAt);
+        return new self($this->id, $this->name, $this->base, $head, $this->liveAtOpen, $this->liveEpochAtOpen, $this->createdAt, $this->createdBy, $updatedAt);
     }
 }

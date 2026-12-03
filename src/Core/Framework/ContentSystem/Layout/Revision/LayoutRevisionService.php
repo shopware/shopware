@@ -118,7 +118,7 @@ readonly class LayoutRevisionService
             }
 
             $now = $this->now();
-            $draft = new LayoutDraft(Uuid::randomHex(), $name ?? self::DEFAULT_DRAFT_NAME, $base, $base, $live, $now, $this->userId($context), $now);
+            $draft = new LayoutDraft(Uuid::randomHex(), $name ?? self::DEFAULT_DRAFT_NAME, $base, $base, $live, $this->store->liveEpoch($layoutId), $now, $this->userId($context), $now);
 
             $this->store->saveDraft($layoutId, $draft);
 
@@ -147,9 +147,10 @@ readonly class LayoutRevisionService
     /**
      * Publishes the head the caller last saw and removes the draft. Publishing never replaces a live state its
      * caller has not seen: if the live revision changed since the draft was opened, it may only have moved forward,
-     * and the draft must contain it. Containment alone is not enough, since a rollback moves live back to a revision
-     * every newer draft contains. The DAL update and the pointer move share one transaction, so a tree the write gate refuses
-     * leaves the draft and the live pointer where they were. The pointer moves before the DAL update, onto the revision
+     * and the draft must contain it. Ancestry cannot see a rollback, which moves live back to a revision newer drafts
+     * contain, so a draft opened before any rollback conflicts, see {@see LayoutRevisionStore::recordLive()}. The DAL
+     * update and the pointer move share one transaction, so a tree the write gate refuses leaves the draft and the
+     * live pointer where they were. The pointer moves before the DAL update, onto the revision
      * that update will store, since a deadlock on the unique live index is retried only until that write has run its
      * callbacks.
      */
@@ -162,7 +163,10 @@ readonly class LayoutRevisionService
                 throw ContentSystemException::layoutVersionConflict($layoutId);
             }
 
-            if ($draft->liveAtOpen !== $live && !$this->movedForwardInto($layoutId, $live, $draft)) {
+            $graph = $this->store->graph($layoutId, $live);
+
+            if ($draft->liveEpochAtOpen !== $this->store->liveEpoch($layoutId)
+                || ($draft->liveAtOpen !== $live && !$this->movedForwardInto($graph, $live, $draft))) {
                 throw ContentSystemException::layoutPublishConflict($layoutId, $live);
             }
 
@@ -178,7 +182,7 @@ readonly class LayoutRevisionService
                 $published = $written;
             }
 
-            $this->store->recordPublication($layoutId, $published, $this->now(), $this->userId($context));
+            $this->store->recordLive($layoutId, $published, $this->now(), $this->userId($context), true, $graph->isAncestorOrSelf($live, $draft->head));
             $this->compact($layoutId, $published);
         });
 
@@ -255,10 +259,8 @@ readonly class LayoutRevisionService
         $this->store->deleteRevisions($layoutId, $compaction['delete']);
     }
 
-    private function movedForwardInto(string $layoutId, string $live, LayoutDraft $draft): bool
+    private function movedForwardInto(RevisionGraph $graph, string $live, LayoutDraft $draft): bool
     {
-        $graph = $this->store->graph($layoutId, $live);
-
         return $graph->isAncestorOrSelf($draft->liveAtOpen, $live) && $graph->isAncestorOrSelf($live, $draft->head);
     }
 
@@ -355,7 +357,7 @@ readonly class LayoutRevisionService
 
         $this->store->adoptLayoutColumn($layoutId, $revisionId, $publication['revisionId'], $createdAt, null);
         $this->store->moveLivePointer($layoutId, $revisionId, $publication['revisionId']);
-        $this->store->recordPublication($layoutId, $revisionId, $createdAt, null);
+        $this->store->recordLive($layoutId, $revisionId, $createdAt, null, false, true);
 
         return $revisionId;
     }

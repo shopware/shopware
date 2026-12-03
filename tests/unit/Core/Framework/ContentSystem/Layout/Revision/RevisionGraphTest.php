@@ -26,18 +26,66 @@ class RevisionGraphTest extends TestCase
                 $this->revision('p2', 'p1', publishedAt: 2),
                 $this->revision('p3', 'p2', publishedAt: 3),
                 $this->revision('p4', 'p3', publishedAt: 4),
-                $this->revision('edit-1', 'p4'),
+                $this->revision('edit-1', 'p3'),
                 $this->revision('edit-2', 'edit-1'),
                 $this->revision('discarded', 'p4'),
             ],
-            live: 'p1',
-            drafts: [$this->draft('draft', base: 'p4', head: 'edit-2', liveAtOpen: 'p2')],
+            live: 'p4',
+            drafts: [$this->draft('draft', base: 'p3', head: 'edit-2', liveAtOpen: 'p2')],
         );
 
         $delete = $graph->compaction(1)['delete'];
         sort($delete);
 
-        static::assertSame(['discarded', 'edit-1', 'p3'], $delete);
+        static::assertSame(['discarded', 'edit-1', 'p1'], $delete);
+    }
+
+    #[TestDox('compaction ranks revisions live within the same millisecond by the order they went live, not by their id')]
+    public function testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('b', null, publishedAt: 1, liveSequence: 1),
+                $this->revision('a', 'b', publishedAt: 1, liveSequence: 2),
+                $this->revision('c', 'a', publishedAt: 2, liveSequence: 3),
+            ],
+            live: 'c',
+        );
+
+        static::assertSame(['b'], $graph->compaction(2)['delete']);
+    }
+
+    #[TestDox('compaction counts only the latest of consecutive live states no draft published, so they never push a publication out')]
+    public function testCompactionCollapsesConsecutiveUnpublishedLiveStates(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('p1', null, publishedAt: 1),
+                $this->revision('l2', 'p1', lastLiveAt: 2),
+                $this->revision('l3', 'l2', lastLiveAt: 3),
+                $this->revision('p4', 'l3', publishedAt: 4),
+                $this->revision('l5', 'p4', lastLiveAt: 5),
+            ],
+            live: 'l5',
+        );
+
+        static::assertSame(['l2'], $graph->compaction(4)['delete']);
+    }
+
+    #[TestDox('compaction re-parents a survivor onto no revision when every ancestor it had is deleted')]
+    public function testCompactionReparentsOntoNothingWhenNoAncestorSurvives(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('root', null, publishedAt: 1),
+                $this->revision('p2', 'root', publishedAt: 2),
+                $this->revision('head', 'root'),
+            ],
+            live: 'p2',
+            drafts: [$this->draft('draft', base: 'p2', head: 'head', liveAtOpen: 'p2')],
+        );
+
+        static::assertSame(['p2' => null, 'head' => null], $graph->compaction(1)['reparent']);
     }
 
     #[TestDox('compaction ranks published revisions by the last time they were live, so a revision restored by a rollback outranks one published after it first went live')]
@@ -137,18 +185,19 @@ class RevisionGraphTest extends TestCase
         return new RevisionGraph($byId, $draftsById, $live);
     }
 
-    private function revision(string $id, ?string $parent, ?int $publishedAt = null, ?int $lastLiveAt = null): LayoutRevision
+    private function revision(string $id, ?string $parent, ?int $publishedAt = null, ?int $lastLiveAt = null, ?int $liveSequence = null): LayoutRevision
     {
         $createdAt = new \DateTimeImmutable('2026-10-27 10:00:00.000');
         $minutesLater = static fn (?int $minutes): ?\DateTimeImmutable => $minutes !== null ? $createdAt->add(new \DateInterval('PT' . $minutes . 'M')) : null;
+        $lastLiveAt ??= $publishedAt;
 
-        return new LayoutRevision($id, $parent, $createdAt, null, $minutesLater($publishedAt), lastLiveAt: $minutesLater($lastLiveAt ?? $publishedAt));
+        return new LayoutRevision($id, $parent, $createdAt, null, $minutesLater($publishedAt), lastLiveAt: $minutesLater($lastLiveAt), liveSequence: $liveSequence ?? $lastLiveAt);
     }
 
     private function draft(string $id, string $base, string $head, string $liveAtOpen): LayoutDraft
     {
         $now = new \DateTimeImmutable('2026-10-27 10:00:00.000');
 
-        return new LayoutDraft($id, $id, $base, $head, $liveAtOpen, $now, null, $now);
+        return new LayoutDraft($id, $id, $base, $head, $liveAtOpen, 0, $now, null, $now);
     }
 }

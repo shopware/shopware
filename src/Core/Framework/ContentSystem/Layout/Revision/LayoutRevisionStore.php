@@ -30,13 +30,13 @@ readonly class LayoutRevisionStore
 {
     private const DRAFT_SELECT = <<<'SQL'
         SELECT LOWER(HEX(`draft`.`id`)) AS `id`, `draft`.`name`, LOWER(HEX(`draft`.`base_revision_id`)) AS `base`,
-            LOWER(HEX(`draft`.`head_revision_id`)) AS `head`, LOWER(HEX(`draft`.`live_at_open_revision_id`)) AS `live_at_open`,
+            LOWER(HEX(`draft`.`head_revision_id`)) AS `head`, LOWER(HEX(`draft`.`live_at_open_revision_id`)) AS `live_at_open`, `draft`.`live_epoch_at_open`,
             `draft`.`created_at`, LOWER(HEX(`draft`.`created_by_id`)) AS `created_by_id`, `draft`.`updated_at`
         SQL;
 
     private const REVISION_SELECT = <<<'SQL'
         SELECT LOWER(HEX(`id`)) AS `id`, LOWER(HEX(`parent_id`)) AS `parent_id`, LOWER(HEX(`created_by_id`)) AS `created_by_id`, `created_at`,
-            `published_at`, LOWER(HEX(`published_by_id`)) AS `published_by_id`, `last_live_at`, `live_content_layout_id` IS NOT NULL AS `live`
+            `published_at`, LOWER(HEX(`published_by_id`)) AS `published_by_id`, `last_live_at`, `live_sequence`, `live_content_layout_id` IS NOT NULL AS `live`
         SQL;
 
     public function __construct(
@@ -177,25 +177,54 @@ readonly class LayoutRevisionStore
     }
 
     /**
-     * `published_at` and `published_by_id` keep the first time the revision went live, `last_live_at` moves with every
-     * time, so a rollback renews a revision's place in the history.
+     * Records that `$revisionId` went live, after the live pointer moved onto it: `last_live_at` and `live_sequence`
+     * move with every time, so a rollback renews a revision's place in the history, while `published_at` and
+     * `published_by_id` keep the first draft publication. The live epoch counts the moves onto a revision that does
+     * not descend from the previous live one, so a draft can tell that a rollback happened since it was opened.
      */
-    public function recordPublication(string $layoutId, string $revisionId, \DateTimeImmutable $publishedAt, ?string $publishedBy): void
+    public function recordLive(string $layoutId, string $revisionId, \DateTimeImmutable $at, ?string $publishedBy, bool $publication, bool $forward): void
     {
+        $previous = $this->connection->fetchAssociative(
+            <<<'SQL'
+                SELECT `live_sequence` AS `sequence`, `live_epoch` AS `epoch` FROM `content_layout_revision`
+                WHERE `content_layout_id` = :layoutId AND `live_sequence` IS NOT NULL
+                ORDER BY `live_sequence` DESC LIMIT 1
+                SQL,
+            ['layoutId' => Uuid::fromHexToBytes($layoutId)],
+        ) ?: ['sequence' => 0, 'epoch' => 0];
+
         $this->connection->executeStatement(
             <<<'SQL'
                 UPDATE `content_layout_revision`
-                SET `published_by_id` = IF(`published_at` IS NULL, :publishedBy, `published_by_id`),
-                    `published_at` = COALESCE(`published_at`, :publishedAt),
-                    `last_live_at` = :publishedAt
+                SET `published_by_id` = IF(:publication AND `published_at` IS NULL, :publishedBy, `published_by_id`),
+                    `published_at` = IF(:publication, COALESCE(`published_at`, :at), `published_at`),
+                    `last_live_at` = :at,
+                    `live_sequence` = :sequence,
+                    `live_epoch` = :epoch
                 WHERE `id` = :revisionId AND `content_layout_id` = :layoutId
                 SQL,
             [
-                'publishedAt' => $publishedAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'publication' => (int) $publication,
+                'at' => $at->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 'publishedBy' => $publishedBy !== null ? Uuid::fromHexToBytes($publishedBy) : null,
+                'sequence' => (int) $previous['sequence'] + 1,
+                'epoch' => (int) $previous['epoch'] + ($forward ? 0 : 1),
                 'revisionId' => Uuid::fromHexToBytes($revisionId),
                 'layoutId' => Uuid::fromHexToBytes($layoutId),
             ],
+        );
+    }
+
+    /**
+     * The live epoch, see {@see recordLive()}; `0` before the first time a revision went live.
+     */
+    public function liveEpoch(string $layoutId): int
+    {
+        return (int) $this->connection->fetchOne(
+            <<<'SQL'
+                SELECT COALESCE(MAX(`live_epoch`), 0) FROM `content_layout_revision` WHERE `live_content_layout_id` = :layoutId
+                SQL,
+            ['layoutId' => Uuid::fromHexToBytes($layoutId)],
         );
     }
 
@@ -233,7 +262,7 @@ readonly class LayoutRevisionStore
                 self::REVISION_SELECT . <<<'SQL'
                      FROM `content_layout_revision`
                     WHERE `content_layout_id` = :layoutId AND `last_live_at` IS NOT NULL
-                    ORDER BY `last_live_at` DESC, `id` DESC
+                    ORDER BY `live_sequence` DESC, `last_live_at` DESC, `id` DESC
                     SQL,
                 ['layoutId' => Uuid::fromHexToBytes($layoutId)],
             ),
@@ -329,8 +358,8 @@ readonly class LayoutRevisionStore
     {
         $this->connection->executeStatement(
             <<<'SQL'
-                INSERT INTO `content_layout_draft` (`id`, `content_layout_id`, `name`, `created_by_id`, `base_revision_id`, `head_revision_id`, `live_at_open_revision_id`, `created_at`, `updated_at`)
-                VALUES (:id, :layoutId, :name, :createdBy, :base, :head, :liveAtOpen, :createdAt, :updatedAt)
+                INSERT INTO `content_layout_draft` (`id`, `content_layout_id`, `name`, `created_by_id`, `base_revision_id`, `head_revision_id`, `live_at_open_revision_id`, `live_epoch_at_open`, `created_at`, `updated_at`)
+                VALUES (:id, :layoutId, :name, :createdBy, :base, :head, :liveAtOpen, :liveEpochAtOpen, :createdAt, :updatedAt)
                 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `head_revision_id` = VALUES(`head_revision_id`), `updated_at` = VALUES(`updated_at`)
                 SQL,
             [
@@ -341,6 +370,7 @@ readonly class LayoutRevisionStore
                 'base' => Uuid::fromHexToBytes($draft->base),
                 'head' => Uuid::fromHexToBytes($draft->head),
                 'liveAtOpen' => Uuid::fromHexToBytes($draft->liveAtOpen),
+                'liveEpochAtOpen' => $draft->liveEpochAtOpen,
                 'createdAt' => $draft->createdAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 'updatedAt' => $draft->updatedAt->format(Defaults::STORAGE_DATE_TIME_FORMAT),
             ],
@@ -407,6 +437,7 @@ readonly class LayoutRevisionStore
             $row['published_at'] !== null ? $this->date((string) $row['published_at']) : null,
             $row['published_by_id'] !== null ? (string) $row['published_by_id'] : null,
             $row['last_live_at'] !== null ? $this->date((string) $row['last_live_at']) : null,
+            $row['live_sequence'] !== null ? (int) $row['live_sequence'] : null,
         );
     }
 
@@ -421,6 +452,7 @@ readonly class LayoutRevisionStore
             (string) $row['base'],
             (string) $row['head'],
             (string) $row['live_at_open'],
+            (int) $row['live_epoch_at_open'],
             $this->date((string) $row['created_at']),
             $row['created_by_id'] !== null ? (string) $row['created_by_id'] : null,
             $this->date((string) $row['updated_at']),

@@ -6,9 +6,9 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * An immutable saved state of a layout. Its tree lives in its own row and is read only where a caller needs
- * it, see {@see LayoutRevisionStore::tree()}. `publishedAt` and `publishedBy` describe the first time it went
- * live and `lastLiveAt` the latest, `null` if never; `publishedBy` is also `null` for a layout write that
- * bypassed publishing.
+ * it, see {@see LayoutRevisionStore::tree()}. `publishedAt` and `publishedBy` describe the first draft publication
+ * that put it live, `null` for a state only ever live through a write that bypassed publishing. `lastLiveAt` and
+ * `liveSequence` describe the latest time it went live, the sequence ordering the live moves of one layout.
  *
  * @internal
  *
@@ -27,6 +27,7 @@ final readonly class LayoutRevision
         public ?\DateTimeImmutable $publishedAt = null,
         public ?string $publishedBy = null,
         public ?\DateTimeImmutable $lastLiveAt = null,
+        public ?int $liveSequence = null,
     ) {
     }
 }

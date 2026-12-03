@@ -38,15 +38,16 @@ A new draft starts at the live revision, or at `fromRevisionId` to roll back.
 `published-revisions` lists the revisions a rollback can start from as `{id, live, createdAt, createdById, publishedAt, publishedById, lastLiveAt}`.
 Like the draft reads it takes no lock, so a layout write that bypassed publishing is listed only after the next draft write adopts it.
 Publishing writes the draft head to the live layout through the DAL, which enforces resolvability, and removes the draft.
-If the live revision changed since the draft was opened, publishing is a `409` `LAYOUT_PUBLISH_CONFLICT` unless live only moved forward and the draft contains it.
-Another draft or a direct layout write that went live in the meantime therefore conflicts, and so does a rollback, although every newer draft descends from the restored revision.
+Publishing is a `409` `LAYOUT_PUBLISH_CONFLICT` once a rollback happened since the draft was opened, or when the live revision changed and did not only move forward into the draft.
+Another draft or a direct layout write that went live in the meantime therefore conflicts, and so does any rollback, even one back to the revision the draft was opened at.
 A draft branched from another draft's head can be published after that draft,
 unless the write gate changed that draft's head on publishing it, for example by seeding a type default added since the edit.
 The client reopens a draft from the new live state or discards it; publishing never replaces a live state the draft has not seen.
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#draft-routes).
 
 Every draft edit stores the full tree as a new revision, and every edit, publish and discard then compacts the layout's history.
-It keeps the live revision, the 20 most recently live revisions and each open draft's base, head and live-at-open revision, and deletes every other.
+It keeps the live revision, the 20 latest entries of the live history and each open draft's base, head and live-at-open revision, and deletes every other.
+Of consecutive live states no draft published, only the latest is an entry, so layout writes that bypass publishing never push a publication out of the history.
 A revision restored by a rollback counts from the rollback, not from its first publication.
 A draft therefore holds only its head, and a published draft leaves only the published state.
 Each surviving revision is re-parented onto its nearest surviving ancestor, so the publish rule above judges the same ancestry as before.

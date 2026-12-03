@@ -78,14 +78,14 @@
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
                     },
                     "publishedAt": {
-                        "type": "string",
+                        "type": ["string", "null"],
                         "format": "date-time",
-                        "description": "The first time the revision went live.",
+                        "description": "The first time a draft publication put the revision live, `null` when it was only ever live through a layout write that bypassed publishing.",
                         "example": "2026-06-22T10:05:00+00:00"
                     },
                     "publishedById": {
                         "type": ["string", "null"],
-                        "description": "Id of the admin user who first published the revision, `null` when an integration, the system or a layout write that bypassed publishing did, or the user was deleted.",
+                        "description": "Id of the admin user whose draft publication first put the revision live, `null` when it was never published through a draft, an integration or the system published it, or the user was deleted.",
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
                     },
                     "lastLiveAt": {

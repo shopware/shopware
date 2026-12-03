@@ -19,8 +19,8 @@ use Shopware\Core\Migration\V6_7\Migration1793099454AddContentLayoutRevisionTabl
 class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
 {
     private const TABLES = [
-        'content_layout_revision' => ['id', 'content_layout_id', 'parent_id', 'layout', 'created_by_id', 'published_at', 'published_by_id', 'last_live_at', 'live_content_layout_id', 'created_at'],
-        'content_layout_draft' => ['id', 'content_layout_id', 'name', 'created_by_id', 'base_revision_id', 'head_revision_id', 'live_at_open_revision_id', 'created_at', 'updated_at'],
+        'content_layout_revision' => ['id', 'content_layout_id', 'parent_id', 'layout', 'created_by_id', 'published_at', 'published_by_id', 'last_live_at', 'live_sequence', 'live_epoch', 'live_content_layout_id', 'created_at'],
+        'content_layout_draft' => ['id', 'content_layout_id', 'name', 'created_by_id', 'base_revision_id', 'head_revision_id', 'live_at_open_revision_id', 'live_epoch_at_open', 'created_at', 'updated_at'],
     ];
 
     private Connection $connection;
@@ -37,60 +37,70 @@ class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
 
     public function testUpdateCreatesTheTablesAndIsIdempotent(): void
     {
-        foreach (array_keys(self::TABLES) as $table) {
-            $this->connection->executeStatement('DROP TABLE IF EXISTS `' . $table . '`');
-        }
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+            $migration->update($this->connection);
 
-        $migration = new Migration1793099454AddContentLayoutRevisionTables();
-        $migration->update($this->connection);
-        $migration->update($this->connection);
+            foreach (self::TABLES as $table => $columns) {
+                static::assertSame(
+                    $columns,
+                    array_map(static fn (Column $column): string => $column->name, TableHelper::getTable($this->connection, $table)->columns),
+                    $table,
+                );
+            }
+        });
+    }
 
-        foreach (self::TABLES as $table => $columns) {
-            static::assertTrue(TableHelper::tableExists($this->connection, $table), $table);
+    public function testTheLiveKeyAllowsOneLiveRevisionPerLayout(): void
+    {
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+
             static::assertSame(
-                $columns,
-                array_map(static fn (Column $column): string => $column->name, TableHelper::getTable($this->connection, $table)->columns),
-                $table,
+                'UNIQUE',
+                TableHelper::getIndexOfTable($this->connection, 'content_layout_revision', 'uniq.content_layout_revision.live_content_layout_id')->type,
             );
-        }
+        });
     }
 
-    public function testAuthorColumnsAreSetToNullWhenTheUserIsDeleted(): void
+    public function testEachAuthorKeyIsAttachedToItsColumnAndSetToNullWhenTheUserIsDeleted(): void
     {
-        foreach (array_keys(self::TABLES) as $table) {
-            $this->connection->executeStatement('DROP TABLE IF EXISTS `' . $table . '`');
-        }
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
 
-        (new Migration1793099454AddContentLayoutRevisionTables())->update($this->connection);
+            $keys = $this->connection->fetchAllAssociative(
+                'SELECT `usage`.`CONSTRAINT_NAME` AS `name`, `usage`.`COLUMN_NAME` AS `column`, `rule`.`DELETE_RULE` AS `onDelete`
+                    FROM information_schema.KEY_COLUMN_USAGE `usage`
+                    INNER JOIN information_schema.REFERENTIAL_CONSTRAINTS `rule`
+                        ON `rule`.`CONSTRAINT_SCHEMA` = `usage`.`CONSTRAINT_SCHEMA` AND `rule`.`CONSTRAINT_NAME` = `usage`.`CONSTRAINT_NAME`
+                    WHERE `usage`.`CONSTRAINT_SCHEMA` = DATABASE() AND `usage`.`REFERENCED_TABLE_NAME` = \'user\'
+                        AND `usage`.`TABLE_NAME` IN (\'content_layout_revision\', \'content_layout_draft\')
+                    ORDER BY `usage`.`CONSTRAINT_NAME`',
+            );
 
-        $rules = $this->connection->fetchAllKeyValue(
-            'SELECT CONSTRAINT_NAME, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS
-                WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = \'user\' AND TABLE_NAME IN (\'content_layout_revision\', \'content_layout_draft\')
-                ORDER BY CONSTRAINT_NAME',
-        );
-
-        static::assertSame([
-            'fk.content_layout_draft.created_by_id' => 'SET NULL',
-            'fk.content_layout_revision.created_by_id' => 'SET NULL',
-            'fk.content_layout_revision.published_by_id' => 'SET NULL',
-        ], $rules);
+            static::assertSame([
+                ['name' => 'fk.content_layout_draft.created_by_id', 'column' => 'created_by_id', 'onDelete' => 'SET NULL'],
+                ['name' => 'fk.content_layout_revision.created_by_id', 'column' => 'created_by_id', 'onDelete' => 'SET NULL'],
+                ['name' => 'fk.content_layout_revision.published_by_id', 'column' => 'published_by_id', 'onDelete' => 'SET NULL'],
+            ], $keys);
+        });
     }
 
-    public function testUpdateDestructiveDropsTheSupersededStorage(): void
+    /**
+     * @param \Closure(Migration1793099454AddContentLayoutRevisionTables): void $test
+     */
+    private function recreatingTheTables(\Closure $test): void
     {
-        if (!TableHelper::columnExists($this->connection, 'content_layout', 'revisions')) {
-            $this->connection->executeStatement('ALTER TABLE `content_layout` ADD COLUMN `revisions` JSON NULL');
-        }
-        foreach (['content_layout_publication', 'content_layout_branch'] as $table) {
-            $this->connection->executeStatement('CREATE TABLE IF NOT EXISTS `' . $table . '` (`id` BINARY(16) NOT NULL PRIMARY KEY)');
-        }
-
         $migration = new Migration1793099454AddContentLayoutRevisionTables();
-        $migration->updateDestructive($this->connection);
-        $migration->updateDestructive($this->connection);
 
-        static::assertFalse(TableHelper::columnExists($this->connection, 'content_layout', 'revisions'));
-        static::assertFalse(TableHelper::tableExists($this->connection, 'content_layout_publication'));
-        static::assertFalse(TableHelper::tableExists($this->connection, 'content_layout_branch'));
+        try {
+            foreach (array_keys(self::TABLES) as $table) {
+                $this->connection->executeStatement('DROP TABLE IF EXISTS `' . $table . '`');
+            }
+
+            $test($migration);
+        } finally {
+            $migration->update($this->connection);
+        }
     }
 }

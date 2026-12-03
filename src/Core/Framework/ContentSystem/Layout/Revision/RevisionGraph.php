@@ -43,19 +43,29 @@ final readonly class RevisionGraph
     /**
      * Keeps the live revision, the `$publishedKept` most recently live ones and each draft's base, head and
      * live-at-open revision, and deletes every other. Ranking by the last time live rather than the first keeps a
-     * revision restored by a rollback, so the publish after it can be undone. Each survivor is re-parented onto its
-     * nearest surviving ancestor, which keeps ancestry among the survivors exactly as it was: the publish rule reads
-     * only survivors.
+     * revision restored by a rollback, so the publish after it can be undone. Of consecutive live states no draft
+     * published, only the latest counts, so writes that bypass publishing never push a publication out of the
+     * history. Each survivor is re-parented onto its nearest surviving ancestor, which keeps ancestry among the
+     * survivors exactly as it was: the publish rule reads only survivors.
      *
      * @return array{delete: list<string>, reparent: array<string, string|null>}
      */
     public function compaction(int $publishedKept): array
     {
-        $published = array_values(array_filter($this->revisions, static fn (LayoutRevision $revision): bool => $revision->lastLiveAt !== null));
-        usort($published, static fn (LayoutRevision $a, LayoutRevision $b): int => [$b->lastLiveAt, $b->id] <=> [$a->lastLiveAt, $a->id]);
+        $everLive = array_values(array_filter($this->revisions, static fn (LayoutRevision $revision): bool => $revision->lastLiveAt !== null));
+        usort($everLive, static fn (LayoutRevision $a, LayoutRevision $b): int => [$b->liveSequence, $b->lastLiveAt, $b->id] <=> [$a->liveSequence, $a->lastLiveAt, $a->id]);
+
+        $history = [];
+        foreach ($everLive as $index => $revision) {
+            $successor = $everLive[$index - 1] ?? null;
+            if ($revision->publishedAt === null && $successor !== null && $successor->publishedAt === null) {
+                continue;
+            }
+            $history[] = $revision;
+        }
 
         $kept = [$this->live => true];
-        foreach (\array_slice($published, 0, $publishedKept) as $revision) {
+        foreach (\array_slice($history, 0, $publishedKept) as $revision) {
             $kept[$revision->id] = true;
         }
         foreach ($this->drafts as $draft) {

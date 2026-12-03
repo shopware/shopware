@@ -34,6 +34,8 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                 `published_at` DATETIME(3) NULL,
                 `published_by_id` BINARY(16) NULL,
                 `last_live_at` DATETIME(3) NULL,
+                `live_sequence` INT UNSIGNED NULL,
+                `live_epoch` INT UNSIGNED NULL,
                 `live_content_layout_id` BINARY(16) NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 PRIMARY KEY (`id`),
@@ -61,6 +63,7 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                 `base_revision_id` BINARY(16) NOT NULL,
                 `head_revision_id` BINARY(16) NOT NULL,
                 `live_at_open_revision_id` BINARY(16) NOT NULL,
+                `live_epoch_at_open` INT UNSIGNED NOT NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NOT NULL,
                 PRIMARY KEY (`id`),
@@ -73,13 +76,5 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                     ON DELETE SET NULL ON UPDATE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ');
-    }
-
-    public function updateDestructive(Connection $connection): void
-    {
-        // Storage of earlier iterations of this feature, which never shipped.
-        $this->dropColumnIfExists($connection, 'content_layout', 'revisions');
-        $this->dropTableIfExists($connection, 'content_layout_publication');
-        $this->dropTableIfExists($connection, 'content_layout_branch');
     }
 }

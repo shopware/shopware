@@ -80,7 +80,7 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
         ({ wrapper } = await createWrapper());
 
         products.forEach(({ id }) => {
-            expect(openInStorefrontAction(wrapper, id).text()).toBe('sw-product.detail.buttonOpenInStorefront');
+            expect(openInStorefrontAction(wrapper, id).text()).toBe('sw-product.list.contextMenuOpenInStorefront');
         });
     });
 

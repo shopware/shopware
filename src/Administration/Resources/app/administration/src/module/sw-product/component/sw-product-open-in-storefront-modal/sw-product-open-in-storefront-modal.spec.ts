@@ -61,7 +61,6 @@ async function createWrapper({
         }),
         search: jest.fn(() => languageSearch),
         get: jest.fn(loadSavedProduct),
-        hasChanges: jest.fn().mockReturnValue(hasUnsavedChanges),
     };
     const systemConfigApiService = {
         getValues: jest.fn().mockResolvedValue({ 'core.listing.hideCloseoutProductsWhenOutOfStock': hideCloseoutProducts }),
@@ -72,6 +71,7 @@ async function createWrapper({
             product: entity({ id: 'product-id', active: true, childCount: 0, ...product }, productDraft),
             parentProduct: parentProduct && entity({ id: 'parent-id', ...parentProduct }, parentProductDraft),
             productName: 'Shirt',
+            hasUnsavedChanges,
         },
         global: {
             stubs: {
@@ -330,9 +330,8 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal', () =
     it.each([true, false])(
         'warns that the Storefront shows the saved state only when there are unsaved changes (%s)',
         async (hasUnsavedChanges) => {
-            const { wrapper, repository } = await createWrapper({ hasUnsavedChanges });
+            const { wrapper } = await createWrapper({ hasUnsavedChanges });
 
-            expect(repository.hasChanges).toHaveBeenCalledWith(expect.objectContaining({ id: 'product-id' }));
             expect(wrapper.find('.sw-product-open-in-storefront-modal__unsaved-changes').exists()).toBe(hasUnsavedChanges);
         },
     );

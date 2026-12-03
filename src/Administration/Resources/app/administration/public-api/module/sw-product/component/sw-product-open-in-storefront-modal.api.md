@@ -18,6 +18,7 @@ inject
   systemConfigApiService  [private]
 
 props
+  hasUnsavedChanges?: boolean  default=false  [private]
   parentProduct?: Entity<'product'> | null  default=null  [private]
   product: Entity<'product'>  [private]
   productName: string  [private]
@@ -32,7 +33,6 @@ data
   selectedSalesChannelId: any  [private]
 
 computed
-  hasUnsavedChanges: boolean  [private]
   invalidDomainUrls: string[]  [private]
   isProductActive: boolean  [private]
   languageRepository: RepositoryType<'language'>  [private]
@@ -49,9 +49,9 @@ methods
   getFailingReasons(productUrls: ProductStorefrontUrls | null, stockReason: StockReason | null): FailingReason[]  [private]
   isSoldOutClearanceSale(): Promise<boolean>  [private]
   loadLanguageNames(domains: ProductStorefrontUrls['domains']): Promise<Record<string, string>>  [private]
-  loadSalesChannels(): Promise<void>  [private]
   loadSelectedSalesChannel(isCancelled: () => boolean): Promise<void>  [private]
   loadStockReason(salesChannelId: string): Promise<StockReason | null>  [private]
+  loadStorefronts(): Promise<void>  [private]
   onLoadError(error: unknown, isCancelled: () => boolean): void  [private]
   onModalRootChange(isOpen: boolean): void  [private]
 

@@ -299,6 +299,15 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.find('.sw-order-detail__manual-order-label').exists()).toBeTruthy();
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should not pass the deprecated isSaveSuccessful prop to the order views', async () => {
+        wrapper = await createWrapper();
+        Shopware.Store.get('swOrderDetail').order = { orderNumber: 1 };
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'router-view' }).attributes()).not.toHaveProperty('is-save-successful');
+    });
+
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-tabs branch.
     it.deprecated('v6.8.0.0')('should render the fallback tabs branch', async () => {
         wrapper = await createWrapper();

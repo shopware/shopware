@@ -887,6 +887,7 @@
         "lineItemDimensionHeightRule": "Item with height",
         "lineItemDimensionLengthRule": "Item with length",
         "lineItemDimensionLongestAndGirthRule": "Item with longest side and girth",
+        "lineItemDimensionLongestAndShortestRule": "Item with longest and shortest side",
         "lineItemDimensionWeightRule": "Item with weight",
         "lineItemDimensionVolumeRule": "Item with volume",
         "lineItemListPriceRule": "Item with list price",

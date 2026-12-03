@@ -887,6 +887,7 @@
         "lineItemDimensionHeightRule": "Position mit Höhe",
         "lineItemDimensionLengthRule": "Position mit Länge",
         "lineItemDimensionLongestAndGirthRule": "Position mit längster Seite und Gurtmaß",
+        "lineItemDimensionLongestAndShortestRule": "Position mit längster und kürzester Seite",
         "lineItemDimensionWeightRule": "Position mit Gewicht",
         "lineItemDimensionVolumeRule": "Position mit Volumen",
         "lineItemListPriceRule": "Position mit Streichpreis",

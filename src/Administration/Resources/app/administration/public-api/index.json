@@ -17241,6 +17241,10 @@
             "file": "core/service/api/sso-invitation.service",
             "visibility": "public"
         },
+        "ssoReauthService": {
+            "file": "core/service/sso-reauth.service",
+            "visibility": "private"
+        },
         "ssoSettingsService": {
             "file": "core/service/api/sso-settings.service",
             "visibility": "public"
@@ -17311,6 +17315,10 @@
         },
         "userValidationService": {
             "file": "core/service/api/user-validation.api.service",
+            "visibility": "public"
+        },
+        "userVerificationService": {
+            "file": "core/service/user-verification.service",
             "visibility": "public"
         },
         "validationApiService": {
@@ -17493,6 +17501,10 @@
         },
         "topBarButton": {
             "file": "app/store/topbar-button.store",
+            "visibility": "private"
+        },
+        "userVerification": {
+            "file": "app/store/user-verification.store",
             "visibility": "private"
         },
         "whatsNew": {

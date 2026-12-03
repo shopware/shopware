@@ -157,6 +157,22 @@ class McpWritePayloadValidatorTest extends TestCase
         static::assertSame(['reason' => McpWritePayloadValidator::REASON_TIMESTAMP], $error->details);
     }
 
+    public function testACreatedAtIsRejectedOnASecondRecordWithTheIdOfAnEarlierOne(): void
+    {
+        $id = Uuid::randomHex();
+
+        // The DAL creates the first record and updates the second one, which drops its `createdAt`.
+        $error = $this->validator([])->validate($this->product(), [
+            ['id' => $id, 'createdAt' => '2026-01-01T00:00:00+00:00'],
+            ['id' => strtoupper($id), 'createdAt' => '2026-01-01T00:00:00+00:00'],
+        ], $this->userContext());
+
+        static::assertNotNull($error);
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
+        static::assertSame('/createdAt', $error->pointer);
+        static::assertSame(1, $error->recordIndex);
+    }
+
     public function testTheExistenceOfTheRecordsIsLookedUpOnceAndOnlyForACreatedAt(): void
     {
         $repository = $this->createMock(EntityRepository::class);

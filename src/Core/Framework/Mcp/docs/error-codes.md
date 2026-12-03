@@ -80,14 +80,14 @@ A field is `read_only_field` when:
 - `write_protected`: it is write-protected and the scope the tool writes with is not one of its allowed scopes. The tool writes with the scope of the request, which is `user`, so a field that only the `system` scope may set is rejected, as the DAL would reject it.
 - `computed`: the indexer or an external system fills it.
 - `runtime`: an event subscriber fills it when the entity is read.
-- `timestamp`: it is `updatedAt`, which the DAL sets itself, or the `createdAt` of a record that already exists or of a nested record. The DAL drops it there. The `createdAt` of a top-level record that the write creates is accepted and stored.
+- `timestamp`: it is `updatedAt`, which the DAL sets itself, or the `createdAt` of a record that already exists, of a nested record, or of a record whose id an earlier record of the same write already carries. The DAL drops it there. The `createdAt` of a top-level record that the write creates is accepted and stored.
 
 Every failure of the payload is reported, so the agent can fix all of them in one go; see below.
 
 ## Several failures in one write
 
 A write that fails for several fields or records returns one error with the code `write_failed`.
-Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`:
+Every failure is listed under `details.violations`, each with its own `code`, `message`, `pointer` and `recordIndex`, and the scalar entries of the details of that failure, such as `suggestion` of an `unknown_field` or `reason` of a `read_only_field`:
 
 ```json
 {

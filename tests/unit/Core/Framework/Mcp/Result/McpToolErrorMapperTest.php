@@ -345,13 +345,13 @@ class McpToolErrorMapperTest extends TestCase
         static::assertSame('record 2, /a: Unknown field.', $single->message);
         static::assertSame(['suggestion' => 'b'], $single->details);
 
-        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3)]);
+        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3, ['reason' => 'timestamp', 'nested' => ['a' => 1]])]);
 
         static::assertSame(McpToolError::WRITE_FAILED, $combined->code);
         static::assertSame(
             [
-                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2],
-                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3],
+                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp'],
             ],
             $combined->details['violations'],
         );

@@ -280,8 +280,8 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::WRITE_FAILED, $result->error?->code);
         static::assertSame([
-            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'operation' => 'first'],
-            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 1, 'operation' => 'second'],
+            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'suggestion' => 'name', 'operation' => 'first'],
+            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 1, 'suggestion' => 'name', 'operation' => 'second'],
         ], array_map(
             static fn (array $violation): array => array_diff_key($violation, ['message' => true]),
             $result->error->details['violations'],

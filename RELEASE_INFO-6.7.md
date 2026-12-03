@@ -189,6 +189,14 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+### Expired sales channel contexts are deleted through an index
+
+`sales_channel_api_context` gains an index on `updated_at`, used by the `sales_channel_context.cleanup` scheduled task.
+Without it, the task scanned and locked the whole table, and storefront requests that write their context waited until it finished.
+On large tables, the migration that adds the index can take several minutes.
+MySQL and MariaDB build it online, without blocking writes.
+If your project already added an index on `updated_at` under a different name, drop one of the two after the update.
+
 ## API
 
 ### Guest order lookup and document downloads accept internationalized email domains

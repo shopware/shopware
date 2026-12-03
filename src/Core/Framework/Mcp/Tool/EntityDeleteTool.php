@@ -95,7 +95,7 @@ class EntityDeleteTool extends McpToolResponse
         }
 
         if ($notFound !== [] && \count($notFound) >= $requested) {
-            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)));
+            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)), McpToolError::NOT_FOUND);
         }
 
         $meta = ['dryRun' => $dryRun];

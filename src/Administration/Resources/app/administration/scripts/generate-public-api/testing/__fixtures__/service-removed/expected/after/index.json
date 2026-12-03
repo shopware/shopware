@@ -1,0 +1,18 @@
+{
+    "components": {},
+    "services": {
+        "exampleImportService": {
+            "file": "app/service/example-import.service",
+            "visibility": "public"
+        }
+    },
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

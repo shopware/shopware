@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { deprecations } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -99,7 +99,6 @@ const createWrapper = async (stubOverrides = {}, priceGroupOverrides = {}) => {
 
 describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matrix', () => {
     beforeEach(async () => {
-        allowDeprecation('sw-settings-shipping-price-matrix.shippingRuleFilterCriteria is deprecated');
         Shopware.Store.get('swShippingDetail').shippingMethod = {
             id: 'shippingMethodId',
             taxType: 'auto',
@@ -114,6 +113,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
 
     afterEach(() => {
         wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+        Shopware.Component.getOverrideRegistry().delete('sw-settings-shipping-price-matrix');
     });
 
     it('should not add conditions association', async () => {
@@ -124,51 +124,90 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         const ruleFilterCriteria = wrapper
             .findComponent('.sw-settings-shipping-price-matrix__top-container-rule-select')
             .props('ruleFilter');
-        const shippingRuleFilterCriteria = wrapper
+        const calculationRuleFilterCriteria = wrapper
             .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
             .props('ruleFilter');
 
         expect(ruleFilterCriteria.hasAssociation('conditions')).toBeFalsy();
-        expect(shippingRuleFilterCriteria.hasAssociation('conditions')).toBeFalsy();
+        expect(calculationRuleFilterCriteria.hasAssociation('conditions')).toBeFalsy();
     });
 
-    // @deprecated tag:v6.8.0 - The test will be removed with the shippingRuleFilterCriteria shipping option.
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy shipping rule type.
+    /**
+     * Selecting a price rule in the shipping price matrix loaded forever because the filter excluded it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/7428
+     */
     it.deprecated('v6.8.0.0')('should have price and deprecated shipping filter option', async () => {
         const wrapper = await createWrapper(
             {},
             { calculation: null, prices: [{ id: 'rule-price', calculationRuleId: 'rule-id', currencyPrice: null }] },
         );
-        const shippingRuleFilterCriteria = wrapper
+        const calculationRuleFilterCriteria = wrapper
             .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
             .props('ruleFilter');
 
-        expect(shippingRuleFilterCriteria.filters[0].queries).toHaveLength(3);
-        expect(shippingRuleFilterCriteria.filters[0].queries[0].value).toBe('shipping');
-        expect(shippingRuleFilterCriteria.filters[0].queries[1].value).toBe('price');
-        expect(shippingRuleFilterCriteria.filters[0].queries[2].value).toBeNull();
+        expect(calculationRuleFilterCriteria.filters[0].queries).toHaveLength(3);
+        expect(calculationRuleFilterCriteria.filters[0].queries[0].value).toBe('shipping');
+        expect(calculationRuleFilterCriteria.filters[0].queries[1].value).toBe('price');
+        expect(calculationRuleFilterCriteria.filters[0].queries[2].value).toBeNull();
+        expect(deprecations).not.toHaveTriggered(
+            'sw-settings-shipping-price-matrix.shippingRuleFilterCriteria is deprecated',
+        );
     });
 
+    // @deprecated tag:v6.8.0 - The test will be removed with the shippingRuleFilterCriteria computed.
+    it.deprecated('v6.8.0.0')(
+        'should pass an override of shippingRuleFilterCriteria to the calculation rule select',
+        async () => {
+            const overriddenCriteria = new Shopware.Data.Criteria(1, 5);
+            Shopware.Component.override('sw-settings-shipping-price-matrix', {
+                computed: {
+                    shippingRuleFilterCriteria() {
+                        return overriddenCriteria;
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper(
+                {},
+                { calculation: null, prices: [{ id: 'rule-price', calculationRuleId: 'rule-id', currencyPrice: null }] },
+            );
+
+            expect(
+                wrapper
+                    .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
+                    .props('ruleFilter'),
+            ).toBe(overriddenCriteria);
+        },
+    );
+
+    /**
+     * Selecting a price rule in the shipping price matrix loaded forever because the filter excluded it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/7428
+     */
     it.activeFeatureFlags(['v6.8.0.0'])('should have price filter option', async () => {
-        // Where the test itself activates the major, the guard logs the baselined deprecation instead of recording it.
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         const wrapper = await createWrapper(
             {},
             { calculation: null, prices: [{ id: 'rule-price', calculationRuleId: 'rule-id', currencyPrice: null }] },
         );
-
-        // shippingRuleFilterCriteria is deprecated and will be removed. Use ruleFilterCriteria instead
-        const shippingRuleFilterCriteria = wrapper
+        const calculationRuleFilterCriteria = wrapper
             .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
             .props('ruleFilter');
 
-        error.mock.calls.forEach(([label, message]) => {
-            expect(label).toBe('[Deprecation]');
-            expect(message).toContain('sw-settings-shipping-price-matrix.shippingRuleFilterCriteria is deprecated');
-        });
+        expect(calculationRuleFilterCriteria.filters[0].queries).toHaveLength(2);
+        expect(calculationRuleFilterCriteria.filters[0].queries[0].value).toBe('price');
+        expect(calculationRuleFilterCriteria.filters[0].queries[1].value).toBeNull();
+    });
 
-        expect(shippingRuleFilterCriteria.filters[0].queries).toHaveLength(2);
-        expect(shippingRuleFilterCriteria.filters[0].queries[0].value).toBe('price');
-        expect(shippingRuleFilterCriteria.filters[0].queries[1].value).toBeNull();
+    // @deprecated tag:v6.8.0 - The test will be removed with the shippingRuleFilterCriteria computed.
+    it.deprecated('v6.8.0.0')('should report reading shippingRuleFilterCriteria directly', async () => {
+        const wrapper = await createWrapper();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the computed directly is what reports it
+        expect(wrapper.vm.shippingRuleFilterCriteria.filters[0].queries[0].value).toBe('shipping');
+        expect(deprecations).toHaveTriggered('sw-settings-shipping-price-matrix.shippingRuleFilterCriteria is deprecated');
     });
 
     it('should show all prices', async () => {
@@ -190,6 +229,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
             wrapper = await createWrapper();
         });
 
+        /**
+         * Deleting the first rule-based shipping price threw a TypeError.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/22132
+         */
         it.each([
             [false, 0],
             [true, 0],
@@ -247,6 +291,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
     });
 
     describe('linked gross/net prices', () => {
+        /**
+         * The shipping price matrix never calculated the linked net price, leaving it at 0.00.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/19521
+         */
         it('should expose the fixed tax rate so linked prices can be calculated', async () => {
             const wrapper = await createWrapper();
             const shippingMethod = Shopware.Store.get('swShippingDetail').shippingMethod;
@@ -338,6 +387,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
             ]);
         });
 
+        /**
+         * The shipping price matrix never calculated the linked net price, leaving it at 0.00.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/19521
+         */
         it('should render a linkable price field per currency wired to the tax rate', async () => {
             const shippingMethod = Shopware.Store.get('swShippingDetail').shippingMethod;
             shippingMethod.taxType = 'fixed';

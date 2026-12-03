@@ -403,6 +403,7 @@ class TranslationArchiveLoaderTest extends TestCase
                 $this->shopwareVersion,
                 releasePackageEnforced: true,
                 systemConfigService: new StaticSystemConfigService(),
+                filesystem: $this->translationWriter,
             ),
         );
     }

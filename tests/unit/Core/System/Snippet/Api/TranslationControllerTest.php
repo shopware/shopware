@@ -4,6 +4,8 @@ namespace Shopware\Tests\Unit\Core\System\Snippet\Api;
 
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Uri;
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -434,6 +436,7 @@ class TranslationControllerTest extends TestCase
                 $shopwareVersion,
                 $releasePackageEnforced,
                 $this->systemConfigService,
+                new Filesystem(new InMemoryFilesystemAdapter()),
             ),
         );
     }

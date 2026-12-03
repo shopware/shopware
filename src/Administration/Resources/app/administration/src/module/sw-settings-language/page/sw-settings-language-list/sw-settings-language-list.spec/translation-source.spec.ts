@@ -82,9 +82,9 @@ async function createWrapper(source: TranslationSource, { privileges = ['languag
 function notificationMessages(): string[] {
     const store = Shopware.Store.get('notification');
 
-    return [...Object.values(store.notifications), ...Object.values(store.growlNotifications)].map(
-        (notification) => notification.message,
-    );
+    return [...Object.values(store.notifications), ...Object.values(store.growlNotifications)]
+        .map((notification) => notification.message)
+        .filter((message): message is string => typeof message === 'string');
 }
 
 describe('module/sw-settings-language/page/sw-settings-language-list translation source', () => {

@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Controller\FinishController;
 use Shopware\Core\Installer\Finish\SystemLocker;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -97,7 +98,41 @@ class FinishControllerTest extends TestCase
         static::assertSame('bearerAuth', $cookies[0]->getName());
     }
 
+    public function testFinishUsesDefaultAdminPathForRedirectAndCookiePathWithMajorFlagActive(): void
+    {
+        $this->assertFinishUsesAdminPath('admin');
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testFinishUsesCustomAdminPathNameForRedirectAndCookiePath(): void
+    {
+        $this->assertFinishUsesAdminPath('custom-admin');
+    }
+
+    public function testFinishIgnoresTransferException(): void
+    {
+        $this->systemLocker
+            ->expects($this->once())
+            ->method('lock');
+
+        $client = new Client(['handler' => new MockHandler([new TransferException()])]);
+
+        $session = new Session(new MockArraySessionStorage());
+        $session->set('ADMIN_USER', [
+            'username' => 'admin',
+            'password' => 'secret',
+        ]);
+
+        $request = new Request();
+        $request->setSession($session);
+
+        $response = $this->createController($client)->finish($request);
+
+        static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
+        static::assertCount(0, $response->headers->getCookies());
+    }
+
+    private function assertFinishUsesAdminPath(string $expectedPath): void
     {
         $this->systemLocker
             ->expects($this->once())
@@ -124,35 +159,12 @@ class FinishControllerTest extends TestCase
 
         $response = $controller->finish($request);
 
-        static::assertSame('https://example.com/shop/custom-admin', $response->headers->get('Location'));
+        static::assertSame('https://example.com/shop/' . $expectedPath, $response->headers->get('Location'));
 
         $cookies = $response->headers->getCookies();
         static::assertCount(1, $cookies);
 
-        static::assertSame('/shop/custom-admin', $cookies[0]->getPath());
-    }
-
-    public function testFinishIgnoresTransferException(): void
-    {
-        $this->systemLocker
-            ->expects($this->once())
-            ->method('lock');
-
-        $client = new Client(['handler' => new MockHandler([new TransferException()])]);
-
-        $session = new Session(new MockArraySessionStorage());
-        $session->set('ADMIN_USER', [
-            'username' => 'admin',
-            'password' => 'secret',
-        ]);
-
-        $request = new Request();
-        $request->setSession($session);
-
-        $response = $this->createController($client)->finish($request);
-
-        static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
-        static::assertCount(0, $response->headers->getCookies());
+        static::assertSame('/shop/' . $expectedPath, $cookies[0]->getPath());
     }
 
     private function createController(

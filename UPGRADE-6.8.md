@@ -1762,6 +1762,12 @@ Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscripti
 
 # Administration
 
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
+
 ## Jest helper `test/_helper_/majorFeatureFlags` removed
 
 Extension Jest setups that require `src/Administration/Resources/app/administration/test/_helper_/majorFeatureFlags` to activate the major feature flags should run on the Jest harness of the extension tooling instead.

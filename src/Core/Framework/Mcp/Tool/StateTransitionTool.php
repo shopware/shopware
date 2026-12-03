@@ -326,7 +326,7 @@ class StateTransitionTool extends McpToolResponse
      */
     private function currentState(array $item, Context $context): ?string
     {
-        $record = $this->registry->getRepository($item['entity'])->search(new Criteria([$item['id']]), $context)->first();
+        $record = $this->registry->getRepository($item['entity'])->search(new Criteria([$item['id']]), $context)->getEntities()->first();
 
         if ($record === null) {
             return null;
@@ -337,7 +337,7 @@ class StateTransitionTool extends McpToolResponse
             return 'unknown';
         }
 
-        $state = $this->registry->getRepository('state_machine_state')->search(new Criteria([$stateId]), $context)->first();
+        $state = $this->registry->getRepository('state_machine_state')->search(new Criteria([$stateId]), $context)->getEntities()->first();
 
         return $state instanceof StateMachineStateEntity ? $state->getTechnicalName() : 'unknown';
     }

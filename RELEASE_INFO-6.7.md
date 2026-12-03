@@ -617,6 +617,8 @@ A new or refreshed access token continues in the same bucket, and all MCP client
 An integration has one bucket, whichever user it acts for with `sw-app-user-id`.
 Clients that requested a new token to get a fresh limit are throttled sooner.
 Requests without a known user or integration are still counted per client IP.
+The stateless protocol era is not affected.
+On `/store-api/_mcp`, a `DELETE` of an unknown session now gets `404` instead of `200`.
 
 ### MCP entity reads return inherited values of variants
 
@@ -625,8 +627,6 @@ A variant that stores `null` for a field, such as `active`, is returned, filtere
 Before, a search for active products skipped such variants and the variant showed `null`.
 There is no parameter to turn it off, and writes are unchanged.
 `shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
-The stateless protocol era is not affected.
-On `/store-api/_mcp`, a `DELETE` of an unknown session now gets `404` instead of `200`.
 
 ### `sales-channel:file:enable` switches on `llms.txt` and `AGENTS.md`
 

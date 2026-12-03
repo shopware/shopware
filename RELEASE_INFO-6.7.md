@@ -189,6 +189,12 @@ Deliveries without an identifier and deliveries with negative shipping costs, li
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
 
+### Subscription IDs on `RecurringDataStruct`
+
+`RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
+It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
+Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
+
 ## API
 
 ### Guest order lookup and document downloads accept internationalized email domains
@@ -229,6 +235,11 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Subscription IDs in the payment payload
+
+The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
+It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
@@ -357,6 +368,12 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 `UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
+
+### Stable JSON-LD identifiers
+
+With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.
+With `JSON_LD_DATA` enabled, the `@id` of the `WebPage` node on product, category, and landing pages now uses the technical URL instead of the SEO URL.
+The `Product` and `ProductGroup` identifiers use technical URLs as well, so renaming an entity does not change its `@id`.
 
 ### Production Vite builds generate JavaScript SBOMs
 

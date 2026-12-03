@@ -1642,6 +1642,7 @@ It takes a list of transitions, each with `entity`, `id`, `action` and, only whe
 The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for the entities named in `transitions`.
 
 `shopware-order-state` is deprecated and its description says so.
+`shopware-tool-search` no longer returns it, so a search for an order state finds `shopware-state-transition`; the tool stays callable by name.
 It will be removed together with the catalogue cleanup of the MCP tools, as MCP is experimental until 6.8, without a deprecation cycle.
 Switch agents, prompts and integration allowlists that use it to `shopware-state-transition`:
 

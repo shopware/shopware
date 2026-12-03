@@ -206,6 +206,14 @@ class EntitySchemaToolTest extends TestCase
         static::assertTrue($fieldMap['linkType']['requiredOnCreate']);
     }
 
+    public function testTranslatedFieldIsReadOnlyWhenTheTranslationDefinitionWriteProtectsIt(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertTrue($fieldMap['teaser']['readOnly']);
+        static::assertArrayNotHasKey('readOnly', $fieldMap['linkType']);
+    }
+
     public function testAssociationCarriesItsDescription(): void
     {
         $result = ($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test');
@@ -396,6 +404,7 @@ class ConstrainedTestEntityDefinition extends EntityDefinition
             (new StringField('computed', 'computed'))->addFlags(new WriteProtected()),
             new CreatedAtField(),
             (new TranslatedField('linkType'))->addFlags(new Required()),
+            new TranslatedField('teaser'),
             new TranslationsAssociationField(ConstrainedTestTranslationDefinition::class, 'constrained_test_id'),
             new FkField('parent_id', 'parentId', self::class),
             (new ManyToOneAssociationField('parent', 'parent_id', self::class))->setDescription('The parent.'),
@@ -422,6 +431,7 @@ class ConstrainedTestTranslationDefinition extends EntityTranslationDefinition
     {
         return new FieldCollection([
             (new StringField('link_type', 'linkType', 120))->addFlags(new Required(), new Choice(['external', 'internal']))->setDescription('Link target.'),
+            (new StringField('teaser', 'teaser'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
         ]);
     }
 }

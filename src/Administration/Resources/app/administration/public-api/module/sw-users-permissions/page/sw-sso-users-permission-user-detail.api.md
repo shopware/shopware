@@ -102,7 +102,15 @@ blocks
 
 position-ids
   sw-settings-sso-user-detail-content-card-information  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-information__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-information__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
   sw-settings-sso-user-detail-content-card-integrations  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-integrations__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-integrations__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
   sw-settings-sso-user-detail-content-card-rolesAndPermission  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-rolesAndPermission__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-rolesAndPermission__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
   sw-settings-sso-user-detail-content-card-userinterface  card  host=mt-card  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-userinterface__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
+  sw-settings-sso-user-detail-content-card-userinterface__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_sso_user_detail_content  [public]
 ```

@@ -157,6 +157,8 @@ blocks
 
 position-ids
   sw-order-document-card  card  host=mt-card  block=sw_order_document_card
+  sw-order-document-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_document_card
+  sw-order-document-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_document_card
 
 refs
   entityListing  -> sw-entity-listing  block=sw_order_document_card_grid

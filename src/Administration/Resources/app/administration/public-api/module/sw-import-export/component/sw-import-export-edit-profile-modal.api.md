@@ -86,6 +86,7 @@ blocks
         sw_import_export_edit_profile_violation_modal_required_field  [private]
 
 position-ids
-  sw-import-export-edit-profile-modal  tabs  host=sw-tabs  block=sw_import_export_edit_profile_modal_tabs  [until v6.8.0] [public]
+  sw-import-export-edit-profile-modal  tabs  host=sw-tabs>mt-tabs  block=sw_import_export_edit_profile_modal_tabs  [until v6.8.0] [public]
+  sw-import-export-edit-profile-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_import_export_edit_profile_modal_tabs  [until v6.8.0] [public]
   sw-import-export-edit-profile-modal  tabs  host=mt-tabs  block=sw_import_export_edit_profile_modal_mt_tabs  [from v6.8.0] [public]
 ```

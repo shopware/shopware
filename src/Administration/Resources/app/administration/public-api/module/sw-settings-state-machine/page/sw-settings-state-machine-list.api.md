@@ -48,4 +48,6 @@ blocks
 
 position-ids
   sw-settings-state-machine-list-content  card  host=mt-card  block=sw_settings_state_machine_list_content_card
+  sw-settings-state-machine-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_list_content_card
+  sw-settings-state-machine-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_list_content_card
 ```

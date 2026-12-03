@@ -49,4 +49,6 @@ blocks
 
 position-ids
   sw-mail-template-list  card  host=mt-card  block=sw_mail_template_list_grid
+  sw-mail-template-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_list_grid
+  sw-mail-template-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_list_grid
 ```

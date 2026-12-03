@@ -79,7 +79,8 @@ blocks
       sw_settings_search_smart_bar_header_title_text
 
 position-ids
-  sw-settings-search-header  tabs  host=sw-tabs  block=sw_settings_search_tabs_header  [until v6.8.0]
+  sw-settings-search-header  tabs  host=sw-tabs>mt-tabs  block=sw_settings_search_tabs_header  [until v6.8.0]
+  sw-settings-search-header  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_search_tabs_header  [until v6.8.0]
   sw-settings-search-header  tabs  host=mt-tabs  block=sw_settings_search_mt_tabs_header  [from v6.8.0]
 
 data-sets

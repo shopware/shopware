@@ -135,6 +135,8 @@ crossings
 
 position-ids
   sw-sales-channel-detail-domains  card  host=mt-card  block=sw_sales_channel_detail_domains
+  sw-sales-channel-detail-domains__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_domains
+  sw-sales-channel-detail-domains__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_domains
 
 refs
   gridDomains  -> sw-data-grid  block=sw_sales_channel_detail_domains_grid

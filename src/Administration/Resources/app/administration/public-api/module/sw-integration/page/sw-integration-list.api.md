@@ -99,4 +99,6 @@ crossings
 position-ids
   sw-integration-list-introduction  componentSection  host=sw-extension-component-section  block=sw_integration_list_introduction
   sw-integration-list-overview  card  host=mt-card  block=sw_integration_list_overview
+  sw-integration-list-overview__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_integration_list_overview
+  sw-integration-list-overview__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_integration_list_overview
 ```

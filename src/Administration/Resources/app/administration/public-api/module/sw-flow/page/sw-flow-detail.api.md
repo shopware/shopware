@@ -104,7 +104,8 @@ blocks
       sw_flow_detail_smart_bar_actions_save  [private]
 
 position-ids
-  sw-flow-detail  tabs  host=sw-tabs  block=sw_flow_tabs_header  [until v6.8.0] [public]
+  sw-flow-detail  tabs  host=sw-tabs>mt-tabs  block=sw_flow_tabs_header  [until v6.8.0] [public]
+  sw-flow-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_flow_tabs_header  [until v6.8.0] [public]
   sw-flow-detail  tabs  host=mt-tabs  block=sw_flow_tabs_header_mt_tabs  [from v6.8.0] [public]
 
 data-sets

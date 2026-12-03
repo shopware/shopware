@@ -83,6 +83,12 @@ blocks
 
 position-ids
   sw-order-create-details-order  card  host=mt-card  block=sw_order_create_details_order
+  sw-order-create-details-order__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_order
+  sw-order-create-details-order__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_order
   sw-order-create-details-payment  card  host=mt-card  block=sw_order_create_details_payment
+  sw-order-create-details-payment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_payment
+  sw-order-create-details-payment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_payment
   sw-order-create-details-shipping  card  host=mt-card  block=sw_order_create_details_shipping
+  sw-order-create-details-shipping__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_shipping
+  sw-order-create-details-shipping__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details_shipping
 ```

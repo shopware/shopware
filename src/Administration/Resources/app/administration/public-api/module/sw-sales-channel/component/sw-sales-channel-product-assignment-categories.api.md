@@ -86,6 +86,8 @@ crossings
 
 position-ids
   sw-sales-channel-product-assignment-categories  card  host=mt-card  block=sw_sales_channel_product_assignment_categories_content
+  sw-sales-channel-product-assignment-categories__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_product_assignment_categories_content
+  sw-sales-channel-product-assignment-categories__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_product_assignment_categories_content
 
 refs
   alert  -> mt-banner  block=sw_sales_channel_product_assignment_categories_info

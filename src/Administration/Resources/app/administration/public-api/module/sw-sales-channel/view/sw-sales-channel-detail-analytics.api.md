@@ -40,4 +40,8 @@ blocks
 position-ids
   sw-sales-channel-detail-analytics  card  host=mt-card  block=sw_sales_channel_detail_analytics_configuration  [public]
   sw-sales-channel-detail-analytics-tracking  card  host=mt-card  block=sw_sales_channel_detail_analytics_tracking  [public]
+  sw-sales-channel-detail-analytics-tracking__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_analytics_tracking  [public]
+  sw-sales-channel-detail-analytics-tracking__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_analytics_tracking  [public]
+  sw-sales-channel-detail-analytics__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_analytics_configuration  [public]
+  sw-sales-channel-detail-analytics__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_analytics_configuration  [public]
 ```

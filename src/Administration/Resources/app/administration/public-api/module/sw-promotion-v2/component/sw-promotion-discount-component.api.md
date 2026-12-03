@@ -124,6 +124,8 @@ blocks
 
 position-ids
   sw-promotion-discount-component  card  host=mt-card  block=sw_promotion_discount_component  [public]
+  sw-promotion-discount-component__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_discount_component  [public]
+  sw-promotion-discount-component__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_discount_component  [public]
 
 refs
   selectFieldScope  -> mt-select  block=sw_promotion_discount_component_scope  [private]

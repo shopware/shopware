@@ -128,6 +128,8 @@ crossings
 
 position-ids
   sw-settings-tag-list-content  card  host=mt-card  block=sw_settings_tag_list_content_card
+  sw-settings-tag-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tag_list_content_card
+  sw-settings-tag-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tag_list_content_card
 
 refs
   swCardFilter  -> sw-card-filter  block=sw_settings_tag_list_grid_toolbar_search

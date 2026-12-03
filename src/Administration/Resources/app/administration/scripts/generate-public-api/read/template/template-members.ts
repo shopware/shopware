@@ -4,13 +4,14 @@
  * Reads what the template of a component offers besides its blocks: the slots it renders, the template refs
  * plugin code reaches through `this.$refs`, and the position identifiers that apps add their content at. All of
  * them are read from the template the component renders after the merge, so an extend child lists what its
- * parent renders too. CSS classes are no public API.
+ * parent renders too. CSS classes are no public API. An element that hands the position identifier of the
+ * component on is a relay, which `relayed-positions.ts` follows.
  */
 import { NodeTypes } from '@vue/compiler-dom';
 import type { DirectiveNode, ElementNode, TemplateChildNode } from '@vue/compiler-dom';
 import { byCodePoint } from '../../helpers/code-point-order';
 import { BOTH_STATES, inBothStates, mergeStates } from '../../model/flag-states';
-import type { FlagContext } from '../../model/flag-states';
+import type { FlagContext, FlagStates } from '../../model/flag-states';
 import type { UnitMembers, Member, TemplateKind, TemplatePlace } from '../../model/members';
 import type { BlockNode } from './block-tree';
 import { BranchStack, walkBranches } from './flag-branches';
@@ -19,6 +20,9 @@ import type { RenderedTemplate } from './rendered-template';
 import { contentOf, directive, staticAttribute } from './template-nodes';
 
 type TemplateMember = Member<TemplateKind>;
+
+/** @private */
+export type TemplateMembers = UnitMembers & { relays: Relay[]; bare: BareHost[] };
 
 /** What the reader knows of a member from its element alone, before it adds the place of the element. */
 type Found = TemplateMember extends infer Each
@@ -29,20 +33,63 @@ type Found = TemplateMember extends infer Each
 
 const SLOT_TAG = 'slot';
 
+/** @private */
+export const POSITION_PROP = 'positionIdentifier';
+
 // Vue takes a prop in both spellings.
 const POSITION_ATTRIBUTES = [
     'position-identifier',
-    'positionIdentifier',
+    POSITION_PROP,
 ];
 
 // An expression that is one string without a placeholder, in any of the three quotes.
 const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`$\\]*)`)$/;
+
+// The prop alone, or followed by a string.
+const RELAYED = new RegExp(`^${POSITION_PROP}(?:\\s*\\+\\s*(.+))?$`);
 
 const NO_VALUE = [
     '',
     'null',
     'undefined',
 ];
+
+/**
+ * @private
+ *
+ * An element that renders with the position identifier of its component, followed by `suffix`. It gets it `via`
+ * a binding of the prop, or with `v-bind="$attrs"` from a component that takes the identifier as an attribute.
+ * `expression` is the binding as the template writes it.
+ */
+export interface Relay {
+    suffix: string;
+    host: string;
+    via: 'prop' | 'attrs';
+    expression: string;
+    states: FlagStates;
+}
+
+/**
+ * @private
+ *
+ * A component element without a position identifier, which gets the default of the prop of its component.
+ */
+export type BareHost = Pick<Member<'position'>, 'host' | 'block' | 'at' | 'states'>;
+
+/** What the position identifier attributes of an element say. */
+type PositionBinding =
+    | { is: 'id'; name: string }
+    | ({ is: 'relay' } & Pick<Relay, 'suffix' | 'via' | 'expression'>)
+    | { is: 'dynamic'; expression: string }
+    | { is: 'bare' }
+    | { is: 'none' };
+
+const NO_POSITION: PositionBinding = { is: 'none' };
+
+/** @private */
+export function dynamicPositionNote(expression: string): string {
+    return `dynamic-position-identifier ${expression}`;
+}
 
 /** The `v-bind` of the element for the attribute `name`, as `:ref="..."` is for `ref`. */
 function binding(element: ElementNode, name: string): DirectiveNode | undefined {
@@ -52,14 +99,67 @@ function binding(element: ElementNode, name: string): DirectiveNode | undefined 
     );
 }
 
+function passesAttributes(element: ElementNode): boolean {
+    return element.props.some(
+        (prop) =>
+            prop.type === NodeTypes.DIRECTIVE &&
+            prop.name === 'bind' &&
+            prop.arg === undefined &&
+            contentOf(prop.exp) === '$attrs',
+    );
+}
+
 function onOneLine(expression: string | undefined): string {
     return (expression ?? '').replace(/\s+/g, ' ').trim();
 }
 
-function stringLiteral(expression: string): string | undefined {
+/** @private */
+export function stringLiteral(expression: string): string | undefined {
     return STRING_LITERAL.exec(expression)
         ?.slice(1)
         .find((text) => text !== undefined);
+}
+
+function relayedSuffix(expression: string): string | undefined {
+    const relayed = RELAYED.exec(expression);
+
+    if (relayed === null) {
+        return undefined;
+    }
+
+    return relayed[1] === undefined ? '' : stringLiteral(relayed[1]);
+}
+
+/**
+ * A bound identifier that is a plain string names the position like an attribute does, and one that is the prop of
+ * the component hands that on. Any other expression gets its value at runtime, and one without a value declares no
+ * position. An element without any of them gets the identifier with the attributes it is passed.
+ */
+function positionBinding(element: ElementNode): PositionBinding {
+    const named = POSITION_ATTRIBUTES.map((name) => staticAttribute(element, name));
+    const bound = POSITION_ATTRIBUTES.map((name) => contentOf(binding(element, name)?.exp));
+    const expression = onOneLine(bound.find(Boolean));
+    const id = named.find(Boolean) ?? stringLiteral(expression);
+
+    if (id !== undefined) {
+        return id === '' ? NO_POSITION : { is: 'id', name: id };
+    }
+
+    if (![...named, ...bound].some((value) => value !== undefined)) {
+        if (passesAttributes(element)) {
+            return { is: 'relay', suffix: '', via: 'attrs', expression: 'v-bind="$attrs"' };
+        }
+
+        return element.tag.includes('-') ? { is: 'bare' } : NO_POSITION;
+    }
+
+    if (NO_VALUE.includes(expression)) {
+        return NO_POSITION;
+    }
+
+    const suffix = relayedSuffix(expression);
+
+    return suffix === undefined ? { is: 'dynamic', expression } : { is: 'relay', suffix, via: 'prop', expression };
 }
 
 /** The props a `<slot>` passes to its content: its attributes and bindings besides the name of the slot. */
@@ -93,7 +193,8 @@ const PLACE_DETAILS: { [Kind in TemplateKind]: (member: Member<Kind>) => unknown
     position: ({ host }) => host,
 };
 
-function placeKey<Kind extends TemplateKind>(member: Member<Kind>): string {
+/** @private */
+export function placeKey<Kind extends TemplateKind>(member: Member<Kind>): string {
     const details = (PLACE_DETAILS[member.kind] as (member: Member<Kind>) => unknown)(member);
 
     return JSON.stringify([
@@ -106,6 +207,10 @@ function placeKey<Kind extends TemplateKind>(member: Member<Kind>): string {
 
 class TemplateMemberReader {
     private readonly members: TemplateMember[] = [];
+
+    private readonly relays: Relay[] = [];
+
+    private readonly bare: BareHost[] = [];
 
     private readonly notes = new Set<string>();
 
@@ -121,13 +226,15 @@ class TemplateMemberReader {
         private readonly flags: FlagContext,
     ) {}
 
-    public read(): UnitMembers {
+    public read(): TemplateMembers {
         this.visit(this.template.nodes);
 
         return {
             members: mergeStates(this.members, placeKey),
             notes: [...this.notes].sort(byCodePoint),
             sections: {},
+            relays: this.relays,
+            bare: this.bare,
         };
     }
 
@@ -186,34 +293,39 @@ class TemplateMemberReader {
         this.add(element, { kind: 'slot', name: staticAttribute(element, 'name') ?? 'default', scope: slotScope(element) });
     }
 
-    /**
-     * A bound identifier that is a plain string names the position like an attribute does. Any other expression
-     * gets its value at runtime, and one without a value declares no position.
-     */
     private readPosition(element: ElementNode): void {
-        const named = POSITION_ATTRIBUTES.map((name) => staticAttribute(element, name)).find(Boolean);
-        const bound = onOneLine(POSITION_ATTRIBUTES.map((name) => contentOf(binding(element, name)?.exp)).find(Boolean));
-        const id = named ?? stringLiteral(bound);
+        const position = positionBinding(element);
 
-        if (id) {
-            this.add(element, { kind: 'position', name: id, host: element.tag });
-        } else if (id === undefined && !NO_VALUE.includes(bound)) {
-            this.notes.add(`dynamic-position-identifier ${bound}`);
+        if (position.is === 'id') {
+            this.add(element, { kind: 'position', name: position.name, host: element.tag });
+        } else if (position.is === 'relay') {
+            const { suffix, via, expression } = position;
+
+            this.relays.push({ suffix, via, expression, host: element.tag, states: this.statesAt() });
+        } else if (position.is === 'dynamic') {
+            this.notes.add(dynamicPositionNote(position.expression));
+        } else if (position.is === 'bare') {
+            this.bare.push({ host: element.tag, ...this.placeOf(element) });
         }
     }
 
     /** A member renders where its block does, unless a conditional element between the two leaves a state out. */
-    private add(element: ElementNode, found: Found): void {
+    private statesAt(): FlagStates {
         const place = this.open.at(-1);
 
-        this.members.push({
-            ...found,
-            block: place?.block.name ?? null,
+        return inBothStates(place?.block.states ?? BOTH_STATES, this.branches.within(place?.depth));
+    }
+
+    private placeOf(element: ElementNode): Pick<TemplateMember, 'block' | 'at' | 'states'> {
+        return {
+            block: this.open.at(-1)?.block.name ?? null,
             at: lineAt(this.template, element.loc.start.offset),
-            markers: [],
-            isPrivate: false,
-            states: inBothStates(place?.block.states ?? BOTH_STATES, this.branches.within(place?.depth)),
-        });
+            states: this.statesAt(),
+        };
+    }
+
+    private add(element: ElementNode, found: Found): void {
+        this.members.push({ ...found, ...this.placeOf(element), markers: [], isPrivate: false });
     }
 }
 
@@ -221,8 +333,8 @@ class TemplateMemberReader {
  * @private
  *
  * The slots, template refs and position identifiers of the rendered `template`, each once per place that differs
- * in what a plugin sees of it.
+ * in what a plugin sees of it, and the relays of its position identifier.
  */
-export function readTemplateMembers(template: RenderedTemplate, flags: FlagContext): UnitMembers {
+export function readTemplateMembers(template: RenderedTemplate, flags: FlagContext): TemplateMembers {
     return new TemplateMemberReader(template, flags).read();
 }

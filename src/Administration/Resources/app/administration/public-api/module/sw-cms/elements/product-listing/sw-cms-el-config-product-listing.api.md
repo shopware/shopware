@@ -147,6 +147,7 @@ crossings
   v-if  sw_cms_element_product_listing_config_mt_filter_property_grid -> sw_cms_element_product_listing_config_mt_filter_empty_state  [from v6.8.0] [private]
 
 position-ids
-  sw-cms-element-config-product-listing  tabs  host=sw-tabs  block=sw_cms_element_product_listing_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-listing  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_product_listing_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-listing  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_product_listing_config_tabs  [until v6.8.0] [public]
   sw-cms-element-config-product-listing  tabs  host=mt-tabs  block=sw_cms_element_product_listing_config_mt_tabs  [from v6.8.0] [public]
 ```

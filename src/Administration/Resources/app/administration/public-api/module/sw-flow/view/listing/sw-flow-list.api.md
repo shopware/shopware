@@ -83,4 +83,6 @@ blocks
 
 position-ids
   sw-flow-list-card  card  host=mt-card  block=sw_flow_list_content  [public]
+  sw-flow-list-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_list_content  [public]
+  sw-flow-list-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_list_content  [public]
 ```

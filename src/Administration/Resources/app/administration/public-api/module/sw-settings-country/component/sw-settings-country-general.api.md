@@ -84,5 +84,9 @@ blocks
 
 position-ids
   sw-settings-country-detail-general  card  host=mt-card  block=sw_settings_country_general_card
+  sw-settings-country-detail-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_general_card
+  sw-settings-country-detail-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_general_card
   sw-settings-country-general  card  host=mt-card  block=sw_settings_country_general_options_card
+  sw-settings-country-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_general_options_card
+  sw-settings-country-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_general_options_card
 ```

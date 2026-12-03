@@ -48,4 +48,6 @@ blocks
 
 position-ids
   sw-settings-delivery-time-list-grid-wrapper  card  host=mt-card  block=sw_settings_delivery_time_list_grid_wrapper
+  sw-settings-delivery-time-list-grid-wrapper__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_list_grid_wrapper
+  sw-settings-delivery-time-list-grid-wrapper__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_list_grid_wrapper
 ```

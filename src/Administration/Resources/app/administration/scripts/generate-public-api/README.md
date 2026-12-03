@@ -45,6 +45,7 @@ flowchart TD
         dataSets["data-sets.ts<br/>reads the data sets the script of a component publishes"]
         flags["flag-conditions.ts<br/>current state, major state or both"]
         services["services/, stores/, globals/<br/>find the registered services and stores and the objects of the Shopware object, and read what is behind each one"]
+        relayed["template/relayed-positions.ts<br/>adds the positions that the host of a position identifier renders from it"]
         build["build-model.ts<br/>puts one unit per component together and adds the other units"]
     end
     subgraph model["model/"]
@@ -59,6 +60,7 @@ flowchart TD
     tree --> registry --> chain
     tree --> blocks --> chain --> rendered --> structure --> build
     rendered --> templateMembers --> build
+    templateMembers --> relayed --> build
     registry --> options --> build
     registry --> dataSets --> build
     tree --> services --> build
@@ -89,6 +91,9 @@ When a redeclaration moves content to another place, `states` is computed again 
 `read/template/rendered-template.ts` puts the merged tree of a component together as one template again and parses it once more.
 What an override can rely on depends on the template Vue compiles, and a block of an extend child sits between markup of its parent.
 `block-structure.ts` and `template-members.ts` both read that template, so neither needs rules of its own for `{% parent %}` or for a block that moved.
+
+`template-members.ts` also reads the relays of a template: an element that gets the position identifier of its component, alone or followed by a string, as `:position-identifier="positionIdentifier + '__before'"`, or the attributes of a component without that prop through `v-bind="$attrs"`.
+Which components are hosts is only known once all of them are read, so `read/template/relayed-positions.ts` adds the positions that follow from the relays in a second pass over all components.
 
 `model/members.ts` describes a member of a component: a prop, a method, a slot, a ref and so on.
 Every kind is a list of named members with a few details of its own, so the printer and the rules of the break check handle all kinds the same way.
@@ -321,6 +326,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/block-rules.spec.ts` | What each rule of the break check reports for a change to the blocks |
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
 | `break-check/break-check.spec/extension-sdk-rules.spec.ts` | What the break check reports for a change to a position identifier or a data set, also in a private component and across components |
+| `break-check/break-check.spec/relayed-position-rules.spec.ts` | What the break check reports for a position that a host renders from the position identifier it takes, such as `<id>__before` of `mt-card` |
 | `break-check/break-check.spec/method-rules.spec.ts` | What each rule of the break check reports for a change to the parameters, the result and the return type of a method |
 | `break-check/break-check.spec/service-rules.spec.ts` | What the break check reports for a service that is gone, new or private, and for a change to its members |
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |

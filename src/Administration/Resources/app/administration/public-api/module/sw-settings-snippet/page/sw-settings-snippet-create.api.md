@@ -29,5 +29,9 @@ blocks
 
 position-ids
   sw-settings-snippet-detail-information  card  host=mt-card  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-information__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-information__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_information
   sw-settings-snippet-detail-snippets  card  host=mt-card  block=sw_settings_snippet_set_detail_card_snippets
+  sw-settings-snippet-detail-snippets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_snippets
+  sw-settings-snippet-detail-snippets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_snippets
 ```

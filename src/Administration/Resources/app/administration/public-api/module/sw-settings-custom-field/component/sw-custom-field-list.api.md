@@ -92,6 +92,8 @@ crossings
 
 position-ids
   sw-custom-field-list  card  host=mt-card  block=sw_custom_field_list
+  sw-custom-field-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_custom_field_list
+  sw-custom-field-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_custom_field_list
 
 refs
   grid  -> sw-grid  block=sw_custom_field_list_grid

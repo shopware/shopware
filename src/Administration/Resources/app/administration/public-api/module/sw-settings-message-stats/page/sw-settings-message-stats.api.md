@@ -40,4 +40,6 @@ blocks
 
 position-ids
   sw-settings-message-stats-overview  card  host=mt-card  block=sw_settings_message_stats  [public]
+  sw-settings-message-stats-overview__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_message_stats  [public]
+  sw-settings-message-stats-overview__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_message_stats  [public]
 ```

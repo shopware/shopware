@@ -84,4 +84,6 @@ blocks
 
 position-ids
   sw-tax-rule  card  host=mt-card  block=sw_tax_rule_card
+  sw-tax-rule__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_tax_rule_card
+  sw-tax-rule__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_tax_rule_card
 ```

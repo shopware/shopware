@@ -36,4 +36,6 @@ blocks
 
 position-ids
   sw-flow-detail-general  card  host=mt-card  block=sw_flow_detail_general_information  [public]
+  sw-flow-detail-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_detail_general_information  [public]
+  sw-flow-detail-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_detail_general_information  [public]
 ```

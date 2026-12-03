@@ -42,6 +42,15 @@ export function checkComponents(before: Components, after: Components): Finding[
 /**
  * @private
  *
+ * The findings for a change to components that do not extend each other, with what a view says about each one.
+ */
+export function explainComponents(before: Components, after: Components): ExplainedFinding[] {
+    return explainChanges(buildModel(componentsTree(before), OPTIONS), buildModel(componentsTree(after), OPTIONS));
+}
+
+/**
+ * @private
+ *
  * The same findings with what a view says about each one beyond the summary.
  */
 export function explain(before: Sources, after: Sources): ExplainedFinding[] {

@@ -42,4 +42,6 @@ blocks
 
 position-ids
   sw-users-permissions-detailed-permissions-grid  card  host=mt-card  block=sw_users_permissions_detailed_permissions_grid
+  sw-users-permissions-detailed-permissions-grid__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_permissions_grid
+  sw-users-permissions-detailed-permissions-grid__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_permissions_grid
 ```

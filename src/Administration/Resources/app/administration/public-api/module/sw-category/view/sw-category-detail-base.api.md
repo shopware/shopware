@@ -46,5 +46,9 @@ blocks
 
 position-ids
   sw-category-detail-attribute-sets  card  host=mt-card  block=sw_category_detail_attribute_sets
+  sw-category-detail-attribute-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_attribute_sets
+  sw-category-detail-attribute-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_attribute_sets
   sw-category-detail-base  card  host=mt-card  block=sw_category_detail_information
+  sw-category-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_information
+  sw-category-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_information
 ```

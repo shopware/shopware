@@ -86,6 +86,8 @@ crossings
 
 position-ids
   sw-sales-channel-detail-products  card  host=mt-card  block=sw_sales_channel_detail_products
+  sw-sales-channel-detail-products__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_products
+  sw-sales-channel-detail-products__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_products
 
 refs
   entityListing  -> sw-entity-listing  block=sw_sales_channel_detail_products_card_section_primary_filled_state

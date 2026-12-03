@@ -83,6 +83,12 @@ methods
 
 position-ids
   sw-sales-channel-detail-agentic-file-details  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-file-details__after  componentSection  host=mt-card>sw-extension-component-section  block=(root)
+  sw-sales-channel-detail-agentic-file-details__before  componentSection  host=mt-card>sw-extension-component-section  block=(root)
   sw-sales-channel-detail-agentic-file-empty  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-file-empty__after  componentSection  host=mt-card>sw-extension-component-section  block=(root)
+  sw-sales-channel-detail-agentic-file-empty__before  componentSection  host=mt-card>sw-extension-component-section  block=(root)
   sw-sales-channel-detail-agentic-file-templates  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-file-templates__after  componentSection  host=mt-card>sw-extension-component-section  block=(root)
+  sw-sales-channel-detail-agentic-file-templates__before  componentSection  host=mt-card>sw-extension-component-section  block=(root)
 ```

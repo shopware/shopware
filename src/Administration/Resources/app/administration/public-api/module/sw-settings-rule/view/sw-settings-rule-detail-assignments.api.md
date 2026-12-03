@@ -87,4 +87,6 @@ blocks
 
 position-ids
   sw-settings-rule-detail-assignments-entity  card  host=mt-card  block=sw_settings_rule_detail_assignments_entity_cards  [public]
+  sw-settings-rule-detail-assignments-entity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_detail_assignments_entity_cards  [public]
+  sw-settings-rule-detail-assignments-entity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_detail_assignments_entity_cards  [public]
 ```

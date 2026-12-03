@@ -80,6 +80,8 @@ blocks
 
 position-ids
   sw-settings-search-excluded-search-terms  card  host=mt-card  block=sw_settings_search_excluded_search_terms
+  sw-settings-search-excluded-search-terms__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_excluded_search_terms
+  sw-settings-search-excluded-search-terms__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_excluded_search_terms
 
 refs
   dataGrid  -> sw-data-grid  block=sw_settings_search_excluded_search_terms_grid_list

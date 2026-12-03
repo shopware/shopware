@@ -37,6 +37,7 @@ blocks
 
 position-ids
   sw-landing-page-view  attribute  host=sw-card-view  block=sw_landing_page_view
-  sw-landing-page-view  tabs  host=sw-tabs  block=sw_landing_page_view_tabs  [until v6.8.0]
+  sw-landing-page-view  tabs  host=sw-tabs>mt-tabs  block=sw_landing_page_view_tabs  [until v6.8.0]
+  sw-landing-page-view  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_landing_page_view_tabs  [until v6.8.0]
   sw-landing-page-view  tabs  host=mt-tabs  block=sw_landing_page_view_mt_tabs  [from v6.8.0]
 ```

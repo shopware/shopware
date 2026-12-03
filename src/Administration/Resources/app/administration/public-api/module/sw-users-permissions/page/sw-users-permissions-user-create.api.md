@@ -79,7 +79,17 @@ crossings
 position-ids
   sw-users-permissions-user-detail  card  host=mt-card  block=sw_setting_user_detail_card_basic_information
   sw-users-permissions-user-detail-integrations  card  host=mt-card  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-integrations__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-integrations__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_integrations
   sw-users-permissions-user-detail-mcp-allowlist  card  host=mt-card  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-mcp-allowlist__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-mcp-allowlist__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_mcp_allowlist
   sw-users-permissions-user-detail-roles-permissions  card  host=mt-card  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-roles-permissions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-roles-permissions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_roles_permissions
   sw-users-permissions-user-detail-user-interface  card  host=mt-card  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail-user-interface__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail-user-interface__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
+  sw-users-permissions-user-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
 ```

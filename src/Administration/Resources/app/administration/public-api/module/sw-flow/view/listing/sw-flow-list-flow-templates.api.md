@@ -44,4 +44,6 @@ blocks
 
 position-ids
   sw-flow-list-flow-templates-card  card  host=mt-card  block=sw_flow_list_flow_templates  [public]
+  sw-flow-list-flow-templates-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_list_flow_templates  [public]
+  sw-flow-list-flow-templates-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_flow_list_flow_templates  [public]
 ```

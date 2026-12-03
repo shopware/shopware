@@ -6,7 +6,8 @@
  * Two readers share these specs: `read/template/template-members.ts` and `read/data-sets.ts`.
  */
 import { snapshotOf } from '../../snapshot/snapshot';
-import { cardTree, exampleTree, MAJOR, OPTIONS, treeOf } from '../../testing/example-components';
+import { cardTree, componentsTree, exampleTree, MAJOR, OPTIONS, treeOf } from '../../testing/example-components';
+import type { Components } from '../../testing/example-components';
 import { buildModel } from '../build-model';
 import { section } from '../options/option-members.spec/sources';
 
@@ -81,6 +82,146 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
                     '  sw-example-tile  card  host=mt-card  block=sw_example_card',
                 ].join('\n'),
             );
+        });
+    });
+
+    describe('positions that a host renders from the position identifier it takes', () => {
+        const takesIdentifier = 'props: { positionIdentifier: { type: String, required: false, default: null } }';
+        const panel = {
+            options: takesIdentifier,
+            template: `{% block sw_example_panel %}
+                <sw-extension-component-section v-if="positionIdentifier" :position-identifier="positionIdentifier + '__before'" />
+                <div class="sw-example-panel"><slot></slot></div>
+                <sw-extension-component-section v-if="!${MAJOR}" :position-identifier="positionIdentifier + \`__after\`" />
+                {% endblock %}`,
+        };
+
+        function sectionOf(components: Components, component: string, heading: string): string[] {
+            const report = snapshotOf(componentsTree(components), OPTIONS).files[
+                `module/sw-example/component/${component}.api.md`
+            ];
+            const [, lines = ''] = new RegExp(`\\n${heading}\\n([\\s\\S]*?)\\n(?:\\n|\`\`\`)`).exec(report) ?? [];
+
+            return lines === '' ? [] : lines.split('\n').map((line) => line.slice(2));
+        }
+
+        /**
+         * `mt-card` renders `<id>__before` and `<id>__after`, which no template of core spells out.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('lists them on the component that puts the position identifier on the host, in the states of both', () => {
+            const components = {
+                'sw-example-card': {
+                    template:
+                        '{% block sw_example_card %}<sw-example-panel position-identifier="sw-example-card"></sw-example-panel>{% endblock %}',
+                },
+                'sw-example-panel': panel,
+            };
+
+            expect(sectionOf(components, 'sw-example-card', 'position-ids')).toEqual([
+                'sw-example-card  attribute  host=sw-example-panel  block=sw_example_card',
+                'sw-example-card__after  componentSection  host=sw-example-panel>sw-extension-component-section  block=sw_example_card  [until v6.8.0]',
+                'sw-example-card__before  componentSection  host=sw-example-panel>sw-extension-component-section  block=sw_example_card',
+            ]);
+            expect(sectionOf(components, 'sw-example-panel', 'position-ids')).toEqual([]);
+            expect(sectionOf(components, 'sw-example-panel', 'notes')).toEqual([]);
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('follows a host that hands the position identifier on as a prop or with its attributes', () => {
+            const components = {
+                'sw-example-card': {
+                    template: `{% block sw_example_card %}
+                        <sw-example-wrapper position-identifier="sw-example-wrapped"></sw-example-wrapper>
+                        <sw-example-chart position-identifier="sw-example-chart"></sw-example-chart>
+                        {% endblock %}`,
+                },
+                'sw-example-wrapper': { template: '<sw-example-panel v-bind="$attrs"><slot></slot></sw-example-panel>' },
+                'sw-example-chart': {
+                    options: takesIdentifier,
+                    template: '<sw-example-panel :position-identifier="positionIdentifier"></sw-example-panel>',
+                },
+                'sw-example-panel': panel,
+            };
+
+            expect(
+                sectionOf(components, 'sw-example-card', 'position-ids').filter((line) => line.includes('__before')),
+            ).toEqual([
+                'sw-example-chart__before  componentSection  host=sw-example-chart>sw-example-panel>sw-extension-component-section  block=sw_example_card',
+                'sw-example-wrapped__before  componentSection  host=sw-example-wrapper>sw-example-panel>sw-extension-component-section  block=sw_example_card',
+            ]);
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23678
+         */
+        it('lists what a host renders from the default of its prop on the component that renders it without one', () => {
+            const components = {
+                'sw-example-card': {
+                    template: '{% block sw_example_card %}<sw-example-chart></sw-example-chart>{% endblock %}',
+                },
+                'sw-example-chart': {
+                    options: "props: { positionIdentifier: { type: String, required: false, default: 'sw-example-chart' } }",
+                    template: '<mt-card :position-identifier="positionIdentifier"></mt-card>',
+                },
+                'mt-card': panel,
+            };
+
+            expect(sectionOf(components, 'sw-example-card', 'position-ids')).toEqual([
+                'sw-example-chart  card  host=sw-example-chart>mt-card  block=sw_example_card',
+                'sw-example-chart__after  componentSection  host=sw-example-chart>mt-card>sw-extension-component-section  block=sw_example_card  [until v6.8.0]',
+                'sw-example-chart__before  componentSection  host=sw-example-chart>mt-card>sw-extension-component-section  block=sw_example_card',
+            ]);
+            expect(sectionOf(components, 'sw-example-chart', 'position-ids')).toEqual([]);
+        });
+
+        /** @characterization */
+        it('follows hosts that hand the position identifier on to each other once', () => {
+            const components = {
+                'sw-example-card': {
+                    template:
+                        '{% block sw_example_card %}<sw-example-panel position-identifier="sw-example"></sw-example-panel>{% endblock %}',
+                },
+                'sw-example-panel': {
+                    ...panel,
+                    template: `${panel.template}<sw-example-tile :position-identifier="positionIdentifier + '__tile'" />`,
+                },
+                'sw-example-tile': {
+                    options: takesIdentifier,
+                    template: '<sw-example-panel :position-identifier="positionIdentifier" />',
+                },
+            };
+
+            expect(sectionOf(components, 'sw-example-card', 'position-ids').map((line) => line.split('  ')[0])).toEqual([
+                'sw-example',
+                'sw-example__after',
+                'sw-example__before',
+                'sw-example__tile',
+            ]);
+        });
+
+        /** @characterization */
+        it('notes the binding of a component that does not take the position identifier as a prop', () => {
+            const components = {
+                'sw-example-card': {
+                    template:
+                        '{% block sw_example_card %}<sw-example-panel position-identifier="sw-example-card"></sw-example-panel>{% endblock %}',
+                },
+                'sw-example-panel': { ...panel, options: '' },
+            };
+
+            expect(sectionOf(components, 'sw-example-card', 'position-ids')).toEqual([
+                'sw-example-card  attribute  host=sw-example-panel  block=sw_example_card',
+            ]);
+            expect(sectionOf(components, 'sw-example-panel', 'notes')).toEqual([
+                "dynamic-position-identifier positionIdentifier + '__before'",
+                'dynamic-position-identifier positionIdentifier + `__after`',
+            ]);
         });
     });
 

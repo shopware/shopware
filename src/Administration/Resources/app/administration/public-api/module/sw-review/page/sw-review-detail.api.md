@@ -85,9 +85,17 @@ blocks
 
 position-ids
   sw-review-detail-basic-info  card  host=mt-card  block=sw_review_detail_basic_info_card
+  sw-review-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_basic_info_card
+  sw-review-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_basic_info_card
   sw-review-detail-comment  card  host=mt-card  block=sw_review_detail_content
+  sw-review-detail-comment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+  sw-review-detail-comment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
   sw-review-detail-custom-field-sets  card  host=mt-card  block=sw_review_detail_custom_field_sets
+  sw-review-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_custom_field_sets
+  sw-review-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_custom_field_sets
   sw-review-detail-properties  card  host=mt-card  block=sw_review_detail_content
+  sw-review-detail-properties__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+  sw-review-detail-properties__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
 
 data-sets
   sw-review-detail__review  path=review

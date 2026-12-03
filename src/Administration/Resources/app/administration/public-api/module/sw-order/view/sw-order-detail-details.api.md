@@ -107,4 +107,6 @@ position-ids
   sw-order-detail-base-custom-fields__after  componentSection  host=sw-extension-component-section  block=sw_order_detail_details_custom_fields
   sw-order-detail-base-custom-fields__before  componentSection  host=sw-extension-component-section  block=sw_order_detail_details_custom_fields
   sw-order-detail-details-custom-fields  card  host=mt-card  block=sw_order_detail_details_custom_fields
+  sw-order-detail-details-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_details_custom_fields
+  sw-order-detail-details-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_details_custom_fields
 ```

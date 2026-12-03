@@ -33,5 +33,9 @@ blocks
 
 position-ids
   sw-settings-delivery-time-detail-custom-field-sets  card  host=mt-card  block=sw_settings_delivery_time_detail_custom_field_sets
+  sw-settings-delivery-time-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_detail_custom_field_sets
+  sw-settings-delivery-time-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_detail_custom_field_sets
   sw-settings-delivery-time-detail-form  card  host=mt-card  block=sw_settings_delivery_time_detail_form
+  sw-settings-delivery-time-detail-form__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_detail_form
+  sw-settings-delivery-time-detail-form__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_delivery_time_detail_form
 ```

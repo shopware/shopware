@@ -58,4 +58,6 @@ blocks
 
 position-ids
   sw-settings-document-list-content  card  host=mt-card  block=sw_settings_document_list_content_card
+  sw-settings-document-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_document_list_content_card
+  sw-settings-document-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_document_list_content_card
 ```

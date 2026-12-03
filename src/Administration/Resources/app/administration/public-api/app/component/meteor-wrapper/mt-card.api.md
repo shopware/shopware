@@ -25,7 +25,5 @@ blocks
   mt_card  [private]
 
 notes
-  dynamic-position-identifier positionIdentifier + '__after'  [private]
-  dynamic-position-identifier positionIdentifier + '__before'  [private]
   dynamic-slot name  [private]
 ```

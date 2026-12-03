@@ -77,6 +77,9 @@ blocks
 
 position-ids
   sw-settings-search-searchable-content  card  host=mt-card  block=sw_settings_search_searchable_content
-  sw-settings-search-searchable-content  tabs  host=sw-tabs  block=sw_settings_search_searchable_content_tabs  [until v6.8.0]
+  sw-settings-search-searchable-content  tabs  host=sw-tabs>mt-tabs  block=sw_settings_search_searchable_content_tabs  [until v6.8.0]
+  sw-settings-search-searchable-content  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_search_searchable_content_tabs  [until v6.8.0]
   sw-settings-search-searchable-content  tabs  host=mt-tabs  block=sw_settings_search_searchable_content_mt_tabs  [from v6.8.0]
+  sw-settings-search-searchable-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_searchable_content
+  sw-settings-search-searchable-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_searchable_content
 ```

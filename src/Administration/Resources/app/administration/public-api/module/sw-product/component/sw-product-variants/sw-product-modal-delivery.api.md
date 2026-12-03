@@ -53,6 +53,7 @@ blocks
         sw_product_modal_delivery_sidebar_tabs_items  [until v6.8.0]
 
 position-ids
-  sw-product-modal-delivery  tabs  host=sw-tabs  block=sw_product_modal_delivery_sidebar_tabs  [until v6.8.0]
+  sw-product-modal-delivery  tabs  host=sw-tabs>mt-tabs  block=sw_product_modal_delivery_sidebar_tabs  [until v6.8.0]
+  sw-product-modal-delivery  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_product_modal_delivery_sidebar_tabs  [until v6.8.0]
   sw-product-modal-delivery  tabs  host=mt-tabs  block=sw_product_modal_delivery_sidebar_mt_tabs  [from v6.8.0]
 ```

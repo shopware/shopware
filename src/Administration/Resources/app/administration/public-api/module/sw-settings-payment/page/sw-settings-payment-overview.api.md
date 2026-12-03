@@ -57,6 +57,8 @@ blocks
 
 position-ids
   sw-settings-payment-overview-sorting-modal-card  card  host=mt-card  block=sw_settings_payment_overview_sorting_modal_card
+  sw-settings-payment-overview-sorting-modal-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_overview_sorting_modal_card
+  sw-settings-payment-overview-sorting-modal-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_overview_sorting_modal_card
 
 notes
   dynamic-position-identifier card.positionId

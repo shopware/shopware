@@ -80,4 +80,6 @@ blocks
 
 position-ids
   sw-order-state-history-card  card  host=mt-card  block=sw_order_state_history_card
+  sw-order-state-history-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_state_history_card
+  sw-order-state-history-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_state_history_card
 ```

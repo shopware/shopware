@@ -5,6 +5,9 @@
  * from the syntax tree of its script. This spec searches the text of every source file of the Administration with
  * one pattern each, as the two lists did that the snapshot replaced. An id in a file that no registered component
  * reaches, or in a construct a reader skips, shows up here instead of as a line that is missing in the snapshot.
+ * A position that a host renders from the identifier it gets, which has the path of its elements as host, need not
+ * stand in any template, so `snapshot.spec.ts` covers those. The binding that hands the identifier on only shows
+ * up here while it is noted as unresolved.
  */
 import { isTemplateSourceFile } from '../../../public-api-source-files';
 import { byCodePoint } from '../../helpers/code-point-order';
@@ -19,6 +22,7 @@ const PUBLISHED_ID = /\bpublishData\(\s*\{[^}]*?\bid\s*:\s*(['"`])([^'"`$]+)\1/g
 const QUOTED = /^(['`])([^'`$]*)\1$/;
 const NO_VALUE = ['', 'null', 'undefined'];
 const DYNAMIC = 'dynamic-position-identifier ';
+const RELAY = /^dynamic-position-identifier positionIdentifier(?: \+ (['`])[^'`$]*\1)?$/;
 
 /** A bound attribute that holds anything but a plain string gets its value at runtime, which the snapshot notes. */
 function positionOf([, bound, value]: RegExpMatchArray): string[] {
@@ -36,9 +40,10 @@ function inText(tree: SourceTree, files: readonly string[], pattern: RegExp, rea
     return files.flatMap((file) => [...tree.read(file).matchAll(pattern)].flatMap(read));
 }
 
-function namesOf(model: Model, kind: 'position' | 'dataset'): string[] {
+function namesOf(model: Model, kind: 'position' | 'dataset', inSources: string[] = []): string[] {
     return model.components
         .flatMap(({ members }) => members.filter((member) => member.kind === kind))
+        .filter((member) => member.kind !== 'position' || !member.host.includes('>') || inSources.includes(member.name))
         .map(({ name }) => name);
 }
 
@@ -57,13 +62,15 @@ describe('scripts/generate-public-api/read Extension SDK ids against the text of
     const model = buildModel(tree, { majorFlags: currentMajorFlags() });
 
     it('lists every position identifier that a template of the Administration holds', () => {
-        const inSources = inText(tree, tree.files.filter(isTemplateSourceFile), POSITION_ATTRIBUTE, positionOf);
         const noted = model.components.flatMap(({ notes }) => notes).filter((note) => note.startsWith(DYNAMIC));
+        const inSources = inText(tree, tree.files.filter(isTemplateSourceFile), POSITION_ATTRIBUTE, positionOf).filter(
+            (id) => !RELAY.test(id) || noted.includes(id),
+        );
 
         expect(inSources.length).toBeGreaterThan(0);
         expect(
             difference(inSources, [
-                ...namesOf(model, 'position'),
+                ...namesOf(model, 'position', inSources),
                 ...noted,
             ]),
         ).toEqual([]);

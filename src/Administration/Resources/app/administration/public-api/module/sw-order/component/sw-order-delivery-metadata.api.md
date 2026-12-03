@@ -43,4 +43,6 @@ blocks
 
 position-ids
   sw-order-delivery-metadata  card  host=mt-card  block=sw_order_delivery_metadata
+  sw-order-delivery-metadata__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_delivery_metadata
+  sw-order-delivery-metadata__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_delivery_metadata
 ```

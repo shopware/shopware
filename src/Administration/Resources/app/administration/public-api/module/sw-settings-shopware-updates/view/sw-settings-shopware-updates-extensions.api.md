@@ -33,4 +33,6 @@ blocks
 
 position-ids
   sw-shopware-updates-extensions  card  host=mt-card  block=sw_shopware_updates_extensions  [public]
+  sw-shopware-updates-extensions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_shopware_updates_extensions  [public]
+  sw-shopware-updates-extensions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_shopware_updates_extensions  [public]
 ```

@@ -115,6 +115,8 @@ crossings
 
 position-ids
   sw-many-to-many-assignment  card  host=mt-card  block=sw_entity_many_to_many_assignment_card  [public]
+  sw-many-to-many-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_many_to_many_assignment_card  [public]
+  sw-many-to-many-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_many_to_many_assignment_card  [public]
 
 refs
   searchInput  -> input  block=sw_entity_many_to_many_assignment_card_search_field  [private]

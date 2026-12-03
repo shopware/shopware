@@ -81,4 +81,6 @@ blocks
 
 position-ids
   sw-order-create-address-modal  card  host=mt-card  block=sw_order_create_address_modal_content
+  sw-order-create-address-modal__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_address_modal_content
+  sw-order-create-address-modal__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_address_modal_content
 ```

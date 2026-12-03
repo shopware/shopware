@@ -63,7 +63,8 @@ blocks
       sw_cms_element_buy_box_config_tab_option  [scope: active] [until v6.8.0] [private]
 
 position-ids
-  sw-cms-element-config-buy-box  tabs  host=sw-tabs  block=sw_cms_element_buy_box_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-buy-box  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_buy_box_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-buy-box  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_buy_box_config_tabs  [until v6.8.0] [public]
   sw-cms-element-config-buy-box  tabs  host=mt-tabs  block=sw_cms_element_buy_box_config_mt_tabs  [from v6.8.0] [public]
 
 refs

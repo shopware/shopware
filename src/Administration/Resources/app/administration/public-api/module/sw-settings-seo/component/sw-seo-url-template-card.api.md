@@ -80,4 +80,6 @@ blocks
 
 position-ids
   sw-seo-url-template-card  card  host=mt-card  block=sw_seo_url_template_card
+  sw-seo-url-template-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_seo_url_template_card
+  sw-seo-url-template-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_seo_url_template_card
 ```

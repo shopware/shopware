@@ -63,6 +63,8 @@ blocks
 
 position-ids
   sw-product-detail-reviews  card  host=mt-card  block=sw_product_detail_reviews
+  sw-product-detail-reviews__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_reviews
+  sw-product-detail-reviews__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_reviews
 
 refs
   gridReview  -> sw-data-grid  block=sw_product_detail_reviews_data

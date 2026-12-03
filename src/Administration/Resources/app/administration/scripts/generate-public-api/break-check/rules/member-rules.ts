@@ -7,9 +7,11 @@
  * where a component and a service differ.
  */
 import type { BcChangeKind, Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
+import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
+    isKind,
     isSdkKind,
     isTemplateMember,
     KINDS,
@@ -19,6 +21,7 @@ import {
     parameterId,
     positionKind,
     propType,
+    rendersAtIdentifier,
 } from '../../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../../model/members';
 import type { SourceLine } from '../../model/source-line';
@@ -101,6 +104,33 @@ function usageOf<Kind extends MemberKind>(
     const named = parameters?.map((parameter) => `${parameter.rest ? '...' : ''}${parameterId(parameter)}`) ?? null;
 
     return (use) => use.memberExample({ member, parameters: named });
+}
+
+function samePlace(a: Member<'position'>, b: Member<'position'>): boolean {
+    return a.block === b.block && a.at.file === b.at.file && a.at.line === b.at.line;
+}
+
+/**
+ * What plugin code uses of a member. An extension uses a position on a host that renders nothing at the identifier
+ * through a position that the host renders from it, which the unit has at the same place.
+ */
+function exampleOf(member: Member, facts: UnitFacts): ElementExample {
+    if (!isKind('position')(member) || rendersAtIdentifier(member.host)) {
+        return usageOf(member);
+    }
+
+    const [rendered] = [...facts.members.position.values()]
+        .flat()
+        .filter(
+            (other) =>
+                other.name.startsWith(member.name) &&
+                other.host.startsWith(`${member.host}>`) &&
+                rendersAtIdentifier(other.host) &&
+                samePlace(member, other),
+        )
+        .sort((a, b) => byCodePoint(a.name, b.name));
+
+    return usageOf(rendered ?? member);
 }
 
 /** The member as the element of a change, or something `below` it such as `/param:item`. */
@@ -334,6 +364,7 @@ function memberMissing(kind: MemberKind): Rule {
         changes: (base, head) =>
             onlyIn(base, head, kind).map((removed) => ({
                 ...memberElement(removed),
+                example: exampleOf(removed, base),
                 at: lineOfRemoved(removed, base, head),
                 atBase: removed.at,
                 isGone: true as const,
@@ -1022,6 +1053,7 @@ const positionKindChanged = rule({
 
                 return {
                     ...keptElement(position),
+                    example: exampleOf(position.was, base),
                     lost: hostsOfOtherKinds(from, to).join(' or '),
                     added: hostsOfOtherKinds(to, from).join(' or '),
                     to: to.join(' or '),

@@ -83,6 +83,8 @@ blocks
 
 position-ids
   sw-product-properties  card  host=mt-card  block=sw_product_properties_card
+  sw-product-properties__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
+  sw-product-properties__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
 
 refs
   entityListing  -> sw-entity-listing  block=sw_product_properties_filled_state_body_filled_state

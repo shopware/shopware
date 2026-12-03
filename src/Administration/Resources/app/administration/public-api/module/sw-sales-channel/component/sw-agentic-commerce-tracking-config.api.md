@@ -32,4 +32,6 @@ blocks
 
 position-ids
   sw-agentic-commerce-tracking-config  card  host=mt-card  block=sw_agentic_commerce_tracking_config
+  sw-agentic-commerce-tracking-config__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_agentic_commerce_tracking_config
+  sw-agentic-commerce-tracking-config__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_agentic_commerce_tracking_config
 ```

@@ -57,6 +57,8 @@ crossings
 
 position-ids
   sw-sales-channel-products-assignment-single-products  card  host=mt-card  block=sw_sales_channel_products_assignment_single_products
+  sw-sales-channel-products-assignment-single-products__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_products_assignment_single_products
+  sw-sales-channel-products-assignment-single-products__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_products_assignment_single_products
 
 refs
   cardSectionSecondary  -> sw-card-section  block=sw_sales_channel_products_assignment_single_products_secondary

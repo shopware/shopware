@@ -62,4 +62,6 @@ blocks
 
 position-ids
   sw-settings-search-search-index  card  host=mt-card  block=sw_settings_search_search_index  [public]
+  sw-settings-search-search-index__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_index  [public]
+  sw-settings-search-search-index__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_index  [public]
 ```

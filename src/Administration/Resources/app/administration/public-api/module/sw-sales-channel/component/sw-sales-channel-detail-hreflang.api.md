@@ -27,4 +27,6 @@ blocks
 
 position-ids
   sw-sales-channel-detail-hreflang  card  host=mt-card  block=sw_sales_channel_detail_hreflang
+  sw-sales-channel-detail-hreflang__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_hreflang
+  sw-sales-channel-detail-hreflang__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_hreflang
 ```

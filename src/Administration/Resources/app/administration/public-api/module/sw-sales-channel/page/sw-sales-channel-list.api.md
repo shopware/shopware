@@ -65,4 +65,6 @@ blocks
 
 position-ids
   sw-sales-channel-list  card  host=mt-card  block=sw_sales_channel_list_content_card
+  sw-sales-channel-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_list_content_card
+  sw-sales-channel-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_list_content_card
 ```

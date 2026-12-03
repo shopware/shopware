@@ -104,4 +104,6 @@ blocks
 
 position-ids
   sw-settings-shipping-price-matrix  card  host=mt-card  block=sw_settings_shipping_price_matrix
+  sw-settings-shipping-price-matrix__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_price_matrix
+  sw-settings-shipping-price-matrix__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_price_matrix
 ```

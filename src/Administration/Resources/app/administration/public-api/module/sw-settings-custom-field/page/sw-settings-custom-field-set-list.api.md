@@ -55,4 +55,6 @@ blocks
 
 position-ids
   sw-settings-custom-field-set-list  card  host=mt-card  block=sw_settings_custom_field_set_list_content_inner
+  sw-settings-custom-field-set-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_list_content_inner
+  sw-settings-custom-field-set-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_list_content_inner
 ```

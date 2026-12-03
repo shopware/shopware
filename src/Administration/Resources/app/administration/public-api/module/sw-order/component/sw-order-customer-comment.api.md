@@ -20,4 +20,6 @@ blocks
 
 position-ids
   sw-order-customer-comment  card  host=mt-card  block=sw_order_customer_comment
+  sw-order-customer-comment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_customer_comment
+  sw-order-customer-comment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_customer_comment
 ```

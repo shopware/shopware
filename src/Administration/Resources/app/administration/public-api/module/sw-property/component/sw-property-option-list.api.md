@@ -73,6 +73,8 @@ blocks
 
 position-ids
   sw-property-option-list  card  host=mt-card  block=sw_property_option_list
+  sw-property-option-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_option_list
+  sw-property-option-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_option_list
 
 refs
   grid  -> sw-one-to-many-grid  block=sw_property_option_list_grid

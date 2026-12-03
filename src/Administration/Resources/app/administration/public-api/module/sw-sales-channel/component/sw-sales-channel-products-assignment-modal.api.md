@@ -83,7 +83,8 @@ blocks
       sw_sales_channel_products_assignment_modal_tabs_single_products  [scope: active] [until v6.8.0]
 
 position-ids
-  sw-sales-channel-products-assignment-modal  tabs  host=sw-tabs  block=sw_sales_channel_products_assignment_modal_tabs  [until v6.8.0]
+  sw-sales-channel-products-assignment-modal  tabs  host=sw-tabs>mt-tabs  block=sw_sales_channel_products_assignment_modal_tabs  [until v6.8.0]
+  sw-sales-channel-products-assignment-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_sales_channel_products_assignment_modal_tabs  [until v6.8.0]
   sw-sales-channel-products-assignment-modal  tabs  host=mt-tabs  block=sw_sales_channel_products_assignment_modal_mt_tabs  [from v6.8.0]
 
 refs

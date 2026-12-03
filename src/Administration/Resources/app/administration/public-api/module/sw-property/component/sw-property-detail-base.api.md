@@ -43,4 +43,6 @@ blocks
 
 position-ids
   sw-property-detail-base  card  host=mt-card  block=sw_property_detail_base
+  sw-property-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_base
+  sw-property-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_base
 ```

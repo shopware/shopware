@@ -118,4 +118,6 @@ blocks
 
 position-ids
   sw-order-user-card  card  host=mt-card  block=sw_order_detail_base_order_overview
+  sw-order-user-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_base_order_overview
+  sw-order-user-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_base_order_overview
 ```

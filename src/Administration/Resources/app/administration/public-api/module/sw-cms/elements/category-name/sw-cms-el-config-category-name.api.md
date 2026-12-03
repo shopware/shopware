@@ -31,7 +31,8 @@ blocks
     sw_cms_el_text_config_tab_options  [inherited] [scope: active] [until v6.8.0] [private]
 
 position-ids
-  sw-cms-element-config-text  tabs  host=sw-tabs  block=sw_cms_el_config_text  [until v6.8.0] [public]
+  sw-cms-element-config-text  tabs  host=sw-tabs>mt-tabs  block=sw_cms_el_config_text  [until v6.8.0] [public]
+  sw-cms-element-config-text  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_el_config_text  [until v6.8.0] [public]
   sw-cms-element-config-text  tabs  host=mt-tabs  block=sw_cms_el_config_text_mt_tabs  [from v6.8.0] [public]
 
 refs

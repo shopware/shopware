@@ -34,4 +34,6 @@ blocks
 
 position-ids
   sw-sales-channel-detail-agentic-commerce-integration  card  host=mt-card  block=sw_sales_channel_detail_agentic_commerce_integration_card
+  sw-sales-channel-detail-agentic-commerce-integration__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_agentic_commerce_integration_card
+  sw-sales-channel-detail-agentic-commerce-integration__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_agentic_commerce_integration_card
 ```

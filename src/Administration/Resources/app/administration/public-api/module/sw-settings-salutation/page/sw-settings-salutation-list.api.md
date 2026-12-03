@@ -56,4 +56,6 @@ crossings
 
 position-ids
   sw-settings-salutation-list-content  card  host=mt-card  block=sw_settings_salutation_list_card_content
+  sw-settings-salutation-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_salutation_list_card_content
+  sw-settings-salutation-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_salutation_list_card_content
 ```

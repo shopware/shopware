@@ -107,6 +107,10 @@ crossings
 position-ids
   sw-promotion-individual-codes-behavior  card  host=mt-card  block=sw_promotion_v2_individual_codes_behavior_card
   sw-promotion-individual-codes-behavior-empty-state  card  host=mt-card  block=sw_promotion_v2_individual_codes_behavior
+  sw-promotion-individual-codes-behavior-empty-state__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_individual_codes_behavior
+  sw-promotion-individual-codes-behavior-empty-state__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_individual_codes_behavior
+  sw-promotion-individual-codes-behavior__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_individual_codes_behavior_card
+  sw-promotion-individual-codes-behavior__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_individual_codes_behavior_card
 
 refs
   individualCodesGrid  -> sw-one-to-many-grid  block=sw_promotion_v2_individual_codes_behavior_grid

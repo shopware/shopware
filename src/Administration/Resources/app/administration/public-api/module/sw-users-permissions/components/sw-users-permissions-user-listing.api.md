@@ -84,4 +84,6 @@ blocks
 
 position-ids
   sw-users-permissions-user-listing  card  host=mt-card  block=sw_settings_user_list
+  sw-users-permissions-user-listing__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_user_list
+  sw-users-permissions-user-listing__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_user_list
 ```

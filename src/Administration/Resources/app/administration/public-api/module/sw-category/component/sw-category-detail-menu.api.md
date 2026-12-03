@@ -42,4 +42,6 @@ blocks
 
 position-ids
   sw-category-detail-menu  card  host=mt-card  block=sw_category_detail_menu
+  sw-category-detail-menu__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_menu
+  sw-category-detail-menu__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_menu
 ```

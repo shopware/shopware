@@ -51,4 +51,6 @@ blocks
 
 position-ids
   sw-user-card  card  host=mt-card  block=sw_user_card  [public]
+  sw-user-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_user_card  [public]
+  sw-user-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_user_card  [public]
 ```

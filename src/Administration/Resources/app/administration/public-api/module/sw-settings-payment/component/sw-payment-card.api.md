@@ -34,4 +34,6 @@ blocks
 
 position-ids
   sw-payment-card  card  host=mt-card  block=sw_payment_card
+  sw-payment-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_payment_card
+  sw-payment-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_payment_card
 ```

@@ -30,4 +30,6 @@ blocks
 
 position-ids
   sw-settings-custom-field-set-create  card  host=mt-card  block=sw_settings_custom_field_set_detail_content_detail_custom_field_list
+  sw-settings-custom-field-set-create__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_detail_content_detail_custom_field_list
+  sw-settings-custom-field-set-create__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_custom_field_set_detail_content_detail_custom_field_list
 ```

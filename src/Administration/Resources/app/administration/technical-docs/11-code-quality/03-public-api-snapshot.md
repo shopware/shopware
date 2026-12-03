@@ -280,10 +280,27 @@ An app or a plugin names a position identifier or a data set through the Extensi
   | `teaserPopover` | `sw-extension-teaser-popover` |
   | `attribute` | Every other element, which renders nothing for an extension by itself |
 
-  The kind is read from the name of the element alone.
-  A core component that hands its `positionIdentifier` prop on to a card inside it, such as `sw-chart-card`, is therefore an `attribute` host too.
+  The kind is read from the name of the element alone, the last one of a path.
+  A card renders nothing at the id itself: an extension adds its section at `<id>__before` or `<id>__after`, and the plugin code of a finding about the id shows one of those that the component has.
+- A host can render positions of its own from the id it gets.
+  `mt-card` and `sw-card-deprecated` take the prop `positionIdentifier` and render `<sw-extension-component-section :position-identifier="positionIdentifier + '__before'" />`, and the same for `__after`.
+  The component that puts the id on the host offers these positions too, with the path of the elements as host, the line and block of its own element, and the flag states that both have:
 
-  A card also renders the positions `<id>__before` and `<id>__after`, which the report does not list.
+  ```text
+  sw-product-detail-base-prices  card  host=mt-card  block=sw_product_detail_base_price_card
+  sw-product-detail-base-prices__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_price_card
+  sw-product-detail-base-prices__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_price_card
+  ```
+
+  A host hands the id on with a binding of its `positionIdentifier` prop, alone or followed by a string, or, in the flag states without that prop, with `v-bind="$attrs"`, as `sw-card` does to `mt-card` and `sw-tabs` to `mt-tabs`.
+  The positions follow every such step, so `sw-chart-card` gives `host=sw-chart-card>mt-card>sw-extension-component-section`.
+  An id that a host hands on unchanged sits on the element at the end of the way, `host=sw-chart-card>mt-card`, so its kind is `card`.
+  A host that is on its own way again adds nothing more there.
+  A host whose prop has a string as its default renders with it when it gets no id, as `sw-order-line-items-grid-sales-channel` does.
+  The component that renders such a host without an id offers what the host renders from the default.
+  A binding of `positionIdentifier` in a component that does not declare the prop stays a `dynamic-position-identifier` note.
+  An id that only falls through to the root element of a component without `v-bind="$attrs"` is not followed.
+  So the existing rules guard these positions: a host that stops rendering one removes it from every component that puts an id on that host.
 - A position identifier is read from the template after the merge along the extend chain, like a slot or a ref, and has one line per element and block that carries it.
 - A data set is a `publishData({ id, path, scope })` call anywhere in the script of the component, also in the `<script setup>` of a `.vue` file.
   The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal.

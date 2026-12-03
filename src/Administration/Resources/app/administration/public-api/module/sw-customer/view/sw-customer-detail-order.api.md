@@ -55,4 +55,6 @@ blocks
 
 position-ids
   sw-customer-detail-order  card  host=mt-card  block=sw_customer_detail_order_card
+  sw-customer-detail-order__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_order_card
+  sw-customer-detail-order__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_order_card
 ```

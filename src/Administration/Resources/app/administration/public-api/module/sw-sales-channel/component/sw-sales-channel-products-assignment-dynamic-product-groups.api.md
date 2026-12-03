@@ -71,6 +71,8 @@ blocks
 
 position-ids
   sw-sales-channel-products-assignment-dynamic-product-groups  card  host=mt-card  block=sw_sales_channel_products_assignment_dynamic_product_groups_listing
+  sw-sales-channel-products-assignment-dynamic-product-groups__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_products_assignment_dynamic_product_groups_listing
+  sw-sales-channel-products-assignment-dynamic-product-groups__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_products_assignment_dynamic_product_groups_listing
 
 refs
   alert  -> mt-banner  block=sw_sales_channel_products_assignment_dynamic_product_groups_info_text

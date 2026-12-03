@@ -99,4 +99,6 @@ blocks
 position-ids
   sw-system-config  tabs  host=mt-tabs  block=sw_system_config_content_tabs
   sw-system-config-content  card  host=mt-card  block=sw_system_config_content_card
+  sw-system-config-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_system_config_content_card
+  sw-system-config-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_system_config_content_card
 ```

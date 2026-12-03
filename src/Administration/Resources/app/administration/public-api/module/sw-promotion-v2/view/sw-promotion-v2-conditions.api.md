@@ -51,5 +51,9 @@ blocks
 
 position-ids
   sw-promotion-conditions-pre-conditions  card  host=mt-card  block=sw_promotion_v2_conditions_pre_conditions_card
+  sw-promotion-conditions-pre-conditions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_conditions_pre_conditions_card
+  sw-promotion-conditions-pre-conditions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_conditions_pre_conditions_card
   sw-promotion-conditions-rules  card  host=mt-card  block=sw_promotion_v2_rule_conditions_card
+  sw-promotion-conditions-rules__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_rule_conditions_card
+  sw-promotion-conditions-rules__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_rule_conditions_card
 ```

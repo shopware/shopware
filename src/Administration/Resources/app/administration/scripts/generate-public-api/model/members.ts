@@ -107,8 +107,9 @@ interface AlwaysPublic {
 
 /**
  * What a kind of the template knows besides the name and its place. `ref.list` says that the ref sits inside a
- * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier.
- * `positionKind` says what an app can add there.
+ * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier,
+ * and for a position that a host renders from it the path to the element that renders it, as
+ * `mt-card>sw-extension-component-section`. `positionKind` says what an app can add there.
  */
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
@@ -281,20 +282,50 @@ const POSITION_KINDS = {
     'extension-teaser-popover': 'teaserPopover',
 } as const;
 
+const HOST_STEP = '>';
+
+/**
+ * @private
+ *
+ * The host of a position that a host renders from the identifier it gets: the elements from the outermost one.
+ */
+export function hostPath(...hosts: string[]): string {
+    return hosts.join(HOST_STEP);
+}
+
+function lastHost(host: string): string {
+    return host.split(HOST_STEP).at(-1) ?? host;
+}
+
 /** @private */
 export type PositionKind = (typeof POSITION_KINDS)[keyof typeof POSITION_KINDS] | 'attribute';
 
 /**
  * @private
  *
- * What an app can add at the host of a position identifier, whatever a migration calls the element: `sw-tabs`,
- * `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other element, which renders nothing for
- * an app by itself.
+ * What an app can add at the host of a position identifier, the last element of its path, whatever a migration
+ * calls the element: `sw-tabs`, `mt-tabs` and `sw-tabs-deprecated` all take tabs. `attribute` is every other
+ * element, which renders nothing for an app by itself.
  */
 export function positionKind(host: string): PositionKind {
-    const element = host.replace(/^(?:sw|mt)-/, '').replace(/-deprecated$/, '');
+    const element = lastHost(host)
+        .replace(/^(?:sw|mt)-/, '')
+        .replace(/-deprecated$/, '');
 
     return Object.hasOwn(POSITION_KINDS, element) ? POSITION_KINDS[element as keyof typeof POSITION_KINDS] : 'attribute';
+}
+
+/**
+ * @private
+ *
+ * A card or any other element renders nothing for an extension at the position identifier itself, a card only at
+ * the positions it renders from it.
+ */
+export function rendersAtIdentifier(host: string): boolean {
+    return ![
+        'card',
+        'attribute',
+    ].includes(positionKind(host));
 }
 
 /** @private */

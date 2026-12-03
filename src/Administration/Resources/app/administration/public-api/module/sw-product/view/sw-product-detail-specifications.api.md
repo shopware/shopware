@@ -49,7 +49,15 @@ blocks
 
 position-ids
   sw-product-detail-specifications-custom-fields  card  host=mt-card  block=sw_product_detail_specifications_custom_fields
+  sw-product-detail-specifications-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_custom_fields
+  sw-product-detail-specifications-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_custom_fields
   sw-product-detail-specifications-essential-characteristics  card  host=mt-card  block=sw_product_detail_specifications_essential_characteristics
+  sw-product-detail-specifications-essential-characteristics__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_essential_characteristics
+  sw-product-detail-specifications-essential-characteristics__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_essential_characteristics
   sw-product-detail-specifications-measurement  card  host=mt-card  block=sw_product_detail_specifications_measurement
+  sw-product-detail-specifications-measurement__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measurement
+  sw-product-detail-specifications-measurement__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measurement
   sw-product-detail-specifications-measures-packaging  card  host=mt-card  block=sw_product_detail_specifications_measures_packaging
+  sw-product-detail-specifications-measures-packaging__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measures_packaging
+  sw-product-detail-specifications-measures-packaging__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measures_packaging
 ```

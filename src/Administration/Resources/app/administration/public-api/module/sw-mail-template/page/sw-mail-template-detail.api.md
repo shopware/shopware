@@ -158,9 +158,17 @@ blocks
 
 position-ids
   sw-mail-template-detail-atttachments-info  card  host=mt-card  block=sw_mail_template_detail_attachments_info
+  sw-mail-template-detail-atttachments-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_attachments_info
+  sw-mail-template-detail-atttachments-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_attachments_info
   sw-mail-template-detail-basic-info  card  host=mt-card  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_basic_info
+  sw-mail-template-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_basic_info
   sw-mail-template-detail-options-info  card  host=mt-card  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-options-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_options_info
+  sw-mail-template-detail-options-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_options_info
   sw-mail-template-detail-text-info  card  host=mt-card  block=sw_mail_template_detail_mail_text_info
+  sw-mail-template-detail-text-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_mail_text_info
+  sw-mail-template-detail-text-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_template_detail_mail_text_info
 
 data-sets
   sw-mail-template-detail__availableVariables  path=availableVariables

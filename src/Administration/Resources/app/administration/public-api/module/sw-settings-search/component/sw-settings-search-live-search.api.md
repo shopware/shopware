@@ -78,4 +78,6 @@ crossings
 
 position-ids
   sw-settings-search-live-search  card  host=mt-card  block=sw_settings_search_view_live_search_card
+  sw-settings-search-live-search__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_view_live_search_card
+  sw-settings-search-live-search__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_view_live_search_card
 ```

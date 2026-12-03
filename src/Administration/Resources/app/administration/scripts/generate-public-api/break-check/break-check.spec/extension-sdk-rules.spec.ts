@@ -409,7 +409,8 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
 
     describe('the detail of a finding', () => {
         it('shows the Extension SDK call of an extension that adds a component section at the position', () => {
-            const [finding] = explain(template(position('sw-example-card')), template(''));
+            const host = 'sw-extension-component-section';
+            const [finding] = explain(template(position('sw-example-card', host)), template(''));
 
             expect(finding.detail).toMatchObject({
                 headline: 'The position identifier sw-example-card is gone',

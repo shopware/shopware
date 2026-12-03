@@ -47,7 +47,11 @@ blocks
 
 position-ids
   sw-settings-tax-tax-provider-detail-availability  card  host=mt-card  block=sw_settings_tax_provider  [public]
+  sw-settings-tax-tax-provider-detail-availability__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_provider  [public]
+  sw-settings-tax-tax-provider-detail-availability__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_provider  [public]
   sw-settings-tax-tax-provider-detail-settings  card  host=mt-card  block=sw_settings_tax_provider  [public]
+  sw-settings-tax-tax-provider-detail-settings__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_provider  [public]
+  sw-settings-tax-tax-provider-detail-settings__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_tax_provider  [public]
 
 notes
   dynamic-position-identifier positionIdentifier  [private]

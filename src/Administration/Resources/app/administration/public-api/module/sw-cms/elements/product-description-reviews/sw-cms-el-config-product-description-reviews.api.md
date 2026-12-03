@@ -64,7 +64,8 @@ blocks
       sw_cms_element_product_description_reviews_config_tab_options  [scope: active] [until v6.8.0] [private]
 
 position-ids
-  sw-cms-element-product-description-reviews  tabs  host=sw-tabs  block=sw_cms_element_product_description_reviews_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-product-description-reviews  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_product_description_reviews_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-product-description-reviews  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_product_description_reviews_config_tabs  [until v6.8.0] [public]
   sw-cms-element-product-description-reviews  tabs  host=mt-tabs  block=sw_cms_element_product_description_reviews_config_mt_tabs  [from v6.8.0] [public]
 
 refs

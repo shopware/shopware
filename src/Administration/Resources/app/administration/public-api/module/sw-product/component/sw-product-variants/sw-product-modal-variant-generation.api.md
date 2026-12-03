@@ -119,6 +119,7 @@ crossings
   v-if  sw_product_modal_variant_generation_sidebar_descriptions_restrictions -> sw_product_modal_variant_generation_sidebar_descriptions_prices
 
 position-ids
-  sw-product-modal-variant-generation  tabs  host=sw-tabs  block=sw_product_modal_variant_generation_sidebar_tabs  [until v6.8.0]
+  sw-product-modal-variant-generation  tabs  host=sw-tabs>mt-tabs  block=sw_product_modal_variant_generation_sidebar_tabs  [until v6.8.0]
+  sw-product-modal-variant-generation  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_product_modal_variant_generation_sidebar_tabs  [until v6.8.0]
   sw-product-modal-variant-generation  tabs  host=mt-tabs  block=sw_product_modal_variant_generation_sidebar_mt_tabs  [from v6.8.0]
 ```

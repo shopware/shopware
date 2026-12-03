@@ -311,6 +311,27 @@ class McpToolErrorMapperTest extends TestCase
         static::assertStringNotContainsString('Broken invariant', $error->message);
     }
 
+    public function testCombineKeepsASingleErrorAndListsSeveral(): void
+    {
+        $mapper = $this->mapper();
+        $single = $mapper->located('Unknown field.', McpToolError::UNKNOWN_FIELD, '/a', 2, ['suggestion' => 'b']);
+
+        static::assertSame($single, $mapper->combine([$single]));
+        static::assertSame('record 2, /a: Unknown field.', $single->message);
+        static::assertSame(['suggestion' => 'b'], $single->details);
+
+        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3)]);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $combined->code);
+        static::assertSame(
+            [
+                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3],
+            ],
+            $combined->details['violations'],
+        );
+    }
+
     private function mapper(?LoggerInterface $logger = null): McpToolErrorMapper
     {
         return new McpToolErrorMapper($logger ?? static::createStub(LoggerInterface::class), $this->registry());

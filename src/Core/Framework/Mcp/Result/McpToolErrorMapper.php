@@ -62,8 +62,17 @@ final class McpToolErrorMapper
 
     public function map(\Throwable $exception): McpToolError
     {
-        $errors = $this->errors($exception);
+        return $this->combine($this->errors($exception));
+    }
 
+    /**
+     * One failure is the error itself; several become one {@see McpToolError::WRITE_FAILED} that lists them
+     * under `details.violations`.
+     *
+     * @param non-empty-list<McpToolError> $errors
+     */
+    public function combine(array $errors): McpToolError
+    {
         if (\count($errors) === 1) {
             return $errors[0];
         }
@@ -91,6 +100,27 @@ final class McpToolErrorMapper
             ))),
             McpToolError::WRITE_FAILED,
             $details,
+        );
+    }
+
+    /**
+     * An error whose message starts with where it happened, for example `record 1, /name: …`.
+     *
+     * @param array<string, mixed> $details
+     */
+    public function located(string $message, string $code, ?string $pointer, ?int $recordIndex = null, array $details = []): McpToolError
+    {
+        $location = array_filter([
+            $recordIndex === null ? null : \sprintf('record %d', $recordIndex),
+            $pointer,
+        ], static fn (?string $part): bool => $part !== null);
+
+        return new McpToolError(
+            $location === [] ? $message : \sprintf('%s: %s', implode(', ', $location), $message),
+            $code,
+            $details,
+            $pointer,
+            $recordIndex,
         );
     }
 
@@ -226,22 +256,6 @@ final class McpToolErrorMapper
         $this->logger->error('An MCP tool failed with an unexpected exception.', ['exception' => $exception]);
 
         return new McpToolError(self::INTERNAL_MESSAGE, McpToolError::INTERNAL_ERROR);
-    }
-
-    private function located(string $message, string $code, ?string $pointer, ?int $recordIndex = null): McpToolError
-    {
-        $location = array_filter([
-            $recordIndex === null ? null : \sprintf('record %d', $recordIndex),
-            $pointer,
-        ], static fn (?string $part): bool => $part !== null);
-
-        return new McpToolError(
-            $location === [] ? $message : \sprintf('%s: %s', implode(', ', $location), $message),
-            $code,
-            [],
-            $pointer,
-            $recordIndex,
-        );
     }
 
     /**

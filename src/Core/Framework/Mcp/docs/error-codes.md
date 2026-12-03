@@ -42,11 +42,44 @@ A duplicate value has a pointer only when its unique key is named `uniq.<table>.
 | `missing_privilege` | The user lacks a privilege; the message lists it. | no | no |
 | `validation_failed` | A value violates a constraint of the field, for example a wrong type, or the DAL rejects the field. | yes | yes |
 | `required_field_missing` | A required field is missing or blank. | yes | yes |
+| `unknown_field` | The payload has a key the entity does not have. `details.suggestion` names the closest writable field when there is one. | yes | yes |
+| `read_only_field` | The payload sets a field that cannot be written. `details.reason` is `write_protected`, `computed`, `runtime` or `timestamp`. | yes | yes |
 | `reference_not_found` | A field references a record that does not exist. | yes | no |
 | `duplicate_value` | A value that has to be unique exists already. | when known | no |
 | `delete_restricted` | The record cannot be deleted because other records use it; `details.usages` lists them when the DAL knows them. | no | no |
 | `write_failed` | A write failed for several reasons at once, or for a database constraint of no known kind. | no | no |
 | `internal_error` | An unexpected exception. The message names no cause; the exception is in the server log. | no | no |
+
+## Unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, so both reject the same payloads and neither writes anything.
+The DAL itself drops an unknown key without a word, which is why a typo such as `manusfacturerId` used to end in a success.
+
+The check descends into association payloads, to-one, to-many and many-to-many, `{"id": …}` references included, and into `translations`, both as a list and keyed by language id or locale.
+A translated field is accepted on the entity and inside `translations`.
+The content of a JSON field such as `customFields` is not checked.
+The pointer names the whole path, for example `/categories/0/nmae` or `/translations/en-GB/nmae`, and `recordIndex` the record of the payload.
+
+```json
+{
+  "error": {
+    "code": "unknown_field",
+    "message": "record 0, /manusfacturerId: Unknown field \"manusfacturerId\" on \"product\". Did you mean \"manufacturerId\"?",
+    "pointer": "/manusfacturerId",
+    "recordIndex": 0,
+    "details": {"suggestion": "manufacturerId"}
+  }
+}
+```
+
+A field is `read_only_field` when:
+
+- `write_protected`: it is write-protected and the scope the tool writes with is not one of its allowed scopes. The tool writes with the scope of the request, which is `user`, so a field that only the `system` scope may set is rejected, as the DAL would reject it.
+- `computed`: the indexer or an external system fills it.
+- `runtime`: an event subscriber fills it when the entity is read.
+- `timestamp`: it is `createdAt` or `updatedAt`, which the DAL sets itself.
+
+Every failure of the payload is reported, so the agent can fix all of them in one go; see below.
 
 ## Several failures in one write
 

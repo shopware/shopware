@@ -2,8 +2,10 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -81,6 +83,71 @@ class McpToolErrorTest extends TestCase
             static fn (array $violation): array => array_intersect_key($violation, ['code' => true, 'pointer' => true, 'recordIndex' => true]),
             $error['details']['violations'],
         ));
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testAnUnknownFieldIsRejectedAndNothingIsWritten(bool $dryRun): void
+    {
+        $error = $this->failedUpsert('tax', '[{"name":"mcp_valid","taxRate":7},{"name":"mcp_typo","taxRte":7}]', $dryRun);
+
+        static::assertSame('unknown_field', $error['code']);
+        static::assertSame('/taxRte', $error['pointer']);
+        static::assertSame(1, $error['recordIndex']);
+        static::assertSame('taxRate', $error['details']['suggestion']);
+        static::assertSame(0, (int) $this->getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM tax WHERE name LIKE \'mcp\\_%\''));
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testAnUnknownFieldInAnAssociationPayloadNamesItsPath(bool $dryRun): void
+    {
+        $payload = json_encode([
+            'name' => 'mcp_product',
+            'manufacturer' => ['name' => 'ACME', 'nmae' => 'typo'],
+            'categories' => [['id' => Uuid::randomHex()]],
+            'translations' => ['en-GB' => ['nmae' => 'typo']],
+        ], \JSON_THROW_ON_ERROR);
+
+        $error = $this->failedUpsert('product', $payload, $dryRun);
+
+        static::assertSame('write_failed', $error['code']);
+        static::assertSame(
+            [['unknown_field', '/manufacturer/nmae'], ['unknown_field', '/translations/en-GB/nmae']],
+            array_map(static fn (array $violation): array => [$violation['code'], $violation['pointer']], $error['details']['violations']),
+        );
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testAWriteProtectedFieldIsRejectedForTheScopeOfTheRequest(bool $dryRun): void
+    {
+        $error = $this->failedUpsert('category', '{"name":"mcp_category","childCount":3}', $dryRun);
+
+        static::assertSame('read_only_field', $error['code']);
+        static::assertSame('/childCount', $error['pointer']);
+        static::assertSame('write_protected', $error['details']['reason']);
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testATimestampIsRejected(bool $dryRun): void
+    {
+        $error = $this->failedUpsert('tax', '{"name":"mcp_timestamp","taxRate":7,"createdAt":"2026-01-01T00:00:00+00:00"}', $dryRun);
+
+        static::assertSame('read_only_field', $error['code']);
+        static::assertSame('/createdAt', $error['pointer']);
+        static::assertSame('timestamp', $error['details']['reason']);
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testAValidPayloadWithTranslationsIsStillWritten(bool $dryRun): void
+    {
+        $payload = json_encode([
+            'name' => 'mcp_manufacturer',
+            'translations' => [Defaults::LANGUAGE_SYSTEM => ['name' => 'mcp_manufacturer', 'customFields' => ['any' => ['key' => 1]]]],
+            'customFields' => ['not_validated' => true],
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = $this->callTool('shopware-entity-upsert', ['entity' => 'product_manufacturer', 'payload' => $payload, 'dryRun' => $dryRun]);
+
+        static::assertFalse($result['isError'] ?? false, json_encode($result, \JSON_THROW_ON_ERROR));
     }
 
     /**

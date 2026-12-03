@@ -106,11 +106,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\MigrationQueryGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\ApiCriteriaValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedCompressedCriteriaDecoder;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
@@ -285,12 +285,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
         ]);
 
-    $services->set(CachedSearchConfigLoader::class)
-        ->decorate(SearchConfigLoader::class, null, -1000)
+    $services->set(MemoizedSearchConfigLoader::class)
+        ->decorate(SearchConfigLoader::class, null, -2000)
         ->args([
-            service(CachedSearchConfigLoader::class . '.inner'),
-            service('cache.object'),
-        ]);
+            service(MemoizedSearchConfigLoader::class . '.inner'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CriteriaArrayConverter::class)
         ->args([

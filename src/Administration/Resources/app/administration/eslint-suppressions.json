@@ -4571,7 +4571,7 @@
       "count": 4
     },
     "@typescript-eslint/no-restricted-types": {
-      "count": 40
+      "count": 39
     },
     "max-lines": {
       "count": 1
@@ -8725,7 +8725,7 @@
   },
   "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 34
+      "count": 31
     }
   },
   "src/module/sw-order/component/sw-order-promotion-tag-field/index.js": {
@@ -8944,7 +8944,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 43
+      "count": 41
     }
   },
   "src/module/sw-order/service/documentV2.service.ts": {
@@ -9913,11 +9913,6 @@
       "count": 1
     },
     "filename-rules/not-match": {
-      "count": 1
-    }
-  },
-  "src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.spec.js": {
-    "sw-test-rules/no-vm-access": {
       "count": 1
     }
   },

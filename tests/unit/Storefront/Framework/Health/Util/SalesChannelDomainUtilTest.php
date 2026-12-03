@@ -7,6 +7,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -257,7 +258,8 @@ class SalesChannelDomainUtilTest extends TestCase
         $hierarchyBuilder->method('buildHierarchy')->willReturnCallback(fn (): array => [
             ltrim($this->requestStack->getCurrentRequest()?->getPathInfo() ?? '', '/') => 0,
         ]);
-        $finder = new TemplateFinder($twig, $loader, '', $hierarchyBuilder, new TemplateScopeDetector($this->requestStack));
+        $scopeDetector = new TemplateScopeDetector($this->requestStack);
+        $finder = new TemplateFinder($twig, $loader, '', new CurrentNamespaceHierarchy($hierarchyBuilder, $scopeDetector), $scopeDetector);
 
         $renderedThemes = [];
         $this->kernel->method('handle')->willReturnCallback(function (Request $request) use ($twig, $finder, &$renderedThemes): Response {

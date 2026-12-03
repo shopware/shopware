@@ -71,7 +71,14 @@ export type Outcome =
 interface Sources {
     store: ReportStore;
     github: GitHub;
+    now: () => Date;
 }
+
+/**
+ * The job of `public-api-report.yml` stops after 15 minutes. A report that is building for longer belongs to a run
+ * that stopped without marking it as failed, for example on a lost runner.
+ */
+const BUILDING_AT_MOST = 30 * 60 * 1000;
 
 /**
  * @private
@@ -211,13 +218,28 @@ async function linkedReport(
           };
 }
 
-async function latestReport(pullRequest: number, pointer: PullRequestPointer, { store, github }: Sources): Promise<Outcome> {
+function failedRun(text: string, runUrl: string): Outcome {
+    return {
+        show: 'notice',
+        notice: { text, failed: true, link: { text: 'Open the run', href: runUrl }, compareHere: true },
+    };
+}
+
+async function latestReport(
+    pullRequest: number,
+    pointer: PullRequestPointer,
+    { store, github, now }: Sources,
+): Promise<Outcome> {
     switch (pointer.state) {
         case 'none':
             return offer(
                 `The pipeline has no report of pull request #${pullRequest}. It reports on pull requests into trunk that change the Administration, and keeps a report for 30 days.`,
             );
         case 'building':
+            if (now().getTime() - new Date(pointer.updatedAt).getTime() > BUILDING_AT_MOST) {
+                return failedRun(`The pipeline did not finish the report of ${shortCommit(pointer.head)}.`, pointer.runUrl);
+            }
+
             return {
                 show: 'notice',
                 notice: {
@@ -227,15 +249,7 @@ async function latestReport(pullRequest: number, pointer: PullRequestPointer, { 
                 askAgain: true,
             };
         case 'failed':
-            return {
-                show: 'notice',
-                notice: {
-                    text: `The pipeline failed to build the report of ${shortCommit(pointer.head)}.`,
-                    failed: true,
-                    link: { text: 'Open the run', href: pointer.runUrl },
-                    compareHere: true,
-                },
-            };
+            return failedRun(`The pipeline failed to build the report of ${shortCommit(pointer.head)}.`, pointer.runUrl);
         default: {
             const report = await store.reportOf(pointer.base, pointer.head);
 

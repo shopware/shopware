@@ -3,7 +3,8 @@
 #
 #   public-api-report.bash building          # pointer "building", status pending
 #   public-api-report.bash ready <report>    # stores the report, pointer "ready", status success with the counts
-#   public-api-report.bash failed            # pointer "failed", status error linking the run
+#   public-api-report.bash failed            # pointer "failed", status error linking the run, unless a newer push
+#                                            # replaced the run
 #
 # Reads PAGE, BUCKET, PULL_REQUEST, BASE, HEAD and RUN_URL, and for R2 R2_ENDPOINT, AWS_ACCESS_KEY_ID and
 # AWS_SECRET_ACCESS_KEY. The compare page reads the pointer at pulls/<pull request>.json and the report at
@@ -77,8 +78,14 @@ case "${1:-}" in
     echo "${counts}: ${link}" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
     ;;
   failed)
+    # Without an answer of GitHub, the run counts as the latest, so the report does not stay "building".
+    latest=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" --jq .head.sha) || latest="$HEAD"
+    if [ "$latest" != "$HEAD" ]; then
+      echo "The run of the newer push ${latest} reports on the pull request."
+      exit 0
+    fi
     store_pointer failed || true
-    set_status error "The check failed, see the run" "$RUN_URL"
+    set_status error "The check did not finish, see the run" "$RUN_URL"
     ;;
   *)
     echo "Usage: $0 building | ready <report> | failed" >&2

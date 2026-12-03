@@ -196,7 +196,8 @@ It runs at https://public-admin-api-compare.shopware-team.workers.dev.
 1. It sets the commit status "Public API" to pending and stores a pointer with the state `building`.
 2. It fetches the merge base and the head of the pull request as git objects and runs `check-public-api --report-only --json`.
 3. It stores the report, sets the pointer to `ready` and the status to success with the counts, linking the report.
-   A failed run sets the pointer to `failed` and the status to error, linking the run.
+   A run that fails, is cancelled or times out sets the pointer to `failed` and the status to error, linking the run.
+   A run that a newer push cancelled leaves both to the run of that push.
 
 A pull request of this repository runs on `pull_request`, with the workflow and the checker of its merge with trunk.
 So a pull request that branched off before the checker existed still gets a report.

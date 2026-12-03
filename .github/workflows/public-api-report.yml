@@ -2,7 +2,8 @@ name: Public API report
 
 # Checks the Administration public API of every push to a pull request into trunk, stores the report for the compare
 # page and links it from the commit status "Public API". Report only: the status is a success with the counts. The job
-# fails when it can't build or store the report, for example without the R2 secrets.
+# fails when it can't build or store the report, for example without the R2 secrets. A run that fails, is cancelled or
+# times out marks the report as failed, unless a newer push replaced it.
 #
 # A pull request of this repository runs on pull_request, with the workflow and the checker of its merge with trunk,
 # so a pull request that branched off before the checker existed still has it. A pull request from a fork has no
@@ -32,6 +33,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
   statuses: write
 
 env:
@@ -52,6 +54,7 @@ jobs:
     if: >-
       (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
+    # The compare page counts a report that is building for longer than BUILDING_AT_MOST in compare-request.ts as failed.
     timeout-minutes: 15
     steps:
       - name: Checkout the checker
@@ -112,7 +115,7 @@ jobs:
         run: .github/bin/public-api-report.bash ready "${RUNNER_TEMP}/report.json"
 
       - name: Mark the report as failed
-        if: failure() && steps.commits.outputs.base != ''
+        if: (failure() || cancelled()) && steps.commits.outputs.base != ''
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.commits.outputs.base }}

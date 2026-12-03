@@ -23,6 +23,7 @@ createApp(ComparePage, {
         later: (callback: () => void, delay: number) => {
             window.setTimeout(callback, delay);
         },
+        now: () => new Date(),
         checker: PUBLIC_API_CHECKER,
     },
 })

@@ -6,7 +6,18 @@
 import type { HttpResponse } from '../../http';
 import { BASE_COMMIT, HEAD_COMMIT, PULL_REQUEST, REPOSITORY } from '../../testing/fixture-github';
 import { respond } from '../../testing/http-response';
-import { API, RUN_URL, OLDER_HEAD, CHECKER, REPORT_PATH, STORED_REPORT, stored, pointer, open } from './page';
+import {
+    API,
+    RUN_URL,
+    OLDER_HEAD,
+    CHECKER,
+    REPORT_PATH,
+    STORED_REPORT,
+    stored,
+    pointer,
+    open,
+    minutesAfterStoring,
+} from './page';
 
 describe('scripts/generate-public-api/compare-page/view/compare-page with the reports of the pipeline', () => {
     afterEach(() => {
@@ -244,6 +255,27 @@ describe('scripts/generate-public-api/compare-page/view/compare-page with the re
         await page.finished();
 
         expect(page.requests).toHaveLength(requests);
+    });
+
+    /**
+     * A run that stopped without marking its report as failed left it building, and the page asked again for 30 days
+     * without offering to compare here.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23495
+     */
+    it('stops waiting for a report whose run stopped without marking it as failed', async () => {
+        const page = open(`?pr=${PULL_REQUEST}`, {
+            store: { [`pulls/${PULL_REQUEST}`]: pointer('building') },
+            now: minutesAfterStoring(60),
+        });
+
+        await page.finished();
+
+        expect(page.notice()).toBe(
+            `The pipeline did not finish the report of ${HEAD_COMMIT.slice(0, 12)}. Open the run Compare here`,
+        );
+        expect(page.wrapper.find('.page__notice a').attributes('href')).toBe(RUN_URL);
+        expect(page.scheduled).toEqual([]);
     });
 
     /** @characterization */

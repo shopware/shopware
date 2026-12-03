@@ -44,6 +44,14 @@ export const REPORT_PATH = `reports/${BASE_COMMIT}..${HEAD_COMMIT}`;
 
 const blockMoved = fixtureCase('block-moved');
 
+/** @private */
+export const STORED_AT = new Date('2026-12-01T10:00:00Z');
+
+/** @private */
+export function minutesAfterStoring(minutes: number): Date {
+    return new Date(STORED_AT.getTime() + minutes * 60_000);
+}
+
 /**
  * @private
  *
@@ -57,7 +65,7 @@ export const STORED_REPORT: Report = (() => {
             featureRegistryOf(blockMoved.majorFlags),
         ),
         CHECKER,
-        new Date('2026-12-01T10:00:00Z'),
+        STORED_AT,
     );
     const [first, ...others] = report.findings;
 
@@ -74,7 +82,7 @@ export function stored(body: unknown, status = 200): HttpResponse {
 
 /** @private */
 export function pointer(state: 'building' | 'ready' | 'failed', head = HEAD_COMMIT): HttpResponse {
-    return stored({ state, base: BASE_COMMIT, head, runUrl: RUN_URL, updatedAt: '2026-12-01T10:00:00Z' });
+    return stored({ state, base: BASE_COMMIT, head, runUrl: RUN_URL, updatedAt: STORED_AT.toISOString() });
 }
 
 interface OpenOptions {
@@ -86,10 +94,15 @@ interface OpenOptions {
     store?: Record<string, HttpResponse>;
     /** The Cache Storage of the browser. Without it, the page keeps nothing between visits. */
     caches?: BrowserCaches;
+    /** Without it, it is a few minutes after the fixture pointers and reports were stored. */
+    now?: Date;
 }
 
 /** @private */
-export function open(search: string, { overrides, holdBack = () => false, store, caches }: OpenOptions = {}) {
+export function open(
+    search: string,
+    { overrides, holdBack = () => false, store, caches, now = minutesAfterStoring(5) }: OpenOptions = {},
+) {
     // Like the Worker: a pull request without a pointer has none, and a missing report is a 404.
     const fromStore = (address: string): HttpResponse =>
         store?.[address] ?? (address.startsWith('pulls/') ? stored({ state: 'none' }) : stored({}, 404));
@@ -112,6 +125,7 @@ export function open(search: string, { overrides, holdBack = () => false, store,
                 location: { search },
                 history: { replaceState: (_state: unknown, _unused: string, url: string) => addresses.push(url) },
                 later: (callback: () => void, delay: number) => scheduled.push({ callback, delay }),
+                now: () => now,
                 checker: CHECKER,
                 caches,
                 fetch: async (url: string, init?: { headers: Record<string, string> }) => {

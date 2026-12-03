@@ -34,6 +34,7 @@ export interface SessionEnvironment {
     caches?: BrowserCaches;
     /** Runs `callback` after `delay` milliseconds, for asking again while the pipeline builds a report. */
     later: (callback: () => void, delay: number) => void;
+    now: () => Date;
     /** The commit of the checker that the page bundles, for comparisons in the browser. */
     checker: string;
 }
@@ -159,7 +160,7 @@ export function createComparisonSession(environment: SessionEnvironment): Compar
             total: 0,
         };
 
-        outcomeOf(request, { store, kept, github, live })
+        outcomeOf(request, { store, kept, github, live, now: environment.now })
             .then(async (outcome) => {
                 const next = await stateOf(outcome, github, isCurrent);
 

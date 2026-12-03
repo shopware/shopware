@@ -94,8 +94,10 @@ final class ContentSystemCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            $this->loadTypeDirectory($metadata['path'] . '/' . self::STANDARD_TYPE_DIRECTORY, 'bundle:' . $bundleName, self::CORE_PREFIX, $typeDirectories);
-            $this->loadPresetDirectory($metadata['path'] . '/' . self::STANDARD_PRESET_DIRECTORY, 'bundle:' . $bundleName, self::CORE_PREFIX, $presetDirectories);
+            // The bundle name is also the prefix of the bundle's Storefront components (see TwigComponentBundlePass),
+            // so an element type and the component rendering it share the same name.
+            $this->loadTypeDirectory($metadata['path'] . '/' . self::STANDARD_TYPE_DIRECTORY, 'bundle:' . $bundleName, $bundleName, $typeDirectories);
+            $this->loadPresetDirectory($metadata['path'] . '/' . self::STANDARD_PRESET_DIRECTORY, 'bundle:' . $bundleName, $bundleName, $presetDirectories);
         }
     }
 

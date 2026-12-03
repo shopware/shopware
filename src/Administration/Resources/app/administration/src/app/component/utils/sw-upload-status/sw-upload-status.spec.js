@@ -144,6 +144,12 @@ function createUploadCanceledEvent(targetId, uploadTag = 'test-tag') {
     };
 }
 
+const addDefaultListener = jest.fn();
+
+function emitUploadEvent(event) {
+    addDefaultListener.mock.calls.at(-1)[0](event);
+}
+
 async function createWrapper() {
     const component = await import('src/app/component/utils/sw-upload-status');
 
@@ -157,7 +163,7 @@ async function createWrapper() {
         global: {
             provide: {
                 mediaService: {
-                    addDefaultListener: jest.fn(),
+                    addDefaultListener,
                 },
             },
             mixin: [
@@ -192,7 +198,35 @@ describe('src/app/component/utils/sw-upload-status', () => {
 
         expect(wrapper.vm.uploads.size).toBe(1);
         expect(wrapper.vm.uploadCount).toBe(1);
-        expect(mockSnackbar.addSnackbar).toHaveBeenCalled();
+    });
+
+    /**
+     * Replacing a media file showed "0%" as soon as the file was picked, although the upload only starts on "Replace".
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20776
+     */
+    it('should show the snackbar only once an added upload starts', async () => {
+        const file = createFile('test.jpg', 'a'.repeat(100));
+
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-123', file)]));
+        expect(mockSnackbar.addSnackbar).not.toHaveBeenCalled();
+
+        emitUploadEvent(createUploadProgressEvent('target-123', 10, 100));
+        expect(mockSnackbar.addSnackbar).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20776
+     */
+    it('should not show the snackbar for an added upload that is canceled before it starts', async () => {
+        const file = createFile();
+
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-123', file)]));
+        emitUploadEvent(createUploadCanceledEvent('target-123'));
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-456', createFile('other.jpg'))]));
+
+        expect(mockSnackbar.addSnackbar).not.toHaveBeenCalled();
     });
 
     it('should mark upload as finished when UPLOAD_FINISHED event is triggered', async () => {
@@ -264,6 +298,7 @@ describe('src/app/component/utils/sw-upload-status', () => {
 
         wrapper.vm.onUploadEvent(createUploadAddedEvent(tasks));
         expect(wrapper.vm.uploads.size).toBe(1);
+        emitUploadEvent(createUploadProgressEvent('target-123', 0, file.size));
 
         wrapper.vm.onUploadEvent(createUploadCanceledEvent('target-123'));
 
@@ -335,6 +370,7 @@ describe('src/app/component/utils/sw-upload-status', () => {
         const tasks = [createUploadTask('target-123', file)];
 
         wrapper.vm.onUploadEvent(createUploadAddedEvent(tasks));
+        emitUploadEvent(createUploadProgressEvent('target-123', 0, file.size));
 
         expect(wrapper.vm.$t).toHaveBeenCalledWith('global.sw-media-upload.snackbar.message', {
             count: 1,

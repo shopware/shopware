@@ -46,6 +46,31 @@ class ConfigurationTest extends TestCase
         static::assertFalse($config['api']['user_recovery']['enabled']);
     }
 
+    public function testTheMcpEndpointsServeTheStatelessEraByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[]]);
+
+        static::assertSame(['admin' => 'auto', 'store_api' => 'auto'], $config['mcp']['protocol_era']);
+    }
+
+    public function testTheMcpEndpointsCanOptOutOfTheStatelessEraPerEndpoint(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'mcp' => ['protocol_era' => ['admin' => 'legacy']],
+        ]]);
+
+        static::assertSame(['admin' => 'legacy', 'store_api' => 'auto'], $config['mcp']['protocol_era']);
+    }
+
+    public function testTheMcpProtocolEraRejectsUnknownValues(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [[
+            'mcp' => ['protocol_era' => ['admin' => 'stateless']],
+        ]]);
+    }
+
     public function testFeatureToggleConfigTreeNode(): void
     {
         $configuration = new Configuration();

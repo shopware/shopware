@@ -34,6 +34,31 @@ Larger batches reduce query round trips and increase peak memory per batch.
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
 
+### MCP endpoints serve the stateless `2026-07-28` protocol revision by default
+
+`shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` now default to `auto` instead of `legacy`.
+`/api/_mcp` and `/store-api/_mcp` answer `server/discover` and stateless `2026-07-28` requests out of the box, next to the handshake revisions up to `2025-11-25`.
+MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
+A `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+
+To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
+
+```yaml
+shopware:
+    mcp:
+        protocol_era:
+            admin: legacy
+            store_api: legacy
+```
+
+### `tools/list` returns the MCP tools sorted by name
+
+`tools/list` of `/api/_mcp` and `/store-api/_mcp` now returns the tools sorted by name, byte-wise, on every protocol revision.
+Before, the order followed the registration order, which depended on the plugin load order and on the installed apps.
+A stable order lets clients and LLM prompt caches reuse the list.
+Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
+`prompts/list` and `resources/list` are not changed.
+
 ### Company accounts can register without a contact person
 
 `Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.

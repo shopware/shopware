@@ -139,12 +139,9 @@ async function createWrapper(salesChannelList = salesChannels) {
                     'sw-highlight-text': await wrapTestComponent('sw-highlight-text'),
                     'sw-select-result': await wrapTestComponent('sw-select-result'),
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
-                    'sw-popover': {
-                        props: ['popoverClass'],
-                        template: `
-                    <div class="sw-popover" :class="popoverClass">
-                        <slot></slot>
-                    </div>`,
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-data-grid': await wrapTestComponent('sw-data-grid'),
                     'sw-product-variant-info': await wrapTestComponent('sw-product-variant-info'),
@@ -234,6 +231,11 @@ describe('src/module/sw-settings-search/component/sw-settings-search-live-search
         expect(salesChannelRepository.search).not.toHaveBeenCalled();
     });
 
+    /**
+     * The live search sales channel select did not offer sales channels beyond the first 25.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/22017
+     */
     it('should find a sales channel beyond the first page of the select by its name', async () => {
         wrapper.unmount();
 

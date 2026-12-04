@@ -3,24 +3,30 @@
  *
  * Runs the break check on two commits of this repository:
  *
- *     composer admin:check-public-api -- <base> <head>
+ *     composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
  *
  * It prints the findings of the change and fails when it has unannounced breaks.
  */
-import { loadFeatureConfig, majorFlagsOf } from '../feature-flags';
-import { compareCommits } from './commit-check';
-import { ADMINISTRATION_ROOT } from './committed-snapshot';
-import { formatFindings } from './findings';
-import { repositoryOf } from './git-source-tree';
+import fs from 'node:fs';
+import { runCheck } from './break-check/check-command';
+import { ADMINISTRATION_ROOT } from './source/checkout';
+import { repositoryOf, resolveCommit } from './source/git-source-tree';
 
-const [base, head, ...rest] = process.argv.slice(2);
+const repository = repositoryOf(ADMINISTRATION_ROOT);
+const { output, exitCode, jobSummary, report } = runCheck(process.argv.slice(2), {
+    repository,
+    checker: resolveCommit(repository, 'HEAD'),
+    now: () => new Date(),
+});
+const jobSummaryFile = process.env.GITHUB_STEP_SUMMARY;
 
-if (base === undefined || head === undefined || rest.length > 0) {
-    process.stderr.write('Usage: composer admin:check-public-api -- <base> <head>\n');
-    process.exitCode = 2;
-} else {
-    const findings = compareCommits(repositoryOf(ADMINISTRATION_ROOT), majorFlagsOf(loadFeatureConfig()), base, head);
-
-    process.stdout.write(formatFindings(findings));
-    process.exitCode = findings.some(({ group }) => group === 'Break') ? 1 : 0;
+if (jobSummary !== undefined && jobSummaryFile !== undefined) {
+    fs.appendFileSync(jobSummaryFile, jobSummary);
 }
+
+if (report !== undefined) {
+    fs.writeFileSync(report.file, report.content);
+}
+
+(exitCode === 2 ? process.stderr : process.stdout).write(output);
+process.exitCode = exitCode;

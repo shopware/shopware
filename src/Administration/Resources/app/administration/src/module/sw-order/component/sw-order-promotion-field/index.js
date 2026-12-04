@@ -1,6 +1,7 @@
 import './sw-order-promotion-field.scss';
 import template from './sw-order-promotion-field.html.twig';
 import { getCartErrorMessage } from '../../cart-error.helper';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 /**
  * @sw-package checkout
@@ -72,6 +73,9 @@ export default {
     data() {
         return {
             promotionError: null,
+            /**
+             * @deprecated tag:v6.8.0 - Will be removed, automatic promotions without a code are no longer removable
+             */
             disabledAutoPromotions: false,
             promotionUpdates: [],
         };
@@ -167,7 +171,7 @@ export default {
                 'sw-order-promotion-field.hasAutomaticPromotions is deprecated. Will be removed without replacement.',
             );
 
-            return this.automaticPromotions.length > 0;
+            return this.deprecatedAutomaticPromotions.length > 0;
         },
 
         /**
@@ -193,7 +197,51 @@ export default {
                 'sw-order-promotion-field.hasOrderUnsavedChanges is deprecated. Will be removed without replacement.',
             );
 
-            return this.changesetGenerator.generate(this.order).changes !== null;
+            return this.deprecatedChangesetGenerator.generate(this.order).changes !== null;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `automaticPromotions`
+         *
+         * Reads `automaticPromotions` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedAutomaticPromotions() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'automaticPromotions');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `hasAutomaticPromotions`
+         *
+         * Reads `hasAutomaticPromotions` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedHasAutomaticPromotions() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasAutomaticPromotions');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `changesetGenerator`
+         *
+         * Reads `changesetGenerator` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedChangesetGenerator() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'changesetGenerator');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `hasOrderUnsavedChanges`
+         *
+         * Reads `hasOrderUnsavedChanges` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedHasOrderUnsavedChanges() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasOrderUnsavedChanges');
         },
 
         promotionsRemoved() {
@@ -205,32 +253,31 @@ export default {
         },
     },
 
-    watch: {
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement
-         *
-         * Validate if switch can be toggled
-         */
-        disabledAutoPromotions(newState, oldState) {
-            // To prevent recursion when value is set in next tick
-            if (oldState === this.hasAutomaticPromotions) {
-                return;
-            }
-
-            this.toggleAutomaticPromotions(newState);
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement
-         */
-        automaticPromotions() {
-            // Sync value with database
-            this.disabledAutoPromotions = !this.hasAutomaticPromotions;
-        },
-    },
-
     created() {
-        this.createdComponent();
+        // @deprecated tag:v6.8.0 - Will be removed together with this hook, automatic promotions without a code are no longer removable
+        if (!Shopware.Feature.isActive('V6_8_0_0')) {
+            // Watched here instead of in `watch`, so the major registers no watcher on deprecated state.
+            this.$watch('deprecatedAutomaticPromotions', () => {
+                // Sync value with database
+                this.disabledAutoPromotions = !this.deprecatedHasAutomaticPromotions;
+            });
+
+            // Validate if switch can be toggled
+            this.$watch('disabledAutoPromotions', (newState, oldState) => {
+                // To prevent recursion when value is set in next tick
+                if (oldState === this.deprecatedHasAutomaticPromotions) {
+                    return;
+                }
+
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.toggleAutomaticPromotions(newState);
+                });
+            });
+
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.createdComponent();
+            });
+        }
     },
 
     methods: {
@@ -243,7 +290,7 @@ export default {
                 'sw-order-promotion-field.createdComponent() is deprecated. Will be removed without replacement.',
             );
 
-            this.disabledAutoPromotions = !this.hasAutomaticPromotions;
+            this.disabledAutoPromotions = !this.deprecatedHasAutomaticPromotions;
         },
 
         emitEntityData() {
@@ -319,17 +366,17 @@ export default {
                 'sw-order-promotion-field.deleteAutomaticPromotions() is deprecated. Will be removed without replacement. See `applyAutomaticPromotions` for an alternative.',
             );
 
-            if (this.automaticPromotions.length === 0) {
+            if (this.deprecatedAutomaticPromotions.length === 0) {
                 return Promise.resolve();
             }
 
-            const deletionPromises = this.automaticPromotions.map((promotion) => {
+            const deletionPromises = this.deprecatedAutomaticPromotions.map((promotion) => {
                 return this.orderLineItemRepository.delete(promotion.id, this.versionContext);
             });
 
             return Promise.all(deletionPromises)
                 .then(() => {
-                    this.automaticPromotions.forEach((promotion) => {
+                    this.deprecatedAutomaticPromotions.forEach((promotion) => {
                         this.createNotificationSuccess({
                             message: this.$t('sw-order.detailBase.textPromotionRemoved', { promotion: promotion.label }, 0),
                         });
@@ -346,9 +393,13 @@ export default {
                 'V6_8_0_0',
                 'sw-order-promotion-field.toggleAutomaticPromotions() is deprecated. Will be removed without replacement. See `applyAutomaticPromotions` for an alternative.',
             );
+            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
+            await Promise.resolve();
 
-            if (this.hasOrderUnsavedChanges) {
-                this.handleUnsavedOrderChangesResponse();
+            if (this.deprecatedHasOrderUnsavedChanges) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.handleUnsavedOrderChangesResponse();
+                });
 
                 this.$nextTick(() => {
                     this.disabledAutoPromotions = !state;
@@ -360,12 +411,20 @@ export default {
             Shopware.Store.get('swOrderDetail').setLoading(['recalculation', true]);
 
             await this.saveAndReload();
-            await this.deleteAutomaticPromotions();
 
-            return this.orderService
-                .toggleAutomaticPromotions(this.order.id, this.order.versionId, state)
-                .then(this.handlePromotionResponse.bind(this))
-                .catch(this.handleError.bind(this));
+            // `silence()` throws on a returned promise, and only the synchronous guards need the silence.
+            let deletion;
+            let toggling;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                deletion = this.deleteAutomaticPromotions();
+            });
+            await deletion;
+
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                toggling = this.orderService.toggleAutomaticPromotions(this.order.id, this.order.versionId, state);
+            });
+
+            return toggling.then(this.handlePromotionResponse.bind(this)).catch(this.handleError.bind(this));
         },
 
         async applyAutomaticPromotions() {
@@ -378,7 +437,14 @@ export default {
         },
 
         async onSubmitCode(code) {
-            this.emitLoadingChange(true);
+            // @deprecated tag:v6.8.0 - The `if` branch will be removed and only the content of the `else` branch stays, `emitLoadingChange` is removed without replacement
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.emitLoadingChange(true);
+                });
+            } else {
+                Store.get('swOrderDetail').setLoading(['recalculation', true]);
+            }
 
             return this.saveAndReload(() =>
                 this.orderService

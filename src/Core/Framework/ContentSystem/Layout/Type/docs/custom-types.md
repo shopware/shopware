@@ -137,7 +137,7 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 `inlineMappable: true` allows `{{map:candidate.path}}` tokens in authored text, and inside a [repeated slot](#repeated-slots) `{{map:item@candidate.path}}` tokens for the current item. It requires a top-level property of exactly `string` and cannot be combined with `mappable`. Use it for sanitized rich text, as with `Sw:Content:Text`; a plain-text output component does not support this rendering contract. See [inline mapping](../../../Mapping/README.md#stored-mappings-and-rendering) for eligibility and resource limits, and [rich-text rendering](../../../Mapping/README.md#rich-text-rendering) for escaping and sanitization.
 
 **`slots`** (optional): Each slot has a `name`.
-Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)).
+Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)), `defaultContent` (see [Default slot content](#default-slot-content)).
 The Administration shows `title` instead of the slot name and keeps the name when `title` is absent.
 `titleSnippet` translates the title, and `descriptionSnippet` names a short user-facing explanation of the slot; see [Administration translations](../../../docs/extending.md#administration-translations).
 `description` stays the technical description for introspection and agents and is not shown in the Administration.
@@ -195,8 +195,12 @@ Inserted into `product-card`, its `product` is seeded item-scoped, so each card 
 Content in the card's own slots, such as `footer-bottom`, lies inside the subtree of the repeated slot.
 A text there with `{{map:item@product.productNumber}}`, or a product element whose `defaultMapping` was seeded there, therefore resolves against the same item as its card.
 The card's slots declare no `repeat`, because the card renders each of them once.
-The listing passes the shopper's layout choice, the `listingLayout` query parameter, only to its default card.
-A placed card renders its authored `layout`: in the list view the grid has one column, but a placed card stays stacked, and a card authored as `horizontal` stays horizontal in the grid view.
+The listing passes the shopper's layout choice, the `listingLayout` query parameter, to its default card.
+A placed card with the `layout` `listing`, the type default, reads the same choice from the request and renders exactly like the default card.
+In a request without `listingLayout`, on any page, it renders like `default`.
+The layout switch re-fetches and swaps only the listing element, so a `listing` card outside the listing, such as in a slider on a category page, follows the choice only on a full page load whose request carries `listingLayout`.
+A card authored as `default` or `horizontal` keeps that layout: in the list view the grid has one column, but a `default` card stays stacked, and a `horizontal` card stays horizontal in the grid view.
+A slot holding exactly one element renders it as the grid cell itself, as the default card is; a slot holding several elements wraps them in one `sw-product-listing__product-card` cell per product.
 A card's declared binding loads a manually selected product with `options.group`, which the variant summary needs.
 A card created by [replacing](../../../Mutation/docs/replace-element.md#the-default-overlay) an element whose data requirement already wires `product`, such as a `Sw:Product:PriceDisplay` with a selected product, keeps that carried requirement without the association, so its variant summary stays empty.
 
@@ -205,6 +209,7 @@ Its `product-card` slot repeats over `products`, which the `entity_collection` l
 A partial render of slot content that reads the current item, through an item mapping or an item token, keeps the slider and runs its loader.
 The template renders the slot inside each slider item, so everything placed there forms one slider item per product, whatever the number of top-level elements.
 An empty slot renders the slider's default card.
+A card the slider brings on insertion is authored as `default`, because the slider's default card keeps the default layout.
 
 An item carries only what the element's collection loaded; neither an item mapping nor an element inside the slot loads more.
 The category page loads the listing's products with the associations of the default product card: the cover with its media and thumbnails, and the manufacturer.
@@ -221,6 +226,42 @@ Inside a repeated slot, an element must not derive a document-unique value, such
 `Sw:Tabs:Panel`, `Sw:Tabs:Tab` and `Sw:Product:CrossSelling` derive HTML ids this way, so they render duplicate ids when placed in a repeated slot.
 
 The layout write rejects a filled repeated slot inside the content of another repeated slot as `nested_repeated_slot`.
+
+### Default slot content
+
+`defaultContent` lists the elements an element of the type brings into the slot when it is created, so an inserted `Sw:Product:Listing` or `Sw:Product:Slider` brings a `Sw:Product:Card` that the author edits in place of the built-in card.
+
+```yaml
+slots:
+  - name: product-card
+    repeat:
+      over: listing
+      as: product
+    defaultContent:
+      - component: Sw:Product:Card
+        properties:
+          layout: listing
+```
+
+Each entry names a registered `component` and may set `properties` and nested `slots` of the same shape.
+A property not listed takes its stored default, and a listed value is stored as the author would store it, a translatable string as a value for the system language.
+An entry is invalid when it has another key, names an unregistered component, an undeclared property or slot, a value the property does not admit or outside its `enum`, more entries than a slot's `maxElements` or a component outside its `allowList`, at the top level or in a nested slot, fills a repeated slot inside a repeated slot, or when default contents bring each other without end.
+For a core, bundle or plugin type the type load fails with `ELEMENT_TYPE_LOAD_FAILED`.
+Such a type's `defaultContent` must therefore not name an app type: the lenient handling below keys on the source of the declaring type, so every registry load would fail once that app is deactivated or uninstalled.
+An app install or update fails with `FRAMEWORK__APP_ELEMENT_TYPE_LOAD_FAILED` when the default content of a proposed type does not resolve against the registered types and the other proposed types.
+In the `dev` environment app types load from the app's directory without this check, so the registry drops an unresolvable default content of the app's own types with a warning until the next install or refresh.
+Another app's update, deactivation or uninstall can remove a type that content names afterwards.
+The registry then drops the default content of that slot, logs a warning and still loads the app type, because an app cannot be checked against changes it does not make; its inserted elements bring nothing into that slot while the content does not resolve.
+When default contents bring each other without end, the registry drops the default content of the app types on the chain and fails the load only when the chain holds no app type.
+The check sees declared nesting only: when an author inserts an element into a repeated slot and the element's default content fills a repeated slot, the write gate rejects the insert.
+
+The content is created only together with its element, by an insert, a replace, a wrap or a preset insertion, and only in a slot that holds no element then.
+It counts as freshly created content: it receives its type's default binding and its default mappings, item-scoped inside a repeated slot, so a brought card shows the product of each item.
+Its elements are part of the mutation's `affected` set.
+A slot the author empties later stays empty, and a DAL, Admin CRUD or Sync write brings nothing.
+A preset cannot keep such a slot empty, because the slot of each inserted preset element receives the default content.
+A repeated slot inside another repeated slot stays empty, because the write gate rejects it filled.
+The field is part of the declaration only: the [introspection endpoint](introspection.md) does not expose it, and the Administration learns the content from the mutation response.
 
 ## Collision Detection
 

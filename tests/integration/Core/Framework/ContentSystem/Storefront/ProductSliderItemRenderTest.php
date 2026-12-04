@@ -10,6 +10,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\ContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
+use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\InsertElement;
@@ -97,6 +99,20 @@ class ProductSliderItemRenderTest extends TestCase
         }
 
         static::assertEqualsCanonicalizing(self::PRODUCT_KEYS, $renderedProducts);
+    }
+
+    #[TestDox('renders the product card a freshly inserted slider brings like the default card of each selected product')]
+    public function testBroughtCardRendersLikeTheDefaultCard(): void
+    {
+        $emptySliderId = $this->insertSliderWithSelectedProducts();
+        $broughtSliderId = $this->insertSliderWithBroughtCard();
+
+        $html = $this->render();
+        $defaultCards = $this->cardsByProduct($html, $emptySliderId);
+        $broughtCards = $this->cardsByProduct($html, $broughtSliderId);
+
+        static::assertCount(\count(self::PRODUCT_KEYS), $defaultCards, $html);
+        static::assertSame($defaultCards, $broughtCards);
     }
 
     #[TestDox('renders a product card placed in the product-card slot once per selected product, with the item token texts beside and inside it')]
@@ -238,6 +254,69 @@ class ProductSliderItemRenderTest extends TestCase
         ]], Context::createDefaultContext());
 
         return $sliderId;
+    }
+
+    /**
+     * Inserts a second slider through the draft pipeline, as the editor does, so it brings its product card, and saves
+     * it with the same selection as {@see insertSliderWithSelectedProducts()}.
+     */
+    private function insertSliderWithBroughtCard(): string
+    {
+        $result = static::getContainer()->get(MutationPipeline::class)->run(
+            new InsertElement(
+                static::getContainer()->get(ContentSystemElementTypeRegistry::class),
+                'Sw:Product:Slider',
+                static::getContainer()->get(ContentSystemBindingSpecificationRegistry::class),
+                static::getContainer()->get(BindingApplicator::class),
+                parentElementId: $this->ids->get('grid'),
+                slot: 'content',
+            ),
+            new StoredTree($this->layout()->getLayout(), 'category'),
+            static::getContainer()->get(RootSourceRegistry::class)->resolveGated('category', Context::createDefaultContext()),
+        );
+        $sliderId = $result->affectedElementIds[0];
+        $card = $result->layout->find($sliderId)?->slots['product-card'][0] ?? null;
+        static::assertNotNull($card);
+        static::assertSame('Sw:Product:Card', $card->component);
+        static::assertSame('default', $card->property('layout')?->jsonSerialize());
+
+        $tree = json_decode((string) json_encode($result->layout->roots), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($tree);
+        foreach ($tree[0]['slots']['content'] as $index => $element) {
+            if ($element['id'] === $sliderId) {
+                $tree[0]['slots']['content'][$index]['properties']['productIds'] = array_map($this->ids->get(...), self::PRODUCT_KEYS);
+            }
+        }
+
+        $this->repository('content_layout.repository')->update([[
+            'id' => $this->ids->get('layout'),
+            'layout' => $tree,
+        ]], Context::createDefaultContext());
+
+        return $sliderId;
+    }
+
+    /**
+     * The card HTML of each slider item keyed by its product, without the markers `Slot.html.twig` adds to slot
+     * content and with whitespace runs collapsed, because the slot renders the card at a different indentation.
+     *
+     * @return array<string, string>
+     */
+    private function cardsByProduct(string $html, string $sliderId): array
+    {
+        $items = $this->query($html, '//*[@data-element-id="' . $sliderId . '"]' . self::ITEM_XPATH);
+
+        $cards = [];
+        foreach ($items as $item) {
+            static::assertInstanceOf(\DOMElement::class, $item);
+            $card = $this->single($item, './*[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]');
+            $cardHtml = (string) preg_replace('/ data-element-(id|item)="[^"]*"/', '', (string) $card->ownerDocument?->saveHTML($card));
+            $cards[$this->productKeyOf($item)] = (string) preg_replace('/\s+/', ' ', $cardHtml);
+        }
+
+        ksort($cards);
+
+        return $cards;
     }
 
     private function insertCard(string $sliderId): string

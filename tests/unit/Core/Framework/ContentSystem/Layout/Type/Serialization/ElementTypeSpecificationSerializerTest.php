@@ -749,6 +749,33 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame(['over' => 'listing', 'as' => 'product'], $normalized['slots'][0]['repeat']);
     }
 
+    public function testPopulatesSlotDefaultContentFromInput(): void
+    {
+        $defaultContent = [['component' => 'Sw:Product:Card', 'properties' => ['layout' => 'listing']]];
+
+        $dto = $this->serializer->denormalize([
+            'meta' => $this->buildMinimalMeta(),
+            'slots' => [['name' => 'product-card', 'defaultContent' => $defaultContent]],
+        ]);
+
+        static::assertSame($defaultContent, $dto->slots[0]->defaultContent);
+    }
+
+    public function testNormalizesSlotDefaultContentOnlyWhenDeclared(): void
+    {
+        $defaultContent = [['component' => 'Sw:Product:Card']];
+        $dto = $this->buildMinimalDto(slots: [
+            new SlotSpecificationDto('product-card', null, [], '', defaultContent: $defaultContent),
+            new SlotSpecificationDto('pagination', null, [], ''),
+        ]);
+
+        $normalized = $this->serializer->normalize($dto);
+
+        static::assertSame($defaultContent, $normalized['slots'][0]['defaultContent']);
+        static::assertArrayNotHasKey('defaultContent', $normalized['slots'][1]);
+        static::assertSame($defaultContent, $this->serializer->denormalize($normalized)->slots[0]->defaultContent);
+    }
+
     #[TestDox('omits empty description, title and snippets from normalized slot output')]
     public function testOmitsEmptyDescriptionFromNormalizedSlot(): void
     {

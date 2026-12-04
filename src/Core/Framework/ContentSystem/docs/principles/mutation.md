@@ -10,7 +10,9 @@ Why: A guessed consumer is wiring that nobody chose. A consumer written onto a m
 
 Decided against: Testing the resolved `contextKey` instead of the written property key against a data requirement or a [provider](README.md#glossary).
 
-Exceptions: `ReplaceElement` rebuilds its target under the same ID and reports it as freshly scaffolded. That new node may regain a consumer removed from the old node. Copies and ordinary reattachments report created IDs without fresh scaffolds and preserve authored choices. Preset insertion explicitly reports fresh scaffolds. Default mapping initialization uses the same set, see [data mapping](data-mapping.md#initialization-preserves-authored-choices).
+Exceptions: `ReplaceElement` rebuilds its target under the same ID and reports it as freshly scaffolded. That new node may regain a consumer removed from the old node. Copies and ordinary reattachments report created IDs without fresh scaffolds and preserve authored choices. Preset insertion explicitly reports fresh scaffolds.
+Elements that a slot's declared default content brings into a fresh scaffold are fresh scaffolds too.
+Default mapping initialization uses the same set, see [data mapping](data-mapping.md#initialization-preserves-authored-choices).
 
 In code:
 
@@ -18,6 +20,7 @@ In code:
 - `PersistedLayoutMutator::mutate()` and `mutateDraft()` run the draft pipeline, so the live layout and a layout draft get the same wiring as an unsaved draft with the same root context. The stateless route takes that root context from the request `rootSource`, and the persisted route takes it from the stored layout. Every runner seeds compatible default mappings only onto explicit fresh scaffolds.
 - `PersistedLayoutMutatorTest::testRunsThePipelineOnTheTargetTree` pins that a live and a draft mutation run the pipeline once on the target tree with the layout's root source and root context.
 - `MutationPipelineTest` pins scaffold-only wiring, including preserved authored copies.
+- `SlotDefaultContentSeederTest` pins that only fresh scaffolds receive default slot content and that the seeded elements join them; `SlotDefaultContentValidatorTest`, `SlotDefaultContentReferenceValidatorTest` and `ContentSystemElementTypeRegistryTest` pin what a declaration may bring.
 - See [consumer-mirroring.md](../../Mutation/docs/consumer-mirroring.md).
 
 ## A mutation operation is a pure tree transform that makes a layout change and nothing else

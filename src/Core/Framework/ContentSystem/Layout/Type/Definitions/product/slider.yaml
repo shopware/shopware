@@ -11,7 +11,7 @@ meta:
     summary: "Product slider element with a manual product selection."
     hints:
       - "Select the products to be shown."
-      - "Fill the product-card slot to replace the default card of every product, for example with a Product Card or with Image, Text, Product Price and Product Buy Button elements; everything placed there forms one slider item per product."
+      - "A newly inserted slider holds a Product Card in its product-card slot. Fill the card's slots to add content per product, or replace the card, for example with Image, Text, Product Price and Product Buy Button elements; everything placed there forms one slider item per product."
       - "Inside the product-card slot, Product Price, Product Buy Button and Product Card show the product of their slider item without configuration, and a Text with an item token like {{map:item@product.name}} shows the value of each item's product."
       - "Disable the navigation arrows to leave scrolling to the scrollbar and touch gestures."
       - "Use the fit item sizing to fill the available width with whole columns instead of a fixed card width."
@@ -109,8 +109,12 @@ slots:
   - name: product-card
     title: "Product card"
     titleSnippet: "sw-experience-studio.elements.product-slider.slots.product-card.title"
-    description: "Rendered once per product of the slider, in place of the default product card. Everything placed here forms one slider item per product. A Product Card placed here shows the standard card of each product and offers its own slots. Without products the slider renders placeholder cards and none of this slot's content."
+    description: "Rendered once per product of the slider, in place of the default product card. Everything placed here forms one slider item per product. A newly inserted slider holds a Product Card here, which shows the standard card of each product in the default layout and offers its own slots. An empty slot renders the default product card. Without products the slider renders placeholder cards and none of this slot's content."
     descriptionSnippet: "sw-experience-studio.elements.product-slider.slots.product-card.description"
     repeat:
       over: products
       as: product
+    defaultContent:
+      - component: Sw:Product:Card
+        properties:
+          layout: default

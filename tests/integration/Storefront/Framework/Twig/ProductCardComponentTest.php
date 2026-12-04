@@ -86,12 +86,13 @@ class ProductCardComponentTest extends TestCase
     /**
      * Callers outside stored layouts omit declared properties: the product slider passes none of them and the
      * listing's default card passes only `layout`. Each prop fallback must therefore render what the declared default
-     * renders. The price slot keeps its default content, the only place `showTaxInfo` takes effect.
+     * renders. The price slot keeps its default content, the only place `showTaxInfo` takes effect. The declared
+     * layout `listing` renders like the fallback `default`, because the render request carries no `listingLayout`.
      */
     public function testPropFallbacksRepeatTheDeclaredDefaults(): void
     {
         $declaredDefaults = $this->declaredDefaults();
-        static::assertSame(['layout' => 'default', 'showTaxInfo' => false, 'border' => false, 'rounded' => false], $declaredDefaults);
+        static::assertSame(['layout' => 'listing', 'showTaxInfo' => false, 'border' => false, 'rounded' => false], $declaredDefaults);
 
         $slots = $this->slotMarkers();
         unset($slots['price']);

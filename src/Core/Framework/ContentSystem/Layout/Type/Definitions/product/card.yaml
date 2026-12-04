@@ -9,10 +9,10 @@ meta:
   copilot:
     summary: "Standard product card of one product, with slots to add or replace its parts."
     hints:
-      - "Place it in the product-card slot of a Product Listing or a Product Slider; each card then shows the product of its own listing item or slider item without configuration."
+      - "A newly inserted Product Listing or Product Slider already holds one in its product-card slot; each card there shows the product of its own listing item or slider item without configuration. Removing it restores the built-in card. A card placed again in a listing's product-card slot behaves the same; in a slider the brought card is pinned to the default layout, while a card placed there again takes the type default listing."
       - "On a product detail page the card shows the page's product. Elsewhere select the product manually."
       - "Fill a slot such as footer-bottom to add content to the card. Inside a product listing or a product slider, a Text with an item token like {{map:item@product.productNumber}} there shows the value of each card's product."
-      - "The card keeps its own layout setting when the shopper switches the listing to the list view."
+      - "The layout \"listing\", the default, follows the shopper's layout switch of the page's product listing and shows the default layout in a request without it. Outside the listing it follows the switch only on a full page load, because the switch reloads only the listing. Choose default or horizontal to keep one layout."
       - "Without a product the card renders a placeholder and none of its slots."
 
 properties:
@@ -41,15 +41,19 @@ properties:
     type: string
     title: "Layout"
     titleSnippet: "sw-experience-studio.elements.product-card.layout.title"
-    description: "Arrangement of the card. Default stacks the image above the content, horizontal places the image beside the content and shows the product description. A card placed in a product listing keeps this value when the shopper switches the listing layout; only the listing's own default card follows the switch."
-    default: "default"
+    description: "Arrangement of the card. Listing follows the shopper's layout switch of the product listing, the listingLayout query parameter, as the listing's default card does, and shows the default arrangement in a request without it. The switch reloads only the listing, so a card outside it, such as in a product slider on a category page, follows the choice only on a full page load whose request carries the parameter. Default stacks the image above the content, horizontal places the image beside the content and shows the product description."
+    default: "listing"
     enum:
+      - "listing"
       - "default"
       - "horizontal"
     adminUI:
       component: "select"
       props:
         options:
+          - value: "listing"
+            label: "As in the listing"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.listing.label"
           - value: "default"
             label: "Default"
             labelSnippet: "sw-experience-studio.elements.product-card.layout.options.default.label"

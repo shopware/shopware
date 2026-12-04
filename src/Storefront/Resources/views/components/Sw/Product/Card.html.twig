@@ -15,6 +15,9 @@
     rounded = false,
 %}
 
+{#~ SYNC-WITH: Listing.html.twig passes the same expression to its default card, so a card with layout `listing` renders exactly like it. #}
+{% set layout = layout != 'listing' ? layout : (app.request.get('listingLayout') ? app.request.get('listingLayout') : 'default') %}
+
 {% set horizontal = (layout == 'horizontal') %}
 
 {% set cardCVA = cva({

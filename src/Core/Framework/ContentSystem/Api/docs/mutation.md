@@ -43,6 +43,8 @@ Every action shares one envelope and adds its own operation fields, bound via `#
 
 `insert-preset` reads the named preset from the layout preset registry, decodes its payload through `DraftLayoutDecoder::decode()`, and places every root element the way `attach-element` places one subtree: each element's type default binding is fill-applied, then its ids are regenerated. The preset comes from the registry, never from the request, so the client names a preset and cannot alter its content. An unregistered `presetId` is a `404` (`layoutPresetNotFound`, see [mutation-errors.md](mutation-errors.md)).
 
+A declared slot default content fills each empty slot of that set first, so an inserted, replacing or preset-inserted product listing or product slider brings its product card.
+The brought elements are in `affected` and count as fresh scaffolds themselves ([default slot content](../../Mutation/docs/runners.md#default-slot-content)).
 Default mappings initialize only the explicit `freshlyScaffolded()` set: new elements, preset insertions, replacement scaffolds, and wrapping containers. Ordinary copies and reattachments preserve authored choices. Direct DAL/Admin CRUD/Sync writes do not seed mapping consumers. See [default mapping rules](../../Mapping/README.md#stored-mappings-and-rendering).
 
 Example (`insert-element`):

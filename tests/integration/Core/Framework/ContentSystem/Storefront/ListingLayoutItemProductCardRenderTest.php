@@ -51,7 +51,10 @@ class ListingLayoutItemProductCardRenderTest extends TestCase
 
     private const AUTHORED_TEXT = '<p>Art. no. {{map:item@product.productNumber}}</p>';
 
-    private const CELL_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__product-card ")]';
+    /**
+     * The grid cells of the listing, one per product: a slot with a single element renders it as the cell itself.
+     */
+    private const CELL_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__grid ")]/div[contains(concat(" ", normalize-space(@class), " "), " sw-grid-container__inner ")]/*';
 
     private IdsCollection $ids;
 
@@ -85,7 +88,7 @@ class ListingLayoutItemProductCardRenderTest extends TestCase
             static::assertInstanceOf(\DOMElement::class, $cell);
             $cellHtml = (string) $cell->ownerDocument?->saveHTML($cell);
 
-            $card = $this->single($cell, './/*[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]');
+            $card = $this->single($cell, 'descendant-or-self::*[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]');
             static::assertSame($cardId, $card->getAttribute('data-element-id'));
             static::assertSame((string) $index, $card->getAttribute('data-element-item'));
 

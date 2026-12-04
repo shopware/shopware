@@ -7,10 +7,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
+use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
@@ -36,6 +39,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\DuplicateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
@@ -74,7 +78,7 @@ class DefaultMappingSeederTest extends TestCase
         $element = new StoredElement('element-1', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder);
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder, $this->slotDefaultContentSeeder(static::createStub(AbstractContentSystemElementTypeRegistry::class)));
 
         $result = $pipeline->run(new DuplicateElement($element->id), new StoredTree([$element], 'product'), null);
 
@@ -136,7 +140,7 @@ class DefaultMappingSeederTest extends TestCase
         $child = new StoredElement('existing-child', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source));
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source), $this->slotDefaultContentSeeder($registry));
 
         $result = $pipeline->run(new WrapElements($registry, [$child->id], 'test:Media', 'content'), new StoredTree([$child], 'product'), null);
 
@@ -284,6 +288,16 @@ class DefaultMappingSeederTest extends TestCase
                 new InlineMappingTokenParser(),
                 new RepeatedSlotResolver($types)
             ),
+            new RepeatedSlotResolver($types),
+        );
+    }
+
+    private function slotDefaultContentSeeder(AbstractContentSystemElementTypeRegistry $types): SlotDefaultContentSeeder
+    {
+        return new SlotDefaultContentSeeder(
+            $types,
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $types),
             new RepeatedSlotResolver($types),
         );
     }

@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
@@ -31,6 +32,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElements;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\DuplicateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\MoveElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\ReplaceElement;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\ContentSystem\Resolution\CandidateOrigin;
 use Shopware\Core\Framework\ContentSystem\Resolution\PropertyKind;
 use Shopware\Core\Framework\ContentSystem\Resolution\PropertyResolution;
@@ -141,6 +143,21 @@ class MutationPipelineTest extends TestCase
         $consumers = $result->layout->roots[0]->contextDefinitions->getAllConsumers();
         static::assertArrayHasKey('product', $consumers);
         static::assertSame(ConsumerScope::Parent, $consumers['product']->scope);
+    }
+
+    #[TestDox('seeds the declared default content of a fresh scaffold, mirrors its consumers and reports it as affected')]
+    public function testRunSeedsDefaultSlotContentOfFreshScaffolds(): void
+    {
+        $mutated = new StoredTree([new StoredElement('box', 'Sw:Box')]);
+
+        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($this->mutation($mutated, ['box'], created: ['box']), $this->inputTree(), null);
+
+        $seeded = $result->layout->roots[0]->slots['content'][0] ?? null;
+        static::assertNotNull($seeded);
+        static::assertSame('Sw:Product:PriceDisplay', $seeded->component);
+        static::assertArrayHasKey('product', $seeded->contextDefinitions->getAllConsumers());
+        static::assertSame(['box', $seeded->id], $result->affectedElementIds);
+        static::assertSame(['box', $seeded->id], array_keys($result->resolutions));
     }
 
     #[TestDox('re-analyzes the wired tree and assembles the result from that second analysis, not the first')]
@@ -334,6 +351,7 @@ class MutationPipelineTest extends TestCase
             $diagnostics,
             new ContextConsumerMirror(),
             new DefaultMappingSeeder($typeRegistry, $inspector, new RepeatedSlotResolver($typeRegistry)),
+            $this->slotDefaultContentSeeder($typeRegistry),
         );
     }
 
@@ -357,7 +375,13 @@ class MutationPipelineTest extends TestCase
 
     private function typeRegistry(): AbstractContentSystemElementTypeRegistry
     {
-        $specs = ['Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->build()];
+        $specs = [
+            'Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->build(),
+            'Sw:Box' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Box')
+                ->slot(new SlotSpecification('content', null, [], '', null, [['component' => 'Sw:Product:PriceDisplay']]))
+                ->build(),
+            'Sw:Product:PriceDisplay' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:PriceDisplay')->build(),
+        ];
 
         $registry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
         $registry->method('has')->willReturnCallback(static fn (string $name): bool => isset($specs[$name]));
@@ -481,5 +505,15 @@ class MutationPipelineTest extends TestCase
         $diagnostics->method('analyze')->willReturn($analysis);
 
         return $diagnostics;
+    }
+
+    private function slotDefaultContentSeeder(AbstractContentSystemElementTypeRegistry $types): SlotDefaultContentSeeder
+    {
+        return new SlotDefaultContentSeeder(
+            $types,
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $types),
+            new RepeatedSlotResolver($types),
+        );
     }
 }

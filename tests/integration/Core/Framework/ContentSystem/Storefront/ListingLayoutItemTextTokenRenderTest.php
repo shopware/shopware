@@ -49,7 +49,10 @@ class ListingLayoutItemTextTokenRenderTest extends TestCase
 
     private const AUTHORED_TEXT = '<p>{{map:item@product.name}} – Art. no. {{map:item@product.productNumber}}</p>';
 
-    private const CARD_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__product-card ")]';
+    /**
+     * The grid cells of the listing, one per product: a slot with a single element renders it as the cell itself.
+     */
+    private const CARD_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__grid ")]/div[contains(concat(" ", normalize-space(@class), " "), " sw-grid-container__inner ")]/*';
 
     private IdsCollection $ids;
 

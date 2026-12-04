@@ -99,6 +99,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeS
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredDefaultProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredSchemaResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\ElementTypeCollisionDetector;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
@@ -113,6 +114,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\ContentSystem\Mutation\PropertyMappingMutationFactory;
+use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
 use Shopware\Core\Framework\ContentSystem\Output\ElementTreePruner;
 use Shopware\Core\Framework\ContentSystem\Output\Encoder\ContentDataPageEncoder;
 use Shopware\Core\Framework\ContentSystem\Output\Encoder\ContentDecomposedPageEncoder;
@@ -547,9 +549,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('content_system.type_loader');
 
+    $services->set(SlotDefaultContentReferenceValidator::class);
+
     $services->set(ContentSystemElementTypeRegistry::class)
         ->args([
             tagged_iterator('content_system.type_loader'),
+            service(SlotDefaultContentReferenceValidator::class),
+            service('logger'),
         ]);
 
     $services->set(CachedContentSystemElementTypeRegistry::class)
@@ -969,6 +975,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutDiagnostics::class),
             service(ContextConsumerMirror::class),
             service(DefaultMappingSeeder::class),
+            service(SlotDefaultContentSeeder::class),
+        ]);
+    $services->set(SlotDefaultContentSeeder::class)
+        ->args([
+            service(ContentSystemElementTypeRegistry::class),
+            service(ContentSystemBindingSpecificationRegistry::class),
+            service(BindingApplicator::class),
+            service(RepeatedSlotResolver::class),
         ]);
     $services->set(DefaultMappingSeeder::class)
         ->args([

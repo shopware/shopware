@@ -20,6 +20,7 @@ class MutationPipeline
         private readonly LayoutDiagnostics $diagnostics,
         private readonly ContextConsumerMirror $contextMirror,
         private readonly DefaultMappingSeeder $defaultMappingSeeder,
+        private readonly SlotDefaultContentSeeder $slotDefaultContentSeeder,
     ) {
     }
 
@@ -29,9 +30,9 @@ class MutationPipeline
      */
     public function run(LayoutMutation $mutation, StoredTree $tree, ?array $rootContext): MutationResult
     {
-        $mutated = $mutation->apply($tree);
-        $scaffoldedIds = $mutation->freshlyScaffolded();
-        $mutated = $this->defaultMappingSeeder->seed($mutated, $scaffoldedIds);
+        $seeded = $this->slotDefaultContentSeeder->seed($mutation->apply($tree), $mutation->freshlyScaffolded());
+        $scaffoldedIds = [...$mutation->freshlyScaffolded(), ...$seeded['seededIds']];
+        $mutated = $this->defaultMappingSeeder->seed($seeded['tree'], $scaffoldedIds);
 
         $analysis = $this->diagnostics->analyze($mutated->roots, $rootContext, $mutated->rootSource);
 
@@ -42,6 +43,6 @@ class MutationPipeline
             $analysis = $this->diagnostics->analyze($wired->roots, $rootContext, $wired->rootSource);
         }
 
-        return MutationResult::fromAnalyzedMutation($wired, $analysis, $mutation);
+        return MutationResult::fromAnalyzedMutation($wired, $analysis, $mutation, $seeded['seededIds']);
     }
 }

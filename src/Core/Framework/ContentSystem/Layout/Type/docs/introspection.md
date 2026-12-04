@@ -65,6 +65,7 @@ These nested declarations describe values but do not recursively validate stored
 
 A slot's `repeat` is `null`, or `{ "over": "<property>", "as": "<name>" }` for a slot the template renders once per item of the collection property `over`.
 See [Repeated slots](custom-types.md#repeated-slots).
+A slot's [default content](custom-types.md#default-slot-content) is not part of the schema; the elements it brings arrive in the mutation response that creates their element.
 
 `icon` is the Meteor icon name used by the sidebar tree and as the picker fallback.
 `illustration` is the independent SVG filename without its extension, or `null` when none is declared.

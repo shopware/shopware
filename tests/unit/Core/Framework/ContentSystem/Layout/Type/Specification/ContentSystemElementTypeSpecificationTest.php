@@ -123,6 +123,46 @@ class ContentSystemElementTypeSpecificationTest extends TestCase
         static::assertArrayNotHasKey('previewProperty', $this->createSpecification(null, null)->toSchema());
     }
 
+    #[TestDox('drops the default content of the named slot only and keeps every other field')]
+    public function testDropsTheDefaultContentOfOneSlot(): void
+    {
+        $spec = new ContentSystemElementTypeSpecification(
+            'Sw:Product:Listing',
+            'Listing',
+            'A listing',
+            'regular-products',
+            'commerce',
+            new CopilotSpecification('Listing', ['hint']),
+            ['limit' => new PropertySpecification('limit', new PropertyType('integer', false, null, 24), false, 'Limit', '', null)],
+            [
+                new SlotSpecification(
+                    'product-card',
+                    null,
+                    [],
+                    '',
+                    null,
+                    [['component' => 'Sw:Product:Card']],
+                    'Product card',
+                    'listing.slots.product-card.title',
+                    'listing.slots.product-card.description',
+                ),
+                new SlotSpecification('pagination', null, [], '', null, [['component' => 'Sw:Content:Pagination']]),
+            ],
+            'core',
+            100,
+            'product-listing',
+            'listing.label',
+            'listing.description',
+            'limit',
+        );
+
+        $dropped = $spec->withoutSlotDefaultContent('product-card');
+
+        static::assertSame($spec->toSchema(), $dropped->toSchema());
+        static::assertSame([], $dropped->slots()[0]->defaultContent());
+        static::assertSame([['component' => 'Sw:Content:Pagination']], $dropped->slots()[1]->defaultContent());
+    }
+
     private function createSpecification(?string $icon, ?string $category): ContentSystemElementTypeSpecification
     {
         return new ContentSystemElementTypeSpecification(

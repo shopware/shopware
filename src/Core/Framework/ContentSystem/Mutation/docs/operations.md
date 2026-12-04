@@ -12,6 +12,7 @@ Zero is a no-op, one is fill-applied and attributed to its own qualified id via 
 A `!scoped` config value of a key the default or the named specification writes, with no entry for the tree's root source or with no root source, throws `bindingRootSourceNotScoped` `400` with a null element id, because the scaffold's id is minted per request.
 With no parent it inserts at root; otherwise `$slot` is required (`mutationSlotRequired`), the parent must exist (`mutationTargetNotFound`), then it inserts into the slot.
 `affected = [newId]`; `created = [newId]`; `freshlyScaffolded = [newId]`.
+The runner then gives the new element's empty slots their [declared default content](runners.md#default-slot-content), which is not part of the operation itself.
 
 When `$bindingSpecificationId` is also given, the named specification is resolved **first**, before any tree change (unregistered → `bindingSpecificationNotFound`; `type()` ≠ `$type` → `bindingTypeMismatch`; both `400`, neither a client-defect code).
 It is then applied via `BindingApplicator::apply()` (overwrite) before the default is fill-applied (default underneath, explicit on top: [applying.md](../../Binding/docs/applying.md)), so a default key it wires is never resolved against the root source.
@@ -90,7 +91,8 @@ Ordinary attachment preserves authored mapping state, including a selected entit
 
 ## AttachElements
 
-Attaches a list of caller-supplied element subtrees by running `AttachElement` over each one in list order, into the same parent slot (or the root). Every rule, error and result of `AttachElement` applies per element, so the first element that fails aborts the whole operation. With an `$index`, element `n` of the list is placed at `$index + n`, keeping list order; with none, each is appended. `affected` and `created` are the unions of the per-element sets. An empty list changes nothing. The preset-insert route passes `isNewScaffold: true`; that intent is forwarded to each attachment, whose IDs then also appear in `freshlyScaffolded()`.
+Attaches a list of caller-supplied element subtrees by running `AttachElement` over each one in list order, into the same parent slot (or the root). Every rule, error and result of `AttachElement` applies per element, so the first element that fails aborts the whole operation. With an `$index`, element `n` of the list is placed at `$index + n`, keeping list order; with none, each is appended. `affected` and `created` are the unions of the per-element sets. An empty list changes nothing.
+The preset-insert route and `SlotDefaultContentSeeder` pass `isNewScaffold: true`; that intent is forwarded to each attachment, whose IDs then also appear in `freshlyScaffolded()`.
 
 ## BindElement
 

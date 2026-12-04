@@ -33,9 +33,10 @@
     'data-component-options': listingOptions|json_encode,
 } %}
 
-{# WHY: The grid container's own slots prop shadows this one inside its content block. A filled slot gets one wrapper per product, so its elements share one grid cell. #}
-{% set productCardFilled = (slots['product-card'] ?? []) is not empty %}
+{# WHY: The grid container's own slots prop shadows this one inside its content block. A slot with several elements gets one wrapper per product, so they share one grid cell, while a single element is the grid cell itself, as the default card is. #}
+{% set productCardWrapped = (slots['product-card'] ?? [])|length > 1 %}
 
+{#~ SYNC-WITH: Card.html.twig resolves its layout `listing` to the value the default card below receives. #}
 {% set listingLayout = app.request.get('listingLayout') %}
 {% set singleColumnGrid = { columns: [{ type: 'auto' }], areas: [['a1']] } %}
 {% set toolbarGrid = {
@@ -98,7 +99,7 @@
                             </twig:Slot>
                         {% endset %}
 
-                        {% if productCardFilled %}
+                        {% if productCardWrapped %}
                             <div class="sw-product-listing__product-card">{{ productCard }}</div>
                         {% else %}
                             {{ productCard }}

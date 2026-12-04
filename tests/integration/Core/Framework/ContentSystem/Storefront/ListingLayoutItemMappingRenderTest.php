@@ -44,7 +44,10 @@ class ListingLayoutItemMappingRenderTest extends TestCase
 
     private const PRODUCT_COUNT = 2;
 
-    private const CARD_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__product-card ")]';
+    /**
+     * The grid cells of the listing, one per product: a slot with a single element renders it as the cell itself.
+     */
+    private const CARD_XPATH = '//div[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__grid ")]/div[contains(concat(" ", normalize-space(@class), " "), " sw-grid-container__inner ")]/*';
 
     private IdsCollection $ids;
 

@@ -66,4 +66,47 @@ class SlotSpecificationTest extends TestCase
         static::assertSame($repeat, $slot->repeat());
         static::assertSame(['over' => 'listing', 'as' => 'product'], $slot->toSchema()['repeat']);
     }
+
+    public function testKeepsItsDefaultContentOutOfTheSchema(): void
+    {
+        $defaultContent = [['component' => 'Sw:Product:Card', 'properties' => ['layout' => 'listing']]];
+        $slot = new SlotSpecification('product-card', null, [], 'Per product.', null, $defaultContent);
+
+        static::assertSame($defaultContent, $slot->defaultContent());
+        static::assertArrayNotHasKey('defaultContent', $slot->toSchema());
+    }
+
+    public function testDeclaresNoDefaultContentByDefault(): void
+    {
+        static::assertSame([], (new SlotSpecification('media', 1, [], 'Media slot.'))->defaultContent());
+    }
+
+    public function testExposesItsChildLimits(): void
+    {
+        $slot = new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Media slot.');
+
+        static::assertSame(1, $slot->maxElements());
+        static::assertSame(['Sw:Media:Image'], $slot->allowList());
+    }
+
+    public function testDropsOnlyItsDefaultContent(): void
+    {
+        $repeat = new SlotRepeatSpecification('listing', 'product');
+        $slot = new SlotSpecification(
+            'product-card',
+            2,
+            ['Sw:Product:Card'],
+            'Per product.',
+            $repeat,
+            [['component' => 'Sw:Product:Card']],
+            'Product card',
+            'listing.slots.product-card.title',
+            'listing.slots.product-card.description',
+        );
+
+        $withoutDefaultContent = $slot->withoutDefaultContent();
+
+        static::assertSame([], $withoutDefaultContent->defaultContent());
+        static::assertSame($slot->toSchema(), $withoutDefaultContent->toSchema());
+    }
 }

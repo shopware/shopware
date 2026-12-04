@@ -53,6 +53,7 @@ class ElementTypeSpecificationSerializer
                     over: $slotData['repeat']['over'] ?? '',
                     as: $slotData['repeat']['as'] ?? '',
                 ) : null,
+                defaultContent: $slotData['defaultContent'] ?? [],
                 title: $slotData['title'] ?? null,
                 titleSnippet: $slotData['titleSnippet'] ?? null,
                 descriptionSnippet: $slotData['descriptionSnippet'] ?? null,
@@ -151,6 +152,9 @@ class ElementTypeSpecificationSerializer
                 }
                 if ($slot->repeat !== null) {
                     $slotData['repeat'] = ['over' => $slot->repeat->over, 'as' => $slot->repeat->as];
+                }
+                if ($slot->defaultContent !== []) {
+                    $slotData['defaultContent'] = $slot->defaultContent;
                 }
                 $slots[] = $slotData;
             }

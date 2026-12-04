@@ -13,7 +13,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ResolvedElementType
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\ElementTypeCollisionDetector;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -47,12 +49,13 @@ class ContentSystemElementTypePersister
         private readonly Connection $connection,
         private readonly LockFactory $lockFactory,
         private readonly AbstractContentSystemLayoutPresetRegistry $presetRegistry,
+        private readonly SlotDefaultContentReferenceValidator $defaultContentValidator,
     ) {
     }
 
     /**
-     * Syncs app element types to DB: validates against registry + inactive types,
-     * then upserts changed / deletes removed types. Invalidates the registry cache
+     * Syncs app element types to DB: validates names against registry + inactive types and default slot content
+     * against the registered types, then upserts changed / deletes removed types. Invalidates the registry cache
      * only when changes were written. The layout preset cache is invalidated with it,
      * because compiled preset payloads depend on the element types' translatable flags.
      */
@@ -83,6 +86,7 @@ class ContentSystemElementTypePersister
                     'app:' . $context->app->getName(),
                     $inactiveNames,
                 );
+                $this->assertDefaultContentResolvable($resolvedDtos, 'app:' . $context->app->getName());
             }
 
             $upserts = $this->buildUpserts($resolvedDtos, $existing, $context);
@@ -134,6 +138,33 @@ class ContentSystemElementTypePersister
             );
         } catch (ContentSystemException $e) {
             throw AppException::contentSystemElementTypeLoadFailed(self::TYPES_DIRECTORY, $e->getMessage(), $e);
+        }
+    }
+
+    /**
+     * The registry drops an app's unresolvable default content at runtime, because another app's lifecycle can break
+     * it later; the app's own install or update must not, so it fails here against the types registered now.
+     *
+     * @param list<ResolvedElementTypeSpecificationDto> $resolvedDtos
+     */
+    private function assertDefaultContentResolvable(array $resolvedDtos, string $source): void
+    {
+        $types = array_filter(
+            $this->registry->all(),
+            static fn (ContentSystemElementTypeSpecification $type): bool => $type->source() !== $source,
+        );
+
+        foreach ($resolvedDtos as $resolvedDto) {
+            $types[$resolvedDto->name] = $resolvedDto->toSpecification();
+        }
+
+        $violations = $this->defaultContentValidator->validate(
+            $types,
+            array_map(static fn (ResolvedElementTypeSpecificationDto $resolvedDto): string => $resolvedDto->name, $resolvedDtos),
+        );
+
+        if ($violations !== []) {
+            throw AppException::contentSystemElementTypeLoadFailed(self::TYPES_DIRECTORY, $violations[0]->message);
         }
     }
 

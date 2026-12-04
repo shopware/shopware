@@ -10,11 +10,12 @@ The things that run an operation: `MutationPipeline`, the stateless runner over 
 `run(LayoutMutation $mutation, StoredTree $tree, ?array $rootContext): MutationResult` operates on an already-decoded tree:
 
 1. Apply the mutation.
-2. Seed compatible default mappings on its explicit `freshlyScaffolded()` IDs.
-3. Diagnose the whole new tree, passing the source from `StoredTree::$rootSource`.
-4. Mirror proven consumers onto the same fresh scaffolds.
-5. Re-diagnose only if mirroring returned a different `StoredTree` instance.
-6. Assemble the result from the wired tree, surviving analysis, and mutation reports.
+2. Seed the declared default content into the empty slots of its explicit `freshlyScaffolded()` IDs ([default slot content](#default-slot-content)).
+3. Seed compatible default mappings on those IDs and on every element step 2 seeded.
+4. Diagnose the whole new tree, passing the source from `StoredTree::$rootSource`.
+5. Mirror proven consumers onto the same fresh scaffolds.
+6. Re-diagnose only if mirroring returned a different `StoredTree` instance.
+7. Assemble the result from the wired tree, surviving analysis, and mutation reports, with the seeded elements added to the affected set.
 
 The draft controller initializes the tree's source from the request; null remains valid for unbound drafts. Mapping actions validate or load a bound source first. Copies and ordinary reattachments report created IDs without fresh scaffolds; presets explicitly opt in. Preserve the source with `StoredTree::withRoots()` rather than duplicating it in operation constructors or runner/seeder arguments.
 
@@ -76,3 +77,15 @@ A system-scope DAL write, for example a clone, and raw SQL write the `layout` co
   `MutationPipeline::run()` calls it.
 - `withStoredLayout()` swaps in the tree a persisted write stored and its analysis, keeping the affected set and the losses.
 - `fromParts()` is the direct passthrough for a bespoke result.
+
+## Default slot content
+
+A slot entry of a type declaration may declare `defaultContent` ([custom-types.md](../../Layout/Type/docs/custom-types.md#default-slot-content)).
+`SlotDefaultContentSeeder` gives each element an operation reports in `freshlyScaffolded()` that content in every declared slot that holds no element, an absent slot and an empty list alike.
+Each declared element is scaffolded the way an insert scaffolds one, its stored defaults overlaid by the declared properties, and is placed through `Op/AttachElements` as a fresh scaffold, so its type default binding is fill-applied and its ids are minted on the server.
+The seeded elements count as fresh scaffolds: they receive their own default content, then default mappings and, in the draft pipeline, mirrored consumers.
+They are added to the result's affected set, so the response carries their resolutions.
+
+A slot an author emptied is never refilled, because moves, removals, copies, ordinary attachments and DAL writes report no fresh scaffold.
+A repeated slot of an element that sits inside another repeated slot stays empty, because the write gate rejects it filled (`nested_repeated_slot`).
+A preset cannot keep such a slot empty: an empty or absent slot in its payload receives the default content on insertion.

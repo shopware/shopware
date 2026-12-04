@@ -778,6 +778,9 @@
         "layout": {
           "title": "Layout",
           "options": {
+            "listing": {
+              "label": "As in the listing"
+            },
             "default": {
               "label": "Default"
             },

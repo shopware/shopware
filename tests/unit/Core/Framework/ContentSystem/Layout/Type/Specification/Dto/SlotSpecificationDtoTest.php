@@ -93,4 +93,12 @@ class SlotSpecificationDtoTest extends TestCase
 
         static::assertEquals(new SlotRepeatSpecification('listing', 'product'), $dto->toSlotSpecification()->repeat());
     }
+
+    public function testCarriesTheDefaultContentIntoTheSlot(): void
+    {
+        $defaultContent = [['component' => 'Sw:Product:Card', 'slots' => ['footer-bottom' => [['component' => 'Sw:Content:Text']]]]];
+        $dto = new SlotSpecificationDto('product-card', null, [], 'Per product.', defaultContent: $defaultContent);
+
+        static::assertSame($defaultContent, $dto->toSlotSpecification()->defaultContent());
+    }
 }

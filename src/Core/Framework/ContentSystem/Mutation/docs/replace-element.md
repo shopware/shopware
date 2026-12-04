@@ -55,4 +55,6 @@ is reported and never re-filled, because the default overlay is keyed by the new
 `affected = subtreeIds($replacement)`; `created = [$elementId]` only, because the carried-over children keep their own
 nodes while the replaced node is re-scaffolded under the same id.
 
-`freshlyScaffolded = [$elementId]` makes only the replacement eligible for default mappings and consumer mirroring; retained descendants keep their authored state. Mapping admission reads `StoredTree::$rootSource`, and the item source of the enclosing repeated slot for item-scoped mappings.
+`freshlyScaffolded = [$elementId]` makes only the replacement eligible for [default slot content](runners.md#default-slot-content), default mappings and consumer mirroring; retained descendants keep their authored state.
+A slot of the new type that holds no carried-over child receives its declared default content.
+Mapping admission reads `StoredTree::$rootSource`, and the item source of the enclosing repeated slot for item-scoped mappings.

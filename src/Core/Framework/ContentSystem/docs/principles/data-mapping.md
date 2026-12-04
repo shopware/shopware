@@ -56,7 +56,9 @@ In code:
 ## Initialization preserves authored choices
 
 Default mappings and consumer mirroring initialize only explicit `freshlyScaffolded()` IDs: new elements, presets,
-replacement nodes, and wrapping containers. Inside a repeated slot a default mapping is seeded item-scoped when the
+replacement nodes, and wrapping containers.
+Elements that a slot's declared default content brings into such an element count as fresh scaffolds too, so a brought product card receives its item-scoped `product` mapping.
+Inside a repeated slot a default mapping is seeded item-scoped when the
 slot's item source offers a compatible candidate, and that item source wins over the layout's root source there. Copies and ordinary reattachments preserve selected entities, existing
 mappings, and deliberate unmapping. Saving through DAL, Admin CRUD, or Sync does not invent mapping consumers.
 
@@ -65,9 +67,10 @@ manual selection. Mapping defaults therefore differ from stored property default
 
 In code:
 
-- `DefaultMappingSeeder`, `MutationPipeline`, and `PersistedLayoutMutator` use the explicit scaffold report.
+- `DefaultMappingSeeder`, `MutationPipeline`, and `PersistedLayoutMutator` use the explicit scaffold report, extended by the ids `SlotDefaultContentSeeder` seeded.
 - `AttachElement` and `AttachElements` distinguish preset insertion from authored attachment.
 - `DefaultMappingCreationTest` and `MutationPipelineTest` cover initialization and preservation, and `DefaultMappingSeederTest` the item-scoped seeding.
+- `SlotDefaultContentSeederTest` pins that the elements default slot content brings are reported as fresh scaffolds, `SlotDefaultContentValidatorTest`, `SlotDefaultContentReferenceValidatorTest` and `ContentSystemElementTypeRegistryTest` that a declaration brings only registered content.
 - See [mutation operations](../../Mutation/docs/operations.md).
 
 ## Admission and missing data are separate outcomes

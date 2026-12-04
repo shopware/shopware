@@ -12,6 +12,7 @@ use Shopware\Core\Content\Media\MediaType\VideoType;
 use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -88,6 +89,52 @@ class MediaVideoCaptionControllerTest extends TestCase
         $this->getController()->assignVideoCaptions($secondVideo, $request, $this->context);
     }
 
+    public function testPrivateCaptionFileCannotBeLinked(): void
+    {
+        $video = $this->createMedia('video/mp4', 'mp4');
+        $file = $this->createMedia('text/vtt', 'vtt', true);
+
+        try {
+            $this->getController()->assignVideoCaptions(
+                $video,
+                new Request([], ['captions' => [['mediaId' => $file, 'language' => 'en']]]),
+                Context::createDefaultContext(new AdminApiSource(null)),
+            );
+            static::fail('Expected the private caption file to be rejected');
+        } catch (MediaException $exception) {
+            static::assertEquals(MediaException::mediaNotFound($file), $exception);
+        }
+
+        static::assertNull($this->getMedia($video)->getMetaData());
+    }
+
+    public function testPrivateCaptionFileOfTheVideoStaysLinked(): void
+    {
+        $video = $this->createMedia('video/mp4', 'mp4');
+        $english = $this->createMedia('text/vtt', 'vtt', true);
+        $german = $this->createMedia('text/vtt', 'vtt');
+
+        $this->getController()->assignVideoCaptions(
+            $video,
+            new Request([], ['captions' => [['mediaId' => $english, 'language' => 'en']]]),
+            $this->context,
+        );
+
+        $this->getController()->assignVideoCaptions(
+            $video,
+            new Request([], ['captions' => [
+                ['mediaId' => $english, 'language' => 'en'],
+                ['mediaId' => $german, 'language' => 'de'],
+            ]]),
+            Context::createDefaultContext(new AdminApiSource(null)),
+        );
+
+        $captions = $this->getMedia($video)->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
+
+        static::assertInstanceOf(VideoCaptionCollection::class, $captions);
+        static::assertSame([$english, $german], $captions->getMediaIds());
+    }
+
     public function testDeletingACaptionFileUnlinksItFromItsVideo(): void
     {
         $video = $this->createMedia('video/mp4', 'mp4');
@@ -120,12 +167,13 @@ class MediaVideoCaptionControllerTest extends TestCase
         return static::getContainer()->get(MediaVideoCaptionController::class);
     }
 
-    private function createMedia(string $mimeType, string $fileExtension): string
+    private function createMedia(string $mimeType, string $fileExtension, bool $private = false): string
     {
         $id = Uuid::randomHex();
 
         $this->mediaRepository->create([[
             'id' => $id,
+            'private' => $private,
             'mimeType' => $mimeType,
             'fileExtension' => $fileExtension,
             'fileName' => 'media-' . $id,

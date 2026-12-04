@@ -11,6 +11,7 @@ use Shopware\Core\Content\Media\MediaType\VideoType;
 use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -315,6 +316,72 @@ class VideoCaptionServiceTest extends TestCase
             $this->context,
         );
 
+        static::assertCount(1, $repository->updates);
+    }
+
+    public function testVideoAndNewCaptionFilesAreResolvedInTheScopeOfTheCaller(): void
+    {
+        $scopes = [];
+        $search = static function (MediaCollection $result) use (&$scopes): \Closure {
+            return static function (Criteria $criteria, Context $context) use (&$scopes, $result): MediaCollection {
+                $scopes[] = $context->getScope();
+
+                return $result;
+            };
+        };
+
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            $search(new MediaCollection([$this->video(self::VIDEO_ID)])),
+            $search(new MediaCollection([$this->captionFile(self::ENGLISH_FILE_ID)])),
+            $search(new MediaCollection()),
+        ]);
+
+        (new VideoCaptionService($repository))->assignCaptionsToVideo(
+            self::VIDEO_ID,
+            new VideoCaptionCollection([new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en')]),
+            Context::createDefaultContext(new AdminApiSource(null)),
+        );
+
+        static::assertSame([Context::USER_SCOPE, Context::USER_SCOPE, Context::SYSTEM_SCOPE], $scopes);
+        static::assertCount(1, $repository->updates);
+    }
+
+    public function testCaptionFileTheVideoAlreadyShowsStaysLinkedWhenItIsPrivate(): void
+    {
+        $linkedFile = $this->captionFile(self::ENGLISH_FILE_ID);
+        $linkedFile->setPrivate(true);
+
+        $scopes = [];
+        $search = static function (MediaCollection $result) use (&$scopes): \Closure {
+            return static function (Criteria $criteria, Context $context) use (&$scopes, $result): MediaCollection {
+                $scopes[] = [$criteria->getIds(), $context->getScope()];
+
+                return $result;
+            };
+        };
+
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            new MediaCollection([$this->video(self::VIDEO_ID, [
+                'video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]],
+            ])]),
+            $search(new MediaCollection([$this->captionFile(self::GERMAN_FILE_ID)])),
+            $search(new MediaCollection([$linkedFile])),
+            new MediaCollection(),
+        ]);
+
+        (new VideoCaptionService($repository))->assignCaptionsToVideo(
+            self::VIDEO_ID,
+            new VideoCaptionCollection([
+                new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en'),
+                new VideoCaption(mediaId: self::GERMAN_FILE_ID, language: 'de'),
+            ]),
+            Context::createDefaultContext(new AdminApiSource(null)),
+        );
+
+        static::assertSame([
+            [[self::GERMAN_FILE_ID], Context::USER_SCOPE],
+            [[self::ENGLISH_FILE_ID], Context::SYSTEM_SCOPE],
+        ], $scopes);
         static::assertCount(1, $repository->updates);
     }
 

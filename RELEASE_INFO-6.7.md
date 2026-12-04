@@ -272,6 +272,7 @@ Each entry of `captions` takes the `mediaId` of a `.vtt` media file, its `langua
 An empty list removes all captions.
 At most one caption is the default, without a default players start with captions switched off.
 A caption file belongs to one video, and a video has one caption file per language.
+The video and every newly linked caption file have to be readable for the caller, so a private file cannot be linked through the Admin API.
 
 The captions are stored under `metaData.video.captions` of the video.
 Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `mediaId`, `language`, `label`, `default` and the caption file as `media` with its `url`.

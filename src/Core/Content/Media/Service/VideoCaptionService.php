@@ -39,26 +39,28 @@ class VideoCaptionService
      */
     public function assignCaptionsToVideo(string $videoMediaId, VideoCaptionCollection $captions, Context $context): void
     {
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $scopedContext) use ($videoMediaId, $captions): void {
-            $video = $this->mediaRepository->search(new Criteria([$videoMediaId]), $scopedContext)->getEntities()->get($videoMediaId);
+        $video = $this->mediaRepository->search(new Criteria([$videoMediaId]), $context)->getEntities()->get($videoMediaId);
 
-            if ($video === null) {
-                throw MediaException::mediaNotFound($videoMediaId);
-            }
+        if ($video === null) {
+            throw MediaException::mediaNotFound($videoMediaId);
+        }
 
-            if (!$this->isVideo($video)) {
-                throw MediaException::mediaFileTypeNotSupported($videoMediaId, 'video');
-            }
+        if (!$this->isVideo($video)) {
+            throw MediaException::mediaFileTypeNotSupported($videoMediaId, 'video');
+        }
 
-            $this->validateUniqueness($captions);
-            $this->validateCaptionFiles($videoMediaId, $captions, $scopedContext);
-            $this->validateNotLinkedElsewhere($videoMediaId, $captions, $scopedContext);
+        $this->validateUniqueness($captions);
+        $this->validateCaptionFiles($video, $captions, $context);
+
+        // Only the write needs the system scope, because the meta data of media is write protected
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $scopedContext) use ($video, $captions): void {
+            $this->validateNotLinkedElsewhere($video->getId(), $captions, $scopedContext);
 
             $captions->ensureSingleDefault();
 
             $this->mediaRepository->update([
                 [
-                    'id' => $videoMediaId,
+                    'id' => $video->getId(),
                     'metaData' => $captions->applyToMetaData($video->getMetaData()),
                 ],
             ], $scopedContext);
@@ -131,19 +133,39 @@ class VideoCaptionService
     /**
      * File extension and mime type of media can be changed through the API, so a media entity can pass as a video
      * and as a caption file at once. A video linked as a caption could reference itself or build a cycle.
+     *
+     * Linking a caption file publishes its text, so a new caption file has to be readable in the scope of the caller.
+     * Files the video already shows stay linked, also when they are private.
      */
-    private function validateCaptionFiles(string $videoMediaId, VideoCaptionCollection $captions, Context $context): void
+    private function validateCaptionFiles(MediaEntity $video, VideoCaptionCollection $captions, Context $context): void
     {
         $mediaIds = $captions->getMediaIds();
         if ($mediaIds === []) {
             return;
         }
 
-        if (\in_array($videoMediaId, $mediaIds, true)) {
-            throw MediaException::mediaFileTypeNotSupported($videoMediaId, self::CAPTION_FILE_EXTENSION);
+        if (\in_array($video->getId(), $mediaIds, true)) {
+            throw MediaException::mediaFileTypeNotSupported($video->getId(), self::CAPTION_FILE_EXTENSION);
         }
 
-        $files = $this->mediaRepository->search(new Criteria($mediaIds), $context)->getEntities();
+        $linkedIds = array_values(array_intersect(
+            $mediaIds,
+            VideoCaptionCollection::fromMetaData($video->getMetaData())->getMediaIds(),
+        ));
+        $newIds = array_values(array_diff($mediaIds, $linkedIds));
+
+        $files = new MediaCollection();
+
+        if ($newIds !== []) {
+            $files->merge($this->mediaRepository->search(new Criteria($newIds), $context)->getEntities());
+        }
+
+        if ($linkedIds !== []) {
+            $files->merge($context->scope(
+                Context::SYSTEM_SCOPE,
+                fn (Context $scopedContext): MediaCollection => $this->mediaRepository->search(new Criteria($linkedIds), $scopedContext)->getEntities(),
+            ));
+        }
 
         foreach ($mediaIds as $mediaId) {
             $file = $files->get($mediaId);

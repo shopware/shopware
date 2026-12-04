@@ -83,16 +83,10 @@ class TwigVariableParser
                 $target = $node->getNode('node');
                 $targetPaths = $this->getValuePaths($target, $aliases);
 
-                $variables += $this->appendAttribute($targetPaths, $node->getNode('attribute'));
+                $variables += $this->appendAttribute($targetPaths, $node, $aliases);
 
                 // Reads of the target that are not covered by a longer path, for example the condition of a ternary.
                 $variables += array_diff_key($this->getVariables([$target], $aliases), $targetPaths);
-
-                // A dynamic attribute and the arguments of a method call are separate reads.
-                $variables += $this->getVariables([$node->getNode('attribute')], $aliases);
-                if ($node->hasNode('arguments')) {
-                    $variables += $this->getVariables([$node->getNode('arguments')], $aliases);
-                }
 
                 continue;
             }
@@ -145,7 +139,7 @@ class TwigVariableParser
     private function getValuePaths(Node $node, array $aliases): array
     {
         if ($node instanceof GetAttrExpression) {
-            return $this->appendAttribute($this->getValuePaths($node->getNode('node'), $aliases), $node->getNode('attribute'));
+            return $this->appendAttribute($this->getValuePaths($node->getNode('node'), $aliases), $node, $aliases);
         }
 
         if ($node instanceof FilterExpression) {
@@ -168,22 +162,31 @@ class TwigVariableParser
 
     /**
      * @param array<mixed> $paths
+     * @param array<mixed> $aliases
      *
      * @return array<mixed>
      */
-    private function appendAttribute(array $paths, Node $attribute): array
+    private function appendAttribute(array $paths, GetAttrExpression $node, array $aliases): array
     {
+        $attribute = $node->getNode('attribute');
         $name = $attribute instanceof ConstantExpression ? $attribute->getAttribute('value') : null;
 
-        // An index or a dynamic attribute, such as `items[0]` or `item[key]`, keeps the path of the target.
-        if (!\is_string($name) || $name === '') {
-            return $paths;
+        // An index such as `items[0]` keeps the path of the target.
+        // A dynamic attribute and the arguments of a method call are appended as they are read.
+        $suffix = $attribute instanceof ConstantExpression ? [] : $this->getVariables([$attribute], $aliases);
+        if (\is_string($name) && $name !== '') {
+            $suffix[$name] = $name;
+        }
+
+        if ($node->hasNode('arguments')) {
+            $suffix += $this->getVariables([$node->getNode('arguments')], $aliases);
         }
 
         $result = [];
         foreach ($paths as $path) {
-            if ($path !== '') {
-                $result[$path . '.' . $name] = $path . '.' . $name;
+            $appended = implode('.', [$path => $path] + $suffix);
+            if ($appended !== '') {
+                $result[$appended] = $appended;
             }
         }
 

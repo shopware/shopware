@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -70,7 +72,8 @@ class EntityReader implements EntityReaderInterface
         private readonly SqlQueryParser $parser,
         private readonly CriteriaQueryBuilder $criteriaQueryBuilder,
         private readonly LoggerInterface $logger,
-        private readonly CriteriaFieldsResolver $criteriaFieldsResolver
+        private readonly CriteriaFieldsResolver $criteriaFieldsResolver,
+        private readonly ?ContainerInterface $projections = null,
     ) {
     }
 
@@ -248,6 +251,19 @@ class EntityReader implements EntityReaderInterface
         foreach ($filtered as $field) {
             // skip fields excluded via Criteria::excludeFields() (primary keys are always kept)
             if ($excludedFields !== [] && !$field->getFlag(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
+                continue;
+            }
+
+            $projected = $field->getFlag(Projected::class);
+            if ($projected !== null) {
+                $projection = $this->projections?->has($projected->serviceId)
+                    ? $this->projections->get($projected->serviceId)
+                    : null;
+                if (!$projection instanceof Projection) {
+                    throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
+                }
+                $projection->project($criteria, $definition, $field, $root, $query);
+
                 continue;
             }
 

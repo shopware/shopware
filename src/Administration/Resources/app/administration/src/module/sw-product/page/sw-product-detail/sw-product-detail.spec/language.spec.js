@@ -44,6 +44,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         }
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `loadLanguage()` and `languageCriteria`.
     it.deprecated('v6.8.0.0')('still loads the content language when the language changes', async () => {
         await expectLanguageLoadOnChange(true);
     });
@@ -55,6 +56,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         },
     );
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `loadLanguage()` and `languageCriteria`.
     it.deprecated('v6.8.0.0')(
         'keeps the deprecated loadLanguage setting the content language until the 6.8 major',
         async () => {
@@ -80,6 +82,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         },
     );
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `loadLanguage()` and `languageCriteria`.
     it.deprecated('v6.8.0.0')(
         'keeps the content language when the deprecated loadLanguage resolves after another switch',
         async () => {
@@ -102,6 +105,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         },
     );
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `loadLanguage()` and `languageCriteria`.
     it.deprecated('v6.8.0.0')('keeps the deprecated languageCriteria loading the locale until the 6.8 major', async () => {
         // eslint-disable-next-line sw-test-rules/no-vm-access -- languageCriteria is deprecated and no longer used by the page
         const criteria = wrapper.vm.languageCriteria;

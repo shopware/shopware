@@ -23,11 +23,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         }
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
     /**
      * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
-     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
      */
     it.deprecated('v6.8.0.0')('shows all tabs although the stored advanced mode setting is off', async () => {
         Shopware.Store.get('swProductDetail').product = { parentId: '' };
@@ -52,9 +52,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
     /**
      * @characterization
-     * @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
      */
     it.deprecated('v6.8.0.0')('reports `modeSettings`, `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
         /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
@@ -98,11 +98,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         expect(settings.some((entry) => entry.key === mockKey)).toBeFalsy();
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `initAdvancedModeSettings()` and the `modeSettings` store state.
     /**
      * Cards hidden while editing a product stayed hidden when creating a new one.
      * @regression
      * @see https://github.com/shopware/shopware/pull/14663
-     * @deprecated tag:v6.8.0 - Test will be removed together with `initAdvancedModeSettings()` and the `modeSettings` store state.
      */
     it.deprecated('v6.8.0.0')('should reset mode settings to default when creating a new product', async () => {
         wrapper = await createWrapper(
@@ -128,9 +128,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
         ]);
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `getAdvancedModeSetting()` and the `modeSettings` store state.
     /**
      * @characterization
-     * @deprecated tag:v6.8.0 - Test will be removed together with `getAdvancedModeSetting()` and the `modeSettings` store state.
      */
     it.deprecated('v6.8.0.0')(
         'should load mode settings from cached user config when editing existing product',
@@ -214,9 +214,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
             Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
         });
 
+        // @deprecated tag:v6.8.0 - Test will be removed together with the advanced mode members.
         /**
          * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with the advanced mode members.
          */
         it.deprecated('v6.8.0.0')('runs overrides of the advanced mode members without reporting them', async () => {
             Shopware.Component.override('sw-product-detail', {
@@ -247,9 +247,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
             });
         });
 
+        // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
         /**
          * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {
             Shopware.Component.override('sw-product-detail', {

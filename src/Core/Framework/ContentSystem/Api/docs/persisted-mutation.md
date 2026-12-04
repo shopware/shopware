@@ -14,7 +14,7 @@ Unlike the stateless mutation endpoints, these load the tree from storage, so th
 
 A fresh insert with a required `resolvedBy` reference and no compatible mapping or context backing can fail with `UnfilledRequiredInput` (400): the request has no `properties` field for its manual picker ID. A compatible default mapping supplies an alternative source and skips that Stored-only picker-input check. Otherwise assemble the element through draft edits before persisting. See [mapping checks](../../Diagnostics/README.md#mapping-checks) and [default mappings](../../Mapping/README.md#stored-mappings-and-rendering).
 
-> **Concurrency:** `expectedHeadRevisionId` names the live revision the caller last saw. `LayoutRevisionService::edit()` holds the layout row lock that publishing also takes across token check, load and commit, so a second writer from the same state gets a `409`. Lock mechanism and interim limitations: [Mutation/docs/runners.md](../../Mutation/docs/runners.md#persistedlayoutmutator).
+> **Concurrency:** `expectedHeadRevisionId` names the live revision the caller last saw. `LayoutRevisionService::edit()` holds the layout row lock that publishing also takes across token check, load and commit, so a second writer from the same state gets a `409`. Lock mechanism, draft target, and writes outside the revision service: [Mutation/docs/runners.md](../../Mutation/docs/runners.md#persistedlayoutmutator).
 
 ## Drafts
 

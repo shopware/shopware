@@ -67,7 +67,7 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NOT NULL,
                 PRIMARY KEY (`id`),
-                KEY `fk.content_layout_draft.content_layout_id` (`content_layout_id`),
+                KEY `idx.content_layout_draft.content_layout_id` (`content_layout_id`),
                 CONSTRAINT `fk.content_layout_draft.content_layout_id`
                     FOREIGN KEY (`content_layout_id`) REFERENCES `content_layout` (`id`)
                     ON DELETE CASCADE ON UPDATE CASCADE,

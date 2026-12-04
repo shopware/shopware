@@ -109,8 +109,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
      * Cards hidden while editing a product stayed hidden when creating a new one.
      * @regression
      * @see https://github.com/shopware/shopware/pull/14663
+     * @deprecated tag:v6.8.0 - Test will be removed together with `initAdvancedModeSettings()` and the `modeSettings` store state.
      */
-    it('should reset mode settings to default when creating a new product', async () => {
+    it.deprecated('v6.8.0.0')('should reset mode settings to default when creating a new product', async () => {
         wrapper = await createWrapper(
             () => Promise.resolve([]),
             () => Promise.resolve({}),
@@ -134,64 +135,123 @@ describe('module/sw-product/page/sw-product-detail', () => {
         ]);
     });
 
-    it('should load mode settings from cached user config when editing existing product', async () => {
-        const mockSettings = {
-            advancedMode: {
-                label: 'sw-product.general.textAdvancedMode',
-                enabled: true,
-            },
-            settings: [
-                {
-                    key: 'prices',
-                    label: 'sw-product.detailBase.cardTitlePrices',
-                    enabled: false,
-                    name: 'general',
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `getAdvancedModeSetting()` and the `modeSettings` store state.
+     */
+    it.deprecated('v6.8.0.0')(
+        'should load mode settings from cached user config when editing existing product',
+        async () => {
+            const mockSettings = {
+                advancedMode: {
+                    label: 'sw-product.general.textAdvancedMode',
+                    enabled: true,
                 },
-            ],
-        };
-
-        Shopware.Service('userConfigService').search.mockImplementation((keys) => {
-            if (keys.includes('mode.setting.advancedModeSettings')) {
-                return Promise.resolve({
-                    data: {
-                        'mode.setting.advancedModeSettings': mockSettings,
+                settings: [
+                    {
+                        key: 'prices',
+                        label: 'sw-product.detailBase.cardTitlePrices',
+                        enabled: false,
+                        name: 'general',
                     },
-                });
-            }
+                ],
+            };
 
-            return Promise.resolve({ data: {} });
-        });
+            Shopware.Service('userConfigService').search.mockImplementation((keys) => {
+                if (keys.includes('mode.setting.advancedModeSettings')) {
+                    return Promise.resolve({
+                        data: {
+                            'mode.setting.advancedModeSettings': mockSettings,
+                        },
+                    });
+                }
 
-        wrapper = await createWrapper(
-            () => Promise.resolve([]),
-            () => Promise.resolve({}),
-            null,
-        );
+                return Promise.resolve({ data: {} });
+            });
 
-        await flushPromises();
+            wrapper = await createWrapper(
+                () => Promise.resolve([]),
+                () => Promise.resolve({}),
+                null,
+            );
 
+            await flushPromises();
+
+            await wrapper.setProps({ productId: '1234' });
+            await flushPromises();
+
+            // 'prices' should be missing from modeSettings
+            expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
+                'general_information',
+                'deliverability',
+                'visibility_structure',
+                'media',
+                'labelling',
+                'measurement',
+                'selling_packaging',
+                'properties',
+                'essential_characteristics',
+                'custom_fields',
+            ]);
+            expect(Shopware.Service('userConfigService').search).toHaveBeenCalledWith(['mode.setting.advancedModeSettings']);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('loads no advanced mode user config when a product opens', async () => {
         await wrapper.setProps({ productId: '1234' });
         await flushPromises();
 
-        // 'prices' should be missing from modeSettings
-        expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
-            'general_information',
-            'deliverability',
-            'visibility_structure',
-            'media',
-            'labelling',
-            'measurement',
-            'selling_packaging',
-            'properties',
-            'essential_characteristics',
-            'custom_fields',
-        ]);
-        expect(Shopware.Service('userConfigService').search).toHaveBeenCalledWith(['mode.setting.advancedModeSettings']);
+        expect(Shopware.Service('userConfigService').search).not.toHaveBeenCalledWith(['mode.setting.advancedModeSettings']);
     });
 
     describe('core use of the deprecated advanced mode members', () => {
+        const advancedModeMessages = [
+            'sw-product-detail.initAdvancedModeSettings() is deprecated.',
+            'sw-product-detail.createUserModeSetting() is deprecated.',
+            'sw-product-detail.getAdvancedModeDefaultSetting() is deprecated.',
+            'sw-product-detail.getAdvancedModeSetting() is deprecated.',
+            'sw-product-detail.changeModeSettings() is deprecated.',
+            'sw-product-detail.advancedModeSetting is deprecated.',
+            'sw-product-detail.getModeSettingGeneralTab is deprecated.',
+            'sw-product-detail.getModeSettingSpecificationsTab is deprecated.',
+        ];
+
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with the advanced mode members.
+         */
+        it.deprecated('v6.8.0.0')('runs overrides of the advanced mode members without reporting them', async () => {
+            Shopware.Component.override('sw-product-detail', {
+                computed: {
+                    getModeSettingGeneralTab() {
+                        return [{ key: 'override_card', label: 'override', enabled: true, name: 'general' }];
+                    },
+                },
+                methods: {
+                    createUserModeSetting() {
+                        return { key: 'mode.setting.advancedModeSettings', userId: 'override-user' };
+                    },
+                },
+            });
+            Shopware.Service('userConfigService').search.mockResolvedValue({
+                data: { 'mode.setting.advancedModeSettings': { advancedMode: { enabled: true }, settings: [] } },
+            });
+
+            wrapper.unmount();
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            const store = Shopware.Store.get('swProductDetail');
+            expect(store.advancedModeSetting.userId).toBe('override-user');
+            expect(store.modeSettings).toContain('override_card');
+            advancedModeMessages.forEach((message) => {
+                expect(deprecations).not.toHaveTriggered(message);
+            });
         });
 
         /**

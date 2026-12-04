@@ -1,0 +1,33 @@
+{
+    "name": "@shopware-ag/spec-tooling",
+    "private": true,
+    "description": "spec:check and the spec reader for the behaviour specs under specs/",
+    "type": "module",
+    "engines": {
+        "node": ">=22.18.0"
+    },
+    "scripts": {
+        "check": "node cli/spec-check.ts",
+        "reader": "vite --config reader/vite.config.ts",
+        "test": "node --test \"core/**/*.test.ts\" \"reader/lib/*.test.ts\"",
+        "typecheck": "vue-tsc -p tsconfig.json"
+    },
+    "dependencies": {
+        "@shopware-ag/meteor-component-library": "5.10.0",
+        "dompurify": "3.4.17",
+        "marked": "18.2.1",
+        "vue": "3.5.22",
+        "vue-i18n": "11.4.16",
+        "yaml": "2.8.3"
+    },
+    "devDependencies": {
+        "@types/node": "24.10.0",
+        "@vitejs/plugin-vue": "6.0.9",
+        "typescript": "5.9.3",
+        "vite": "8.1.6",
+        "vue-tsc": "3.3.7"
+    },
+    "overrides": {
+        "vue-i18n": "$vue-i18n"
+    }
+}

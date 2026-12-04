@@ -4,6 +4,7 @@
 /adr export-ignore
 /changelog export-ignore
 /coding-guidelines export-ignore
+/specs export-ignore
 /tests export-ignore
 /vendor-bin export-ignore
 /.bc-exclude.php export-ignore

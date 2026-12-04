@@ -105,7 +105,7 @@ describe('Experience Studio picker search', () => {
         }
     });
 
-    it('keeps the query when switching tabs and filters presets independently', async () => {
+    it('keeps the query when switching tabs and filters presets independently @spec:ES-PRESETS-002', async () => {
         const wrapper = await createWrapper();
 
         try {
@@ -122,7 +122,7 @@ describe('Experience Studio picker search', () => {
         }
     });
 
-    it('shows the search empty state and restores all items when the search is cleared', async () => {
+    it('shows the search empty state and restores all items when the search is cleared @spec:ES-PRESETS-002', async () => {
         const wrapper = await createWrapper();
 
         try {

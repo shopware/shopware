@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\KernelListenerPriorities;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -28,7 +29,7 @@ use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
- * @experimental stableVersion:v6.8.0 feature:AGENTIC_AI_SALES_CHANNEL
+ * @deprecated tag:v6.8.0 - Will be removed and is going to be part of SwagAgenticCommerce
  *
  * @final
  */
@@ -64,6 +65,10 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
+        if (Feature::isActive('v6.8.0.0')) {
+            return [];
+        }
+
         return [
             KernelEvents::CONTROLLER => [
                 ['storeReferralCode', KernelListenerPriorities::KERNEL_CONTROLLER_EVENT_SCOPE_VALIDATE_POST],
@@ -76,6 +81,8 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
 
     public function storeReferralCode(ControllerEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         $request = $event->getRequest();
 
         /** @var list<string> $scopes */
@@ -105,6 +112,8 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
 
     public function createTrackingRecords(EntityWrittenContainerEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         $orderEvent = $event->getEventByEntityName(OrderDefinition::ENTITY_NAME);
         $customerEvent = $event->getEventByEntityName(CustomerDefinition::ENTITY_NAME);
 
@@ -129,6 +138,8 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
 
     public function invalidateTrackableChannelCache(EntityWrittenEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         $tags = array_map(
             static fn (string $id): string => self::CACHE_KEY_PREFIX . $id,
             $event->getIds(),

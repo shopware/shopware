@@ -116,7 +116,11 @@ export default {
             });
 
             // Product comparison and agentic commerce sales channels do not serve SEO URLs.
-            const unsupportedTypeIds = [Defaults.productComparisonTypeId, Defaults.agenticCommerceTypeId];
+            const unsupportedTypeIds = [
+                Defaults.productComparisonTypeId,
+                // @deprecated tag:v6.8.0 - entry will be removed together with `Defaults.agenticCommerceTypeId`.
+                Defaults.agenticCommerceTypeId,
+            ];
 
             return this.currentSalesChannelId !== null && unsupportedTypeIds.includes(salesChannel?.typeId);
         },

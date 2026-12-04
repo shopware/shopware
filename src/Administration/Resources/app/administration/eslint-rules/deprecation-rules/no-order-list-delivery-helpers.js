@@ -26,7 +26,7 @@ const { templateAnchor } = require('./upgrade-helpers/create-todo-rule');
 const { declaredMembers, thisMemberName, destructuredThisMembers, templateMemberReferences } = require('./upgrade-helpers/member-usage');
 const { importingScripts, templateTargets, scriptsDeclare } = require('./upgrade-helpers/override-templates');
 const { twigInterpolations, locOf } = require('./upgrade-helpers/twig-interpolations');
-const { component: COMPONENT, accessors: ACCESSORS, removed: REMOVED, superOnly: SUPER_ONLY, associations: ASSOCIATIONS } = require('./no-order-list-delivery-helpers.data');
+const { component: COMPONENT, accessors: ACCESSORS, removed: REMOVED, associations: ASSOCIATIONS } = require('./no-order-list-delivery-helpers.data');
 
 const ID = 'order-list-helpers';
 const ASSOCIATION_CALL = /(?:add|get)Association\(\s*(['"`])(\w+)/g;
@@ -49,10 +49,6 @@ const accessorMessage = (name, missing = false) => {
 };
 
 const superMessage = (name) => {
-    if (SUPER_ONLY[name]) {
-        return SUPER_ONLY[name];
-    }
-
     const replacement = ACCESSORS[name] ? ` Use order.${ACCESSORS[name]} instead.` : '';
 
     return `${name} of ${COMPONENT} is removed in 6.8, so this.$super('${name}') has nothing to call.${replacement}`;
@@ -233,7 +229,7 @@ module.exports = {
                 if (name === '$super') {
                     const superName = stringValue(node.arguments[0]);
 
-                    if (ACCESSORS[superName] || REMOVED[superName] || SUPER_ONLY[superName]) {
+                    if (ACCESSORS[superName] || REMOVED[superName]) {
                         todo(node, superMessage(superName), 'script');
                     }
 

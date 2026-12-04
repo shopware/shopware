@@ -7,6 +7,8 @@ import { config, mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { createPinia, setActivePinia } from 'pinia';
 import { DOCUMENT_TYPES } from '../../service/documentV2.service';
+import { allowDeprecation } from 'test/_helper_/deprecations';
+import DocumentApiService from 'src/core/service/api/document.api.service';
 
 function getCollection(entity, collection) {
     return new EntityCollection(
@@ -164,7 +166,19 @@ let getDocumentV2Mock;
 let getDocumentLegacyMock;
 let getDocumentArchiveV2Mock;
 let getDocumentPreviewV2Mock;
-let documentServiceListener;
+let documentService;
+
+/**
+ * The real legacy document service, so the card's own `setListener()` call runs its deprecation guard, with the
+ * requests it would send replaced by mocks.
+ */
+function createDocumentService() {
+    documentService = new DocumentApiService({}, { getToken: () => 'token' });
+    documentService.getDocument = (...args) => getDocumentLegacyMock(...args);
+    documentService.createDocument = (...args) => createDocumentMock(...args);
+
+    return documentService;
+}
 
 async function createWrapper(props = defaultProps, routeName = 'sw.order.detail.details', additionalStubs = {}) {
     documentSearchMock = jest.fn().mockResolvedValue(getCollection('document_type', documentTypeFixture));
@@ -232,13 +246,7 @@ async function createWrapper(props = defaultProps, routeName = 'sw.order.detail.
                 ...additionalStubs,
             },
             provide: {
-                documentService: {
-                    setListener: (listener) => {
-                        documentServiceListener = listener;
-                    },
-                    getDocument: (...args) => getDocumentLegacyMock(...args),
-                    createDocument: (...args) => createDocumentMock(...args),
-                },
+                documentService: createDocumentService(),
                 documentV2ApiService: {
                     setListener: () => ({}),
                     getDocument: (...args) => getDocumentV2Mock(...args),
@@ -337,6 +345,12 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         setActivePinia(createPinia());
     });
 
+    beforeEach(() => {
+        allowDeprecation('sw-order-document-card.convertStoreEventToVueEvent() is deprecated');
+        allowDeprecation('sw-order-document-card.createDocument() is deprecated');
+        allowDeprecation('sw-order-document-card.openDocument() is deprecated');
+    });
+
     afterEach(() => {
         global.activeAclRoles = [];
     });
@@ -376,7 +390,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
 
         wrapper = await createWrapper();
 
-        documentServiceListener({
+        documentService.$listener({
             action: 'create-document-fail',
             payload: {
                 code: 'DOCUMENT__NUMBER_ALREADY_EXISTS',
@@ -404,61 +418,70 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         expect(wrapper.emitted('document-save')).toBeTruthy();
     });
 
-    it('should offer creating a document once the last document of the order was deleted', async () => {
-        global.activeAclRoles = [
-            'order.editor',
-            'document.viewer',
-        ];
+    /**
+     * The documents card kept a broken state after the last document was deleted.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20920
+     */
+    describe('deleting the last document', () => {
+        /** @regression */
+        it('should offer creating a document once the last document of the order was deleted', async () => {
+            global.activeAclRoles = [
+                'order.editor',
+                'document.viewer',
+            ];
 
-        wrapper = await createWrapper({
-            ...defaultProps,
-            order: {
-                ...orderFixture,
-                documents: [documentFixture],
-            },
-        });
-        await flushPromises();
+            wrapper = await createWrapper({
+                ...defaultProps,
+                order: {
+                    ...orderFixture,
+                    documents: [documentFixture],
+                },
+            });
+            await flushPromises();
 
-        documentSearchMock.mockResolvedValue(getCollection('document', []));
-        await wrapper.vm.onDeleteDocument(documentFixture.id);
-        await flushPromises();
+            documentSearchMock.mockResolvedValue(getCollection('document', []));
+            await wrapper.vm.onDeleteDocument(documentFixture.id);
+            await flushPromises();
 
-        expect(wrapper.find('.mt-empty-state').exists()).toBe(true);
-        expect(wrapper.vm.showCreateDocumentButton).toBe(true);
-        expect(wrapper.vm.showCardFilter).toBe(false);
-        expect(wrapper.vm.emptyStateTitle).toBe('sw-order.documentCard.messageEmptyTitle');
-        expect(wrapper.find('.sw-order-document-card__empty-state .mt-button').exists()).toBe(true);
-    });
-
-    it('should show the empty state right after the listing deleted the last document', async () => {
-        global.activeAclRoles = [
-            'order.editor',
-            'document.viewer',
-        ];
-
-        wrapper = await createWrapper({
-            ...defaultProps,
-            order: {
-                ...orderFixture,
-                documents: [documentFixture],
-            },
-        });
-        await flushPromises();
-        await wrapper.setData({
-            documents: getCollection('document', [documentFixture]),
+            expect(wrapper.find('.mt-empty-state').exists()).toBe(true);
+            expect(wrapper.vm.showCreateDocumentButton).toBe(true);
+            expect(wrapper.vm.showCardFilter).toBe(false);
+            expect(wrapper.vm.emptyStateTitle).toBe('sw-order.documentCard.messageEmptyTitle');
+            expect(wrapper.find('.sw-order-document-card__empty-state .mt-button').exists()).toBe(true);
         });
 
-        const listing = wrapper.findComponent('.sw-order-document-card__grid');
-        expect(listing.exists()).toBe(true);
+        /** @regression */
+        it('should show the empty state right after the listing deleted the last document', async () => {
+            global.activeAclRoles = [
+                'order.editor',
+                'document.viewer',
+            ];
 
-        documentSearchMock.mockResolvedValue(getCollection('document', []));
-        listing.vm.$emit('delete-item-finish', documentFixture.id);
-        await flushPromises();
+            wrapper = await createWrapper({
+                ...defaultProps,
+                order: {
+                    ...orderFixture,
+                    documents: [documentFixture],
+                },
+            });
+            await flushPromises();
+            await wrapper.setData({
+                documents: getCollection('document', [documentFixture]),
+            });
 
-        expect(wrapper.find('.sw-order-document-card__grid').exists()).toBe(false);
-        expect(wrapper.find('.mt-empty-state').exists()).toBe(true);
-        expect(wrapper.vm.showCreateDocumentButton).toBe(true);
-        expect(wrapper.vm.showCardFilter).toBe(false);
+            const listing = wrapper.findComponent('.sw-order-document-card__grid');
+            expect(listing.exists()).toBe(true);
+
+            documentSearchMock.mockResolvedValue(getCollection('document', []));
+            listing.vm.$emit('delete-item-finish', documentFixture.id);
+            await flushPromises();
+
+            expect(wrapper.find('.sw-order-document-card__grid').exists()).toBe(false);
+            expect(wrapper.find('.mt-empty-state').exists()).toBe(true);
+            expect(wrapper.vm.showCreateDocumentButton).toBe(true);
+            expect(wrapper.vm.showCardFilter).toBe(false);
+        });
     });
 
     it('should keep the search when a search term matches no document', async () => {
@@ -1379,52 +1402,61 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         ]);
     });
 
-    it('should load the documents of the new order when the order changes', async () => {
-        wrapper = await createWrapper();
+    /**
+     * The documents card kept showing the previous order's documents after switching orders.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/21619
+     */
+    describe('switching orders', () => {
+        /** @regression */
+        it('should load the documents of the new order when the order changes', async () => {
+            wrapper = await createWrapper();
 
-        const otherOrderDocument = { ...documentFixture, id: 'other-order-document', orderId: 'other-order' };
-        documentSearchMock.mockClear();
-        documentSearchMock.mockResolvedValue(getCollection('document', [otherOrderDocument]));
+            const otherOrderDocument = { ...documentFixture, id: 'other-order-document', orderId: 'other-order' };
+            documentSearchMock.mockClear();
+            documentSearchMock.mockResolvedValue(getCollection('document', [otherOrderDocument]));
 
-        await wrapper.setProps({
-            order: { ...orderFixture, id: 'other-order' },
+            await wrapper.setProps({
+                order: { ...orderFixture, id: 'other-order' },
+            });
+            await flushPromises();
+
+            expect(documentSearchMock).toHaveBeenCalledTimes(1);
+            expect(documentSearchMock.mock.calls[0][0].filters).toEqual([
+                { type: 'equals', field: 'order.id', value: 'other-order' },
+            ]);
+            expect(wrapper.vm.documents).toHaveLength(1);
+            expect(wrapper.vm.documents.first().id).toBe('other-order-document');
         });
-        await flushPromises();
 
-        expect(documentSearchMock).toHaveBeenCalledTimes(1);
-        expect(documentSearchMock.mock.calls[0][0].filters).toEqual([
-            { type: 'equals', field: 'order.id', value: 'other-order' },
-        ]);
-        expect(wrapper.vm.documents).toHaveLength(1);
-        expect(wrapper.vm.documents.first().id).toBe('other-order-document');
-    });
+        /** @regression */
+        it('should ignore documents of the previous order that arrive after the order changed', async () => {
+            wrapper = await createWrapper();
 
-    it('should ignore documents of the previous order that arrive after the order changed', async () => {
-        wrapper = await createWrapper();
+            const previousOrderDocument = { ...documentFixture, id: 'previous-order-document' };
+            const otherOrderDocument = { ...documentFixture, id: 'other-order-document', orderId: 'other-order' };
+            let resolvePreviousOrderSearch;
+            documentSearchMock.mockReset();
+            documentSearchMock
+                .mockReturnValueOnce(
+                    new Promise((resolve) => {
+                        resolvePreviousOrderSearch = resolve;
+                    }),
+                )
+                .mockResolvedValueOnce(getCollection('document', [otherOrderDocument]));
 
-        const previousOrderDocument = { ...documentFixture, id: 'previous-order-document' };
-        const otherOrderDocument = { ...documentFixture, id: 'other-order-document', orderId: 'other-order' };
-        let resolvePreviousOrderSearch;
-        documentSearchMock.mockReset();
-        documentSearchMock
-            .mockReturnValueOnce(
-                new Promise((resolve) => {
-                    resolvePreviousOrderSearch = resolve;
-                }),
-            )
-            .mockResolvedValueOnce(getCollection('document', [otherOrderDocument]));
+            wrapper.vm.getList();
+            await wrapper.setProps({
+                order: { ...orderFixture, id: 'other-order' },
+            });
+            await flushPromises();
 
-        wrapper.vm.getList();
-        await wrapper.setProps({
-            order: { ...orderFixture, id: 'other-order' },
+            resolvePreviousOrderSearch(getCollection('document', [previousOrderDocument]));
+            await flushPromises();
+
+            expect(wrapper.vm.documents).toHaveLength(1);
+            expect(wrapper.vm.documents.first().id).toBe('other-order-document');
         });
-        await flushPromises();
-
-        resolvePreviousOrderSearch(getCollection('document', [previousOrderDocument]));
-        await flushPromises();
-
-        expect(wrapper.vm.documents).toHaveLength(1);
-        expect(wrapper.vm.documents.first().id).toBe('other-order-document');
     });
 
     it('should not reload the documents when the order is updated without changing its id', async () => {
@@ -1439,6 +1471,11 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         expect(documentSearchMock).not.toHaveBeenCalled();
     });
 
+    /**
+     * Document type names were empty when the content language lacked a translation.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20936
+     */
     it('should label a document with the translated document type when the current language has no name', async () => {
         const wrapper = await createWrapper();
 

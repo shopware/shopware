@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -96,6 +97,19 @@ class EntitySearchResultTest extends TestCase
 
         static::assertSame([$existingEntity, $additionalEntity], array_values($entitySearchResult->getElements()));
         static::assertSame([$existingEntity, $additionalEntity], array_values($entitySearchResult->getEntities()->getElements()));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testSortByPreservesKeysAndSortingFlags(): void
+    {
+        $ten = new ArrayEntity(['id' => 'ten', 'name' => 'Shoes 10']);
+        $two = new ArrayEntity(['id' => 'two', 'name' => 'shoes 2']);
+        $collection = new EntityCollection([$ten, $two]);
+        $result = new EntitySearchResult('array', 2, $collection, null, new Criteria(), Context::createDefaultContext());
+
+        $result->sortBy(static fn (ArrayEntity $entity): string => $entity->get('name'), \SORT_NATURAL | \SORT_FLAG_CASE);
+
+        static::assertSame(['two' => $two, 'ten' => $ten], Feature::silent('v6.8.0.0', static fn () => $result->getElements()));
     }
 
     public static function resultPageCriteriaDataProvider(): \Generator

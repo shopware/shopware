@@ -165,6 +165,7 @@ declare module 'shopware:utils/string' {
     export const isUrl: (typeof member)['isUrl'];
     export const isValidIp: (typeof member)['isValidIp'];
     export const isValidCidr: (typeof member)['isValidCidr'];
+    export const avatarName: (typeof member)['avatarName'];
 }
 
 /** @experimental stableVersion:v6.8.0 */
@@ -875,6 +876,13 @@ declare module 'shopware:stores/notification' {
 /** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/tabs' {
     const useStore: () => PiniaRootState['tabs'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/whatsNew' {
+    const useStore: () => PiniaRootState['whatsNew'];
 
     export default useStore;
 }

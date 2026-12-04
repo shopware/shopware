@@ -24,47 +24,54 @@
     {% endif %}
 
     {% set countryOptions %}
-        {% if not initialCountryId %}
-            <option value=""
-                    disabled="disabled"
-                    selected="selected">
-                {{ 'address.countryPlaceholder'|trans|sw_sanitize }}
-            </option>
-        {% endif %}
+        {% block component_address_field_country_option_placeholder %}
+            {% if not initialCountryId %}
+                <option value=""
+                        disabled="disabled"
+                        selected="selected">
+                    {{ 'address.countryPlaceholder'|trans|sw_sanitize }}
+                </option>
+            {% endif %}
+        {% endblock %}
+
         {% for country in page.countries %}
-            <option value="{{ country.id }}"
-                    {% if country.id == initialCountryId %}selected="selected"{% endif %}
-                    data-zipcode-required="{{ country.postalCodeRequired }}"
-                    data-zipcode-pattern="{{ country.checkAdvancedPostalCodePattern ? country.advancedPostalCodePattern : country.defaultPostalCodePattern }}"
-                    data-check-zipcode-pattern="{{ country.checkPostalCodePattern or country.checkAdvancedPostalCodePattern }}"
-                    data-vat-id-required="{{ country.vatIdRequired }}"
-                    data-vat-id-pattern="{{ country.vatIdPattern }}"
-                    data-check-vat-id-pattern="{{ country.checkVatIdPattern }}"
-                    data-state-required="{{ country.forceStateInRegistration }}"
-                    data-display-state-in-registration="{{ country.displayStateInRegistration }}"
-                    {% if not country.shippingAvailable and disableNonShippableCountries %}disabled="disabled"{% endif %}>
+            {% block component_address_field_country_option %}
+                <option value="{{ country.id }}"
+                        {% if country.id == initialCountryId %}selected="selected"{% endif %}
+                        data-zipcode-required="{{ country.postalCodeRequired }}"
+                        data-zipcode-pattern="{{ country.checkAdvancedPostalCodePattern ? country.advancedPostalCodePattern : country.defaultPostalCodePattern }}"
+                        data-check-zipcode-pattern="{{ country.checkPostalCodePattern or country.checkAdvancedPostalCodePattern }}"
+                        data-vat-id-required="{{ country.vatIdRequired }}"
+                        data-vat-id-pattern="{{ country.vatIdPattern }}"
+                        data-check-vat-id-pattern="{{ country.checkVatIdPattern }}"
+                        data-state-required="{{ country.forceStateInRegistration }}"
+                        data-display-state-in-registration="{{ country.displayStateInRegistration }}"
+                        {% if not country.shippingAvailable and disableNonShippableCountries %}disabled="disabled"{% endif %}>
 
-                {{ country.translated.name }}
+                    {{ country.translated.name }}
 
-                {% if showNoShippingPostfix and not country.shippingAvailable %}
-                    {{ 'address.countryPostfixNoShipping'|trans|sw_sanitize }}
-                {% endif %}
-            </option>
+                    {% if showNoShippingPostfix and not country.shippingAvailable %}
+                        {{ 'address.countryPostfixNoShipping'|trans|sw_sanitize }}
+                    {% endif %}
+                </option>
+            {% endblock %}
         {% endfor %}
     {% endset %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
-        label: 'address.countryLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AddressCountry',
-        name: prefix ~ '[countryId]',
-        autocomplete: countryAutocomplete,
-        options: countryOptions,
-        violationPath: violationPath,
-        validationRules: 'required',
-        additionalClass: additionalClass ?? 'col-md-6',
-        additionalSelectClass: 'country-select',
-        attributes: {
-            'data-initial-country-id': initialCountryId,
-        }
-    } %}
+    {% block component_address_field_country_select %}
+        {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
+            label: 'address.countryLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AddressCountry',
+            name: prefix ~ '[countryId]',
+            autocomplete: countryAutocomplete,
+            options: countryOptions,
+            violationPath: violationPath,
+            validationRules: 'required',
+            additionalClass: additionalClass ?? 'col-md-6',
+            additionalSelectClass: 'country-select',
+            attributes: {
+                'data-initial-country-id': initialCountryId,
+            }
+        } %}
+    {% endblock %}
 {% endblock %}

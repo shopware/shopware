@@ -7,6 +7,7 @@ import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 import CmsPageTypeService from '../../../sw-cms/service/cms-page-type.service';
 
 const { EntityCollection } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 const pageId = 'TEST-PAGE-ID';
 const categoryId = 'TEST-CATEGORY-ID';
@@ -17,7 +18,7 @@ const pageRepository = {
         return {
             id: pageId,
             name: 'CMS-PAGE-NAME',
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
             categories: [],
             extensions: {
                 customEntityTestSwCmsPage: [],
@@ -60,6 +61,9 @@ async function createWrapper(routeParams = {}) {
                     $route: { params: routeParams },
                 },
                 provide: {
+                    mediaDefaultFolderService: {
+                        getDefaultFolderId: () => Promise.resolve('default-folder-id'),
+                    },
                     repositoryFactory: {
                         create: (name) => {
                             switch (name) {
@@ -129,7 +133,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
             id: 'TEST-PAGE-ID',
             name: 'CMS-PAGE-NAME',
             sections: expect.any(EntityCollection),
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         });
 
         expect(callArg.categories).toHaveLength(1);
@@ -153,7 +157,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 
@@ -180,7 +184,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 
@@ -208,7 +212,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 

@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Shopware\Tests\Unit\Core\Framework\Api\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailDefinition;
+use Shopware\Core\Content\Media\Aggregate\MediaTranslation\MediaTranslationDefinition;
+use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\ApiException;
@@ -225,7 +230,59 @@ class ApiControllerTest extends TestCase
         $controller->createVersion(new Request(), $this->createAdminApiContext([]), 'parent-entity', Uuid::randomHex());
     }
 
-    public function testDeleteVersionRequiresDeletePrivilegeBeforeAnythingIsRemoved(): void
+    public function testDeleteVersionDropsTheChangeSetInSystemScope(): void
+    {
+        $commitId = Uuid::randomHex();
+        $scopes = [];
+
+        $entityRepository = $this->createMock(EntityRepository::class);
+        $entityRepository->expects($this->once())->method('delete')
+            ->willReturnCallback(function (array $ids, Context $context) use (&$scopes): EntityWrittenContainerEvent {
+                $scopes['entity'] = $context->getScope();
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
+
+        $commitRepository = $this->createMock(EntityRepository::class);
+        $commitRepository->expects($this->once())->method('searchIds')
+            ->willReturnCallback(static fn (Criteria $criteria, Context $context): IdSearchResult => IdSearchResult::fromIds([$commitId], $criteria, $context));
+        $commitRepository->expects($this->once())->method('delete')
+            ->willReturnCallback(function (array $ids, Context $context) use (&$scopes): EntityWrittenContainerEvent {
+                $scopes['commits'] = $context->getScope();
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
+
+        $versionRepository = $this->createMock(EntityRepository::class);
+        $versionRepository->expects($this->once())->method('delete')
+            ->willReturnCallback(function (array $ids, Context $context) use (&$scopes): EntityWrittenContainerEvent {
+                $scopes['version'] = $context->getScope();
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
+
+        $container = new ContainerBuilder();
+        $container->set('parent_entity.repository', $entityRepository);
+        $container->set(VersionCommitDefinition::ENTITY_NAME . '.repository', $commitRepository);
+        $container->set(VersionDefinition::ENTITY_NAME . '.repository', $versionRepository);
+
+        $controller = $this->createControllerWithRegistry($container, [ParentDefinition::class, ChildDefinition::class, VersionDefinition::class, VersionCommitDefinition::class]);
+
+        $controller->deleteVersion($this->createAdminApiContext(['parent_entity:delete', 'version:delete']), 'parent-entity', Uuid::randomHex(), Uuid::randomHex());
+
+        static::assertSame([
+            'entity' => Context::CRUD_API_SCOPE,
+            'commits' => Context::SYSTEM_SCOPE,
+            'version' => Context::USER_SCOPE,
+        ], $scopes, 'only the change set may be removed without a privilege check');
+    }
+
+    /**
+     * @param list<string> $permissions
+     * @param list<string> $missingPrivileges
+     */
+    #[DataProvider('incompleteDiscardPrivilegesProvider')]
+    public function testDeleteVersionRequiresAllPrivilegesBeforeAnythingIsRemoved(array $permissions, array $missingPrivileges): void
     {
         $entityRepository = $this->createMock(EntityRepository::class);
         $entityRepository->expects($this->never())->method('delete');
@@ -243,9 +300,19 @@ class ApiControllerTest extends TestCase
 
         $controller = $this->createControllerWithRegistry($container, [ParentDefinition::class, ChildDefinition::class, VersionDefinition::class, VersionCommitDefinition::class]);
 
-        $this->expectExceptionObject(ApiException::missingPrivileges(['parent_entity:delete']));
+        $this->expectExceptionObject(ApiException::missingPrivileges($missingPrivileges));
 
-        $controller->deleteVersion($this->createAdminApiContext(['parent_entity:read', 'version:delete']), 'parent-entity', Uuid::randomHex(), Uuid::randomHex());
+        $controller->deleteVersion($this->createAdminApiContext($permissions), 'parent-entity', Uuid::randomHex(), Uuid::randomHex());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
+    public static function incompleteDiscardPrivilegesProvider(): iterable
+    {
+        yield 'the entity must be deletable' => [['parent_entity:read', 'version:delete'], ['parent_entity:delete']];
+        yield 'the version must be deletable' => [['parent_entity:read', 'parent_entity:delete'], ['version:delete']];
+        yield 'every missing privilege is reported' => [['parent_entity:read'], ['parent_entity:delete', 'version:delete']];
     }
 
     public function testMergeVersionWithMissingPrivilegesDoesNotMerge(): void
@@ -317,6 +384,51 @@ class ApiControllerTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $overwrites
+     */
+    #[DataProvider('invalidMediaStorageOverwriteProvider')]
+    public function testCloneRejectsInvalidMediaStorageOverwrites(array $overwrites, string $propertyPath): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('clone');
+
+        $this->expectExceptionObject(ApiException::invalidCloneOverwrite($propertyPath));
+
+        $this->cloneMedia($repository, $overwrites);
+    }
+
+    public static function invalidMediaStorageOverwriteProvider(): \Generator
+    {
+        yield 'relative path' => [['path' => 'document/invoice.pdf'], 'path'];
+        yield 'external looking url that resolves to a local file' => [['path' => 'https://cdn.example.com/../../document/invoice.pdf'], 'path'];
+        yield 'path reset to null' => [['path' => null], 'path'];
+        yield 'file name with path segments' => [['fileName' => '../../theme/evil'], 'fileName'];
+        yield 'path inside extensions, which the writer merges into the root payload' => [['extensions' => ['path' => 'document/invoice.pdf']], 'path'];
+        yield 'nested thumbnail path' => [['thumbnails' => [['path' => 'document/invoice.pdf']]], 'thumbnails.0.path'];
+    }
+
+    /**
+     * @param array<string, mixed> $overwrites
+     */
+    #[DataProvider('validMediaStorageOverwriteProvider')]
+    public function testCloneAcceptsValidMediaStorageOverwrites(array $overwrites): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())->method('clone')->willThrowException(new \RuntimeException('cloned'));
+
+        $this->expectExceptionObject(new \RuntimeException('cloned'));
+
+        $this->cloneMedia($repository, $overwrites);
+    }
+
+    public static function validMediaStorageOverwriteProvider(): \Generator
+    {
+        yield 'external url' => [['path' => 'https://cdn.example.com/photo.jpg']];
+        yield 'regular file name' => [['fileName' => 'copied-media']];
+        yield 'nested data without storage fields' => [['translations' => [['title' => 'copy']]]];
+    }
+
+    /**
      * @param list<string> $permissions
      */
     private function createAdminApiContext(array $permissions): Context
@@ -336,6 +448,19 @@ class ApiControllerTest extends TestCase
         $container->set('parent_entity.repository', $entityRepository);
 
         return $this->createControllerWithRegistry($container, [ParentDefinition::class, ChildDefinition::class], $versionMergeValidator);
+    }
+
+    /**
+     * @param EntityRepository<MediaCollection> $repository
+     * @param array<string, mixed> $overwrites
+     */
+    private function cloneMedia(EntityRepository $repository, array $overwrites): void
+    {
+        $container = new ContainerBuilder();
+        $container->set('media.repository', $repository);
+        $controller = $this->createControllerWithRegistry($container, [MediaDefinition::class, MediaThumbnailDefinition::class, MediaTranslationDefinition::class]);
+
+        $controller->clone(Context::createDefaultContext(), 'media', Uuid::randomHex(), new Request([], ['overwrites' => $overwrites]));
     }
 
     /**

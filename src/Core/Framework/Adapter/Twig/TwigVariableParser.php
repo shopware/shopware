@@ -12,6 +12,7 @@ use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\GetAttrExpression;
 use Twig\Node\Expression\NameExpression;
+use Twig\Node\Expression\Ternary\ConditionalTernary;
 use Twig\Node\ForNode;
 use Twig\Node\Node;
 use Twig\Node\SetNode;
@@ -123,7 +124,7 @@ class TwigVariableParser
                 $names = $node->getNode('names');
                 $values = $node->getNode('values');
 
-                $resolvedValues = $this->getVariables($values, $aliases);
+                $resolvedValues = $this->getAliasPaths($values, $aliases);
 
                 foreach ($names as $nameNode) {
                     $varName = $nameNode->getAttribute('name');
@@ -144,6 +145,29 @@ class TwigVariableParser
         }
 
         return $variables;
+    }
+
+    /**
+     * @param iterable<Node> $values
+     * @param array<mixed> $aliases
+     *
+     * @return array<mixed>
+     */
+    private function getAliasPaths(iterable $values, array $aliases): array
+    {
+        $paths = [];
+        foreach ($values as $value) {
+            if ($value instanceof ConditionalTernary) {
+                // The condition is a dependency, but only the branches can become the alias value.
+                $paths += $this->getAliasPaths([$value->getNode('left'), $value->getNode('right')], $aliases);
+
+                continue;
+            }
+
+            $paths += $this->getVariables([$value], $aliases);
+        }
+
+        return $paths;
     }
 
     private function getRootNode(Node $node): Node

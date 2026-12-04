@@ -179,6 +179,26 @@ TWIG;
         ], $variables);
     }
 
+    public function testParserResolvesFirstFilteredAttributeAgainstTernaryResultPaths(): void
+    {
+        $template = <<<TWIG
+{% set media = product.cover ? product.cover.media : product.manufacturer.media %}{{ media.thumbnails|first.url }}
+TWIG;
+
+        $parser = new TwigVariableParser(new Environment(new ArrayLoader([])));
+
+        $variables = $parser->parse($template);
+        sort($variables);
+
+        static::assertSame([
+            'product.cover',
+            'product.cover.media',
+            'product.cover.media.thumbnails.url',
+            'product.manufacturer.media',
+            'product.manufacturer.media.thumbnails.url',
+        ], $variables);
+    }
+
     public function testParserResolvesForLoopOverFallbackSetValuesAgainstEachPath(): void
     {
         $template = <<<TWIG

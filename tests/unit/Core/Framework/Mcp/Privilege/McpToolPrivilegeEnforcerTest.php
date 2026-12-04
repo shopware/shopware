@@ -344,7 +344,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'an upsert picks create and update per record' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"name":"a"},{"id":"' . self::EXISTING_A . '"}]}]'], ['product:create', 'product:update']];
         yield 'a new client id needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]'], ['product:create']];
         yield 'an id that is no uuid needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"1"}]}]'], ['product:create']];
-        yield 'an id of an unknown entity counts as new' => [['operations' => '[{"entity":"category","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]}]'], ['category:create']];
+        yield 'an unknown entity names nothing' => [['operations' => '[{"entity":"nope","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"nope","action":"delete","payload":[{"id":"2"}]},{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}]'], ['tax:create']];
         yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['product:update', 'category:delete']];
         yield 'operations keyed by name' => [['operations' => '{"a":{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}}'], ['tax:create']];
         yield 'an upsert without records needs nothing' => [['operations' => '[{"entity":"product","action":"upsert","payload":[]}]'], []];
@@ -480,7 +480,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $definition = $this->definition(false);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'order_transaction'], true));
+        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'order_transaction', 'category', 'tax'], true));
         $registry->method('getByEntityName')->willReturn($definition);
 
         $connection = static::createStub(Connection::class);

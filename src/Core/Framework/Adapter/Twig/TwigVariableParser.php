@@ -8,7 +8,10 @@ use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\Node\Expression\ArrowFunctionExpression;
 use Twig\Node\Expression\ConstantExpression;
+use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\GetAttrExpression;
+use Twig\Node\Expression\NameExpression;
+use Twig\Node\Expression\Ternary\ConditionalTernary;
 use Twig\Node\Expression\Variable\AssignContextVariable;
 use Twig\Node\Expression\Variable\ContextVariable;
 use Twig\Node\ForNode;
@@ -59,6 +62,14 @@ class TwigVariableParser
             if ($node instanceof ContextVariable) {
                 $name = $node->getAttribute('name');
 
+                if (isset($aliases[$name]) && \is_array($aliases[$name])) {
+                    foreach ($aliases[$name] as $path) {
+                        $variables[$path] = $path;
+                    }
+
+                    continue;
+                }
+
                 if (isset($aliases[$name])) {
                     $name = $aliases[$name];
                 }
@@ -78,6 +89,21 @@ class TwigVariableParser
             }
 
             if ($node instanceof GetAttrExpression) {
+                $root = $this->getRootNode($node);
+                $rootName = $root instanceof NameExpression ? $root->getAttribute('name') : null;
+
+                if (\is_string($rootName) && isset($aliases[$rootName]) && \is_array($aliases[$rootName])) {
+                    // the root variable may resolve to several paths: resolve the access against each of them
+                    foreach ($aliases[$rootName] as $aliasPath) {
+                        $path = implode('.', $this->getVariables($node, [$rootName => $aliasPath] + $aliases));
+                        if ($path !== '') {
+                            $variables[$path] = $path;
+                        }
+                    }
+
+                    continue;
+                }
+
                 $path = implode('.', $this->getVariables($node, $aliases));
                 if ($path !== '') {
                     $variables[$path] = $path;
@@ -87,28 +113,30 @@ class TwigVariableParser
             }
 
             if ($node instanceof ForNode) {
-                $target = implode('.', $this->getVariables($node->getNode('seq'), $aliases));
                 $source = $node->getNode('value_target')->getAttribute('name');
 
-                if ($target === '' && $node->getNode('seq')->hasAttribute('name')) {
-                    $in = $node->getNode('seq')->getAttribute('name');
-                    if (\is_string($in) && isset($aliases[$in])) {
-                        $target = $aliases[$in];
-                    }
-                }
+                // The sequence can be an expression (e.g. filtered or conditional) over a variable with several paths.
+                $targets = $this->getVariables([$node->getNode('seq')], $aliases);
 
-                $aliases[$source] = $target;
+                $aliases[$source] = \count($targets) <= 1 ? (string) (reset($targets) ?: '') : array_values($targets);
             }
 
             if ($node instanceof SetNode) {
                 $names = $node->getNode('names');
                 $values = $node->getNode('values');
 
-                $resolvedValue = implode('.', $this->getVariables($values, $aliases));
+                $resolvedValues = $this->getAliasPaths($values, $aliases);
 
                 foreach ($names as $nameNode) {
                     $varName = $nameNode->getAttribute('name');
-                    $aliases[$varName] = $resolvedValue;
+
+                    // Several paths (e.g. a conditional expression or a fallback) must not be glued together into
+                    // one bogus association: keep each path, later accesses are resolved against every one of them.
+                    if (\count($resolvedValues) <= 1) {
+                        $aliases[$varName] = (string) (reset($resolvedValues) ?: '');
+                    } else {
+                        $aliases[$varName] = array_values($resolvedValues);
+                    }
                 }
             }
 
@@ -118,5 +146,38 @@ class TwigVariableParser
         }
 
         return $variables;
+    }
+
+    /**
+     * @param iterable<Node> $values
+     * @param array<mixed> $aliases
+     *
+     * @return array<mixed>
+     */
+    private function getAliasPaths(iterable $values, array $aliases): array
+    {
+        $paths = [];
+        foreach ($values as $value) {
+            if ($value instanceof ConditionalTernary) {
+                // The condition is a dependency, but only the branches can become the alias value.
+                $paths += $this->getAliasPaths([$value->getNode('left'), $value->getNode('right')], $aliases);
+
+                continue;
+            }
+
+            $paths += $this->getVariables([$value], $aliases);
+        }
+
+        return $paths;
+    }
+
+    private function getRootNode(Node $node): Node
+    {
+        // Filters like first, last, slice or sort select elements whose attributes still belong to the input association.
+        while ($node instanceof GetAttrExpression || $node instanceof FilterExpression) {
+            $node = $node->getNode('node');
+        }
+
+        return $node;
     }
 }

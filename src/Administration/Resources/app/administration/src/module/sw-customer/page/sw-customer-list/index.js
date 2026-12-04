@@ -231,15 +231,7 @@ export default {
             return personName || customer.displayName;
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - will be removed without replacement
-         */
         createdComponent() {
-            Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-customer-list.createdComponent() is deprecated. Will be removed without replacement.',
-            );
-
             return Promise.resolve();
         },
 
@@ -472,15 +464,11 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Use listing mixin implementation directly
+         * Applies the filter panel's criteria through the listing mixin.
+         * Declared on the page so an override can reach it with `this.$super('updateCriteria')`,
+         * which does not resolve methods that only a mixin provides.
          */
         updateCriteria(criteria) {
-            Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-customer-list.updateCriteria() is deprecated. Use listing mixin implementation directly.',
-            );
-
-            // Delegate to listing mixin implementation
             return Mixin.getByName('listing').methods.updateCriteria.call(this, criteria);
         },
 

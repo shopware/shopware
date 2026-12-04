@@ -17,6 +17,7 @@ use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\MissingReleaseInfo;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\MissingUnitTests;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\PhpstanBaselineGrowth;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\ProcessIsolationInTests;
+use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\RectorUsesProjectPhpStan;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\RedisGroupUsage;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\RemovedTwigBlocks;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\RouteSnapshotExtension;
@@ -54,6 +55,7 @@ return (new Config())
     ->useRule(new TraitUsageInNewUnitTests())
     ->useRule(new MissingUnitTests())
     ->useRule(new ComposerVersionConstraints())
+    ->useRule(new RectorUsesProjectPhpStan())
     ->useRule(new MissingIntegrationTestInSplitSuite())
     ->useRule(new RouteSnapshotExtension())
 ;

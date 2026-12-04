@@ -9,6 +9,7 @@ use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\Hmac\RequestSigner;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Request;
@@ -81,9 +82,9 @@ class AppMcpCapabilityExecutor
                 'body' => $payload,
                 'headers' => $headers,
                 'timeout' => $this->timeout,
+                // handleResponse() checks the status; a Guzzle exception would only carry the URL and the truncated body
+                'http_errors' => false,
             ]);
-
-            $body = $response->getBody()->getContents();
 
             $this->logger->debug('App MCP capability executed', [
                 'capability' => $capabilityName,
@@ -91,15 +92,7 @@ class AppMcpCapabilityExecutor
                 'statusCode' => $response->getStatusCode(),
             ]);
 
-            $decoded = json_decode($body, true);
-            if (\is_array($decoded) && !\array_key_exists('success', $decoded)) {
-                $this->logger->warning('App MCP capability response does not follow the response convention (missing "success" key)', [
-                    'capability' => $capabilityName,
-                    'url' => $url,
-                ]);
-            }
-
-            return $body;
+            return $this->handleResponse($capabilityName, $url, $response->getStatusCode(), $response->getBody()->getContents());
         } catch (\Throwable $e) {
             $this->logger->error('App MCP capability execution failed', [
                 'capability' => $capabilityName,
@@ -158,7 +151,7 @@ class AppMcpCapabilityExecutor
                 'statusCode' => $response->getStatusCode(),
             ]);
 
-            return $response->getContent() ?: json_encode(['success' => false, 'error' => 'Empty response'], \JSON_THROW_ON_ERROR);
+            return $this->handleResponse($capabilityName, $url, $response->getStatusCode(), (string) $response->getContent());
         } catch (\Throwable $e) {
             $this->logger->error('App MCP capability subrequest execution failed', [
                 'capability' => $capabilityName,
@@ -171,5 +164,82 @@ class AppMcpCapabilityExecutor
                 'error' => \sprintf('App capability "%s" internal execution failed: %s', $capabilityName, $e->getMessage()),
             ]);
         }
+    }
+
+    /**
+     * Turns an error response of the app into a failure envelope with the `app_error` code, so the caller
+     * reports a failed call instead of passing the error body on as a result.
+     */
+    private function handleResponse(string $capabilityName, string $url, int $statusCode, string $body): string
+    {
+        $decoded = json_decode($body, true);
+
+        if ($statusCode < 200 || $statusCode >= 300) {
+            // The app answered with the failure envelope itself, its message and code are meant for the client.
+            if (\is_array($decoded) && ($decoded['success'] ?? null) === false) {
+                return $body;
+            }
+
+            $appError = $this->errorDetail($decoded);
+
+            $this->logger->error('App MCP capability returned an error response', [
+                'capability' => $capabilityName,
+                'url' => $url,
+                'statusCode' => $statusCode,
+                'error' => $appError,
+            ]);
+
+            $message = \sprintf('App capability "%s" failed with HTTP status %d.', $capabilityName, $statusCode);
+
+            return $this->appFailure($appError === null ? $message : $message . ' ' . $appError);
+        }
+
+        if ($body === '') {
+            $this->logger->error('App MCP capability returned an empty response', [
+                'capability' => $capabilityName,
+                'url' => $url,
+                'statusCode' => $statusCode,
+            ]);
+
+            return $this->appFailure(\sprintf('App capability "%s" returned an empty response.', $capabilityName));
+        }
+
+        if (\is_array($decoded) && !\array_key_exists('success', $decoded)) {
+            $this->logger->warning('App MCP capability response does not follow the response convention (missing "success" key)', [
+                'capability' => $capabilityName,
+                'url' => $url,
+            ]);
+        }
+
+        return $body;
+    }
+
+    /**
+     * The `detail` (or `title`) of the first entry of Shopware's `{"errors": [...]}` response, which an
+     * app script answers with when it fails.
+     */
+    private function errorDetail(mixed $decoded): ?string
+    {
+        $error = \is_array($decoded) && \is_array($decoded['errors'] ?? null) ? ($decoded['errors'][0] ?? null) : null;
+        if (!\is_array($error)) {
+            return null;
+        }
+
+        foreach (['detail', 'title'] as $key) {
+            if (\is_string($error[$key] ?? null) && $error[$key] !== '') {
+                return $error[$key];
+            }
+        }
+
+        return null;
+    }
+
+    private function appFailure(string $message): string
+    {
+        return Json::encode([
+            'success' => false,
+            'error' => $message,
+            'code' => McpToolError::APP_ERROR,
+        ]);
     }
 }

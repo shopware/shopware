@@ -1,5 +1,4 @@
 import { test } from '@fixtures/AcceptanceTest';
-import { satisfies } from 'compare-versions';
 
 test(
     'As a customer, I must be able to change my email via account.',
@@ -79,15 +78,7 @@ test(
             '@Storefront',
         ],
     },
-    async ({
-        IdProvider,
-        InstanceMeta,
-        ShopCustomer,
-        StorefrontAccount,
-        StorefrontAccountLogin,
-        StorefrontAccountProfile,
-        Register,
-    }) => {
+    async ({ IdProvider, ShopCustomer, StorefrontAccount, StorefrontAccountLogin, StorefrontAccountProfile, Register }) => {
         const customer = { email: IdProvider.getIdPair().uuid + '@test.com', password: IdProvider.getIdPair().uuid };
         const invalidPassword = { password: 'short' }; // Invalid: less than 8 characters
         const newPassword = IdProvider.getIdPair().uuid;
@@ -107,12 +98,7 @@ test(
             await ShopCustomer.fillsIn(StorefrontAccountProfile.currentPasswordInput, customer.password);
             await ShopCustomer.presses(StorefrontAccountProfile.saveNewPasswordButton);
 
-            // eslint-disable-next-line playwright/no-conditional-in-test
-            if (satisfies(InstanceMeta.version, '<6.7') && !InstanceMeta.features['ACCESSIBILITY_TWEAKS']) {
-                await StorefrontAccountProfile.saveNewPasswordButton.click();
-            } else {
-                await ShopCustomer.presses(StorefrontAccountProfile.saveNewPasswordButton);
-            }
+            await ShopCustomer.presses(StorefrontAccountProfile.saveNewPasswordButton);
 
             await ShopCustomer.expects(StorefrontAccountProfile.passwordUpdateFailureAlert).toBeVisible();
         });

@@ -6,7 +6,9 @@
 import { fixtureTests } from '../fixture-runner';
 import {
     BLOCK_FINDING,
+    DIRECTIVE_FINDING,
     EXPECTED,
+    FILTER_FINDING,
     FINDINGS,
     GLOBAL_METHOD_FINDING,
     MODULE_FINDING,
@@ -14,6 +16,7 @@ import {
     FIXTURE,
     MEMBER_FINDINGS,
     NO_FAILURES,
+    PRIVILEGE_FINDING,
     SERVICE_FINDING,
     SNIPPET_FINDING,
     SERVICE_METHOD_FINDING,
@@ -137,6 +140,12 @@ describe('fixtureTests views', () => {
                 'module-members',
                 'snippet-units',
                 'snippet-members',
+                'filter-units',
+                'filter-members',
+                'directive-units',
+                'directive-members',
+                'privilege-units',
+                'privilege-members',
                 'complete',
             ],
         ],
@@ -279,6 +288,52 @@ describe('fixtureTests views', () => {
             'a finding on a snippet key',
             withFinding(SNIPPET_FINDING, { group: 'Allowed' }),
             ['snippet-members', 'complete'],
+        ],
+        [
+            'the source of a filter folder in the report',
+            withFile('app/filter.api.md', 'price.filter.ts', 'currency.filter.ts'),
+            ['filter-units', 'complete'],
+        ],
+        [
+            'the signature of a filter in the report',
+            withFile('app/filter.api.md', 'value: number', 'value: string'),
+            ['filter-members', 'complete'],
+        ],
+        [
+            'a filter folder in the index',
+            withFile('index.json', '"app/filter"', '"app/filters"'),
+            ['filter-units', 'complete'],
+        ],
+        ['a finding on a filter', withFinding(FILTER_FINDING, { group: 'Allowed' }), ['filter-members', 'complete']],
+        [
+            'a directive in the report',
+            withFile('app/directive.api.md', '  tooltip', '  popover'),
+            ['directive-members', 'complete'],
+        ],
+        [
+            'a directive folder in the index',
+            withFile('index.json', '"app/directive"', '"app/directives"'),
+            ['directive-units', 'complete'],
+        ],
+        [
+            'a finding on a directive',
+            withFinding(DIRECTIVE_FINDING, { group: 'Allowed' }),
+            ['directive-members', 'complete'],
+        ],
+        [
+            'the parent of a privilege in the report',
+            withFile('module/sw-example/acl.api.md', 'parent=examples', 'parent=settings'),
+            ['privilege-members', 'complete'],
+        ],
+        [
+            'an ACL folder in the index',
+            withFile('index.json', '"module/sw-example/acl"', '"module/sw-other/acl"'),
+            ['privilege-units', 'complete'],
+        ],
+        [
+            'a finding on a privilege',
+            withFinding(PRIVILEGE_FINDING, { group: 'Allowed' }),
+            ['privilege-members', 'complete'],
         ],
     ])('fails only the views that cover a difference in %s', (_, output, expectedFailingViews) => {
         expect(failingViews(output)).toEqual(expectedFailingViews);

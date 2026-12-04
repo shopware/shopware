@@ -56,7 +56,7 @@ class ListAddressRoute extends AbstractListAddressRoute
     {
         return $this->extensions->publish(
             name: ListAddressRouteExtension::NAME,
-            extension: new ListAddressRouteExtension($criteria, $context, $customer),
+            extension: new ListAddressRouteExtension($this->countAllWithoutRequestedLimit($criteria), $context, $customer),
             function: fn (Criteria $criteria, SalesChannelContext $context, CustomerEntity $customer): ListAddressRouteResponse => $this->_load($criteria, $context),
         );
     }
@@ -68,6 +68,13 @@ class ListAddressRoute extends AbstractListAddressRoute
             ->addAssociation('country')
             ->addAssociation('countryState');
 
+        $this->eventDispatcher->dispatch(new AddressListingCriteriaEvent($criteria, $context));
+
+        return new ListAddressRouteResponse($this->addressRepository->search($criteria, $context));
+    }
+
+    private function countAllWithoutRequestedLimit(Criteria $criteria): Criteria
+    {
         if (
             Feature::isActive('v6.8.0.0')
             && $criteria->hasState(RequestCriteriaBuilder::STATE_NO_EXPLICIT_LIMIT_IN_REQUEST)
@@ -76,8 +83,6 @@ class ListAddressRoute extends AbstractListAddressRoute
             $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
         }
 
-        $this->eventDispatcher->dispatch(new AddressListingCriteriaEvent($criteria, $context));
-
-        return new ListAddressRouteResponse($this->addressRepository->search($criteria, $context));
+        return $criteria;
     }
 }

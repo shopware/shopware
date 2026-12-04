@@ -149,6 +149,31 @@ class ListAddressRouteTest extends TestCase
         static::assertSame($response, $route->load($criteria, $context, $customer));
     }
 
+    public function testPublishesTheCountedTotalModeToTheExtension(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addState(RequestCriteriaBuilder::STATE_NO_EXPLICIT_LIMIT_IN_REQUEST);
+        $context = Generator::generateSalesChannelContext();
+        $customer = new CustomerEntity();
+        $response = static::createStub(ListAddressRouteResponse::class);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('list-address-route.load.pre', static function (ListAddressRouteExtension $extension) use ($response): void {
+            static::assertSame(Criteria::TOTAL_COUNT_MODE_EXACT, $extension->criteria->getTotalCountMode());
+
+            $extension->result = $response;
+            $extension->stopPropagation();
+        });
+
+        $route = new ListAddressRoute(
+            static::createStub(SalesChannelRepository::class),
+            static::createStub(EventDispatcherInterface::class),
+            new ExtensionDispatcher($dispatcher),
+        );
+
+        static::assertSame($response, $route->load($criteria, $context, $customer));
+    }
+
     private function loadWithTotalCountMode(bool $limitNotRequested, int $requestedMode): Criteria
     {
         $criteria = new Criteria();

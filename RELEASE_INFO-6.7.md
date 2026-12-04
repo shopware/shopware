@@ -270,6 +270,12 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### Address and canonical variant selects load their options page by page in 6.8
+
+With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
+They load their options page by page and search on the server.
+The old members and Twig blocks are deprecated, see `UPGRADE-6.8.md`.
+
 ### Product prices card restructured behind the `v6.8.0.0` feature flag
 
 With the `v6.8.0.0` feature flag, the product prices card renders the new `sw-product-price-card-form`.

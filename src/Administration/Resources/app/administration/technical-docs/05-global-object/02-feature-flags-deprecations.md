@@ -236,9 +236,9 @@ extension can keep a backward compatible override for older versions:
 
 ```typescript
 if (!Shopware.Feature.isActive('V6_8_0_0')) {
-    Shopware.Feature.silence('V6_8_0_0', () => {
-        Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
-    });
+    const register = () => Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
+    // `Feature.silence()` exists since 6.7.17.0.
+    Shopware.Feature.silence ? Shopware.Feature.silence('V6_8_0_0', register) : register();
 } else {
     Shopware.Component.override('sw-example', { methods: { newMethod() { /* … */ } } });
 }

@@ -72,6 +72,7 @@ class IndexerOffsetTest extends TestCase
         $before = new IndexerOffset(
             ['product', 'product_manufacturer'],
             (new \DateTime())->getTimestamp(),
+            // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursor serialization while retaining the public integer PHPDoc.)
             $lastId
         );
         $data = $serialize->serialize(

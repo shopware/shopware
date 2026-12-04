@@ -59,6 +59,7 @@ class LastIdQuery implements IterableQuery
     #[ReturnTypeWidening(version: 'v6.8.0', newType: 'array{offset: int|string|null}')]
     public function getOffset(): array
     {
+        // @phpstan-ignore return.type (v6.8.0: UUID cursors widen the offset; retain the public integer PHPDoc until then.)
         return ['offset' => $this->lastId];
     }
 }

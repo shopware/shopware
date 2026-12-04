@@ -220,6 +220,7 @@ test('Administration and Storefront app files outside source and tests do not ma
         'src/Administration/Resources/app/administration/package-lock.json',
         'src/Storefront/Resources/app/storefront/package.json',
         'src/Storefront/Resources/app/storefront/build/webpack.config.js',
+        'src/Storefront/Resources/app/storefront/dist/assets/icon/default/tag.svg',
     ]) {
         const diff = diffFor(path, '+    "majorFlags": ["v6.8.0.0"], "version": "6.8.0"');
         assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), false, path);

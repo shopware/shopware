@@ -51,7 +51,7 @@ class AffiliateTrackingListener implements EventSubscriberInterface
 
     public function disableCacheForAffiliateTracking(HttpCacheKeyEvent $event): void
     {
-        if (!Feature::isActive('v6.8.0.0') && $this->getTrackingCodes($event->request) !== []) {
+        if (!Feature::isActive('v6.8.0.0') && !Feature::isActive('CACHE_REWORK') && $this->getTrackingCodes($event->request) !== []) {
             $event->isCacheable = false;
         }
     }
@@ -73,7 +73,7 @@ class AffiliateTrackingListener implements EventSubscriberInterface
         }
 
         // @deprecated tag:v6.8.0 - Remove the legacy cache bypass.
-        if (!Feature::isActive('v6.8.0.0')) {
+        if (!Feature::isActive('v6.8.0.0') && !Feature::isActive('CACHE_REWORK')) {
             $request->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
         }
 

@@ -40,8 +40,8 @@ class AffiliateTrackingListenerTest extends TestCase
         ], AffiliateTrackingListener::getSubscribedEvents());
     }
 
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testTrackingCodesBypassCacheIn67(): void
+    #[DisabledFeatures(['v6.8.0.0', 'CACHE_REWORK'])]
+    public function testTrackingCodesBypassCacheWithoutTheNewCachingBehavior(): void
     {
         $listener = new AffiliateTrackingListener();
         $dispatcher = new EventDispatcher();
@@ -64,7 +64,8 @@ class AffiliateTrackingListenerTest extends TestCase
         static::assertSame('affiliate', $request->getSession()->get(OrderService::AFFILIATE_CODE_KEY));
     }
 
-    public function testCartWidgetStoresTrackingCodesFromCachedPagesIn68(): void
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCacheReworkMakesTrackedPagesCacheableAndStoresCodesFromTheCartWidget(): void
     {
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new AffiliateTrackingListener());
@@ -83,6 +84,7 @@ class AffiliateTrackingListenerTest extends TestCase
 
         $dispatcher->dispatch($this->createControllerEvent($widgetRequest), KernelEvents::CONTROLLER);
 
+        static::assertFalse($widgetRequest->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE));
         static::assertSame($codes, $widgetRequest->getSession()->all());
     }
 

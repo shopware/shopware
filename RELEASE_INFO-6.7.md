@@ -507,9 +507,11 @@ The option is experimental and becomes stable with 6.8.0.
 ### The cart widget forwards affiliate tracking codes
 
 The `CartWidget` JavaScript plugin forwards `affiliateCode` and `campaignCode` from the page URL with its request to `frontend.checkout.info`.
-Shopware 6.7 continues to bypass the HTTP cache on pages opened with these tracking codes.
 The `AFFILIATE_CODE_KEY` and `CAMPAIGN_CODE_KEY` constants on `AffiliateTrackingListener` are deprecated.
 Use the corresponding constants on `OrderService`.
+
+With `CACHE_REWORK` enabled, Storefront pages opened with these codes can be served from the HTTP cache, while the legacy cache bypass remains the default in 6.7.
+Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6.8.md#affiliate-tracking-on-cached-storefront-pages).
 
 # 6.7.17.0
 

@@ -240,7 +240,7 @@
           },
           "infoText": {
             "autoSlideTitle": "Accessibility concerns",
-            "autoSlide": "Enabling this feature may make parts of your storefront inaccessible to users with disabilities. This may result in non-compliance with accessibility laws applicable in your jurisdiction (e.g., the European Accessibility Act). By proceeding, you acknowledge this risk and accept full responsibility.",
+            "autoSlide": "Automatic transitions can make slides hard to read or use. For visitors who prefer reduced motion, slides only change manually and without animation.",
             "listingElement": "This element's product data is automatically loaded by the category associated with this layout. The content just shows a sample preview."
           }
         },

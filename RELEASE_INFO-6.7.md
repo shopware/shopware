@@ -467,6 +467,10 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 
 ## Storefront
 
+### Storefront sliders respect reduced motion
+
+Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.
+
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.

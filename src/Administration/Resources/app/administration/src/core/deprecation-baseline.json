@@ -50,12 +50,6 @@
             "major"
         ]
     },
-    "The prop \"items\" of the component \"sw-entity-advanced-selection-modal-grid\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse \"dataSource\" instead. Migration: Change :items=\"data\" to :data-source=\"data\"": {
-        "sw-entity-advanced-selection-modal > sw-entity-advanced-selection-modal-grid": [
-            "default",
-            "major"
-        ]
-    },
     "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {
         "sw-product-variants-overview": [
             "default",
@@ -71,18 +65,6 @@
     "sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.": {
         "sw-bulk-edit-save-modal-process": [
             "default"
-        ]
-    },
-    "sw-customer-list.createdComponent() is deprecated. Will be removed without replacement.": {
-        "sw-customer-list": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-customer-list.updateCriteria() is deprecated. Use listing mixin implementation directly.": {
-        "src/module/sw-customer/page/sw-customer-list/sw-customer-list.spec.js": [
-            "default",
-            "major"
         ]
     },
     "sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.": {
@@ -164,49 +146,327 @@
         ]
     },
     "sw-product-detail.advancedModeSetting is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.changeModeSettings() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.createUserModeSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getAdvancedModeDefaultSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getAdvancedModeSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getModeSettingGeneralTab is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getModeSettingSpecificationsTab is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
@@ -370,12 +630,6 @@
             "major"
         ]
     },
-    "sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated. Will be removed without replacement.": {
-        "src/module/sw-settings-document/page/sw-settings-document-detail/sw-settings-document-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-settings-number-range-detail.loadSalesChannels() is deprecated and will be removed, use buildSelectedSalesChannelsCollection instead.": {
         "src/module/sw-settings-number-range/page/sw-settings-number-range-create/index.js": [
             "default",
@@ -398,80 +652,6 @@
     },
     "sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.": {
         "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-system-config.assignConfigIds() is deprecated. Will be removed together with config data prop.": {
-        "src/module/sw-extension/page/sw-extension-config/sw-extension-config.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-login-registration/page/sw-settings-login-registration/sw-settings-login-registration.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-media/page/sw-settings-media/sw-settings-media.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-newsletter/page/sw-settings-newsletter/sw-settings-newsletter.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-seo/page/sw-settings-seo/sw-settings-seo.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings/component/sw-system-config/sw-system-config.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-system-config.configToSchema() is deprecated. Will be removed together with config data prop.": {
-        "src/module/sw-settings/component/sw-system-config/sw-system-config.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-system-config.getSchemaForDomain() is deprecated. Will be removed together with config data prop.": {
-        "src/module/sw-settings/component/sw-system-config/sw-system-config.spec.js": [
-            "default",
-            "major"
-        ],
-        "sw-system-config": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-system-config.getTabIndexByElementOverlap() is deprecated. Will be removed together with config data prop.": {
-        "src/module/sw-settings/component/sw-system-config/sw-system-config.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-system-config.schemaToConfig() is deprecated. Will be removed together with config data prop.": {
-        "src/module/sw-extension/page/sw-extension-config/sw-extension-config.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-login-registration/page/sw-settings-login-registration/sw-settings-login-registration.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-media/page/sw-settings-media/sw-settings-media.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-newsletter/page/sw-settings-newsletter/sw-settings-newsletter.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-seo/page/sw-settings-seo/sw-settings-seo.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings/component/sw-system-config/sw-system-config.spec.js": [
             "default",
             "major"
         ]

@@ -8487,11 +8487,6 @@
       "count": 1
     }
   },
-  "src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 6
-    }
-  },
   "src/module/sw-order/component/sw-order-customer-comment/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -9603,9 +9598,34 @@
       "count": 1
     }
   },
-  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": {
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 112
+      "count": 5
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 5
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 18
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 15
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 55
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 14
     }
   },
   "src/module/sw-product/page/sw-product-list/index.js": {
@@ -9736,6 +9756,9 @@
     }
   },
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.spec.js": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 26
     }

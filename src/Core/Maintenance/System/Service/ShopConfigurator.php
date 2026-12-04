@@ -2,10 +2,12 @@
 
 namespace Shopware\Core\Maintenance\System\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
@@ -377,6 +379,11 @@ class ShopConfigurator
     private function swapDefaultLanguageId(string $newLanguageId): void
     {
         RetryableTransaction::retryable($this->connection, static function (Connection $connection) use ($newLanguageId): void {
+            $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
+            $previousSystemLanguageNewId = Uuid::randomBytes();
+
+            $detached = self::detachLanguageRestrictedRows($connection, [$systemLanguageId, $newLanguageId]);
+
             $stmt = $connection->prepare(
                 'UPDATE language
              SET id = :newId
@@ -385,16 +392,91 @@ class ShopConfigurator
 
             // assign new uuid to old DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::randomBytes(),
-                'oldId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $previousSystemLanguageNewId,
+                'oldId' => $systemLanguageId,
             ]);
 
             // change id to DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $systemLanguageId,
                 'oldId' => $newLanguageId,
             ]);
+
+            self::reattachLanguageRestrictedRows($connection, $detached, [
+                Defaults::LANGUAGE_SYSTEM => $previousSystemLanguageNewId,
+                Uuid::fromBytesToHex($newLanguageId) => $systemLanguageId,
+            ]);
         });
+    }
+
+    /**
+     * Rows whose foreign key references the `language_id` of another table (like a translation) with
+     * `ON UPDATE RESTRICT` block the language id swap. The translation media usage tables use it, because
+     * MySQL 9.7 rejects a nested `ON UPDATE CASCADE` (see Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates).
+     * The rows are removed before the swap and written back with the swapped language ids afterwards.
+     *
+     * @param list<string> $languageIds
+     *
+     * @return array<string, array{column: string, rows: list<array<string, string>>}>
+     */
+    private static function detachLanguageRestrictedRows(Connection $connection, array $languageIds): array
+    {
+        /** @var array<string, string> $columns table => column */
+        $columns = $connection->fetchAllKeyValue(
+            'SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME
+             FROM information_schema.KEY_COLUMN_USAGE kcu
+             INNER JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
+                ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
+                AND rc.TABLE_NAME = kcu.TABLE_NAME
+                AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+             WHERE kcu.TABLE_SCHEMA = DATABASE()
+                AND kcu.REFERENCED_COLUMN_NAME = \'language_id\'
+                AND rc.UPDATE_RULE IN (\'RESTRICT\', \'NO ACTION\')'
+        );
+
+        $detached = [];
+
+        foreach ($columns as $table => $column) {
+            /** @var list<array<string, string>> $rows */
+            $rows = $connection->fetchAllAssociative(
+                \sprintf('SELECT * FROM `%s` WHERE `%s` IN (:languageIds)', $table, $column),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $connection->executeStatement(
+                \sprintf('DELETE FROM `%s` WHERE `%s` IN (:languageIds)', $table, $column),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            $detached[$table] = ['column' => $column, 'rows' => $rows];
+        }
+
+        return $detached;
+    }
+
+    /**
+     * @param array<string, array{column: string, rows: list<array<string, string>>}> $detached
+     * @param array<string, string> $languageIdMapping previous language id (hex) => new language id (bytes)
+     */
+    private static function reattachLanguageRestrictedRows(Connection $connection, array $detached, array $languageIdMapping): void
+    {
+        $queue = new MultiInsertQueryQueue($connection);
+
+        foreach ($detached as $table => ['column' => $column, 'rows' => $rows]) {
+            foreach ($rows as $row) {
+                $row[$column] = $languageIdMapping[Uuid::fromBytesToHex($row[$column])];
+
+                $queue->addInsert($table, $row);
+            }
+        }
+
+        $queue->execute();
     }
 
     private function getCurrencyId(string $currencyName): ?string

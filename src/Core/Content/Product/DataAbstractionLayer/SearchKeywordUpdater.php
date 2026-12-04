@@ -39,8 +39,7 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('framework')]
 class SearchKeywordUpdater implements ResetInterface
 {
-    private const READ_BATCH_SIZE = 50;
-    private const INSERT_BATCH_SIZE = 500;
+    private const BATCH_SIZE = 500;
 
     /**
      * @var array<string, array<int, ConfigField>>
@@ -125,7 +124,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $this->buildCriteria(array_column($configFields, 'field'), $criteria, $context);
 
-        foreach (array_chunk($ids, self::READ_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
             $criteria->setIds($chunk);
             $products = $this->productRepository->search($criteria, $context);
             foreach ($products->getEntities() as $product) {
@@ -288,7 +287,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertKeywords(array $keywords): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, self::INSERT_BATCH_SIZE, ignoreErrors: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, ignoreErrors: true);
         foreach ($keywords as $insert) {
             $queue->addInsert(ProductSearchKeywordDefinition::ENTITY_NAME, $insert);
         }
@@ -300,7 +299,7 @@ class SearchKeywordUpdater implements ResetInterface
      */
     private function insertDictionary(array $dictionary): void
     {
-        $queue = new MultiInsertQueryQueue($this->connection, self::INSERT_BATCH_SIZE, ignoreErrors: true);
+        $queue = new MultiInsertQueryQueue($this->connection, self::BATCH_SIZE, ignoreErrors: true);
 
         foreach ($dictionary as $insert) {
             $queue->addInsert(ProductKeywordDictionaryDefinition::ENTITY_NAME, $insert);
@@ -418,7 +417,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $criteria->addFields(['name']);
 
-        foreach (array_chunk(array_keys($productsByParentId), self::READ_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk(array_keys($productsByParentId), self::BATCH_SIZE) as $chunk) {
             $criteria->setIds($chunk);
             $parentProducts = $this->productRepository->search($criteria, $context);
             foreach ($parentProducts->getEntities() as $parent) {

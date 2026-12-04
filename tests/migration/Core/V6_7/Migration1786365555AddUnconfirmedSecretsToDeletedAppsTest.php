@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Util\Database\TableHelper;
+use Shopware\Core\Migration\V6_6\Migration1765983627CreateDeletedAppsTable;
 use Shopware\Core\Migration\V6_7\Migration1786365555AddUnconfirmedSecretsToDeletedApps;
 
 /**
@@ -27,6 +28,7 @@ class Migration1786365555AddUnconfirmedSecretsToDeletedAppsTest extends TestCase
     public function testMigrationAddsNullableUnconfirmedSecretsColumnIdempotently(): void
     {
         $connection = self::getContainer()->get(Connection::class);
+        (new Migration1765983627CreateDeletedAppsTable())->update($connection);
 
         $this->dropUnconfirmedSecretsColumnIfExists($connection);
 

@@ -9,6 +9,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-s
         const check: SystemHealthCheck = {
             name: 'SalesChannelsReadiness',
             category: 'FEATURE',
+            ttl: 3600,
             result: {
                 status: 'ERROR',
                 healthy: false,
@@ -28,7 +29,6 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-s
                     },
                 },
                 checkedAt: '2026-11-24T10:00:00+00:00',
-                stale: false,
             },
         };
 

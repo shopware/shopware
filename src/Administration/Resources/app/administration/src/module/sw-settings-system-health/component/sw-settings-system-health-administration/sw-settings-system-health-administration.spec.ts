@@ -9,13 +9,13 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-a
         const check: SystemHealthCheck = {
             name: 'AdministrationReadiness',
             category: 'FEATURE',
+            ttl: 3600,
             result: {
                 status: 'FAILURE',
                 healthy: false,
                 message: '',
                 extra: { missingArtifactsForJsBundles: ['Storefront'], indexResponseTime: 0.2 },
                 checkedAt: '2026-11-24T10:00:00+00:00',
-                stale: false,
             },
         };
 

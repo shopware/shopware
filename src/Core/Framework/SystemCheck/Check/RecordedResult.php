@@ -5,10 +5,12 @@ namespace Shopware\Core\Framework\SystemCheck\Check;
 use Shopware\Core\Framework\Log\Package;
 
 /**
+ * The result of a check and when it ran.
+ *
  * @internal
  */
 #[Package('framework')]
-final readonly class StoredResult implements \JsonSerializable
+final readonly class RecordedResult implements \JsonSerializable
 {
     public function __construct(
         public Result $result,
@@ -17,11 +19,12 @@ final readonly class StoredResult implements \JsonSerializable
     }
 
     /**
-     * @return array{status: string, healthy: ?bool, message: string, extra: mixed[], checkedAt: string}
+     * @return array{name: string, status: string, healthy: ?bool, message: string, extra: mixed[], checkedAt: string}
      */
     public function jsonSerialize(): array
     {
         return [
+            'name' => $this->result->name,
             'status' => $this->result->status->value,
             'healthy' => $this->result->healthy,
             'message' => $this->result->message,

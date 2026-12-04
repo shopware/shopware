@@ -7,8 +7,8 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
-use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
 use Symfony\Component\HttpKernel\CacheClearer\CacheClearerInterface;
 
 /**
@@ -49,7 +49,7 @@ class SystemCheckResultStorage implements CacheClearerInterface
     }
 
     /**
-     * @return array<string, StoredResult> keyed by check name
+     * @return array<string, RecordedResult> keyed by check name
      */
     public function all(): array
     {
@@ -61,7 +61,7 @@ class SystemCheckResultStorage implements CacheClearerInterface
 
         $results = [];
         foreach ($rows as $row) {
-            $stored = StoredResult::fromRow($row);
+            $stored = RecordedResult::fromRow($row);
             if ($stored !== null) {
                 $results[$stored->result->name] = $stored;
             }

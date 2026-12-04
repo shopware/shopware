@@ -562,6 +562,22 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         );
     });
 
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `showModeSetting` and `advanceModeEnabled` store getters.
+     */
+    it.deprecated('v6.8.0.0')('reports the `showModeSetting` and `advanceModeEnabled` store getters as deprecated', () => {
+        expect(Shopware.Store.get('swProductDetail').showModeSetting).toBe(true);
+        expect(Shopware.Store.get('swProductDetail').advanceModeEnabled).toBe(true);
+
+        expect(deprecations).toHaveTriggered(
+            'swProductDetail.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'swProductDetail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+        );
+    });
+
     describe('core use of the deprecated advanced mode members', () => {
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-product-detail-base');

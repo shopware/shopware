@@ -59,8 +59,8 @@ describe('module/sw-product/page/sw-product-detail', () => {
     it.deprecated('v6.8.0.0')('reports `modeSettings`, `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
         /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
         expect(wrapper.vm.modeSettings).toEqual(Shopware.Store.get('swProductDetail').modeSettings);
-        expect(wrapper.vm.showModeSetting).toBe(Shopware.Store.get('swProductDetail').showModeSetting);
-        expect(wrapper.vm.advanceModeEnabled).toBe(Shopware.Store.get('swProductDetail').advanceModeEnabled);
+        expect(wrapper.vm.showModeSetting).toBe(true);
+        expect(wrapper.vm.advanceModeEnabled).toBe(true);
         /* eslint-enable sw-test-rules/no-vm-access */
 
         expect(deprecations).toHaveTriggered(

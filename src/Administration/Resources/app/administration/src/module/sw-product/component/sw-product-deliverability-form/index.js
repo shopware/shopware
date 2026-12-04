@@ -46,7 +46,7 @@ export default {
                 'sw-product-deliverability-form.showModeSetting is deprecated. Will be removed without replacement.',
             );
 
-            return Shopware.Store.get('swProductDetail').showModeSetting;
+            return true;
         },
 
         /**

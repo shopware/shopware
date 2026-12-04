@@ -5,7 +5,6 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 use Doctrine\DBAL\Connection;
 use Mcp\Capability\Registry;
 use Mcp\Schema\Enum\ProtocolVersion;
-use Mcp\Schema\JsonRpc\Notification;
 use Mcp\Schema\ServerCapabilities;
 use Mcp\Server;
 use Mcp\Server\Builder;
@@ -35,6 +34,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
+use Shopware\Tests\Integration\Core\Framework\Mcp\ListenStream\PollReportingNotificationBus;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -360,44 +360,5 @@ class McpListenStreamTest extends TestCase
         \assert($container instanceof ContainerInterface);
 
         return $container;
-    }
-}
-
-/**
- * @internal
- */
-final class PollReportingNotificationBus implements NotificationBusInterface
-{
-    /**
-     * @var (\Closure(int): void)|null called with the number of each poll of an open stream
-     */
-    public ?\Closure $onPoll = null;
-
-    private int $polls = 0;
-
-    public function __construct(private readonly NotificationBusInterface $bus)
-    {
-    }
-
-    public function publish(Notification $notification): void
-    {
-        $this->bus->publish($notification);
-    }
-
-    public function cursor(): int
-    {
-        $this->polls = 0;
-
-        return $this->bus->cursor();
-    }
-
-    public function since(int $cursor): array
-    {
-        ++$this->polls;
-        if ($this->onPoll !== null) {
-            ($this->onPoll)($this->polls);
-        }
-
-        return $this->bus->since($cursor);
     }
 }

@@ -1,45 +1,57 @@
 {# @sw-package framework #}
 
-{% if child.cookie is not empty and child.hidden is not same as(true) %}
-    {% set cookie = child.cookie %}
-    {% if not feature('v6.9.0.0') %}
-        {# @deprecated tag:v6.9.0 - Use `child.name` instead of `child.snippet_name`. Support for `child.snippet_name` will be removed. #}
-        {% set childName = child.snippet_name ?? child.name %}
-        {# @deprecated tag:v6.9.0 - Use `child.description` instead of `child.snippet_description`. Support for `child.snippet_description` will be removed. #}
-        {% set childDescription = child.snippet_description ?? child.description %}
-    {% else %}
-        {% set childName = child.name %}
-        {% set childDescription = child.description %}
-    {% endif %}
-    <div class="offcanvas-cookie-entry form-check form-switch">
-        <input
-            type="checkbox"
-            role="switch"
-            class="form-check-input"
-            id="cookie_{{ cookie }}"
-            {% if isRequired %}
-                checked="checked"
-                disabled="disabled"
-                aria-disabled="true"
-                data-cookie-required="true"
-            {% endif %}
-            {% if cookie %}
-                data-cookie="{{ cookie }}"
-            {% endif %}
-            {% if child.value %}
-                data-cookie-value="{{ child.value }}"
-            {% endif %}
-            {% if child.expiration %}
-                data-cookie-expiration="{{ child.expiration }}"
-            {% endif %}>
-        <label
-            for="cookie_{{ cookie }}"
-            class="custom-control-label">
-            {{ childName ? childName|trans|sw_sanitize : cookie }}
-        </label>
-
-        {% if childDescription %}
-            <p>{{ childDescription|trans|sw_sanitize }}</p>
+{% block layout_cookie_configuration_child %}
+    {% if child.cookie is not empty and child.hidden is not same as(true) %}
+        {% set cookie = child.cookie %}
+        {% if not feature('v6.9.0.0') %}
+            {# @deprecated tag:v6.9.0 - Use `child.name` instead of `child.snippet_name`. Support for `child.snippet_name` will be removed. #}
+            {% set childName = child.snippet_name ?? child.name %}
+            {# @deprecated tag:v6.9.0 - Use `child.description` instead of `child.snippet_description`. Support for `child.snippet_description` will be removed. #}
+            {% set childDescription = child.snippet_description ?? child.description %}
+        {% else %}
+            {% set childName = child.name %}
+            {% set childDescription = child.description %}
         {% endif %}
-    </div>
-{% endif %}
+
+        {% block layout_cookie_configuration_child_container %}
+            <div class="offcanvas-cookie-entry form-check form-switch">
+                {% block layout_cookie_configuration_child_input %}
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        class="form-check-input"
+                        id="cookie_{{ cookie }}"
+                        {% if isRequired %}
+                            checked="checked"
+                            disabled="disabled"
+                            aria-disabled="true"
+                            data-cookie-required="true"
+                        {% endif %}
+                        {% if cookie %}
+                            data-cookie="{{ cookie }}"
+                        {% endif %}
+                        {% if child.value %}
+                            data-cookie-value="{{ child.value }}"
+                        {% endif %}
+                        {% if child.expiration %}
+                            data-cookie-expiration="{{ child.expiration }}"
+                        {% endif %}>
+                {% endblock %}
+
+                {% block layout_cookie_configuration_child_label %}
+                    <label
+                        for="cookie_{{ cookie }}"
+                        class="custom-control-label">
+                        {{ childName ? childName|trans|sw_sanitize : cookie }}
+                    </label>
+                {% endblock %}
+
+                {% block layout_cookie_configuration_child_description %}
+                    {% if childDescription %}
+                        <p>{{ childDescription|trans|sw_sanitize }}</p>
+                    {% endif %}
+                {% endblock %}
+            </div>
+        {% endblock %}
+    {% endif %}
+{% endblock %}

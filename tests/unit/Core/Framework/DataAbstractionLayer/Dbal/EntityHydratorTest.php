@@ -19,9 +19,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
@@ -80,6 +82,19 @@ class EntityHydratorTest extends TestCase
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
+    }
+
+    public function testProjectedFieldUsesItsOrdinarySerializer(): void
+    {
+        $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);
+        $definition->getFields()->addNewField((new IntField('projected', 'projected'))->addFlags(new Projected('test.projection')));
+        $rows = [['test.id' => Uuid::randomBytes(), 'test.projected' => '42']];
+
+        $entities = $this->hydrator->hydrate(new EntityCollection(), ArrayEntity::class, $definition, $rows, 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertNotNull($entity);
+        static::assertSame(42, $entity->get('projected'));
     }
 
     public function testFkExtensionFieldHydration(): void

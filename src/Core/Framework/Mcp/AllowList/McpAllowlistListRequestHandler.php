@@ -102,6 +102,13 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
             $this->visibleToolNames($allowlist),
         );
 
+        // The registry lists tools in registration order, which depends on the bundle and plugin boot order and
+        // moves when an app is installed or updated. The list is sorted by name, byte-wise like the capability
+        // catalog, so it is identical on every call and on both protocol eras. This is also what clients and LLM
+        // prompt caches rely on (2026-07-28, deterministic tools/list order). It happens before the
+        // pagination, so a cursor stays valid.
+        usort($tools, static fn (Tool $a, Tool $b): int => $a->name <=> $b->name);
+
         [$page, $nextCursor] = $this->paginate($tools, $request->cursor);
 
         return $this->createResponse($request->getId(), new ListToolsResult($page, $nextCursor));

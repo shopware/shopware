@@ -137,7 +137,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertTrue($capabilities['prompts']['listChanged'] ?? null);
     }
 
-    public function testModernEraRequestIsRefused(): void
+    public function testModernEraRequestIsServedByDefault(): void
     {
         $browser = $this->getBrowser();
         $browser->request(
@@ -145,25 +145,28 @@ class McpCapabilityDiscoveryTest extends TestCase
             '/api/_mcp',
             [],
             [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28'],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28', 'HTTP_MCP_METHOD' => 'server/discover'],
             json_encode([
                 'jsonrpc' => '2.0',
                 'method' => 'server/discover',
-                'params' => ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28']],
+                'params' => ['_meta' => [
+                    'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
+                    'io.modelcontextprotocol/clientCapabilities' => new \stdClass(),
+                    'io.modelcontextprotocol/clientInfo' => ['name' => 'capability-discovery-test', 'version' => '1.0'],
+                ]],
                 'id' => 1,
             ], \JSON_THROW_ON_ERROR),
         );
 
         $response = $browser->getResponse();
-        static::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
 
-        $error = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertIsArray($error);
-        static::assertArrayNotHasKey('result', $error);
-        $supported = $error['error']['data']['supported'] ?? null;
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($body);
+        static::assertArrayNotHasKey('error', $body);
+        $supported = $body['result']['supportedVersions'] ?? null;
         static::assertIsArray($supported);
-        static::assertContains('2025-06-18', $supported);
-        static::assertNotContains('2026-07-28', $supported, 'the stateless era must stay off');
+        static::assertContains('2026-07-28', $supported, 'the stateless era is on by default');
     }
 
     public function testFreshSessionAdvertisesOnlyDiscoveryTools(): void

@@ -298,6 +298,50 @@ class EntityReaderTest extends TestCase
         static::assertSame('Parent: Deutscher Name', $translatedFields['name']);
     }
 
+    #[DataProvider('partialReadAssociationCriteriaProvider')]
+    public function testPartialReadOfVariantLoadsInheritedToManyAssociations(bool $restrictAssociations): void
+    {
+        $ids = new IdsCollection();
+        $product = (new ProductBuilder($ids, 'parent'))
+            ->price(100)
+            ->prices('rule-a', 90, start: 1, end: 9)
+            ->prices('rule-a', 80, start: 10)
+            ->category('category-a')
+            ->variant((new ProductBuilder($ids, 'variant'))->build())
+            ->build();
+
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $context = Context::createDefaultContext();
+        $context->setConsiderInheritance(true);
+
+        $criteria = new Criteria([$ids->get('variant')]);
+        $criteria->addFields(['productNumber', 'prices.quantityStart', 'categories.name']);
+        if ($restrictAssociations) {
+            $criteria->getAssociation('prices')->setLimit(5)->addSorting(new FieldSorting('quantityStart'));
+            $criteria->getAssociation('categories')->setLimit(5)->addSorting(new FieldSorting('name'));
+        }
+
+        $variant = $this->entityReader->read(static::getContainer()->get(ProductDefinition::class), $criteria, $context)
+            ->get($ids->get('variant'));
+
+        static::assertNotNull($variant);
+
+        $prices = $variant->get('prices');
+        static::assertInstanceOf(EntityCollection::class, $prices);
+        static::assertEqualsCanonicalizing([1, 10], array_values($prices->map(static fn (Entity $price) => $price->get('quantityStart'))));
+
+        $categories = $variant->get('categories');
+        static::assertInstanceOf(EntityCollection::class, $categories);
+        static::assertSame([$ids->get('category-a')], array_values($categories->getIds()));
+    }
+
+    public static function partialReadAssociationCriteriaProvider(): \Generator
+    {
+        yield 'associations without criteria' => [false];
+        yield 'associations with limit and sorting' => [true];
+    }
+
     public function testAssociationWithOrderBy(): void
     {
         $ids = new IdsCollection();

@@ -17,14 +17,30 @@ import type { ComponentUnit } from '../../model/model';
 import { dynamicPositionNote, placeKey, POSITION_PROP, stringLiteral } from './template-members';
 import type { BareHost, Relay } from './template-members';
 
-/** Where a position identifier that a host takes ends up: `host` is the path of the elements, outermost first. */
-type Route = Pick<Relay, 'suffix' | 'host' | 'states'>;
+/**
+ * Where a position identifier that a host takes ends up: `host` is the path of the elements, outermost first, and
+ * `deprecations` are those of every step on the way.
+ */
+type Route = Pick<Relay, 'suffix' | 'host' | 'states' | 'deprecations'>;
 
 /** @private */
 export interface ReadComponent {
     unit: ComponentUnit;
     relays: Relay[];
     bare: BareHost[];
+}
+
+/** The way through `outer` and then through `inner`. */
+function joined(outer: Route, inner: Route): Route {
+    return {
+        suffix: `${outer.suffix}${inner.suffix}`,
+        host: hostPath(outer.host, inner.host),
+        states: inBothStates(outer.states, inner.states),
+        deprecations: [
+            ...outer.deprecations,
+            ...inner.deprecations,
+        ],
+    };
 }
 
 function exists({ states }: { states: FlagStates }): boolean {
@@ -66,11 +82,7 @@ class Relays {
 
         return this.followed(host).flatMap((relay): Route[] => [
             relay,
-            ...this.routesOf(relay.host, new Set([...seen, host])).map((inner) => ({
-                suffix: `${relay.suffix}${inner.suffix}`,
-                host: hostPath(relay.host, inner.host),
-                states: inBothStates(relay.states, inner.states),
-            })),
+            ...this.routesOf(relay.host, new Set([...seen, host])).map((inner) => joined(relay, inner)),
         ]);
     }
 
@@ -98,12 +110,18 @@ class Relays {
 /**
  * The places of a position on its host. A host that hands an identifier on unchanged puts it on the element at the
  * end of that way, which says what an extension can add there. `offersOwn` keeps the place on the host in the
- * states that no such way covers.
+ * states that no such way covers. A place on the way of a host goes away with a deprecated block of that host.
  */
 function placesOf(position: Member<'position'>, routes: Route[], offersOwn: boolean): Member<'position'>[] {
     const ends = routes.filter(
         (route) => !routes.some((other) => other.suffix === route.suffix && other.host.startsWith(`${route.host}>`)),
     );
+    const start: Route = {
+        suffix: '',
+        host: position.host,
+        states: position.states,
+        deprecations: position.hostDeprecations,
+    };
     const onHost = {
         ...position,
         states: inBothStates(position.states, outside(inAnyOf(ends.filter(({ suffix }) => suffix === '')))),
@@ -111,12 +129,11 @@ function placesOf(position: Member<'position'>, routes: Route[], offersOwn: bool
 
     return [
         ...(offersOwn ? [onHost] : []),
-        ...ends.map((route) => ({
-            ...position,
-            name: `${position.name}${route.suffix}`,
-            host: hostPath(position.host, route.host),
-            states: inBothStates(position.states, route.states),
-        })),
+        ...ends.map((route) => {
+            const { suffix, host, states, deprecations } = joined(start, route);
+
+            return { ...position, name: `${position.name}${suffix}`, host, states, hostDeprecations: deprecations };
+        }),
     ].filter(exists);
 }
 
@@ -134,6 +151,7 @@ function fromDefault(bare: BareHost, relays: Relays): Member<'position'>[] {
         name: fallback.name,
         markers: [],
         isPrivate: false,
+        hostDeprecations: [],
         states: inBothStates(bare.states, fallback.states),
     };
 

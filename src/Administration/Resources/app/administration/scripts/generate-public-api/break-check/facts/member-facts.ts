@@ -4,7 +4,7 @@
  * What the break check compares about the members of a unit in one flag state.
  */
 import type { FlagState } from '../../model/flag-states';
-import { isKind, isTemplateMember, KINDS, memberId, namePath, SDK_KINDS } from '../../model/members';
+import { isKind, isTemplateMember, KINDS, MEMBER_KINDS, memberId, namePath, SDK_KINDS } from '../../model/members';
 import type { UnitMembers, Member, MemberKind, SdkKind } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import type { SourceLine } from '../../model/source-line';
@@ -143,7 +143,7 @@ function runtimeMembers(
     }
 
     const fromParent = runtimeMembers(parent, components, new Set([...seen, parent.name])).filter(
-        (member) => !isTemplateMember(member),
+        (member) => !MEMBER_KINDS[member.kind].inheritedWhenRead,
     );
     const own = unit.members.map((member) => withParentResult(member, fromParent));
     const overridden = new Set(own.map(overrideId));
@@ -155,8 +155,8 @@ function runtimeMembers(
  * @private
  *
  * The component with the members it has at runtime. The options object of an extend child declares only what
- * the child overrides, the rest it inherits along its extend chain. Template members need no inheritance, they
- * are read from the merged template.
+ * the child overrides, the rest it inherits along its extend chain. The kinds that are `inheritedWhenRead` come
+ * with what the child inherits already.
  */
 export function withInheritedMembers(unit: ComponentUnit, components: ReadonlyMap<string, ComponentUnit>): ComponentUnit {
     return { ...unit, members: runtimeMembers(unit, components, new Set([unit.name])) };

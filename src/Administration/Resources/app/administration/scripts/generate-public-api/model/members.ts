@@ -59,6 +59,8 @@ export type DefaultValue = { kind: 'none' } | { kind: 'factory' } | { kind: 'val
  *   every returned value is visibly no promise, and `null` when only the type checker knows.
  * - `method.returnsSuper`: every `return` hands back `this.$super()` of the same method, so the method returns
  *   whatever the method it overrides returns.
+ * - `method.callsSuper`: the body calls `this.$super()` of the same method somewhere, so what the method it
+ *   overrides does still happens.
  */
 interface OptionDetails {
     mixin: object;
@@ -73,6 +75,7 @@ interface OptionDetails {
         returns: string | null;
         returnsPromise: boolean | null;
         returnsSuper: boolean;
+        callsSuper: boolean;
     };
 }
 
@@ -110,20 +113,24 @@ interface AlwaysPublic {
  * `v-for`, so Vue fills it with an array. `position.host` is the element that carries the position identifier,
  * and for a position that a host renders from it the path to the element that renders it, as
  * `mt-card>sw-extension-component-section`. `positionKind` says what an app can add there.
+ * `position.hostDeprecations` are the `@deprecated` markers of the blocks around that element in the templates of
+ * the hosts on the path, empty for a position the component renders itself.
  */
 interface TemplateDetails {
     slot: TemplatePlace & { scope: string[] };
     ref: TemplatePlace & { target: string; list: boolean };
-    position: TemplatePlace & AlwaysPublic & { host: string };
+    position: TemplatePlace & AlwaysPublic & { host: string; hostDeprecations: Marker[] };
 }
 
 /**
  * What the script of a component hands to apps while it runs. `dataset` is a data set that the script publishes
  * with `publishData`, named by its id. `dataset.path` is where the component keeps the data, as the source writes
- * it, `null` when the call names no path.
+ * it, `null` when the call names no path. `dataset.inMethods` names the entries of `methods` whose bodies publish
+ * it, which an extend child can replace. It is `null` when a call stands anywhere else, such as in a lifecycle
+ * hook, which Vue runs for the child as well.
  */
 interface PublishedDetails {
-    dataset: AlwaysPublic & { path: string | null };
+    dataset: AlwaysPublic & { path: string | null; inMethods: string[] | null };
 }
 
 type MemberDetails = OptionDetails & ObjectDetails & TemplateDetails & PublishedDetails;
@@ -152,7 +159,8 @@ export type DeclaredKind = Exclude<MemberKind, TemplateKind>;
  *
  * The kinds in the order of their sections in a report, which stand before or after the blocks. `fromTemplate`
  * kinds are read from the template a component renders, the others from a script. `label` is how a finding
- * names a member of the kind.
+ * names a member of the kind. `inheritedWhenRead` kinds come with what an extend child inherits from the reader:
+ * the template ones from the merged template, data sets from `withInheritedDataSets`.
  */
 export const MEMBER_KINDS: {
     [Kind in MemberKind]: {
@@ -160,24 +168,91 @@ export const MEMBER_KINDS: {
         label: string;
         placement: 'beforeBlocks' | 'afterBlocks';
         fromTemplate: Kind extends TemplateKind ? true : false;
+        inheritedWhenRead: boolean;
     };
 } = {
-    mixin: { heading: 'mixins', label: 'mixin', placement: 'beforeBlocks', fromTemplate: false },
-    inject: { heading: 'inject', label: 'injection', placement: 'beforeBlocks', fromTemplate: false },
-    provide: { heading: 'provide', label: 'provided value', placement: 'beforeBlocks', fromTemplate: false },
-    prop: { heading: 'props', label: 'prop', placement: 'beforeBlocks', fromTemplate: false },
-    emit: { heading: 'emits', label: 'event', placement: 'beforeBlocks', fromTemplate: false },
-    slot: { heading: 'slots', label: 'slot', placement: 'beforeBlocks', fromTemplate: true },
-    data: { heading: 'data', label: 'data property', placement: 'beforeBlocks', fromTemplate: false },
-    computed: { heading: 'computed', label: 'computed property', placement: 'beforeBlocks', fromTemplate: false },
-    state: { heading: 'state', label: 'state property', placement: 'beforeBlocks', fromTemplate: false },
-    getter: { heading: 'getters', label: 'getter', placement: 'beforeBlocks', fromTemplate: false },
-    property: { heading: 'properties', label: 'property', placement: 'beforeBlocks', fromTemplate: false },
-    method: { heading: 'methods', label: 'method', placement: 'beforeBlocks', fromTemplate: false },
-    action: { heading: 'actions', label: 'action', placement: 'beforeBlocks', fromTemplate: false },
-    position: { heading: 'position-ids', label: 'position identifier', placement: 'afterBlocks', fromTemplate: true },
-    dataset: { heading: 'data-sets', label: 'data set', placement: 'afterBlocks', fromTemplate: false },
-    ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true },
+    mixin: { heading: 'mixins', label: 'mixin', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    inject: {
+        heading: 'inject',
+        label: 'injection',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    provide: {
+        heading: 'provide',
+        label: 'provided value',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    prop: { heading: 'props', label: 'prop', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    emit: { heading: 'emits', label: 'event', placement: 'beforeBlocks', fromTemplate: false, inheritedWhenRead: false },
+    slot: { heading: 'slots', label: 'slot', placement: 'beforeBlocks', fromTemplate: true, inheritedWhenRead: true },
+    data: {
+        heading: 'data',
+        label: 'data property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    computed: {
+        heading: 'computed',
+        label: 'computed property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    state: {
+        heading: 'state',
+        label: 'state property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    getter: {
+        heading: 'getters',
+        label: 'getter',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    property: {
+        heading: 'properties',
+        label: 'property',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    method: {
+        heading: 'methods',
+        label: 'method',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    action: {
+        heading: 'actions',
+        label: 'action',
+        placement: 'beforeBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: false,
+    },
+    position: {
+        heading: 'position-ids',
+        label: 'position identifier',
+        placement: 'afterBlocks',
+        fromTemplate: true,
+        inheritedWhenRead: true,
+    },
+    dataset: {
+        heading: 'data-sets',
+        label: 'data set',
+        placement: 'afterBlocks',
+        fromTemplate: false,
+        inheritedWhenRead: true,
+    },
+    ref: { heading: 'refs', label: 'template ref', placement: 'afterBlocks', fromTemplate: true, inheritedWhenRead: true },
 };
 
 /** @private */
@@ -295,6 +370,16 @@ export function hostPath(...hosts: string[]): string {
 
 function lastHost(host: string): string {
     return host.split(HOST_STEP).at(-1) ?? host;
+}
+
+/**
+ * @private
+ *
+ * The host whose template renders the element at the end of the path, `undefined` for an element that the
+ * component renders itself.
+ */
+export function renderingHost(host: string): string | undefined {
+    return host.split(HOST_STEP).at(-2);
 }
 
 /** @private */

@@ -20702,6 +20702,7 @@
             "sw-category-detail"
         ],
         "sw-cms-detail__page": [
+            "sw-cms-create",
             "sw-cms-detail"
         ],
         "sw-customer-detail__customer": [
@@ -20777,6 +20778,7 @@
             "sw-review-detail"
         ],
         "sw-sales-channel-detail__salesChannel": [
+            "sw-sales-channel-create",
             "sw-sales-channel-detail"
         ],
         "sw-settings-search__defaultConfig": [
@@ -20792,9 +20794,11 @@
             "sw-users-permissions-role-detail"
         ],
         "sw-users-permissions-user-detail__currentUser": [
+            "sw-users-permissions-user-create",
             "sw-users-permissions-user-detail"
         ],
         "sw-users-permissions-user-detail__user": [
+            "sw-users-permissions-user-create",
             "sw-users-permissions-user-detail"
         ]
     }

@@ -292,6 +292,72 @@ describe('scripts/generate-public-api/read Extension SDK ids in the snapshot', (
             expect(section('data-sets', { options })).toEqual(['sw-example-card__item  path=item  [deprecated tag:v6.8.0]']);
         });
 
+        describe('in an extend child', () => {
+            const publish = (id: string) => `Shopware.ExtensionAPI.publishData({ id: '${id}', path: 'item', scope: this });`;
+            const cardOptions = `
+                created() {
+                    ${publish('sw-example-card__hook')}
+                },
+                methods: {
+                    createdComponent() {
+                        ${publish('sw-example-card__created')}
+                    },
+                    onReload() {
+                        /** @deprecated tag:v6.8.0 - Will be removed. */
+                        ${publish('sw-example-card__reload')}
+                    },
+                    onSave() {
+                        ${publish('sw-example-card__saved')}
+                    },
+                },`;
+
+            function tileDataSets(tileOptions: string): string[] {
+                const report = snapshotOf(
+                    exampleTree({ card: '{% block sw_example_card %}{% endblock %}', tile: '', cardOptions, tileOptions }),
+                    OPTIONS,
+                ).files['module/sw-example/component/sw-example-tile.api.md'];
+                const [, lines = ''] = /\ndata-sets\n([\s\S]*?)\n(?:\n|```)/.exec(report) ?? [];
+
+                return lines === '' ? [] : lines.split('\n').map((line) => line.slice(2));
+            }
+
+            /**
+             * `sw-users-permissions-user-create` publishes the data sets of the detail page it extends.
+             * @regression
+             * @see https://github.com/shopware/shopware/pull/23678
+             */
+            it('lists the data sets that the child publishes with the code of its parent', () => {
+                expect(tileDataSets('')).toEqual([
+                    'sw-example-card__created  path=item',
+                    'sw-example-card__hook  path=item',
+                    'sw-example-card__reload  path=item  [deprecated tag:v6.8.0]',
+                    'sw-example-card__saved  path=item',
+                ]);
+            });
+
+            /**
+             * `sw-mail-template-create` replaces `createdComponent` of the detail page, which publishes its data sets.
+             * @regression
+             * @see https://github.com/shopware/shopware/pull/23678
+             */
+            it('leaves out a data set of a method that the child replaces without calling it, but not of a hook', () => {
+                const tileOptions = `methods: {
+                    createdComponent() {
+                        this.load();
+                    },
+                    onReload: function () {
+                        return this.$super('onReload');
+                    },
+                    onSave: () => {},
+                }`;
+
+                expect(tileDataSets(tileOptions)).toEqual([
+                    'sw-example-card__hook  path=item',
+                    'sw-example-card__reload  path=item  [deprecated tag:v6.8.0]',
+                ]);
+            });
+        });
+
         it('reads the data sets of a component that keeps its script in a .vue file', () => {
             const tree = treeOf({
                 'src/module/sw-example/index.js':

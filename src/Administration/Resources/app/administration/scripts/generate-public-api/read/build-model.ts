@@ -13,7 +13,7 @@ import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
 import { componentCalls, markupOf } from './component-registry';
-import { readDataSets } from './data-sets';
+import { readDataSets, withInheritedDataSets } from './data-sets';
 import { Declarations } from './declarations';
 import { globalUnits } from './globals/global-units';
 import type { ComponentCalls, Override } from './component-registry';
@@ -209,7 +209,7 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
 
     const resolved = resolveTemplates(componentTemplates(calls, templates));
     const read = registrations.map((registration, index) => componentUnit(registration, resolved[index], tree, flags));
-    const components = withRelayedPositions(read).sort((a, b) => byCodePoint(a.name, b.name));
+    const components = withInheritedDataSets(withRelayedPositions(read)).sort((a, b) => byCodePoint(a.name, b.name));
     const droppedBlocks = resolved
         .flatMap(({ dropped }) => dropped)
         .sort((a, b) => byCodePoint(a.file, b.file) || byCodePoint(a.block, b.block));

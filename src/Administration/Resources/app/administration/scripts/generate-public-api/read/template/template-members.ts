@@ -11,6 +11,7 @@ import { NodeTypes } from '@vue/compiler-dom';
 import type { DirectiveNode, ElementNode, TemplateChildNode } from '@vue/compiler-dom';
 import { byCodePoint } from '../../helpers/code-point-order';
 import { BOTH_STATES, inBothStates, mergeStates } from '../../model/flag-states';
+import type { Marker } from '../../../../eslint-rules/deprecation-rules/utils/api-markers';
 import type { FlagContext, FlagStates } from '../../model/flag-states';
 import type { UnitMembers, Member, TemplateKind, TemplatePlace } from '../../model/members';
 import type { BlockNode } from './block-tree';
@@ -59,7 +60,8 @@ const NO_VALUE = [
  *
  * An element that renders with the position identifier of its component, followed by `suffix`. It gets it `via`
  * a binding of the prop, or with `v-bind="$attrs"` from a component that takes the identifier as an attribute.
- * `expression` is the binding as the template writes it.
+ * `expression` is the binding as the template writes it. `deprecations` are the `@deprecated` markers of the
+ * blocks around the element, which announce that the component stops rendering the position.
  */
 export interface Relay {
     suffix: string;
@@ -67,6 +69,7 @@ export interface Relay {
     via: 'prop' | 'attrs';
     expression: string;
     states: FlagStates;
+    deprecations: Marker[];
 }
 
 /**
@@ -297,11 +300,18 @@ class TemplateMemberReader {
         const position = positionBinding(element);
 
         if (position.is === 'id') {
-            this.add(element, { kind: 'position', name: position.name, host: element.tag });
+            this.add(element, { kind: 'position', name: position.name, host: element.tag, hostDeprecations: [] });
         } else if (position.is === 'relay') {
             const { suffix, via, expression } = position;
 
-            this.relays.push({ suffix, via, expression, host: element.tag, states: this.statesAt() });
+            this.relays.push({
+                suffix,
+                via,
+                expression,
+                host: element.tag,
+                states: this.statesAt(),
+                deprecations: this.open.flatMap(({ block }) => block.markers).filter(({ tag }) => tag === 'deprecated'),
+            });
         } else if (position.is === 'dynamic') {
             this.notes.add(dynamicPositionNote(position.expression));
         } else if (position.is === 'bare') {

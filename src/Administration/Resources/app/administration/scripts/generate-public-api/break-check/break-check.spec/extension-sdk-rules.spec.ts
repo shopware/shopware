@@ -75,26 +75,33 @@ describe('scripts/generate-public-api/break-check/break-check Extension SDK rule
 
         it('names only the kind of element that a position identifier loses, and reports no kind it gains', () => {
             const tabs = position('sw-example-card', 'mt-tabs');
-            const both = template(`${tabs}${position('sw-example-card', 'mt-card')}`);
+            const both = template(`${tabs}${position('sw-example-card', 'sw-extension-component-section')}`);
 
             expect(check(both, template(tabs))).toMatchObject([
                 {
                     rule: 'position_kind_changed',
                     explanation:
-                        'The position identifier sw-example-card now sits on mt-tabs and no longer on mt-card, so ' +
-                        'what extensions add there for mt-card is no longer rendered.',
-                    fix: 'pattern "Rename". Keep the position identifier sw-example-card on mt-card.',
+                        'The position identifier sw-example-card now sits on mt-tabs and no longer on ' +
+                        'sw-extension-component-section, so what extensions add there for sw-extension-component-section ' +
+                        'is no longer rendered.',
+                    fix: 'pattern "Rename". Keep the position identifier sw-example-card on sw-extension-component-section.',
                 },
             ]);
             expect(check(template(tabs), both)).toEqual([]);
         });
 
-        it('reports nothing when a position identifier moves away from an element that renders nothing for it', () => {
-            const before = template(position('sw-example-card', 'div'));
-            const after = template(position('sw-example-card', 'mt-card'));
-
-            expect(check(before, after)).toEqual([]);
-        });
+        it.each([
+            ['div', 'mt-card'],
+            ['mt-card', 'mt-tabs'],
+            ['mt-card', 'div'],
+        ])(
+            'reports no kind of element when a position identifier moves from %s, which renders nothing at it, to %s',
+            (from, to) => {
+                expect(
+                    check(template(position('sw-example-card', from)), template(position('sw-example-card', to))),
+                ).toEqual([]);
+            },
+        );
 
         it('reports a position identifier that only the major state loses in that state', () => {
             const before = template(position('sw-example-card'));

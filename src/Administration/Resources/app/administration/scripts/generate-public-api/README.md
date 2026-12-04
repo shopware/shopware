@@ -94,6 +94,7 @@ What an override can rely on depends on the template Vue compiles, and a block o
 
 `template-members.ts` also reads the relays of a template: an element that gets the position identifier of its component, alone or followed by a string, as `:position-identifier="positionIdentifier + '__before'"`, or the attributes of a component without that prop through `v-bind="$attrs"`.
 Which components are hosts is only known once all of them are read, so `read/template/relayed-positions.ts` adds the positions that follow from the relays in a second pass over all components.
+A relay carries the `@deprecated` markers of the blocks around it in its host, and the position that follows from it keeps them as `hostDeprecations`, so a deprecated block in the host announces its removal.
 
 `model/members.ts` describes a member of a component: a prop, a method, a slot, a ref and so on.
 Every kind is a list of named members with a few details of its own, so the printer and the rules of the break check handle all kinds the same way.
@@ -105,6 +106,8 @@ A kind that extensions reach through the Extension SDK has to join `SDK_KINDS` t
 `read/options/option-helpers.ts` lists the helpers that components spread into `computed` and `methods`, with the names each call adds.
 What the reader cannot resolve becomes a note in the report, because a member that silently goes missing would look like a removed API.
 `read/data-sets.ts` reads the data sets a component publishes from every `publishData` call in its script, whichever method holds the call.
+It notes the entries of `methods` that hold the calls, and a second pass gives an extend child the data sets of its parent, without those whose methods the child replaces.
+`break-check/facts/member-facts.ts` therefore does not inherit data sets again.
 `read/script-nodes.ts` holds the node helpers for scripts, as `template-nodes.ts` does for templates.
 
 `read/declarations.ts` finds what a name in a script stands for: a `const`, a function or a class of an enclosing scope or of the file, or what an import brings in.
@@ -327,6 +330,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
 | `break-check/break-check.spec/member-rules.spec.ts` | What each rule of the break check reports for a change to the members |
 | `break-check/break-check.spec/extension-sdk-rules.spec.ts` | What the break check reports for a change to a position identifier or a data set, also in a private component and across components |
 | `break-check/break-check.spec/relayed-position-rules.spec.ts` | What the break check reports for a position that a host renders from the position identifier it takes, such as `<id>__before` of `mt-card` |
+| `break-check/break-check.spec/inherited-data-set-rules.spec.ts` | What the break check reports for a data set that an extend child publishes with the code of its parent |
 | `break-check/break-check.spec/method-rules.spec.ts` | What each rule of the break check reports for a change to the parameters, the result and the return type of a method |
 | `break-check/break-check.spec/service-rules.spec.ts` | What the break check reports for a service that is gone, new or private, and for a change to its members |
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |

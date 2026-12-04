@@ -4,6 +4,7 @@
  * What the break check reports for a position that a host renders from the position identifier it takes, as
  * `mt-card` renders `<id>__before` and `<id>__after`.
  */
+import { MAJOR } from '../../testing/example-components';
 import type { Card } from '../../testing/example-components';
 import { checkComponents, explainComponents, summary } from './sources';
 
@@ -34,6 +35,94 @@ describe('scripts/generate-public-api/break-check/break-check relayed positions'
         const after = { ...before, 'sw-example-panel': panel('__after') };
 
         expect(summary(checkComponents(before, after))).toEqual([
+            'Break  position_missing  sw-example-card/position:sw-example__before  current, major',
+        ]);
+    });
+
+    /**
+     * Each component reports the position, so each finding names the host that stops rendering it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23678
+     */
+    it('names the host that stops rendering a position in the finding of every component that puts an id on it', () => {
+        const wrapper = { template: '<sw-example-panel v-bind="$attrs"><slot></slot></sw-example-panel>' };
+        const before = {
+            'sw-example-card': onHost('sw-example-panel'),
+            'sw-example-tile': { template: position('sw-example-tile', 'sw-example-wrapper') },
+            'sw-example-panel': panel('__before', '__after'),
+            'sw-example-wrapper': wrapper,
+        };
+        const findings = checkComponents(before, { ...before, 'sw-example-panel': panel('__after') });
+        const fix =
+            'keep the position identifier in sw-example-panel, or remove it with the block around it there once ' +
+            'that block is marked {# @deprecated tag:v6.8.0 - Will be removed. #}.';
+
+        expect(findings).toMatchObject([
+            {
+                element: 'component:sw-example-card/position:sw-example__before',
+                explanation:
+                    'The position identifier sw-example__before that sw-example-panel renders is gone, so what ' +
+                    'extensions add at sw-example__before through the Extension SDK is no longer rendered.',
+                fix,
+            },
+            {
+                element: 'component:sw-example-tile/position:sw-example-tile__before',
+                explanation:
+                    'The position identifier sw-example-tile__before that sw-example-panel renders is gone, so what ' +
+                    'extensions add at sw-example-tile__before through the Extension SDK is no longer rendered.',
+                fix,
+            },
+        ]);
+    });
+
+    /**
+     * The block around the section in the host announces the removal, not a block of each component that puts an
+     * id on the host.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23678
+     */
+    it('allows a position to go away in the major state with a deprecated block around it in the host', () => {
+        const deprecated = (suffix: string) =>
+            `{# @deprecated tag:v6.8.0 - Will be removed. #}\n{% block sw_example_panel_before %}${section(suffix)}{% endblock %}`;
+        const panelWith = (before: string): Card => ({
+            options: takesIdentifier(),
+            template: `{% block sw_example_panel %}${before}${section('__after')}<slot></slot>{% endblock %}`,
+        });
+        const card = { 'sw-example-card': onHost('sw-example-panel') };
+
+        expect(
+            summary(
+                checkComponents(
+                    { ...card, 'sw-example-panel': panelWith(deprecated('__before')) },
+                    {
+                        ...card,
+                        'sw-example-panel': panelWith(`<template v-if="!${MAJOR}">${deprecated('__before')}</template>`),
+                    },
+                ),
+            ),
+        ).toEqual([
+            'Allowed  deprecated_removal  sw-example-card/position:sw-example__before  major',
+            'Allowed  deprecated_removal  sw-example-panel/block:sw_example_panel_before  major',
+        ]);
+    });
+
+    /**
+     * A card renders nothing at its position identifier, so only the positions it renders from it are gone.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23678
+     */
+    it('reports only the positions that a card renders when its position identifier moves to tabs', () => {
+        const card = { 'mt-card': panel('__before', '__after') };
+
+        expect(
+            summary(
+                checkComponents(
+                    { ...card, 'sw-example-card': onHost('mt-card') },
+                    { ...card, 'sw-example-card': onHost('mt-tabs') },
+                ),
+            ),
+        ).toEqual([
+            'Break  position_missing  sw-example-card/position:sw-example__after  current, major',
             'Break  position_missing  sw-example-card/position:sw-example__before  current, major',
         ]);
     });

@@ -301,11 +301,16 @@ An app or a plugin names a position identifier or a data set through the Extensi
   A binding of `positionIdentifier` in a component that does not declare the prop stays a `dynamic-position-identifier` note.
   An id that only falls through to the root element of a component without `v-bind="$attrs"` is not followed.
   So the existing rules guard these positions: a host that stops rendering one removes it from every component that puts an id on that host.
+  The finding of each such component names the host, where the change belongs.
+  A `@deprecated` block around the element in the template of a host announces the removal for every component that puts an id on that host, like a deprecated block around a position identifier in the component itself.
 - A position identifier is read from the template after the merge along the extend chain, like a slot or a ref, and has one line per element and block that carries it.
 - A data set is a `publishData({ id, path, scope })` call anywhere in the script of the component, also in the `<script setup>` of a `.vue` file.
   The comment directly above the statement of the call holds its markers: `/** @deprecated tag:vX */` announces its removal.
   A data set that several calls publish has the markers of all of them.
   An `@private` in that comment does not make the data set private, because an extension reads it by its id all the same.
+- An extend child runs the script of its parent, so it publishes the data sets of the parent as well.
+  It leaves out a data set whose calls all sit in entries of `methods` that the child replaces without calling them with `this.$super()`, as `sw-mail-template-create` does with `createdComponent`.
+  A call in a lifecycle hook, or anywhere else outside of `methods`, runs for the child in any case.
 - A position identifier carries no comment of its own.
   It goes away with a deprecated block around it, like a slot or a ref.
 
@@ -323,6 +328,7 @@ So every component that offers one guards it, and the break check looks at the o
 - A component that starts to offer one reports an addition, unless another component dropped it with the same change.
   A new component, such as a new extend child that inherits the ids of its parent, reports no addition for one that another component already offered.
 - `position_kind_changed` compares the elements that carried the position identifier in the component with those that carry it now in the component and in the components it moved to, or in all components when the component is gone.
+  A card that the id leaves is no finding of this rule: a card renders nothing at the id itself, and `position_missing` reports `<id>__before` and `<id>__after` that it renders.
 
 The rule only compares who offers a name at both commits, so a reviewer can follow it from the diff.
 A component that only one commit has, or that a flag state does not register, is compared with all components of the other commit, because it has no page of its own there.
@@ -698,7 +704,7 @@ The rules below those are about what only one kind has.
 | `method_signature_changed` | Break | A method starts or stops returning a promise, its parameters changed their order, or a new parameter stands in front of an existing one | The return value is a Promise, or values arrive in the wrong place |
 | `method_param_renamed` | Info | A parameter has another name at the same position | Nothing |
 | `ref_target_changed` | Break | A ref sits on another tag, or moved into or out of a `v-for` | Methods it calls on the ref are gone |
-| `position_kind_changed` | Break | A position identifier no longer sits on a kind of element it sat on, for example after a move from tabs to a card | What it adds for that kind is no longer rendered |
+| `position_kind_changed` | Break | A position identifier no longer sits on a kind of element that renders at the id, for example after a move from tabs to a card | What it adds for that kind is no longer rendered |
 | `type_changed` | Break | The declared type of a prop, a property or a state property changed | Values it passes or reads may no longer fit |
 | `return_type_changed` | Break | The declared type of a computed property or a getter, or the return type of a method or an action changed | Code that uses the value may no longer fit |
 | `type_widened` | Info | An untyped member got a type, a typed one lost it, or a prop got a `PropType` on the constructors it had | Nothing |

@@ -92,4 +92,8 @@ position-ids
   sw-users-permissions-user-detail-user-interface__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_user_interface
   sw-users-permissions-user-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
   sw-users-permissions-user-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
+
+data-sets
+  sw-users-permissions-user-detail__currentUser  path=currentUser
+  sw-users-permissions-user-detail__user  path=user
 ```

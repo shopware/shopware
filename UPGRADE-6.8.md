@@ -263,7 +263,6 @@ Use the order properties instead, which the list already loads in 6.7:
 An override that builds its own `orderCriteria` without `this.$super('orderCriteria')` has to add these associations itself.
 
 The data property `filterLoading` and the computed property `filterSelectCriteria` of `sw-order-list` were removed without replacement.
-Its `updateCriteria()` method was removed as well; the `listing` mixin still provides it, so only `this.$super('updateCriteria')` in an override stops working.
 
 ## Flow Builder executions run after the main business process
 
@@ -408,6 +407,11 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Business account registration requires a company
+
+`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
+Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
+
 <details>
 
 ## Plain JSON is the default Admin API response format
@@ -510,6 +514,14 @@ Previously, these routes could return unrelated records or fail because the unde
 </details>
 
 # Core
+
+## Removed the denormalized media thumbnail column
+
+The destructive migration removed `media.thumbnails_ro`.
+Use the DAL thumbnails association or query `media_thumbnail` by `media_id`.
+Remove calls and decorators targeting the deprecated `MediaIndexer` and remove `media.indexer` from indexing jobs.
+Replace subscriptions to `MediaIndexerEvent` with `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` as appropriate.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
 
 ## Recovery entity accessors
 
@@ -709,7 +721,7 @@ Previously, a result had two mutable entity lists: the collection inherited from
 
 Changes affecting all three classes:
 
-- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
+- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, `sortBy`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
 - The results are no longer iterable or countable: use `foreach ($result->getEntities() as $entity)` instead of `foreach ($result as $entity)`, and `$result->getEntities()->count()` (or `getTotal()` for the overall match count) instead of `count($result)` or `$result->count()`.
 - Twig: iterate `searchResult.entities` instead of `searchResult`, and read `searchResult.entities` instead of `searchResult.elements`.
 - A parameter or return type declared as `EntityCollection` no longer matches a result — narrow it to `EntitySearchResult`. A type declared as `EntitySearchResult` still matches a `ProductListingResult` or a `ProductReviewResult`.
@@ -1800,7 +1812,40 @@ Orders already saved with such duplicates can still be recalculated, converting 
 The constant was unused.
 Use `'sha256'` directly if you computed the imitation token hash yourself.
 
+## `RecurringDataStruct::getSubscriptionId()` and `getNextSchedule()` removed
+
+`RecurringDataStruct::getSubscriptionId()` and `RecurringDataStruct::getNextSchedule()` were removed.
+Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
+
 # Administration
+
+## Product prices card extension points
+
+The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
+
+Move your extensions as follows:
+
+| Component | Removed | Use instead |
+| --- | --- | --- |
+| `sw-product-price-form` | The whole component | `sw-product-price-card-form` |
+| `sw-product-price-form` | Block `sw_product_price_form` | Block `sw_product_price_card_form` |
+| `sw-product-price-form` | Block `sw_product_price_form_tax_field` | Block `sw_product_price_card_form_tax_field` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_fields` and `sw_product_price_form_price_field` | Blocks `sw_product_price_card_form_tax_field`, `sw_product_price_card_form_display_prices` and `sw_product_price_card_form_purchase_prices` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_link` and `sw_product_price_form_maintain_currencies_link` | Block `sw_product_price_card_form_currency_link` |
+| `sw-product-price-form` | Block `sw_product_price_form_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` of `sw-product-detail-base` |
+| `sw-product-price-form` | Block `sw_product_price_form_maintain_currencies_modal` | Block `sw_product_price_card_form_maintain_currencies_modal` |
+| `sw-product-price-form` | Computed `prices` and `parentPrices` | `product.price`, `product.purchasePrices`, `parentProduct.price` and `parentProduct.purchasePrices`, or `displayPrices` for the effective display prices |
+| `sw-product-price-form` | Method `removePriceInheritation()` | `copyDefaultPrice(prices)` or `copyDefaultPurchasePrice(prices)` |
+| `sw-product-price-form` | Method `inheritationCheckFunction()` | `isPriceInherited(prices)` |
+| `sw-product-price-form` | CSS classes `sw-product-price-form__*` | CSS classes `sw-product-price-card-form__*` |
+| `sw-product-detail-base` | Block `sw_product_detail_base_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` |
+| `sw-list-price-field` | Props `purchasePrices` and `hidePurchasePrices`, blocks `sw_product_price_form_purchase_price_field` and `sw_product_price_form_purchase_price_field_content` | A separate `sw-purchase-price-field` |
+| `sw-product-detail` | Method `getDefaultPurchasePrices()` | Nothing, products without purchase prices keep `purchasePrices` as `null`; set a default yourself if you need one |
+| `sw-product-detail` | Method `syncVariantPriceInheritance()` | Nothing, display and purchase prices of a variant inherit independently; move load-time customizations to `loadProduct()` |
+
+The price sections of `sw-product-price-card-form` bind a single price array to their inheritance wrapper.
+In a slot override, `currentValue` is that array instead of an object with `price` and `purchasePrices`.
 
 ## Jest helper `test/_helper_/majorFeatureFlags` removed
 
@@ -2065,6 +2110,14 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Address and canonical variant selects based on `sw-entity-single-select`
+
+The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.
+The members that loaded the options for the old `sw-single-select` were removed.
+Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
+The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
+Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
 
 ## Product indexing members removed from `sw-category-tree`
 
@@ -3833,6 +3886,11 @@ Catch `AppException` and check the error codes `FRAMEWORK__APP_CMS_BLOCK_FILE_MI
 ## Old shop ID format no longer read
 
 The system config key `core.app.shopId` is no longer read, read the shop ID from `core.app.shopIdV2` instead.
+
+## `subscriptionId` and `nextSchedule` removed from the payment payload
+
+The `recurring` object of the payment payload no longer contains `subscriptionId` and `nextSchedule`.
+Use its `subscriptionIds` field instead of `subscriptionId`, and load the subscriptions by these IDs when you need their schedule.
 
 </details>
 

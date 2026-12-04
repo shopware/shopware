@@ -100,6 +100,7 @@ use Shopware\Core\Content\Product\PropertyGroupSorter;
 use Shopware\Core\Content\Product\SalesChannel\CrossSelling\ProductCrossSellingRoute;
 use Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
+use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorMemo;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
 use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FindProductVariantRoute;
@@ -838,10 +839,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CompressedCriteriaDecoder::class),
         ]);
 
+    $services->set(ProductConfiguratorMemo::class)
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set(ProductConfiguratorLoader::class)
         ->args([
             service(AvailableCombinationLoader::class),
             service('property_group_option.repository'),
+            service(ProductConfiguratorMemo::class),
         ]);
 
     $services->set(AvailableCombinationLoader::class)

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaI
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 #[Package('inventory')]
@@ -25,7 +26,8 @@ class ProductConfiguratorLoader
      */
     public function __construct(
         private readonly AbstractAvailableCombinationLoader $combinationLoader,
-        private readonly EntityRepository $optionRepository
+        private readonly EntityRepository $optionRepository,
+        private readonly ProductConfiguratorMemo $memo
     ) {
     }
 
@@ -41,11 +43,30 @@ class ProductConfiguratorLoader
             return new PropertyGroupCollection();
         }
 
-        return $this->loadFromCombinations(
+        $key = Hasher::hash([
+            $parentId,
+            $product->getOptionIds(),
+            $product->getVariantListingConfig()?->getConfiguratorGroupConfig(),
+            $context->getSalesChannelId(),
+            $context->getRuleIds(),
+            $context->getLanguageIdChain(),
+            $context->getVersionId(),
+        ]);
+
+        $loaded = $this->memo->get($key);
+        if ($loaded !== null) {
+            return $loaded;
+        }
+
+        $groups = $this->loadFromCombinations(
             $product,
             $this->combinationLoader->loadCombinations($parentId, $context),
             $context
         );
+
+        $this->memo->set($key, $groups);
+
+        return $groups;
     }
 
     /**

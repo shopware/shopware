@@ -121,9 +121,9 @@ In the example, the copy stores one row like this per app in its own database:
 
 ### Handing it over
 
-On the copy, `app:secret:recover --list <app-name>` prints every secret the copy holds for that app, newest first, with their ShopId and expiry.
-`app:secret:recover --start <app-name>` prints only the ones production needs, as JSON.
-With `--all` instead of `<app-name>`, it does this for every app at once, so the JSON names the app for each secret.
+On the copy, `app:secret:recover --list --app=<app-name>` prints every secret the copy holds for that app, newest first, with their ShopId and expiry.
+`app:secret:recover --start --app=<app-name>` prints only the ones production needs, as JSON.
+With `--all` instead of `--app`, it does this for every app at once, so the JSON names the app for each secret.
 Which secret that is depends on what happened on the copy:
 
 - If the copy never registered again, it still has production's secret, copied over with the database.

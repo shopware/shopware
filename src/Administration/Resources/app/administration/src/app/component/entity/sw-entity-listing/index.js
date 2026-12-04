@@ -41,6 +41,18 @@ export default {
         },
 
         /**
+         * The page's deletion host, see `useDeletionHost()`. With it, single and bulk deletion run
+         * through the host so plugins can hook in; without it, the listing deletes directly.
+         *
+         * @experimental stableVersion:v6.9.0 feature:ADMIN_COMPOSITION_API_EXTENSION_SYSTEM
+         */
+        deletion: {
+            type: Object,
+            required: false,
+            default: null,
+        },
+
+        /**
          * @deprecated tag:v6.8.0 - Use `dataSource` prop instead to align with parent component
          * The `items` prop will be removed in v6.8.0. Please use `dataSource` instead.
          */
@@ -227,8 +239,21 @@ export default {
             this.$emit('update-records', result);
         },
 
-        deleteItem(id) {
+        async deleteItem(id) {
             this.deleteId = null;
+
+            if (this.deletion) {
+                const report = await this.runDeletion([id]);
+
+                if (report.status === 'success') {
+                    this.finishDeletion(report);
+                    this.$emit('delete-item-finish', id);
+                } else if (report.status === 'error') {
+                    this.$emit('delete-item-failed', { id, errorResponse: report.error });
+                }
+
+                return;
+            }
 
             // send delete request to the server, immediately
             return this.repository
@@ -243,12 +268,35 @@ export default {
                 });
         },
 
-        deleteItems() {
+        async deleteItems() {
             this.isBulkLoading = true;
 
             let selectedIds = null;
 
             selectedIds = Object.keys(this.selection);
+
+            if (this.deletion) {
+                const report = await this.runDeletion(selectedIds);
+
+                if (report.status === 'error') {
+                    this.$emit('delete-items-failed', { selectedIds: report.request.ids, errorResponse: report.error });
+                }
+
+                this.finishDeletion(report);
+                this.isBulkLoading = false;
+                this.showBulkDeleteModal = false;
+
+                if (report.status !== 'stopped') {
+                    this.$emit('items-delete-finish');
+                }
+
+                // A failed run refreshes nothing on its own, but some records may be gone.
+                if (report.status === 'error') {
+                    await this.doSearch();
+                }
+
+                return;
+            }
 
             return this.repository
                 .syncDeleted(selectedIds, this.internalDataSource.context)
@@ -262,6 +310,21 @@ export default {
                     });
                     return this.deleteItemsFinish();
                 });
+        },
+
+        runDeletion(ids) {
+            return this.deletion.run(
+                { ids },
+                {
+                    refresh: () => this.doSearch(),
+                },
+            );
+        },
+
+        finishDeletion(report) {
+            if (report.status === 'success' && !report.outcome.keepSelection) {
+                this.resetSelection();
+            }
         },
 
         deleteItemsFinish() {

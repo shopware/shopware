@@ -15,6 +15,7 @@ function buildCriteria(overrides = {}) {
         sortDirection: 'ASC',
         naturalSorting: false,
         filterCriteria: [],
+        productListing: { criteria: { apply: (criteria) => criteria } },
         ...overrides,
     });
 }

@@ -106,11 +106,6 @@ export default Shopware.Component.wrapComponentConfig({
         fileName(): string {
             return this.file ? `${this.file.fileName}.${this.file.fileExtension}` : '';
         },
-
-        // The only caption of a video is always its default
-        canChangeDefault(): boolean {
-            return this.otherCaptions.length > 0;
-        },
     },
 
     methods: {

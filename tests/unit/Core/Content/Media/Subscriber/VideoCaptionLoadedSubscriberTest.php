@@ -13,6 +13,8 @@ use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -23,12 +25,38 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(VideoCaptionLoadedSubscriber::class)]
 class VideoCaptionLoadedSubscriberTest extends TestCase
 {
-    public function testSubscribesToMediaLoaded(): void
+    public function testSubscribesToFullyAndPartiallyLoadedMedia(): void
     {
         static::assertSame(
-            [MediaEvents::MEDIA_LOADED_EVENT => 'addVideoCaptionsExtension'],
+            [
+                MediaEvents::MEDIA_LOADED_EVENT => 'addVideoCaptionsExtension',
+                'media.partial_loaded' => 'addVideoCaptionsExtension',
+            ],
             VideoCaptionLoadedSubscriber::getSubscribedEvents()
         );
+    }
+
+    public function testAddsCaptionsToPartiallyLoadedVideos(): void
+    {
+        $video = new PartialEntity();
+        $video->assign([
+            'id' => 'video',
+            'metaData' => ['video' => ['captions' => [['mediaId' => 'en-file', 'language' => 'en', 'default' => true]]]],
+        ]);
+        $withoutMetaData = new PartialEntity();
+        $withoutMetaData->assign(['id' => 'other-video']);
+        $englishFile = $this->media('en-file');
+
+        $repository = new StaticEntityRepository([new MediaCollection([$englishFile])]);
+
+        (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
+            new PartialEntityLoadedEvent(new MediaDefinition(), [$video, $withoutMetaData], Context::createDefaultContext())
+        );
+
+        $captions = $video->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
+        static::assertInstanceOf(VideoCaptionCollection::class, $captions);
+        static::assertSame($englishFile, $captions->first()?->media);
+        static::assertFalse($withoutMetaData->hasExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME));
     }
 
     public function testAddsCaptionsWithTheirFilesToTheVideo(): void

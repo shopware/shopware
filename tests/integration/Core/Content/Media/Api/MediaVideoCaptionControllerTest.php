@@ -107,7 +107,7 @@ class MediaVideoCaptionControllerTest extends TestCase
 
         // Not assertSame: MySQL returns the keys of a JSON object in its own order
         static::assertEquals([
-            ['mediaId' => $german, 'language' => 'de', 'label' => null, 'default' => true],
+            ['mediaId' => $german, 'language' => 'de', 'label' => null, 'default' => false],
         ], $this->getMedia($video)->getMetaData()['video']['captions'] ?? null);
 
         $this->mediaRepository->delete([['id' => $german]], $this->context);

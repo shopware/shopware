@@ -70,6 +70,7 @@ final class SrtToWebVttConverter
 
     /**
      * Keeps the bold, italic and underline tags both formats share and drops SubRip-only markup.
+     * Every other `&`, `<` and `>` is escaped, because WebVTT reads them as markup and `-->` as a cue timing.
      *
      * @param list<string> $lines
      */
@@ -78,6 +79,9 @@ final class SrtToWebVttConverter
         $text = implode("\n", array_map(trim(...), $lines));
         $text = preg_replace('/\{\\\\[^}]*\}/', '', $text) ?? $text;
         $text = preg_replace('#</?font[^>]*>#i', '', $text) ?? $text;
+        $text = str_replace('&', '&amp;', $text);
+        $text = preg_replace('#<(?!/?[biu]>)#i', '&lt;', $text) ?? $text;
+        $text = preg_replace('#(?<!<[biu])(?<!</[biu])>#i', '&gt;', $text) ?? $text;
 
         return trim($text);
     }

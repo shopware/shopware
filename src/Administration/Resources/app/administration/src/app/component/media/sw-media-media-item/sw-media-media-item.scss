@@ -49,7 +49,13 @@
         line-height: 1;
     }
 
-    .sw-media-base-item.is--list .sw-media-media-item__caption-mark {
+    .sw-media-media-item__caption-mark.is--inline {
+        position: static;
+        margin-left: var(--scale-size-4);
+        vertical-align: middle;
+    }
+
+    &.is--list .sw-media-base-item__preview-container .sw-media-media-item__caption-mark {
         display: none;
     }
 }

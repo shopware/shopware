@@ -8059,6 +8059,7 @@
                 "sw_media_media_item_cover_modal",
                 "sw_media_media_item_delete_modal",
                 "sw_media_media_item_metadata",
+                "sw_media_media_item_metadata_caption_mark",
                 "sw_media_media_item_modal_replace",
                 "sw_media_media_item_move_modal",
                 "sw_media_media_item_name_container",
@@ -8083,7 +8084,8 @@
                 "sw_media_modal_caption_link",
                 "sw_media_modal_caption_link_content",
                 "sw_media_modal_caption_link_convert_confirm",
-                "sw_media_modal_caption_link_footer"
+                "sw_media_modal_caption_link_footer",
+                "sw_media_modal_caption_link_load_more"
             ]
         },
         "sw-media-modal-captions-add": {
@@ -8095,7 +8097,8 @@
                 "sw_media_modal_captions_add_convert_confirm",
                 "sw_media_modal_captions_add_files",
                 "sw_media_modal_captions_add_footer",
-                "sw_media_modal_captions_add_languages"
+                "sw_media_modal_captions_add_languages",
+                "sw_media_modal_captions_add_load_more"
             ]
         },
         "sw-media-modal-delete": {

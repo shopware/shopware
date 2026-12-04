@@ -46,7 +46,13 @@ const LANGUAGE_CODES = (
     'to tr ts tt ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu'
 ).split(' ');
 
-const VIDEO_SEARCH_LIMIT = 500;
+const PAGE_SIZE = 25;
+
+/** @private */
+export type MediaPage = {
+    items: Entity<'media'>[];
+    hasMore: boolean;
+};
 
 /** @private */
 export function isCaptionFile(item?: MediaLike | null): boolean {
@@ -168,6 +174,9 @@ export function parseCaptionCues(source: string): CaptionCue[] {
                     .slice(timingIndex + 1)
                     .join('\n')
                     .replace(/<[^>]*>/g, '')
+                    .replace(/&lt;/g, '<')
+                    .replace(/&gt;/g, '>')
+                    .replace(/&amp;/g, '&')
                     .trim(),
             };
         })
@@ -237,19 +246,33 @@ export function releaseCaptionTracks(tracks: CaptionTrack[]): void {
     tracks.forEach((track) => URL.revokeObjectURL(track.src));
 }
 
-function getVideoRepository() {
+function getMediaRepository() {
     return Shopware.Service('repositoryFactory').create('media');
+}
+
+/** Reads every page of a search whose filters already narrow it down to a few media. */
+async function searchAllPages(criteria: InstanceType<typeof Criteria>): Promise<Entity<'media'>[]> {
+    const media: Entity<'media'>[] = [];
+    let pageSize: number;
+
+    do {
+        const result = await getMediaRepository().search(criteria, Shopware.Context.api);
+
+        media.push(...result);
+        pageSize = result.length;
+        criteria.setPage((criteria.page ?? 1) + 1);
+    } while (pageSize === PAGE_SIZE);
+
+    return media;
 }
 
 /** @private */
 export async function findLinkedVideo(captionMediaId: string): Promise<LinkedVideo | null> {
-    const criteria = new Criteria(1, VIDEO_SEARCH_LIMIT);
+    const criteria = new Criteria(1, PAGE_SIZE);
     criteria.addFilter(Criteria.contains('mimeType', 'video/'));
     criteria.addFilter(Criteria.contains('metaData', captionMediaId));
 
-    const videos = await getVideoRepository().search(criteria, Shopware.Context.api);
-
-    for (const video of videos) {
+    for (const video of await searchAllPages(criteria)) {
         const caption = getVideoCaptions(video).find((entry) => entry.mediaId === captionMediaId);
 
         if (caption) {
@@ -260,46 +283,158 @@ export async function findLinkedVideo(captionMediaId: string): Promise<LinkedVid
     return null;
 }
 
-/** @private */
-export async function findLinkedCaptionIds(): Promise<Set<string>> {
-    const criteria = new Criteria(1, VIDEO_SEARCH_LIMIT);
-    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
-    criteria.addFilter(Criteria.contains('metaData', 'captions'));
-
-    const videos = await getVideoRepository().search(criteria, Shopware.Context.api);
+/**
+ * Returns which of the given media are linked to a video as caption files.
+ *
+ * @private
+ */
+export async function findLinkedCaptionIds(mediaIds: string[]): Promise<Set<string>> {
     const linkedIds = new Set<string>();
 
-    videos.forEach((video) => {
-        getVideoCaptions(video).forEach((caption) => linkedIds.add(caption.mediaId));
+    if (mediaIds.length === 0) {
+        return linkedIds;
+    }
+
+    const criteria = new Criteria(1, PAGE_SIZE);
+    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(
+        Criteria.multi(
+            'OR',
+            mediaIds.map((mediaId) => Criteria.contains('metaData', mediaId)),
+        ),
+    );
+
+    (await searchAllPages(criteria)).forEach((video) => {
+        getVideoCaptions(video)
+            .filter((caption) => mediaIds.includes(caption.mediaId))
+            .forEach((caption) => linkedIds.add(caption.mediaId));
     });
 
     return linkedIds;
 }
 
 /**
- * Folder paths like "Media › Product Media › Videos" by folder id, `null` is the root.
+ * One page of the videos whose file name contains the term, sorted by name.
  *
  * @private
  */
-export async function loadFolderPaths(rootName: string): Promise<Map<string | null, string>> {
-    const criteria = new Criteria(1, VIDEO_SEARCH_LIMIT);
-    const folders = await Shopware.Service('repositoryFactory')
-        .create('media_folder')
-        .search(criteria, Shopware.Context.api);
+export async function searchVideos(term: string, page: number): Promise<MediaPage> {
+    const criteria = new Criteria(page, PAGE_SIZE);
+    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addSorting(Criteria.sort('fileName', 'ASC'));
 
-    const byId = new Map(folders.map((folder) => [folder.id as string, folder]));
+    if (term !== '') {
+        criteria.addFilter(Criteria.contains('fileName', term));
+    }
+
+    const videos = await getMediaRepository().search(criteria, Shopware.Context.api);
+
+    return { items: [...videos], hasMore: videos.length === PAGE_SIZE };
+}
+
+/**
+ * The videos a caption file is named after, like "tent-setup-guide" for "tent-setup-guide.de".
+ *
+ * @private
+ */
+export async function findVideosNamedLike(captionFileName: string): Promise<Entity<'media'>[]> {
+    const candidates = [...captionFileName.matchAll(/[._-]/g)].map((separator) => {
+        return captionFileName.slice(0, separator.index);
+    });
+
+    if (captionFileName !== '') {
+        candidates.push(captionFileName);
+    }
+
+    if (candidates.length === 0) {
+        return [];
+    }
+
+    const criteria = new Criteria(1, PAGE_SIZE);
+    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(Criteria.equalsAny('fileName', candidates));
+    criteria.addSorting(Criteria.sort('fileName', 'ASC'));
+
+    return [...(await getMediaRepository().search(criteria, Shopware.Context.api))];
+}
+
+/**
+ * One page of the caption files that are not linked to a video yet, sorted by name.
+ * A page can hold fewer files than were read, because linked files are left out. `hasLinked` tells if any were.
+ *
+ * @private
+ */
+export async function searchUnlinkedCaptionFiles(options: {
+    extensions: string[];
+    page: number;
+    term?: string;
+    namePrefix?: string;
+}): Promise<MediaPage & { hasLinked: boolean }> {
+    const criteria = new Criteria(options.page, PAGE_SIZE);
+    criteria.addFilter(Criteria.equalsAny('fileExtension', options.extensions));
+    criteria.addSorting(Criteria.sort('fileName', 'ASC'));
+
+    if (options.term) {
+        criteria.addFilter(Criteria.contains('fileName', options.term));
+    }
+
+    if (options.namePrefix) {
+        criteria.addFilter(Criteria.prefix('fileName', options.namePrefix));
+    }
+
+    const files = await getMediaRepository().search(criteria, Shopware.Context.api);
+    const linkedIds = await findLinkedCaptionIds(files.map((file) => file.id));
+
+    return {
+        items: files.filter((file) => !linkedIds.has(file.id)),
+        hasMore: files.length === PAGE_SIZE,
+        hasLinked: linkedIds.size > 0,
+    };
+}
+
+/**
+ * Folder paths like "Media › Product Media › Videos" by folder id, `null` is the root.
+ * Only reads the given folders and their parents.
+ *
+ * @private
+ */
+export async function loadFolderPaths(
+    folderIds: Array<string | null | undefined>,
+    rootName: string,
+): Promise<Map<string | null, string>> {
+    const repository = Shopware.Service('repositoryFactory').create('media_folder');
+    const byId = new Map<string, Entity<'media_folder'>>();
+    const requestedIds = [...new Set(folderIds.filter((id): id is string => !!id))];
+    let missingIds = requestedIds;
+
+    while (missingIds.length > 0) {
+        const criteria = new Criteria(1, missingIds.length);
+        criteria.setIds(missingIds);
+
+        const folders = await repository.search(criteria, Shopware.Context.api);
+
+        folders.forEach((folder) => byId.set(folder.id, folder));
+        missingIds = [
+            ...new Set(
+                folders
+                    .map((folder): string | null | undefined => folder.parentId)
+                    .filter((id): id is string => !!id && !byId.has(id)),
+            ),
+        ];
+    }
+
     const paths = new Map<string | null, string>([[null, rootName]]);
 
-    folders.forEach((folder) => {
+    requestedIds.forEach((folderId) => {
         const names: string[] = [];
-        let current: typeof folder | undefined = folder;
+        let current = byId.get(folderId);
 
         while (current && names.length < 20) {
             names.unshift(current.name ?? '');
             current = current.parentId ? byId.get(current.parentId) : undefined;
         }
 
-        paths.set(folder.id, [rootName, ...names].join(' › '));
+        paths.set(folderId, [rootName, ...names].join(' › '));
     });
 
     return paths;

@@ -39,13 +39,17 @@ function translate(key: string, values?: Record<string, unknown>): string {
     return values ? `${key} ${JSON.stringify(values)}` : key;
 }
 
-async function createWrapper({ canEdit = true } = {}) {
+async function createWrapper({
+    canEdit = true,
+    privileges = ['media.editor', 'media.creator'],
+    fileExtension = 'vtt',
+} = {}) {
     const wrapper = mount(await wrapTestComponent('sw-media-quickinfo-caption-link', { sync: true }), {
-        props: { item: { id: 'fr-file', fileName: 'tent-setup-guide.fr', fileExtension: 'vtt' } as never, editable: true },
+        props: { item: { id: 'fr-file', fileName: 'tent-setup-guide.fr', fileExtension } as never, editable: true },
         global: {
             mocks: { $t: translate },
             directives: { tooltip: {} },
-            provide: { acl: { can: () => canEdit } },
+            provide: { acl: { can: (privilege: string) => canEdit && privileges.includes(privilege) } },
             stubs: {
                 'sw-media-collapse': { template: '<section><slot name="content" /></section>' },
                 'router-link': { props: ['to'], template: '<a class="router-link"><slot /></a>' },
@@ -112,7 +116,7 @@ describe('module/sw-media/component/sidebar/sw-media-quickinfo-caption-link', ()
         await wrapper.find('.sw-media-quickinfo-caption-link__select').trigger('click');
 
         jest.mocked(findLinkedVideo).mockResolvedValueOnce(linked as never);
-        wrapper.getComponent<StubComponent>('.link-modal').vm.$emit('caption-linked');
+        wrapper.getComponent<StubComponent>('.link-modal').vm.$emit('caption-linked', 'fr-file');
         await flushPromises();
 
         expect(wrapper.find('.link-modal').exists()).toBe(false);
@@ -120,8 +124,85 @@ describe('module/sw-media/component/sidebar/sw-media-quickinfo-caption-link', ()
         expect(wrapper.emitted('link-change')).toEqual([[false], [true]]);
     });
 
-    /** @characterization */
-    it('should unlink the file from its video and pass the default on', async () => {
+    /**
+     * A SubRip file is linked as a WebVTT copy, so the sidebar kept showing the unlinked SubRip file.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785462512
+     */
+    it('should show the WebVTT copy in the media library after a SubRip file was linked', async () => {
+        const emit = jest.spyOn(Shopware.Utils.EventBus, 'emit');
+        const wrapper = await createWrapper({ fileExtension: 'srt' });
+
+        await wrapper.find('.sw-media-quickinfo-caption-link__select').trigger('click');
+        wrapper.getComponent<StubComponent>('.link-modal').vm.$emit('caption-linked', 'converted-file');
+        await flushPromises();
+
+        expect(wrapper.find('.link-modal').exists()).toBe(false);
+        expect(emit).toHaveBeenCalledWith('sw-media-library-item-created', 'converted-file');
+        expect(findLinkedVideo).toHaveBeenCalledTimes(1);
+
+        emit.mockRestore();
+    });
+
+    /**
+     * Linking a SubRip file stores a WebVTT copy, which needs the privilege to create media.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785860444
+     */
+    it('should not offer to link a SubRip file without the privilege to create media', async () => {
+        const subRip = await createWrapper({ privileges: ['media.editor'], fileExtension: 'srt' });
+        const webVtt = await createWrapper({ privileges: ['media.editor'] });
+
+        expect(subRip.find('.sw-media-quickinfo-caption-link__select').attributes('disabled')).toBeDefined();
+        expect(webVtt.find('.sw-media-quickinfo-caption-link__select').attributes('disabled')).toBeUndefined();
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785331151
+     */
+    it('should not keep showing the video of the previous file when loading fails', async () => {
+        jest.mocked(findLinkedVideo).mockResolvedValueOnce(linked as never);
+
+        const wrapper = await createWrapper();
+
+        jest.mocked(findLinkedVideo).mockRejectedValueOnce(new Error('failed'));
+        await wrapper.setProps({ item: { id: 'other-file', fileName: 'other', fileExtension: 'vtt' } } as never);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-quickinfo-caption-link__row').exists()).toBe(false);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785368326
+     */
+    it('should stay loading until the link of the selected file is loaded', async () => {
+        let resolveFirst: (value: null) => void = () => {};
+
+        jest.mocked(findLinkedVideo).mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolveFirst = resolve;
+            }) as never,
+        );
+
+        const wrapper = await createWrapper();
+
+        jest.mocked(findLinkedVideo).mockReturnValueOnce(new Promise(() => {}) as never);
+        await wrapper.setProps({ item: { id: 'other-file', fileName: 'other', fileExtension: 'vtt' } } as never);
+
+        resolveFirst(null);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-quickinfo-caption-link__select').attributes('disabled')).toBeDefined();
+    });
+
+    /**
+     * A default caption switches captions on when the video starts, which is the decision of the merchant.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4786175850
+     */
+    it('should unlink the file from its video without passing the default on', async () => {
         jest.mocked(findLinkedVideo).mockResolvedValueOnce(linked as never);
 
         const wrapper = await createWrapper();
@@ -129,7 +210,7 @@ describe('module/sw-media/component/sidebar/sw-media-quickinfo-caption-link', ()
         await wrapper.find('.sw-media-quickinfo-caption-link__unlink').trigger('click');
         await flushPromises();
 
-        expect(saveVideoCaptions).toHaveBeenCalledWith('video', [{ ...german, default: true }]);
+        expect(saveVideoCaptions).toHaveBeenCalledWith('video', [german]);
         expect(notifySuccess).toHaveBeenCalledWith({
             message: 'sw-media.captions.notificationUnlinkedFromVideo {"language":"French","video":"tent-setup-guide.mp4"}',
         });

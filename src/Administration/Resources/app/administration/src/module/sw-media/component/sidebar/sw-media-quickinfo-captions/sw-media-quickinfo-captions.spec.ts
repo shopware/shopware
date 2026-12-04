@@ -117,8 +117,12 @@ describe('module/sw-media/component/sidebar/sw-media-quickinfo-captions', () => 
         expect(modal.props('file')).toEqual(files[0]);
     });
 
-    /** @characterization */
-    it('should pass the default on when the default caption is unlinked', async () => {
+    /**
+     * A default caption switches captions on when the video starts, which is the decision of the merchant.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4786175850
+     */
+    it('should not pass the default on when the default caption is unlinked', async () => {
         const wrapper = await createWrapper([
             { mediaId: 'en-file', language: 'en', label: null, default: true },
             { mediaId: 'de-file', language: 'de', label: null, default: false },
@@ -128,11 +132,41 @@ describe('module/sw-media/component/sidebar/sw-media-quickinfo-captions', () => 
         await flushPromises();
 
         expect(saveVideoCaptions).toHaveBeenCalledWith('video', [
-            { mediaId: 'de-file', language: 'de', label: null, default: true },
+            { mediaId: 'de-file', language: 'de', label: null, default: false },
         ]);
         expect(notifySuccess).toHaveBeenCalledWith({
             message: 'sw-media.captions.notificationUnlinked {"language":"English"}',
         });
+    });
+
+    /**
+     * Unlinking a second caption before the video was reloaded saved the outdated list,
+     * which linked the first caption again.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785608759
+     */
+    it('should block changes until the saved video is reloaded', async () => {
+        const german = { mediaId: 'de-file', language: 'de', label: null, default: false };
+        const wrapper = await createWrapper([{ mediaId: 'en-file', language: 'en', label: null, default: false }, german]);
+
+        Shopware.Utils.EventBus.emit('sw-media-library-item-updated', 'video' as never);
+        await flushPromises();
+
+        const unlinkButtons = wrapper.findAll('.sw-media-quickinfo-captions__unlink');
+
+        expect(unlinkButtons.every((button) => button.attributes('disabled') !== undefined)).toBe(true);
+        expect(wrapper.find('.sw-media-quickinfo-captions__add').attributes('disabled')).toBeDefined();
+
+        await unlinkButtons[1].trigger('click');
+        await flushPromises();
+
+        expect(saveVideoCaptions).not.toHaveBeenCalled();
+
+        await wrapper.setProps({ item: createVideo([german]) } as never);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-media-quickinfo-captions__unlink').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('.sw-media-quickinfo-captions__add').attributes('disabled')).toBeUndefined();
     });
 
     /** @characterization */

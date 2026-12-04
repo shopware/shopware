@@ -48,6 +48,16 @@ class SrtToWebVttConverterTest extends TestCase
         );
     }
 
+    public function testEscapesCharactersWebVttReadsAsMarkup(): void
+    {
+        $srt = "1\n00:00:01,000 --> 00:00:02,000\nTom & Jerry: 3 < 5\nsee a --> <b>b</b>\n";
+
+        static::assertSame(
+            "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nTom &amp; Jerry: 3 &lt; 5\nsee a --&gt; <b>b</b>\n",
+            (new SrtToWebVttConverter())->convert($srt),
+        );
+    }
+
     public function testSkipsBlocksWithoutTimingOrText(): void
     {
         $srt = "Subtitles by someone\n\n1\n00:00:01,000 --> 00:00:02,000\n\n\n2\n00:00:03,000 --> 00:00:04,000\nKept\n";

@@ -13,12 +13,17 @@ import {
     isCaptionFile,
     isSubRipFile,
     loadFolderPaths,
+    findVideosNamedLike,
     parseCaptionCues,
     saveVideoCaptions,
+    searchUnlinkedCaptionFiles,
+    searchVideos,
     sortVideoCaptions,
 } from './video-caption.service';
 
-const search = jest.fn();
+type SearchedCriteria = { page: number; limit: number; filters: unknown[]; ids: string[] };
+
+const search = jest.fn<Promise<unknown[]>, [SearchedCriteria]>();
 const assignVideoCaptions = jest.fn(() => Promise.resolve());
 const convertCaptionFile = jest.fn();
 
@@ -157,6 +162,13 @@ describe('src/app/service/video-caption.service', () => {
     });
 
     /** @characterization */
+    it('should show escaped characters of a cue as text', () => {
+        const cues = parseCaptionCues('WEBVTT\n\n00:00.000 --> 00:02.000\n<i>Tom</i> &amp; Jerry: 3 &lt; 5, a --&gt; b');
+
+        expect(cues[0].text).toBe('Tom & Jerry: 3 < 5, a --> b');
+    });
+
+    /** @characterization */
     it('should drop cues with unreadable timestamps', () => {
         expect(parseCaptionCues('NOT A WEBVTT HEADER\n\n00:00:xx.000 --> nope\nBroken cue')).toEqual([]);
         expect(parseCaptionCues('')).toEqual([]);
@@ -200,29 +212,105 @@ describe('src/app/service/video-caption.service', () => {
     });
 
     /** @characterization */
-    it('should collect the ids of all linked caption files', async () => {
+    it('should tell which of the given media are linked as caption files', async () => {
         search.mockResolvedValue([
             video('first', [
                 { mediaId: 'en-file', language: 'en' },
                 { mediaId: 'de-file', language: 'de' },
             ]),
-            video('second', [{ mediaId: 'fr-file', language: 'fr' }]),
+            { id: 'cover-only', mimeType: 'video/mp4', metaData: { video: { coverMediaId: 'fr-file' } } },
         ]);
 
-        await expect(findLinkedCaptionIds()).resolves.toEqual(new Set(['en-file', 'de-file', 'fr-file']));
+        await expect(findLinkedCaptionIds(['en-file', 'fr-file'])).resolves.toEqual(new Set(['en-file']));
+        await expect(findLinkedCaptionIds([])).resolves.toEqual(new Set());
+        expect(search).toHaveBeenCalledTimes(1);
     });
 
-    /** @characterization */
-    it('should build folder paths from the root down', async () => {
-        search.mockResolvedValue([
-            { id: 'product', name: 'Product Media', parentId: null },
-            { id: 'videos', name: 'Videos', parentId: 'product' },
-        ]);
+    /**
+     * Videos, caption files and folders are searched and paged on the server instead of loading a fixed number.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785250008
+     */
+    describe('searching on the server', () => {
+        /** @behavior */
+        it('should read every page of the videos that mention a caption file', async () => {
+            const page = Array.from({ length: 25 }, (_, index) => video(`other-${index}`, []));
+            const linkedVideo = video('linked', [{ mediaId: 'en-file', language: 'en' }]);
 
-        const paths = await loadFolderPaths('Media');
+            search.mockResolvedValueOnce(page).mockResolvedValueOnce([linkedVideo]);
 
-        expect(paths.get(null)).toBe('Media');
-        expect(paths.get('product')).toBe('Media › Product Media');
-        expect(paths.get('videos')).toBe('Media › Product Media › Videos');
+            await expect(findLinkedVideo('en-file')).resolves.toEqual(expect.objectContaining({ video: linkedVideo }));
+            expect(search).toHaveBeenCalledTimes(2);
+        });
+
+        /** @behavior */
+        it('should search one page of videos by the term', async () => {
+            const videos = Array.from({ length: 25 }, (_, index) => video(`video-${index}`, []));
+
+            search.mockResolvedValue(videos);
+
+            await expect(searchVideos('tent', 2)).resolves.toEqual({ items: videos, hasMore: true });
+
+            const criteria = search.mock.calls[0][0];
+
+            expect(criteria.page).toBe(2);
+            expect(criteria.limit).toBe(25);
+            expect(criteria.filters).toContainEqual({ type: 'contains', field: 'fileName', value: 'tent' });
+        });
+
+        /** @behavior */
+        it('should find the videos a caption file is named after', async () => {
+            search.mockResolvedValue([]);
+
+            await findVideosNamedLike('tent-setup.de');
+
+            const criteria = search.mock.calls[0][0];
+
+            expect(criteria.filters).toContainEqual({
+                type: 'equalsAny',
+                field: 'fileName',
+                value: 'tent|tent-setup|tent-setup.de',
+            });
+
+            await expect(findVideosNamedLike('')).resolves.toEqual([]);
+            expect(search).toHaveBeenCalledTimes(1);
+        });
+
+        /** @behavior */
+        it('should leave linked files out of a page of caption files', async () => {
+            search
+                .mockResolvedValueOnce([
+                    { id: 'en-file', fileName: 'tent.en', fileExtension: 'vtt' },
+                    { id: 'de-file', fileName: 'tent.de', fileExtension: 'vtt' },
+                ])
+                .mockResolvedValueOnce([video('linked', [{ mediaId: 'en-file', language: 'en' }])]);
+
+            const page = await searchUnlinkedCaptionFiles({ extensions: ['vtt'], page: 1, term: 'tent', namePrefix: 'te' });
+
+            expect(page.items.map((file) => file.id)).toEqual(['de-file']);
+            expect(page.hasMore).toBe(false);
+            expect(page.hasLinked).toBe(true);
+
+            const criteria = search.mock.calls[0][0];
+
+            expect(criteria.filters).toContainEqual({ type: 'equalsAny', field: 'fileExtension', value: 'vtt' });
+            expect(criteria.filters).toContainEqual({ type: 'contains', field: 'fileName', value: 'tent' });
+            expect(criteria.filters).toContainEqual({ type: 'prefix', field: 'fileName', value: 'te' });
+        });
+
+        /** @behavior */
+        it('should build folder paths from the root down and only read the folders it needs', async () => {
+            search
+                .mockResolvedValueOnce([{ id: 'videos', name: 'Videos', parentId: 'product' }])
+                .mockResolvedValueOnce([{ id: 'product', name: 'Product Media', parentId: null }]);
+
+            const paths = await loadFolderPaths(['videos', null, 'videos'], 'Media');
+
+            expect(paths.get(null)).toBe('Media');
+            expect(paths.get('videos')).toBe('Media › Product Media › Videos');
+            expect(search.mock.calls[0][0].ids).toEqual(['videos']);
+            expect(search.mock.calls[1][0].ids).toEqual(['product']);
+            expect(search).toHaveBeenCalledTimes(2);
+        });
     });
 });

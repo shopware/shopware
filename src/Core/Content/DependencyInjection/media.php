@@ -81,6 +81,7 @@ use Shopware\Core\Content\Media\Subscriber\MediaLoadedSubscriber;
 use Shopware\Core\Content\Media\Subscriber\MediaVisibilityRestrictionSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCaptionCleanupSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
+use Shopware\Core\Content\Media\Subscriber\VideoCaptionUnusedMediaSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverCleanupSubscriber;
 use Shopware\Core\Content\Media\Subscriber\VideoCoverLoadedSubscriber;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollectionNormalizer;
@@ -785,6 +786,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(VideoCaptionCleanupSubscriber::class)
         ->args([
             service('media.repository'),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(VideoCaptionUnusedMediaSubscriber::class)
+        ->args([
+            service(Connection::class),
         ])
         ->tag('kernel.event_subscriber');
 

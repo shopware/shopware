@@ -3,7 +3,12 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
-import { convertSubRipFiles, saveVideoCaptions } from 'src/app/service/video-caption.service';
+import {
+    convertSubRipFiles,
+    findVideosNamedLike,
+    saveVideoCaptions,
+    searchVideos,
+} from 'src/app/service/video-caption.service';
 
 type StubComponent = ComponentPublicInstance<Record<string, unknown>>;
 
@@ -19,6 +24,8 @@ jest.mock('src/app/service/video-caption.service', () => ({
     ...jest.requireActual<Record<string, unknown>>('src/app/service/video-caption.service'),
     saveVideoCaptions: jest.fn(() => Promise.resolve()),
     convertSubRipFiles: jest.fn(),
+    searchVideos: jest.fn(),
+    findVideosNamedLike: jest.fn(),
     loadFolderPaths: jest.fn(() => Promise.resolve(new Map<string | null, string>([[null, 'Media']]))),
 }));
 
@@ -100,7 +107,13 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         search.mockReset();
-        search.mockResolvedValue(videos);
+        search.mockResolvedValue([]);
+        jest.mocked(searchVideos).mockImplementation((term: string) => {
+            const items = videos.filter((video) => video.fileName.includes(term));
+
+            return Promise.resolve({ items, hasMore: false } as never);
+        });
+        jest.mocked(findVideosNamedLike).mockResolvedValue([videos[1]] as never);
         Shopware.Store.get('session').currentLocale = 'en-GB';
     });
 
@@ -115,10 +128,13 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
 
     /** @characterization */
     it('should load the cover images of all videos with one search and show them as thumbnails', async () => {
-        search.mockResolvedValueOnce([
-            { ...videos[0], metaData: { video: { coverMediaId: 'coffee-cover' } } },
-            { ...videos[1], metaData: { video: { coverMediaId: 'tent-cover' } } },
-        ]);
+        const tent = { ...videos[1], metaData: { video: { coverMediaId: 'tent-cover' } } };
+
+        jest.mocked(findVideosNamedLike).mockResolvedValue([tent] as never);
+        jest.mocked(searchVideos).mockResolvedValue({
+            items: [{ ...videos[0], metaData: { video: { coverMediaId: 'coffee-cover' } } }, tent],
+            hasMore: false,
+        } as never);
         search.mockResolvedValueOnce([
             { id: 'coffee-cover', url: 'https://shop.test/media/coffee.jpg', thumbnails: [] },
             {
@@ -135,7 +151,7 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
         const wrapper = await createWrapper('tent-setup-guide.de');
         const images = wrapper.findAll('.sw-media-modal-caption-link__thumbnail-image');
 
-        expect(search).toHaveBeenCalledTimes(2);
+        expect(search).toHaveBeenCalledTimes(1);
         // The smallest thumbnail that still covers the tile, or the cover itself without thumbnails
         expect(images.map((image) => image.attributes('src'))).toEqual([
             'https://shop.test/thumbnail/tent_200.jpg',
@@ -154,13 +170,39 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
         expect(thumbnails[0].attributes('preload')).toBe('metadata');
     });
 
-    /** @characterization */
-    it('should filter the videos by the search term', async () => {
+    /**
+     * The videos are searched and paged on the server instead of loading a fixed number of them.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785250008
+     */
+    it('should load the next page of videos on demand', async () => {
+        jest.mocked(searchVideos).mockResolvedValueOnce({ items: [videos[1]], hasMore: true } as never);
+
+        const wrapper = await createWrapper('tent-setup-guide.de');
+
+        expect(videoNames(wrapper)).toEqual(['tent-setup-guide.mp4']);
+
+        jest.mocked(searchVideos).mockResolvedValueOnce({ items: [videos[0]], hasMore: false } as never);
+
+        await wrapper.find('.sw-media-modal-caption-link__load-more').trigger('click');
+        await flushPromises();
+
+        expect(searchVideos).toHaveBeenLastCalledWith('', 2);
+        expect(videoNames(wrapper)).toEqual(['tent-setup-guide.mp4', 'camp-coffee-how-to.mp4']);
+        expect(wrapper.find('.sw-media-modal-caption-link__load-more').exists()).toBe(false);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785250008
+     */
+    it('should search the videos on the server by the search term', async () => {
         const wrapper = await createWrapper('tent-setup-guide.de');
 
         wrapper.getComponent<StubComponent>('.search').vm.$emit('search-term-change', 'coffee');
         await flushPromises();
 
+        expect(searchVideos).toHaveBeenLastCalledWith('coffee', 1);
         expect(videoNames(wrapper)).toEqual(['camp-coffee-how-to.mp4']);
 
         wrapper.getComponent<StubComponent>('.search').vm.$emit('search-term-change', 'unknown');
@@ -187,7 +229,7 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
         expect(notifySuccess).toHaveBeenCalledWith({
             message: 'sw-media.captions.notificationLinked {"language":"German","video":"tent-setup-guide.mp4"}',
         });
-        expect(wrapper.emitted('caption-linked')).toHaveLength(1);
+        expect(wrapper.emitted('caption-linked')).toEqual([['caption-file']]);
     });
 
     /** @characterization */
@@ -203,8 +245,12 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
         expect(wrapper.find('.sw-media-modal-caption-link__confirm').attributes('disabled')).toBeDefined();
     });
 
-    /** @characterization */
-    it('should make the file the default of a video without captions', async () => {
+    /**
+     * A default caption switches captions on when the video starts, which is the decision of the merchant.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4786175850
+     */
+    it('should not make the file the default of a video without captions', async () => {
         const wrapper = await createWrapper('captions-final-v2');
 
         await pickVideo(wrapper, 'camp-coffee-how-to.mp4');
@@ -215,7 +261,7 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
         await flushPromises();
 
         expect(saveVideoCaptions).toHaveBeenCalledWith('coffee', [
-            { mediaId: 'caption-file', language: 'en', label: null, default: true },
+            { mediaId: 'caption-file', language: 'en', label: null, default: false },
         ]);
     });
 
@@ -254,7 +300,7 @@ describe('module/sw-media/component/sw-media-modal-caption-link', () => {
                 { mediaId: 'en-file', language: 'en', label: null, default: true },
                 { mediaId: 'converted-file', language: 'de', label: null, default: false },
             ]);
-            expect(wrapper.emitted('caption-linked')).toHaveLength(1);
+            expect(wrapper.emitted('caption-linked')).toEqual([['converted-file']]);
         });
 
         /** @characterization */

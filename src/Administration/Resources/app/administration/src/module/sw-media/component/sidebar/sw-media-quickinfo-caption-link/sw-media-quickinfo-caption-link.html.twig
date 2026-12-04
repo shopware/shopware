@@ -47,11 +47,11 @@
         {% block sw_media_quickinfo_caption_link_select %}
         <mt-button
             v-else-if="editable"
-            v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: acl.can('media.editor'), showOnDisabledElements: true }"
+            v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: canLink, showOnDisabledElements: true }"
             class="sw-media-quickinfo-caption-link__select"
             variant="secondary"
             size="small"
-            :disabled="isLoading || !acl.can('media.editor')"
+            :disabled="isLoading || !canLink"
             @click="openLinkModal"
         >
             <template #iconFront>

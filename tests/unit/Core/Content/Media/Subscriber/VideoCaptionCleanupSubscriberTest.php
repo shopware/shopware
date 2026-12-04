@@ -39,7 +39,7 @@ class VideoCaptionCleanupSubscriberTest extends TestCase
         );
     }
 
-    public function testRemovesDeletedCaptionFileAndPassesTheDefaultOn(): void
+    public function testRemovesDeletedCaptionFileWithoutPassingTheDefaultOn(): void
     {
         $repository = new StaticEntityRepository([
             new MediaCollection([$this->video([
@@ -63,7 +63,7 @@ class VideoCaptionCleanupSubscriberTest extends TestCase
                 'video' => [
                     'coverMediaId' => 'cover',
                     'captions' => [
-                        ['mediaId' => self::GERMAN_FILE_ID, 'language' => 'de', 'label' => 'Deutsch', 'default' => true],
+                        ['mediaId' => self::GERMAN_FILE_ID, 'language' => 'de', 'label' => 'Deutsch', 'default' => false],
                     ],
                 ],
             ],

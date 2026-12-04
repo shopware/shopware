@@ -885,7 +885,7 @@
                     "Asset Management"
                 ],
                 "summary": "Set the caption files of a video",
-                "description": "Replaces the caption files (WebVTT) linked to a video media entity. An empty list removes all captions. Every caption file needs its own language and can only be linked to one video. Exactly one caption is the default: the first one marked as `default`, otherwise the first of the list.",
+                "description": "Replaces the caption files (WebVTT) linked to a video media entity. An empty list removes all captions. Every caption file needs its own language and can only be linked to one video. At most one caption is the default: the first one marked as `default`. Without a default, players start with captions switched off.",
                 "operationId": "assignVideoCaptions",
                 "parameters": [
                     {

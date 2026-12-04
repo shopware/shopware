@@ -38,6 +38,7 @@ async function createWrapper(mediaServiceFunctions = {}, props = {}) {
                     template: `
                     <div class="sw-media-base-item">
                         <slot name="preview" v-bind="{ item }"></slot>
+                        <slot name="metadata" v-bind="{ item }"></slot>
                         <slot name="context-menu" v-bind="{ item, allowEdit, allowDelete }"></slot>
                         <slot></slot>
                     </div>`,
@@ -249,6 +250,29 @@ describe('components/media/sw-media-media-item', () => {
         );
 
         const mark = wrapper.find('.sw-media-media-item__caption-mark');
+
+        expect(mark.text()).toBe('CC');
+        expect(mark.attributes('aria-label')).toBe('global.sw-media-media-item.tooltipCaptions');
+    });
+
+    /**
+     * The list view has no room for the mark on the preview, so it stands next to the file size.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785060630
+     */
+    it('should repeat the caption mark in the meta data the list view shows', async () => {
+        const wrapper = await createWrapper(
+            {},
+            {
+                item: {
+                    mimeType: 'video/mp4',
+                    fileSize: 1024,
+                    metaData: { video: { captions: [{ mediaId: 'en-file', language: 'en', label: null, default: false }] } },
+                },
+            },
+        );
+
+        const mark = wrapper.find('.sw-media-media-item__metadata .sw-media-media-item__caption-mark.is--inline');
 
         expect(mark.text()).toBe('CC');
         expect(mark.attributes('aria-label')).toBe('global.sw-media-media-item.tooltipCaptions');

@@ -15,7 +15,7 @@ async function createWrapper() {
         global: {
             mocks: { $t: translate },
             provide: { mediaService: { getVideoCaptionFile } },
-            stubs: { 'sw-loader': true },
+            stubs: { 'mt-loader': true },
         },
     });
 

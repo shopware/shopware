@@ -28,6 +28,7 @@ data
 
 computed
   canEdit: boolean  [private]
+  canLink: boolean  [private]
   languageName: string  [private]
   locale: string  [private]
   videoName: string  [private]
@@ -38,7 +39,7 @@ methods
   closeLinkModal(): void  [private]
   createdComponent(): void  [private]
   loadLinkedVideo(): Promise<void>  [private]
-  onLinked(): void  [private]
+  onLinked(captionMediaId: string): void  [private]
   onUnlink(): Promise<void>  [private]
   openLinkModal(): void  [private]
 

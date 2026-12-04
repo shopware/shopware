@@ -24,11 +24,15 @@ emits
 data
   coverUrls: any  [private]
   folderPaths: any  [private]
+  hasMore: any  [private]
   isLoading: any  [private]
+  isLoadingMore: any  [private]
   isSaving: any  [private]
   language: any  [private]
-  selectedVideoId: any  [private]
+  page: any  [private]
+  selectedVideo: any  [private]
   showConvertConfirm: any  [private]
+  suggestedVideos: any  [private]
   term: any  [private]
   videos: any  [private]
 
@@ -37,7 +41,7 @@ computed
   convertConfirmText: string  [private]
   languageOptions: CaptionLanguageOption[]  [private]
   locale: string  [private]
-  selectedVideo: Entity<'media'> | null  [private]
+  selectedVideoId: string | null  [private]
   visibleVideos: Entity<'media'>[]  [private]
 
 methods
@@ -47,6 +51,8 @@ methods
   fullName(video: Entity<'media'>): string  [private]
   linkToVideo(): Promise<void>  [private]
   loadCoverUrls(videos: Entity<'media'>[]): Promise<Record<string, string>>  [private]
+  loadMoreVideos(): Promise<void>  [private]
+  loadVideoDetails(videos: Entity<'media'>[]): Promise<void>  [private]
   loadVideos(): Promise<void>  [private]
   onCancelConvert(): void  [private]
   onConfirmConvert(): Promise<void>  [private]
@@ -58,6 +64,7 @@ methods
 blocks
   sw_media_modal_caption_link  [private]
     sw_media_modal_caption_link_content  [private]
+      sw_media_modal_caption_link_load_more  [after v-if] [private]
     sw_media_modal_caption_link_convert_confirm  [private]
     sw_media_modal_caption_link_footer  [after v-if] [private]
 ```

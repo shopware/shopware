@@ -87,26 +87,21 @@ final class VideoCaptionCollection extends Collection
     }
 
     /**
-     * Keeps the first caption marked as default, or falls back to the first caption, so players get exactly one.
+     * Keeps only the first caption marked as default, so players get at most one.
+     * A video without a default caption starts with its captions switched off.
      */
     public function ensureSingleDefault(): void
     {
-        $default = null;
+        $hasDefault = false;
 
         foreach ($this->elements as $caption) {
-            if ($caption->default && $default === null) {
-                $default = $caption;
+            if ($caption->default && !$hasDefault) {
+                $hasDefault = true;
 
                 continue;
             }
 
             $caption->default = false;
-        }
-
-        $default ??= $this->first();
-
-        if ($default !== null) {
-            $default->default = true;
         }
     }
 

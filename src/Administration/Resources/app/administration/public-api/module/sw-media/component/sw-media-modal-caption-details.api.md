@@ -26,7 +26,6 @@ data
   language: any  [private]
 
 computed
-  canChangeDefault: boolean  [private]
   fileName: string  [private]
   isLanguageTaken: boolean  [private]
   languageError: { detail: string } | null  [private]

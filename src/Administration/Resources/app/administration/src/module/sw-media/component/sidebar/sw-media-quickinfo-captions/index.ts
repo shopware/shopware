@@ -42,12 +42,16 @@ export default Shopware.Component.wrapComponentConfig({
         showAddModal: boolean;
         editedCaption: VideoCaption | null;
         isSaving: boolean;
+        isRefreshing: boolean;
+        isLoadingFiles: boolean;
     } {
         return {
             files: {},
             showAddModal: false,
             editedCaption: null,
             isSaving: false,
+            isRefreshing: false,
+            isLoadingFiles: false,
         };
     },
 
@@ -64,6 +68,11 @@ export default Shopware.Component.wrapComponentConfig({
             return this.editable && this.acl.can('media.editor');
         },
 
+        // Captions are saved as a whole list, so a change made on outdated captions would undo the one before
+        isBusy(): boolean {
+            return this.isSaving || this.isRefreshing || this.isLoadingFiles;
+        },
+
         locale(): string {
             return Shopware.Store.get('session').currentLocale ?? 'en-GB';
         },
@@ -74,6 +83,12 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     watch: {
+        item: {
+            handler(): void {
+                this.isRefreshing = false;
+            },
+        },
+
         captionMediaIds: {
             handler(): void {
                 void this.loadFiles();
@@ -85,9 +100,21 @@ export default Shopware.Component.wrapComponentConfig({
         this.createdComponent();
     },
 
+    beforeUnmount(): void {
+        this.beforeUnmountComponent();
+    },
+
     methods: {
         createdComponent(): void {
+            // eslint-disable-next-line @typescript-eslint/unbound-method -- Vue binds component methods
+            Shopware.Utils.EventBus.on('sw-media-library-item-updated', this.onMediaItemUpdated);
+
             void this.loadFiles();
+        },
+
+        beforeUnmountComponent(): void {
+            // eslint-disable-next-line @typescript-eslint/unbound-method -- Vue binds component methods
+            Shopware.Utils.EventBus.off('sw-media-library-item-updated', this.onMediaItemUpdated);
         },
 
         async loadFiles(): Promise<void> {
@@ -102,6 +129,8 @@ export default Shopware.Component.wrapComponentConfig({
             const criteria = new Criteria(1, ids.length);
             criteria.setIds(ids);
 
+            this.isLoadingFiles = true;
+
             try {
                 const files = await this.repositoryFactory.create('media').search(criteria, Shopware.Context.api);
 
@@ -110,6 +139,8 @@ export default Shopware.Component.wrapComponentConfig({
                 useNotification().createNotificationError({
                     message: this.$t('sw-media.captions.notificationLoadError'),
                 });
+            } finally {
+                this.isLoadingFiles = false;
             }
         },
 
@@ -128,6 +159,10 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         openAddModal(): void {
+            if (this.isBusy) {
+                return;
+            }
+
             this.showAddModal = true;
         },
 
@@ -136,7 +171,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         openDetails(caption: VideoCaption): void {
-            if (!this.canEdit) {
+            if (!this.canEdit || this.isBusy) {
                 return;
             }
 
@@ -147,12 +182,19 @@ export default Shopware.Component.wrapComponentConfig({
             this.editedCaption = null;
         },
 
-        async onUnlink(caption: VideoCaption): Promise<void> {
-            const remaining = this.captions.filter((entry) => entry.mediaId !== caption.mediaId);
-
-            if (caption.default && remaining.length > 0) {
-                remaining[0] = { ...remaining[0], default: true };
+        /** Saving captions reloads the video, until then `item` still holds the captions from before */
+        onMediaItemUpdated(mediaId: string): void {
+            if (mediaId === this.item.id) {
+                this.isRefreshing = true;
             }
+        },
+
+        async onUnlink(caption: VideoCaption): Promise<void> {
+            if (this.isBusy) {
+                return;
+            }
+
+            const remaining = this.captions.filter((entry) => entry.mediaId !== caption.mediaId);
 
             this.isSaving = true;
 

@@ -2,6 +2,7 @@ import type { PropType } from 'vue';
 import useNotification from 'src/app/composables/use-notification';
 import {
     convertSubRipFiles,
+    findVideosNamedLike,
     getLanguageName,
     getLanguageOptions,
     isSubRipFile,
@@ -9,6 +10,7 @@ import {
     guessLanguage,
     loadFolderPaths,
     saveVideoCaptions,
+    searchVideos,
     type CaptionLanguageOption,
 } from 'src/app/service/video-caption.service';
 import template from './sw-media-modal-caption-link.html.twig';
@@ -16,7 +18,6 @@ import './sw-media-modal-caption-link.scss';
 
 const { Criteria } = Shopware.Data;
 
-const VIDEO_LIMIT = 500;
 // Twice the 40px tile, so the image stays sharp on high-density screens
 const THUMBNAIL_MIN_WIDTH = 80;
 
@@ -44,22 +45,30 @@ export default Shopware.Component.wrapComponentConfig({
     data(): {
         term: string;
         videos: Entity<'media'>[];
+        suggestedVideos: Entity<'media'>[];
+        page: number;
+        hasMore: boolean;
         folderPaths: Map<string | null, string>;
         coverUrls: Record<string, string>;
-        selectedVideoId: string | null;
+        selectedVideo: Entity<'media'> | null;
         language: string | null;
         isLoading: boolean;
+        isLoadingMore: boolean;
         isSaving: boolean;
         showConvertConfirm: boolean;
     } {
         return {
             term: '',
             videos: [],
+            suggestedVideos: [],
+            page: 1,
+            hasMore: false,
             folderPaths: new Map(),
             coverUrls: {},
-            selectedVideoId: null,
+            selectedVideo: null,
             language: null,
             isLoading: false,
+            isLoadingMore: false,
             isSaving: false,
             showConvertConfirm: false,
         };
@@ -72,19 +81,16 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Videos the caption file is named after first, then by name
         visibleVideos(): Entity<'media'>[] {
-            const term = this.term.trim().toLowerCase();
-            const captionName = this.captionFile.fileName ?? '';
-            const matches = (video: Entity<'media'>): boolean => {
-                return !!video.fileName && captionName.startsWith(video.fileName);
-            };
+            const suggestedIds = this.suggestedVideos.map((video) => video.id);
 
-            return this.videos
-                .filter((video) => this.fullName(video).toLowerCase().includes(term))
-                .sort((a, b) => Number(matches(b)) - Number(matches(a)) || this.fullName(a).localeCompare(this.fullName(b)));
+            return [
+                ...this.suggestedVideos,
+                ...this.videos.filter((video) => !suggestedIds.includes(video.id)),
+            ];
         },
 
-        selectedVideo(): Entity<'media'> | null {
-            return this.videos.find((video) => video.id === this.selectedVideoId) ?? null;
+        selectedVideoId(): string | null {
+            return this.selectedVideo?.id ?? null;
         },
 
         languageOptions(): CaptionLanguageOption[] {
@@ -111,29 +117,76 @@ export default Shopware.Component.wrapComponentConfig({
             void this.loadVideos();
         },
 
+        /** Loads the first page for the current search term, a newer search discards the result */
         async loadVideos(): Promise<void> {
+            const term = this.term.trim();
+
             this.isLoading = true;
 
-            const criteria = new Criteria(1, VIDEO_LIMIT);
-            criteria.addFilter(Criteria.contains('mimeType', 'video/'));
-            criteria.addSorting(Criteria.sort('fileName', 'ASC'));
-
             try {
-                const [videos, folderPaths] = await Promise.all([
-                    this.repositoryFactory.create('media').search(criteria, Shopware.Context.api),
-                    loadFolderPaths(this.$t('sw-media.index.rootFolderName')),
+                const [page, suggestedVideos] = await Promise.all([
+                    searchVideos(term, 1),
+                    term === '' ? findVideosNamedLike(this.captionFile.fileName ?? '') : Promise.resolve([]),
                 ]);
 
-                this.videos = [...videos];
-                this.folderPaths = folderPaths;
-                this.coverUrls = await this.loadCoverUrls(this.videos);
+                if (term !== this.term.trim()) {
+                    return;
+                }
+
+                this.videos = page.items;
+                this.suggestedVideos = suggestedVideos;
+                this.page = 1;
+                this.hasMore = page.hasMore;
+
+                await this.loadVideoDetails([...suggestedVideos, ...page.items]);
             } catch {
                 useNotification().createNotificationError({
                     message: this.$t('sw-media.captions.notificationLoadError'),
                 });
             } finally {
-                this.isLoading = false;
+                if (term === this.term.trim()) {
+                    this.isLoading = false;
+                }
             }
+        },
+
+        async loadMoreVideos(): Promise<void> {
+            const term = this.term.trim();
+
+            this.isLoadingMore = true;
+
+            try {
+                const page = await searchVideos(term, this.page + 1);
+
+                if (term !== this.term.trim()) {
+                    return;
+                }
+
+                this.videos = [...this.videos, ...page.items];
+                this.page += 1;
+                this.hasMore = page.hasMore;
+
+                await this.loadVideoDetails(page.items);
+            } catch {
+                useNotification().createNotificationError({
+                    message: this.$t('sw-media.captions.notificationLoadError'),
+                });
+            } finally {
+                this.isLoadingMore = false;
+            }
+        },
+
+        async loadVideoDetails(videos: Entity<'media'>[]): Promise<void> {
+            const [folderPaths, coverUrls] = await Promise.all([
+                loadFolderPaths(
+                    videos.map((video) => video.mediaFolderId),
+                    this.$t('sw-media.index.rootFolderName'),
+                ),
+                this.loadCoverUrls(videos),
+            ]);
+
+            this.folderPaths = new Map([...this.folderPaths, ...folderPaths]);
+            this.coverUrls = { ...this.coverUrls, ...coverUrls };
         },
 
         /** Loads the cover images of all videos with one search and returns their URLs by video id */
@@ -200,11 +253,13 @@ export default Shopware.Component.wrapComponentConfig({
 
         onSearchTermChange(term: string): void {
             this.term = term;
+
+            void this.loadVideos();
         },
 
         /** Picking a video fills the language from the file name, if that video does not have it yet */
         selectVideo(video: Entity<'media'>): void {
-            this.selectedVideoId = video.id;
+            this.selectedVideo = video;
 
             const isFree = (language: string | null): boolean => {
                 return !!language && this.languageOptions.some((option) => option.value === language);
@@ -283,7 +338,7 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 await saveVideoCaptions(video.id, [
                     ...captions,
-                    { mediaId: captionMediaId, language, label: null, default: captions.length === 0 },
+                    { mediaId: captionMediaId, language, label: null, default: false },
                 ]);
 
                 useNotification().createNotificationSuccess({
@@ -293,7 +348,7 @@ export default Shopware.Component.wrapComponentConfig({
                     }),
                 });
 
-                this.$emit('caption-linked');
+                this.$emit('caption-linked', captionMediaId);
             } catch {
                 useNotification().createNotificationError({
                     message: this.$t('sw-media.captions.notificationSaveError'),

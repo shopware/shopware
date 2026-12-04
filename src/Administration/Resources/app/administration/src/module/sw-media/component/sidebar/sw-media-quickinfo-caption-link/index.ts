@@ -4,6 +4,7 @@ import {
     findLinkedVideo,
     getLanguageName,
     getVideoCaptions,
+    isSubRipFile,
     saveVideoCaptions,
     type LinkedVideo,
 } from 'src/app/service/video-caption.service';
@@ -50,6 +51,11 @@ export default Shopware.Component.wrapComponentConfig({
             return this.editable && this.acl.can('media.editor');
         },
 
+        // Linking a SubRip file stores a WebVTT copy of it, which creates media
+        canLink(): boolean {
+            return this.acl.can('media.editor') && (!isSubRipFile(this.item) || this.acl.can('media.creator'));
+        },
+
         locale(): string {
             return Shopware.Store.get('session').currentLocale ?? 'en-GB';
         },
@@ -94,6 +100,7 @@ export default Shopware.Component.wrapComponentConfig({
         async loadLinkedVideo(): Promise<void> {
             const captionMediaId = this.item.id;
 
+            this.linked = null;
             this.isLoading = true;
 
             try {
@@ -110,7 +117,9 @@ export default Shopware.Component.wrapComponentConfig({
                     message: this.$t('sw-media.captions.notificationLoadError'),
                 });
             } finally {
-                this.isLoading = false;
+                if (captionMediaId === this.item.id) {
+                    this.isLoading = false;
+                }
             }
         },
 
@@ -122,8 +131,15 @@ export default Shopware.Component.wrapComponentConfig({
             this.showLinkModal = false;
         },
 
-        onLinked(): void {
+        /** A SubRip file is linked as a WebVTT copy, which is shown instead of the file that stays unlinked */
+        onLinked(captionMediaId: string): void {
             this.closeLinkModal();
+
+            if (captionMediaId !== this.item.id) {
+                Shopware.Utils.EventBus.emit('sw-media-library-item-created', captionMediaId as EntityKey<'media'>);
+
+                return;
+            }
 
             void this.loadLinkedVideo();
         },
@@ -135,10 +151,6 @@ export default Shopware.Component.wrapComponentConfig({
 
             const { video, caption } = this.linked;
             const remaining = getVideoCaptions(video).filter((entry) => entry.mediaId !== caption.mediaId);
-
-            if (caption.default && remaining.length > 0) {
-                remaining[0] = { ...remaining[0], default: true };
-            }
 
             this.isLoading = true;
 

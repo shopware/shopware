@@ -3,7 +3,7 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
-import { convertSubRipFiles, findLinkedCaptionIds, saveVideoCaptions } from 'src/app/service/video-caption.service';
+import { convertSubRipFiles, saveVideoCaptions, searchUnlinkedCaptionFiles } from 'src/app/service/video-caption.service';
 
 type StubComponent = ComponentPublicInstance<Record<string, unknown>>;
 
@@ -19,7 +19,7 @@ jest.mock('src/app/service/video-caption.service', () => ({
     ...jest.requireActual<Record<string, unknown>>('src/app/service/video-caption.service'),
     saveVideoCaptions: jest.fn(() => Promise.resolve()),
     convertSubRipFiles: jest.fn(),
-    findLinkedCaptionIds: jest.fn(() => Promise.resolve(new Set(['linked-file']))),
+    searchUnlinkedCaptionFiles: jest.fn(),
     loadFolderPaths: jest.fn(() =>
         Promise.resolve(
             new Map<string | null, string>([
@@ -38,6 +38,27 @@ const libraryFiles: MediaStub[] = [
     { id: 'de-file', fileName: 'tent-setup-guide.de', fileExtension: 'vtt', mediaFolderId: 'videos' },
     { id: 'en-copy-file', fileName: 'tent-setup-guide-copy.en', fileExtension: 'vtt', mediaFolderId: 'videos' },
 ];
+
+let library: MediaStub[] = [];
+let linkedIds = new Set<string>();
+let pageSize = 25;
+let privileges: string[] = [];
+
+/** Stands in for the server: filters, sorts and pages the library, then leaves linked files out of the page */
+function searchLibrary(options: { extensions: string[]; page: number; term?: string; namePrefix?: string }) {
+    const matching = library
+        .filter((file) => options.extensions.includes(file.fileExtension))
+        .filter((file) => !options.term || file.fileName.toLowerCase().includes(options.term.toLowerCase()))
+        .filter((file) => !options.namePrefix || file.fileName.startsWith(options.namePrefix))
+        .sort((a, b) => (a.fileName < b.fileName ? -1 : 1));
+    const page = matching.slice((options.page - 1) * pageSize, options.page * pageSize);
+
+    return Promise.resolve({
+        items: page.filter((file) => !linkedIds.has(file.id)),
+        hasMore: page.length === pageSize,
+        hasLinked: page.some((file) => linkedIds.has(file.id)),
+    });
+}
 
 const mediaRepository = {
     search: jest.fn(),
@@ -66,7 +87,12 @@ async function createWrapper(existingCaptions: unknown[] = [{ mediaId: 'linked-f
         },
         global: {
             mocks: { $t: translate },
-            provide: { repositoryFactory: { create: () => mediaRepository }, mediaService },
+            provide: {
+                repositoryFactory: { create: () => mediaRepository },
+                mediaService,
+                acl: { can: (privilege: string) => privileges.includes(privilege) },
+            },
+            directives: { tooltip: {} },
             stubs: {
                 'sw-modal': {
                     props: ['title'],
@@ -126,7 +152,11 @@ async function pickFile(wrapper: VueWrapper, name: string): Promise<void> {
 describe('module/sw-media/component/sw-media-modal-captions-add', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        mediaRepository.search.mockResolvedValue([...libraryFiles]);
+        library = [...libraryFiles];
+        linkedIds = new Set(['linked-file']);
+        pageSize = 25;
+        privileges = ['media.editor', 'media.creator'];
+        jest.mocked(searchUnlinkedCaptionFiles).mockImplementation(searchLibrary as never);
         Shopware.Store.get('session').currentLocale = 'en-GB';
     });
 
@@ -168,13 +198,93 @@ describe('module/sw-media/component/sw-media-modal-captions-add', () => {
 
     /** @characterization */
     it('should say that all caption files are linked when none is left', async () => {
-        jest.mocked(findLinkedCaptionIds).mockResolvedValueOnce(new Set(libraryFiles.map((file) => file.id)));
+        linkedIds = new Set(libraryFiles.map((file) => file.id));
 
         const wrapper = await createWrapper();
 
         expect(wrapper.find('.sw-media-modal-captions-add__empty-title').text()).toBe(
             'sw-media.captions.addModal.emptyTitle',
         );
+    });
+
+    /**
+     * The caption files are searched and paged on the server instead of loading a fixed number of them.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785250008
+     */
+    describe('paging', () => {
+        /** @behavior */
+        it('should load the next page of caption files on demand', async () => {
+            pageSize = 3;
+
+            const wrapper = await createWrapper();
+
+            expect(fileNames(wrapper)).toEqual([
+                'tent-setup-guide-copy.en.vtt',
+                'tent-setup-guide.de.vtt',
+                'captions-final-v2.vtt',
+            ]);
+
+            library.push({ id: 'zz-file', fileName: 'zz-last', fileExtension: 'vtt', mediaFolderId: null });
+
+            await wrapper.find('.sw-media-modal-captions-add__load-more').trigger('click');
+            await flushPromises();
+
+            expect(searchUnlinkedCaptionFiles).toHaveBeenLastCalledWith({
+                extensions: ['vtt', 'srt'],
+                page: 2,
+                term: '',
+            });
+            expect(fileNames(wrapper)).toContain('zz-last.vtt');
+        });
+
+        /** @behavior */
+        it('should send the search term to the server', async () => {
+            const wrapper = await createWrapper();
+
+            wrapper.getComponent<StubComponent>('.search').vm.$emit('search-term-change', 'final');
+            await flushPromises();
+
+            expect(searchUnlinkedCaptionFiles).toHaveBeenLastCalledWith({
+                extensions: ['vtt', 'srt'],
+                page: 1,
+                term: 'final',
+            });
+        });
+
+        /** @behavior */
+        it('should keep loading while a page only holds linked files', async () => {
+            pageSize = 1;
+            library = [
+                { id: 'a-file', fileName: 'a-linked', fileExtension: 'vtt', mediaFolderId: null },
+                { id: 'b-file', fileName: 'b-linked', fileExtension: 'vtt', mediaFolderId: null },
+                { id: 'c-file', fileName: 'c-free', fileExtension: 'vtt', mediaFolderId: null },
+            ];
+            linkedIds = new Set(['a-file', 'b-file']);
+
+            const wrapper = await createWrapper();
+
+            expect(fileNames(wrapper)).toEqual(['c-free.vtt']);
+        });
+    });
+
+    /**
+     * Uploading a file and storing the WebVTT copy of a SubRip file both need the privilege to create media.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785856842
+     */
+    describe('without the privilege to create media', () => {
+        /** @behavior */
+        it('should neither offer the upload nor SubRip files', async () => {
+            privileges = ['media.editor'];
+            library.push({ id: 'srt-file', fileName: 'tent-setup-guide.nl', fileExtension: 'srt', mediaFolderId: null });
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find('.sw-media-modal-captions-add__upload').attributes('disabled')).toBeDefined();
+            expect(fileNames(wrapper)).not.toContain('tent-setup-guide.nl.srt');
+            expect(searchUnlinkedCaptionFiles).toHaveBeenCalledWith({ extensions: ['vtt'], page: 1, term: '' });
+        });
     });
 
     /** @characterization */
@@ -225,8 +335,12 @@ describe('module/sw-media/component/sw-media-modal-captions-add', () => {
         expect(wrapper.emitted('modal-close')).toHaveLength(1);
     });
 
-    /** @characterization */
-    it('should make the first added caption the default of a video without captions', async () => {
+    /**
+     * A default caption switches captions on when the video starts, which is the decision of the merchant.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4786175850
+     */
+    it('should not make an added caption the default of a video without captions', async () => {
         const wrapper = await createWrapper([]);
 
         await pickFile(wrapper, 'tent-setup-guide.de.vtt');
@@ -235,7 +349,7 @@ describe('module/sw-media/component/sw-media-modal-captions-add', () => {
         await flushPromises();
 
         expect(saveVideoCaptions).toHaveBeenCalledWith('video', [
-            { mediaId: 'de-file', language: 'de', label: null, default: true },
+            { mediaId: 'de-file', language: 'de', label: null, default: false },
         ]);
     });
 
@@ -248,7 +362,7 @@ describe('module/sw-media/component/sw-media-modal-captions-add', () => {
         };
 
         async function createWrapperWithSubRipFilePicked() {
-            mediaRepository.search.mockResolvedValue([...libraryFiles, subRipFile]);
+            library.push(subRipFile);
 
             const wrapper = await createWrapper();
 

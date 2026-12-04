@@ -22,6 +22,8 @@ props
 data
   editedCaption: any  [private]
   files: any  [private]
+  isLoadingFiles: any  [private]
+  isRefreshing: any  [private]
   isSaving: any  [private]
   showAddModal: any  [private]
 
@@ -30,9 +32,11 @@ computed
   captionMediaIds: string  [private]
   captions: VideoCaption[]  [private]
   editedFile: Entity<'media'> | null  [private]
+  isBusy: boolean  [private]
   locale: string  [private]
 
 methods
+  beforeUnmountComponent(): void  [private]
   captionName(caption: VideoCaption): string  [private]
   closeAddModal(): void  [private]
   closeDetails(): void  [private]
@@ -40,6 +44,7 @@ methods
   fileName(caption: VideoCaption): string  [private]
   languageLine(caption: VideoCaption): string  [private]
   loadFiles(): Promise<void>  [private]
+  onMediaItemUpdated(mediaId: string): void  [private]
   onUnlink(caption: VideoCaption): Promise<void>  [private]
   openAddModal(): void  [private]
   openDetails(caption: VideoCaption): void  [private]

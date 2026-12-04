@@ -65,7 +65,7 @@ class VideoCaptionServiceTest extends TestCase
         ]]], $repository->updates);
     }
 
-    public function testFirstCaptionBecomesDefaultWhenNoneIsMarked(): void
+    public function testNoCaptionBecomesDefaultWhenNoneIsMarked(): void
     {
         $repository = new StaticEntityRepository([
             new MediaCollection([$this->video(self::VIDEO_ID)]),
@@ -84,7 +84,7 @@ class VideoCaptionServiceTest extends TestCase
 
         $captions = $repository->updates[0][0]['metaData']['video']['captions'];
 
-        static::assertTrue($captions[0]['default']);
+        static::assertFalse($captions[0]['default']);
         static::assertFalse($captions[1]['default']);
     }
 
@@ -193,6 +193,45 @@ class VideoCaptionServiceTest extends TestCase
         ]);
 
         $this->expectExceptionObject(MediaException::mediaFileTypeNotSupported(self::ENGLISH_FILE_ID, 'vtt'));
+
+        (new VideoCaptionService($repository))->assignCaptionsToVideo(
+            self::VIDEO_ID,
+            new VideoCaptionCollection([new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en')]),
+            $this->context,
+        );
+    }
+
+    public function testThrowsWhenCaptionFileIsTooLargeToBeRead(): void
+    {
+        $file = $this->captionFile(self::ENGLISH_FILE_ID);
+        $file->setFileSize(5 * 1024 * 1024 + 1);
+
+        $repository = new StaticEntityRepository([
+            new MediaCollection([$this->video(self::VIDEO_ID)]),
+            new MediaCollection([$file]),
+        ]);
+
+        $this->expectExceptionObject(MediaException::fileSizeLimitExceeded());
+
+        (new VideoCaptionService($repository))->assignCaptionsToVideo(
+            self::VIDEO_ID,
+            new VideoCaptionCollection([new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en')]),
+            $this->context,
+        );
+    }
+
+    public function testThrowsWhenCaptionEntityHasNoUploadedFile(): void
+    {
+        $file = new MediaEntity();
+        $file->setId(self::ENGLISH_FILE_ID);
+        $file->setMimeType('text/vtt');
+
+        $repository = new StaticEntityRepository([
+            new MediaCollection([$this->video(self::VIDEO_ID)]),
+            new MediaCollection([$file]),
+        ]);
+
+        $this->expectExceptionObject(MediaException::missingFile(self::ENGLISH_FILE_ID));
 
         (new VideoCaptionService($repository))->assignCaptionsToVideo(
             self::VIDEO_ID,
@@ -324,7 +363,6 @@ class VideoCaptionServiceTest extends TestCase
     public function testOversizedCaptionFileIsNotReadable(): void
     {
         $file = $this->captionFile(self::ENGLISH_FILE_ID);
-        $file->setFileName('captions.en');
         $file->setFileSize(5 * 1024 * 1024 + 1);
 
         $repository = new StaticEntityRepository([new MediaCollection([$file])]);
@@ -356,6 +394,7 @@ class VideoCaptionServiceTest extends TestCase
     {
         $file = new MediaEntity();
         $file->setId($id);
+        $file->setFileName('captions-' . $id);
         $file->setFileExtension('vtt');
         $file->setMimeType('text/vtt');
 

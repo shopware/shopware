@@ -9,6 +9,7 @@ use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -37,11 +38,14 @@ class VideoCaptionLoadedSubscriber implements EventSubscriberInterface
     {
         return [
             MediaEvents::MEDIA_LOADED_EVENT => 'addVideoCaptionsExtension',
+            'media.partial_loaded' => 'addVideoCaptionsExtension',
         ];
     }
 
     /**
-     * @param EntityLoadedEvent<MediaEntity> $event
+     * Partially loaded media only carries captions when `metaData` is one of the requested fields.
+     *
+     * @param EntityLoadedEvent<MediaEntity>|PartialEntityLoadedEvent $event
      */
     public function addVideoCaptionsExtension(EntityLoadedEvent $event): void
     {
@@ -53,7 +57,8 @@ class VideoCaptionLoadedSubscriber implements EventSubscriberInterface
         $captionMediaIds = [];
 
         foreach ($event->getEntities() as $media) {
-            $captions = VideoCaptionCollection::fromMetaData($media->getMetaData());
+            $metaData = $media->has('metaData') ? $media->get('metaData') : null;
+            $captions = VideoCaptionCollection::fromMetaData(\is_array($metaData) ? $metaData : null);
 
             if ($captions->count() === 0) {
                 continue;

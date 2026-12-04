@@ -38,7 +38,9 @@ class MediaVideoCaptionControllerTest extends TestCase
 
         $file = new MediaEntity();
         $file->setId(self::CAPTION_FILE_ID);
+        $file->setFileName('captions');
         $file->setFileExtension('vtt');
+        $file->setMimeType('text/vtt');
 
         $repository = new StaticEntityRepository([
             new MediaCollection([$video]),
@@ -56,7 +58,7 @@ class MediaVideoCaptionControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
         static::assertSame([
-            ['mediaId' => self::CAPTION_FILE_ID, 'language' => 'de-DE', 'label' => 'Deutsch', 'default' => true],
+            ['mediaId' => self::CAPTION_FILE_ID, 'language' => 'de-DE', 'label' => 'Deutsch', 'default' => false],
         ], $repository->updates[0][0]['metaData']['video']['captions']);
     }
 
@@ -131,6 +133,8 @@ class MediaVideoCaptionControllerTest extends TestCase
 
         $file = new MediaEntity();
         $file->setId(self::CAPTION_FILE_ID);
+        $file->setFileName('captions');
+        $file->setFileExtension('vtt');
         $file->setMimeType('text/vtt');
 
         $repository = new StaticEntityRepository([

@@ -80,13 +80,7 @@ class VideoCaptionService
             throw MediaException::mediaFileTypeNotSupported($mediaId, self::CAPTION_FILE_EXTENSION);
         }
 
-        if (!$file->hasFile()) {
-            throw MediaException::missingFile($mediaId);
-        }
-
-        if ($file->getFileSize() > self::MAX_READABLE_FILE_SIZE) {
-            throw MediaException::fileSizeLimitExceeded();
-        }
+        $this->assertStoredAndReadable($file);
     }
 
     private function validateUniqueness(VideoCaptionCollection $captions): void
@@ -136,6 +130,19 @@ class VideoCaptionService
             if (!$this->isCaptionFile($file) || $this->isVideo($file)) {
                 throw MediaException::mediaFileTypeNotSupported($mediaId, self::CAPTION_FILE_EXTENSION);
             }
+
+            $this->assertStoredAndReadable($file);
+        }
+    }
+
+    private function assertStoredAndReadable(MediaEntity $file): void
+    {
+        if (!$file->hasFile()) {
+            throw MediaException::missingFile($file->getId());
+        }
+
+        if ($file->getFileSize() > self::MAX_READABLE_FILE_SIZE) {
+            throw MediaException::fileSizeLimitExceeded();
         }
     }
 

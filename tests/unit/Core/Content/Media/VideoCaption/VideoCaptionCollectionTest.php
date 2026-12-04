@@ -108,7 +108,7 @@ class VideoCaptionCollectionTest extends TestCase
         static::assertSame([false, true, false], $captions->map(static fn (VideoCaption $caption): bool => $caption->default));
     }
 
-    public function testEnsureSingleDefaultFallsBackToTheFirstCaption(): void
+    public function testEnsureSingleDefaultLeavesCaptionsWithoutDefaultAsTheyAre(): void
     {
         $captions = new VideoCaptionCollection([
             new VideoCaption(mediaId: 'en-file', language: 'en'),
@@ -117,7 +117,7 @@ class VideoCaptionCollectionTest extends TestCase
 
         $captions->ensureSingleDefault();
 
-        static::assertSame([true, false], $captions->map(static fn (VideoCaption $caption): bool => $caption->default));
+        static::assertSame([false, false], $captions->map(static fn (VideoCaption $caption): bool => $caption->default));
     }
 
     public function testWithoutMediaRemovesTheGivenFiles(): void

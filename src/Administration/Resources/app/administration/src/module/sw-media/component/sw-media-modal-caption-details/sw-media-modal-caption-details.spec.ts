@@ -135,11 +135,22 @@ describe('module/sw-media/component/sw-media-modal-caption-details', () => {
         expect(saveVideoCaptions).not.toHaveBeenCalled();
     });
 
-    /** @characterization */
-    it('should not let the default caption give up being the default', async () => {
+    /**
+     * A default caption switches captions on when the video starts, which is the decision of the merchant.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4786175850
+     */
+    it('should let the default caption give up being the default', async () => {
         const wrapper = await createWrapper(english);
+        const checkbox = wrapper.find('input[type="checkbox"]');
 
-        expect(wrapper.find('input[type="checkbox"]').attributes('disabled')).toBeDefined();
+        expect(checkbox.attributes('disabled')).toBeUndefined();
+
+        await checkbox.setValue(false);
+        await wrapper.find('.sw-media-modal-caption-details__save').trigger('click');
+        await flushPromises();
+
+        expect(saveVideoCaptions).toHaveBeenCalledWith('video', [{ ...english, default: false }, german]);
     });
 
     /** @characterization */

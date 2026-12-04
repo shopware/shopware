@@ -57,8 +57,21 @@
             </li>
         </ul>
 
+        {% block sw_media_modal_captions_add_load_more %}
+        <mt-button
+            v-if="hasMore && visibleFiles.length > 0"
+            class="sw-media-modal-captions-add__load-more"
+            variant="secondary"
+            size="small"
+            :is-loading="isLoadingMore"
+            @click="loadMoreFiles"
+        >
+            {{ $t('sw-media.mediaLibrary.labelButtonLoadMore') }}
+        </mt-button>
+        {% endblock %}
+
         <div
-            v-else-if="!isLoading"
+            v-if="visibleFiles.length === 0 && !isLoading"
             class="sw-media-modal-captions-add__empty"
         >
             <mt-icon
@@ -133,9 +146,11 @@
     <template #modal-footer>
         <template v-if="step === 'files'">
             <mt-button
+                v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: canCreate, showOnDisabledElements: true }"
                 class="sw-media-modal-captions-add__upload"
                 variant="secondary"
                 size="small"
+                :disabled="!canCreate"
                 @click="openFileDialog"
             >
                 <template #iconFront>

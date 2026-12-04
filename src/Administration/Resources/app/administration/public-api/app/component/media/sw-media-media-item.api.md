@@ -79,6 +79,7 @@ blocks
     sw_media_media_item_cover_modal  [after v-if] [scope: allowDelete, allowEdit, item]
     sw_media_media_item_delete_modal  [after v-if] [scope: allowDelete, allowEdit, item]
     sw_media_media_item_metadata
+      sw_media_media_item_metadata_caption_mark  [scope: item]
     sw_media_media_item_modal_replace  [scope: allowDelete, allowEdit, item]
     sw_media_media_item_move_modal  [after v-if] [scope: allowDelete, allowEdit, item]
     sw_media_media_item_name_container

@@ -189,11 +189,13 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
 Each entry of `captions` takes the `mediaId` of a `.vtt` media file, its `language` as a language tag, an optional `label` and whether it is the `default`.
 An empty list removes all captions.
+At most one caption is the default, without a default players start with captions switched off.
 A caption file belongs to one video, and a video has one caption file per language.
 
 The captions are stored under `metaData.video.captions` of the video.
 Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `language`, `label`, `default` and the caption file as `media` with its `url`.
 Deleting a caption file removes it from its video.
+`media:delete-unused` keeps caption files that are linked to a video.
 
 `POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
 The SubRip file stays unchanged.

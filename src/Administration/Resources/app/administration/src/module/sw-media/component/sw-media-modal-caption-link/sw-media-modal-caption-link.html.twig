@@ -67,8 +67,22 @@
                 </button>
             </li>
         </ul>
+
+        {% block sw_media_modal_caption_link_load_more %}
+        <mt-button
+            v-if="hasMore && visibleVideos.length > 0"
+            class="sw-media-modal-caption-link__load-more"
+            variant="secondary"
+            size="small"
+            :is-loading="isLoadingMore"
+            @click="loadMoreVideos"
+        >
+            {{ $t('sw-media.mediaLibrary.labelButtonLoadMore') }}
+        </mt-button>
+        {% endblock %}
+
         <p
-            v-else-if="!isLoading"
+            v-if="visibleVideos.length === 0 && !isLoading"
             class="sw-media-modal-caption-link__empty"
         >
             {{ $t('sw-media.captions.linkModal.empty') }}

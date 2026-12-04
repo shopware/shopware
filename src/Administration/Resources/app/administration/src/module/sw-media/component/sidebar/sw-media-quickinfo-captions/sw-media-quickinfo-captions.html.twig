@@ -19,7 +19,7 @@
                 <button
                     type="button"
                     class="sw-media-quickinfo-captions__row-main"
-                    :disabled="!canEdit"
+                    :disabled="!canEdit || isBusy"
                     @click="openDetails(caption)"
                 >
                     <mt-icon
@@ -46,7 +46,7 @@
                         type="button"
                         class="sw-media-quickinfo-captions__unlink"
                         :aria-label="$t('sw-media.captions.tooltipUnlink', { name: captionName(caption) })"
-                        :disabled="isSaving"
+                        :disabled="isBusy"
                         @click="onUnlink(caption)"
                     >
                         <mt-icon
@@ -67,7 +67,7 @@
             class="sw-media-quickinfo-captions__add"
             variant="secondary"
             size="small"
-            :disabled="!acl.can('media.editor')"
+            :disabled="!acl.can('media.editor') || isBusy"
             @click="openAddModal"
         >
             <template #iconFront>

@@ -9,6 +9,10 @@
         }
     }
 
+    .sw-media-modal-caption-link__load-more {
+        justify-self: start;
+    }
+
     .sw-media-modal-caption-link__list {
         display: grid;
         max-height: 280px;

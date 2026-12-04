@@ -4,26 +4,26 @@
 import createLocaleToLanguageService from './locale-to-language.service';
 
 describe('src/app/service/locale-to-language.service', () => {
-    let search;
+    let searchIds;
+    let create;
 
     beforeEach(() => {
-        search = jest.fn(async () => ({
-            first: () => ({
-                languages: { first: () => ({ id: 'german-language-id' }) },
-            }),
-        }));
-
-        jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({ search });
+        searchIds = jest.fn(async () => ({ total: 1, data: ['german-language-id'] }));
+        create = jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({ searchIds });
     });
 
     it('should return the id of the first language of the locale', async () => {
         const languageId = await createLocaleToLanguageService().localeToLanguage('de-DE');
 
         expect(languageId).toBe('german-language-id');
-        expect(search.mock.calls[0][0].filters).toEqual([
+        expect(create).toHaveBeenCalledWith('language');
+
+        const [criteria] = searchIds.mock.calls[0];
+        expect(criteria.limit).toBe(1);
+        expect(criteria.filters).toEqual([
             {
                 type: 'equals',
-                field: 'code',
+                field: 'locale.code',
                 value: 'de-DE',
             },
         ]);
@@ -36,15 +36,23 @@ describe('src/app/service/locale-to-language.service', () => {
         await service.localeToLanguage('de-DE');
         await service.localeToLanguage('en-GB');
 
-        const [german, germanAgain, english] = search.mock.calls.map(([, , cacheOptions]) => cacheOptions);
+        const [german, germanAgain, english] = searchIds.mock.calls.map(([, , cacheOptions]) => cacheOptions);
 
         expect(german).toEqual({ cacheKey: ['locale-to-language', 'de-DE'], ttl: expect.any(Number) });
         expect(germanAgain.cacheKey).toEqual(german.cacheKey);
         expect(english.cacheKey).not.toEqual(german.cacheKey);
     });
 
+    it('should fall back to the system language when no language uses the locale', async () => {
+        searchIds.mockResolvedValueOnce({ total: 0, data: [] });
+
+        const languageId = await createLocaleToLanguageService().localeToLanguage('de-DE');
+
+        expect(languageId).toBe(Shopware.Context.api.systemLanguageId);
+    });
+
     it('should fall back to the system language when the lookup fails', async () => {
-        search.mockRejectedValueOnce(new Error('Network error'));
+        searchIds.mockRejectedValueOnce(new Error('Network error'));
 
         const languageId = await createLocaleToLanguageService().localeToLanguage('de-DE');
 

@@ -117,7 +117,8 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
             return $cached;
         }
 
-        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context);
+        $criteria = (new Criteria())->addAssociation('logo');
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, $criteria);
 
         $legacyConfig = $this->mergeJsonConfig($globalRow, $salesChannelRow);
         $systemConfigCompanyInfo = $this->resolveCompanyInfoFromSystemConfig($salesChannelId);
@@ -142,7 +143,8 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
 
     public function loadConfig(string $documentType, string $salesChannelId, Context $context): DocumentConfig
     {
-        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context);
+        $criteria = (new Criteria())->addAssociation('logo');
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, $criteria);
 
         return $this->buildDocumentConfig(
             $globalRow,
@@ -185,17 +187,15 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
     /**
      * @return array{?DocumentBaseConfigEntity, ?DocumentBaseConfigEntity}
      */
-    private function loadConfigRows(string $documentType, string $salesChannelId, Context $context): array
+    private function loadConfigRows(string $documentType, string $salesChannelId, Context $context, Criteria $criteria): array
     {
-        $criteria = (new Criteria())
-            ->addFilter(
-                new EqualsFilter('typeName', $documentType),
-                new OrFilter([
-                    new EqualsFilter('global', true),
-                    new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
-                ]),
-            )
-            ->addAssociation('logo');
+        $criteria->addFilter(
+            new EqualsFilter('typeName', $documentType),
+            new OrFilter([
+                new EqualsFilter('global', true),
+                new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
+            ]),
+        );
 
         $rows = $this->documentConfigRepository->search($criteria, $context)->getEntities();
 

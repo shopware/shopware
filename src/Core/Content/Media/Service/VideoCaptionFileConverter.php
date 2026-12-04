@@ -65,7 +65,7 @@ class VideoCaptionFileConverter
             [
                 'id' => $targetId,
                 'mediaFolderId' => $source->getMediaFolderId(),
-                'private' => false,
+                'private' => $source->isPrivate(),
             ],
         ], $context);
 
@@ -78,7 +78,7 @@ class VideoCaptionFileConverter
             $fileName,
             $context,
             mediaId: $targetId,
-            private: false,
+            private: $source->isPrivate(),
         );
 
         return $targetId;

@@ -8,8 +8,10 @@ use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\Subscriber\VideoCaptionCleanupSubscriber;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -68,6 +70,24 @@ class VideoCaptionCleanupSubscriberTest extends TestCase
                 ],
             ],
         ]]], $repository->updates);
+    }
+
+    public function testSearchesVideosInSystemScopeToReachPrivateOnes(): void
+    {
+        $scopes = [];
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            static function (Criteria $criteria, Context $context) use (&$scopes): MediaCollection {
+                $scopes[] = $context->getScope();
+
+                return new MediaCollection();
+            },
+        ]);
+
+        (new VideoCaptionCleanupSubscriber($repository))->removeDanglingCaptionReferences(
+            $this->deleteEvent(self::ENGLISH_FILE_ID)
+        );
+
+        static::assertSame([Context::SYSTEM_SCOPE], $scopes);
     }
 
     public function testRemovesTheCaptionsKeyWithTheLastCaptionFile(): void
@@ -131,7 +151,7 @@ class VideoCaptionCleanupSubscriberTest extends TestCase
         );
 
         return EntityDeleteEvent::create(
-            WriteContext::createFromContext(Context::createDefaultContext()),
+            WriteContext::createFromContext(Context::createDefaultContext(new AdminApiSource(null))),
             [
                 new DeleteCommand(
                     $definition,

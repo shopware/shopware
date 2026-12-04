@@ -11,10 +11,12 @@ use Shopware\Core\Content\Media\MediaEvents;
 use Shopware\Core\Content\Media\Subscriber\VideoCaptionLoadedSubscriber;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -108,7 +110,7 @@ class VideoCaptionLoadedSubscriberTest extends TestCase
             ],
         ]);
 
-        $repository = new StaticEntityRepository([new MediaCollection([$this->media('en-file')])]);
+        $repository = new StaticEntityRepository([new MediaCollection([$this->media('en-file')]), []]);
 
         (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
             new EntityLoadedEvent(new MediaDefinition(), [$video], Context::createDefaultContext())
@@ -117,6 +119,45 @@ class VideoCaptionLoadedSubscriberTest extends TestCase
         $captions = $video->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
         static::assertInstanceOf(VideoCaptionCollection::class, $captions);
         static::assertSame(['en-file'], $captions->getMediaIds());
+        static::assertSame(['gone-file'], $repository->searchedCriteria[1]->getIds());
+    }
+
+    public function testKeepsCaptionsOfPrivateFilesWithoutTheirMedia(): void
+    {
+        $video = $this->media('video', [
+            'video' => [
+                'captions' => [
+                    ['mediaId' => 'en-file', 'language' => 'en', 'default' => true],
+                    ['mediaId' => 'private-file', 'language' => 'de'],
+                ],
+            ],
+        ]);
+        $englishFile = $this->media('en-file');
+
+        $scopes = [];
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            new MediaCollection([$englishFile]),
+            static function (Criteria $criteria, Context $context) use (&$scopes): array {
+                $scopes[] = $context->getScope();
+
+                return ['private-file'];
+            },
+        ]);
+
+        (new VideoCaptionLoadedSubscriber($repository))->addVideoCaptionsExtension(
+            new EntityLoadedEvent(
+                new MediaDefinition(),
+                [$video],
+                Context::createDefaultContext(new SalesChannelApiSource('sales-channel')),
+            )
+        );
+
+        $captions = $video->getExtension(VideoCaptionLoadedSubscriber::EXTENSION_NAME);
+        static::assertInstanceOf(VideoCaptionCollection::class, $captions);
+        static::assertSame(['en-file', 'private-file'], $captions->getMediaIds());
+        static::assertSame($englishFile, $captions->first()?->media);
+        static::assertNull($captions->last()?->media);
+        static::assertSame([Context::SYSTEM_SCOPE], $scopes);
     }
 
     public function testDoesNotRecurseWhenStoredCaptionsLinkAVideoToItself(): void

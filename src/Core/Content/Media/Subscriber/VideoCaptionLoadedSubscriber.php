@@ -7,6 +7,7 @@ use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaEvents;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
@@ -87,6 +88,8 @@ class VideoCaptionLoadedSubscriber implements EventSubscriberInterface
             $this->isLoadingCaptionFiles = false;
         }
 
+        $hiddenFileIds = $this->findHiddenFileIds(array_values(array_diff($captionMediaIds, $files->getIds())), $event->getContext());
+
         foreach ($event->getEntities() as $media) {
             $captions = $captionsByVideo[$media->getId()] ?? null;
 
@@ -99,7 +102,7 @@ class VideoCaptionLoadedSubscriber implements EventSubscriberInterface
             foreach ($captions as $caption) {
                 $file = $files->get($caption->mediaId);
 
-                if ($file === null) {
+                if ($file === null && !\in_array($caption->mediaId, $hiddenFileIds, true)) {
                     continue;
                 }
 
@@ -114,5 +117,28 @@ class VideoCaptionLoadedSubscriber implements EventSubscriberInterface
 
             $media->addExtension(self::EXTENSION_NAME, $available);
         }
+    }
+
+    /**
+     * Private caption files are not loaded outside of the system scope.
+     * Their captions stay on the video without `media`, because the text of a linked caption file is public.
+     *
+     * @param list<string> $missingFileIds
+     *
+     * @return list<string>
+     */
+    private function findHiddenFileIds(array $missingFileIds, Context $context): array
+    {
+        if ($missingFileIds === []) {
+            return [];
+        }
+
+        return $context->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $scopedContext): array => array_values(array_filter(
+                $this->mediaRepository->searchIds(new Criteria($missingFileIds), $scopedContext)->getIds(),
+                \is_string(...),
+            )),
+        );
     }
 }

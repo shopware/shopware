@@ -83,6 +83,31 @@ class VideoCaptionService
         $this->assertStoredAndReadable($file);
     }
 
+    /**
+     * Makes sure the media is a readable caption file that a video shows as captions.
+     * Linking a caption file to a video publishes its text, also when the file itself is private.
+     */
+    public function assertLinkedCaptionFile(string $mediaId, Context $context): void
+    {
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $scopedContext) use ($mediaId): void {
+            $this->assertReadableCaptionFile($mediaId, $scopedContext);
+
+            $criteria = new Criteria();
+            $criteria->addFilter(
+                new ContainsFilter('mimeType', 'video/'),
+                new ContainsFilter('metaData', $mediaId),
+            );
+
+            foreach ($this->mediaRepository->search($criteria, $scopedContext)->getEntities() as $video) {
+                if (\in_array($mediaId, VideoCaptionCollection::fromMetaData($video->getMetaData())->getMediaIds(), true)) {
+                    return;
+                }
+            }
+
+            throw MediaException::mediaNotFound($mediaId);
+        });
+    }
+
     private function validateUniqueness(VideoCaptionCollection $captions): void
     {
         $mediaIds = [];

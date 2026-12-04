@@ -799,7 +799,7 @@
                     "Asset Management"
                 ],
                 "summary": "Convert a SubRip caption file to WebVTT",
-                "description": "Stores a WebVTT copy of a SubRip caption file (.srt) as a new media entity in the same folder. The SubRip file stays untouched. Files larger than 5 MB are rejected.",
+                "description": "Stores a WebVTT copy of a SubRip caption file (.srt) as a new media entity in the same folder. The SubRip file stays untouched, the copy of a private file is private as well. Files larger than 5 MB are rejected.",
                 "operationId": "convertCaptionFile",
                 "parameters": [
                     {

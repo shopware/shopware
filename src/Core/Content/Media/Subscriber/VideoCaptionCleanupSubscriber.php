@@ -53,9 +53,15 @@ class VideoCaptionCleanupSubscriber implements EventSubscriberInterface
             )),
         );
 
+        // The user scope hides private videos, whose captions would keep pointing to the deleted file
+        $videos = $event->getContext()->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $context): MediaCollection => $this->mediaRepository->search($criteria, $context)->getEntities(),
+        );
+
         $updates = [];
 
-        foreach ($this->mediaRepository->search($criteria, $event->getContext())->getEntities() as $video) {
+        foreach ($videos as $video) {
             $captions = VideoCaptionCollection::fromMetaData($video->getMetaData());
             $remaining = $captions->withoutMedia($deletedIds);
 

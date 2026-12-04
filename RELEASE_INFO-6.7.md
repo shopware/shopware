@@ -193,12 +193,14 @@ At most one caption is the default, without a default players start with caption
 A caption file belongs to one video, and a video has one caption file per language.
 
 The captions are stored under `metaData.video.captions` of the video.
-Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `language`, `label`, `default` and the caption file as `media` with its `url`.
+Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `mediaId`, `language`, `label`, `default` and the caption file as `media` with its `url`.
+A private caption file stays linked, its entry has no `media` outside of the system scope.
 Deleting a caption file removes it from its video.
 `media:delete-unused` keeps caption files that are linked to a video.
 
 `POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
-The SubRip file stays unchanged.
+The SubRip file stays unchanged, and the copy of a private file is private as well.
+The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
@@ -322,10 +324,13 @@ data.subscribe('sw-media-modal-delete__mediaIds', ({ data: mediaIds }) => {
 ### Videos render their caption tracks
 
 Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.
+Videos without player controls render no tracks, because shoppers could not switch the captions off there.
 The track of the default caption carries the `default` attribute, so browsers show it when the video starts.
 The tracks come from the new template `utilities/video-captions.html.twig`, with the new blocks `video_utility_captions` and `element_video_media_captions` around it.
 If you overwrite `video_utility_video` or `element_video_media`, include the template to keep the captions.
-Browsers only load caption files from another origin when the `<video>` has a `crossorigin` attribute and the files are served with CORS headers, the templates do not set the attribute.
+
+The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
+The route serves the text of every caption file that is linked to a video, also of a private file.
 
 ### Production Vite builds generate JavaScript SBOMs
 

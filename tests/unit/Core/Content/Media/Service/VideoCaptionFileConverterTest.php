@@ -66,6 +66,41 @@ class VideoCaptionFileConverterTest extends TestCase
         );
     }
 
+    public function testKeepsTheCopyOfAPrivateSubRipFilePrivate(): void
+    {
+        $source = $this->srtFile();
+        $source->setPrivate(true);
+
+        $repository = new StaticEntityRepository([new MediaCollection([$source])]);
+
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->method('loadFile')->willReturn("1\n00:00:00,500 --> 00:00:02,500\nHello\n");
+
+        $savedAsPrivate = null;
+        $mediaService->expects($this->once())->method('saveFile')->willReturnCallback(
+            static function (string $blob, string $extension, string $contentType, string $fileName, Context $context, ?string $folder, ?string $mediaId, bool $private) use (&$savedAsPrivate): string {
+                $savedAsPrivate = $private;
+
+                return (string) $mediaId;
+            }
+        );
+
+        $converter = new VideoCaptionFileConverter(
+            $repository,
+            $mediaService,
+            static::createStub(FileNameProvider::class),
+            new SrtToWebVttConverter(),
+        );
+
+        $targetId = $converter->convertToWebVtt(self::SRT_FILE_ID, $this->context);
+
+        static::assertSame(
+            [[['id' => $targetId, 'mediaFolderId' => self::FOLDER_ID, 'private' => true]]],
+            $repository->creates,
+        );
+        static::assertTrue($savedAsPrivate);
+    }
+
     public function testThrowsWhenTheMediaDoesNotExist(): void
     {
         $this->expectExceptionObject(MediaException::mediaNotFound(self::SRT_FILE_ID));

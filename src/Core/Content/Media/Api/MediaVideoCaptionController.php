@@ -43,7 +43,7 @@ class MediaVideoCaptionController extends AbstractController
     #[Route(
         path: '/api/_action/media/{mediaId}/convert-caption-file',
         name: 'api.action.media.convert_caption_file',
-        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['media:create']],
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['media:read', 'media:create']],
         methods: [Request::METHOD_POST]
     )]
     public function convertCaptionFile(string $mediaId, Context $context): JsonResponse

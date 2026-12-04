@@ -11,7 +11,9 @@ use Shopware\Core\Content\Media\MediaType\VideoType;
 use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaption;
 use Shopware\Core\Content\Media\VideoCaption\VideoCaptionCollection;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -370,6 +372,52 @@ class VideoCaptionServiceTest extends TestCase
         $this->expectExceptionObject(MediaException::fileSizeLimitExceeded());
 
         (new VideoCaptionService($repository))->assertReadableCaptionFile(self::ENGLISH_FILE_ID, $this->context);
+    }
+
+    public function testCaptionFileOfAVideoIsLinkedAlsoWhenItIsPrivate(): void
+    {
+        $file = $this->captionFile(self::ENGLISH_FILE_ID);
+        $file->setPrivate(true);
+
+        $scopes = [];
+        $repository = StaticEntityRepository::of(MediaCollection::class, [
+            static function (Criteria $criteria, Context $context) use (&$scopes, $file): MediaCollection {
+                $scopes[] = $context->getScope();
+
+                return new MediaCollection([$file]);
+            },
+            new MediaCollection([$this->video(self::VIDEO_ID, [
+                'video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]],
+            ])]),
+        ]);
+
+        $context = Context::createDefaultContext(new SalesChannelApiSource('sales-channel'));
+
+        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::ENGLISH_FILE_ID, $context);
+
+        static::assertSame([Context::SYSTEM_SCOPE], $scopes);
+        static::assertSame(Context::USER_SCOPE, $context->getScope());
+    }
+
+    public function testCaptionFileThatNoVideoShowsIsNotLinked(): void
+    {
+        $repository = new StaticEntityRepository([
+            new MediaCollection([$this->captionFile(self::ENGLISH_FILE_ID)]),
+            new MediaCollection([$this->video(self::VIDEO_ID, ['video' => ['coverMediaId' => self::ENGLISH_FILE_ID]])]),
+        ]);
+
+        $this->expectExceptionObject(MediaException::mediaNotFound(self::ENGLISH_FILE_ID));
+
+        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::ENGLISH_FILE_ID, $this->context);
+    }
+
+    public function testLinkedMediaThatIsNoCaptionFileIsRejected(): void
+    {
+        $repository = new StaticEntityRepository([new MediaCollection([$this->video(self::VIDEO_ID)])]);
+
+        $this->expectExceptionObject(MediaException::mediaFileTypeNotSupported(self::VIDEO_ID, 'vtt'));
+
+        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::VIDEO_ID, $this->context);
     }
 
     /**

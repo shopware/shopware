@@ -8,7 +8,7 @@
         {% block utilities_video_captions_track %}
             <track
                 kind="captions"
-                src="{{ path('frontend.video.caption', { mediaId: caption.mediaId }) }}"
+                src="{{ path('frontend.video.caption', { videoId: media.id, mediaId: caption.mediaId }) }}"
                 srclang="{{ caption.language }}"
                 label="{{ caption.displayLabel(app.request.locale) }}"
                 {% if caption.default %}default{% endif %}

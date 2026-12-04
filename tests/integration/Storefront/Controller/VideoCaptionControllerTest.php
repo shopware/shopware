@@ -34,21 +34,36 @@ class VideoCaptionControllerTest extends TestCase
     public function testServesAPrivateCaptionFileThatIsLinkedToAVideo(): void
     {
         $captionFileId = $this->createCaptionFile(private: true);
-        $this->createVideo([['mediaId' => $captionFileId, 'language' => 'en', 'label' => null, 'default' => false]]);
+        $videoId = $this->createVideo([['mediaId' => $captionFileId, 'language' => 'en', 'label' => null, 'default' => false]]);
 
-        $response = $this->request('GET', '/video-caption/' . $captionFileId, []);
+        $response = $this->request('GET', '/video-caption/' . $videoId . '/' . $captionFileId, []);
 
         static::assertSame(200, $response->getStatusCode());
         static::assertSame(self::CAPTIONS, $response->getContent());
         static::assertSame('text/vtt; charset=utf-8', $response->headers->get('Content-Type'));
     }
 
+    public function testAnswersWithNotModifiedWhenTheBrowserHasTheCurrentVersion(): void
+    {
+        $captionFileId = $this->createCaptionFile(private: false);
+        $videoId = $this->createVideo([['mediaId' => $captionFileId, 'language' => 'en', 'label' => null, 'default' => false]]);
+        $url = '/video-caption/' . $videoId . '/' . $captionFileId;
+
+        $etag = $this->request('GET', $url, [])->headers->get('ETag');
+        static::assertNotNull($etag);
+
+        $response = $this->request('GET', $url, [], [], ['HTTP_IF_NONE_MATCH' => $etag]);
+
+        static::assertSame(304, $response->getStatusCode());
+        static::assertSame('', $response->getContent());
+    }
+
     public function testDoesNotServeACaptionFileThatNoVideoShows(): void
     {
         $captionFileId = $this->createCaptionFile(private: false);
-        $this->createVideo([]);
+        $videoId = $this->createVideo([]);
 
-        $response = $this->request('GET', '/video-caption/' . $captionFileId, []);
+        $response = $this->request('GET', '/video-caption/' . $videoId . '/' . $captionFileId, []);
 
         static::assertSame(404, $response->getStatusCode());
         static::assertStringNotContainsString('Pitch the tent.', (string) $response->getContent());
@@ -69,13 +84,15 @@ class VideoCaptionControllerTest extends TestCase
     /**
      * @param list<array{mediaId: string, language: string, label: string|null, default: bool}> $captions
      */
-    private function createVideo(array $captions): void
+    private function createVideo(array $captions): string
     {
         /** @var EntityRepository<MediaCollection> $mediaRepository */
         $mediaRepository = static::getContainer()->get('media.repository');
 
+        $id = Uuid::randomHex();
+
         $mediaRepository->create([[
-            'id' => Uuid::randomHex(),
+            'id' => $id,
             'mimeType' => 'video/mp4',
             'fileExtension' => 'mp4',
             'fileName' => 'video-' . Uuid::randomHex(),
@@ -83,5 +100,7 @@ class VideoCaptionControllerTest extends TestCase
             'mediaType' => new VideoType(),
             'metaData' => $captions === [] ? null : ['video' => ['captions' => $captions]],
         ]], $this->context);
+
+        return $id;
     }
 }

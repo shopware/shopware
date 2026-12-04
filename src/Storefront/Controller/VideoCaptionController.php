@@ -6,6 +6,7 @@ use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\PlatformRequest;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,25 +33,35 @@ class VideoCaptionController extends StorefrontController
     }
 
     #[Route(
-        path: '/video-caption/{mediaId}',
+        path: '/video-caption/{videoId}/{mediaId}',
         name: 'frontend.video.caption',
-        requirements: ['mediaId' => '[0-9a-f]{32}'],
+        requirements: ['videoId' => '[0-9a-f]{32}', 'mediaId' => '[0-9a-f]{32}'],
         options: ['seo' => false],
         methods: [Request::METHOD_GET]
     )]
-    public function captionFile(string $mediaId, Context $context): Response
+    public function captionFile(string $videoId, string $mediaId, Request $request, Context $context): Response
     {
-        $this->videoCaptionService->assertLinkedCaptionFile($mediaId, $context);
+        $file = $this->videoCaptionService->getLinkedCaptionFile($videoId, $mediaId, $context);
 
-        $text = $context->scope(
-            Context::SYSTEM_SCOPE,
-            fn (Context $scopedContext): string => $this->mediaService->loadFile($mediaId, $scopedContext),
-        );
-
-        return new Response($text, Response::HTTP_OK, [
+        $response = new Response(null, Response::HTTP_OK, [
             'Content-Type' => 'text/vtt; charset=utf-8',
             'X-Content-Type-Options' => 'nosniff',
             'X-Robots-Tag' => 'noindex',
         ]);
+        $response->setEtag(Hasher::hash([
+            $file->getId(),
+            $file->getPath(),
+            $file->getFileSize(),
+            $file->getUploadedAt()?->getTimestamp(),
+        ]));
+
+        if ($response->isNotModified($request)) {
+            return $response;
+        }
+
+        return $response->setContent($context->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $scopedContext): string => $this->mediaService->loadFile($mediaId, $scopedContext),
+        ));
     }
 }

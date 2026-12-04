@@ -86,27 +86,32 @@ class VideoCaptionService
     }
 
     /**
-     * Makes sure the media is a readable caption file that a video shows as captions.
+     * Returns the readable caption file that the video shows as captions.
      * Linking a caption file to a video publishes its text, also when the file itself is private.
      */
-    public function assertLinkedCaptionFile(string $mediaId, Context $context): void
+    public function getLinkedCaptionFile(string $videoMediaId, string $mediaId, Context $context): MediaEntity
     {
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $scopedContext) use ($mediaId): void {
-            $this->assertReadableCaptionFile($mediaId, $scopedContext);
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $scopedContext) use ($videoMediaId, $mediaId): MediaEntity {
+            $media = $this->mediaRepository->search(new Criteria([$videoMediaId, $mediaId]), $scopedContext)->getEntities();
 
-            $criteria = new Criteria();
-            $criteria->addFilter(
-                new ContainsFilter('mimeType', 'video/'),
-                new ContainsFilter('metaData', $mediaId),
-            );
+            $video = $media->get($videoMediaId);
+            $file = $media->get($mediaId);
 
-            foreach ($this->mediaRepository->search($criteria, $scopedContext)->getEntities() as $video) {
-                if (\in_array($mediaId, VideoCaptionCollection::fromMetaData($video->getMetaData())->getMediaIds(), true)) {
-                    return;
-                }
+            if ($video === null || $file === null || !$this->isVideo($video)) {
+                throw MediaException::mediaNotFound($mediaId);
             }
 
-            throw MediaException::mediaNotFound($mediaId);
+            if (!\in_array($mediaId, VideoCaptionCollection::fromMetaData($video->getMetaData())->getMediaIds(), true)) {
+                throw MediaException::mediaNotFound($mediaId);
+            }
+
+            if (!$this->isCaptionFile($file)) {
+                throw MediaException::mediaFileTypeNotSupported($mediaId, self::CAPTION_FILE_EXTENSION);
+            }
+
+            $this->assertStoredAndReadable($file);
+
+            return $file;
         });
     }
 

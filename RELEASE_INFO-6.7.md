@@ -282,6 +282,7 @@ Deleting a caption file removes it from its video.
 
 `POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
 The SubRip file stays unchanged, and the copy of a private file is private as well.
+The SubRip file has to be UTF-8 encoded, files in another encoding like Windows-1252 are rejected.
 The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
@@ -496,7 +497,8 @@ The track of the default caption carries the `default` attribute, so browsers sh
 The tracks come from the new template `utilities/video-captions.html.twig`, with the new blocks `video_utility_captions` and `element_video_media_captions` around it.
 If you overwrite `video_utility_video` or `element_video_media`, include the template to keep the captions.
 
-The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
+The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{videoId}/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
+Its response carries an `ETag`, so browsers that already have the file get a `304 Not Modified`.
 The route serves the text of every caption file that is linked to a video, also of a private file.
 ### Stable JSON-LD identifiers
 

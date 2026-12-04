@@ -68,6 +68,15 @@ class SrtToWebVttConverterTest extends TestCase
         );
     }
 
+    public function testThrowsWhenTheFileIsNotUtf8Encoded(): void
+    {
+        $srt = mb_convert_encoding("1\n00:00:01,000 --> 00:00:02,000\nGrüße\n", 'Windows-1252', 'UTF-8');
+
+        $this->expectExceptionObject(MediaException::invalidFile('it is not UTF-8 encoded'));
+
+        (new SrtToWebVttConverter())->convert($srt);
+    }
+
     public function testThrowsWhenTheFileContainsNoCaptions(): void
     {
         $this->expectExceptionObject(MediaException::invalidFile('it contains no SubRip captions'));

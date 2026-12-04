@@ -441,50 +441,84 @@ class VideoCaptionServiceTest extends TestCase
         (new VideoCaptionService($repository))->assertReadableCaptionFile(self::ENGLISH_FILE_ID, $this->context);
     }
 
-    public function testCaptionFileOfAVideoIsLinkedAlsoWhenItIsPrivate(): void
+    public function testReturnsTheCaptionFileOfAVideoAlsoWhenItIsPrivate(): void
     {
         $file = $this->captionFile(self::ENGLISH_FILE_ID);
         $file->setPrivate(true);
 
+        $video = $this->video(self::VIDEO_ID, [
+            'video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]],
+        ]);
+
         $scopes = [];
         $repository = StaticEntityRepository::of(MediaCollection::class, [
-            static function (Criteria $criteria, Context $context) use (&$scopes, $file): MediaCollection {
+            static function (Criteria $criteria, Context $context) use (&$scopes, $video, $file): MediaCollection {
                 $scopes[] = $context->getScope();
 
-                return new MediaCollection([$file]);
+                return new MediaCollection([$video, $file]);
             },
-            new MediaCollection([$this->video(self::VIDEO_ID, [
-                'video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]],
-            ])]),
         ]);
 
         $context = Context::createDefaultContext(new SalesChannelApiSource('sales-channel'));
 
-        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::ENGLISH_FILE_ID, $context);
+        $linked = (new VideoCaptionService($repository))->getLinkedCaptionFile(self::VIDEO_ID, self::ENGLISH_FILE_ID, $context);
 
+        static::assertSame($file, $linked);
+        static::assertSame([self::VIDEO_ID, self::ENGLISH_FILE_ID], $repository->searchedCriteria[0]->getIds());
         static::assertSame([Context::SYSTEM_SCOPE], $scopes);
         static::assertSame(Context::USER_SCOPE, $context->getScope());
     }
 
-    public function testCaptionFileThatNoVideoShowsIsNotLinked(): void
+    public function testCaptionFileThatTheVideoDoesNotShowIsNotLinked(): void
     {
-        $repository = new StaticEntityRepository([
-            new MediaCollection([$this->captionFile(self::ENGLISH_FILE_ID)]),
-            new MediaCollection([$this->video(self::VIDEO_ID, ['video' => ['coverMediaId' => self::ENGLISH_FILE_ID]])]),
-        ]);
+        $repository = new StaticEntityRepository([new MediaCollection([
+            $this->video(self::VIDEO_ID, ['video' => ['coverMediaId' => self::ENGLISH_FILE_ID]]),
+            $this->captionFile(self::ENGLISH_FILE_ID),
+        ])]);
 
         $this->expectExceptionObject(MediaException::mediaNotFound(self::ENGLISH_FILE_ID));
 
-        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::ENGLISH_FILE_ID, $this->context);
+        (new VideoCaptionService($repository))->getLinkedCaptionFile(self::VIDEO_ID, self::ENGLISH_FILE_ID, $this->context);
+    }
+
+    public function testCaptionFileOfAnUnknownVideoIsNotLinked(): void
+    {
+        $repository = new StaticEntityRepository([new MediaCollection([$this->captionFile(self::ENGLISH_FILE_ID)])]);
+
+        $this->expectExceptionObject(MediaException::mediaNotFound(self::ENGLISH_FILE_ID));
+
+        (new VideoCaptionService($repository))->getLinkedCaptionFile(self::VIDEO_ID, self::ENGLISH_FILE_ID, $this->context);
+    }
+
+    public function testCaptionFileIsNotLinkedToMediaThatIsNoVideo(): void
+    {
+        $noVideo = $this->captionFile(self::VIDEO_ID);
+        $noVideo->setMetaData(['video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]]]);
+
+        $repository = new StaticEntityRepository([new MediaCollection([$noVideo, $this->captionFile(self::ENGLISH_FILE_ID)])]);
+
+        $this->expectExceptionObject(MediaException::mediaNotFound(self::ENGLISH_FILE_ID));
+
+        (new VideoCaptionService($repository))->getLinkedCaptionFile(self::VIDEO_ID, self::ENGLISH_FILE_ID, $this->context);
     }
 
     public function testLinkedMediaThatIsNoCaptionFileIsRejected(): void
     {
-        $repository = new StaticEntityRepository([new MediaCollection([$this->video(self::VIDEO_ID)])]);
+        $image = new MediaEntity();
+        $image->setId(self::ENGLISH_FILE_ID);
+        $image->setFileExtension('png');
+        $image->setMimeType('image/png');
 
-        $this->expectExceptionObject(MediaException::mediaFileTypeNotSupported(self::VIDEO_ID, 'vtt'));
+        $repository = new StaticEntityRepository([new MediaCollection([
+            $this->video(self::VIDEO_ID, [
+                'video' => ['captions' => [['mediaId' => self::ENGLISH_FILE_ID, 'language' => 'en']]],
+            ]),
+            $image,
+        ])]);
 
-        (new VideoCaptionService($repository))->assertLinkedCaptionFile(self::VIDEO_ID, $this->context);
+        $this->expectExceptionObject(MediaException::mediaFileTypeNotSupported(self::ENGLISH_FILE_ID, 'vtt'));
+
+        (new VideoCaptionService($repository))->getLinkedCaptionFile(self::VIDEO_ID, self::ENGLISH_FILE_ID, $this->context);
     }
 
     /**

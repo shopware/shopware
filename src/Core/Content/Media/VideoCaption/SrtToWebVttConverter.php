@@ -15,6 +15,10 @@ final class SrtToWebVttConverter
 
     public function convert(string $srt): string
     {
+        if (!mb_check_encoding($srt, 'UTF-8')) {
+            throw MediaException::invalidFile('it is not UTF-8 encoded');
+        }
+
         $srt = preg_replace('/^\xEF\xBB\xBF/', '', $srt) ?? $srt;
         $srt = str_replace(["\r\n", "\r"], "\n", $srt);
 

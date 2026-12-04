@@ -202,6 +202,15 @@ When several raisers block the same shipping method, like the delivery calculato
 Deliveries without an identifier and deliveries with negative shipping costs, like shipping discounts, are left out of the list.
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
+### Product indexing only writes rows that changed
+
+The product indexer no longer clears and rebuilds the denormalized data it maintains.
+Category assignments (`product_category_tree`), dynamic product group mappings (`product_stream_mapping`), search keywords (`product_search_keyword`), `product.cheapest_price` and the variant `product.display_group` are compared against the stored state, and only the differences are written.
+For products that did not change, nothing is written to these tables and columns, which reduces write and replication load on large catalogs.
+`product.updated_at` is still set for every indexed product.
+
+The indexed result is unchanged.
+If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
 ### Subscription IDs on `RecurringDataStruct`
 

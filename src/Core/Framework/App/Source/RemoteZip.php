@@ -27,7 +27,7 @@ readonly class RemoteZip implements Source
     ) {
     }
 
-    public static function name(): string
+    public static function getName(): string
     {
         return 'remote-zip';
     }
@@ -35,12 +35,12 @@ readonly class RemoteZip implements Source
     public function supports(Manifest|AppEntity $app): bool
     {
         return match (true) {
-            $app instanceof AppEntity => $app->getSourceType() === $this->name(),
+            $app instanceof AppEntity => $app->getSourceType() === $this->getName(),
             $app instanceof Manifest => (bool) preg_match('#^https?://#', $app->getPath()),
         };
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         $temporaryDirectory = $this->temporaryDirectoryFactory->path();
 

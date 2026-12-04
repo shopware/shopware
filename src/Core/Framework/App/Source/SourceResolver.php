@@ -47,7 +47,7 @@ class SourceResolver implements ResetInterface
     {
         foreach ($this->sources as $source) {
             if ($source->supports($manifest)) {
-                return $source->name();
+                return $source->getName();
             }
         }
 
@@ -106,7 +106,7 @@ class SourceResolver implements ResetInterface
 
         foreach ($this->sources as $source) {
             if ($source->supports($app)) {
-                $filesystem = $source->filesystem($app);
+                $filesystem = $source->getFilesystem($app);
                 $this->cacheResolvedFileSystem($app, $filesystem, $source::class);
 
                 return $filesystem;

@@ -555,7 +555,7 @@ class FixtureServiceSourceResolver extends ServiceSourceResolver
     {
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         return self::fixture($app instanceof Manifest ? $app->getMetadata()->getName() : $app->getName());
     }

@@ -65,6 +65,14 @@ class AppExceptionTest extends TestCase
         );
     }
 
+    public function testCannotCreateUploadTemporaryFile(): void
+    {
+        $e = AppException::cannotCreateUploadTemporaryFile('/tmp');
+
+        static::assertSame(AppException::APP_UPLOAD_TEMPORARY_FILE_CREATION_FAILED, $e->getErrorCode());
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
+    }
+
     public function testNotCompatibleReportsLikeAnIncompatibleAppError(): void
     {
         $e = AppException::notCompatible('IncompatibleApp');

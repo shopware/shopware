@@ -7,11 +7,14 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\After;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppArchiveValidator;
+use Shopware\Core\Framework\App\AppExtractor;
 use Shopware\Core\Framework\App\AppService;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
+use Shopware\Core\Framework\App\LocalAppDirectory;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\Source\SourceResolver;
@@ -33,7 +36,7 @@ trait AppSystemTestBehaviour
     protected function getAppLoader(string $appDir): AppLoader
     {
         return new AppLoader(
-            $appDir,
+            new LocalAppDirectory($appDir, new NullLogger(), new AppExtractor(new AppArchiveValidator())),
             new NullLogger()
         );
     }

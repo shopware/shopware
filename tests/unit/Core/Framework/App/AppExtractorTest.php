@@ -49,10 +49,13 @@ class AppExtractorTest extends TestCase
 
         $extractor = new AppExtractor($validator);
 
-        $extractor->extract($this->temporaryFilePath, $this->extractPath, 'TestApp');
+        $manifest = $extractor->extract($this->temporaryFilePath, $this->extractPath, 'TestApp');
 
         static::assertFileExists($this->extractPath . '/TestApp');
         static::assertFileExists($this->temporaryFilePath);
+        static::assertSame($this->extractPath . '/TestApp', $manifest->getPath());
+        static::assertSame('minimal', $manifest->getMetadata()->getName());
+        static::assertSame('1.1.0', $manifest->getMetadata()->getVersion());
     }
 
     public function testAppIsNotExtractedWhenValidationFails(): void
@@ -81,7 +84,7 @@ class AppExtractorTest extends TestCase
     {
         $zip = new \ZipArchive();
         $zip->open($this->temporaryFilePath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
-        $zip->addFromString('TestApp/manifest.xml', '<manifest/>');
+        $zip->addFile(__DIR__ . '/_fixtures/App/TestApp/manifest.xml', 'TestApp/manifest.xml');
         $zip->addFromString('TestApp/icon.png', '/etc/passwd');
         // marks the entry as a symlink to "/etc/passwd" for unzip tools that honour Unix attributes
         $zip->setExternalAttributesName('TestApp/icon.png', \ZipArchive::OPSYS_UNIX, 0120777 << 16);

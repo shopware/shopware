@@ -309,7 +309,7 @@ describe('src/module/sw-order/component/sw-order-customer-address-select', () =>
             await openResultList(wrapper);
             await scrollToTheEndOfTheResultList(wrapper);
             await searchFor(wrapper, 'Needle');
-            await wrapper.find('.sw-select__selection').trigger('keydown.esc');
+            await wrapper.find('.sw-select__selection').trigger('keydown', { key: 'Escape' });
             await wrapper.setProps({ value: '30' });
             await flushPromises();
 

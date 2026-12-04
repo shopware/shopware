@@ -35,7 +35,7 @@ describe('module/sw-product/component/sw-product-seo-form canonical variant sele
     }
 
     async function closeResultList() {
-        await wrapper.get('.sw-select__selection').trigger('keydown.esc');
+        await wrapper.get('.sw-select__selection').trigger('keydown', { key: 'Escape' });
         await flushPromises();
     }
 

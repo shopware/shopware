@@ -1,15 +1,19 @@
 {% block component_address %}
     <div class="address">
-        {% if showShippingWarning and not address.country.shippingAvailable %}
-            {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with {
-                type: 'warning',
-                content: 'address.countryNoShippingAlert'|trans|sw_sanitize
-            } %}
-        {% endif %}
+        {% block component_address_no_shipping_alert %}
+            {% if showShippingWarning and not address.country.shippingAvailable %}
+                {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with {
+                    type: 'warning',
+                    content: 'address.countryNoShippingAlert'|trans|sw_sanitize
+                } %}
+            {% endif %}
+        {% endblock %}
 
-        {% sw_include '@Framework/snippets/render.html.twig' with {
-            format: address.country.translated.addressFormat,
-            address: address
-        } %}<br>
+        {% block component_address_address %}
+            {% sw_include '@Framework/snippets/render.html.twig' with {
+                format: address.country.translated.addressFormat,
+                address: address
+            } %}<br>
+        {% endblock %}
     </div>
 {% endblock %}

@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class McpToolResultParser
 {
-    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true];
+    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true, 'pointer' => true, 'recordIndex' => true];
 
     public function parse(string $text): ?McpToolResult
     {
@@ -84,7 +84,12 @@ class McpToolResultParser
         $code = \is_string($envelope->code ?? null) ? $envelope->code : McpToolError::TOOL_ERROR;
 
         if (\is_string($error)) {
-            return new McpToolError($error, $code);
+            return new McpToolError(
+                $error,
+                $code,
+                pointer: \is_string($envelope->pointer ?? null) ? $envelope->pointer : null,
+                recordIndex: \is_int($envelope->recordIndex ?? null) ? $envelope->recordIndex : null,
+            );
         }
 
         // Some tools (for example agentic-commerce's UCP tools) return a structured error object.

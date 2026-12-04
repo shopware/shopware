@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestExceptio
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
@@ -163,30 +164,38 @@ class McpToolResponseTest extends TestCase
         static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
-    public function testDryRunReturnsAFailureOnRollbackFailure(): void
+    public function testDryRunThrowsOnRollbackFailureWithoutItsMessageAndKeepsTheCause(): void
     {
+        $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
         $connection = static::createStub(Connection::class);
-        $connection->method('rollBack')->willThrowException(new \RuntimeException('rollback failed'));
+        $connection->method('rollBack')->willThrowException($cause);
 
-        $result = (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
-
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('Dry-run rollback failed', $result->error->message);
-        static::assertStringContainsString('rollback failed', $result->error->message);
+        try {
+            (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => McpToolResult::success([]));
+            static::fail('A failed rollback must reach McpToolResultReferenceHandler.');
+        } catch (McpException $thrown) {
+            static::assertSame(McpException::DRY_RUN_ROLLBACK_FAILED, $thrown->getErrorCode());
+            static::assertSame('Dry-run rollback failed: data may have been persisted.', $thrown->getMessage());
+            static::assertSame($cause, $thrown->getPrevious());
+        }
     }
 
-    public function testDryRunReturnsAFailureWhenOperationThrows(): void
+    public function testDryRunRollsBackAndRethrowsWhenTheOperationThrows(): void
     {
-        $connection = static::createStub(Connection::class);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('beginTransaction');
+        $connection->expects($this->once())->method('rollBack');
+        $context = $this->createContext();
+        $exception = new \RuntimeException('boom inside operation');
 
-        $result = (new TestTool())->callDryRun(
-            $connection,
-            $this->createContext(),
-            static fn (): McpToolResult => throw new \RuntimeException('boom inside operation'),
-        );
+        try {
+            (new TestTool())->callDryRun($connection, $context, static fn (): McpToolResult => throw $exception);
+            static::fail('The failure of the operation must reach McpToolResultReferenceHandler.');
+        } catch (\RuntimeException $thrown) {
+            static::assertSame($exception, $thrown);
+        }
 
-        static::assertTrue($result->isError());
-        static::assertSame('boom inside operation', $result->error->message);
+        static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
     /**
@@ -268,12 +277,21 @@ class McpToolResponseTest extends TestCase
         static::assertSame('{"success":false,"error":"Missing privilege: product:read, order:read","code":"missing_privilege"}', $tool->callLegacyMissingPrivileges(['product:read', 'order:read']));
         static::assertSame(['a' => 1], $tool->callLegacyDecodeJsonOrError('{"a":1}'));
         static::assertSame('{"success":false,"error":"\"payload\" must be a JSON object or array","code":"invalid_arguments"}', $tool->callLegacyDecodeJsonOrError('1', 'payload'));
-        static::assertSame('{"success":false,"error":"boom","code":"tool_error"}', $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => throw new \RuntimeException('boom')));
         static::assertSame('{"success":true}', $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => '{"success":true}'));
         static::assertSame(
             '{"success":false,"error":"Invalid criteria: \\/filter\\/0: bad","code":"invalid_arguments"}',
             $tool->callLegacyInvalidCriteriaError($this->searchRequestException('bad', '/filter/0')),
         );
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyDryRunRethrowsTheFailureOfTheOperation(): void
+    {
+        $tool = new TestTool();
+
+        $this->expectExceptionObject(new \RuntimeException('boom'));
+
+        $tool->callLegacyDryRun(static::createStub(Connection::class), $this->createContext(), static fn (): string => throw new \RuntimeException('boom'));
     }
 
     /**

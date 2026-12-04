@@ -60,7 +60,7 @@ class EntityDeleteTool extends McpToolResponse
         $context = $this->contextProvider->getContext();
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $deletePayload = $this->buildDeletePayload($this->registry->getByEntityName($entity), $ids, $context);
@@ -95,7 +95,7 @@ class EntityDeleteTool extends McpToolResponse
         }
 
         if ($notFound !== [] && \count($notFound) >= $requested) {
-            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)));
+            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)), McpToolError::NOT_FOUND);
         }
 
         $meta = ['dryRun' => $dryRun];

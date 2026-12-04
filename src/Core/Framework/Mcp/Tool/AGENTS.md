@@ -16,6 +16,7 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
 - Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
+- Entity tools that write a payload must check its keys with `McpWritePayloadValidator` before the dry run or the write, after the ACL check. The DAL drops an unknown key silently, so without it a typo ends in a reported success. It returns the coded error (`unknown_field`, `read_only_field`, see `docs/error-codes.md`) for every failure of the payload, to return as `new McpToolResult(error: $error)`
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`
@@ -134,7 +135,7 @@ Rules:
 - `data` holds the actual result (structure is tool-specific)
 - `meta` is optional, used for pagination (`total`, `page`, `limit`), context (`salesChannelId`), and write metadata (`dryRun`)
 - `summary` is an optional short text for the model next to the data, never a replacement for it
-- A failure has a message, a `McpToolError` code (`missing_privilege`, `invalid_arguments`, `not_found`, `tool_error`), so clients can match on it instead of the message, and optional `details` the model needs to fix the call
+- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes
 - Results at or above 20 KB (measured as the legacy envelope) get `responseSize` in the metadata so the LLM can see the cost of the current call and learn to use tighter `includes`/`limit` next time.
   `successResult()` doesn't decide whether a response is too large to send inline, the renderer does (see below)
 - A tool with an `outputSchema` returns exactly the data the schema describes; metadata the model needs belongs into the data and the schema
@@ -379,8 +380,9 @@ Plugin tools are registered via `shopware.mcp.tool` DI tag and use the `merchant
 
 ## Error handling for extension developers
 Tools extending `McpToolResponse` benefit from built-in error handling:
-- `executeWithDryRunResult()` catches any `\Throwable` and returns it as a `$this->errorResult()` failure
-- Unhandled exceptions from `__invoke()` produce a generic MCP error (`-32603`). Prefer catching known exceptions and returning `$this->errorResult($message)` instead.
+- `executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails exactly like the write; only a failed rollback becomes a failure
+- An exception a tool does not handle does not reach the client as a message. `McpToolResultReferenceHandler` maps it with `McpToolErrorMapper`: DAL write exceptions, constraint violations and database constraints get a code (`validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed`) with the `pointer` and `recordIndex` where known, a Shopware client error stays `tool_error` with its message, and everything else is `internal_error` without its message and is logged on the `mcp` channel. Exceptions of the MCP SDK (`ToolCallException`) pass through unchanged, so throw one to send a message of your own.
+- Do not put `$e->getMessage()` of an exception you do not know into `errorResult()`: a database message names tables, columns and values. Let it propagate, or use `McpToolErrorMapper`.
 - Write tools should validate inputs before the operation (e.g., `SystemConfigWriteTool` rejects null values, entity tools validate entity existence)
 - `invalidCriteriaResult()` renders a `RequestCriteriaBuilder::fromArray()` failure as an actionable message. Wrap **only** the `fromArray()` call and catch `ShopwareHttpException`: the builder reports bad payloads through several unrelated classes (`SearchRequestException` with one pointer per rejected element, `DataAbstractionLayerException` directly, `FrameworkException::associationNotFound()`, and `ApiProtectionException` / `RuntimeFieldInCriteriaException` from `ApiCriteriaValidator`). Keep the following read/search/aggregate call outside the `try`, so a real DAL failure still reaches the log instead of being reported as bad input.
 

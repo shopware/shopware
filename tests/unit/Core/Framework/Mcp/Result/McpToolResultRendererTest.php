@@ -191,6 +191,24 @@ class McpToolResultRendererTest extends TestCase
         static::assertSame(['error' => ['code' => 'invalid_request', 'message' => 'Invalid', 'details' => ['field' => 'email']]], $result->structuredContent);
     }
 
+    public function testSendsThePointerAndTheRecordIndexOfAFailure(): void
+    {
+        $failure = new McpToolResult(error: new McpToolError('record 1, /price/0/gross: Invalid.', McpToolError::VALIDATION_FAILED, [], '/price/0/gross', 1));
+
+        $result = $this->renderer()->render($failure, ProtocolVersion::latestHandshake());
+
+        static::assertSame(['error' => [
+            'code' => 'validation_failed',
+            'message' => 'record 1, /price/0/gross: Invalid.',
+            'pointer' => '/price/0/gross',
+            'recordIndex' => 1,
+        ]], $result->structuredContent);
+
+        $legacy = $this->renderer()->render($failure, ProtocolVersion::V2025_03_26);
+
+        static::assertSame('{"success":false,"error":"record 1, \/price\/0\/gross: Invalid.","code":"validation_failed","pointer":"\/price\/0\/gross","recordIndex":1}', $this->text($legacy->content[0]));
+    }
+
     /**
      * @return iterable<string, array{mixed, mixed}>
      */

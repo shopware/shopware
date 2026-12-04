@@ -36,7 +36,7 @@ readonly class LayoutRevisionStore
 
     private const REVISION_SELECT = <<<'SQL'
         SELECT LOWER(HEX(`id`)) AS `id`, LOWER(HEX(`parent_id`)) AS `parent_id`, LOWER(HEX(`created_by_id`)) AS `created_by_id`, `created_at`,
-            `published_at`, LOWER(HEX(`published_by_id`)) AS `published_by_id`, `last_live_at`, `live_sequence`, `live_content_layout_id` IS NOT NULL AS `live`
+            `published_at`, LOWER(HEX(`published_by_id`)) AS `published_by_id`, `last_live_at`, `live_sequence`
         SQL;
 
     public function __construct(
@@ -250,14 +250,14 @@ readonly class LayoutRevisionStore
     }
 
     /**
-     * The revisions that have been live, most recently live first, each with whether the live pointer is on it.
+     * The revisions that have been live, most recently live first.
      *
-     * @return list<array{revision: LayoutRevision, live: bool}>
+     * @return list<LayoutRevision>
      */
     public function publishedRevisions(string $layoutId): array
     {
         return array_map(
-            fn (array $row): array => ['revision' => $this->hydrateRevision($row), 'live' => (bool) $row['live']],
+            $this->hydrateRevision(...),
             $this->connection->fetchAllAssociative(
                 self::REVISION_SELECT . <<<'SQL'
                      FROM `content_layout_revision`

@@ -104,7 +104,7 @@ readonly class LayoutRevisionService
         $live = $this->liveRevisionId($layoutId);
 
         return array_map(
-            static fn (array $published): array => ['revision' => $published['revision'], 'live' => $published['revision']->id === $live],
+            static fn (LayoutRevision $revision): array => ['revision' => $revision, 'live' => $revision->id === $live],
             $this->store->publishedRevisions($layoutId),
         );
     }
@@ -171,7 +171,7 @@ readonly class LayoutRevisionService
             }
 
             $tree = $derive($this->tree($layoutId, $live))->roots;
-            $written = $this->writeLive($layoutId, $live, $live, false, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, false, true);
+            $written = $this->writeLive($layoutId, $live, $live, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, parentHoldsTree: false, publication: false, forward: true);
 
             return ['revisionId' => $written, 'layout' => $this->tree($layoutId, $written)];
         });
@@ -242,7 +242,7 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $this->writeLive($layoutId, $live, $draft->head, true, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, true, $graph->isAncestorOrSelf($live, $draft->head));
+            $this->writeLive($layoutId, $live, $draft->head, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, parentHoldsTree: true, publication: true, forward: $graph->isAncestorOrSelf($live, $draft->head));
         });
 
         $this->invalidate([$layoutId]);
@@ -272,9 +272,9 @@ readonly class LayoutRevisionService
      * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function writeLive(string $layoutId, string $live, string $parentId, bool $parentHoldsTree, array $tree, array $fields, string $scope, Context $context, bool $publication, bool $forward): string
+    private function writeLive(string $layoutId, string $live, string $parentId, array $tree, array $fields, string $scope, Context $context, bool $parentHoldsTree, bool $publication, bool $forward): string
     {
-        $predicted = $this->predictedRevision($layoutId, $parentId, $parentHoldsTree, $tree, $context) ?? $live;
+        $predicted = $this->storePredictedRevision($layoutId, $parentId, $parentHoldsTree, $tree, $context) ?? $live;
 
         if ($predicted !== $live) {
             $this->store->moveLivePointer($layoutId, $predicted, $live);
@@ -298,16 +298,16 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * The revision the DAL write of `$tree` will store, a child of `$parentId`. The write runs the write boundary
-     * again, and its output depends on the registries at write time: a type default added since a draft was edited
-     * lands in the column but not in the head. Marking the head live would leave the column looking like a
-     * system-scope write, which the next write adopts and every other open draft then conflicts with. A tree the
-     * boundary rejects has no prediction, `$parentId` when it holds the tree and `null` otherwise, and is left to the
-     * DAL write, which rejects it as a layout write.
+     * Stores the revision the DAL write of `$tree` will store, a child of `$parentId`, unless `$parentId` already
+     * holds that tree, and answers its id. The write runs the write boundary again, and its output depends on the
+     * registries at write time: a type default added since a draft was edited lands in the column but not in the head.
+     * Marking the head live would leave the column looking like a system-scope write, which the next write adopts and
+     * every other open draft then conflicts with. A tree the boundary rejects has no prediction, `$parentId` when it
+     * holds the tree and `null` otherwise, and is left to the DAL write, which rejects it as a layout write.
      *
      * @param list<StoredElement> $tree
      */
-    private function predictedRevision(string $layoutId, string $parentId, bool $parentHoldsTree, array $tree, Context $context): ?string
+    private function storePredictedRevision(string $layoutId, string $parentId, bool $parentHoldsTree, array $tree, Context $context): ?string
     {
         try {
             $written = $this->admission->normalize(new StoredTree($tree), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
@@ -337,7 +337,7 @@ readonly class LayoutRevisionService
             throw ContentSystemException::layoutVersionConflict($layoutId);
         }
 
-        return $this->writeLive($layoutId, $live, $live, false, $tree, $fields, self::WRITE_SCOPE, $context, false, true);
+        return $this->writeLive($layoutId, $live, $live, $tree, $fields, self::WRITE_SCOPE, $context, parentHoldsTree: false, publication: false, forward: true);
     }
 
     /**

@@ -2,12 +2,10 @@
 
 namespace Shopware\Core\System\User\Subscriber;
 
-use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyDefinition;
@@ -17,15 +15,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * @internal
- *
- * @codeCoverageIgnore
- *
- * @see \Shopware\Tests\Integration\Core\Framework\Api\Controller\UserControllerTest
  */
 #[Package('fundamentals@framework')]
 class AdminUserWriteValidator implements EventSubscriberInterface
 {
-    public function __construct(private readonly Connection $connection)
+    public function __construct(private readonly WriteOutcome $writeOutcome)
     {
     }
 
@@ -58,36 +52,18 @@ class AdminUserWriteValidator implements EventSubscriberInterface
      */
     private function validateUsers(PreWriteValidationEvent $event, ?string $callerId): void
     {
-        $userIds = [];
-        $adminAccessIds = [];
-        foreach ($event->getExplicitCommandsForEntity(UserDefinition::ENTITY_NAME) as $command) {
-            $id = $command->getPrimaryKey()['id'];
-            if (!$command instanceof UpdateCommand || $command->hasAnyField('password', 'email')) {
-                $userIds[$id] = true;
+        $commands = $event->getExplicitCommandsForEntity(UserDefinition::ENTITY_NAME);
+        foreach ($this->writeOutcome->touchedRows($commands, ['admin']) as $user) {
+            // Only existing users count, including users deleted and recreated in this write.
+            if ($user->getStoredValue('admin') === null) {
+                continue;
             }
 
-            if ($command instanceof UpdateCommand && $command->hasAnyField('username', 'active')) {
-                $adminAccessIds[$id] = true;
-            }
-        }
-
-        if ($userIds === [] && $adminAccessIds === []) {
-            return;
-        }
-
-        // only existing users count, creating a new user is not restricted here
-        $existingUsers = $this->connection->fetchAllAssociative(
-            'SELECT id, admin FROM `user` WHERE id IN (:userIds)',
-            ['userIds' => array_keys($userIds + $adminAccessIds)],
-            ['userIds' => ArrayParameterType::BINARY]
-        );
-
-        foreach ($existingUsers as $user) {
-            if (isset($userIds[$user['id']]) && $user['id'] !== $callerId) {
+            if (($user->isDeleted || $user->payloadContainsAny('password', 'email')) && $user->primaryKey['id'] !== $callerId) {
                 throw UserException::userChangeNotAllowed();
             }
 
-            if (isset($adminAccessIds[$user['id']]) && (bool) $user['admin']) {
+            if ($user->payloadContainsAny('username', 'active') && $user->getStoredValue('admin')) {
                 throw UserException::userChangeNotAllowed();
             }
         }
@@ -99,32 +75,19 @@ class AdminUserWriteValidator implements EventSubscriberInterface
      */
     private function validateAccessKeys(PreWriteValidationEvent $event, ?string $callerId): void
     {
-        $ownerIds = [];
-        $existingKeyIds = [];
-        foreach ($event->getExplicitCommandsForEntity(UserAccessKeyDefinition::ENTITY_NAME) as $command) {
-            if (!$command instanceof InsertCommand) {
-                $existingKeyIds[] = $command->getPrimaryKey()['id'];
-
-                continue;
-            }
-
-            // a new key: the user it is created for
-            if (isset($command->getPayload()['user_id'])) {
-                $ownerIds[] = $command->getPayload()['user_id'];
+        $commands = $event->getExplicitCommandsForEntity(UserAccessKeyDefinition::ENTITY_NAME);
+        foreach ($commands as $command) {
+            // Check every insert, even if a later delete or insert replaces its payload.
+            if ($command instanceof InsertCommand && isset($command->getPayload()['user_id']) && $command->getPayload()['user_id'] !== $callerId) {
+                throw UserException::userChangeNotAllowed();
             }
         }
 
-        if ($existingKeyIds !== []) {
-            // existing keys: the users they belong to
-            $ownerIds = [...$ownerIds, ...$this->connection->fetchFirstColumn(
-                'SELECT user_id FROM user_access_key WHERE id IN (:keyIds)',
-                ['keyIds' => $existingKeyIds],
-                ['keyIds' => ArrayParameterType::BINARY]
-            )];
-        }
-
-        if (array_diff($ownerIds, [$callerId]) !== []) {
-            throw UserException::userChangeNotAllowed();
+        foreach ($this->writeOutcome->touchedRows($commands, ['user_id']) as $key) {
+            $ownerId = $key->getStoredValue('user_id');
+            if ($ownerId !== null && $ownerId !== $callerId) {
+                throw UserException::userChangeNotAllowed();
+            }
         }
     }
 }

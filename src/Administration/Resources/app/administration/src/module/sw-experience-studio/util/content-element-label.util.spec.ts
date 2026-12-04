@@ -162,6 +162,26 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('Headline');
     });
 
+    it('prefers the label key over title', () => {
+        expect(
+            getContentElementLabel(
+                makeElement({ label: 'Teaser label', title: 'Teaser title' }),
+                declare({ label: { translatable: false }, title: { translatable: false } }),
+                SYSTEM_LANGUAGE_ID,
+            ),
+        ).toBe('Teaser label');
+    });
+
+    it('returns the selected entry of a declared translatable label key', () => {
+        expect(
+            getContentElementLabel(
+                makeElement({ label: { [SYSTEM_LANGUAGE_ID]: 'Teaser', [GERMAN_LANGUAGE_ID]: 'Anreißer' } }),
+                declare({ label: { translatable: true } }),
+                GERMAN_LANGUAGE_ID,
+            ),
+        ).toBe('Anreißer');
+    });
+
     it('prefers the name key over title when both resolve to a non-blank value', () => {
         expect(
             getContentElementLabel(
@@ -208,6 +228,28 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 'Bild',
             ),
         ).toBe('Mein Bild');
+    });
+
+    it('returns the type-label fallback for an element without properties', () => {
+        expect(
+            getContentElementLabel(
+                { id: 'element-1', component: 'Sw:Media:Image' },
+                declare({ title: { translatable: false } }),
+                SYSTEM_LANGUAGE_ID,
+                'Bild',
+            ),
+        ).toBe('Bild');
+    });
+
+    it('keeps an empty type-label fallback instead of the component name', () => {
+        expect(
+            getContentElementLabel(
+                { id: 'element-1', component: 'Sw:Media:Image', properties: {} },
+                undefined,
+                SYSTEM_LANGUAGE_ID,
+                '',
+            ),
+        ).toBe('');
     });
 
     it('returns the trailing component segment for an unnamed element without a type-label fallback', () => {

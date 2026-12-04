@@ -45,4 +45,7 @@ Exposes custom SCSS variables of the Storefront as CSS custom properties.
     --price-color: #{$price-color};
 
     --font-weight-semibold: #{$font-weight-semibold};
+
+    // Aligns the content system grid container with the horizontal padding of the Bootstrap `.container`.
+    --sw-grid-container-outer-spacing: calc(#{$grid-gutter-width} * 0.5);
 }

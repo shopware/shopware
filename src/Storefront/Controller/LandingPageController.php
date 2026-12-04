@@ -47,7 +47,6 @@ class LandingPageController extends StorefrontController
                 [
                     'page' => $page,
                     'contentPage' => $contentPage,
-                    'isNewContentStructure' => true,
                 ]
             );
         }

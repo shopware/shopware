@@ -19,6 +19,7 @@ describe('workspace persistence for several previews of one layout', () => {
             activeFrameId: origin.id,
             previewEntityId: null as string | null,
             previewEntityType: 'product',
+            workspaceStore: { activeWorkspace: { id: 'workspace' } },
             repositoryFactory: { create: () => ({ search }) },
             defaultPreviewEntityCriteria: new Shopware.Data.Criteria(1, 1),
         };
@@ -32,6 +33,34 @@ describe('workspace persistence for several previews of one layout', () => {
         expect(origin.previewEntityId).toBe('default-product');
         expect(other.previewEntityId).toBe('chosen-product');
         expect(vm.previewEntityId).toBe('chosen-product');
+    });
+
+    it('discards a delayed default entity when another workspace was opened meanwhile', async () => {
+        let finish!: (value: { first: () => { id: string } }) => void;
+        const search = jest.fn(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        const frame = { id: 'frame', previewEntityId: null as string | null };
+        const vm = {
+            frames: [frame],
+            activeFrameId: frame.id,
+            previewEntityId: null as string | null,
+            previewEntityType: 'product',
+            workspaceStore: { activeWorkspace: { id: 'workspace-a' } },
+            repositoryFactory: { create: () => ({ search }) },
+            defaultPreviewEntityCriteria: new Shopware.Data.Criteria(1, 1),
+        };
+
+        const loading = methods.loadDefaultPreviewEntity.call(vm);
+        vm.workspaceStore.activeWorkspace = { id: 'workspace-b' };
+        finish({ first: () => ({ id: 'default-product' }) });
+        await loading;
+
+        expect(frame.previewEntityId).toBeNull();
+        expect(vm.previewEntityId).toBeNull();
     });
 
     it('restores one shared document with independent frames, preserving their order and skipping deleted references', async () => {

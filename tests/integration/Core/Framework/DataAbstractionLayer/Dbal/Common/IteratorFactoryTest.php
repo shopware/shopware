@@ -71,6 +71,7 @@ class IteratorFactoryTest extends TestCase
         static::assertSame([$this->ids[2]], array_values($iterator->fetch()));
 
         $this->connection->delete('media', ['id' => Uuid::fromHexToBytes($this->ids[0])]);
+        // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursors while retaining the public integer PHPDoc.)
         $resumed = $this->factory->createIterator('media', $offset, limit: 2);
         $this->restrictToFixtureIds($resumed);
 
@@ -100,6 +101,7 @@ class IteratorFactoryTest extends TestCase
 
     public function testExistingUuidCursorsCanResumeInEitherFeatureMode(): void
     {
+        // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursors while retaining the public integer PHPDoc.)
         $iterator = $this->factory->createIterator('media', ['offset' => $this->ids[1]], limit: 1);
         $this->restrictToFixtureIds($iterator);
 

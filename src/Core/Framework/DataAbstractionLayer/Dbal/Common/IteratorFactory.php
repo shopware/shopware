@@ -33,7 +33,7 @@ class IteratorFactory
     }
 
     /**
-     * @param array{offset: int|string|null}|null $lastId
+     * @param array{offset: int|null}|null $lastId
      */
     public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, int $limit = 50, ?string $versionId = null): IterableQuery
     {
@@ -83,10 +83,12 @@ class IteratorFactory
 
         $primaryKeys = $definition->getPrimaryKeys();
         $primaryKey = $primaryKeys->first();
+        /** @var int|string|null $offset */
+        // @phpstan-ignore varTag.type (v6.8.0: UUID cursors are supported internally before the public PHPDoc widens.)
         $offset = $lastId['offset'] ?? null;
         // Jobs queued before UUID pagination must retain their numeric row offsets.
         if ($primaryKeys->count() === 1 && $primaryKey instanceof IdField && $primaryKey->getStorageName() === 'id'
-            && !\is_int($offset) && (Feature::isActive('v6.8.0.0') || \is_string($offset))) {
+            && (($offset === null && Feature::isActive('v6.8.0.0')) || (\is_string($offset) && Uuid::isValid($offset)))) {
             $query->select($escaped . '.id', 'LOWER(HEX(' . $escaped . '.id)) as id');
             $query->addOrderBy($escaped . '.id');
             $predicate = $escaped . '.id > :lastId';

@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
@@ -76,6 +77,7 @@ class IteratorFactoryTest extends TestCase
         $definition->compile($this->registry);
         $id = '31323334353637383930313233343536';
 
+        // @phpstan-ignore argument.type (v6.8.0: exercise UUID cursors while retaining the public integer PHPDoc.)
         $iterator = $this->factory->createIterator($definition, ['offset' => $id]);
 
         static::assertInstanceOf(LastIdQuery::class, $iterator);
@@ -93,6 +95,33 @@ class IteratorFactoryTest extends TestCase
 
         static::assertInstanceOf(OffsetQuery::class, $iterator);
         static::assertSame(42, $iterator->getQuery()->getFirstResult());
+    }
+
+    #[DataProvider('numericStringOffsets')]
+    public function testNumericStringKeepsOffsetPagination(string $offset, bool $uuidPaginationEnabled): void
+    {
+        $_SERVER['V6_8_0_0'] = $uuidPaginationEnabled;
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        // @phpstan-ignore argument.type (Numeric strings remain supported for HTTP requests despite the integer PHPDoc.)
+        $iterator = $this->factory->createIterator($definition, ['offset' => $offset]);
+
+        static::assertInstanceOf(OffsetQuery::class, $iterator);
+        static::assertSame((int) $offset, $iterator->getQuery()->getFirstResult());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function numericStringOffsets(): iterable
+    {
+        yield 'zero offset before 6.8' => ['0', false];
+        yield 'odd-length offset before 6.8' => ['5', false];
+        yield 'even-length offset before 6.8' => ['50', false];
+        yield 'zero offset with UUID pagination enabled' => ['0', true];
+        yield 'odd-length offset with UUID pagination enabled' => ['5', true];
+        yield 'even-length offset with UUID pagination enabled' => ['50', true];
     }
 
     public function testCompositePrimaryKeyKeepsOffsetPagination(): void

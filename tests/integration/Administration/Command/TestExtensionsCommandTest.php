@@ -1,8 +1,7 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Administration\Command;
+namespace Shopware\Tests\Integration\Administration\Command;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Command\TestExtensionsCommand;
 use Shopware\Core\Framework\Log\Package;
@@ -16,7 +15,6 @@ use Symfony\Component\HttpKernel\KernelInterface;
  * AbstractExtensionToolingCommandTest; the entry script is all this subclass owns.
  */
 #[Package('framework')]
-#[CoversClass(TestExtensionsCommand::class)]
 class TestExtensionsCommandTest extends TestCase
 {
     public function testTestCommandRunsTheTestEntryScriptWithTheJestOptions(): void

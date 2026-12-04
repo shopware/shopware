@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Webhook\Health;
 use Shopware\Core\Checkout\Customer\Event\CustomerBeforeLoginEvent;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Health\DisabledOrigin;
 use Shopware\Core\Framework\Webhook\Health\EndpointState;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
@@ -30,13 +31,14 @@ trait WebhookHealthFixtures
         return (new \DateTimeImmutable($modifier))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
     }
 
-    private function seedWebhook(string $key, bool $active = true, int $errorCount = 0): void
+    private function seedWebhook(string $key, bool $active = true, int $errorCount = 0, ?string $appId = null): void
     {
         $this->connection->insert('webhook', [
             'id' => $this->ids->getBytes($key),
             'name' => $key,
             'event_name' => CustomerBeforeLoginEvent::EVENT_NAME,
             'url' => self::FIXTURE_URL,
+            'app_id' => $appId === null ? null : Uuid::fromHexToBytes($appId),
             'active' => (int) $active,
             'error_count' => $errorCount,
             'created_at' => $this->fixtureNow(),

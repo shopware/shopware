@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Webhook\Health;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -47,6 +48,54 @@ class WebhookHealthTickTest extends TestCase
         $tick = new WebhookHealthTick($storage, new MockClock('2026-07-02 12:00:00'), new NullLogger(), $healthService);
 
         $tick->run();
+    }
+
+    #[DataProvider('staleHeartbeatProvider')]
+    public function testFollowsTheActiveColumnBeforeTheDutiesAfterAPeriodWithoutTicks(?string $heartbeat): void
+    {
+        $clock = new MockClock('2026-07-02 12:00:00');
+
+        $storage = $this->createMock(AbstractKeyValueStorage::class);
+        $storage->expects($this->once())->method('get')->with(WebhookHealthTick::HEARTBEAT_STORAGE_KEY)->willReturn($heartbeat);
+
+        $calls = [];
+        $healthService = $this->createMock(WebhookHealthService::class);
+        $healthService->expects($this->once())->method('followActiveColumn')->willReturnCallback(static function () use (&$calls): void {
+            $calls[] = 'followActiveColumn';
+        });
+        $healthService->expects($this->once())->method('tick')->willReturnCallback(static function () use (&$calls): bool {
+            $calls[] = 'tick';
+
+            return true;
+        });
+
+        (new WebhookHealthTick($storage, $clock, new NullLogger(), $healthService))->run();
+
+        static::assertSame(['followActiveColumn', 'tick'], $calls);
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function staleHeartbeatProvider(): iterable
+    {
+        yield 'never ticked' => [null];
+        yield 'one second past two intervals' => ['2026-07-02 11:57:59.000'];
+        yield 'unreadable heartbeat' => ['not a date'];
+    }
+
+    public function testDoesNotFollowTheActiveColumnWhileTheLastTickIsWithinTwoIntervals(): void
+    {
+        $clock = new MockClock('2026-07-02 12:00:00');
+
+        $storage = $this->createMock(AbstractKeyValueStorage::class);
+        $storage->expects($this->once())->method('get')->with(WebhookHealthTick::HEARTBEAT_STORAGE_KEY)->willReturn('2026-07-02 11:58:00.000');
+
+        $healthService = $this->createMock(WebhookHealthService::class);
+        $healthService->expects($this->never())->method('followActiveColumn');
+        $healthService->expects($this->once())->method('tick');
+
+        (new WebhookHealthTick($storage, $clock, new NullLogger(), $healthService))->run();
     }
 
     public function testRunsAgainAtTheExactDebounceBoundary(): void

@@ -301,6 +301,27 @@ class WebhookOutboxStoreTest extends TestCase
         static::assertSame(WebhookOutboxStore::CANCEL_REASON_SUSPENDED, $surplusLog['failure_reason']);
     }
 
+    public function testFindDisabledWebhookIdsWithUndeliveredRowsReturnsOnlyDisabledWebhooksWithUndeliveredRows(): void
+    {
+        $this->createWebhook('wh-disabled');
+        $this->insertHealth('wh-disabled', EndpointState::Disabled);
+        static::assertNotNull($this->store->recordHeldOutboxEntry($this->toEntry($this->createMessage('evt-disabled-held', 'wh-disabled'))));
+
+        $this->createWebhook('wh-healthy');
+        $this->insertHealth('wh-healthy', EndpointState::Healthy);
+        static::assertNotNull($this->store->recordHeldOutboxEntry($this->toEntry($this->createMessage('evt-healthy-held', 'wh-healthy'))));
+
+        $this->createWebhook('wh-disabled-claimable');
+        $this->insertHealth('wh-disabled-claimable', EndpointState::Disabled);
+        static::assertNotNull($this->store->recordOutboxEntry($this->toEntry($this->createMessage('evt-disabled-queued', 'wh-disabled-claimable'))));
+
+        $ids = $this->healthService()->findDisabledWebhookIdsWithUndeliveredRows();
+
+        static::assertContains($this->ids->get('wh-disabled'), $ids);
+        static::assertNotContains($this->ids->get('wh-healthy'), $ids, 'a HEALTHY held row is a stranded hold, not this finder\'s concern');
+        static::assertContains($this->ids->get('wh-disabled-claimable'), $ids, 'a DISABLED webhook whose queued row survived a failed drop must be returned');
+    }
+
     public function testBackfillDeliveryCreatesDeliveryForQueuedEventLog(): void
     {
         WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
@@ -966,6 +987,32 @@ class WebhookOutboxStoreTest extends TestCase
         static::assertNotFalse($log);
         static::assertSame(WebhookEventLogDefinition::STATUS_FAILED, $log['delivery_status']);
         static::assertSame(WebhookOutboxStore::CANCEL_REASON_SUSPENDED, $log['failure_reason']);
+        static::assertSame(1, (int) $log['has_payload'], 'the cancelled leftover keeps its replay payload');
+
+        static::assertSame([], $this->store->fetchDue($partitionKey, [WebhookEventLogDefinition::STATUS_QUEUED, WebhookEventLogDefinition::STATUS_PENDING_RETRY], 10));
+    }
+
+    public function testResetRunningForPartitionCancelsStaleRunningRowOnDisabledWebhook(): void
+    {
+        $this->createWebhook('wh-1');
+        $message = $this->createMessage('evt-1', 'wh-1');
+        $this->store->recordOutboxEntry($this->toEntry($message));
+        static::assertNotNull($this->store->markRunning($this->ids->get('evt-1')));
+
+        $this->insertHealth('wh-1', EndpointState::Disabled);
+
+        $partitionKey = Hasher::hashBinary($message->getPartitionKey(), 'xxh128');
+        $this->store->resetRunningForPartition($partitionKey, 0);
+
+        $this->assertDeliveryDeleted('evt-1');
+        $log = $this->connection->fetchAssociative(
+            'SELECT delivery_status, failure_reason, serialized_webhook_message IS NOT NULL AS has_payload
+             FROM webhook_event_log WHERE id = :id',
+            ['id' => $this->ids->getBytes('evt-1')]
+        );
+        static::assertNotFalse($log);
+        static::assertSame(WebhookEventLogDefinition::STATUS_FAILED, $log['delivery_status']);
+        static::assertSame(WebhookOutboxStore::DROP_REASON_DISABLED, $log['failure_reason']);
         static::assertSame(1, (int) $log['has_payload'], 'the cancelled leftover keeps its replay payload');
 
         static::assertSame([], $this->store->fetchDue($partitionKey, [WebhookEventLogDefinition::STATUS_QUEUED, WebhookEventLogDefinition::STATUS_PENDING_RETRY], 10));

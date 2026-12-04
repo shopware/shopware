@@ -1,7 +1,7 @@
 import { MtCollapsible, MtCollapsibleContent } from '@shopware-ag/meteor-component-library';
 import template from './sw-settings-system-health-check-row.html.twig';
 import './sw-settings-system-health-check-row.scss';
-import { STATUS_COLORS, STATUS_LABELS, type SystemHealthCheck } from '../../types';
+import { isOutdated, STATUS_COLORS, STATUS_LABELS, type SystemHealthCheck } from '../../types';
 import shortDate from '../../short-date';
 
 const DEFAULT_COMPONENT = 'sw-settings-system-health-check-default';
@@ -72,7 +72,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         checkedAtLabel(): string {
-            const key = this.check.result?.stale
+            const key = isOutdated(this.check)
                 ? 'sw-settings-system-health.check-row.checked-at-outdated'
                 : 'sw-settings-system-health.check-row.checked-at';
 

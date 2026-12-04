@@ -8,6 +8,7 @@ function check(name: string, category: string, result: Partial<SystemHealthResul
     return {
         name,
         category,
+        ttl: 3600,
         result:
             result === null
                 ? null
@@ -17,7 +18,6 @@ function check(name: string, category: string, result: Partial<SystemHealthResul
                       message: '',
                       extra: {},
                       checkedAt: '2026-11-24T10:00:00+00:00',
-                      stale: false,
                       ...result,
                   },
     };
@@ -58,6 +58,7 @@ async function createWrapper(
 describe('module/sw-settings-system-health/page/sw-settings-system-health-index', () => {
     beforeEach(() => {
         jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-11-24T10:30:00+00:00'));
     });
 
     afterEach(() => {
@@ -92,7 +93,7 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
         },
         {
             state: 'every check passed, one with an outdated result',
-            results: [{}, { stale: true }],
+            results: [{}, { checkedAt: '2026-11-24T08:00:00+00:00' }],
             variant: 'positive',
             message: 'sw-settings-system-health.summary.passed sw-settings-system-health.summary.outdated',
         },
@@ -131,7 +132,7 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
             .mockResolvedValueOnce([failing])
             .mockResolvedValueOnce([failing])
             .mockResolvedValueOnce([
-                check('AppUrlVerification', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00', stale: false }),
+                check('AppUrlVerification', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00' }),
             ]);
         const { wrapper, run } = await createWrapper(
             getChecks,

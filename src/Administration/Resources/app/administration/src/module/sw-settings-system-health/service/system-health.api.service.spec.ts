@@ -18,7 +18,7 @@ function createService() {
 describe('module/sw-settings-system-health/service/system-health.api.service', () => {
     it('should load the checks', async () => {
         const { service, mock } = createService();
-        const checks = [{ name: 'AppUrlVerification', category: 'EXTERNAL', result: null }];
+        const checks = [{ name: 'AppUrlVerification', category: 'EXTERNAL', ttl: 3600, result: null }];
         mock.onGet('/_info/system-check/results').reply(200, { checks });
 
         expect(await service.getChecks()).toEqual(checks);
@@ -26,7 +26,7 @@ describe('module/sw-settings-system-health/service/system-health.api.service', (
 
     it('should run all checks without a name and answer with the checks', async () => {
         const { service, mock } = createService();
-        const checks = [{ name: 'AppUrlVerification', category: 'EXTERNAL', result: null }];
+        const checks = [{ name: 'AppUrlVerification', category: 'EXTERNAL', ttl: 3600, result: null }];
         mock.onPost('/_action/system-check/run').reply(202, { checks });
 
         expect(await service.run()).toEqual(checks);

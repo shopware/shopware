@@ -104,13 +104,13 @@ class McpListenStreamTest extends TestCase
 
     public function testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover(): void
     {
-        $admin = self::extractCapabilities((string) self::getListenKernel()->handle($this->createAdminRequest('server/discover'))->getContent());
+        $admin = $this->extractCapabilities((string) $this->getListenKernel()->handle($this->createAdminRequest('server/discover'))->getContent());
         static::assertTrue($admin['tools']['listChanged'] ?? null, (string) json_encode($admin));
         static::assertTrue($admin['prompts']['listChanged'] ?? null, (string) json_encode($admin));
 
         $browser = $this->createSalesChannelBrowser(self::$listenKernel);
-        $browser->request('POST', '/store-api/_mcp', [], [], self::buildStatelessServerParameters('server/discover'), (string) json_encode(self::buildRequestBody('server/discover')));
-        $store = self::extractCapabilities($browser->getInternalResponse()->getContent());
+        $browser->request('POST', '/store-api/_mcp', [], [], $this->buildStatelessServerParameters('server/discover'), (string) json_encode($this->buildRequestBody('server/discover')));
+        $store = $this->extractCapabilities($browser->getInternalResponse()->getContent());
         static::assertArrayNotHasKey('listChanged', $store['tools'] ?? [], (string) json_encode($store));
     }
 
@@ -122,13 +122,13 @@ class McpListenStreamTest extends TestCase
         $bumper = $this->bumpInAnotherProcess($connection);
 
         try {
-            $response = self::getListenKernel()->handle($this->createAdminRequest('subscriptions/listen', [
+            $response = $this->getListenKernel()->handle($this->createAdminRequest('subscriptions/listen', [
                 'notifications' => ['toolsListChanged' => true, 'promptsListChanged' => true],
             ]));
             static::assertInstanceOf(StreamedResponse::class, $response, 'a listen stream must be streamed, not buffered');
             static::assertSame('no', $response->headers->get('X-Accel-Buffering'));
 
-            $frames = self::sendAndTimeFrames($response, $bumper->start(...));
+            $frames = $this->sendAndTimeFrames($response, $bumper->start(...));
             $bumper->wait();
             static::assertTrue($bumper->isSuccessful(), $bumper->getErrorOutput());
             $bumpedAt = (float) trim($bumper->getOutput());
@@ -139,10 +139,10 @@ class McpListenStreamTest extends TestCase
             }
         }
 
-        $ack = self::findFirstFrameWith($frames, StatelessProtocol::ACKNOWLEDGED_NOTIFICATION);
+        $ack = $this->findFirstFrameWith($frames, StatelessProtocol::ACKNOWLEDGED_NOTIFICATION);
         static::assertLessThan($frames[0][0] + 1.0, $ack[0], 'the acknowledgement must be flushed right away, not when the stream ends');
 
-        $toolsChanged = self::findFirstFrameWith($frames, 'notifications/tools/list_changed');
+        $toolsChanged = $this->findFirstFrameWith($frames, 'notifications/tools/list_changed');
         static::assertStringContainsString(RequestMeta::SUBSCRIPTION_ID, $toolsChanged[1]);
         static::assertGreaterThanOrEqual($bumpedAt, $toolsChanged[0]);
         static::assertLessThan(
@@ -150,7 +150,7 @@ class McpListenStreamTest extends TestCase
             $toolsChanged[0],
             'the bump must reach the stream within the cache lifetime plus one poll',
         );
-        static::assertNull(self::findFirstFrameWith($frames, 'notifications/prompts/list_changed', required: false), 'only the bumped list is announced');
+        static::assertNull($this->findFirstFrameWith($frames, 'notifications/prompts/list_changed', required: false), 'only the bumped list is announced');
 
         static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends gracefully after its lifetime');
     }
@@ -189,7 +189,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return non-empty-list<array{float, string}>
      */
-    private static function sendAndTimeFrames(StreamedResponse $response, callable $onOpen): array
+    private function sendAndTimeFrames(StreamedResponse $response, callable $onOpen): array
     {
         $frames = [[microtime(true), '']];
         $onOpen();
@@ -216,7 +216,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return ($required is true ? array{float, string} : array{float, string}|null)
      */
-    private static function findFirstFrameWith(array $frames, string $method, bool $required = true): ?array
+    private function findFirstFrameWith(array $frames, string $method, bool $required = true): ?array
     {
         foreach ($frames as $frame) {
             if (str_contains($frame[1], '"method":"' . $method . '"')) {
@@ -238,18 +238,18 @@ class McpListenStreamTest extends TestCase
     {
         $browser = $this->createClient(self::$listenKernel);
 
-        $server = self::buildStatelessServerParameters($method) + [
+        $server = $this->buildStatelessServerParameters($method) + [
             'HTTP_AUTHORIZATION' => (string) $browser->getServerParameter('HTTP_Authorization'),
         ];
         $server[PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT] = $browser->getServerParameter(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT);
 
-        return Request::create('http://localhost/api/_mcp', 'POST', [], [], [], $server, (string) json_encode(self::buildRequestBody($method, $params)));
+        return Request::create('http://localhost/api/_mcp', 'POST', [], [], [], $server, (string) json_encode($this->buildRequestBody($method, $params)));
     }
 
     /**
      * @return array<string, mixed>
      */
-    private static function extractCapabilities(string $content): array
+    private function extractCapabilities(string $content): array
     {
         $body = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($body['result']['capabilities'] ?? null, $content);
@@ -260,7 +260,7 @@ class McpListenStreamTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private static function buildStatelessServerParameters(string $method): array
+    private function buildStatelessServerParameters(string $method): array
     {
         return [
             'CONTENT_TYPE' => 'application/json',
@@ -275,7 +275,7 @@ class McpListenStreamTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private static function buildRequestBody(string $method, array $params = []): array
+    private function buildRequestBody(string $method, array $params = []): array
     {
         $params['_meta'] = [
             RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value,
@@ -286,7 +286,7 @@ class McpListenStreamTest extends TestCase
         return ['jsonrpc' => '2.0', 'method' => $method, 'params' => $params, 'id' => 1];
     }
 
-    private static function getListenKernel(): Kernel
+    private function getListenKernel(): Kernel
     {
         \assert(self::$listenKernel !== null);
 
@@ -295,7 +295,7 @@ class McpListenStreamTest extends TestCase
 
     private function getListenContainer(): ContainerInterface
     {
-        $container = self::getListenKernel()->getContainer()->get('test.service_container');
+        $container = $this->getListenKernel()->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
 
         return $container;

@@ -16,12 +16,15 @@ use Shopware\Core\Service\Message\UpdateServiceMessage;
 use Shopware\Core\Service\Requirement\RequirementsValidator;
 use Shopware\Core\Service\ServiceException;
 use Shopware\Core\Service\ServiceLifecycle;
+use Shopware\Core\Service\ServiceRegistry\Client;
+use Shopware\Core\Service\ServiceRegistry\ServiceEntry;
 use Shopware\Core\Service\ServiceStorage;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 
 /**
  * @internal only for use by the service-system
@@ -36,6 +39,7 @@ class ServiceController
         private readonly ServiceLifecycle $serviceLifecycle,
         private readonly LifecycleManager $manager,
         private readonly RequirementsValidator $requirementsValidator,
+        private readonly Client $serviceRegistryClient,
     ) {
     }
 
@@ -162,6 +166,52 @@ class ServiceController
     }
 
     #[Route(
+        path: '/api/services/reconcile',
+        name: 'api.services.reconcile',
+        defaults: [
+            'auth_required' => true,
+            PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain'],
+        ],
+        methods: [Request::METHOD_POST]
+    )]
+    public function reconcile(): Response
+    {
+        $this->manager->scheduleReconcile();
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    #[Route(
+        path: '/api/services/available',
+        name: 'api.services.available',
+        defaults: [
+            'auth_required' => true,
+            PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain'],
+        ],
+        methods: [Request::METHOD_GET]
+    )]
+    public function available(Context $context): JsonResponse
+    {
+        if ($this->serviceRegistryClient->getAll() === []) {
+            throw ServiceException::registryUnavailable();
+        }
+
+        $installedNames = array_map(
+            static fn (Service $service) => $service->name,
+            $this->serviceStorage->findAll($context),
+        );
+
+        $availableServices = array_filter(
+            $this->serviceRegistryClient->getActive(),
+            fn (ServiceEntry $entry) => \in_array($entry->name, $installedNames, true) || $this->isInstallable($entry),
+        );
+
+        return new JsonResponse(array_map(static fn (ServiceEntry $entry) => [
+            'name' => $entry->name,
+        ], array_values($availableServices)));
+    }
+
+    #[Route(
         path: '/api/services/categorized-permissions/{serviceName}',
         name: 'api.services.categorized_permissions',
         defaults: [
@@ -181,6 +231,15 @@ class ServiceController
         return new JsonResponse([
             'permissions' => Utils::makeCategorizedPermissions($service->getAllPrivileges()),
         ]);
+    }
+
+    private function isInstallable(ServiceEntry $entry): bool
+    {
+        try {
+            return $this->serviceLifecycle->fetchInstallableAppInfo($entry) !== null;
+        } catch (HttpClientException) {
+            return false;
+        }
     }
 
     /**

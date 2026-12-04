@@ -1,0 +1,43 @@
+<mt-modal-root>
+    <mt-modal :title="$t('sw-settings-services.sync-modal.title')">
+        <p class="sw-settings-services-sync-modal__content">
+            {{ $t('sw-settings-services.sync-modal.description') }}
+        </p>
+
+        <template #footer>
+            <div class="sw-settings-services-sync-modal__footer">
+                <mt-modal-close
+                    as="mt-button"
+                    variant="secondary"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-modal-close>
+
+                <mt-modal-action
+                    as="mt-button"
+                    variant="primary"
+                    :is-loading="isLoading"
+                    @click="syncServices"
+                >
+                    {{ $t('sw-settings-services.general.sync') }}
+                </mt-modal-action>
+            </div>
+        </template>
+    </mt-modal>
+
+    <mt-modal-trigger
+        v-if="asButton"
+        as="mt-button"
+        variant="secondary"
+        size="small"
+    >
+        {{ $t('sw-settings-services.general.sync') }}
+    </mt-modal-trigger>
+
+    <mt-modal-trigger
+        v-else
+        as="button"
+    >
+        {{ $t('sw-settings-services.general.sync') }}
+    </mt-modal-trigger>
+</mt-modal-root>

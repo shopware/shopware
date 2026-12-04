@@ -424,9 +424,9 @@ Tools extending `McpToolResponse` benefit from built-in error handling:
 1. Create a class in this directory
 2. Add `#[McpTool(name: 'shopware-{tool-name}', description: '...')]` on the class
 3. If the tool only works after using another tool first, add `#[McpToolDependsOn('other-tool-name')]` (repeatable)
-4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. Still call `$this->requirePrivilegeResult()` inside `__invoke()` for actual runtime enforcement. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
+4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. The tool executor enforces it before `__invoke()`, so do not call `$this->requirePrivilegeResult()` for a privilege you declare. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
 5. Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` / `$this->errorResult()`
-6. For entity tools: validate with `$this->registry->has($entity)` before ACL checks
+6. For entity tools: validate with `$this->registry->has($entity)` first. The executor names no privilege for an unknown entity, so this check is what rejects it
 7. Register in `src/Core/Framework/DependencyInjection/mcp.php` with the `mcp.tool` tag
 8. Add unit test in `tests/unit/Core/Framework/Mcp/Tool/`
 9. Add the tool name to `expectedTools()` in `McpCapabilityDiscoveryTest` (see below)

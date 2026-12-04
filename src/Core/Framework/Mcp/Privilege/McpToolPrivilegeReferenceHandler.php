@@ -43,7 +43,6 @@ class McpToolPrivilegeReferenceHandler implements ReferenceHandlerInterface
                 $this->contextProvider->getContext(),
                 $reference->tool->name,
                 $arguments,
-                $reference->handler instanceof \Closure,
             );
 
             if ($missing !== []) {

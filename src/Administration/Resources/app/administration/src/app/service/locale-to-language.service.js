@@ -23,7 +23,10 @@ export default function createLocaleToLanguageService() {
         localeCriteria.addFilter(Criteria.equals('code', locale)).addAssociation('languages');
 
         return localeRepo
-            .search(localeCriteria, apiContext)
+            .search(localeCriteria, apiContext, {
+                cacheKey: ['locale-to-language', locale],
+                ttl: 5 * 60 * 1000,
+            })
             .then((data) => {
                 return data.first().languages.first().id;
             })

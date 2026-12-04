@@ -2,11 +2,13 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
+use Doctrine\DBAL\Connection;
 use Mcp\Capability\Registry\ReferenceHandler;
 use Mcp\Capability\Registry\ToolReference;
 use Mcp\Schema\Tool;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Session\Session;
+use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -60,12 +62,28 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
     private const MISSING_ID = '0192d6a0e8b97a8aa5c1e4b7a3c11111';
 
+    private const EXISTING_TAX_ID = '0192d6a0e8b97a8aa5c1e4b7a3c22222';
+
+    protected function setUp(): void
+    {
+        // The enforcer decides between create and update by whether the id exists, the transaction rolls this row back.
+        static::getContainer()->get(Connection::class)->insert('tax', [
+            'id' => Uuid::fromHexToBytes(self::EXISTING_TAX_ID),
+            'tax_rate' => 5,
+            'name' => 'MCP existing tax',
+            'position' => 1,
+            'created_at' => '2026-01-01 00:00:00.000',
+        ]);
+    }
+
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
+     * @param array<string, non-empty-list<string>> $reported
      */
     #[DataProvider('callProvider')]
-    public function testACallNeedsExactlyTheDeclaredPrivileges(string $toolName, string $toolClass, array $arguments, array $privileges): void
+    public function testACallNeedsExactlyTheDeclaredPrivileges(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
         $this->useContext($this->contextWith($privileges));
 
@@ -75,25 +93,28 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         static::assertNotSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf(
             'The tool needs a privilege it does not declare: %s',
-            $result->error?->message ?? '',
+            $result->error->message ?? '',
         ));
     }
 
     /**
+     * @param class-string $toolClass
      * @param array<string, mixed> $arguments
      * @param non-empty-list<string> $privileges
+     * @param array<string, non-empty-list<string>> $reported the privileges the error names when one is left out, if not only that one
      */
     #[DataProvider('callProvider')]
-    public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges): void
+    public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
         foreach ($privileges as $missing) {
             $this->useContext($this->contextWith(array_values(array_diff($privileges, [$missing]))));
 
             $result = $this->call($toolName, $toolClass, $arguments);
+            $expected = $reported[$missing] ?? [$missing];
 
             static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf('The call ran without %s.', $missing));
-            static::assertSame(['privileges' => [$missing]], $result->error->details);
-            static::assertSame('Missing privilege: ' . $missing, $result->error->message);
+            static::assertSame(['privileges' => $expected], $result->error->details);
+            static::assertSame('Missing privilege: ' . implode(', ', $expected), $result->error->message);
         }
     }
 
@@ -109,7 +130,9 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, class-string, array<string, mixed>, non-empty-list<string>}>
+     * A caller without `create` and `update` gets both named for a record with an id, so it cannot tell whether the id exists.
+     *
+     * @return iterable<string, array{0: string, 1: class-string, 2: array<string, mixed>, 3: non-empty-list<string>, 4?: array<string, non-empty-list<string>>}>
      */
     public static function callProvider(): iterable
     {
@@ -118,8 +141,9 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity aggregate' => ['shopware-entity-aggregate', EntityAggregateTool::class, ['entity' => 'tax', 'aggregations' => '[{"name":"c","type":"count","field":"id"}]'], ['tax:read']];
         yield 'entity delete' => ['shopware-entity-delete', EntityDeleteTool::class, ['entity' => 'tax', 'ids' => self::MISSING_ID], ['tax:delete']];
         yield 'entity upsert creates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"name":"MCP","taxRate":5}'], ['tax:create']];
-        yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP"}'], ['tax:update']];
-        yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::MISSING_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
+        yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
+        yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
         yield 'system config read' => ['shopware-system-config-read', SystemConfigReadTool::class, ['key' => 'core.listing.defaultSorting'], ['system_config:read']];
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
@@ -130,6 +154,18 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
         yield 'theme config update' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel', 'action' => 'update'], ['theme:read', 'theme:update']];
+    }
+
+    #[After]
+    protected function emptyTheRequestStack(): void
+    {
+        $requestStack = static::getContainer()->get('request_stack');
+        \assert($requestStack instanceof RequestStack);
+
+        // The request of useContext() would otherwise stay on the stack of the shared kernel, and every later
+        // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
+        while ($requestStack->pop() !== null) {
+        }
     }
 
     private static function stateTransitions(string ...$entities): string

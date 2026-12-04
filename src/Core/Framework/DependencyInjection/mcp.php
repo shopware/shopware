@@ -308,7 +308,10 @@ return static function (ContainerConfigurator $container): void {
     $services->set(McpToolPrivilegeEnforcer::class)
         ->args([
             param('shopware.mcp.tool_privilege_rules'),
+            param('shopware.mcp.tool_names'),
             service(AppMcpPrivilegeProvider::class),
+            service(DefinitionInstanceRegistry::class),
+            service(Connection::class),
         ]);
 
     $services->set(McpCapabilityCatalog::class)

@@ -9,6 +9,7 @@ use Twig\Loader\ArrayLoader;
 use Twig\Node\Expression\ArrowFunctionExpression;
 use Twig\Node\Expression\AssignNameExpression;
 use Twig\Node\Expression\ConstantExpression;
+use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\GetAttrExpression;
 use Twig\Node\Expression\NameExpression;
 use Twig\Node\ForNode;
@@ -147,7 +148,10 @@ class TwigVariableParser
 
     private function getRootNode(Node $node): Node
     {
-        while ($node instanceof GetAttrExpression) {
+        // The first filter selects an element whose attributes still belong to the input association.
+        while ($node instanceof GetAttrExpression
+            || ($node instanceof FilterExpression && $node->getAttribute('name') === 'first')
+        ) {
             $node = $node->getNode('node');
         }
 

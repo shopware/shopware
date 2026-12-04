@@ -160,6 +160,25 @@ TWIG;
         static::assertSame($expected, $variables);
     }
 
+    public function testParserResolvesFirstFilteredAttributeAgainstEachFallbackPath(): void
+    {
+        $template = <<<TWIG
+{% set media = product.cover.media ?? product.manufacturer.media %}{{ media.thumbnails|first.url }}
+TWIG;
+
+        $parser = new TwigVariableParser(new Environment(new ArrayLoader([])));
+
+        $variables = $parser->parse($template);
+        sort($variables);
+
+        static::assertSame([
+            'product.cover.media',
+            'product.cover.media.thumbnails.url',
+            'product.manufacturer.media',
+            'product.manufacturer.media.thumbnails.url',
+        ], $variables);
+    }
+
     public function testParserResolvesForLoopOverFallbackSetValuesAgainstEachPath(): void
     {
         $template = <<<TWIG

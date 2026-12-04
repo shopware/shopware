@@ -31,7 +31,7 @@ final class McpServerInstructions
         . "Use entity tools to search, read, and manage shop data.\n"
         . 'The advertised tool list is not the full catalogue. If no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, '
         . 'then call the matched tool by name. If your client only calls advertised tools, reconnect with the toolset of the match in the endpoint URL, '
-        . "for example ?toolsets=order,media.\n"
+        . "for example ?toolsets=state,media.\n"
         . "All operations respect the authenticated user's ACL permissions.\n";
 
     public const STORE_API = 'This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. '

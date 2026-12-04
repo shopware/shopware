@@ -383,6 +383,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'an array that was not sent as a string' => [['transitions' => [['entity' => 'order']], 'dryRun' => false], ['order:read', 'order:update']];
         yield 'a record without an entity names nothing' => [['transitions' => '[{"id":"1"},' . $order . ']'], ['order:read']];
         yield 'an entity that is no string names nothing' => [['transitions' => '[{"entity":5},{"entity":["order"]},{"entity":""}]', 'dryRun' => false], []];
+        yield 'an unknown entity names nothing' => [['transitions' => '[{"entity":"transaction","id":"2","action":"paid"},' . $order . ']', 'dryRun' => false], ['order:read', 'order:update']];
         yield 'invalid json names nothing' => [['transitions' => '{nope', 'dryRun' => false], []];
         yield 'missing records name nothing' => [['dryRun' => false], []];
     }
@@ -479,7 +480,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $definition = $this->definition(false);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order'], true));
+        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'order_transaction'], true));
         $registry->method('getByEntityName')->willReturn($definition);
 
         $connection = static::createStub(Connection::class);

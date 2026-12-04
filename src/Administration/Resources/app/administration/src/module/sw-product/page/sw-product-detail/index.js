@@ -5,6 +5,7 @@
 import EntityValidationService from 'src/app/service/entity-validation.service';
 import template from './sw-product-detail.html.twig';
 import errorConfiguration from './error.cfg.json';
+import { setupProductDetailHosts } from './sw-product-detail.hosts';
 import './sw-product-detail.scss';
 import '../../page/sw-product-detail/store';
 
@@ -39,6 +40,8 @@ export default {
     },
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
+
+    setup: setupProductDetailHosts,
 
     shortcuts: {
         'SYSTEMKEY+S': {
@@ -361,7 +364,7 @@ export default {
 
             criteria.getAssociation('manufacturer').addAssociation('media');
 
-            return criteria;
+            return this.productDetail.criteria.apply(criteria);
         },
 
         defaultFeatureSetCriteria() {
@@ -1352,32 +1355,9 @@ export default {
             });
         },
 
-        onSaveFinished(response) {
-            if (response !== 'success' && response !== 'empty') {
-                const errorCode = response?.response?.data?.errors?.[0]?.code;
-
-                if (errorCode === 'CONTENT__DUPLICATE_PRODUCT_NUMBER') {
-                    const titleSaveError = this.$t('global.default.error');
-                    const messageSaveError = this.$t('sw-product.notification.notificationSaveErrorProductNoAlreadyExists', {
-                        productNo: response.response.data.errors[0].meta.parameters.number,
-                    });
-
-                    this.createNotificationError({
-                        title: titleSaveError,
-                        message: messageSaveError,
-                    });
-                    return;
-                }
-
-                const errorDetail = response?.response?.data?.errors?.[0]?.detail;
-                const titleSaveError = this.$t('global.default.error');
-                const messageSaveError =
-                    errorDetail ?? this.$t('global.notification.notificationSaveErrorMessageRequiredFieldsInvalid');
-
-                this.createNotificationError({
-                    title: titleSaveError,
-                    message: messageSaveError,
-                });
+        onSaveFinished(report) {
+            // Failures were already shown by the save host, see getSaveErrorOutcome().
+            if (report?.status !== 'success') {
                 return;
             }
 
@@ -1408,103 +1388,125 @@ export default {
                 });
         },
 
+        /**
+         * Core's error message for a failed save. Plugins replace it by returning an `errorMessage`
+         * from `productDetail.save.onError()`.
+         */
+        getSaveErrorOutcome(error) {
+            const apiError = error?.response?.data?.errors?.[0];
+
+            if (apiError?.code === 'CONTENT__DUPLICATE_PRODUCT_NUMBER') {
+                return {
+                    errorMessage: this.$t('sw-product.notification.notificationSaveErrorProductNoAlreadyExists', {
+                        productNo: apiError.meta.parameters.number,
+                    }),
+                };
+            }
+
+            return {
+                errorMessage:
+                    apiError?.detail ?? this.$t('global.notification.notificationSaveErrorMessageRequiredFieldsInvalid'),
+            };
+        },
+
         onCancel() {
             this.$router.push({ name: 'sw.product.index' });
         },
 
-        saveProduct() {
+        /**
+         * Saves the product through the `productDetail.save` host, so plugins can hook into the save.
+         * Resolves with the host's run report.
+         */
+        async saveProduct() {
             Shopware.Store.get('swProductDetail').setLoading(['product', true]);
 
             this.updateSeoPromises = [];
 
-            const updateSeoUrls = () => {
-                if (!Shopware.Store.list().includes('swSeoUrl')) {
-                    return;
-                }
+            const report = await this.productDetail.save.run(
+                { entity: this.product },
+                {
+                    step: ({ entity }) => this.persistProduct(entity),
+                    refresh: ({ persisted }) => (persisted ? this.loadAll() : undefined),
+                    errorOutcome: (error) => this.getSaveErrorOutcome(error),
+                },
+            );
 
-                const seoUrls = Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter((seoUrl) => {
-                    return seoUrl.foreignKey === this.product.id;
-                });
+            Shopware.Store.get('swProductDetail').setLoading(['product', false]);
 
-                seoUrls.forEach((seoUrl) => {
-                    seoUrl.isModified = !!seoUrl.seoPathInfo?.trim();
+            return report;
+        },
 
-                    this.updateSeoPromises.push(
-                        this.seoUrlService.updateCanonicalUrl(seoUrl, seoUrl.languageId).catch((error) => {
-                            if (error.response?.data?.errors) {
-                                error.response.data.errors.forEach((apiError) => {
-                                    const messageKey = `global.error-codes.${apiError.detail}`;
-                                    const params = apiError.meta?.parameters || {};
-                                    const translated = this.$t(messageKey, params);
+        /**
+         * The save host's step: persists the product and everything saved alongside it.
+         * Without changes to the product itself only the alongside parts are saved.
+         */
+        async persistProduct(product) {
+            const saveDocumentVariants = this.getDocumentVariantsSaver();
 
-                                    const message =
-                                        translated !== messageKey
-                                            ? translated
-                                            : apiError.detail ||
-                                              apiError.title ||
-                                              this.$t('global.notification.unspecifiedSaveErrorMessage');
+            if (!this.productRepository.hasChanges(product)) {
+                await saveDocumentVariants();
+                this.queueSeoUrlUpdates();
 
-                                    this.createNotificationError({ message });
-                                });
-                            } else {
-                                const message = error.message || this.$t('global.notification.unspecifiedSaveErrorMessage');
+                return { persisted: false };
+            }
+
+            const productType = this.productType;
+            const productIsNew = product.isNew();
+            const originalActive = product.getOrigin().active;
+            const productWasActive = originalActive === null ? this.parentProduct.active : originalActive;
+            const productIsActive = product.active === null ? this.parentProduct.active : product.active;
+            const productWasActivated = !productIsNew && productWasActive === false && productIsActive === true;
+
+            await this.syncRepository.save(product, this.productApiContext);
+            await saveDocumentVariants();
+            this.queueSeoUrlUpdates();
+            this.trackProductSaveEvents(productType, productIsNew, productWasActivated);
+
+            await this.savePreferenceUnits();
+            this.previousLengthUnit = this.lengthUnit;
+            this.previousWeightUnit = this.weightUnit;
+
+            return { persisted: true };
+        },
+
+        /** Starts the canonical SEO URL updates; onSaveFinished() waits for them. */
+        queueSeoUrlUpdates() {
+            if (!Shopware.Store.list().includes('swSeoUrl')) {
+                return;
+            }
+
+            const seoUrls = Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter((seoUrl) => {
+                return seoUrl.foreignKey === this.product.id;
+            });
+
+            seoUrls.forEach((seoUrl) => {
+                seoUrl.isModified = !!seoUrl.seoPathInfo?.trim();
+
+                this.updateSeoPromises.push(
+                    this.seoUrlService.updateCanonicalUrl(seoUrl, seoUrl.languageId).catch((error) => {
+                        if (error.response?.data?.errors) {
+                            error.response.data.errors.forEach((apiError) => {
+                                const messageKey = `global.error-codes.${apiError.detail}`;
+                                const params = apiError.meta?.parameters || {};
+                                const translated = this.$t(messageKey, params);
+
+                                const message =
+                                    translated !== messageKey
+                                        ? translated
+                                        : apiError.detail ||
+                                          apiError.title ||
+                                          this.$t('global.notification.unspecifiedSaveErrorMessage');
+
                                 this.createNotificationError({ message });
-                            }
-
-                            return Promise.reject(error);
-                        }),
-                    );
-                });
-            };
-
-            return new Promise((resolve) => {
-                const saveDocumentVariants = this.getDocumentVariantsSaver();
-
-                // check if product exists
-                if (!this.productRepository.hasChanges(this.product)) {
-                    saveDocumentVariants().then(() => {
-                        updateSeoUrls();
-                        Shopware.Store.get('swProductDetail').setLoading(['product', false]);
-                        resolve('empty');
-                    });
-                    return;
-                }
-
-                const productType = this.productType;
-                const productIsNew = this.product.isNew();
-                const originalActive = this.product.getOrigin().active;
-                const productWasActive = originalActive === null ? this.parentProduct.active : originalActive;
-                const productIsActive = this.product.active === null ? this.parentProduct.active : this.product.active;
-                const productWasActivated = !productIsNew && productWasActive === false && productIsActive === true;
-
-                // save product
-                this.syncRepository
-                    .save(this.product, this.productApiContext)
-                    .then(saveDocumentVariants)
-                    .then(() => {
-                        updateSeoUrls();
-
-                        this.trackProductSaveEvents(productType, productIsNew, productWasActivated);
-
-                        this.savePreferenceUnits()
-                            .then(() => {
-                                this.previousLengthUnit = this.lengthUnit;
-                                this.previousWeightUnit = this.weightUnit;
-                            })
-                            .catch((response) => {
-                                resolve(response);
                             });
+                        } else {
+                            const message = error.message || this.$t('global.notification.unspecifiedSaveErrorMessage');
+                            this.createNotificationError({ message });
+                        }
 
-                        this.loadAll().then(() => {
-                            Shopware.Store.get('swProductDetail').setLoading(['product', false]);
-
-                            resolve('success');
-                        });
-                    })
-                    .catch((response) => {
-                        Shopware.Store.get('swProductDetail').setLoading(['product', false]);
-                        resolve(response);
-                    });
+                        return Promise.reject(error);
+                    }),
+                );
             });
         },
 

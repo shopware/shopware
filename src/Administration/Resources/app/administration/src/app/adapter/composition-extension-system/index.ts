@@ -25,6 +25,7 @@ import {
 } from './data-scope-helper';
 import type { ExtendableSetupState, OverrideLocalState } from './data-scope-helper';
 import { registerSetupOverrideForHmr, trackSetupHmrComponent } from './script-hmr';
+import { createOverrideOwner, runAsHostOwner } from '../../composables/hosts/host-owner';
 
 /**
  * @private
@@ -394,7 +395,7 @@ export function createExtendableSetup<
 
     // Function to apply overrides
     const applyOverrides = () => {
-        registeredOverrides.forEach((override) => {
+        registeredOverrides.forEach((override, index) => {
             // Skip if this override has already been applied
             if (appliedOverrides.includes(override)) {
                 return;
@@ -408,7 +409,9 @@ export function createExtendableSetup<
             // Apply the override with a destructured copy of the wrapped state to prevent calling himself
             let overrideResult: ReturnType<typeof override>;
             try {
-                overrideResult = override({ ...previousStateForOverride }, options.props, componentContext);
+                overrideResult = runAsHostOwner(createOverrideOwner(options.name as string, index), () =>
+                    override({ ...previousStateForOverride }, options.props, componentContext),
+                );
             } catch (e) {
                 // Mark as applied to prevent infinite retry loops when subsequent overrides are added,
                 // then re-throw so Vue's error handling (onErrorCaptured / app.config.errorHandler) takes over.

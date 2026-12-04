@@ -24,6 +24,8 @@ import {
     mergeOverrideState,
 } from './data-scope-helper';
 import type { OverrideLocalState } from './data-scope-helper';
+import { isHost } from '../../composables/hosts/define-host';
+import { createOverrideOwner, runAsHostOwner } from '../../composables/hosts/host-owner';
 
 type AnyRecord = Record<string, unknown>;
 type SetupResult = AnyRecord | undefined;
@@ -143,7 +145,9 @@ export function attachSetupOverrideShim(componentName: string, config: Component
                         if (!wrapperCache.has(key)) {
                             const current = read(key);
 
-                            if (typeof current === 'function') {
+                            // A host is a registry of hooks, not state: it is handed over as it is, the same
+                            // as on a migrated component, so `previousState.x.deletion.modify()` works on both.
+                            if (typeof current === 'function' || isHost(current)) {
                                 wrapperCache.set(key, current);
                             } else {
                                 const wrapper = customRef(() => ({
@@ -225,12 +229,15 @@ export function attachSetupOverrideShim(componentName: string, config: Component
 
             // Vue activates the component's effect scope around lifecycle hooks, so watchers and
             // computeds the overrides create here are disposed on unmount without further handling.
-            _overridesMap[componentName].forEach((override) => {
+            _overridesMap[componentName].forEach((override, index) => {
                 // Snapshot per override: the bag already holds the component's own setup() result and
                 // everything earlier overrides installed, so override N sees N-1 - but not its own
                 // result, which is only written after the call. That keeps the read from looping.
                 const previousState = createPreviousState({ ...bag });
-                const result = override(previousState as never, instance.props as never, context) as AnyRecord;
+                const result = runAsHostOwner(
+                    createOverrideOwner(componentName, index),
+                    () => override(previousState as never, instance.props as never, context) as AnyRecord,
+                );
 
                 if (result === undefined) {
                     return;

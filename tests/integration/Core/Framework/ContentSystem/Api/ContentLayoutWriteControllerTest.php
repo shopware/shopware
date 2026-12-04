@@ -150,7 +150,7 @@ class ContentLayoutWriteControllerTest extends TestCase
 
         $this->getBrowser()->jsonRequest(...$request($layoutId));
 
-        static::assertGreaterThanOrEqual(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertStringContainsString('This field is write-protected.', (string) json_encode($this->errors(Response::HTTP_BAD_REQUEST)));
         static::assertSame(['live'], $this->liveIds($layoutId));
         static::assertSame($live, $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
     }

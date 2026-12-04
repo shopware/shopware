@@ -109,7 +109,10 @@ class LayoutRevisionConcurrencyTest extends TestCase
 
         $writer = $this->writeInAnotherProcess($layoutId, [new StoredElement('meanwhile', TestElementTypeLoader::RESOLVABLE)], (int) $this->connection->fetchOne('SELECT CONNECTION_ID()'));
         $writer->start();
-        $writer->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'locked'));
+        static::assertTrue(
+            $writer->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'locked')),
+            'The writer process ended before it took the lock: ' . $writer->getErrorOutput(),
+        );
 
         try {
             $this->service()->publish($layoutId, $draft->id, $draft->head, $this->context);

@@ -46,7 +46,10 @@ An instance gets one of these optional conditions:
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
   A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.
   A record whose `id` exists needs `update`.
-  The enforcer finds the existing ids with one primary key query per call on the table of the entity, limited to the live version for a versioned entity.
+  The enforcer finds the existing ids with one primary key query per call on the table of the entity, limited to the version of the context for a versioned entity.
+  It only runs that query when the caller holds exactly one of `<entity>:create` and `<entity>:update`, as only then the answer decides the call.
+  A caller that holds both needs no query.
+  A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
 - `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`, including the existence lookup. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
 
@@ -69,7 +72,10 @@ They are unconditional, as the manifest has no way to express a condition.
   `McpToolDeclaredPrivilegesTest` fails when a tool needs a privilege it does not declare or the executor does not enforce one it does.
 - A tool that needs a privilege in a way the attribute cannot declare may still call `requirePrivilegeResult()`.
   The PHPStan rule only forbids it together with `#[McpToolRequiresNoPrivilege]`.
-- Privilege checks run before the tool validates its arguments, so a call for an unknown entity fails with `missing_privilege` for `<entity>:read` before it fails with the not-found error.
+- Privilege checks run before the tool validates its arguments.
+  An entity the definition registry does not know names no privilege, so the call reaches the tool, which rejects it as not found and suggests the entity the caller most likely meant.
+  A `<entity>:read` privilege that nobody holds would otherwise hide that suggestion from every caller but an admin.
+  Every tool with an entity rule must therefore check the entity against the registry before it reads or writes anything.
 - App tools are now actually checked.
   An app tool whose integration role lacks a privilege of its `<required-privileges>` fails with `missing_privilege`, where it ran before.
 - The attribute gained constructor arguments.

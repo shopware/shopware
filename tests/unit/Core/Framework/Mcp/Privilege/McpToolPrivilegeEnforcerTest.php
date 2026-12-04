@@ -212,16 +212,53 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame(['product:update'], $missing);
     }
 
-    public function testTheIdLookupOfAVersionedEntityIsLimitedToTheLiveVersion(): void
+    public function testTheIdLookupOfAVersionedEntityIsLimitedToTheLiveVersionWithoutAContext(): void
+    {
+        $enforcer = $this->versionedEnforcer(Defaults::LIVE_VERSION);
+
+        static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'payload' => '{"id":"' . self::NEW_A . '"}']));
+    }
+
+    public function testTheIdLookupOfAVersionedEntityIsLimitedToTheVersionOfTheContext(): void
+    {
+        $versionId = Uuid::randomHex();
+        $enforcer = $this->versionedEnforcer($versionId);
+        $context = $this->context(['product:create'])->createWithVersionId($versionId);
+
+        static::assertSame([], $enforcer->missingPrivileges($context, 'tool', ['entity' => 'product', 'payload' => '{"id":"' . self::NEW_A . '"}']));
+    }
+
+    public function testNoQueryRunsForACallerWithCreateAndUpdate(): void
+    {
+        $enforcer = $this->enforcerWithoutIdLookup();
+
+        static::assertSame([], $enforcer->missingPrivileges($this->context(['product:create', 'product:update']), 'tool', ['entity' => 'product', 'payload' => '{"id":"' . self::EXISTING_A . '"}']));
+    }
+
+    /**
+     * A caller without any write privilege on the entity must not learn which ids exist in its table.
+     */
+    public function testACallerWithoutCreateAndUpdateGetsTheSameAnswerForEveryId(): void
+    {
+        $enforcer = $this->enforcerWithoutIdLookup();
+
+        foreach ([self::EXISTING_A, self::NEW_A] as $id) {
+            $missing = $enforcer->missingPrivileges($this->context(['tag:update']), 'tool', ['entity' => 'product', 'payload' => '{"id":"' . $id . '"}']);
+
+            static::assertSame(['product:create', 'product:update'], $missing);
+        }
+
+        $missing = $enforcer->missingPrivileges($this->context([]), 'tool', ['entity' => 'product', 'payload' => '{"name":"a"}']);
+        static::assertSame(['product:create'], $missing);
+    }
+
+    public function testNoQueryRunsForRecordsWithoutAUsableId(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')
-            ->with(static::stringContains('`version_id` = :version'), static::callback(static fn (array $params): bool => $params['version'] === Uuid::fromHexToBytes(Defaults::LIVE_VERSION)))
-            ->willReturn([]);
+        $connection->expects($this->never())->method('fetchFirstColumn');
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
-        $registry->method('getByEntityName')->willReturn($this->definition(true));
 
         $enforcer = new McpToolPrivilegeEnforcer(
             ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
@@ -231,32 +268,22 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             $connection,
         );
 
-        static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'payload' => '{"id":"' . self::NEW_A . '"}']));
-    }
-
-    public function testNoQueryRunsForRecordsWithoutAUsableId(): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
-
-        $enforcer = new McpToolPrivilegeEnforcer(
-            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
-            ['tool'],
-            static::createStub(AppMcpPrivilegeProvider::class),
-            static::createStub(DefinitionInstanceRegistry::class),
-            $connection,
-        );
-
         static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'payload' => '[{"name":"a"},{"id":"nope"}]']));
     }
 
-    public function testAnUnknownEntityCountsEveryIdAsNew(): void
+    /**
+     * The tool rejects an unknown entity and suggests the one the caller meant, so no privilege of it may stop the call first.
+     */
+    public function testAnUnknownEntityNamesNoPrivilege(): void
     {
-        $enforcer = $this->enforcer(['tool' => [
+        $enforcer = $this->enforcer(['read' => [
+            $this->rule(entityParam: 'entity', operations: ['read']),
+        ], 'write' => [
             $this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload'),
         ]], [self::EXISTING_A]);
 
-        static::assertSame(['nope:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'nope', 'payload' => '{"id":"' . self::EXISTING_A . '"}']));
+        static::assertSame([], $enforcer->missingPrivileges($this->context([]), 'read', ['entity' => 'manufacturer']));
+        static::assertSame([], $enforcer->missingPrivileges($this->context([]), 'write', ['entity' => 'nope', 'payload' => '{"id":"' . self::EXISTING_A . '"}']));
     }
 
     public function testAClassBasedToolWithoutRulesDoesNotReadTheAppStorage(): void
@@ -317,7 +344,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'an upsert picks create and update per record' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"name":"a"},{"id":"' . self::EXISTING_A . '"}]}]'], ['product:create', 'product:update']];
         yield 'a new client id needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]'], ['product:create']];
         yield 'an id that is no uuid needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"1"}]}]'], ['product:create']];
-        yield 'an id of an unknown entity counts as new' => [['operations' => '[{"entity":"category","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]}]'], ['category:create']];
+        yield 'an unknown entity names nothing' => [['operations' => '[{"entity":"nope","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"nope","action":"delete","payload":[{"id":"2"}]},{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}]'], ['tax:create']];
         yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['product:update', 'category:delete']];
         yield 'operations keyed by name' => [['operations' => '{"a":{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}}'], ['tax:create']];
         yield 'an upsert without records needs nothing' => [['operations' => '[{"entity":"product","action":"upsert","payload":[]}]'], []];
@@ -418,7 +445,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $definition = $this->definition(false);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => $entity === 'product');
+        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'category', 'tax'], true));
         $registry->method('getByEntityName')->willReturn($definition);
 
         $connection = static::createStub(Connection::class);
@@ -430,6 +457,44 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         );
 
         return new McpToolPrivilegeEnforcer($rules, array_keys($rules), static::createStub(AppMcpPrivilegeProvider::class), $registry, $connection);
+    }
+
+    private function versionedEnforcer(string $versionId): McpToolPrivilegeEnforcer
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchFirstColumn')
+            ->with(static::stringContains('`version_id` = :version'), static::callback(static fn (array $params): bool => $params['version'] === Uuid::fromHexToBytes($versionId)))
+            ->willReturn([]);
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($this->definition(true));
+
+        return new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            $connection,
+        );
+    }
+
+    private function enforcerWithoutIdLookup(): McpToolPrivilegeEnforcer
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($this->definition(false));
+
+        return new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            $connection,
+        );
     }
 
     private function definition(bool $versioned): EntityDefinition

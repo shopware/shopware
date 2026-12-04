@@ -233,6 +233,13 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Cloning a criteria copies shared aggregation filters once
+
+Cloning a `Criteria` now copies an object once when several of its aggregations or extensions reference it, and the copies reference that one copy, as in the original.
+This keeps copies of storefront listing criteria small when many property filters are selected, because each property group aggregation references the filters of all other groups.
+Filters, post filters, queries, sortings and associations are still copied per reference, so building SQL for a copy never changes its aggregations.
+If your extension clones a criteria and then changes an object inside one of its aggregations, check whether other aggregations of the copy reference the same object.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.

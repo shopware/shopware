@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\CloneScope;
 use Shopware\Core\Framework\Struct\StateAwareTrait;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Util\Json;
@@ -153,6 +154,21 @@ class Criteria extends Struct implements \Stringable
         $parsed = (new CriteriaArrayConverter(new AggregationParser()))->convert($this);
 
         return Json::encode($parsed);
+    }
+
+    public function __clone()
+    {
+        $aggregations = $this->aggregations;
+        $extensions = $this->extensions;
+        $this->aggregations = [];
+        $this->extensions = [];
+
+        CloneScope::isolated(fn () => parent::__clone());
+
+        [$this->aggregations, $this->extensions] = CloneScope::shared(static fn () => [
+            CloneScope::copyArray($aggregations),
+            CloneScope::copyArray($extensions),
+        ]);
     }
 
     /**

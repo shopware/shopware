@@ -36,5 +36,6 @@ class CloneStructTest extends TestCase
 
         static::assertNotSame($original->arrayOfStructs[0], $clone->arrayOfStructs[0]);
         static::assertNotSame($original->nestedStruct, $clone->nestedStruct);
+        static::assertNotSame($clone->arrayOfStructs[0], $clone->nestedStruct);
     }
 }

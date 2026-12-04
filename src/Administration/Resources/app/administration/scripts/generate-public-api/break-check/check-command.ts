@@ -11,25 +11,31 @@ import { breaksOf } from './finding';
 import { printAnnotations, printJobSummary } from './github-report';
 import type { AnnotationLevel } from './github-report';
 import { printFindings } from './print-findings';
+import { reportOf } from './report';
 
 /** @private */
-export const CHECK_USAGE = 'Usage: composer admin:check-public-api -- [--github] [--report-only] <base> <head>\n';
+export const CHECK_USAGE =
+    'Usage: composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>\n';
 
 /** @private */
 export interface CheckContext {
     repository: GitRepository;
-    majorFlags: readonly string[];
+    /** The commit of the checkout that runs the check. */
+    checker: string;
+    now: () => Date;
 }
 
 /**
  * @private
  *
- * `jobSummary` is the Markdown for the summary of a GitHub Actions job, only with `--github`.
+ * `jobSummary` is the Markdown for the summary of a GitHub Actions job, only with `--github`. `report` is the JSON
+ * report and the file it belongs in, only with `--json`.
  */
 export interface CheckResult {
     output: string;
     exitCode: number;
     jobSummary?: string;
+    report?: { file: string; content: string };
 }
 
 interface CheckOptions {
@@ -37,6 +43,7 @@ interface CheckOptions {
     head: string;
     github: boolean;
     level: AnnotationLevel;
+    json?: string;
 }
 
 function optionsOf(args: string[]): CheckOptions | null {
@@ -47,12 +54,19 @@ function optionsOf(args: string[]): CheckOptions | null {
             options: {
                 github: { type: 'boolean', default: false },
                 'report-only': { type: 'boolean', default: false },
+                json: { type: 'string' },
             },
         });
         const [base, head] = positionals;
 
         return positionals.length === 2 && base !== undefined && head !== undefined
-            ? { base, head, github: values.github, level: values['report-only'] ? 'warning' : 'error' }
+            ? {
+                  base,
+                  head,
+                  github: values.github,
+                  level: values['report-only'] ? 'warning' : 'error',
+                  json: values.json,
+              }
             : null;
     } catch {
         return null;
@@ -66,24 +80,25 @@ function optionsOf(args: string[]): CheckOptions | null {
  * when the change has unannounced breaks, so the check can run on pull requests before it may block them. A
  * check that cannot read a commit still fails.
  */
-export function runCheck(args: string[], { repository, majorFlags }: CheckContext): CheckResult {
+export function runCheck(args: string[], { repository, checker, now }: CheckContext): CheckResult {
     const options = optionsOf(args);
 
     if (options === null) {
         return { output: CHECK_USAGE, exitCode: 2 };
     }
 
-    const { base, head, github, level } = options;
-    const findings = compareCommits(repository, majorFlags, base, head);
-    const exitCode = breaksOf(findings).length > 0 && level === 'error' ? 1 : 0;
-
-    if (!github) {
-        return { output: printFindings(findings), exitCode };
-    }
+    const { base, head, github, level, json } = options;
+    const comparison = compareCommits(repository, base, head);
+    const { findings } = comparison;
 
     return {
-        output: `${printFindings(findings)}${printAnnotations(findings, level, repository.administration)}`,
-        exitCode,
-        jobSummary: printJobSummary(findings, level),
+        output: github
+            ? `${printFindings(findings)}${printAnnotations(findings, level, repository.administration)}`
+            : printFindings(findings),
+        exitCode: breaksOf(findings).length > 0 && level === 'error' ? 1 : 0,
+        ...(github ? { jobSummary: printJobSummary(findings, level) } : {}),
+        ...(json === undefined
+            ? {}
+            : { report: { file: json, content: `${JSON.stringify(reportOf(comparison, checker, now()))}\n` } }),
     };
 }

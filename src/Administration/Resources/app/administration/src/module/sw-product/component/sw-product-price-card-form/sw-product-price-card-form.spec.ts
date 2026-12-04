@@ -36,7 +36,6 @@ async function createWrapper(product: Record<string, unknown> = {}) {
                 },
             },
             stubs: {
-                'sw-container': { template: '<div><slot /></div>' },
                 'sw-inherit-wrapper': await wrapTestComponent('sw-inherit-wrapper', { sync: true }),
                 'sw-inheritance-switch': {
                     props: ['isInherited'],

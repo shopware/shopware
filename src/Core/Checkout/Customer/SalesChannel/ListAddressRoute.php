@@ -8,7 +8,9 @@ use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\AddressListingCriteriaEvent;
 use Shopware\Core\Checkout\Customer\Extension\ListAddressRouteExtension;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
@@ -54,7 +56,7 @@ class ListAddressRoute extends AbstractListAddressRoute
     {
         return $this->extensions->publish(
             name: ListAddressRouteExtension::NAME,
-            extension: new ListAddressRouteExtension($criteria, $context, $customer),
+            extension: new ListAddressRouteExtension($this->countAllWithoutRequestedLimit($criteria), $context, $customer),
             function: fn (Criteria $criteria, SalesChannelContext $context, CustomerEntity $customer): ListAddressRouteResponse => $this->_load($criteria, $context),
         );
     }
@@ -69,5 +71,18 @@ class ListAddressRoute extends AbstractListAddressRoute
         $this->eventDispatcher->dispatch(new AddressListingCriteriaEvent($criteria, $context));
 
         return new ListAddressRouteResponse($this->addressRepository->search($criteria, $context));
+    }
+
+    private function countAllWithoutRequestedLimit(Criteria $criteria): Criteria
+    {
+        if (
+            Feature::isActive('v6.8.0.0')
+            && $criteria->hasState(RequestCriteriaBuilder::STATE_NO_EXPLICIT_LIMIT_IN_REQUEST)
+            && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_NONE
+        ) {
+            $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+        }
+
+        return $criteria;
     }
 }

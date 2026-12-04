@@ -240,6 +240,10 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
+### The address list reports all matching addresses in `total` in 6.8
+
+With the `v6.8.0.0` feature flag, `total` of `/store-api/account/list-address` is the number of all matching addresses when the request has no `limit`, see `UPGRADE-6.8.md`.
+
 ### Legal guarantee notice text in the Store API
 
 `GET /store-api/legal-guarantee-notice` also returns `text`, the notice as HTML in the language of `svg`.

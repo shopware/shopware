@@ -12,7 +12,10 @@ const names = { [english]: 'English', [german]: 'German' };
 const productNames = { [english]: 'Blue shirt', [german]: 'Blaues Hemd' };
 
 async function createWrapper() {
-    const layoutRepository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const layoutRepository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layout = Object.assign(layoutRepository.create(Shopware.Context.api), {
         name: 'Product page',
         rootSource: 'product',
@@ -50,6 +53,7 @@ async function createWrapper() {
         }),
         global: {
             provide: {
+                contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
                 acl: { can: () => false },
                 repositoryFactory: { create: createRepository },
             },

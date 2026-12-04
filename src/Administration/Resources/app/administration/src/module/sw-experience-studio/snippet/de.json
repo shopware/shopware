@@ -1160,6 +1160,8 @@
       "messageSaveError": "Das Inhaltslayout konnte nicht gespeichert werden.",
       "messageSaveErrorDetail": "Das Inhaltslayout konnte nicht gespeichert werden: {detail}",
       "messageReloadError": "Das Inhaltslayout wurde gespeichert, konnte aber nicht neu geladen werden.",
+      "messageSaveConflict": "Dieses Layout wurde an anderer Stelle geändert. Verwirf Deine Änderungen, um die aktuelle Version zu laden, und wende sie danach erneut an.",
+      "messageLoadCurrentError": "Die aktuelle Version des Inhaltslayouts konnte nicht geladen werden.",
       "messageDiagnoseError": "Das Layout konnte nicht überprüft werden. Diagnoseergebnisse sind nicht verfügbar."
     },
     "presets": {

@@ -83,7 +83,7 @@ describe('frame layout translation panel', () => {
             'First',
             'Neuer Titel',
         ]);
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
         await view.wrapper
             .get('[data-frame-id="german-frame"] button[aria-label="sw-experience-studio.detail.toolbar.undo"]')
             .trigger('click');
@@ -95,7 +95,7 @@ describe('frame layout translation panel', () => {
 
         view.wrapper.getComponent<ComponentPublicInstance>('sw-experience-studio-toolbar-stub').vm.$emit('save');
         await flushPromises();
-        expect(view.save).toHaveBeenCalledTimes(1);
+        expect(view.write).toHaveBeenCalledTimes(1);
         expect(view.wrapper.find('.sw-experience-studio-translation-settings').exists()).toBe(true);
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
@@ -119,8 +119,8 @@ describe('frame layout translation panel', () => {
         view.wrapper.getComponent<ComponentPublicInstance>('sw-experience-studio-toolbar-stub').vm.$emit('save');
         await flushPromises();
 
-        expect(view.save).toHaveBeenCalledTimes(1);
-        expect(view.save).toHaveBeenCalledWith([expect.objectContaining({ layout: original })]);
+        expect(view.write).toHaveBeenCalledTimes(1);
+        expect(view.write).toHaveBeenCalledWith([expect.objectContaining({ layout: original })]);
         expect(view.layout.layout).toEqual(original);
     });
 
@@ -176,7 +176,7 @@ describe('frame layout translation panel', () => {
         expect((panel.element as HTMLElement).style.width).toBe('620px');
         expect(view.layout.layout).toEqual(draft);
         expect(view.editor.canUndo).toBe(false);
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
 
@@ -272,7 +272,7 @@ describe('frame layout translation panel', () => {
         expect(germanPreview.attributes('data-scroll-target')).toBe('rich-text');
         expect(view.wrapper.find('.sw-experience-studio-translation-settings').exists()).toBe(true);
         expect(view.editor.canUndo).toBe(false);
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
     });
 
     it('returns to normal settings when an element is selected', async () => {

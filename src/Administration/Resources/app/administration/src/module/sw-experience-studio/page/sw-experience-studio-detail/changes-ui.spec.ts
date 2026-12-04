@@ -6,7 +6,10 @@ import detailComponent from './index';
 import '../../store/experience-studio-workspace.store';
 
 async function createWrapper(failedLayoutId: string | null = null, newLayoutId: string | null = null) {
-    const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const repository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layouts = [
         {
             id: 'about',
@@ -32,7 +35,7 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
     layouts.forEach((layout) => {
         layout.layout[0].properties.text = 'Edited';
     });
-    const save = jest.fn(([row]: Array<{ id: string }>) =>
+    const write = jest.fn(([row]: Array<{ id: string }>) =>
         row.id === failedLayoutId ? Promise.reject(new Error('Save failed')) : Promise.resolve({ [row.id]: 'written' }),
     );
     const get = jest.fn((id: string) => {
@@ -72,7 +75,7 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
             global: {
                 provide: {
                     repositoryFactory: { create: () => ({ get }) },
-                    contentSystemLayoutWriteService: { write: save, liveRevisionId: () => Promise.resolve('live') },
+                    contentSystemLayoutWriteService: { write, liveRevisionId: () => Promise.resolve('live') },
                     acl: { can: () => true },
                 },
                 mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'about' } } },
@@ -96,7 +99,7 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
         },
     );
     await flushPromises();
-    return { wrapper, save, get };
+    return { wrapper, write, get };
 }
 
 function getPanel() {
@@ -129,12 +132,12 @@ describe('layout change review integration', () => {
         expect(view.wrapper.get('.sw-experience-studio-toolbar__change-count').text()).toBe('1');
         expect(getPanel().findAll('li')).toHaveLength(1);
         expect(getPanel().get('.sw-experience-studio-toolbar__changed-layout-name').text()).toBe('FAQ');
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
 
         await getPanel().get('.sw-experience-studio-toolbar__review-footer button').trigger('click');
         await flushPromises();
 
-        expect(view.save.mock.calls.map(([[row]]) => row.id)).toEqual(['faq']);
+        expect(view.write.mock.calls.map(([[row]]) => row.id)).toEqual(['faq']);
         expect(view.wrapper.find('.sw-experience-studio-toolbar__change-count').exists()).toBe(false);
         expect(view.wrapper.get('.sw-experience-studio-toolbar__review-trigger').attributes('aria-expanded')).toBe('false');
     });
@@ -148,7 +151,7 @@ describe('layout change review integration', () => {
         expect(view.wrapper.get('.sw-experience-studio-toolbar__change-count').text()).toBe('1');
         expect(getPanel().findAll('li')).toHaveLength(1);
         expect(getPanel().get('.sw-experience-studio-toolbar__changed-layout-name').text()).toBe('FAQ');
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
         expect(view.get).not.toHaveBeenCalled();
     });
 
@@ -158,7 +161,7 @@ describe('layout change review integration', () => {
         await getPanel().get('.sw-experience-studio-toolbar__review-footer button').trigger('click');
         await flushPromises();
 
-        expect(view.save.mock.calls.map(([[row]]) => row.id)).toEqual(['about', 'faq']);
+        expect(view.write.mock.calls.map(([[row]]) => row.id)).toEqual(['about', 'faq']);
         expect(view.wrapper.get('.sw-experience-studio-toolbar__change-count').text()).toBe('1');
         expect(getPanel().findAll('li')).toHaveLength(1);
         expect(getPanel().get('.sw-experience-studio-toolbar__changed-layout-name').text()).toBe('FAQ');

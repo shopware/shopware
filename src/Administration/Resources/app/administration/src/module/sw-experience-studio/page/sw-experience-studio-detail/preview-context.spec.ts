@@ -43,6 +43,7 @@ async function createWrapper() {
         {
             global: {
                 provide: {
+                    contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
                     acl: { can: () => true },
                     repositoryFactory: { create: jest.fn() },
                 },

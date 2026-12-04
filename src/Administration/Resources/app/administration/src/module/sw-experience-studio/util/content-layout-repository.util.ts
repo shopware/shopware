@@ -24,21 +24,21 @@ export type ContentLayoutRepository = {
     create: (context: apiContext) => ContentLayoutEntity;
     get: (id: string, context: apiContext, criteria: CriteriaType) => Promise<ContentLayoutEntity | null>;
     search: (criteria: CriteriaType, context: apiContext) => Promise<ContentLayoutEntity[]>;
-    save: (layout: ContentLayoutEntity, context: apiContext) => Promise<void>;
+    save: (layout: ContentLayoutEntity) => Promise<void>;
 };
 
 /**
  * The single typed entry point for `content_layout`. The generated entity schema types the `layout` field as
  * `Array<unknown>`; this wrapper is the one place that names it as element nodes, so no caller has to cast.
  * It saves through the layout write route, because the entity repository cannot write the `layout` field.
- * A search carries live revisions only for the ids its criteria names.
+ * A search must name its ids, because only a layout read with its live revision can be saved.
  *
  * @private
  * @sw-package discovery
  */
 export function createContentLayoutRepository(
     repository: Repository<'content_layout'>,
-    writeService: ContentSystemLayoutWriteApiService = Shopware.Service('contentSystemLayoutWriteService'),
+    writeService: ContentSystemLayoutWriteApiService,
 ): ContentLayoutRepository {
     const liveRevisionId = async (id: string): Promise<string | null> => {
         try {
@@ -65,8 +65,12 @@ export function createContentLayoutRepository(
         },
 
         async search(criteria: CriteriaType, context: apiContext): Promise<ContentLayoutEntity[]> {
+            if (!criteria.ids.length) {
+                throw new Error('A content layout search must name its ids, so each layout carries its live revision.');
+            }
+
             const revisions = new Map(
-                await Promise.all((criteria.ids ?? []).map(async (id) => [id, await liveRevisionId(id)] as const)),
+                await Promise.all(criteria.ids.map(async (id) => [id, await liveRevisionId(id)] as const)),
             );
 
             return Array.from(await repository.search(criteria, context), (entity) =>

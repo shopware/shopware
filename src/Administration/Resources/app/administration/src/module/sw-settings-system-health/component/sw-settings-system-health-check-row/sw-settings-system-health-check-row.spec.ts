@@ -44,14 +44,20 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
     });
 
     it('should show the registered component of the check', async () => {
-        const wrapper = await createWrapper({ name: 'AppUrlVerification', category: 'EXTERNAL', ttl: 3600, result });
+        const wrapper = await createWrapper({
+            name: 'AppUrlVerification',
+            category: 'EXTERNAL',
+            ttl: 3600,
+            tags: [],
+            result,
+        });
 
         expect(wrapper.find('.own-view').exists()).toBe(true);
         expect(wrapper.find('.default-view').exists()).toBe(false);
     });
 
     it('should show the default view for a check without its own component', async () => {
-        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, result });
+        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, tags: [], result });
 
         expect(wrapper.find('.default-view').exists()).toBe(true);
     });
@@ -60,6 +66,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
         const wrapper = await createWrapper({
             name: 'MyCheck',
             category: 'EXTERNAL',
+            tags: [],
             ttl: 3600,
             result: { ...result, checkedAt: '2026-11-24T08:00:00+00:00' },
         });
@@ -70,10 +77,24 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
     });
 
     it('should offer to run a check that never ran', async () => {
-        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, result: null });
+        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, tags: [], result: null });
 
         await wrapper.find('.sw-settings-system-health-check-row__panel .mt-button').trigger('click');
 
         expect(wrapper.emitted('run')).toEqual([['MyCheck']]);
+    });
+
+    it('should name the tags of the check', async () => {
+        const wrapper = await createWrapper({
+            name: 'AppUrlVerification',
+            category: 'EXTERNAL',
+            tags: ['apps'],
+            ttl: 3600,
+            result,
+        });
+
+        expect(wrapper.find('.sw-settings-system-health-check-row__meta').text()).toContain(
+            'sw-settings-system-health.check-row.tags',
+        );
     });
 });

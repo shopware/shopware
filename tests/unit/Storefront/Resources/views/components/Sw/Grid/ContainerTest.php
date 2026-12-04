@@ -83,7 +83,7 @@ class ContainerTest extends TestCase
         static::assertStringContainsString('--sw-grid-item-column-xs:1 / span 2;--sw-grid-item-row-xs:span 1;', $result['placementRules']);
         static::assertStringContainsString('--sw-grid-item-column-xs:1 / span 1;--sw-grid-item-row-xs:span 2;', $result['placementRules']);
         static::assertStringContainsString('.display-md', $result['placementRules']);
-        static::assertStringContainsString(':not(.d-md-hidden):not(:has(> .grid-column.d-md-hidden))', $result['placementRules']);
+        static::assertStringContainsString(', .display-md):not(.d-none):not(style)', $result['placementRules']);
         static::assertStringContainsString(':nth-child(3n + 1 of ', $result['placementRules']);
         static::assertStringNotContainsString('--sw-grid-item-column-sm', $result['placementRules']);
         static::assertStringContainsString('--sw-grid-columns-sm: minmax(0, 1fr);', $result['inner']['style'] ?? '');

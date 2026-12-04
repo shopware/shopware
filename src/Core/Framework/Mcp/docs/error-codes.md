@@ -39,7 +39,7 @@ A duplicate value has a pointer only when its unique key is named `uniq.<table>.
 | `tool_error` | Generic failure of a tool, with its message. For a Shopware exception with a client status code, `details.errorCode` holds its error code. | no | no |
 | `invalid_arguments` | The arguments of the call are wrong: malformed JSON, an unknown entity or an invalid criteria. For an unknown entity, `details.suggestion` names the entity the caller most likely meant, for example `product_manufacturer` for `manufacturer`. | no | no |
 | `not_found` | A record, such as an order to read or the rows to delete, does not exist. | no | no |
-| `missing_privilege` | The user lacks a privilege; the message lists it. | no | no |
+| `missing_privilege` | The user lacks a privilege; the message lists it, and `details.privileges` when the privileges are known. | no | no |
 | `validation_failed` | A value violates a constraint of the field, for example a wrong type, or the DAL rejects the field. | yes | yes |
 | `required_field_missing` | A required field is missing or blank. | yes | yes |
 | `unknown_field` | The payload has a key the entity does not have. `details.suggestion` names the closest writable field when there is one. | yes | yes |

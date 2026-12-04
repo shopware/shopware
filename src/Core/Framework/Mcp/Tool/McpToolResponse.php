@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -185,14 +186,15 @@ abstract class McpToolResponse
      * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
      * still enqueue invalidations that are not reverted by the DB rollback.
      *
-     * A failed rollback becomes a failure. A throwable of the operation is rethrown after the rollback, and
-     * McpToolResultReferenceHandler turns it into the same coded failure as a write without a dry run.
+     * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
+     * previous one. A throwable of the operation is rethrown after the rollback. McpToolResultReferenceHandler turns
+     * both into the same coded failure as a write without a dry run, and McpToolErrorMapper logs the cause.
      *
      * @param callable(): McpToolResult $operation
      */
     protected function executeWithDryRunResult(Connection $connection, Context $context, callable $operation): McpToolResult
     {
-        return $this->rolledBack($connection, $context, $operation, $this->errorResult(...));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
@@ -284,7 +286,7 @@ abstract class McpToolResponse
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'executeWithDryRunResult()'));
 
-        return $this->rolledBack($connection, $context, $operation, fn (string $message): string => $this->legacyEnvelope($this->errorResult($message)));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
@@ -308,11 +310,10 @@ abstract class McpToolResponse
      * @template T of McpToolResult|string
      *
      * @param callable(): T $operation
-     * @param callable(string): T $error
      *
      * @return T
      */
-    private function rolledBack(Connection $connection, Context $context, callable $operation, callable $error): McpToolResult|string
+    private function rolledBack(Connection $connection, Context $context, callable $operation): McpToolResult|string
     {
         $context->addState(Context::SKIP_TRIGGER_FLOW);
 
@@ -332,8 +333,9 @@ abstract class McpToolResponse
         try {
             $connection->rollBack();
         } catch (\Throwable $rollbackException) {
-            // The rollback message can carry SQL, so it is left out and the cause stays in the exception chain.
-            return $error('Dry-run rollback failed: data may have been persisted.');
+            // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
+            // the previous exception, which McpToolErrorMapper logs.
+            throw McpException::dryRunRollbackFailed($rollbackException);
         }
 
         // After the rollback, so the failure of the operation reaches the client the same way as without a

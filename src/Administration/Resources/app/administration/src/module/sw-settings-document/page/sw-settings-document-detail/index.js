@@ -672,8 +672,19 @@ export default {
             let responseSalesChannels = [];
 
             try {
-                responseSalesChannels =
-                    await this.documentBaseConfigSalesChannelRepository.search(documentSalesChannelCriteria);
+                // @deprecated tag:v6.8.0 - The `if` branch will be removed and only the content of the `else` branch stays, the computed `documentBaseConfigSalesChannelRepository` is removed without replacement
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    const documentBaseConfigSalesChannelRepository = Shopware.Feature.silence(
+                        'V6_8_0_0',
+                        () => this.documentBaseConfigSalesChannelRepository,
+                    );
+                    responseSalesChannels =
+                        await documentBaseConfigSalesChannelRepository.search(documentSalesChannelCriteria);
+                } else {
+                    responseSalesChannels = await this.repositoryFactory
+                        .create('document_base_config_sales_channel')
+                        .search(documentSalesChannelCriteria);
+                }
             } catch (error) {
                 this.createNotificationError({
                     message: error.message,
@@ -842,7 +853,22 @@ export default {
                     return;
                 }
 
-                const option = this.documentBaseConfigSalesChannelRepository.create();
+                // @deprecated tag:v6.8.0 - Will be removed, the computed `documentBaseConfigSalesChannelRepository` is removed without replacement
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    const deprecatedOption = Shopware.Feature.silence(
+                        'V6_8_0_0',
+                        () => this.documentBaseConfigSalesChannelRepository,
+                    ).create();
+                    deprecatedOption.documentBaseConfigId = this.documentConfig.id;
+                    deprecatedOption.documentTypeId = this.documentConfig.documentType.id;
+                    deprecatedOption.salesChannelId = salesChannel.id;
+                    deprecatedOption.salesChannel = salesChannel;
+
+                    this.documentConfigSalesChannelOptionsCollection.push(deprecatedOption);
+                    return;
+                }
+
+                const option = this.repositoryFactory.create('document_base_config_sales_channel').create();
                 option.documentBaseConfigId = this.documentConfig.id;
                 option.documentTypeId = this.documentConfig.documentType.id;
                 option.salesChannelId = salesChannel.id;

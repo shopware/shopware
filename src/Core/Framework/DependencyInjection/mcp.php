@@ -178,7 +178,10 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_subscriber');
 
     $services->set(McpExceptionListener::class)
-        ->args([service(McpOAuthMetadata::class)])
+        ->args([
+            service(McpOAuthMetadata::class),
+            param('kernel.debug'),
+        ])
         ->tag('kernel.event_subscriber');
 
     $services->set(McpOAuthMetadata::class)

@@ -28,6 +28,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
 
+/**
+ * @phpstan-type SelectedOption array{property_group_id: string, id: string, without_properties?: string, without_options?: string}
+ */
 #[Package('inventory')]
 class PropertyListingFilterHandler extends AbstractListingFilterHandler
 {
@@ -152,7 +155,9 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             );
         }
 
-        $groupOrFilters = $this->buildGroupOrFilters($ids);
+        $reduceAggregations = RequestParamHelper::get($request, 'reduce-aggregations') !== null;
+        $selectedOptions = $this->fetchSelectedOptions($ids, forGroupBuckets: $reduceAggregations);
+        $groupOrFilters = $this->buildGroupOrFilters($selectedOptions);
         $postFilter = new AndFilter(array_values($groupOrFilters));
 
         /*
@@ -161,7 +166,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
          * — initial page load, deep-linked URL with `properties=...`, search API consumer — we
          * keep the legacy unconstrained aggregations so the full property tree renders.
          */
-        if (RequestParamHelper::get($request, 'reduce-aggregations') === null) {
+        if (!$reduceAggregations) {
             return new Filter(
                 'properties',
                 true,
@@ -182,7 +187,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
         return new Filter(
             'properties',
             true,
-            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds),
+            $this->buildGroupAwareAggregations($groupOrFilters, $groupIds, $this->collectGroupsToSkip($selectedOptions)),
             $postFilter,
             $ids,
             true
@@ -226,21 +231,13 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      * OR-within-group filter per group. The map is keyed by property-group-id so callers can
      * cheaply look up "the filter for group X" when building group-aware aggregations.
      *
-     * @param list<string> $ids
+     * @param list<SelectedOption> $selectedOptions
      *
      * @return array<string, OrFilter>
      */
-    private function buildGroupOrFilters(array $ids): array
+    private function buildGroupOrFilters(array $selectedOptions): array
     {
-        $grouped = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id
-             FROM property_group_option
-             WHERE id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($ids)],
-            ['ids' => ArrayParameterType::BINARY]
-        );
-
-        $grouped = FetchModeHelper::group($grouped, static fn ($row): string => (string) $row['id']);
+        $grouped = FetchModeHelper::group($selectedOptions, static fn ($row): string => (string) $row['id']);
 
         $groupOrFilters = [];
         foreach ($grouped as $propertyGroupId => $optionIds) {
@@ -254,6 +251,48 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     }
 
     /**
+     * @param list<string> $ids
+     *
+     * @return list<SelectedOption>
+     */
+    private function fetchSelectedOptions(array $ids, bool $forGroupBuckets): array
+    {
+        $groupBucketColumns = '';
+        $groupBucketJoin = '';
+        if ($forGroupBuckets) {
+            $groupBucketColumns = ', group_usage.without_properties, group_usage.without_options';
+            // GROUP BY keeps this from being merged into the outer query, so each group is checked once instead of once per option
+            $groupBucketJoin = 'INNER JOIN (
+                SELECT property_group.id AS group_id,
+                    NOT EXISTS (
+                        SELECT 1 FROM property_group_option AS group_option
+                        INNER JOIN product_property ON product_property.property_group_option_id = group_option.id
+                        WHERE group_option.property_group_id = property_group.id
+                    ) AS without_properties,
+                    NOT EXISTS (
+                        SELECT 1 FROM property_group_option AS group_option
+                        INNER JOIN product_option ON product_option.property_group_option_id = group_option.id
+                        WHERE group_option.property_group_id = property_group.id
+                    ) AS without_options
+                FROM property_group
+                WHERE property_group.id IN (SELECT property_group_id FROM property_group_option WHERE id IN (:ids))
+                GROUP BY property_group.id
+            ) AS group_usage ON group_usage.group_id = property_group_option.property_group_id';
+        }
+
+        /** @var list<SelectedOption> $selectedOptions */
+        $selectedOptions = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(property_group_id)) as property_group_id, LOWER(HEX(id)) as id' . $groupBucketColumns . '
+             FROM property_group_option ' . $groupBucketJoin . '
+             WHERE id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($ids)],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        return $selectedOptions;
+    }
+
+    /**
      * Build the group-aware aggregations used in `reduce-aggregations` mode.
      *
      * Two flavours are emitted:
@@ -262,7 +301,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *   (cross-group AND, OR-within-group). This is the only aggregation that enumerates
      *   options in groups WITHOUT a current selection, and ensures the legacy `properties` /
      *   `options` result names stay populated for backward compatibility.
-     * - **`properties-group-<id>` / `options-group-<id>`** — one pair per selected group, scoped
+     * - **`properties-group-<id>` / `options-group-<id>`** — up to one pair per selected group, scoped
      *   by `properties.groupId` to that group, carrying every *other* selected group's filter
      *   but lifting its own. This preserves OR-within-group semantics: sibling options stay
      *   selectable because adding them would extend the OR within their group and yield results.
@@ -274,10 +313,11 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
      *
      * @param array<string, OrFilter> $groupOrFilters keyed by property-group-id
      * @param array<string>|null $groupIdWhitelist optional whitelist applied to every aggregation
+     * @param array{properties: array<string, true>, options: array<string, true>} $groupsToSkip
      *
      * @return list<Aggregation>
      */
-    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist = null): array
+    private function buildGroupAwareAggregations(array $groupOrFilters, ?array $groupIdWhitelist, array $groupsToSkip): array
     {
         $allGroupFilters = array_values($groupOrFilters);
 
@@ -306,28 +346,55 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             unset($otherGroupFilters[$propertyGroupId]);
             $otherGroupFilters = array_values($otherGroupFilters);
 
-            $aggregations[] = new FilterAggregation(
-                'properties-group-' . $propertyGroupId,
-                new TermsAggregation('properties.' . $propertyGroupId, 'product.properties.id'),
-                [
-                    ...$propertyWhitelist,
-                    new EqualsFilter('product.properties.groupId', $propertyGroupId),
-                    ...$otherGroupFilters,
-                ]
-            );
+            if (!isset($groupsToSkip['properties'][$propertyGroupId])) {
+                $aggregations[] = new FilterAggregation(
+                    'properties-group-' . $propertyGroupId,
+                    new TermsAggregation('properties.' . $propertyGroupId, 'product.properties.id'),
+                    [
+                        ...$propertyWhitelist,
+                        new EqualsFilter('product.properties.groupId', $propertyGroupId),
+                        ...$otherGroupFilters,
+                    ]
+                );
+            }
 
-            $aggregations[] = new FilterAggregation(
-                'options-group-' . $propertyGroupId,
-                new TermsAggregation('options.' . $propertyGroupId, 'product.options.id'),
-                [
-                    ...$optionWhitelist,
-                    new EqualsFilter('product.options.groupId', $propertyGroupId),
-                    ...$otherGroupFilters,
-                ]
-            );
+            if (!isset($groupsToSkip['options'][$propertyGroupId])) {
+                $aggregations[] = new FilterAggregation(
+                    'options-group-' . $propertyGroupId,
+                    new TermsAggregation('options.' . $propertyGroupId, 'product.options.id'),
+                    [
+                        ...$optionWhitelist,
+                        new EqualsFilter('product.options.groupId', $propertyGroupId),
+                        ...$otherGroupFilters,
+                    ]
+                );
+            }
         }
 
         return $aggregations;
+    }
+
+    /**
+     * @param list<SelectedOption> $selectedOptions
+     *
+     * @return array{properties: array<string, true>, options: array<string, true>}
+     */
+    private function collectGroupsToSkip(array $selectedOptions): array
+    {
+        $skip = ['properties' => [], 'options' => []];
+        foreach ($selectedOptions as $option) {
+            $groupId = $option['property_group_id'];
+
+            if ((bool) ($option['without_properties'] ?? false)) {
+                $skip['properties'][$groupId] = true;
+            }
+
+            if ((bool) ($option['without_options'] ?? false)) {
+                $skip['options'][$groupId] = true;
+            }
+        }
+
+        return $skip;
     }
 
     /**

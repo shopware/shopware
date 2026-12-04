@@ -1,0 +1,10 @@
+{
+    "name": "public-admin-api-compare",
+    "main": "worker/worker.ts",
+    "compatibility_date": "2026-11-01",
+    "workers_dev": true,
+    "preview_urls": false,
+    "assets": { "directory": "dist" },
+    "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "public-admin-api-reports" }],
+    "observability": { "enabled": true }
+}

@@ -7,12 +7,19 @@ Used by JavaScript when offcanvas auto-open is disabled.
 
 {% block component_add_to_cart_alert_template %}
     <template class="js-add-to-cart-alert-template">
-        <div class="alert alert-success fade d-flex align-items-center mt-2 mb-0 py-2"
-             role="alert"
-             aria-live="polite">
-            {% sw_icon 'checkmark-circle' style {size: 'xs'} %}
-            <span class="ms-2">{{ 'checkout.addToCartSuccess'|trans({'%count%': 1})|sw_sanitize }}</span>
-        </div>
+        {% block component_add_to_cart_alert_template_container %}
+            <div class="alert alert-success fade d-flex align-items-center mt-2 mb-0 py-2"
+                role="alert"
+                aria-live="polite">
+                {% block component_add_to_cart_alert_template_icon %}
+                    {% sw_icon 'checkmark-circle' style {size: 'xs'} %}
+                {% endblock %}
+
+                {% block component_add_to_cart_alert_template_message %}
+                    <span class="ms-2">{{ 'checkout.addToCartSuccess'|trans({'%count%': 1})|sw_sanitize }}</span>
+                {% endblock %}
+            </div>
+        {% endblock %}
     </template>
 {% endblock %}
 

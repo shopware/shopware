@@ -9227,7 +9227,8 @@
             "visibility": "public",
             "extends": null,
             "blocks": [
-                "sw_order_customer_address_select"
+                "sw_order_customer_address_select",
+                "sw_order_customer_address_select_entity_select"
             ]
         },
         "sw-order-customer-comment": {
@@ -10427,6 +10428,7 @@
                 "sw_product_detail_base_media_card_title",
                 "sw_product_detail_base_media_modal",
                 "sw_product_detail_base_price_card",
+                "sw_product_detail_base_price_card_advanced_prices_button",
                 "sw_product_detail_base_price_form",
                 "sw_product_detail_base_settings_card",
                 "sw_product_detail_base_settings_form",
@@ -10918,6 +10920,19 @@
                 "sw_product_settings_form_weight_field"
             ]
         },
+        "sw-product-price-card-form": {
+            "file": "module/sw-product/component/sw-product-price-card-form",
+            "visibility": "public",
+            "extends": null,
+            "blocks": [
+                "sw_product_price_card_form",
+                "sw_product_price_card_form_currency_link",
+                "sw_product_price_card_form_display_prices",
+                "sw_product_price_card_form_maintain_currencies_modal",
+                "sw_product_price_card_form_purchase_prices",
+                "sw_product_price_card_form_tax_field"
+            ]
+        },
         "sw-product-price-form": {
             "file": "module/sw-product/component/sw-product-price-form",
             "visibility": "public",
@@ -10984,6 +10999,9 @@
             "blocks": [
                 "sw_product_seo_form",
                 "sw_product_seo_form_canonical_url",
+                "sw_product_seo_form_canonical_url_entity_select",
+                "sw_product_seo_form_canonical_url_entity_select_result",
+                "sw_product_seo_form_canonical_url_entity_select_selection",
                 "sw_product_seo_form_canonical_url_select",
                 "sw_product_seo_form_canonical_url_select_result",
                 "sw_product_seo_form_canonical_url_select_selection",

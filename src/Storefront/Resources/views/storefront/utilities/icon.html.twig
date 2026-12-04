@@ -16,22 +16,22 @@
     {%- endif -%}
 
     {%- if themeIconConfig[pack] is defined -%}
-        <span class="icon icon-{{ pack }} icon-{{ pack }}-{{ name }}{% for entry in styles %}{% if entry != '' %} icon-{{ entry }}{% endif %}{% endfor %}"{% if ariaHidden %} aria-hidden="true"{% endif %}>
-            {% set icon = source('@' ~ themeIconConfig[pack].namespace ~ '/' ~ themeIconConfig[pack].path ~'/'~ name ~ '.svg', ignore_missing = true) %}
-            {% if ariaLabel and not ariaHidden %}
-                {{ icon|sw_icon_cache|replace({'<svg ': '<svg aria-label="'~ariaLabel~'" '})|raw }}
-            {% else %}
-                {{ icon|sw_icon_cache|raw }}
-            {% endif %}
-        </span>
+        {%- set nameCls = "icon-#{ pack } icon-#{ pack }-#{ name }" -%}
+        {%- set icon = source('@' ~ themeIconConfig[pack].namespace ~ '/' ~ themeIconConfig[pack].path ~'/'~ name ~ '.svg', ignore_missing = true) -%}
     {%- else -%}
-        <span class="icon icon-{{ name }}{% for entry in styles %}{% if entry != '' %} icon-{{ entry }}{% endif %}{% endfor %}"{% if ariaHidden %} aria-hidden="true"{% endif %}>
-            {% set icon = source('@' ~ namespace ~ '/assets/icon/'~ pack ~'/'~ name ~'.svg', ignore_missing = true) %}
-            {% if ariaLabel and not ariaHidden %}
-                {{ icon|sw_icon_cache|replace({'<svg ': '<svg aria-label="'~ariaLabel~'" '})|raw }}
-            {% else %}
-                {{ icon|sw_icon_cache|raw }}
-            {% endif %}
-        </span>
+        {%- set nameCls = "icon-#{ name }" -%}
+        {%- set icon = source('@' ~ namespace ~ '/assets/icon/'~ pack ~'/'~ name ~'.svg', ignore_missing = true) -%}
     {%- endif -%}
+
+    {%- block utilities_icon_container -%}
+        <span class="icon {{ nameCls }}{% for entry in styles %}{% if entry != '' %} icon-{{ entry }}{% endif %}{% endfor %}"{% if ariaHidden %} aria-hidden="true"{% endif %}>
+            {%~ block utilities_icon_icon -%}
+                {%- if ariaLabel and not ariaHidden -%}
+                    {{ icon|sw_icon_cache|replace({'<svg ': '<svg aria-label="'~ariaLabel~'" '})|raw }}
+                {%- else -%}
+                    {{ icon|sw_icon_cache|raw }}
+                {%- endif -%}
+            {%- endblock ~%}
+        </span>
+    {%- endblock -%}
 {%- endblock -%}

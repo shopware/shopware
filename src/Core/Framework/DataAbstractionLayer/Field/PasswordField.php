@@ -15,7 +15,7 @@ class PasswordField extends Field implements StorageAware
     private readonly string $algorithm;
 
     /**
-     * @param array<int, string> $hashOptions
+     * @param array<string, mixed> $hashOptions
      */
     public function __construct(
         private readonly string $storageName,
@@ -42,7 +42,7 @@ class PasswordField extends Field implements StorageAware
     }
 
     /**
-     * @return array<int, string>
+     * @return array<string, mixed>
      */
     public function getHashOptions(): array
     {

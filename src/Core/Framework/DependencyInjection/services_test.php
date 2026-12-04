@@ -14,6 +14,7 @@ use Shopware\Core\Content\Test\Category\Service\CountingEntitySearcher;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler;
 use Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PasswordFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController;
@@ -45,6 +46,7 @@ use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
 use Shopware\Core\Test\Integration\App\TestAppServer;
+use Shopware\Core\Test\Integration\DataAbstractionLayer\LowCostPasswordFieldSerializer;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -152,6 +154,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->decorate('event_dispatcher', null, 100000)
         ->args([
             service(EventHookDispatcher::class . '.inner'),
+        ]);
+
+    $services->set(LowCostPasswordFieldSerializer::class)
+        ->decorate(PasswordFieldSerializer::class)
+        ->args([
+            service(LowCostPasswordFieldSerializer::class . '.inner'),
         ]);
 
     $services->set('test.client', TestBrowser::class)

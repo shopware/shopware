@@ -121,4 +121,26 @@ describe('core/factory/async-component.factory.ts - extensions that redefine dep
             );
         },
     );
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23331#discussion_r4800243646
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('logs the error of a redefinition once, however often it is built', async () => {
+        useProductionDeprecationGuard();
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        registerComponentWithDeprecatedMembers('sw-rebuilt-parent');
+        ComponentFactory.extend('sw-rebuilt-child', 'sw-rebuilt-parent', {
+            methods: {
+                oldMethod() {
+                    return 'redefined';
+                },
+            },
+        });
+
+        await ComponentFactory.build('sw-rebuilt-child');
+        await ComponentFactory.build('sw-rebuilt-child');
+
+        expect(error).toHaveBeenCalledTimes(1);
+    });
 });

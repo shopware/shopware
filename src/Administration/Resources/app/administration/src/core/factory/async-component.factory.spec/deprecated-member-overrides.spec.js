@@ -130,9 +130,6 @@ describe('core/factory/async-component.factory.ts - overrides of deprecated memb
         [
             'setter only',
             {
-                get() {
-                    return this.$super('oldValue.get');
-                },
                 set(value) {
                     this._value = value;
                 },
@@ -218,6 +215,31 @@ describe('core/factory/async-component.factory.ts - overrides of deprecated memb
         expect(deprecations).toHaveTriggered('Component.override(\'sw-child\') overrides the deprecated method "oldMethod"');
         expect(deprecations).toHaveTriggered(
             "Component.extend('sw-child', 'sw-deprecated-parent') redefines the deprecated method \"oldMethod\"",
+        );
+    });
+
+    /** @characterization */
+    it('finds the guard after the counters that coverage puts at the start of the member', async () => {
+        ComponentFactory.register('sw-instrumented', {
+            template: '<div></div>',
+            methods: {
+                method: new Function(
+                    'cov_abc().f[0]++;cov_abc().s[1]++;Shopware.Feature.triggerDeprecationOrThrow("V6_8_0_0", "method is deprecated.");\nreturn 1;',
+                ),
+            },
+        });
+        ComponentFactory.override('sw-instrumented', {
+            methods: {
+                method() {
+                    return 'overridden';
+                },
+            },
+        });
+
+        await ComponentFactory.build('sw-instrumented');
+
+        expect(deprecations).toHaveTriggered(
+            'Component.override(\'sw-instrumented\') overrides the deprecated method "method", so the override stops working once "method" is removed with V6_8_0_0. The method is deprecated with: method is deprecated.',
         );
     });
 

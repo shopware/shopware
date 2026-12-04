@@ -1373,14 +1373,25 @@ function reportRedefinedDeprecatedMembers(
 }
 
 /**
- * Triggers each deprecation. Once its major is active, it logs an error instead of throwing, as a throw would keep
- * the whole component from rendering, while the redefinition only stops working with the major.
+ * The messages `reportMemberDeprecations()` logged as an error, as the guard throws before it remembers a report,
+ * while a parent is built again for every component that extends it.
+ */
+const loggedMemberDeprecations = new Set<string>();
+
+/**
+ * Triggers each deprecation. Once its major is active, it logs an error instead of throwing, once per message, as a
+ * throw would keep the whole component from rendering, while the redefinition only stops working with the major.
  */
 function reportMemberDeprecations(deprecations: MemberDeprecation[]): void {
     deprecations.forEach(({ flag, message }) => {
         try {
             Shopware.Feature.triggerDeprecationOrThrow(flag, message);
         } catch (deprecation) {
+            if (loggedMemberDeprecations.has(message)) {
+                return;
+            }
+
+            loggedMemberDeprecations.add(message);
             // eslint-disable-next-line sw-deprecation-rules/no-manual-deprecation-notices -- reports the thrown guard
             error('Deprecation', (deprecation as Error).message);
         }

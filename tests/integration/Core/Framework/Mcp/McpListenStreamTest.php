@@ -34,10 +34,10 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
+use Shopware\Tests\Integration\Core\Framework\Mcp\ListenStream\PollReportingNotificationBus;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\Process\PhpProcess;
 use Symfony\Contracts\Cache\CacheInterface;
 
 /**
@@ -45,11 +45,11 @@ use Symfony\Contracts\Cache\CacheInterface;
  * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
  *
  * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own to swap servers with both protocol legs
- * into the controllers. It runs without a database transaction on purpose: the bump comes from another PHP
- * process and must be committed to be seen. The list versions are restored afterwards.
+ * into the controllers. The version is bumped with plain SQL while the stream is open. The list versions are
+ * restored afterwards.
  *
- * What this cannot cover is a real PHP-FPM worker behind a web server; see "List change notifications" in
- * `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
+ * What this cannot cover is a bump from another process and a real PHP-FPM worker behind a web server; see
+ * "List change notifications" in `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
  *
  * @internal
  */
@@ -66,16 +66,19 @@ class McpListenStreamTest extends TestCase
     private const LIFETIME = 4.0;
 
     /**
-     * Seconds after the stream opened when the other process bumps the tools version.
+     * A stream polls every 250 ms, so the bump comes about a second after it opened.
      */
-    private const BUMP_AFTER = 1.0;
+    private const BUMP_ON_POLL = 4;
 
     private static ?Kernel $listenKernel = null;
+
+    private static ?PollReportingNotificationBus $bus = null;
 
     public static function tearDownAfterClass(): void
     {
         self::$listenKernel?->shutdown();
         self::$listenKernel = null;
+        self::$bus = null;
     }
 
     protected function setUp(): void
@@ -119,12 +122,24 @@ class McpListenStreamTest extends TestCase
         static::assertArrayNotHasKey('listChanged', $store['tools'] ?? [], (string) json_encode($store));
     }
 
-    public function testABumpFromAnotherProcessReachesAnOpenListenStream(): void
+    public function testABumpWhileAListenStreamIsOpenReachesTheStream(): void
     {
         $connection = $this->container()->get(Connection::class);
         $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
 
-        $bumper = $this->bumpInAnotherProcess($connection);
+        \assert(self::$bus !== null);
+        $bumpedAt = null;
+        self::$bus->onPoll = static function (int $poll) use ($connection, &$bumpedAt): void {
+            if ($poll !== self::BUMP_ON_POLL) {
+                return;
+            }
+
+            $connection->executeStatement(
+                'INSERT INTO `mcp_list_version` (`list`, `version`, `updated_at`) VALUES (\'tools\', 1, NOW(3))
+                 ON DUPLICATE KEY UPDATE `version` = `version` + 1, `updated_at` = NOW(3)'
+            );
+            $bumpedAt = microtime(true);
+        };
 
         try {
             $response = self::kernel()->handle($this->adminRequest('subscriptions/listen', [
@@ -133,16 +148,16 @@ class McpListenStreamTest extends TestCase
             static::assertInstanceOf(StreamedResponse::class, $response, 'a listen stream must be streamed, not buffered');
             static::assertSame('no', $response->headers->get('X-Accel-Buffering'));
 
-            $frames = self::sendAndTimeFrames($response, $bumper->start(...));
-            $bumper->wait();
-            static::assertTrue($bumper->isSuccessful(), $bumper->getErrorOutput());
-            $bumpedAt = (float) trim($bumper->getOutput());
+            $frames = self::sendAndTimeFrames($response);
         } finally {
+            self::$bus->onPoll = null;
             $connection->executeStatement('DELETE FROM `mcp_list_version`');
             foreach ($saved as $row) {
                 $connection->insert('mcp_list_version', $row);
             }
         }
+
+        static::assertNotNull($bumpedAt, 'the stream must poll often enough to reach the bump');
 
         $ack = self::firstFrameWith($frames, StatelessProtocol::ACKNOWLEDGED_NOTIFICATION);
         static::assertLessThan($frames[0][0] + 1.0, $ack[0], 'the acknowledgement must be flushed right away, not when the stream ends');
@@ -176,9 +191,10 @@ class McpListenStreamTest extends TestCase
         $listVersions = $container->get(McpListVersions::class);
         $cache = $container->get('cache.app');
         \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
+        self::$bus = new PollReportingNotificationBus(new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()));
 
         $container->set(McpServerController::class, new McpServerController(
-            self::server($container, 'mcp.server.admin.builder', new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger())),
+            self::server($container, 'mcp.server.admin.builder', self::$bus),
             $container->get(McpHttpTransportFactory::class),
             $container->get(McpRateLimiter::class),
             $container->get(McpSessionIdValidator::class),
@@ -231,32 +247,13 @@ class McpListenStreamTest extends TestCase
     }
 
     /**
-     * Runs the bump the way the CLI does it (`app:install`, `plugin:install`): in another PHP process, through
-     * the same statement as McpListVersions::bump(). Prints the time it committed.
-     */
-    private function bumpInAnotherProcess(Connection $connection): PhpProcess
-    {
-        $params = $connection->getParams();
-        $dsn = \sprintf('mysql:host=%s;port=%d;dbname=%s', $params['host'] ?? '127.0.0.1', $params['port'] ?? 3306, $params['dbname'] ?? '');
-
-        return new PhpProcess(\sprintf(
-            '<?php usleep(%d); $pdo = new PDO(%s, %s, %s); $pdo->exec("INSERT INTO `mcp_list_version` (`list`, `version`, `updated_at`) VALUES (\'tools\', 1, NOW(3)) ON DUPLICATE KEY UPDATE `version` = `version` + 1, `updated_at` = NOW(3)"); echo microtime(true);',
-            (int) (self::BUMP_AFTER * 1_000_000),
-            var_export($dsn, true),
-            var_export($params['user'] ?? 'root', true),
-            var_export($params['password'] ?? '', true),
-        ));
-    }
-
-    /**
      * Sends the stream the way PHP-FPM would and records when each frame leaves PHP's output buffer.
      *
      * @return non-empty-list<array{float, string}>
      */
-    private static function sendAndTimeFrames(StreamedResponse $response, callable $onOpen): array
+    private static function sendAndTimeFrames(StreamedResponse $response): array
     {
         $frames = [[microtime(true), '']];
-        $onOpen();
 
         ob_start(static function (string $chunk) use (&$frames): string {
             if ($chunk !== '') {

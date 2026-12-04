@@ -79,6 +79,17 @@ function readBlobs(repository: GitRepository, names: string[]): string[] {
 /**
  * @private
  *
+ * A file of the commit by its path in the repository, not below the Administration folder.
+ */
+export function readRepositoryFileAt(repository: GitRepository, commit: string, file: string): string {
+    const [content] = readBlobs(repository, [`${commit}:${file}`]);
+
+    return content;
+}
+
+/**
+ * @private
+ *
  * The files of the commit that can declare public API, as `readSourceTree` reads them from a checkout.
  */
 export function readSourceTreeAt(repository: GitRepository, commit: string): SourceTree {

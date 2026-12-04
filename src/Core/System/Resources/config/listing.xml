@@ -102,8 +102,8 @@
 
         <input-field type="int">
             <name>markAsNew</name>
-            <label>Mark products as 'new', for ? days</label>
-            <label lang="de-DE">Markiert Produkte als 'neu' markieren, für ? Tage</label>
+            <label>Number of days products are marked as new</label>
+            <label lang="de-DE">Anzahl der Tage, für die Produkte als neu markiert werden</label>
             <helpText>Products are marked as new, if their release date does not date back past the set number of days.</helpText>
             <helpText lang="de-DE">Produkte werden als neu markiert, wenn ihr Erscheinungsdatum nicht länger als die angegebene Anzahl an Tagen zurückliegt.</helpText>
         </input-field>

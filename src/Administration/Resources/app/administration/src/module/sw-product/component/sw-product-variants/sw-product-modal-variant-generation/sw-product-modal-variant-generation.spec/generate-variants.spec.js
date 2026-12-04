@@ -2,7 +2,10 @@
  * @sw-package inventory
  */
 import { shallowMount } from '@vue/test-utils';
+import { AxiosError } from 'axios';
+import { createI18n } from 'vue-i18n';
 import EntityCollection from 'src/core/data/entity-collection.data';
+import productSnippets from 'src/module/sw-product/snippet/en.json';
 
 function createConfiguratorSettings(settings = []) {
     return new EntityCollection(
@@ -14,7 +17,7 @@ function createConfiguratorSettings(settings = []) {
     );
 }
 
-async function createWrapper(configuratorSettings = createConfiguratorSettings()) {
+async function createWrapper(configuratorSettings = createConfiguratorSettings(), mocks = {}) {
     return shallowMount(
         await wrapTestComponent('sw-product-modal-variant-generation', {
             sync: true,
@@ -29,6 +32,7 @@ async function createWrapper(configuratorSettings = createConfiguratorSettings()
                 },
             },
             global: {
+                mocks,
                 stubs: {
                     'sw-modal': {
                         template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>',
@@ -72,6 +76,33 @@ function createVariantsGenerator(calls, saveVariants) {
     };
 }
 
+function createBadRequestError(apiError) {
+    return Object.assign(new AxiosError('Request failed with status code 400'), {
+        response: { status: 400, data: { errors: [apiError] } },
+    });
+}
+
+function createDuplicateNumberError() {
+    return createBadRequestError({
+        status: '400',
+        code: 'CONTENT__DUPLICATE_PRODUCT_NUMBER',
+        title: 'Bad Request',
+        detail: 'Product with number "SW10000.1" already exists.',
+        meta: { parameters: { number: 'SW10000.1' } },
+    });
+}
+
+function createTranslateMocks() {
+    const i18n = createI18n({
+        legacy: false,
+        locale: 'en-GB',
+        missingWarn: false,
+        messages: { 'en-GB': productSnippets },
+    });
+
+    return { $t: i18n.global.t };
+}
+
 function createQueueItem() {
     return {
         id: '018f1c0a6b7e7d3c9a4e5f6a7b8c9d0e',
@@ -85,6 +116,10 @@ function createQueueItem() {
 describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-variant-generation generateVariants', () => {
     beforeAll(() => {
         Shopware.Service().register('syncService', () => ({ httpClient: {} }));
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
     it('should save the configurator settings, restrictions and listing config before the variants', async () => {
@@ -194,5 +229,45 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(savedSettingIds).toEqual(['red-setting-id', 'green-setting-id']);
         expect(configuratorSettings).toHaveLength(1);
         expect(configuratorSettings.get('green-setting-id')).toBe(greenSetting);
+    });
+
+    it.each([
+        {
+            expected: 'translated',
+            failure: 'the product number is already assigned',
+            error: createDuplicateNumberError(),
+            message: 'Product No. "SW10000.1" is already assigned.',
+        },
+        {
+            expected: 'general',
+            failure: 'the server returns another error',
+            error: createBadRequestError({
+                status: '400',
+                code: 'FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE',
+                title: 'Bad Request',
+                detail: 'The field "optionId" on "product_option" references a missing "property_group_option" entity or version.',
+            }),
+            message: 'An unexpected error occurred. Please refresh the page to try again.',
+        },
+        {
+            expected: 'general',
+            failure: 'the request times out',
+            error: new AxiosError('timeout of 30000ms exceeded', AxiosError.ECONNABORTED),
+            message: 'An unexpected error occurred. Please refresh the page to try again.',
+        },
+    ])('should show the $expected error notification when $failure', async ({ error, message }) => {
+        const wrapper = await createWrapper(createConfiguratorSettings(), createTranslateMocks());
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+
+        await wrapper.setData({
+            showUploadModal: true,
+            variantGenerationQueue: { createQueue: [createQueueItem()], deleteQueue: [] },
+            variantsGenerator: createVariantsGenerator([], () => Promise.reject(error)),
+        });
+
+        await wrapper.get('.sw-product-variant-generation__generate-action').trigger('click');
+        await flushPromises();
+
+        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message }));
     });
 });

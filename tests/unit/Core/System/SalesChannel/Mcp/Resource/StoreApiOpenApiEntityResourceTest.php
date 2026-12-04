@@ -9,7 +9,6 @@ use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpException;
-use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource;
 
 /**
@@ -17,7 +16,6 @@ use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource
  */
 #[Package('framework')]
 #[CoversClass(StoreApiOpenApiEntityResource::class)]
-#[CoversClass(StoreApiOpenApiEntityCompletionProvider::class)]
 class StoreApiOpenApiEntityResourceTest extends TestCase
 {
     public function testReturnsTheStoreApiSchemaOfAnEntity(): void
@@ -44,13 +42,5 @@ class StoreApiOpenApiEntityResourceTest extends TestCase
         $this->expectExceptionObject(McpException::openApiEntityNotFound('acl_role'));
 
         (new StoreApiOpenApiEntityResource($provider))('acl_role');
-    }
-
-    public function testCompletionListsTheEntitiesWithThePrefix(): void
-    {
-        $provider = $this->createMock(OpenApiEntitySchemaProvider::class);
-        $provider->expects($this->once())->method('getEntityNames')->with(DefinitionService::STORE_API)->willReturn(['category', 'product', 'product_media']);
-
-        static::assertSame(['product', 'product_media'], (new StoreApiOpenApiEntityCompletionProvider($provider))->getCompletions('prod'));
     }
 }

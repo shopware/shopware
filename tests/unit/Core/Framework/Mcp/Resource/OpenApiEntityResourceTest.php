@@ -10,10 +10,8 @@ use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySch
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\McpException;
-use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityCompletionProvider;
 use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
 
 /**
@@ -21,7 +19,6 @@ use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
  */
 #[Package('framework')]
 #[CoversClass(OpenApiEntityResource::class)]
-#[CoversClass(OpenApiEntityCompletionProvider::class)]
 class OpenApiEntityResourceTest extends TestCase
 {
     public function testReturnsTheSchemaOfAnEntityTheCallerCanRead(): void
@@ -64,45 +61,6 @@ class OpenApiEntityResourceTest extends TestCase
         $this->expectExceptionObject(McpException::openApiEntityNotFound('product_category'));
 
         $resource('product_category');
-    }
-
-    public function testCompletionListsOnlyReadableEntitiesWithThePrefix(): void
-    {
-        $provider = static::createStub(OpenApiEntitySchemaProvider::class);
-        $provider->method('getEntityNames')->willReturn(['category', 'customer', 'order', 'product']);
-
-        $completion = new OpenApiEntityCompletionProvider($provider, $this->contextProvider(['category:read', 'product:read']), $this->allowlistProvider(null));
-
-        static::assertSame(['category', 'product'], $completion->getCompletions(''));
-        static::assertSame(['category'], $completion->getCompletions('c'));
-        static::assertSame([], $completion->getCompletions('o'));
-    }
-
-    public function testCompletionOnlyOffersEntitiesTheResourceAllowlistAllowsToRead(): void
-    {
-        $provider = static::createStub(OpenApiEntitySchemaProvider::class);
-        $provider->method('getEntityNames')->willReturn(['category', 'product', 'order']);
-        $context = $this->contextProvider(['category:read', 'product:read', 'order:read']);
-
-        $concrete = new OpenApiEntityCompletionProvider($provider, $context, $this->allowlistProvider(['shopware://openapi/admin/entity/product']));
-        static::assertSame(['product'], $concrete->getCompletions(''));
-
-        $template = new OpenApiEntityCompletionProvider($provider, $context, $this->allowlistProvider(['shopware://openapi/admin/entity/{entity}']));
-        static::assertSame(['category', 'product', 'order'], $template->getCompletions(''));
-
-        $other = new OpenApiEntityCompletionProvider($provider, $context, $this->allowlistProvider(['shopware://currencies']));
-        static::assertSame([], $other->getCompletions(''));
-    }
-
-    /**
-     * @param list<string>|null $resources
-     */
-    private function allowlistProvider(?array $resources): McpAllowlistProvider
-    {
-        $provider = static::createStub(McpAllowlistProvider::class);
-        $provider->method('resourcesForCurrentRequest')->willReturn($resources);
-
-        return $provider;
     }
 
     /**

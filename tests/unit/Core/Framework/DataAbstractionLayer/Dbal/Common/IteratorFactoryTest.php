@@ -48,6 +48,7 @@ class IteratorFactoryTest extends TestCase
         $this->factory = new IteratorFactory(static::createStub(Connection::class), $this->registry);
     }
 
+    #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]
     public function testSingleIdUsesUuidPagination(): void
     {
         $definition = new MediaDefinition();
@@ -62,6 +63,15 @@ class IteratorFactoryTest extends TestCase
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
+    public function testPerformanceTweaksEnableUuidPagination(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+
+        static::assertInstanceOf(LastIdQuery::class, $this->factory->createIterator($definition));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS'])]
     public function testInitialIterationKeepsOffsetPaginationBefore68(): void
     {
         $definition = new MediaDefinition();
@@ -70,7 +80,7 @@ class IteratorFactoryTest extends TestCase
         static::assertInstanceOf(OffsetQuery::class, $this->factory->createIterator($definition));
     }
 
-    #[DisabledFeatures(['v6.8.0.0'])]
+    #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS'])]
     public function testUuidCursorResumesAfterDisablingTheFeature(): void
     {
         $definition = new MediaDefinition();
@@ -98,6 +108,7 @@ class IteratorFactoryTest extends TestCase
     }
 
     #[DataProvider('numericStringOffsets')]
+    #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]
     public function testNumericStringKeepsOffsetPagination(string $offset, bool $uuidPaginationEnabled): void
     {
         $_SERVER['V6_8_0_0'] = $uuidPaginationEnabled;

@@ -54,7 +54,9 @@ class IteratorFactoryTest extends TestCase
 
     public function testUuidPaginationCanResumeFromASerializedCursor(): void
     {
-        Feature::skipTestIfInActive('v6.8.0.0', $this);
+        if (!Feature::isActive('PERFORMANCE_TWEAKS')) {
+            Feature::skipTestIfInActive('v6.8.0.0', $this);
+        }
 
         $iterator = $this->factory->createIterator('media', limit: 2);
         $this->restrictToFixtureIds($iterator);
@@ -89,6 +91,7 @@ class IteratorFactoryTest extends TestCase
     public function testInitialUuidIterationKeepsNumericOffsetsBefore68(): void
     {
         Feature::skipTestIfActive('v6.8.0.0', $this);
+        Feature::skipTestIfActive('PERFORMANCE_TWEAKS', $this);
 
         $iterator = $this->factory->createIterator('media', limit: 1);
         $this->restrictToFixtureIds($iterator);

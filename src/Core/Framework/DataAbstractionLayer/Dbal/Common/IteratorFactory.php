@@ -88,7 +88,8 @@ class IteratorFactory
         $offset = $lastId['offset'] ?? null;
         // Jobs queued before UUID pagination must retain their numeric row offsets.
         if ($primaryKeys->count() === 1 && $primaryKey instanceof IdField && $primaryKey->getStorageName() === 'id'
-            && (($offset === null && Feature::isActive('v6.8.0.0')) || (\is_string($offset) && Uuid::isValid($offset)))) {
+            && (($offset === null && (Feature::isActive('v6.8.0.0') || Feature::isActive('PERFORMANCE_TWEAKS')))
+                || (\is_string($offset) && Uuid::isValid($offset)))) {
             $query->select($escaped . '.id', 'LOWER(HEX(' . $escaped . '.id)) as id');
             $query->addOrderBy($escaped . '.id');
             $predicate = $escaped . '.id > :lastId';

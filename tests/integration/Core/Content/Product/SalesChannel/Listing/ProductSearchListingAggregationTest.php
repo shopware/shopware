@@ -28,6 +28,9 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelEntityIdSearchResultLoadedEvent;
+use Shopware\Core\System\SalesChannel\Event\SalesChannelProcessCriteriaEvent;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\HttpFoundation\Request;
@@ -90,6 +93,40 @@ class ProductSearchListingAggregationTest extends TestCase
             $this->bucketKeys($optimized, 'properties'),
         );
         static::assertSame($this->bucketKeys($unoptimized, 'properties'), $this->bucketKeys($optimized, 'properties'));
+    }
+
+    public function testKeywordSearchEvaluatesTheScoreOnlyForTheIds(): void
+    {
+        $counter = new class {
+            public ?Criteria $aggregationCriteria = null;
+
+            public int $evaluations = 0;
+        };
+
+        $hooks = EventHookDispatcher::fromContainer(static::getContainer());
+        $hooks->on('sales_channel.product.process.criteria', static function (SalesChannelProcessCriteriaEvent $event) use ($counter): void {
+            if ($event->getCriteria()->getAggregations() !== []) {
+                $counter->aggregationCriteria = $event->getCriteria();
+            }
+        });
+        $hooks->on('sales_channel.product.id.search.result.loaded', static function (SalesChannelEntityIdSearchResultLoadedEvent $event) use ($counter): void {
+            if ($event->getResult()->getCriteria()->getQueries() !== []) {
+                ++$counter->evaluations;
+            }
+        });
+        $hooks->on('product.aggregation.result.loaded', static function () use ($counter): void {
+            if ($counter->aggregationCriteria?->getQueries()) {
+                $counter->evaluations += \count($counter->aggregationCriteria->getAggregations());
+            }
+        });
+
+        $this->search(trunkKeywordFilter: false);
+        static::assertSame(1, $counter->evaluations);
+
+        $counter->aggregationCriteria = null;
+        $counter->evaluations = 0;
+        $this->search(trunkKeywordFilter: true);
+        static::assertSame(3, $counter->evaluations);
     }
 
     /**

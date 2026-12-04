@@ -13,14 +13,16 @@
         {% set cityAutocomplete = 'billing address-level2' %}
     {% endif %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
-        label: 'address.cityLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AddressCity',
-        name: prefix ~ '[city]',
-        value: data.get('city'),
-        autocomplete: cityAutocomplete,
-        violationPath: violationPath,
-        validationRules: 'required',
-        additionalClass: additionalClass ?? 'col-md-3',
-    } %}
+    {% block component_address_field_city_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
+            label: 'address.cityLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AddressCity',
+            name: prefix ~ '[city]',
+            value: data.get('city'),
+            autocomplete: cityAutocomplete,
+            violationPath: violationPath,
+            validationRules: 'required',
+            additionalClass: additionalClass ?? 'col-md-3',
+        } %}
+    {% endblock %}
 {% endblock %}

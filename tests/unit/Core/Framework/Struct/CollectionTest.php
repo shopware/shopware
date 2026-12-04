@@ -91,6 +91,16 @@ class CollectionTest extends TestCase
         static::assertTrue($collection->has(1));
     }
 
+    public function testANullKeyIsAMissingElement(): void
+    {
+        $collection = new TestCollection(['element']);
+
+        /** @phpstan-ignore argument.type (templates pass null for a missing id) */
+        static::assertFalse($collection->has(null));
+        /** @phpstan-ignore argument.type (templates pass null for a missing id) */
+        static::assertNull($collection->get(null));
+    }
+
     public function testMap(): void
     {
         $collection = new TestCollection();

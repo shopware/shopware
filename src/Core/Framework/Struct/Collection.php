@@ -104,7 +104,8 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function has($key): bool
     {
-        return \array_key_exists($key, $this->elements);
+        // Templates pass null for a missing id, which is deprecated as a key for array_key_exists().
+        return \array_key_exists($key ?? '', $this->elements);
     }
 
     /**

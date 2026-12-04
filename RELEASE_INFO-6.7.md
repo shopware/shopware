@@ -279,6 +279,7 @@ These shared price fields changed also without the flag:
 * `sw-price-field`: the lock button is an `mt-button` instead of a plain `button`; the class `sw-price-field__lock` stays.
 * `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
 * `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
+
 ### Meteor Component Library updated to 5.12.0
 
 The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.

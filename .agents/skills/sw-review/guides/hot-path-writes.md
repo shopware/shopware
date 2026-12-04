@@ -1,0 +1,36 @@
+---
+guide: hot-path-writes
+title: A write that changes nothing still locks
+personas: [architecture]
+rules:
+  - { id: WRITE-001, since: 2026-12-04, source: ".agents/skills/sw-review/guides/hot-path-writes.md", fixture: "tests/guide/hot-path-writes/catch" }
+  - { id: WRITE-002, since: 2026-12-04, source: ".agents/skills/sw-review/guides/hot-path-writes.md", fixture: "" }
+---
+
+## Why this guide exists
+
+Indexers and updaters run for every batch of every write and every full reindex, next to checkout and stock updates on the same rows. An `UPDATE` or `DELETE` added there is usually reviewed as "one more query". Under `REPEATABLE READ`, InnoDB locks every row the statement scans, not only the rows it changes. A statement that matches nothing can therefore still block other writers. An unconditional `UPDATE` in `CheapestPriceUpdater::update()` changed 0 rows in the normal case, held row locks on all variants of the batch's parents, and made a concurrent stock update on one of those variants run into a lock wait timeout.
+
+## Check
+
+- **WRITE-001** Look for a new `UPDATE` or `DELETE` in code that runs per indexing batch or per request, whose `WHERE` reaches the rows through an index but filters them by a column without one. InnoDB locks every scanned row, so the statement holds locks even when it changes nothing, and it competes with stock updates and other indexer workers. Read first and write only the rows that need it, addressed by primary key. Example: `CheapestPriceUpdater.php` ran `UPDATE product SET cheapest_price = NULL WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL` on every batch; `cheapest_price` has no index, so all variants found through `fk.product.parent_id` were locked while 0 rows changed.
+- **WRITE-002** Look for a new write that selects its rows with the same condition as a `SELECT` already running in the same method. The check costs a second round trip per batch although the read already sees the rows. Add the column to the existing `SELECT`, collect the affected ids in PHP and run the write only when the list is not empty. Example: `CheapestPriceUpdater.php` already read the variants with `WHERE parent_id IN (:ids) AND version_id = :version` a few lines below the new `UPDATE`; folding the check into that query halved the queries of the step.
+
+## Do not flag
+
+Legitimate patterns:
+
+- A write whose `WHERE` is fully covered by the primary key or a unique key.
+- Writes in migrations: the migrations guide owns them.
+- Writes in commands, scheduled tasks and message handlers that run once and not per batch.
+- Inserts through `MultiInsertQueryQueue` and statements wrapped in `RetryableQuery` or `RetryableTransaction`. The wrapper handles deadlocks; it does not make WRITE-001 acceptable.
+- The number of queries alone, when the PR description already names it: that is a product trade-off, not a finding.
+
+## Severity
+
+- `major`, category `performance`: a write on a per-batch or per-request path that locks rows it does not change, on a table with concurrent writers such as `product` (WRITE-001).
+- `minor`, category `performance`: a redundant round trip without a locking effect (WRITE-002).
+
+## Retired
+
+(none yet)

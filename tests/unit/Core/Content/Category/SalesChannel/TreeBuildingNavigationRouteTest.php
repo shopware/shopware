@@ -23,20 +23,20 @@ class TreeBuildingNavigationRouteTest extends TestCase
 {
     public function testBuildsTreeSortedByPositionAndSkipsHiddenCategories(): void
     {
-        $tree = $this->loadTree([
-            $this->category('b', 'root', afterCategoryId: 'a'),
-            $this->category('b1', 'b'),
-            $this->category('a', 'root'),
-            $this->category('a2', 'a', afterCategoryId: 'a1'),
-            $this->category('a1', 'a'),
-            $this->category('a1x', 'a1'),
-            $this->category('inactive', 'root', afterCategoryId: 'b', active: false),
-            $this->category('inactive-child', 'inactive'),
-            $this->category('invisible', 'a', afterCategoryId: 'a2', visible: false),
-            $this->category('invisible-child', 'invisible'),
-            $this->category('orphan', 'unknown'),
-            $this->category('self-reference', 'self-reference'),
-            $this->category('root', 'b1'),
+        $tree = $this->loadNavigationTree([
+            $this->createCategory('b', 'root', afterCategoryId: 'a'),
+            $this->createCategory('b1', 'b'),
+            $this->createCategory('a', 'root'),
+            $this->createCategory('a2', 'a', afterCategoryId: 'a1'),
+            $this->createCategory('a1', 'a'),
+            $this->createCategory('a1x', 'a1'),
+            $this->createCategory('inactive', 'root', afterCategoryId: 'b', active: false),
+            $this->createCategory('inactive-child', 'inactive'),
+            $this->createCategory('invisible', 'a', afterCategoryId: 'a2', visible: false),
+            $this->createCategory('invisible-child', 'invisible'),
+            $this->createCategory('orphan', 'unknown'),
+            $this->createCategory('self-reference', 'self-reference'),
+            $this->createCategory('root', 'b1'),
         ]);
 
         static::assertSame(
@@ -47,29 +47,29 @@ class TreeBuildingNavigationRouteTest extends TestCase
                 ],
                 'b' => ['b1' => ['root' => []]],
             ],
-            $this->toArray($tree)
+            $this->convertToNestedIdArray($tree)
         );
     }
 
     public function testLooksUpEachParentIdOnlyOnce(): void
     {
-        $lookups = 0;
+        $parentIdLookups = 0;
         $categories = [];
         for ($i = 0; $i < 100; ++$i) {
-            $categories[] = $this->category('child-' . $i, 'root', lookups: $lookups);
-            $categories[] = $this->category('grandchild-' . $i, 'child-' . $i, lookups: $lookups);
+            $categories[] = $this->createCategory('child-' . $i, 'root', parentIdLookups: $parentIdLookups);
+            $categories[] = $this->createCategory('grandchild-' . $i, 'child-' . $i, parentIdLookups: $parentIdLookups);
         }
 
-        $tree = $this->loadTree($categories);
+        $tree = $this->loadNavigationTree($categories);
 
         static::assertCount(100, $tree);
-        static::assertSame(\count($categories), $lookups);
+        static::assertSame(\count($categories), $parentIdLookups);
     }
 
     /**
      * @param list<CategoryEntity> $categories
      */
-    private function loadTree(array $categories): CategoryCollection
+    private function loadNavigationTree(array $categories): CategoryCollection
     {
         $decorated = static::createStub(AbstractNavigationRoute::class);
         $decorated->method('load')->willReturn(new NavigationRouteResponse(new CategoryCollection($categories)));
@@ -79,21 +79,21 @@ class TreeBuildingNavigationRouteTest extends TestCase
             ->getCategories();
     }
 
-    private function category(
+    private function createCategory(
         string $id,
         string $parentId,
         ?string $afterCategoryId = null,
         bool $active = true,
         bool $visible = true,
-        ?int &$lookups = null,
+        ?int &$parentIdLookups = null,
     ): CategoryEntity {
         $category = new class extends CategoryEntity {
-            public ?int $lookups = null;
+            public ?int $parentIdLookups = null;
 
             public function getParentId(): ?string
             {
-                if ($this->lookups !== null) {
-                    ++$this->lookups;
+                if ($this->parentIdLookups !== null) {
+                    ++$this->parentIdLookups;
                 }
 
                 return parent::getParentId();
@@ -108,8 +108,8 @@ class TreeBuildingNavigationRouteTest extends TestCase
         $category->setActive($active);
         $category->setVisible($visible);
 
-        if ($lookups !== null) {
-            $category->lookups = &$lookups;
+        if ($parentIdLookups !== null) {
+            $category->parentIdLookups = &$parentIdLookups;
         }
 
         return $category;
@@ -118,11 +118,11 @@ class TreeBuildingNavigationRouteTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function toArray(CategoryCollection $categories): array
+    private function convertToNestedIdArray(CategoryCollection $categories): array
     {
         $tree = [];
         foreach ($categories as $category) {
-            $tree[$category->getId()] = $this->toArray($category->getChildren() ?? new CategoryCollection());
+            $tree[$category->getId()] = $this->convertToNestedIdArray($category->getChildren() ?? new CategoryCollection());
         }
 
         return $tree;

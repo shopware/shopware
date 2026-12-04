@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture;
+namespace Shopware\Core\Test\Integration\Twig;
 
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;

@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 async function createWrapper() {
     return mount(
         await wrapTestComponent('sw-cms-list-item', {
@@ -12,7 +14,7 @@ async function createWrapper() {
             props: {
                 page: {
                     name: 'My custom layout',
-                    type: 'product_list',
+                    type: CMS.PAGE_TYPES.LISTING,
                     translated: {
                         name: 'some-name',
                     },
@@ -40,7 +42,7 @@ describe('module/sw-cms/component/sw-cms-list-item', () => {
         await wrapper.setProps({
             page: {
                 name: 'no content',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 translated: {
                     name: 'no content',
                 },
@@ -73,7 +75,7 @@ describe('module/sw-cms/component/sw-cms-list-item', () => {
             'when page is locked and type is not page',
             {
                 name: 'some name',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 translated: {
                     name: 'some name',
                 },
@@ -87,7 +89,7 @@ describe('module/sw-cms/component/sw-cms-list-item', () => {
             'with defaultItemLayoutAssetBackground',
             {
                 name: 'some name',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 translated: {
                     name: 'some name',
                 },
@@ -107,7 +109,7 @@ describe('module/sw-cms/component/sw-cms-list-item', () => {
             'without defaultItemLayoutAssetBackground',
             {
                 name: 'some name',
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
                 translated: {
                     name: 'some name',
                 },

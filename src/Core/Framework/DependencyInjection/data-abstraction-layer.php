@@ -7,6 +7,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
+use Shopware\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Api\Sync\Telemetry\SyncMetricsInstrumentor;
@@ -105,11 +106,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\MigrationQueryGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\ApiCriteriaValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedCompressedCriteriaDecoder;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CriteriaArrayConverter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\AggregationParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
@@ -142,6 +143,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteCommandExtractor;
 use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Rule\Collector\RuleConditionRegistry;
 use Shopware\Core\Framework\Script\AppContextCreator;
+use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\MetricConfigProvider;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
 use Shopware\Core\Framework\Telemetry\Telemetry;
@@ -158,6 +160,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
@@ -283,12 +286,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
         ]);
 
-    $services->set(CachedSearchConfigLoader::class)
-        ->decorate(SearchConfigLoader::class, null, -1000)
+    $services->set(MemoizedSearchConfigLoader::class)
+        ->decorate(SearchConfigLoader::class, null, -2000)
         ->args([
-            service(CachedSearchConfigLoader::class . '.inner'),
-            service('cache.object'),
-        ]);
+            service(MemoizedSearchConfigLoader::class . '.inner'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(CriteriaArrayConverter::class)
         ->args([
@@ -355,6 +358,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CriteriaQueryBuilder::class),
             service('logger'),
             service(CriteriaFieldsResolver::class),
+            tagged_locator('shopware.dal.projection'),
         ]);
 
     $services->set(CriteriaFieldsResolver::class);
@@ -544,6 +548,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('lock.factory'),
             service(ClockInterface::class),
             service(ClonePayloadBuilder::class),
+            service(WriteCommandExtractor::class),
+            service(AclWriteValidator::class),
+            service(LanguageLoader::class),
         ]);
 
     $services->set(ClonePayloadBuilder::class)
@@ -990,7 +997,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.telemetry.subscriber');
 
     // shared entity-name bucketing for telemetry labels (DAL search collectors + HTTP request domain)
-    $services->set(EntityGroupResolver::class);
+    $services->set(EntityGroupResolver::class)
+        ->args([
+            service(LabelMappingRegistry::class),
+        ]);
 
     // injected into every EntityRepository by EntityCompilerPass; self-gates on the telemetry flag
     $services->set(DalSearchInstrumentor::class)

@@ -61,6 +61,19 @@ class StoreApiGeneratorTest extends TestCase
         );
     }
 
+    public function testGeneratesOpenApi31Document(): void
+    {
+        $schema = $this->generator->generate(
+            $this->definitionRegistry->getDefinitions(),
+            DefinitionService::STORE_API,
+            DefinitionService::TYPE_JSON_API,
+            null
+        );
+
+        static::assertArrayHasKey('openapi', $schema);
+        static::assertSame('3.1.0', $schema['openapi']);
+    }
+
     public function testSchemaContainsCorrectPaths(): void
     {
         $schema = $this->generator->generate(

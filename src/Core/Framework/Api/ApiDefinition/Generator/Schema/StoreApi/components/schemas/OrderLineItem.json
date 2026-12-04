@@ -35,12 +35,16 @@
                                 "type": "array",
                                 "items": {
                                     "type": "object",
+                                    "required": ["label", "value", "type"],
                                     "properties": {
                                         "label": { "type": "string" },
                                         "value": {
                                             "description": "Depends on `type`, for example a string, a price or a list of property options."
                                         },
-                                        "type": { "type": "string" }
+                                        "type": {
+                                            "type": "string",
+                                            "enum": ["product", "property", "customField", "referencePrice"]
+                                        }
                                     }
                                 }
                             },

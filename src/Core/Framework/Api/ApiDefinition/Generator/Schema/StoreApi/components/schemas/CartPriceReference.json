@@ -61,7 +61,7 @@
                         "oneOf": [
                             {
                                 "type": "string",
-                                "format": "^[0-9a-f]{32}$"
+                                "pattern": "^[0-9a-f]{32}$"
                             },
                             {
                                 "type": "null"

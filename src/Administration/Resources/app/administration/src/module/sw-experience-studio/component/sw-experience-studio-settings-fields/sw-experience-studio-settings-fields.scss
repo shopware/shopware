@@ -344,6 +344,11 @@
         > :not(.sw-experience-studio-settings-fields__mapping-trigger) {
             margin-bottom: 0;
         }
+
+        // The language label of a translatable field is no control, so it keeps its gap above the input.
+        > .sw-experience-studio-settings-fields__language-label {
+            margin-bottom: var(--scale-size-8);
+        }
     }
 
     &__mapping-trigger {

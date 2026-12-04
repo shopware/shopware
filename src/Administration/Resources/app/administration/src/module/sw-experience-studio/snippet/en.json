@@ -181,6 +181,97 @@
           "general": "General"
         }
       },
+      "content-heading": {
+        "label": "Heading",
+        "text": {
+          "title": "Text"
+        },
+        "semantic": {
+          "title": "Semantic",
+          "options": {
+            "h1": {
+              "label": "Heading 1 (h1)"
+            },
+            "h2": {
+              "label": "Heading 2 (h2)"
+            },
+            "h3": {
+              "label": "Heading 3 (h3)"
+            },
+            "h4": {
+              "label": "Heading 4 (h4)"
+            },
+            "h5": {
+              "label": "Heading 5 (h5)"
+            },
+            "h6": {
+              "label": "Heading 6 (h6)"
+            },
+            "p": {
+              "label": "Paragraph (p)"
+            }
+          }
+        },
+        "fontSize": {
+          "title": "Font size (px)",
+          "xs": {
+            "title": "Font size (XS)"
+          },
+          "sm": {
+            "title": "Font size (SM)"
+          },
+          "md": {
+            "title": "Font size (MD)"
+          },
+          "lg": {
+            "title": "Font size (LG)"
+          },
+          "xl": {
+            "title": "Font size (XL)"
+          },
+          "xxl": {
+            "title": "Font size (XXL)"
+          }
+        },
+        "textColor": {
+          "title": "Text color"
+        },
+        "textAlign": {
+          "title": "Text alignment",
+          "options": {
+            "start": {
+              "label": "Start"
+            },
+            "center": {
+              "label": "Center"
+            },
+            "end": {
+              "label": "End"
+            }
+          }
+        },
+        "margin": {
+          "title": "Margin",
+          "xs": {
+            "title": "Margin (XS)"
+          },
+          "sm": {
+            "title": "Margin (SM)"
+          },
+          "md": {
+            "title": "Margin (MD)"
+          },
+          "lg": {
+            "title": "Margin (LG)"
+          },
+          "xl": {
+            "title": "Margin (XL)"
+          },
+          "xxl": {
+            "title": "Margin (XXL)"
+          }
+        }
+      },
       "content-text": {
         "label": "Text",
         "text": {

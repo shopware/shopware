@@ -767,6 +767,12 @@ export default Shopware.Component.wrapComponentConfig({
                     return this.clampResponsiveValue(property.default, limits.min, limits.max);
                 }
 
+                // A breakpoint-aware property declares its default on its breakpoint members, not on itself.
+                const structuredDefault = getStructuredPropertyDefault(property);
+                if (typeof structuredDefault === 'number') {
+                    return this.clampResponsiveValue(structuredDefault, limits.min, limits.max);
+                }
+
                 return limits.min;
             }
 

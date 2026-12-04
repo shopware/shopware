@@ -14,6 +14,24 @@ const visibility = {
     } as ContentSystemElementTypeProperty,
 };
 
+const fontSize = {
+    key: 'fontSize',
+    breakpointAware: true,
+    property: {
+        type: [
+            'integer',
+            'object',
+        ],
+        title: 'Font size',
+        default: null,
+        adminUI: { component: 'number', props: { numberType: 'int', allowEmpty: true, min: 1, max: 200 } },
+        properties: {
+            sm: { type: 'integer', title: 'Font size (SM)', default: null },
+            lg: { type: 'integer', title: 'Font size (LG)', default: 28 },
+        },
+    } as unknown as ContentSystemElementTypeProperty,
+};
+
 function createWrapper(values: Record<string, unknown>, field = visibility) {
     return shallowMount(settingsFields, {
         props: {
@@ -50,6 +68,12 @@ function createWrapper(values: Record<string, unknown>, field = visibility) {
                     props: ['modelValue'],
                     emits: ['update:modelValue'],
                     template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)">',
+                },
+                'mt-number-field': {
+                    props: ['modelValue'],
+                    emits: ['update:modelValue'],
+                    template: `<input type="number" class="viewport-number" :value="modelValue"
+                        @input="$emit('update:modelValue', $event.target.value === '' ? null : $event.target.valueAsNumber)">`,
                 },
             },
         },
@@ -106,6 +130,31 @@ describe('responsive settings field', () => {
         expect(input().element.value).toBe('0');
         await input().setValue('1');
         expect(wrapper.emitted('update-field')).toEqual([[{ key: 'size', value: { lg: 6, xl: 0, xxl: 1 } }]]);
+    });
+
+    it('shows the Base default of the breakpoint members while no font size is stored', () => {
+        wrapper = createWrapper({}, fontSize);
+
+        expect(wrapper.get<HTMLInputElement>('.viewport-number').element.value).toBe('28');
+    });
+
+    it('stores a number per breakpoint and clears it back to the inherited value', async () => {
+        wrapper = createWrapper({ fontSize: { lg: 28 } }, fontSize);
+        const selector = wrapper.get<HTMLSelectElement>('select[aria-label="Viewport"]');
+        const input = () => wrapper.get<HTMLInputElement>('.viewport-number');
+
+        await selector.setValue('sm');
+        expect(input().element.value).toBe('28');
+        await input().setValue('20');
+        expect(wrapper.emitted('update-field')).toEqual([[{ key: 'fontSize', value: { lg: 28, sm: 20 } }]]);
+
+        await wrapper.setProps({ values: { fontSize: { lg: 28, sm: 20 } } });
+        await selector.setValue('xs');
+        expect(input().element.value).toBe('20');
+
+        await selector.setValue('sm');
+        await input().setValue('');
+        expect(wrapper.emitted('update-field')?.[1]).toEqual([{ key: 'fontSize', value: { lg: 28 } }]);
     });
 
     it('updates the displayed field when the supplied fallback order changes', async () => {

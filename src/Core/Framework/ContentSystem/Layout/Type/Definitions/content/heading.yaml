@@ -1,0 +1,200 @@
+meta:
+  label: "Heading"
+  labelSnippet: "sw-experience-studio.elements.content-heading.label"
+  description: "Plain-text heading with a selectable HTML element, font size, text color, alignment and margin."
+  icon: "regular-bold"
+  illustration: "content-heading"
+  category: "content"
+  priority: 110
+  copilot:
+    summary: "Heading content element."
+    hints:
+      - "Renders plain text; HTML is escaped."
+      - "The semantic element sets the document outline, the font size only changes the look."
+      - "The text can be mapped from a text field of the layout's root entity."
+
+properties:
+  text:
+    type: string
+    required: true
+    translatable: true
+    mappable: true
+    title: "Text"
+    titleSnippet: "sw-experience-studio.elements.content-heading.text.title"
+    description: "Plain heading text."
+    default: "Heading"
+    adminUI:
+      component: "text"
+
+  semantic:
+    type: string
+    title: "Semantic"
+    titleSnippet: "sw-experience-studio.elements.content-heading.semantic.title"
+    description: "HTML element the heading is rendered as."
+    default: "h2"
+    enum:
+      - "h1"
+      - "h2"
+      - "h3"
+      - "h4"
+      - "h5"
+      - "h6"
+      - "p"
+    adminUI:
+      component: "select"
+      props:
+        options:
+          - value: "h1"
+            label: "Heading 1 (h1)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h1.label"
+          - value: "h2"
+            label: "Heading 2 (h2)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h2.label"
+          - value: "h3"
+            label: "Heading 3 (h3)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h3.label"
+          - value: "h4"
+            label: "Heading 4 (h4)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h4.label"
+          - value: "h5"
+            label: "Heading 5 (h5)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h5.label"
+          - value: "h6"
+            label: "Heading 6 (h6)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.h6.label"
+          - value: "p"
+            label: "Paragraph (p)"
+            labelSnippet: "sw-experience-studio.elements.content-heading.semantic.options.p.label"
+
+  fontSize:
+    type:
+      - "integer"
+      - "object"
+    title: "Font size (px)"
+    titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.title"
+    # Keep the fallback order in sync with ../../../Element/Style/Breakpoint.php.
+    description: "Breakpoint-aware font size in pixels, independent of the semantic element. LG is the base value; XS checks SM first and XXL checks XL first."
+    adminUI:
+      component: "number"
+      breakpointAware: true
+      # A cleared field must stay empty instead of jumping to min, so the breakpoint inherits its size again.
+      # The editor clamps every value to these limits, and without a max it clamps to 12.
+      props:
+        numberType: "int"
+        allowEmpty: true
+        min: 1
+        max: 200
+    properties:
+      xs:
+        type: integer
+        title: "Font size (XS)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.xs.title"
+        description: "Font size in pixels on extra small breakpoint."
+      sm:
+        type: integer
+        title: "Font size (SM)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.sm.title"
+        description: "Font size in pixels on small breakpoint."
+      md:
+        type: integer
+        title: "Font size (MD)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.md.title"
+        description: "Font size in pixels on medium breakpoint."
+      lg:
+        type: integer
+        title: "Font size (LG)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.lg.title"
+        description: "Base font size in pixels."
+        # The default matches $h2-font-size of the Shopware default theme.
+        # SYNC-WITH: DEFAULT_FONT_SIZE in src/Storefront/Resources/views/components/Sw/Content/Heading.php.
+        default: 28
+      xl:
+        type: integer
+        title: "Font size (XL)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.xl.title"
+        description: "Font size in pixels on extra large breakpoint."
+      xxl:
+        type: integer
+        title: "Font size (XXL)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.xxl.title"
+        description: "Font size in pixels on extra extra large breakpoint."
+
+  textColor:
+    type: string
+    title: "Text color"
+    titleSnippet: "sw-experience-studio.elements.content-heading.textColor.title"
+    description: "Optional text color. Without one, the heading keeps the theme color."
+    default: null
+    adminUI:
+      component: "color"
+
+  textAlign:
+    type: string
+    title: "Text alignment"
+    titleSnippet: "sw-experience-studio.elements.content-heading.textAlign.title"
+    description: "Horizontal alignment of the heading text."
+    default: "start"
+    enum:
+      - "start"
+      - "center"
+      - "end"
+    adminUI:
+      component: "radio-panel"
+      props:
+        options:
+          - value: "start"
+            label: "Start"
+            labelSnippet: "sw-experience-studio.elements.content-heading.textAlign.options.start.label"
+            icon: "regular-align-left"
+          - value: "center"
+            label: "Center"
+            labelSnippet: "sw-experience-studio.elements.content-heading.textAlign.options.center.label"
+            icon: "regular-align-center"
+          - value: "end"
+            label: "End"
+            labelSnippet: "sw-experience-studio.elements.content-heading.textAlign.options.end.label"
+            icon: "regular-align-right"
+
+  margin:
+    type:
+      - "string"
+      - "object"
+    title: "Margin"
+    titleSnippet: "sw-experience-studio.elements.content-heading.margin.title"
+    # Keep the fallback order in sync with ../../../Element/Style/Breakpoint.php.
+    description: "Breakpoint-aware outer spacing. LG is the base value; XS checks SM first and XXL checks XL first."
+    adminUI:
+      component: "box-spacing"
+      breakpointAware: true
+    properties:
+      xs:
+        type: string
+        title: "Margin (XS)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.xs.title"
+        description: "Outer spacing on extra small breakpoint."
+      sm:
+        type: string
+        title: "Margin (SM)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.sm.title"
+        description: "Outer spacing on small breakpoint."
+      md:
+        type: string
+        title: "Margin (MD)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.md.title"
+        description: "Outer spacing on medium breakpoint."
+      lg:
+        type: string
+        title: "Margin (LG)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.lg.title"
+        description: "Base outer spacing."
+        default: "0 0 16px 0"
+      xl:
+        type: string
+        title: "Margin (XL)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.xl.title"
+        description: "Outer spacing on extra large breakpoint."
+      xxl:
+        type: string
+        title: "Margin (XXL)"
+        titleSnippet: "sw-experience-studio.elements.content-heading.margin.xxl.title"
+        description: "Outer spacing on extra extra large breakpoint."

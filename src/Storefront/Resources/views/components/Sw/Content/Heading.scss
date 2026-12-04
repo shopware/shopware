@@ -1,0 +1,58 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+@property --sw-heading-color {
+    syntax: '*';
+    inherits: false;
+}
+
+@property --sw-heading-font-size {
+    syntax: '*';
+    inherits: false;
+}
+
+@property --sw-heading-margin {
+    syntax: '*';
+    inherits: false;
+}
+
+@each $breakpoint, $value in $grid-breakpoints {
+    @property --sw-heading-font-size-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+
+    @property --sw-heading-margin-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+}
+
+.sw-heading {
+    overflow-wrap: break-word;
+
+    // SYNC-WITH: Sw/Content/Heading.php marginVariables() resolves the breakpoint fallbacks.
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            margin: var(
+                --sw-heading-margin-#{$breakpoint},
+                var(--sw-heading-margin, 0 0 var(--spacer-md))
+            );
+        }
+    }
+}
+
+// WHY: Only a chosen value replaces the size or color the semantic element takes from the theme.
+.sw-heading.has-heading-font-size {
+    // SYNC-WITH: Sw/Content/Heading.php fontSizeVariables() sets either the plain size or every breakpoint.
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            font-size: var(--sw-heading-font-size-#{$breakpoint}, var(--sw-heading-font-size));
+        }
+    }
+}
+
+.sw-heading.has-heading-color {
+    color: var(--sw-heading-color);
+}

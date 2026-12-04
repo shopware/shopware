@@ -1,0 +1,27 @@
+{# @sw-package framework #}
+{# @internal #}
+
+{% props preview = false %}
+
+{% set heading = this.presentation(attributes.all()['style'] ?? '') %}
+
+{% if heading is not null %}
+    {% set headingAttributes = attributes.without('style').defaults(heading.attributes) %}
+
+    {# WHY: Each allowed element is spelled out, so an unknown value can never become markup. #}
+    {% if heading.tag == 'h1' %}
+        <h1 {{ headingAttributes }}>{{ this.text }}</h1>
+    {% elseif heading.tag == 'h3' %}
+        <h3 {{ headingAttributes }}>{{ this.text }}</h3>
+    {% elseif heading.tag == 'h4' %}
+        <h4 {{ headingAttributes }}>{{ this.text }}</h4>
+    {% elseif heading.tag == 'h5' %}
+        <h5 {{ headingAttributes }}>{{ this.text }}</h5>
+    {% elseif heading.tag == 'h6' %}
+        <h6 {{ headingAttributes }}>{{ this.text }}</h6>
+    {% elseif heading.tag == 'p' %}
+        <p {{ headingAttributes }}>{{ this.text }}</p>
+    {% else %}
+        <h2 {{ headingAttributes }}>{{ this.text }}</h2>
+    {% endif %}
+{% endif %}

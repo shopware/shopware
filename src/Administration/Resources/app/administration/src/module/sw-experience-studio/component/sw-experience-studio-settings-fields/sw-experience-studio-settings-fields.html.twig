@@ -141,6 +141,17 @@
                             @update:model-value="onUpdateResponsiveProperty(field, $event)"
                         />
 
+                        <mt-number-field
+                            v-else-if="getControlType(field.property) === 'number'"
+                            v-bind="getControlProps(field.property)"
+                            class="sw-experience-studio-settings-fields__responsive-input"
+                            :label="getPropertyTitle(field.property)"
+                            :help-text="getPropertyHelpText(field.property)"
+                            :model-value="getResponsiveValue(field)"
+                            :disabled="!allowEdit || undefined"
+                            @update:model-value="onUpdateResponsiveProperty(field, $event)"
+                        />
+
                         <mt-select
                             v-else-if="getControlType(field.property) === 'select'"
                             v-bind="getControlProps(field.property)"

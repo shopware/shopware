@@ -181,6 +181,97 @@
           "general": "Allgemein"
         }
       },
+      "content-heading": {
+        "label": "Überschrift",
+        "text": {
+          "title": "Text"
+        },
+        "semantic": {
+          "title": "Semantik",
+          "options": {
+            "h1": {
+              "label": "Überschrift 1 (h1)"
+            },
+            "h2": {
+              "label": "Überschrift 2 (h2)"
+            },
+            "h3": {
+              "label": "Überschrift 3 (h3)"
+            },
+            "h4": {
+              "label": "Überschrift 4 (h4)"
+            },
+            "h5": {
+              "label": "Überschrift 5 (h5)"
+            },
+            "h6": {
+              "label": "Überschrift 6 (h6)"
+            },
+            "p": {
+              "label": "Absatz (p)"
+            }
+          }
+        },
+        "fontSize": {
+          "title": "Schriftgröße (px)",
+          "xs": {
+            "title": "Schriftgröße (XS)"
+          },
+          "sm": {
+            "title": "Schriftgröße (SM)"
+          },
+          "md": {
+            "title": "Schriftgröße (MD)"
+          },
+          "lg": {
+            "title": "Schriftgröße (LG)"
+          },
+          "xl": {
+            "title": "Schriftgröße (XL)"
+          },
+          "xxl": {
+            "title": "Schriftgröße (XXL)"
+          }
+        },
+        "textColor": {
+          "title": "Textfarbe"
+        },
+        "textAlign": {
+          "title": "Textausrichtung",
+          "options": {
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            }
+          }
+        },
+        "margin": {
+          "title": "Außenabstand",
+          "xs": {
+            "title": "Außenabstand (XS)"
+          },
+          "sm": {
+            "title": "Außenabstand (SM)"
+          },
+          "md": {
+            "title": "Außenabstand (MD)"
+          },
+          "lg": {
+            "title": "Außenabstand (LG)"
+          },
+          "xl": {
+            "title": "Außenabstand (XL)"
+          },
+          "xxl": {
+            "title": "Außenabstand (XXL)"
+          }
+        }
+      },
       "content-text": {
         "label": "Text",
         "text": {

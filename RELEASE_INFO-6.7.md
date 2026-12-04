@@ -399,6 +399,25 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Overrides of deprecated component members report a deprecation
+
+A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.
+So does a `Component.extend()` that redefines one of its parent.
+Once the major flag is active, it logs an error instead of throwing.
+To keep a backward compatible override for older versions without the report, register it inside the experimental `Shopware.Feature.silence()`, and the override of the replacement outside of it:
+
+```javascript
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    const register = () => Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
+    // `Feature.silence()` exists since 6.7.17.0.
+    Shopware.Feature.silence ? Shopware.Feature.silence('V6_8_0_0', register) : register();
+} else {
+    Shopware.Component.override('sw-example', { methods: { newMethod() { /* … */ } } });
+}
+```
+
+See `src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md` for details.
+
 ### Selects open from the keyboard instead of on focus
 
 Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.

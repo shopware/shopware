@@ -19,6 +19,12 @@ test(
 
         await test.step('Enable Google Analytics and marketing tracking via cookie settings', async () => {
             await ShopCustomer.presses(StorefrontHome.consentConfigureButton);
+            await ShopCustomer.expects(
+                StorefrontHome.consentDialog.locator('[data-cookie="google-analytics-enabled"]'),
+            ).toBeAttached();
+            await ShopCustomer.expects(
+                StorefrontHome.consentDialog.locator('[data-cookie="google-ads-enabled"]'),
+            ).toBeAttached();
             await ShopCustomer.presses(StorefrontHome.consentDialogStatisticsCheckbox);
             await ShopCustomer.presses(StorefrontHome.consentDialogMarketingdCheckbox);
             await ShopCustomer.presses(StorefrontHome.consentDialogSaveButton);
@@ -41,14 +47,14 @@ test(
             ShopCustomer.expects(cookiePreference).toBeDefined();
             ShopCustomer.expects(cookiePreference?.value).toEqual('1');
 
-            // Verify analytics cookies if they exist (they may be set by client-side JS)
-            const googleAnalyticsCookie = allCookies.find((c) => c.name === 'google-analytics-enabled');
-            const googleAdsCookie = allCookies.find((c) => c.name === 'google-ads-enabled');
-            if (googleAnalyticsCookie) {
-                ShopCustomer.expects(googleAnalyticsCookie.value).toEqual('1');
-            }
-            if (googleAdsCookie) {
-                ShopCustomer.expects(googleAdsCookie.value).toEqual('1');
+            // The analytics cookies are set by client-side JS, so poll for them
+            for (const name of ['google-analytics-enabled', 'google-ads-enabled']) {
+                await ShopCustomer.expects
+                    .poll(async () => {
+                        const cookies = await StorefrontHome.page.context().cookies();
+                        return cookies.find((c) => c.name === name)?.value;
+                    })
+                    .toBe('1');
             }
         });
 
@@ -62,15 +68,9 @@ test(
             ShopCustomer.expects(cookiePreference).toBeDefined();
             ShopCustomer.expects(cookiePreference?.value).toEqual('1');
 
-            // Verify analytics cookies persist if they were set
-            const googleAnalyticsCookie = allCookies.find((c) => c.name === 'google-analytics-enabled');
-            const googleAdsCookie = allCookies.find((c) => c.name === 'google-ads-enabled');
-            if (googleAnalyticsCookie) {
-                ShopCustomer.expects(googleAnalyticsCookie.value).toEqual('1');
-            }
-            if (googleAdsCookie) {
-                ShopCustomer.expects(googleAdsCookie.value).toEqual('1');
-            }
+            // Verify analytics cookies persist
+            ShopCustomer.expects(allCookies.find((c) => c.name === 'google-analytics-enabled')?.value).toEqual('1');
+            ShopCustomer.expects(allCookies.find((c) => c.name === 'google-ads-enabled')?.value).toEqual('1');
 
             await ShopCustomer.expects(StorefrontHome.consentCookieBannerContainer).not.toBeVisible();
         });

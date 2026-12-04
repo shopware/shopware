@@ -6,10 +6,12 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\ProductException;
 use Shopware\Core\Content\ProductStream\Aggregate\ProductStreamFilter\ProductStreamFilterDefinition;
 use Shopware\Core\Content\ProductStream\ProductStreamDefinition;
 use Shopware\Core\Defaults;
@@ -24,15 +26,20 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityWriterGateway;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Validator\Validation;
 
 /**
  * @internal
@@ -175,10 +182,11 @@ class ProductStreamUpdaterTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = $this->createMock(Connection::class);
+        // first call fetches the streams, second one the existing mappings of the given products
         $connection
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('fetchAllAssociative')
-            ->willReturn($filters);
+            ->willReturnOnConsecutiveCalls($filters, []);
 
         $criteria->addFilter(new EqualsAnyFilter('id', $ids));
 
@@ -233,11 +241,10 @@ class ProductStreamUpdaterTest extends TestCase
         $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $newMatches): array {
                 static::assertTrue($actualCriteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE));
-                $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
-                static::assertEquals($criteria, $actualCriteria);
+                static::assertEquals(self::firstPageCriteria($criteria), $actualCriteria);
 
-                return $newMatches;
+                return self::page($newMatches);
             },
             static fn () => [],
         ], $definition);
@@ -295,16 +302,14 @@ class ProductStreamUpdaterTest extends TestCase
             ->method('transactional')
             ->withAnyParameters();
 
-        $criteria = new Criteria();
-        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
-        $criteria->addFilter(new EqualsFilter('product.active', true));
+        $criteria = self::firstPageCriteria((new Criteria())->addFilter(new EqualsFilter('product.active', true)));
 
         $definition = new ProductDefinition();
         $repository = StaticEntityRepository::of(ProductCollection::class, [
             static function (Criteria $actualCriteria, Context $context) use ($criteria, $newMatches): array {
                 static::assertEquals($criteria, $actualCriteria);
 
-                return $newMatches;
+                return self::page($newMatches);
             },
             static fn () => [],
         ], $definition);
@@ -358,9 +363,7 @@ class ProductStreamUpdaterTest extends TestCase
             ->method('transactional')
             ->withAnyParameters();
 
-        $criteria = new Criteria();
-        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
-        $criteria->addFilter(new EqualsFilter('product.active', true));
+        $criteria = self::firstPageCriteria((new Criteria())->addFilter(new EqualsFilter('product.active', true)));
 
         $definition = new ProductDefinition();
         $repository = StaticEntityRepository::of(ProductCollection::class, [
@@ -392,6 +395,111 @@ class ProductStreamUpdaterTest extends TestCase
         $updater->handle($message);
     }
 
+    #[DataProvider('searchPageSizeProvider')]
+    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize): void
+    {
+        $message = new ProductStreamMappingIndexingMessage(Uuid::randomHex());
+
+        $filters = json_encode([[
+            'type' => 'equals',
+            'field' => 'active',
+            'value' => '1',
+        ]]);
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAssociative')
+            ->willReturn(['invalid' => 0, 'api_filter' => $filters]);
+
+        $connection
+            ->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willReturn([]);
+
+        $connection
+            ->expects($this->once())
+            ->method('transactional')
+            ->withAnyParameters()
+            ->willReturnCallback(static fn (callable $operation) => $operation());
+
+        $firstPage = array_map(static fn () => Uuid::randomHex(), range(1, $pageSize));
+        $allMatches = [...$firstPage, Uuid::randomHex()];
+
+        $definition = new ProductDefinition();
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
+            static function (Criteria $criteria) use ($firstPage, $pageSize): array {
+                static::assertTrue($criteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE));
+                static::assertSame($pageSize, $criteria->getLimit());
+
+                return self::page($firstPage);
+            },
+            static function (Criteria $criteria) use ($allMatches, $pageSize): array {
+                static::assertTrue($criteria->hasState(Criteria::STATE_ELASTICSEARCH_AWARE));
+                static::assertEquals(new RangeFilter('autoIncrement', [RangeFilter::GT => $pageSize]), $criteria->getFilters()['increment']);
+
+                return self::page([$allMatches[$pageSize]], $pageSize + 1);
+            },
+        ], $definition);
+
+        $updatedIds = [];
+        $manyToManyFieldUpdater = static::createStub(ManyToManyIdFieldUpdater::class);
+        $manyToManyFieldUpdater
+            ->method('update')
+            ->willReturnCallback(static function (string $entity, array $ids) use (&$updatedIds): void {
+                array_push($updatedIds, ...$ids);
+            });
+
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            $repository,
+            static::createStub(MessageBusInterface::class),
+            $manyToManyFieldUpdater,
+            $this->createDefaultLanguageRepo(),
+            true,
+            parameterBag: new ParameterBag($elasticsearchEnabled === null ? [] : [
+                'elasticsearch.enabled' => $elasticsearchEnabled,
+                'elasticsearch.index_settings.max_result_window' => $maxResultWindow,
+            ]),
+        );
+
+        $updater->handle($message);
+
+        static::assertSame($allMatches, $updatedIds);
+    }
+
+    /**
+     * @return iterable<string, array{?bool, ?int, int}>
+     */
+    public static function searchPageSizeProvider(): iterable
+    {
+        yield 'without OpenSearch the batch is capped at 50k' => [null, null, 50000];
+        yield 'disabled OpenSearch does not restrict SQL batches' => [false, 500, 50000];
+        yield 'small result windows are respected' => [true, 500, 500];
+        yield 'the default OpenSearch window limits the batch to 10k' => [true, 10000, 10000];
+        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000];
+    }
+
+    public function testRejectsAnEmptyResultWindow(): void
+    {
+        $this->expectExceptionObject(ProductException::invalidStreamResultWindow(0));
+
+        new ProductStreamUpdater(
+            static::createStub(Connection::class),
+            new ProductDefinition(),
+            StaticEntityRepository::of(ProductCollection::class, []),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            indexingEnabled: true,
+            parameterBag: new ParameterBag([
+                'elasticsearch.enabled' => true,
+                'elasticsearch.index_settings.max_result_window' => 0,
+            ]),
+        );
+    }
+
     public function testUpdateProductsSkipsInvalidFilter(): void
     {
         $context = Context::createDefaultContext();
@@ -402,13 +510,19 @@ class ProductStreamUpdaterTest extends TestCase
             'value' => '1',
         ]]);
 
-        $connection = $this->createMock(Connection::class);
-        $connection
-            ->expects($this->once())
-            ->method('fetchAllAssociative')
-            ->willReturn([['id' => Uuid::randomBytes(), 'api_filter' => $apiFilter]]);
+        $streamId = Uuid::randomBytes();
 
-        // the invalid filter is skipped, so the transaction still runs but inserts nothing
+        $connection = $this->createMock(Connection::class);
+        // first call fetches the streams, second one the existing mappings of the given products
+        $connection
+            ->expects($this->exactly(2))
+            ->method('fetchAllAssociative')
+            ->willReturnOnConsecutiveCalls(
+                [['id' => $streamId, 'api_filter' => $apiFilter]],
+                [['product_stream_id' => $streamId, 'product_id' => Uuid::randomHex()]],
+            );
+
+        // the stream could not be evaluated, so its stale mappings are removed in a transaction
         $connection
             ->expects($this->once())
             ->method('transactional');
@@ -431,6 +545,209 @@ class ProductStreamUpdaterTest extends TestCase
         );
 
         $updater->updateProducts([Uuid::randomHex()], $context);
+    }
+
+    public function testUpdateProductsDiffsAgainstTheMappingsReadAfterLockingTheProducts(): void
+    {
+        $productId = Uuid::randomHex();
+        $matchingStreamId = Uuid::randomBytes();
+        $otherStreamId = Uuid::randomBytes();
+
+        $apiFilter = json_encode([[
+            'type' => 'equals',
+            'field' => 'active',
+            'value' => '1',
+        ]]);
+
+        /** @var list<array{sql: string, params: array<mixed>}> $statements */
+        $statements = [];
+
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$statements): int {
+                $statements[] = ['sql' => $sql, 'params' => $params];
+
+                return 1;
+            }
+        );
+        $connection
+            ->expects($this->exactly(3))
+            ->method('fetchAllAssociative')
+            ->willReturnOnConsecutiveCalls(
+                [
+                    ['id' => $matchingStreamId, 'api_filter' => $apiFilter],
+                    ['id' => $otherStreamId, 'api_filter' => $apiFilter],
+                ],
+                [
+                    ['product_stream_id' => $matchingStreamId, 'product_id' => $productId],
+                    ['product_stream_id' => $otherStreamId, 'product_id' => $productId],
+                ],
+                [
+                    ['product_stream_id' => $otherStreamId, 'product_id' => $productId],
+                ],
+            );
+
+        $definition = new ProductDefinition();
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
+            static fn (): array => [$productId],
+            static fn (): array => [],
+        ], $definition);
+
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            $repository,
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            true,
+        );
+
+        $updater->updateProducts([$productId], Context::createDefaultContext());
+
+        $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INSERT IGNORE INTO product_stream_mapping')));
+        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM product_stream_mapping')));
+
+        static::assertCount(1, $inserts);
+        static::assertSame($matchingStreamId, $inserts[0]['params']['streamId']);
+
+        static::assertCount(1, $deletes);
+        static::assertSame($otherStreamId, $deletes[0]['params']['streamId']);
+    }
+
+    public function testUpdateProductsMapsTheLiveProductWhenOnlyADraftVersionIsMapped(): void
+    {
+        $productId = Uuid::randomHex();
+        $streamId = Uuid::randomBytes();
+        $liveVersion = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        $apiFilter = json_encode([[
+            'type' => 'equals',
+            'field' => 'active',
+            'value' => '1',
+        ]]);
+
+        /** @var list<array{sql: string, params: array<mixed>}> $statements */
+        $statements = [];
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$statements): int {
+                $statements[] = ['sql' => $sql, 'params' => $params];
+
+                return 1;
+            }
+        );
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static function (string $sql, array $params = []) use ($streamId, $apiFilter, $productId, $liveVersion): array {
+                if (str_starts_with($sql, 'SELECT id, api_filter FROM product_stream')) {
+                    return [['id' => $streamId, 'api_filter' => $apiFilter]];
+                }
+
+                if (($params['version'] ?? null) === $liveVersion) {
+                    return [];
+                }
+
+                return [['product_stream_id' => $streamId, 'product_id' => $productId]];
+            }
+        );
+
+        $definition = new ProductDefinition();
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            StaticEntityRepository::of(ProductCollection::class, [static fn (): array => [$productId]], $definition),
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createDefaultLanguageRepo(),
+            true,
+        );
+
+        $updater->updateProducts([$productId], Context::createDefaultContext());
+
+        $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INSERT IGNORE INTO product_stream_mapping')));
+
+        static::assertCount(1, $inserts);
+        static::assertSame($streamId, $inserts[0]['params']['streamId']);
+    }
+
+    /**
+     * Filters on non-translated fields match the same products in every language, so only
+     * one language context has to be searched for them.
+     */
+    #[DataProvider('languageContextProvider')]
+    public function testUpdateProductsSearchesLanguagesDependingOnTranslatedFields(string $field, int $expectedSearches): void
+    {
+        $connection = static::createStub(Connection::class);
+        // first call fetches the streams, second one the existing mappings of the given products
+        $connection->method('fetchAllAssociative')->willReturnOnConsecutiveCalls(
+            [
+                [
+                    'id' => Uuid::randomBytes(),
+                    'api_filter' => json_encode([[
+                        'type' => 'equals',
+                        'field' => $field,
+                        'value' => '1',
+                    ]]),
+                ],
+            ],
+            [],
+        );
+
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class, ProductTranslationDefinition::class],
+            Validation::createValidator(),
+            new StaticEntityWriterGateway()
+        );
+        $definition = $registry->getByEntityName(ProductDefinition::ENTITY_NAME);
+        static::assertInstanceOf(ProductDefinition::class, $definition);
+
+        $searches = 0;
+        $searchClosure = static function () use (&$searches): array {
+            ++$searches;
+
+            return [];
+        };
+
+        $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, $expectedSearches, $searchClosure), $definition);
+
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            $repository,
+            static::createStub(MessageBusInterface::class),
+            static::createStub(ManyToManyIdFieldUpdater::class),
+            $this->createTwoLanguagesRepo(),
+            true,
+        );
+
+        $updater->updateProducts([Uuid::randomHex()], Context::createDefaultContext());
+
+        static::assertSame($expectedSearches, $searches);
+    }
+
+    /**
+     * @return iterable<string, array{field: string, expectedSearches: int}>
+     */
+    public static function languageContextProvider(): iterable
+    {
+        yield 'non-translated field is searched in one language' => [
+            'field' => 'active',
+            'expectedSearches' => 1,
+        ];
+
+        yield 'translated field is searched in every language' => [
+            'field' => 'name',
+            'expectedSearches' => 2,
+        ];
+
+        yield 'unresolved field is searched in every language' => [
+            'field' => 'unknownField',
+            'expectedSearches' => 2,
+        ];
     }
 
     /**
@@ -590,6 +907,32 @@ class ProductStreamUpdaterTest extends TestCase
         ];
     }
 
+    private static function firstPageCriteria(Criteria $criteria): Criteria
+    {
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->setLimit(50000);
+        $criteria->addSorting(new FieldSorting('autoIncrement', FieldSorting::ASCENDING));
+        $criteria->setFilter('increment', new RangeFilter('autoIncrement', [RangeFilter::GTE => 0]));
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+
+        return $criteria;
+    }
+
+    /**
+     * @param string[] $ids
+     *
+     * @return array<string, array{primaryKey: string, data: array{autoIncrement: int}}>
+     */
+    private static function page(array $ids, int $autoIncrement = 1): array
+    {
+        $page = [];
+        foreach ($ids as $id) {
+            $page[$id] = ['primaryKey' => $id, 'data' => ['autoIncrement' => $autoIncrement++]];
+        }
+
+        return $page;
+    }
+
     /**
      * @return StaticEntityRepository<LanguageCollection>
      */
@@ -601,5 +944,22 @@ class ProductStreamUpdaterTest extends TestCase
         $repo = new StaticEntityRepository([new LanguageCollection([$language])]);
 
         return $repo;
+    }
+
+    /**
+     * @return StaticEntityRepository<LanguageCollection>
+     */
+    private function createTwoLanguagesRepo(): StaticEntityRepository
+    {
+        $defaultLanguage = new LanguageEntity();
+        $defaultLanguage->setId(Defaults::LANGUAGE_SYSTEM);
+        $defaultLanguage->setUniqueIdentifier(Defaults::LANGUAGE_SYSTEM);
+
+        $secondLanguageId = Uuid::randomHex();
+        $secondLanguage = new LanguageEntity();
+        $secondLanguage->setId($secondLanguageId);
+        $secondLanguage->setUniqueIdentifier($secondLanguageId);
+
+        return new StaticEntityRepository([new LanguageCollection([$defaultLanguage, $secondLanguage])]);
     }
 }

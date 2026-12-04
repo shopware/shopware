@@ -6,7 +6,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\Command\CreateHydratorCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
@@ -90,6 +92,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 EOF;
 
         static::assertSame($expected, $written[self::ROOT_DIR . '/src/Core/Framework/DependencyInjection/hydrator.php'] ?? null);
+        $hydrator = $written[self::COMMAND_DIR . '/HydratorCommandTestHydrator.php'];
+        static::assertStringContainsString('.name', $hydrator);
+        static::assertStringContainsString('.projected', $hydrator);
     }
 }
 
@@ -126,6 +131,7 @@ class HydratorCommandTestDefinition extends EntityDefinition
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             new StringField('name', 'name'),
+            (new StringField('projected', 'projected'))->addFlags(new Computed(), new Projected('test.projection')),
         ]);
     }
 }

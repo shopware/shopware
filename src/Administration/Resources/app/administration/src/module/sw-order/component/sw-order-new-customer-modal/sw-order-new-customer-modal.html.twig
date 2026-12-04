@@ -31,6 +31,7 @@
             <sw-customer-base-form
                 :is-loading="isLoading"
                 :customer="customer"
+                :company-names-required="companyNamesRequired"
                 @sales-channel-change="onChangeSalesChannel"
             />
             {% endblock %}
@@ -70,7 +71,10 @@
         {% endblock %}
     </template>
 
-    <template v-else>
+    <sw-silence-deprecations
+        v-else
+        flag="V6_9_0_0"
+    >
         <sw-tabs
             class="sw-order-new-customer-modal"
             position-identifier="sw-order-new-customer-modal"
@@ -123,6 +127,7 @@
                     <sw-customer-base-form
                         :is-loading="isLoading"
                         :customer="customer"
+                        :company-names-required="companyNamesRequired"
                         @sales-channel-change="onChangeSalesChannel"
                     />
                 {% endblock %}
@@ -162,7 +167,7 @@
             {% endblock %}
             </template>
         </sw-tabs>
-    </template>
+    </sw-silence-deprecations>
     {% endblock %}
 
     {% block sw_order_new_customer_modal_actions %}

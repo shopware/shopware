@@ -13,7 +13,7 @@ class TaxRuleCollection extends EntityCollection
 {
     public function sortByTypePosition(): void
     {
-        $this->sort(static fn (TaxRuleEntity $entityA, TaxRuleEntity $entityB) => $entityA->getType()->getPosition() <=> $entityB->getType()->getPosition());
+        $this->sortBy(static fn (TaxRuleEntity $entity): int => $entity->getType()->getPosition());
     }
 
     public function filterByTypePosition(int $position): TaxRuleCollection

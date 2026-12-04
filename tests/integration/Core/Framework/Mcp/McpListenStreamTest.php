@@ -105,13 +105,15 @@ class McpListenStreamTest extends TestCase
     public function testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover(): void
     {
         $admin = $this->extractCapabilities((string) $this->getListenKernel()->handle($this->createAdminRequest('server/discover'))->getContent());
-        static::assertTrue($admin['tools']['listChanged'] ?? null, (string) json_encode($admin));
-        static::assertTrue($admin['prompts']['listChanged'] ?? null, (string) json_encode($admin));
+        static::assertTrue($admin['tools']['listChanged'] ?? null);
+        static::assertTrue($admin['prompts']['listChanged'] ?? null);
 
         $browser = $this->createSalesChannelBrowser(self::$listenKernel);
         $browser->request('POST', '/store-api/_mcp', [], [], $this->buildStatelessServerParameters('server/discover'), (string) json_encode($this->buildRequestBody('server/discover')));
         $store = $this->extractCapabilities($browser->getInternalResponse()->getContent());
-        static::assertArrayNotHasKey('listChanged', $store['tools'] ?? [], (string) json_encode($store));
+        static::assertArrayHasKey('tools', $store);
+        static::assertIsArray($store['tools']);
+        static::assertArrayNotHasKey('listChanged', $store['tools']);
     }
 
     public function testABumpFromAnotherProcessReachesAnOpenListenStream(): void

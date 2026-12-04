@@ -37,6 +37,7 @@ In code:
 - `EntityCacheTagResolver::resolve()` returns null for an entity without a tag pattern.
 - `EntityLoader::load()` returns `ContentDataLoaderResult::uncacheable($entity)` for a loaded entity when `EntityCacheTagResolver::resolve()` returns null.
 - `EntityCacheTagResolver::resolveRelated()` returns the parent's product tag and the manufacturer tag of a loaded product, each when the product has that id.
+- `EntityLayoutContextFactory::resolveLayoutId()` records the tags from `getCacheTags()` before each assignment lookup, first for the entity of the page and then for each fallback entity it tries.
 - `ElementDataResolverTest::testUncacheableResultDisablesTheCacheContext` pins that a loader result without a cache tag list disables the cache context.
 - `ElementDataResolverTest::testDisableIsNotReversedByALaterCacheAwareResult` pins that a later result with tags leaves the cache context disabled.
 - `CacheFinalizerTest::testFinalizeSetsCacheDisabledAttribute` pins that a disabled cache context sets the request attribute to `false`.

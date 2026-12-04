@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -137,6 +138,10 @@ abstract class McpToolResponse
     }
 
     /**
+     * For a privilege that depends on the call in a way {@see McpToolRequires} cannot declare. A privilege a
+     * tool declares with the attribute is enforced by the tool executor before `__invoke()`, so the tool must
+     * not check it again here.
+     *
      * @return McpToolResult|null a failure if a privilege is missing, null if all are granted
      */
     protected function requirePrivilegeResult(Context $context, string ...$privileges): ?McpToolResult
@@ -158,7 +163,7 @@ abstract class McpToolResponse
      */
     protected function missingPrivilegesResult(array $privileges): McpToolResult
     {
-        return $this->errorResult(\sprintf('Missing privilege: %s', implode(', ', $privileges)), McpToolError::MISSING_PRIVILEGE);
+        return McpToolResult::missingPrivileges($privileges);
     }
 
     /**
@@ -270,17 +275,30 @@ abstract class McpToolResponse
     }
 
     /**
-     * @return list<array{entity: string, ids: list<string>, operation: string}>
+     * Lists what a write did, per entity and operation, with the operation the DAL reports for each record.
+     * A write also reports the entities it touched on the side: an upsert of a product reports its
+     * translation, and removing a `product_category` row reports the product and the category next to the
+     * deleted row. Each of those carries its own operation, so a client reading a dry run does not take
+     * them for inserts or deletes.
+     *
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
      */
-    protected function formatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
+    protected function formatWriteEvents(EntityWrittenContainerEvent $events): array
     {
         $result = [];
         foreach ($events->getEvents()?->getElements() ?? [] as $event) {
-            $result[] = [
-                'entity' => $event->getEntityName(),
-                'ids' => $event->getIds(),
-                'operation' => $operation,
-            ];
+            $grouped = [];
+            foreach ($event->getWriteResults() as $writeResult) {
+                $grouped[$writeResult->getOperation()][] = $writeResult->getPrimaryKey();
+            }
+
+            foreach ($grouped as $operation => $ids) {
+                $result[] = [
+                    'entity' => $event->getEntityName(),
+                    'ids' => $ids,
+                    'operation' => $operation,
+                ];
+            }
         }
 
         return $result;

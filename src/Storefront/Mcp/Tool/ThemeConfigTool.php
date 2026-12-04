@@ -32,7 +32,7 @@ use Shopware\Storefront\Theme\ThemeService;
 )]
 #[McpToolGroup('theme', description: 'Read and change the storefront look of a sales channel: theme colors, logos and fonts.')]
 #[McpToolRequires('theme:read')]
-#[McpToolRequires('theme:update')]
+#[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
 class ThemeConfigTool extends McpToolResponse
 {
     /**
@@ -70,16 +70,8 @@ class ThemeConfigTool extends McpToolResponse
 
         $context = $this->contextProvider->getContext();
 
-        $requiredPrivileges = $action === 'update'
-            ? ['theme:read', 'theme:update']
-            : ['theme:read'];
-
-        if ($error = $this->requirePrivilegeResult($context, ...$requiredPrivileges)) {
-            return $error;
-        }
-
-        // Resolving runs after the privilege check so the error hints cannot enumerate sales
-        // channel names. Infrastructure failures stay uncaught on purpose: per the McpToolResponse
+        // Resolving runs after the executor checked the privileges, so the error hints cannot enumerate
+        // sales channel names. Infrastructure failures stay uncaught on purpose: per the McpToolResponse
         // contract only business errors become an error envelope.
         $resolved = $this->resolveSalesChannelId($salesChannelId);
 

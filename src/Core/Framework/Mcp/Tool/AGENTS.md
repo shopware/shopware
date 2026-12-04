@@ -73,9 +73,9 @@ class EntityDeleteTool extends McpToolResponse { ... }
 
 ## Declaring required privileges (`#[McpToolRequires]`)
 
-When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. This is **declarative only** — it does NOT add a new enforcement layer. Runtime enforcement still depends on `requirePrivilegeResult()` calls inside `__invoke()` and the DAL's own ACL checks.
+When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. The tool executor (`McpToolPrivilegeReferenceHandler`) enforces it before `__invoke()` runs, so the attribute is the one place that decides, and the DAL still checks the ACL of every repository operation on top. A call that lacks a privilege fails with the code `missing_privilege` and the list in `details.privileges`; the tool never runs.
 
-The attribute serves as operator documentation: `debug:mcp` shows it in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
+The same declaration is operator documentation: `debug:mcp` shows every privilege a tool can need in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
 
 Two forms:
 
@@ -97,7 +97,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Still call `$this->requirePrivilegeResult($context, 'system_config:read')` (or the equivalent) inside `__invoke()` for actual runtime enforcement.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, optionally with `modeArgument` for a tool whose mode argument names the one operation it performs. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -188,7 +188,7 @@ The negotiated protocol revision picks the format, never a feature flag.
     A dry-run write on 2025-06-18:
 
     ```json
-    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "upsert"}], "_meta": {"dryRun": true}}
+    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "insert"}], "_meta": {"dryRun": true}}
     ```
 
 - **Before 2025-06-18 (legacy envelope, deprecated):** the only text block is the envelope rebuilt from the `McpToolResult` (data, metadata, error message and code, but no summary or error details), or the tool's legacy `{"success": …}` string as it returned it.
@@ -385,9 +385,9 @@ Tools extending `McpToolResponse` benefit from built-in error handling:
 1. Create a class in this directory
 2. Add `#[McpTool(name: 'shopware-{tool-name}', description: '...')]` on the class
 3. If the tool only works after using another tool first, add `#[McpToolDependsOn('other-tool-name')]` (repeatable)
-4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. Still call `$this->requirePrivilegeResult()` inside `__invoke()` for actual runtime enforcement. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
+4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. The tool executor enforces it before `__invoke()`, so do not call `$this->requirePrivilegeResult()` for a privilege you declare. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
 5. Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` / `$this->errorResult()`
-6. For entity tools: validate with `$this->registry->has($entity)` before ACL checks
+6. For entity tools: validate with `$this->registry->has($entity)` first. The executor names no privilege for an unknown entity, so this check is what rejects it
 7. Register in `src/Core/Framework/DependencyInjection/mcp.php` with the `mcp.tool` tag
 8. Add unit test in `tests/unit/Core/Framework/Mcp/Tool/`
 9. Add the tool name to `expectedTools()` in `McpCapabilityDiscoveryTest` (see below)

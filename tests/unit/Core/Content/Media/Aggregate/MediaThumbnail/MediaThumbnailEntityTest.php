@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeEntity;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
@@ -71,5 +72,20 @@ class MediaThumbnailEntityTest extends TestCase
 
         static::assertSame('', $entity->getMediaId());
         static::assertNull($entity->getMediaThumbnailSizeId());
+    }
+
+    public function testHasTheAiOriginOfItsLoadedMediaWithoutAnOwnValue(): void
+    {
+        $media = new MediaEntity();
+        $media->setAiOrigin(MediaAiOrigin::Modified);
+        $entity = new MediaThumbnailEntity();
+
+        static::assertNull($entity->getAiOrigin());
+
+        $entity->setMedia($media);
+        static::assertSame(MediaAiOrigin::Modified, $entity->getAiOrigin());
+
+        $entity->assign(['aiOrigin' => MediaAiOrigin::Generated]);
+        static::assertSame(MediaAiOrigin::Generated, $entity->getAiOrigin());
     }
 }

@@ -86,6 +86,7 @@ The `media` entity gets a nullable enum field `aiOrigin` (`ai_origin`, `VARCHAR(
   It does not mean "made by a human" and must never be shown as such.
 
 The field is `ApiAware` and writable.
+Thumbnails take the value from their media at runtime.
 
 ### The uploader sets the value
 

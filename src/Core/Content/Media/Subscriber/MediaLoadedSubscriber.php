@@ -4,6 +4,7 @@ namespace Shopware\Core\Content\Media\Subscriber;
 
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
 use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\PartialEntityLoadedEvent;
 use Shopware\Core\Framework\Log\Package;
@@ -29,6 +30,12 @@ class MediaLoadedSubscriber
             }
 
             if (($media->has('thumbnails') ? $media->get('thumbnails') : null) !== null) {
+                foreach ($media->get('thumbnails') as $thumbnail) {
+                    if ($thumbnail instanceof Entity && $media->has('aiOrigin')) {
+                        $thumbnail->assign(['aiOrigin' => $media->get('aiOrigin')]);
+                    }
+                }
+
                 continue;
             }
 
@@ -39,6 +46,12 @@ class MediaLoadedSubscriber
                 $thumbnailsRo !== null => \unserialize($thumbnailsRo),
                 default => new MediaThumbnailCollection(),
             };
+
+            foreach ($thumbnails as $thumbnail) {
+                if ($thumbnail instanceof Entity && $media->has('aiOrigin')) {
+                    $thumbnail->assign(['aiOrigin' => $media->get('aiOrigin')]);
+                }
+            }
 
             $media->assign(['thumbnails' => $thumbnails]);
         }

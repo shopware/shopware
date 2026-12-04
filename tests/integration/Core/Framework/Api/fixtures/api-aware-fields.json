@@ -580,6 +580,7 @@
     "media_thumbnail.width",
     "media_thumbnail.height",
     "media_thumbnail.url",
+    "media_thumbnail.aiOrigin",
     "media_thumbnail.path",
     "media_thumbnail.customFields",
     "media_thumbnail.createdAt",

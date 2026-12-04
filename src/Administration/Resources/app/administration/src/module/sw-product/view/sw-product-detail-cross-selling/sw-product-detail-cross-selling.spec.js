@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 async function createWrapper() {
     return mount(
@@ -55,6 +56,7 @@ describe('src/module/sw-product/view/sw-product-detail-cross-selling', () => {
     let wrapper;
 
     beforeEach(async () => {
+        allowDeprecation('sw-product-detail-cross-selling.assetFilter is deprecated');
         Shopware.Store.get('swProductDetail').$reset();
 
         if (Shopware.Store.get('context')) {
@@ -175,6 +177,11 @@ describe('src/module/sw-product/view/sw-product-detail-cross-selling', () => {
         expect(emptyState.find('.mt-empty-state__link').exists()).toBe(false);
     });
 
+    /**
+     * The inherit switch could be toggled while the variant still inherited.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20273
+     */
     it('should only allow toggling the inherit switch when the inheritance is removed', async () => {
         Shopware.Store.get('swProductDetail').product = {
             id: 'productId',

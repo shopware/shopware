@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
@@ -48,6 +49,7 @@ use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\Salutation\SalutationCollection;
 use Shopware\Core\System\Salutation\SalutationDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticSalesChannelRepository;
@@ -153,7 +155,7 @@ class RegisterRouteTest extends TestCase
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition) {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
-                $definition->add('company', new NotBlank());
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
 
                 static::assertSame($event->getDefinition()->getProperties(), $definition->getProperties());
@@ -218,7 +220,7 @@ class RegisterRouteTest extends TestCase
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
-                $definition->add('company', new NotBlank());
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: null));
                 $definition->add('zipcode', new Length(max: CustomerAddressDefinition::MAX_LENGTH_ZIPCODE));
 
@@ -281,7 +283,7 @@ class RegisterRouteTest extends TestCase
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
-                $definition->add('company', new NotBlank());
+                $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
                 $definition->add('zipcode', new Length(max: CustomerAddressDefinition::MAX_LENGTH_ZIPCODE));
 
@@ -730,6 +732,7 @@ class RegisterRouteTest extends TestCase
             $doubleOptInService,
             static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
 
@@ -811,6 +814,7 @@ class RegisterRouteTest extends TestCase
             $doubleOptInService,
             static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
 
@@ -1016,12 +1020,139 @@ class RegisterRouteTest extends TestCase
             $doubleOptInService,
             static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $registerRoute->register(new RequestDataBag($data), $salesChannelContext, false);
+    }
+
+    #[TestDox('A lone shipping address becomes the billing address and has to carry the company')]
+    public function testShippingOnlyRegistrationOfACompanyAccountStillNeedsTheCompany(): void
+    {
+        $systemConfigService = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.loginRegistration.showAccountTypeSelection' => true,
+                'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => false,
+                'core.loginRegistration.passwordMinLength' => '8',
+            ],
+            'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel' => true,
+        ]);
+
+        $customerEntity = new CustomerEntity();
+        $customerEntity->setDoubleOptInRegistration(false);
+        $customerEntity->setId('customer-1');
+        $customerEntity->setGuest(false);
+        $customerEntity->setEmail('test@test.de');
+
+        $customerRepository = StaticEntityRepository::of(
+            CustomerCollection::class,
+            [new CustomerCollection([$customerEntity])],
+            new CustomerDefinition(),
+        );
+
+        $salutationId = Uuid::randomHex();
+
+        $data = [
+            'email' => 'test@test.de',
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'salutationId' => $salutationId,
+            'storefrontUrl' => 'foo',
+            'shippingAddress' => [
+                'id' => Uuid::randomHex(),
+                'salutationId' => $salutationId,
+            ],
+        ];
+
+        $dataValidator = $this->createMock(DataValidator::class);
+        $dataValidator
+            ->expects($this->once())
+            ->method('getViolations')
+            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition) {
+                $subs = $definition->getSubDefinitions();
+
+                static::assertArrayNotHasKey('billingAddress', $subs);
+                static::assertArrayHasKey('shippingAddress', $subs);
+
+                $company = $subs['shippingAddress']->getProperties()['company'] ?? [];
+
+                static::assertContainsEquals(CompanyAccountNameFields::companyNotBlank(), $company);
+                static::assertContainsOnlyInstancesOf(NotBlank::class, $company);
+
+                return true;
+            }));
+
+        $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $definitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn () => new DataValidationDefinition());
+
+        $registerRoute = $this->createRegisterRoute(
+            dataValidator: $dataValidator,
+            addressValidationFactory: $definitionFactory,
+            accountValidationFactory: $definitionFactory,
+            systemConfigService: $systemConfigService,
+            customerRepository: $customerRepository,
+        );
+
+        $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[DataProvider('companyRequirementWithoutAccountTypeSelectionProvider')]
+    public function testCompanyRequirementWithoutAccountTypeSelection(array $data, string $address, bool $requiresCompany): void
+    {
+        $definition = $this->captureRegistrationValidation($data);
+
+        static::assertEquals(
+            $requiresCompany ? [CompanyAccountNameFields::companyNotBlank()] : [],
+            $definition->getSubDefinitions()[$address]->getProperties()['company'] ?? [],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, bool}>
+     */
+    public static function companyRequirementWithoutAccountTypeSelectionProvider(): iterable
+    {
+        yield 'company account needs the company on its billing address' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS],
+            'billingAddress',
+            true,
+        ];
+
+        yield 'lone shipping address of a company account becomes the billing address and needs the company' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'billingAddress' => null, 'shippingAddress' => ['firstName' => 'Jane', 'lastName' => 'Doe']],
+            'shippingAddress',
+            true,
+        ];
+
+        yield 'separate company shipping address keeps following the account type selection' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'shippingAddress' => ['firstName' => 'Jane', 'lastName' => 'Doe', 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS]],
+            'shippingAddress',
+            false,
+        ];
+
+        yield 'private account needs no company' => [
+            ['accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE],
+            'billingAddress',
+            false,
+        ];
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the v6.8.0.0 flag
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCompanyAccountNeedsTheCompanyOnlyWithAccountTypeSelectionBeforeTheMajor(): void
+    {
+        $definition = $this->captureRegistrationValidation(['accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS]);
+
+        static::assertSame([], $definition->getSubDefinitions()['billingAddress']->getProperties()['company'] ?? []);
     }
 
     #[TestDox('Rejects registration when billing address is not an associative array')]
@@ -1124,6 +1255,7 @@ class RegisterRouteTest extends TestCase
             static::createStub(DoubleOptInService::class),
             static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
 
@@ -1616,6 +1748,7 @@ class RegisterRouteTest extends TestCase
             static::createStub(DoubleOptInService::class),
             static::createStub(CustomerNewsletterSalesChannelsUpdater::class),
             static::createStub(ClockInterface::class),
+            new CompanyAccountNameFields(static::createStub(SystemConfigService::class)),
             new ExtensionDispatcher($dispatcher),
         );
 
@@ -1786,8 +1919,57 @@ class RegisterRouteTest extends TestCase
             $doubleOptInService,
             $customerNewsletterSalesChannelsUpdater,
             new NativeClock(),
+            new CompanyAccountNameFields($systemConfigService),
             new ExtensionDispatcher(new EventDispatcher()),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function captureRegistrationValidation(array $data): DataValidationDefinition
+    {
+        $captured = null;
+        $dataValidator = static::createStub(DataValidator::class);
+        $dataValidator
+            ->method('getViolations')
+            ->willReturnCallback(static function (array $input, DataValidationDefinition $definition) use (&$captured): ConstraintViolationList {
+                $captured = $definition;
+
+                return new ConstraintViolationList([
+                    new ConstraintViolation('Stop after validation', null, [], null, '/email', null),
+                ]);
+            });
+
+        $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
+        $definitionFactory
+            ->method('create')
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
+
+        $registerRoute = $this->createRegisterRoute(
+            dataValidator: $dataValidator,
+            addressValidationFactory: $definitionFactory,
+            accountValidationFactory: $definitionFactory,
+            systemConfigService: new StaticSystemConfigService([
+                TestDefaults::SALES_CHANNEL => [
+                    'core.loginRegistration.showAccountTypeSelection' => false,
+                    'core.loginRegistration.passwordMinLength' => '8',
+                ],
+            ]),
+        );
+
+        // without a country the VAT ID check of company accounts stays out of the way
+        $data = $this->createRegistrationData([...['billingAddress' => ['firstName' => 'John', 'lastName' => 'Doe']], ...$data]);
+
+        try {
+            $registerRoute->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+            static::fail('The stubbed violation should stop the registration.');
+        } catch (ConstraintViolationException) {
+        }
+
+        static::assertInstanceOf(DataValidationDefinition::class, $captured);
+
+        return $captured;
     }
 
     /**

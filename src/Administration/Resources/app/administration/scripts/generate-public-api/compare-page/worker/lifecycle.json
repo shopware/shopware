@@ -1,0 +1,16 @@
+{
+    "rules": [
+        {
+            "id": "expire-reports",
+            "enabled": true,
+            "conditions": { "prefix": "reports/" },
+            "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 2592000 } }
+        },
+        {
+            "id": "expire-pull-request-pointers",
+            "enabled": true,
+            "conditions": { "prefix": "pulls/" },
+            "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 2592000 } }
+        }
+    ]
+}

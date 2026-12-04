@@ -49,7 +49,7 @@ computed
 
 methods
   avatarName(customer: any): any
-  createdComponent(): Promise<any>  [deprecated tag:v6.8.0]
+  createdComponent(): Promise<any>
   customerName(customer: any): any
   getCustomerColumns(): any
   getList(): Promise<any>
@@ -62,7 +62,7 @@ methods
   onConfirmDelete(id: any): Promise<any>
   onDelete(id: any): any
   onInlineEditSave(promise: any, customer: any): any
-  updateCriteria(criteria: any): any  [deprecated tag:v6.8.0]
+  updateCriteria(criteria: any): any
 
 blocks
   sw_customer_list

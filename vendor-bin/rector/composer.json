@@ -3,5 +3,8 @@
         "frosh/shopware-rector": "0.7.2",
         "rector/rector": "2.9.2"
     },
+    "replace": {
+        "phpstan/phpstan": "*"
+    },
     "sort-packages": true
 }

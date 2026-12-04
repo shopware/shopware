@@ -354,18 +354,6 @@
             "major"
         ]
     },
-    "sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "systemConfigApiService.getConfig() is deprecated. Use `getSchema` instead.": {
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/index.js": [
             "default",

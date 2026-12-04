@@ -32,9 +32,9 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultStoredFormat;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
-use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\TestEnvironment;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -46,8 +46,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(McpToolResultReferenceHandler::class)]
 class McpToolResultReferenceHandlerTest extends TestCase
 {
-    use EnvTestBehaviour;
-
     private ?Triggerer $triggererBackup;
 
     protected function setUp(): void
@@ -178,7 +176,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
     #[TestDox('A PHP tool returning the legacy string reports a deprecation, and is still rendered')]
     public function testReportsTheLegacyStringOfAPhpTool(): void
     {
-        $this->setEnvVars(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
+        TestEnvironment::set(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->once())->method('deprecation')
             ->with('', '', \sprintf('MCP tool "t" returned the legacy {"success": …} JSON string, which is deprecated and will be removed in v6.8.0.0. Return a "%s" instead.', McpToolResult::class));
@@ -193,7 +191,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
     #[TestDox('A PHP tool returning the legacy string throws once v6.8.0.0 is active')]
     public function testThrowsForTheLegacyStringOfAPhpToolWithTheMajorFlag(): void
     {
-        $this->setEnvVars(['V6_8_0_0' => true]);
+        TestEnvironment::set(['V6_8_0_0' => true]);
 
         $this->expectExceptionObject(FeatureException::error(\sprintf(
             'Tried to access deprecated functionality: MCP tool "t" returned the legacy {"success": …} JSON string, which is deprecated and will be removed in v6.8.0.0. Return a "%s" instead.',
@@ -206,7 +204,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
     #[TestDox('A PHP tool returning plain text reports a deprecation, and the text is still passed through')]
     public function testReportsThePlainTextOfAPhpTool(): void
     {
-        $this->setEnvVars(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
+        TestEnvironment::set(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->once())->method('deprecation')
             ->with('', '', \sprintf('MCP tool "t" returned a string, which is deprecated and will be removed in v6.8.0.0. Return "%s::text()" for plain text instead.', McpToolResult::class));
@@ -218,7 +216,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
     #[TestDox('A PHP tool returning plain text throws once v6.8.0.0 is active')]
     public function testThrowsForThePlainTextOfAPhpToolWithTheMajorFlag(): void
     {
-        $this->setEnvVars(['V6_8_0_0' => true]);
+        TestEnvironment::set(['V6_8_0_0' => true]);
 
         $this->expectExceptionObject(FeatureException::error(\sprintf(
             'Tried to access deprecated functionality: MCP tool "t" returned a string, which is deprecated and will be removed in v6.8.0.0. Return "%s::text()" for plain text instead.',
@@ -242,7 +240,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
     #[TestDox('No deprecation for the $_dataName')]
     public function testDoesNotReport(mixed $innerResult, bool $classTool): void
     {
-        $this->setEnvVars(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
+        TestEnvironment::set(['TESTS_RUNNING' => false, 'V6_8_0_0' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
         Feature::$triggerer = $triggerer;

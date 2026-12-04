@@ -31,7 +31,16 @@ class SalesChannelExceptionTest extends TestCase
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
         static::assertSame(SalesChannelException::MAINTENANCE_PASSWORD_INVALID_LENGTH, $e->getErrorCode());
-        static::assertSame('Maintenance password must be empty to disable it or contain between 12 and 4096 characters.', $e->getMessage());
+        static::assertSame('Maintenance password must be empty to disable it or contain at least 12 characters and at most 72 bytes.', $e->getMessage());
+    }
+
+    public function testMaintenancePasswordInvalid(): void
+    {
+        $e = SalesChannelException::maintenancePasswordInvalid();
+
+        static::assertSame(Response::HTTP_UNAUTHORIZED, $e->getStatusCode());
+        static::assertSame(SalesChannelException::MAINTENANCE_PASSWORD_INVALID, $e->getErrorCode());
+        static::assertSame('The maintenance password is invalid.', $e->getMessage());
     }
 
     public function testMaintenancePasswordInvalidSource(): void

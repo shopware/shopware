@@ -159,7 +159,6 @@ const missingTests = [
     'src/core/service/api/product-export.api.service.js',
     'src/core/service/api/product-stream-preview.service.js',
     'src/core/service/api/recommendations.api.service.js',
-    'src/core/service/api/sales-channel.api.service.js',
     'src/core/service/api/scheduled-task.api.service.ts',
     'src/core/service/api/seo-url-template.api.service.js',
     'src/core/service/api/seo-url.api.service.js',

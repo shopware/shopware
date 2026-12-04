@@ -55,6 +55,7 @@ class SalesChannelException extends HttpException
     final public const PROSPECTIVE_ADDRESS_WITH_COUNTRY = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_COUNTRY';
     final public const MAINTENANCE_PASSWORD_INVALID_LENGTH = 'SYSTEM__MAINTENANCE_PASSWORD_INVALID_LENGTH';
     final public const MAINTENANCE_PASSWORD_INVALID_SOURCE = 'SYSTEM__MAINTENANCE_PASSWORD_INVALID_SOURCE';
+    final public const MAINTENANCE_PASSWORD_INVALID = 'SYSTEM__MAINTENANCE_PASSWORD_INVALID';
     private const INVALID_UUID_MESSAGE_TEMPLATE = 'Provided %s is not a valid UUID';
 
     public static function tooManyNestedCriteria(int $limit): self
@@ -82,7 +83,16 @@ class SalesChannelException extends HttpException
         return new self(
             Response::HTTP_BAD_REQUEST,
             self::MAINTENANCE_PASSWORD_INVALID_LENGTH,
-            'Maintenance password must be empty to disable it or contain between 12 and 4096 characters.'
+            'Maintenance password must be empty to disable it or contain at least 12 characters and at most 72 bytes.'
+        );
+    }
+
+    public static function maintenancePasswordInvalid(): self
+    {
+        return new self(
+            Response::HTTP_UNAUTHORIZED,
+            self::MAINTENANCE_PASSWORD_INVALID,
+            'The maintenance password is invalid.'
         );
     }
 

@@ -4,14 +4,15 @@ namespace Shopware\Storefront\Controller;
 
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
+use Shopware\Core\System\SalesChannel\Maintenance\MaintenancePasswordService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelMaintenancePasswordAccessSubscriber;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Framework\Routing\MaintenanceModeResolver;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
@@ -20,7 +21,6 @@ use Shopware\Storefront\Page\Maintenance\MaintenancePageLoader;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
-use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -38,7 +38,8 @@ class MaintenanceController extends StorefrontController
         private readonly SystemConfigService $systemConfigService,
         private readonly MaintenancePageLoader $maintenancePageLoader,
         private readonly MaintenanceModeResolver $maintenanceModeResolver,
-        private readonly RateLimiter $rateLimiter
+        private readonly RateLimiter $rateLimiter,
+        private readonly MaintenancePasswordService $maintenancePasswordService,
     ) {
     }
 
@@ -133,32 +134,37 @@ class MaintenanceController extends StorefrontController
     {
         $salesChannelId = (string) $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, '');
         $passwordHash = (string) $request->attributes->get(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD, '');
+        $passwordGeneration = (string) $request->attributes->get(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD_GENERATION, '');
         $password = $request->request->getString('password');
         // @phpstan-ignore shopware.unsafeRequestHasSession (A successful password submission needs a session to store the access grant.)
         $session = $request->hasSession() ? $request->getSession() : null;
         $limiterKey = Hasher::hash($salesChannelId . ':' . (string) $request->getClientIp());
-        $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::MAINTENANCE_PASSWORD, $limiterKey);
 
-        // The maintenance page forwards to the shop once the session grant is stored
-        $redirectRoute = 'frontend.maintenance.page';
+        try {
+            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::MAINTENANCE_PASSWORD, $limiterKey);
+        } catch (RateLimitExceededException $e) {
+            $this->addFlash(self::DANGER, $this->trans('error.rateLimitExceeded', ['%seconds%' => $e->getWaitTime()]));
 
-        if ($session !== null && $salesChannelId !== '' && $passwordHash !== '' && mb_strlen($password) <= PasswordHasherInterface::MAX_PASSWORD_LENGTH && password_verify($password, $passwordHash)) {
-            $session->migrate(true);
-            $passwordGeneration = (string) $request->attributes->get(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD_GENERATION, '');
-            $session->set(SalesChannelMaintenancePasswordAccessSubscriber::SESSION_KEY_PREFIX . $salesChannelId, $passwordHash . ':' . $passwordGeneration);
-            $this->rateLimiter->resetIfConfigured(RateLimiter::MAINTENANCE_PASSWORD, $limiterKey);
-        } else {
-            $redirectRoute = 'frontend.maintenance.password.page';
-
-            if ($session instanceof FlashBagAwareSessionInterface) {
-                $session->getFlashBag()->add('danger', 'general.maintenancePasswordInvalid');
-            }
+            return $this->createPasswordResponse('frontend.maintenance.password.page');
         }
 
-        $response = $this->redirectToRoute($redirectRoute);
-        $response->headers->set('Cache-Control', 'no-store, private');
+        if ($session === null || $salesChannelId === '' || $passwordGeneration === '' || !$this->maintenancePasswordService->verifyPassword($password, $passwordHash)) {
+            if ($session instanceof FlashBagAwareSessionInterface) {
+                $session->getFlashBag()->add(self::DANGER, 'general.maintenancePasswordInvalid');
+            }
 
-        return $response;
+            return $this->createPasswordResponse('frontend.maintenance.password.page');
+        }
+
+        $session->migrate(true);
+        $session->set(
+            MaintenancePasswordService::getSessionKey($salesChannelId),
+            $this->maintenancePasswordService->createGrant($salesChannelId, $passwordGeneration)
+        );
+        $this->rateLimiter->resetIfConfigured(RateLimiter::MAINTENANCE_PASSWORD, $limiterKey);
+
+        // The maintenance page forwards to the shop once the session grant is stored
+        return $this->createPasswordResponse('frontend.maintenance.page');
     }
 
     /**
@@ -193,6 +199,14 @@ class MaintenanceController extends StorefrontController
         );
 
         $this->addAllowlistIpHeader($request, $response);
+
+        return $response;
+    }
+
+    private function createPasswordResponse(string $redirectRoute): Response
+    {
+        $response = $this->redirectToRoute($redirectRoute);
+        $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;
     }

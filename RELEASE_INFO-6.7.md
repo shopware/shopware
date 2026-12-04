@@ -2640,15 +2640,29 @@ If you used "Is equal to 0" to target line items without a list price, use "Is e
 ### Digital products can use external file assignment
 
 In the Administration, digital products can be saved without uploaded files when file assignment is handled externally. When editing a product, the option is enabled by default if it has no downloads and disabled if it has downloads.
+
 ### Password protected sales channel maintenance mode
 
-Storefront operators can set a write-only password in a sales channel's maintenance settings to grant visitors session access while maintenance mode is active.
-Password access is rate limited, and changing the password revokes existing access grants.
+Storefront operators can set a write-only password in a sales channel's maintenance settings to grant visitors access while maintenance mode is active.
+The password must contain at least 12 characters and at most 72 bytes, the length bcrypt uses.
+Password access is rate limited, and changing the password or toggling the maintenance mode revokes existing access grants.
 The password is set or removed via `POST /api/_action/sales-channel/{salesChannelId}/maintenance-password`.
 `GET` on the same route returns only whether a password is set, never the password or its hash.
-Visitors open the password form at `/maintenance/password` (route `frontend.maintenance.password.page`) via a button on the maintenance page.
-Clients allowed to bypass the maintenance mode, by the maintenance password or the IP allowlist, now receive the `sw-cache-hash=not-cacheable` cookie.
-Their responses are neither stored in nor served from the HTTP cache, so the shop is not delivered to other visitors from the cache.
+The `maintenancePassword` and `maintenancePasswordGeneration` fields of the `sales_channel` entity are write-protected, so generic Admin API and Sync API writes are rejected.
+
+In the Storefront, visitors open the password form at `/maintenance/password` (route `frontend.maintenance.password.page`) via a button on the maintenance page.
+The access grant is stored in the session.
+
+Headless clients send the password to `POST /store-api/maintenance/password`.
+The access grant is stored on the context token returned in the `sw-context-token` header.
+While maintenance mode is active, Store API routes respond with status 503, and `errors[].meta.parameters.passwordProtected` tells whether a password can be used.
+
+Clients allowed to bypass the maintenance mode, by the maintenance password or the IP allowlist, receive the `sw-cache-hash=not-cacheable` cookie and header.
+Their Storefront and Store API responses are not stored in the HTTP cache, so the shop is not delivered to other visitors from the cache.
+
+Failed password attempts are rate limited per client IP.
+Configure `TRUSTED_PROXIES` when Shopware runs behind a reverse proxy or load balancer.
+Otherwise all visitors share the proxy's IP address, and failed attempts by one visitor block the password form for everyone.
 
 ### System configuration tabs
 

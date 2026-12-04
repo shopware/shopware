@@ -27,6 +27,7 @@ class Migration1791911768AddWebhookHealthModel extends MigrationStep
     {
         $this->createWebhookHealthTable($connection);
         $this->addColumn($connection, 'webhook_health', 'trial_delivery_id', 'BIGINT UNSIGNED');
+        $this->addColumn($connection, 'webhook_health', 'suspension_started_at', 'DATETIME(3)');
 
         $this->addColumn($connection, 'webhook_event_log', 'failure_reason', 'VARCHAR(32)');
 
@@ -56,6 +57,7 @@ class Migration1791911768AddWebhookHealthModel extends MigrationStep
                 `disabled_since`                 DATETIME(3) NULL,
                 `disabled_origin`                VARCHAR(16) NULL,
                 `trial_delivery_id`              BIGINT UNSIGNED NULL,
+                `suspension_started_at`          DATETIME(3) NULL,
                 `created_at`                     DATETIME(3) NOT NULL,
                 `updated_at`                     DATETIME(3) NULL,
                 PRIMARY KEY (`webhook_id`),

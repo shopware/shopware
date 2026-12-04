@@ -276,8 +276,11 @@ class WebhookDeliveryService
 
         if ($classification === ErrorClassification::Success) {
             // Health first: once the row is written, the tick must already see the webhook's new state.
-            $this->webhookHealthService->recordSuccess($webhookId, $entry);
-            if ($this->webhookOutboxStore->markSuccess($entry, $response)) {
+            $written = false;
+            $this->webhookHealthService->recordSuccess($webhookId, $entry, function () use ($entry, $response, &$written): void {
+                $written = $this->webhookOutboxStore->markSuccess($entry, $response);
+            });
+            if ($written) {
                 $this->webhookHealthService->clearRowlessErrorCount($webhookId);
 
                 return;
@@ -293,18 +296,19 @@ class WebhookDeliveryService
             return;
         }
 
-        $state = $this->webhookHealthService->recordFailure($webhookId, $classification, $entry);
-        if ($state === null) {
-            $this->logLeaseLost($webhookId, $entry);
-
-            return;
-        }
-
         $retryAfter = $classification === ErrorClassification::TransientRateLimit
             ? $this->retryAfterHeader($result)
             : null;
 
-        $this->placeFailedRow($webhookId, $entry, $response, $classification, $state, $retryAfter);
+        $state = $this->webhookHealthService->recordFailure(
+            $webhookId,
+            $classification,
+            $entry,
+            fn (EndpointState $state) => $this->placeFailedRow($webhookId, $entry, $response, $classification, $state, $retryAfter),
+        );
+        if ($state === null) {
+            $this->logLeaseLost($webhookId, $entry);
+        }
     }
 
     private function classify(WebhookResult $result): ErrorClassification

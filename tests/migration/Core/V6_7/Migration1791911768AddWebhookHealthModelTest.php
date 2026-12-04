@@ -107,6 +107,7 @@ class Migration1791911768AddWebhookHealthModelTest extends TestCase
             'disabled_since',
             'disabled_origin',
             'trial_delivery_id',
+            'suspension_started_at',
             'created_at',
             'updated_at',
         ], $columns));

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Webhook\Health\HealthConfig;
 use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
 use Shopware\Core\Framework\Webhook\Service\WebhookHealthService;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * @internal
@@ -92,6 +93,7 @@ class WebhookHealthServiceTest extends TestCase
             $outboxStore,
             new HealthConfig([300, 600], 5, 3, 7),
             new MockClock('2026-07-02 12:00:00'),
+            new EventDispatcher(),
             $logger,
         );
     }

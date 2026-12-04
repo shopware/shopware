@@ -513,6 +513,18 @@
             "order:read"
         ]
     },
+    "webhook.health.activated": {
+        "privileges": []
+    },
+    "webhook.health.degraded": {
+        "privileges": []
+    },
+    "webhook.health.disabled": {
+        "privileges": []
+    },
+    "webhook.health.suspended": {
+        "privileges": []
+    },
     "media.uploaded": {
         "privileges": [
             "media:read"

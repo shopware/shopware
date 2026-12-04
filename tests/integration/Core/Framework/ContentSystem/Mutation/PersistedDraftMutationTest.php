@@ -107,6 +107,24 @@ class PersistedDraftMutationTest extends TestCase
         );
     }
 
+    #[TestDox('rejects a draft mutation of a layout whose root source was withdrawn and leaves the draft head and its revisions unchanged')]
+    public function testWithdrawnRootSourceAppendsNothing(): void
+    {
+        $layoutId = $this->createLayout(['a', 'b']);
+        $draft = $this->revisions->createDraft($layoutId, $this->context);
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `content_layout` SET `root_source` = :rootSource WHERE `id` = :id',
+            ['rootSource' => 'withdrawn-root-source', 'id' => Uuid::fromHexToBytes($layoutId)],
+        );
+
+        $this->assertFailsWithoutAppending(
+            $layoutId,
+            $draft->id,
+            ContentSystemException::UNKNOWN_ROOT_SOURCE,
+            fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context),
+        );
+    }
+
     #[TestDox('rejects an unknown draft as not found')]
     public function testUnknownDraftIsNotFound(): void
     {

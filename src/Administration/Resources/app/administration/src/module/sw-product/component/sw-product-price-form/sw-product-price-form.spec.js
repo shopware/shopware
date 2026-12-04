@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 import { nextTick } from 'vue';
 import { allowDeprecation } from 'test/_helper_/deprecations';
 
@@ -58,22 +59,6 @@ describe('module/sw-product/component/sw-product-price-form', () => {
         store.$reset();
         store.product = productEntity;
         store.parentProduct = parentProduct;
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'prices',
-                        label: 'sw-product.detailBase.cardTitlePrices',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
         store.currencies.push({
             id: '1',
             name: 'Euro',
@@ -275,7 +260,7 @@ describe('module/sw-product/component/sw-product-price-form', () => {
         expect(wrapper.vm.prices).toEqual({ price: [], purchasePrices: [] });
     });
 
-    it('should show price item fields when advanced mode is on', async () => {
+    it('should show price item fields', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
@@ -286,28 +271,64 @@ describe('module/sw-product/component/sw-product-price-form', () => {
         });
     });
 
-    it('should hide price item fields when advanced mode is off', async () => {
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+     */
+    it.deprecated('v6.8.0.0')('shows price item fields although the stored advanced mode setting is off', async () => {
         wrapper = await createWrapper();
         await flushPromises();
 
-        const advancedModeSetting = Shopware.Store.get('swProductDetail').advancedModeSetting;
-
         Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSetting.value,
-                advancedMode: {
-                    enabled: false,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
+            value: { advancedMode: { enabled: false } },
         };
-
         await nextTick();
 
-        const priceFieldsClassName = ['.sw-purchase-price-field', '.sw-list-price-field__list-price sw-price-field-stub'];
+        ['.sw-purchase-price-field', '.sw-list-price-field__list-price sw-price-field-stub'].forEach((item) => {
+            expect(wrapper.find(item).exists()).toBe(true);
+        });
+    });
 
-        priceFieldsClassName.forEach((item) => {
-            expect(wrapper.find(item).exists()).toBeFalsy();
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+     */
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
+        wrapper = await createWrapper();
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.showModeSetting).toBe(true);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-price-form.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-price-form');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
+            Shopware.Component.override('sw-product-price-form', {
+                computed: {
+                    showModeSetting() {
+                        return false;
+                    },
+                },
+            });
+
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.find('.sw-purchase-price-field').exists()).toBe(false);
+            expect(wrapper.find('.sw-list-price-field__list-price sw-price-field-stub').exists()).toBe(false);
         });
     });
 });

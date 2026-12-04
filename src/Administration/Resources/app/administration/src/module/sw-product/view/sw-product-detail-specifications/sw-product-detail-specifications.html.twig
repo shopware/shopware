@@ -6,45 +6,67 @@
 
 <div v-else>
     {% block sw_product_detail_specifications_measurement %}
-    <mt-card
-        v-if="showProductCard('measurement') && !isDigitalProduct"
-        class="sw-product-detail-specification__measurement"
-        position-identifier="sw-product-detail-specifications-measurement"
-        :title="$t('sw-product.specifications.cardTitleMeasurement')"
-    >
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('measurement')">
+        <mt-card
+            v-if="!isDigitalProduct"
+            class="sw-product-detail-specification__measurement"
+            position-identifier="sw-product-detail-specifications-measurement"
+            :title="$t('sw-product.specifications.cardTitleMeasurement')"
+        >
         {% block sw_product_detail_specifications_measurement_content %}
-        <sw-product-measurement-form
-            :allow-edit="acl.can('product.editor')"
-        />
+            <sw-product-measurement-form
+                :allow-edit="acl.can('product.editor')"
+            />
         {% endblock %}
-    </mt-card>
+        </mt-card>
+    </template>
     {% endblock %}
 
     {% block sw_product_detail_specifications_measures_packaging %}
-    <mt-card
-        v-if="showProductCard('selling_packaging') && !isDigitalProduct"
-        class="sw-product-detail-specification__selling-packaging"
-        position-identifier="sw-product-detail-specifications-measures-packaging"
-        :title="$t('sw-product.specifications.cardTitleSellingPackaging')"
-    >
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('selling_packaging')">
+        <mt-card
+            v-if="!isDigitalProduct"
+            class="sw-product-detail-specification__selling-packaging"
+            position-identifier="sw-product-detail-specifications-measures-packaging"
+            :title="$t('sw-product.specifications.cardTitleSellingPackaging')"
+        >
         {% block sw_product_detail_specifications_measures_packaging_content %}
-        <sw-product-packaging-form
-            :show-setting-packaging="showModeSetting"
-            :allow-edit="acl.can('product.editor')"
-        />
+            {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
+            <template v-if="!feature.isActive('v6.8.0.0')">
+                <sw-product-packaging-form
+                    :show-setting-packaging="deprecatedShowModeSetting"
+                    :allow-edit="acl.can('product.editor')"
+                />
+            </template>
+            <template v-else>
+                <sw-product-packaging-form
+                    :show-setting-packaging="true"
+                    :allow-edit="acl.can('product.editor')"
+                />
+            </template>
         {% endblock %}
-    </mt-card>
+        </mt-card>
+    </template>
     {% endblock %}
 
     {% block sw_product_detail_specifications_property %}
-    <sw-product-properties
-        v-show="showProductCard('properties')"
-    />
+    {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <sw-product-properties
+            v-show="deprecatedShowProductCard('properties')"
+        />
+    </template>
+    <template v-else>
+        <sw-product-properties />
+    </template>
     {% endblock %}
 
     {% block sw_product_detail_specifications_essential_characteristics %}
+    {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
     <mt-card
-        v-show="showProductCard('essential_characteristics')"
+        v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('essential_characteristics')"
         class="sw-product-detail-specification__essential-characteristics"
         position-identifier="sw-product-detail-specifications-essential-characteristics"
         :title="$t('sw-product.specifications.cardTitleEssentialCharacteristics')"

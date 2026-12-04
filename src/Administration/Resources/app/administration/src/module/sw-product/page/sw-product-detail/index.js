@@ -7,6 +7,7 @@ import template from './sw-product-detail.html.twig';
 import errorConfiguration from './error.cfg.json';
 import './sw-product-detail.scss';
 import '../../page/sw-product-detail/store';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Context, Mixin, EntityDefinition } = Shopware;
 const { Criteria, ChangesetGenerator } = Shopware.Data;
@@ -143,7 +144,15 @@ export default {
             return Shopware.Store.get('swProductDetail').advancedModeSetting;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         modeSettings() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
+            );
+
             return Shopware.Store.get('swProductDetail').modeSettings;
         },
 
@@ -163,12 +172,50 @@ export default {
             return Shopware.Store.get('swProductDetail').getDefaultFeatureSet;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
-            return Shopware.Store.get('swProductDetail').showModeSetting;
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
+            return true;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         advanceModeEnabled() {
-            return Shopware.Store.get('swProductDetail').advanceModeEnabled;
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+            );
+
+            return true;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `advanceModeEnabled`
+         *
+         * Reads `advanceModeEnabled` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedAdvanceModeEnabled() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'advanceModeEnabled');
         },
 
         productDetailTabs() {
@@ -193,26 +240,21 @@ export default {
                     hasError: this.swProductDetailBaseError,
                 }),
                 createRouteTab('sw-product.detail.tabSpecifications', 'sw.product.detail.specifications'),
+                createRouteTab('sw-product.detail.tabAdvancedPrices', 'sw.product.detail.prices'),
             ];
 
-            if (this.showModeSetting) {
-                tabs.push(createRouteTab('sw-product.detail.tabAdvancedPrices', 'sw.product.detail.prices'));
-            }
-
-            if (!this.isChild && this.showModeSetting) {
+            if (!this.isChild) {
                 tabs.push(createRouteTab('sw-product.detail.tabVariation', 'sw.product.detail.variants'));
             }
 
-            if (this.showModeSetting) {
-                tabs.push(
-                    createRouteTab('sw-product.detail.tabLayout', 'sw.product.detail.layout'),
-                    createRouteTab('sw-product.detail.tabSeo', 'sw.product.detail.seo'),
-                    createRouteTab('sw-product.detail.tabCrossSelling', 'sw.product.detail.crossSelling', {
-                        hasError: this.swProductDetailCrossSellingError,
-                    }),
-                    createRouteTab('sw-product.detail.tabReviews', 'sw.product.detail.reviews'),
-                );
-            }
+            tabs.push(
+                createRouteTab('sw-product.detail.tabLayout', 'sw.product.detail.layout'),
+                createRouteTab('sw-product.detail.tabSeo', 'sw.product.detail.seo'),
+                createRouteTab('sw-product.detail.tabCrossSelling', 'sw.product.detail.crossSelling', {
+                    hasError: this.swProductDetailCrossSellingError,
+                }),
+                createRouteTab('sw-product.detail.tabReviews', 'sw.product.detail.reviews'),
+            );
 
             return tabs;
         },
@@ -262,8 +304,16 @@ export default {
                 return null;
             }
 
+            // @deprecated tag:v6.8.0 - Will be removed, a variant always leads back to the variant overview since the advanced mode was removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                return {
+                    name: this.deprecatedAdvanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                    params: { id: this.product.parentId },
+                };
+            }
+
             return {
-                name: this.advanceModeEnabled ? 'sw.product.detail.variants' : 'sw.product.detail.base',
+                name: 'sw.product.detail.variants',
                 params: { id: this.product.parentId },
             };
         },

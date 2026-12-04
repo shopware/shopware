@@ -28,6 +28,7 @@ data
   salesChannel: any
 
 computed
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   hasSelectedVisibilities: any
   isChild: any
   loading: any
@@ -37,7 +38,7 @@ computed
   productTagsError: any
   productVisibilityRepository: any
   salesChannelRepository: any
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
   closeAdvancedVisibility(): any

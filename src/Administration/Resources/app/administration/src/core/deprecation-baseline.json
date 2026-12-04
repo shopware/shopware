@@ -116,12 +116,24 @@
         ]
     },
     "sw-product-detail-base.productStates is deprecated. Will be removed, use `productType` instead.": {
+        "src/module/sw-product/component/sw-product-document-form/sw-product-document-form.spec/persistence.spec.ts": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/view/sw-product-detail-base/sw-product-detail-base.spec.js": [
+            "default",
+            "major"
+        ],
         "sw-product-detail-base": [
             "default",
             "major"
         ]
     },
     "sw-product-detail-specifications.productStates is deprecated. Will be removed, use `productType` instead.": {
+        "src/module/sw-product/view/sw-product-detail-specifications/sw-product-detail-specifications.spec.js": [
+            "default",
+            "major"
+        ],
         "sw-product-detail-specifications": [
             "default",
             "major"

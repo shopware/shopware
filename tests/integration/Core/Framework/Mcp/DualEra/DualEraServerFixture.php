@@ -77,10 +77,7 @@ final class DualEraServerFixture
     }
 
     /**
-     * Wires the bus like McpServerBuilderCompilerPass does on `auto`: on the builder, and as the publishing
-     * dispatcher of the registry, which the SDK requires before it announces `listChanged`. The capabilities
-     * the container's builder states are those of `legacy`, so they are stated again with `listChanged`. A
-     * clone, so the builder of the container stays as it is.
+     * Wires the bus like McpServerBuilderCompilerPass does on `auto`, on a clone of the container's builder.
      */
     private static function listeningServer(ContainerInterface $container, string $builderId, NotificationBusInterface $bus, ?float $subscriptionLifetime): Server
     {

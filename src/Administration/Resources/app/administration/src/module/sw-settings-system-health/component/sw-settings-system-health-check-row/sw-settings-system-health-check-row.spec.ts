@@ -44,7 +44,13 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
     });
 
     it('should show the registered component of the check', async () => {
-        const wrapper = await createWrapper({ name: 'AppUrlVerification', category: 'EXTERNAL', ttl: 3600, tags: [], result });
+        const wrapper = await createWrapper({
+            name: 'AppUrlVerification',
+            category: 'EXTERNAL',
+            ttl: 3600,
+            tags: [],
+            result,
+        });
 
         expect(wrapper.find('.own-view').exists()).toBe(true);
         expect(wrapper.find('.default-view').exists()).toBe(false);
@@ -79,7 +85,13 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
     });
 
     it('should name the tags of the check', async () => {
-        const wrapper = await createWrapper({ name: 'AppUrlVerification', category: 'EXTERNAL', tags: ['apps'], result });
+        const wrapper = await createWrapper({
+            name: 'AppUrlVerification',
+            category: 'EXTERNAL',
+            tags: ['apps'],
+            ttl: 3600,
+            result,
+        });
 
         expect(wrapper.find('.sw-settings-system-health-check-row__meta').text()).toContain(
             'sw-settings-system-health.check-row.tags',

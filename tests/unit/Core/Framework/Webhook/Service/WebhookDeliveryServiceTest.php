@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Webhook\Service;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Exception\InvalidArgumentException as DBALInvalidArgumentException;
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\AppLocaleProvider;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
@@ -658,6 +660,42 @@ class WebhookDeliveryServiceTest extends TestCase
         Feature::withFeatureEnabled('WEBHOOKS_REWORK', fn () => $this->createService()->deliver($message));
     }
 
+    #[DataProvider('failuresWithoutAResponse')]
+    public function testAFailureWithoutAResponseIsClassifiedByItsCause(\Exception $failure, ErrorClassification $classification, string $placement): void
+    {
+        [$message, $entry] = $this->prepareDelivery($failure);
+
+        $this->webhookHealthService->expects($this->once())->method('recordFailure')
+            ->with($message->getWebhookId(), $classification, $entry)
+            ->willReturn(EndpointState::Healthy);
+        $this->webhookOutboxStore->expects($this->once())->method($placement)->willReturn(true);
+        $this->logger->expects($this->never())->method('error');
+
+        Feature::withFeatureEnabled('WEBHOOKS_REWORK', fn () => $this->createService()->deliver($message));
+    }
+
+    /**
+     * @return iterable<string, array{\Exception, ErrorClassification, string}>
+     */
+    public static function failuresWithoutAResponse(): iterable
+    {
+        yield 'a request the HTTP rules refuse to send fails at once as a rejection' => [
+            AppException::appSystemRequestNotAllowed('App system request target is not allowed.'),
+            ErrorClassification::NonTransientAuth,
+            'markFailed',
+        ];
+        yield 'a network error is retried' => [
+            new ConnectException('Connection refused', new Request('POST', 'https://example.com/webhook')),
+            ErrorClassification::Transient,
+            'markPendingRetry',
+        ];
+        yield 'any other app error is retried' => [
+            AppException::noSourceSupports(),
+            ErrorClassification::Transient,
+            'markPendingRetry',
+        ];
+    }
+
     #[DataProvider('retryAfterCases')]
     public function testRetryAfterOnlyAffectsRateLimits(Response $response, int $expectedDelay): void
     {
@@ -681,7 +719,7 @@ class WebhookDeliveryServiceTest extends TestCase
         yield 'non-rate-limit uses the retry schedule' => [new Response(503, ['Retry-After' => '120']), 5];
     }
 
-    private function queueGuzzleResponse(Response $response): void
+    private function queueGuzzleResponse(Response|\Exception $response): void
     {
         $this->guzzleMock->append($response);
     }
@@ -689,7 +727,7 @@ class WebhookDeliveryServiceTest extends TestCase
     /**
      * @return array{WebhookEventMessage, OutboxEntry}
      */
-    private function prepareDelivery(Response $response, int $executionCount = 1): array
+    private function prepareDelivery(Response|\Exception $response, int $executionCount = 1): array
     {
         $message = $this->createMessage();
         $entry = new OutboxEntry(

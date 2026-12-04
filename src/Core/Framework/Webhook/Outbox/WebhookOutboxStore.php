@@ -24,7 +24,16 @@ use Shopware\Core\Framework\Webhook\Health\EndpointState;
 #[Package('framework')]
 class WebhookOutboxStore
 {
+    public const CANCEL_REASON_SUSPENDED = 'endpoint_suspended';
+
+    public const CANCEL_REASON_HELD_EXPIRED = 'held_backlog_expired';
+
     public const CANCEL_REASON_ORPHANED = 'webhook_deleted';
+
+    /**
+     * Held deliveries older than this are cancelled before they can be released.
+     */
+    public const HELD_GRACE_AGE_HOURS = 24;
 
     public function __construct(
         private readonly Connection $connection,
@@ -377,9 +386,9 @@ class WebhookOutboxStore
 
     /**
      * Resets RUNNING rows in the partition with `last_attempt_at` older than
-     * `$staleAfterSeconds` back to PENDING_RETRY, except for DEGRADED webhooks, whose rows are held again.
-     * Return value is the multi-table affected count of the PENDING_RETRY reset; assertions should check row
-     * state, not the count.
+     * `$staleAfterSeconds` back to PENDING_RETRY, except for DEGRADED webhooks, whose rows are held again, and
+     * SUSPENDED webhooks, whose rows are cancelled. Return value is the multi-table affected count of the
+     * PENDING_RETRY reset; assertions should check row state, not the count.
      */
     public function resetRunningForPartition(string $partitionKey, int $staleAfterSeconds): int
     {
@@ -408,7 +417,7 @@ class WebhookOutboxStore
                  JOIN webhook_health wh ON wh.webhook_id = d.webhook_id
                  WHERE d.partition_key = :pk AND d.delivery_status = :running
                    AND d.last_attempt_at <= :cutoff AND wh.endpoint_state IN (:states)',
-                [...$stale, 'states' => [EndpointState::Degraded->value]],
+                [...$stale, 'states' => [EndpointState::Degraded->value, EndpointState::Suspended->value]],
                 ['states' => ArrayParameterType::STRING]
             );
 
@@ -423,10 +432,12 @@ class WebhookOutboxStore
                 );
             }
 
-            $degradedIds = array_column(
-                array_filter($lockedStates, static fn (array $row): bool => $row['endpoint_state'] === EndpointState::Degraded->value),
+            $lockedIdsIn = static fn (EndpointState $state): array => array_column(
+                array_filter($lockedStates, static fn (array $row): bool => $row['endpoint_state'] === $state->value),
                 'webhook_id'
             );
+
+            $degradedIds = $lockedIdsIn(EndpointState::Degraded);
             if ($degradedIds !== []) {
                 $this->connection->executeStatement(
                     'UPDATE webhook_delivery d
@@ -447,6 +458,16 @@ class WebhookOutboxStore
                         'successStatus' => WebhookEventLogDefinition::STATUS_SUCCESS,
                         'failedStatus' => WebhookEventLogDefinition::STATUS_FAILED,
                     ],
+                    ['ids' => ArrayParameterType::BINARY]
+                );
+            }
+
+            $suspendedIds = $lockedIdsIn(EndpointState::Suspended);
+            if ($suspendedIds !== []) {
+                $this->cancelDeliveries(
+                    'd.partition_key = :pk AND d.delivery_status = :running AND d.last_attempt_at <= :cutoff AND d.webhook_id IN (:ids)',
+                    [...$stale, 'ids' => $suspendedIds],
+                    self::CANCEL_REASON_SUSPENDED,
                     ['ids' => ArrayParameterType::BINARY]
                 );
             }
@@ -495,11 +516,13 @@ class WebhookOutboxStore
     }
 
     /**
-     * Resumes the webhook's held rows. Updates both status mirrors atomically to preserve claim order. Runs in the
-     * caller's transaction.
+     * Cancels expired holds, then atomically resumes the rest to preserve claim order. Runs in the caller's
+     * transaction.
      */
     public function resumeHeldRows(string $webhookId): void
     {
+        $this->cancelAgedHeldRows($webhookId);
+
         $this->flipDeliveryStatus(
             'd.webhook_id = :id AND d.delivery_status = :paused',
             ['id' => Uuid::fromHexToBytes($webhookId), 'paused' => WebhookEventLogDefinition::STATUS_PAUSED],
@@ -508,12 +531,15 @@ class WebhookOutboxStore
     }
 
     /**
-     * The caller owns the transaction and health-row lock.
+     * Cancels expired holds, then releases the oldest remaining row as the only trial. Runs in the
+     * caller's transaction.
      *
      * @return int|null the released delivery row's id, or null when nothing was held
      */
-    public function releaseOneTrialLocked(string $webhookId): ?int
+    public function releaseOneTrial(string $webhookId): ?int
     {
+        $this->cancelAgedHeldRows($webhookId);
+
         $deliveryId = $this->connection->fetchOne(
             'SELECT d.id
              FROM webhook_delivery d
@@ -541,35 +567,71 @@ class WebhookOutboxStore
     }
 
     /**
+     * Keeps one claimable trial among the webhook's deliverable rows, or none if one is already running, and cancels
+     * the rest. A row whose event-log entry is already finished is never kept. Runs in the caller's transaction.
+     */
+    public function cancelSurplusDeliverableRows(string $webhookId): void
+    {
+        $id = Uuid::fromHexToBytes($webhookId);
+
+        $hasRunning = (bool) $this->connection->fetchOne(
+            'SELECT 1 FROM webhook_delivery d
+             JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+             WHERE d.webhook_id = :id AND d.delivery_status = :running
+               AND el.delivery_status NOT IN (:success, :failed)
+             LIMIT 1 FOR UPDATE',
+            [
+                'id' => $id,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+
+        $keepId = null;
+        if (!$hasRunning) {
+            $oldest = $this->connection->fetchOne(
+                'SELECT d.id FROM webhook_delivery d
+                 JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+                 WHERE d.webhook_id = :id AND d.delivery_status IN (:queued, :pendingRetry)
+                   AND el.delivery_status NOT IN (:success, :failed)
+                 ORDER BY d.id ASC LIMIT 1 FOR UPDATE',
+                [
+                    'id' => $id,
+                    'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                    'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                    'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                    'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+                ]
+            );
+            $keepId = $oldest === false ? null : (int) $oldest;
+        }
+
+        $keepClause = $keepId !== null ? ' AND d.id <> :keepId' : '';
+        $keepParam = $keepId !== null ? ['keepId' => $keepId] : [];
+
+        $this->cancelDeliveries(
+            'd.webhook_id = :id AND d.delivery_status IN (:queued, :pendingRetry)' . $keepClause,
+            [
+                'id' => $id,
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                ...$keepParam,
+            ],
+            self::CANCEL_REASON_SUSPENDED
+        );
+    }
+
+    /**
      * ON DELETE SET NULL leaves held rows unroutable; update and delete them atomically.
      */
     public function cancelOrphanedHeldRows(): void
     {
         RetryableTransaction::retryable($this->connection, function (): void {
-            $now = $this->clock->now();
-
-            $this->connection->executeStatement(
-                'UPDATE webhook_event_log el
-                 JOIN webhook_delivery d ON d.webhook_event_log_id = el.id
-                 SET el.delivery_status = :failed,
-                     el.failure_reason  = :reason,
-                     el.timestamp       = :ts
-                 WHERE d.webhook_id IS NULL
-                   AND d.delivery_status = :paused
-                   AND el.delivery_status NOT IN (:success, :failed)',
-                [
-                    'failed' => WebhookEventLogDefinition::STATUS_FAILED,
-                    'reason' => self::CANCEL_REASON_ORPHANED,
-                    'ts' => $now->getTimestamp(),
-                    'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
-                    'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
-                ]
-            );
-
-            $this->connection->executeStatement(
-                'DELETE FROM webhook_delivery
-                 WHERE webhook_id IS NULL AND delivery_status = :paused',
-                ['paused' => WebhookEventLogDefinition::STATUS_PAUSED]
+            $this->cancelDeliveries(
+                'd.webhook_id IS NULL AND d.delivery_status = :paused',
+                ['paused' => WebhookEventLogDefinition::STATUS_PAUSED],
+                self::CANCEL_REASON_ORPHANED
             );
         });
     }
@@ -723,6 +785,63 @@ class WebhookOutboxStore
                 'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
                 'failed' => WebhookEventLogDefinition::STATUS_FAILED,
             ]
+        );
+    }
+
+    /**
+     * Cancels the webhook's held rows older than the grace window, in the caller's transaction.
+     */
+    private function cancelAgedHeldRows(string $webhookId): void
+    {
+        $now = $this->clock->now();
+        $cutoff = $now
+            ->modify(\sprintf('-%d hours', self::HELD_GRACE_AGE_HOURS))
+            ->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $id = Uuid::fromHexToBytes($webhookId);
+
+        $this->cancelDeliveries(
+            'd.webhook_id = :id AND d.delivery_status = :paused AND d.created_at < :cutoff',
+            [
+                'id' => $id,
+                'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                'cutoff' => $cutoff,
+            ],
+            self::CANCEL_REASON_HELD_EXPIRED
+        );
+    }
+
+    /**
+     * Cancels the deliveries matching $deliveryPredicate: their event-log rows become FAILED with
+     * $reason and keep their payload so a replay can pick them up, then the delivery rows go.
+     *
+     * @param array<string, mixed> $params parameters referenced by $deliveryPredicate
+     * @param array<string, ArrayParameterType> $types parameter types for $params
+     */
+    private function cancelDeliveries(string $deliveryPredicate, array $params, string $reason, array $types = []): void
+    {
+        $this->connection->executeStatement(
+            \sprintf(
+                'UPDATE webhook_event_log el
+                 JOIN webhook_delivery d ON d.webhook_event_log_id = el.id
+                 SET el.delivery_status = :failed, el.failure_reason = :reason, el.timestamp = :ts
+                 WHERE %s
+                   AND el.delivery_status NOT IN (:success, :failed)',
+                $deliveryPredicate
+            ),
+            [
+                ...$params,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+                'reason' => $reason,
+                'ts' => $this->clock->now()->getTimestamp(),
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+            ],
+            $types
+        );
+
+        $this->connection->executeStatement(
+            \sprintf('DELETE d FROM webhook_delivery d WHERE %s', $deliveryPredicate),
+            $params,
+            $types
         );
     }
 

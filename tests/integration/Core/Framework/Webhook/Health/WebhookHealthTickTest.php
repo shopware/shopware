@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Webhook\Health;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
@@ -388,6 +389,110 @@ class WebhookHealthTickTest extends TestCase
             'SELECT failure_reason FROM webhook_event_log WHERE id = :id',
             ['id' => $this->ids->getBytes('evt-orphaned')]
         ));
+    }
+
+    public function testTickCancelsAHeldRowAgedPastTheGraceWindowAndReleasesTheNextOldest(): void
+    {
+        $this->seedWebhook('wh-1');
+        $this->seedHealth('wh-1', EndpointState::Degraded, cooldownUntil: self::storageTime('-1 hour'), ctf: 5);
+        $this->createDelivery('evt-old', 'wh-1', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->createDelivery('evt-fresh', 'wh-1', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->ageDeliveryRow('evt-old', '-25 hours');
+        $this->ageDeliveryRow('evt-fresh', '-23 hours');
+
+        $this->service->tick();
+
+        $this->assertDeliveryDeleted('evt-old');
+        $this->assertEventLogStatus('evt-old', WebhookEventLogDefinition::STATUS_FAILED);
+        $this->assertFailureReason('evt-old', WebhookOutboxStore::CANCEL_REASON_HELD_EXPIRED);
+
+        $this->assertDeliveryStatus('evt-fresh', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        $this->assertEventLogStatus('evt-fresh', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+    }
+
+    public function testTickReleasesASuspendedWebhooksOldestHeldRowButNeverIdlePromotesIt(): void
+    {
+        $suspendedSince = self::storageTime('-1 day');
+        $this->seedWebhook('wh-held', active: false, errorCount: 3);
+        $this->seedHealth('wh-held', EndpointState::Suspended, cooldownUntil: self::storageTime('-1 hour'), cnf: 3, suspendedSince: $suspendedSince);
+        $this->createDelivery('evt-oldest', 'wh-held', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->createDelivery('evt-younger', 'wh-held', WebhookEventLogDefinition::STATUS_PAUSED);
+
+        $this->seedWebhook('wh-idle', active: false, errorCount: 3);
+        $this->seedHealth('wh-idle', EndpointState::Suspended, cooldownUntil: self::storageTime('-1 hour'), cnf: 3, suspendedSince: $suspendedSince);
+
+        $this->service->tick();
+
+        $this->assertDeliveryStatus('evt-oldest', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        $this->assertEventLogStatus('evt-oldest', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+        $this->assertNextRetryAtIsNow('evt-oldest');
+        $this->assertDeliveryStatus('evt-younger', WebhookEventLogDefinition::STATUS_PAUSED);
+        $this->assertState('wh-held', EndpointState::Suspended);
+        static::assertSame(0, $this->fetchCycle('wh-held'));
+
+        $this->assertState('wh-idle', EndpointState::Suspended);
+        static::assertNotNull($this->fetchHealthColumn('wh-idle', 'suspended_since'));
+    }
+
+    public function testTickCancelsClaimableRowsBeyondTheOldestOnASuspendedWebhook(): void
+    {
+        $this->seedWebhook('wh-1', active: false, errorCount: 3);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-1 day'));
+        $this->createDelivery('evt-oldest', 'wh-1', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->createDelivery('evt-surplus', 'wh-1', WebhookEventLogDefinition::STATUS_PENDING_RETRY);
+
+        $this->service->tick();
+
+        $this->assertDeliveryStatus('evt-oldest', WebhookEventLogDefinition::STATUS_QUEUED);
+
+        $this->assertDeliveryDeleted('evt-surplus');
+        $this->assertEventLogStatus('evt-surplus', WebhookEventLogDefinition::STATUS_FAILED);
+        $this->assertFailureReason('evt-surplus', WebhookOutboxStore::CANCEL_REASON_SUSPENDED);
+    }
+
+    public function testTickKeepsTheOldestUnfinishedRowAsTheTrialOnASuspendedWebhook(): void
+    {
+        $this->seedWebhook('wh-1', active: false, errorCount: 3);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-1 day'));
+        $this->createDelivery('evt-done', 'wh-1', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->connection->executeStatement(
+            'UPDATE webhook_event_log SET delivery_status = :status WHERE id = :id',
+            ['status' => WebhookEventLogDefinition::STATUS_SUCCESS, 'id' => $this->ids->getBytes('evt-done')]
+        );
+        $this->createDelivery('evt-real', 'wh-1', WebhookEventLogDefinition::STATUS_QUEUED);
+
+        $this->service->tick();
+
+        $this->assertDeliveryStatus('evt-real', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->assertEventLogStatus('evt-real', WebhookEventLogDefinition::STATUS_QUEUED);
+        $this->assertEventLogStatus('evt-done', WebhookEventLogDefinition::STATUS_SUCCESS);
+    }
+
+    public function testTickCancelsAllClaimableRowsWhenARunningRowExistsOnASuspendedWebhook(): void
+    {
+        $this->seedWebhook('wh-1', active: false, errorCount: 3);
+        $this->seedHealth('wh-1', EndpointState::Suspended, cooldownUntil: self::storageTime('+1 hour'), cnf: 3, suspendedSince: self::storageTime('-1 day'));
+        $this->createDelivery('evt-running', 'wh-1', WebhookEventLogDefinition::STATUS_RUNNING, previousAttempts: 1, lastAttemptAt: self::storageTime('now'));
+        $this->createDelivery('evt-claimable', 'wh-1', WebhookEventLogDefinition::STATUS_QUEUED);
+
+        $this->service->tick();
+
+        $this->assertDeliveryStatus('evt-running', WebhookEventLogDefinition::STATUS_RUNNING);
+
+        $this->assertDeliveryDeleted('evt-claimable');
+        $this->assertEventLogStatus('evt-claimable', WebhookEventLogDefinition::STATUS_FAILED);
+        $this->assertFailureReason('evt-claimable', WebhookOutboxStore::CANCEL_REASON_SUSPENDED);
+    }
+
+    private function ageDeliveryRow(string $eventKey, string $modifier): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE webhook_delivery SET created_at = :createdAt WHERE webhook_event_log_id = :id',
+            [
+                'createdAt' => (new \DateTimeImmutable($modifier))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'id' => $this->ids->getBytes($eventKey),
+            ]
+        );
     }
 
     private function assertNextRetryAtIsNow(string $eventKey): void

@@ -53,7 +53,12 @@ class WebhookHealthService
             return WebhookDispatchDecision::Skip;
         }
 
-        return WebhookDispatchDecision::Hold;
+        if ($row->state === EndpointState::Degraded) {
+            return WebhookDispatchDecision::Hold;
+        }
+
+        // SUSPENDED delivers only a due trial; every other event is shed.
+        return $this->admitIncidentTrial($webhookId, $row);
     }
 
     /**
@@ -76,11 +81,10 @@ class WebhookHealthService
             return;
         }
 
-        // Any 2xx clears both failure streaks; DEGRADED → HEALTHY also resumes the held backlog.
         $this->transition(
             $webhookId,
             // The ownership lock is only safe to take after the health row's, never before.
-            fn (HealthRow $row): ?HealthRow => $entry === null || $this->outboxStore->ownsRunningAttempt($entry) ? $row->toHealthy(keepStreaks: false) : null,
+            fn (HealthRow $row): ?HealthRow => $entry === null || $this->outboxStore->ownsRunningAttempt($entry) ? $this->decideSuccess($row) : null,
         );
     }
 
@@ -101,12 +105,12 @@ class WebhookHealthService
     public function recordFailure(string $webhookId, ErrorClassification $classification, OutboxEntry $entry): ?EndpointState
     {
         // A payload-specific failure is this message's problem, not the endpoint's.
-        if (!$classification->isTransient()) {
+        if ($classification === ErrorClassification::NonTransientPayload) {
             return $this->fetchRow($webhookId)->state ?? EndpointState::Healthy;
         }
 
         $stale = false;
-        $change = $this->transition($webhookId, function (HealthRow $row) use ($entry, &$stale): ?HealthRow {
+        $change = $this->transition($webhookId, function (HealthRow $row) use ($classification, $entry, &$stale): ?HealthRow {
             // Must stay first: the ownership lock is only safe to take after the health row's, never before.
             if (!$this->outboxStore->ownsRunningAttempt($entry)) {
                 $stale = true;
@@ -114,7 +118,7 @@ class WebhookHealthService
                 return null;
             }
 
-            return $this->decideTransientFailure($row, $row->trialDeliveryId === $entry->sequence);
+            return $this->decideFailure($row, $classification, $row->trialDeliveryId === $entry->sequence);
         });
 
         if ($stale) {
@@ -131,7 +135,7 @@ class WebhookHealthService
     public function releaseNextTrialAfter(string $webhookId, OutboxEntry $entry): void
     {
         $this->transition($webhookId, function (HealthRow $row) use ($webhookId, $entry): ?HealthRow {
-            if ($row->state !== EndpointState::Degraded || $row->trialDeliveryId !== $entry->sequence) {
+            if (!\in_array($row->state, [EndpointState::Degraded, EndpointState::Suspended], true) || $row->trialDeliveryId !== $entry->sequence) {
                 return null;
             }
 
@@ -139,7 +143,7 @@ class WebhookHealthService
                 return null;
             }
 
-            $released = $this->outboxStore->releaseOneTrialLocked($webhookId);
+            $released = $this->outboxStore->releaseOneTrial($webhookId);
             if ($released === null) {
                 return null;
             }
@@ -160,6 +164,12 @@ class WebhookHealthService
     {
         $succeeded = $this->runTickJob('due releases', fn () => $this->runDueReleases());
 
+        $succeeded = $this->runTickJob('surplus in-flight rows', function (): void {
+            foreach ($this->findSuspendedWebhookIdsWithClaimableRows() as $webhookId) {
+                $this->cancelSurplusInFlightRows($webhookId);
+            }
+        }) && $succeeded;
+
         $succeeded = $this->runTickJob('stranded holds', function (): void {
             foreach ($this->findWebhookIdsWithStrandedHolds() as $webhookId) {
                 $this->resumeDeliveriesForWebhook($webhookId);
@@ -177,7 +187,7 @@ class WebhookHealthService
                 'SELECT endpoint_state FROM webhook_health WHERE webhook_id = :id FOR UPDATE',
                 ['id' => Uuid::fromHexToBytes($webhookId)]
             );
-            if ($state !== EndpointState::Degraded->value) {
+            if ($state !== EndpointState::Degraded->value && $state !== EndpointState::Suspended->value) {
                 return;
             }
 
@@ -201,6 +211,26 @@ class WebhookHealthService
     }
 
     /**
+     * Keeps one claimable trial for a SUSPENDED webhook, or none if one is already running.
+     */
+    public function cancelSurplusInFlightRows(string $webhookId): void
+    {
+        RetryableTransaction::retryable($this->connection, function () use ($webhookId): void {
+            $state = $this->connection->fetchOne(
+                'SELECT endpoint_state FROM webhook_health WHERE webhook_id = :id FOR UPDATE',
+                ['id' => Uuid::fromHexToBytes($webhookId)]
+            );
+            if ($state !== EndpointState::Suspended->value) {
+                return;
+            }
+
+            $this->outboxStore->cancelSurplusDeliverableRows($webhookId);
+        });
+    }
+
+    /**
+     * Finds holds stranded by a recovery race; orphaned rows are handled separately.
+     *
      * @return list<string> webhook ids (hex)
      */
     public function findWebhookIdsWithStrandedHolds(): array
@@ -256,31 +286,154 @@ class WebhookHealthService
         );
     }
 
-    private function decideTransientFailure(HealthRow $row, bool $isReleasedTrial): ?HealthRow
+    /**
+     * A 2xx climbs exactly one state: SUSPENDED → DEGRADED keeps the incident clock and restarts the
+     * ladder at tier 0; DEGRADED → HEALTHY ends the incident and resumes the held backlog.
+     */
+    private function decideSuccess(HealthRow $row): HealthRow
+    {
+        if ($row->state !== EndpointState::Suspended) {
+            return $row->toHealthy(keepStreaks: false);
+        }
+
+        $next = clone $row;
+        $next->state = EndpointState::Degraded;
+        $next->consecutiveTransientFailures = 0;
+        $next->consecutiveNonTransientFailures = 0;
+        $next->degradedCycleCount = 0;
+        $next->cooldownUntil = $this->cooldownAt(0);
+
+        return $next;
+    }
+
+    private function decideFailure(HealthRow $row, ErrorClassification $classification, bool $isReleasedTrial): ?HealthRow
     {
         $next = clone $row;
 
-        if ($row->state === EndpointState::Degraded) {
-            // Only the row the tick released as the trial moves the ladder. Any other result is a straggler,
-            // or a trial admitted from new traffic, which was already charged when it was admitted.
-            if (!$isReleasedTrial) {
-                return null;
+        // The auth streak is independent of the trial ladder and counts on every delivery.
+        if ($classification === ErrorClassification::NonTransientAuth) {
+            ++$next->consecutiveNonTransientFailures;
+        }
+        $trips = $classification === ErrorClassification::NonTransientEndpoint
+            || ($classification === ErrorClassification::NonTransientAuth && $next->consecutiveNonTransientFailures >= $this->config->nonTransientThreshold);
+
+        if ($row->state === EndpointState::Healthy) {
+            if ($trips) {
+                return $this->suspend($next, entryTier: 0);
             }
 
-            $next->degradedCycleCount = min($row->degradedCycleCount + 1, $this->topTier());
-            $next->cooldownUntil = $this->cooldownAt($next->degradedCycleCount);
+            if ($classification->isTransient()) {
+                ++$next->consecutiveTransientFailures;
+                if ($next->consecutiveTransientFailures >= $this->config->degradedThreshold) {
+                    $next->state = EndpointState::Degraded;
+                    $next->degradedCycleCount = 0;
+                    $next->cooldownUntil = $this->cooldownAt(0);
+                }
+            }
 
             return $next;
         }
 
-        ++$next->consecutiveTransientFailures;
-        if ($next->consecutiveTransientFailures >= $this->config->degradedThreshold) {
-            $next->state = EndpointState::Degraded;
-            $next->degradedCycleCount = 0;
-            $next->cooldownUntil = $this->cooldownAt(0);
+        if ($trips && $row->state === EndpointState::Degraded) {
+            return $this->suspend($next, entryTier: 0);
         }
 
+        // Only the row the tick released as the trial moves the ladder. Any other result is a straggler,
+        // or a trial admitted from new traffic, which was already charged when it was admitted.
+        if (!$isReleasedTrial) {
+            return $classification === ErrorClassification::NonTransientAuth ? $next : null;
+        }
+
+        $nextTier = $row->degradedCycleCount + 1;
+        if ($row->state === EndpointState::Degraded && $nextTier > $this->topTier()) {
+            // The DEGRADED budget is the schedule's length; an exhausted ladder keeps backing off at the top tier.
+            return $this->suspend($next, entryTier: $this->topTier());
+        }
+
+        $next->degradedCycleCount = min($nextTier, $this->topTier());
+        $next->cooldownUntil = $this->cooldownAt($next->degradedCycleCount);
+
         return $next;
+    }
+
+    /**
+     * `suspended_since` is written once per incident and survives a re-suspension.
+     */
+    private function suspend(HealthRow $next, int $entryTier): HealthRow
+    {
+        $next->state = EndpointState::Suspended;
+        $next->suspendedSince ??= $this->now();
+        $next->degradedCycleCount = $entryTier;
+        $next->cooldownUntil = $this->cooldownAt($entryTier);
+
+        return $next;
+    }
+
+    /**
+     * Admits one natural-traffic trial with one guarded UPDATE instead of a locked read. The re-arm succeeds
+     * only while the cooldown has elapsed, the ladder is where the caller saw it, and no row of this webhook
+     * is held or in flight, so exactly one caller per burst is admitted. A row whose event-log entry is already
+     * finished counts as neither. The NOT EXISTS read takes shared locks on this webhook's delivery index entries
+     * and their event-log rows: an admission waits for an open insert of the same webhook to finish.
+     */
+    private function admitIncidentTrial(string $webhookId, HealthRow $row): WebhookDispatchDecision
+    {
+        $now = $this->now();
+        if (!$row->cooldownElapsed($now)) {
+            return WebhookDispatchDecision::Skip;
+        }
+
+        $tier = min($row->degradedCycleCount + 1, $this->topTier());
+
+        $admitted = (int) $this->connection->executeStatement(
+            'UPDATE webhook_health
+             SET degraded_cycle_count = :tier, cooldown_until = :cooldown, updated_at = :now
+             WHERE webhook_id = :id
+               AND endpoint_state = :state
+               AND degraded_cycle_count = :seenTier
+               AND (cooldown_until IS NULL OR cooldown_until <= :now)
+               AND NOT EXISTS (
+                   SELECT 1 FROM webhook_delivery d
+                   JOIN webhook_event_log el ON el.id = d.webhook_event_log_id
+                   WHERE d.webhook_id = :id AND d.delivery_status IN (:paused, :queued, :pendingRetry, :running)
+                     AND el.delivery_status NOT IN (:success, :failed)
+               )',
+            [
+                'tier' => $tier,
+                'cooldown' => $this->cooldownAt($tier),
+                'now' => $now,
+                'id' => Uuid::fromHexToBytes($webhookId),
+                'state' => $row->state->value,
+                'seenTier' => $row->degradedCycleCount,
+                'paused' => WebhookEventLogDefinition::STATUS_PAUSED,
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+                'running' => WebhookEventLogDefinition::STATUS_RUNNING,
+                'success' => WebhookEventLogDefinition::STATUS_SUCCESS,
+                'failed' => WebhookEventLogDefinition::STATUS_FAILED,
+            ]
+        );
+
+        return $admitted > 0 ? WebhookDispatchDecision::Deliver : WebhookDispatchDecision::Skip;
+    }
+
+    /**
+     * @return list<string> webhook ids (hex)
+     */
+    private function findSuspendedWebhookIdsWithClaimableRows(): array
+    {
+        /** @var list<string> */
+        return $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT LOWER(HEX(d.webhook_id))
+             FROM webhook_delivery d
+             JOIN webhook_health wh ON wh.webhook_id = d.webhook_id
+             WHERE wh.endpoint_state = :suspended AND d.delivery_status IN (:queued, :pendingRetry)',
+            [
+                'suspended' => EndpointState::Suspended->value,
+                'queued' => WebhookEventLogDefinition::STATUS_QUEUED,
+                'pendingRetry' => WebhookEventLogDefinition::STATUS_PENDING_RETRY,
+            ]
+        );
     }
 
     /**
@@ -307,17 +460,18 @@ class WebhookHealthService
         $candidates = $this->connection->fetchFirstColumn(
             'SELECT LOWER(HEX(webhook_id))
              FROM webhook_health
-             WHERE endpoint_state = :degraded
+             WHERE endpoint_state IN (:degraded, :suspended)
                AND (cooldown_until IS NULL OR cooldown_until <= :now)',
             [
                 'now' => $now,
                 'degraded' => EndpointState::Degraded->value,
+                'suspended' => EndpointState::Suspended->value,
             ]
         );
 
         foreach ($candidates as $webhookId) {
             $this->transition($webhookId, function (HealthRow $row) use ($webhookId, $now): ?HealthRow {
-                if ($row->state !== EndpointState::Degraded || !$row->cooldownElapsed($now)) {
+                if ($row->state === EndpointState::Healthy || !$row->cooldownElapsed($now)) {
                     return null;
                 }
 
@@ -328,12 +482,17 @@ class WebhookHealthService
 
                 // A row whose retry is hours away would block every trial until then, so it becomes the trial now.
                 $released = $this->outboxStore->pullForwardOldestWaitingRow($webhookId)
-                    ?? $this->outboxStore->releaseOneTrialLocked($webhookId);
+                    ?? $this->outboxStore->releaseOneTrial($webhookId);
                 if ($released !== null) {
                     $next = clone $row;
                     $next->trialDeliveryId = $released;
 
                     return $next;
+                }
+
+                // SUSPENDED never idle-promotes; the gate admits its next natural event instead.
+                if ($row->state === EndpointState::Suspended) {
+                    return null;
                 }
 
                 // Nothing held, nothing in flight: idle promotion. Unproven streaks stay.
@@ -406,11 +565,21 @@ class WebhookHealthService
         // The pause runs after the commit on purpose. The new state must be visible to the gate before a
         // long flip starts, and the flip must not hold the webhook row: every new event's insert reads that
         // row under a lock.
-        if ($change->to->state === EndpointState::Degraded) {
+        if ($this->entersHold($change->from->state, $change->to->state)) {
             $this->pauseDeliveriesForWebhook($webhookId);
         }
 
         return $change;
+    }
+
+    /**
+     * The claimable backlog is held when an incident starts or deepens; SUSPENDED → DEGRADED keeps it held as is.
+     */
+    private function entersHold(EndpointState $from, EndpointState $to): bool
+    {
+        return $from !== $to
+            && $to !== EndpointState::Healthy
+            && $from !== EndpointState::Suspended;
     }
 
     private function fetchRow(string $webhookId, bool $forUpdate = false): ?HealthRow
@@ -470,9 +639,9 @@ class WebhookHealthService
         return \count($this->config->cooldownScheduleSeconds) - 1;
     }
 
-    private function cooldownAt(int $index): string
+    private function cooldownAt(int $tier): string
     {
-        $seconds = $this->config->cooldownScheduleSeconds[min($index, $this->topTier())];
+        $seconds = $this->config->cooldownScheduleSeconds[min($tier, $this->topTier())];
 
         return $this->clock->now()
             ->modify(\sprintf('+%d seconds', $seconds))

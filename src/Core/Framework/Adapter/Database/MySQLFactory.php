@@ -161,20 +161,25 @@ class MySQLFactory
             }
 
             $parameters['primary'] = $parameters;
-            unset($parameters['primary']['wrapperClass'], $parameters['primary']['primary'], $parameters['primary']['replica'], $parameters['primary']['keepReplica']);
+            unset($parameters['primary']['wrapperClass'], $parameters['primary']['primary'], $parameters['primary']['replica'], $parameters['primary']['keepReplica'], $parameters['primary']['sid']);
 
-            $parameters['replica'] = [];
+            $replicas = [];
             $dsnParser = new DsnParser(['mysql' => 'pdo_mysql']);
 
-            for ($i = 0; $replicaUrl = (string) EnvironmentHelper::getVariable('DATABASE_REPLICA_' . $i . '_URL'); ++$i) {
+            $i = 0;
+            do {
                 $replicaParams = self::parseDsn($dsnParser, $replicaUrl);
-                unset($replicaParams['primary'], $replicaParams['replica'], $replicaParams['keepReplica']);
+                unset($replicaParams['primary'], $replicaParams['replica'], $replicaParams['keepReplica'], $replicaParams['sid']);
 
-                $parameters['replica'][$i] = array_merge([
-                    'charset' => $parameters['charset'],
-                ], $replicaParams);
-                $parameters['replica'][$i]['driverOptions'] = $parameters['driverOptions'] + ($replicaParams['driverOptions'] ?? []);
-            }
+                $replicaParams['charset'] ??= $parameters['charset'];
+                $replicaParams['driverOptions'] = $parameters['driverOptions'] + ($replicaParams['driverOptions'] ?? []);
+                $replicas[] = $replicaParams;
+
+                ++$i;
+                $replicaUrl = (string) EnvironmentHelper::getVariable('DATABASE_REPLICA_' . $i . '_URL');
+            } while ($replicaUrl !== '');
+
+            $parameters['replica'] = $replicas;
         }
 
         return $parameters;

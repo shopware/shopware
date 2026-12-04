@@ -4496,6 +4496,7 @@
                 "sw_customer_card_slot_actions",
                 "sw_customer_card_slot_default",
                 "sw_customer_card_slot_metadata_additional",
+                "sw_customer_card_vat_id_warning",
                 "sw_customer_card_vat_ids",
                 "sw_custsomer_card_metadata_customer_name_label"
             ]
@@ -16902,6 +16903,10 @@
         "customerValidationService": {
             "file": "core/service/api/customer-validation.api.service",
             "visibility": "public"
+        },
+        "customerVatIdService": {
+            "file": "app/service/customer-vat-id.service",
+            "visibility": "private"
         },
         "documentService": {
             "file": "core/service/api/document.api.service",

@@ -8,12 +8,26 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final readonly class StoredResult
+final readonly class StoredResult implements \JsonSerializable
 {
     public function __construct(
         public Result $result,
         public \DateTimeImmutable $checkedAt,
     ) {
+    }
+
+    /**
+     * @return array{status: string, healthy: ?bool, message: string, extra: mixed[], checkedAt: string}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'status' => $this->result->status->value,
+            'healthy' => $this->result->healthy,
+            'message' => $this->result->message,
+            'extra' => $this->result->extra,
+            'checkedAt' => $this->checkedAt->format(\DATE_ATOM),
+        ];
     }
 
     /**

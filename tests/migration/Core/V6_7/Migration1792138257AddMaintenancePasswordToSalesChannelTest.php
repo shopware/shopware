@@ -33,7 +33,7 @@ class Migration1792138257AddMaintenancePasswordToSalesChannelTest extends TestCa
     #[After]
     public function restoreColumn(): void
     {
-        // make sure the new column exists again for the remaining test suite
+        // make sure the new columns exist again for the remaining test suite
         $this->migration->update($this->connection);
     }
 
@@ -42,25 +42,27 @@ class Migration1792138257AddMaintenancePasswordToSalesChannelTest extends TestCa
         static::assertSame(1792138257, $this->migration->getCreationTimestamp());
     }
 
-    public function testMigrationAddsColumn(): void
+    public function testMigrationAddsColumns(): void
     {
         $this->rollback();
 
         static::assertFalse(TableHelper::columnExists($this->connection, 'sales_channel', 'maintenance_password'));
+        static::assertFalse(TableHelper::columnExists($this->connection, 'sales_channel', 'maintenance_password_generation'));
 
         // running twice must be idempotent
         $this->migration->update($this->connection);
         $this->migration->update($this->connection);
 
         static::assertTrue(TableHelper::columnExists($this->connection, 'sales_channel', 'maintenance_password'));
+        static::assertTrue(TableHelper::columnExists($this->connection, 'sales_channel', 'maintenance_password_generation'));
     }
 
     private function rollback(): void
     {
-        if (TableHelper::columnExists($this->connection, 'sales_channel', 'maintenance_password')) {
-            $this->connection->executeStatement(<<<'SQL'
-                ALTER TABLE `sales_channel` DROP COLUMN `maintenance_password`
-            SQL);
+        foreach (['maintenance_password', 'maintenance_password_generation'] as $column) {
+            if (TableHelper::columnExists($this->connection, 'sales_channel', $column)) {
+                $this->connection->executeStatement(\sprintf('ALTER TABLE `sales_channel` DROP COLUMN `%s`', $column));
+            }
         }
     }
 }

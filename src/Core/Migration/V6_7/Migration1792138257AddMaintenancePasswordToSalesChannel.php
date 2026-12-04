@@ -23,5 +23,6 @@ class Migration1792138257AddMaintenancePasswordToSalesChannel extends MigrationS
     public function update(Connection $connection): void
     {
         $this->addColumn($connection, 'sales_channel', 'maintenance_password', 'VARCHAR(255)');
+        $this->addColumn($connection, 'sales_channel', 'maintenance_password_generation', 'VARCHAR(32)');
     }
 }

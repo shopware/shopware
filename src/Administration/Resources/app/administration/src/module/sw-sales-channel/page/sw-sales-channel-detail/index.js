@@ -26,7 +26,12 @@ const REQUIRED_BASE_FIELDS = [
 const REQUIRED_PRODUCT_EXPORT_FIELDS = ['name'];
 
 const MIN_MAINTENANCE_PASSWORD_LENGTH = 12;
-const MAX_MAINTENANCE_PASSWORD_LENGTH = 4096;
+const MAX_MAINTENANCE_PASSWORD_BYTES = 72;
+
+const MAINTENANCE_PASSWORD_SAVE_ERROR_SNIPPETS = new Map([
+    ['SYSTEM__MAINTENANCE_PASSWORD_INVALID_LENGTH', 'sw-sales-channel.detail.maintenancePasswordInvalidLength'],
+    ['FRAMEWORK__MISSING_PRIVILEGE_ERROR', 'sw-sales-channel.detail.maintenancePasswordSaveErrorMissingPrivilege'],
+]);
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -39,6 +44,7 @@ export default {
         'acl',
         'feature',
         'customFieldDataProviderService',
+        'salesChannelService',
     ],
 
     provide() {
@@ -620,8 +626,6 @@ export default {
         },
 
         async saveSalesChannel() {
-            this.isLoading = true;
-            this.isSaveSuccessful = false;
             const analyticsId = this.prepareSaveData();
 
             try {
@@ -630,8 +634,6 @@ export default {
                 if (analyticsId && !this.salesChannel?.analytics?.trackingId) {
                     await this.salesChannelAnalyticsRepository.delete(analyticsId, Context.api);
                 }
-
-                this.isSaveSuccessful = true;
 
                 Shopware.Utils.EventBus.emit('sw-sales-channel-detail-sales-channel-change');
             } catch (_error) {
@@ -645,14 +647,52 @@ export default {
                     ),
                 });
 
-                this.isLoading = false;
-
                 return false;
             }
 
-            this.isLoading = false;
-
             return true;
+        },
+
+        /**
+         * Saves the sales channel, its export config and the maintenance password.
+         * A new password is stored before the sales channel, because it has no effect until the maintenance mode is
+         * active. Enabling the maintenance mode together with a failing password request would otherwise lock out
+         * everybody. Removing the password happens after the sales channel was saved for the same reason.
+         */
+        async saveAll() {
+            const maintenancePassword = this.getMaintenancePasswordToSave();
+            // a new sales channel does not exist before its first save
+            const savePasswordFirst =
+                typeof maintenancePassword === 'string' &&
+                maintenancePassword !== '' &&
+                this.salesChannel?.isNew?.() !== true;
+
+            if (savePasswordFirst && !(await this.saveMaintenancePassword(maintenancePassword))) {
+                return false;
+            }
+
+            if (!(await this.saveSalesChannel())) {
+                return false;
+            }
+
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                let configSaving;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    configSaving = this.saveAgenticCommerceExportConfig();
+                });
+
+                if (!(await configSaving)) {
+                    return false;
+                }
+            }
+
+            if (savePasswordFirst || maintenancePassword === null) {
+                return true;
+            }
+
+            return this.saveMaintenancePassword(maintenancePassword);
         },
 
         async onSave() {
@@ -672,31 +712,18 @@ export default {
                 }
             }
 
-            const saveSuccessful = await this.saveSalesChannel();
+            this.isLoading = true;
+            this.isSaveSuccessful = false;
+
+            const saveSuccessful = await this.saveAll();
+
+            this.isLoading = false;
 
             if (!saveSuccessful) {
                 return;
             }
 
-            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
-            if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
-                let configSaving;
-                Shopware.Feature.silence('V6_8_0_0', () => {
-                    configSaving = this.saveAgenticCommerceExportConfig();
-                });
-
-                if (!(await configSaving)) {
-                    return;
-                }
-            }
-
-            const maintenancePasswordSaveSuccessful = await this.saveMaintenancePassword();
-
-            if (!maintenancePasswordSaveSuccessful) {
-                return;
-            }
-
+            this.isSaveSuccessful = true;
             this.loadEntityData();
         },
 
@@ -709,25 +736,33 @@ export default {
             };
         },
 
-        getMaintenancePasswordUrl() {
-            return `/_action/sales-channel/${this.salesChannel.id}/maintenance-password`;
+        onUpdateMaintenancePassword(maintenancePassword) {
+            this.maintenancePassword = maintenancePassword;
         },
 
         async loadMaintenancePasswordStatus() {
             this.maintenancePassword = this.getDefaultMaintenancePassword();
 
-            if (!this.salesChannel?.id) {
+            const salesChannelId = this.salesChannel?.id;
+            if (!salesChannelId) {
                 return;
             }
 
             try {
-                const { data } = await this.salesChannelRepository.httpClient.get(this.getMaintenancePasswordUrl(), {
-                    headers: this.salesChannelRepository.buildHeaders(),
-                });
+                const { isSet } = await this.salesChannelService.getMaintenancePasswordStatus(salesChannelId);
 
-                this.maintenancePassword.isSet = data?.isSet === true;
+                // the page is reused for another sales channel, while the request was running
+                if (this.salesChannel?.id !== salesChannelId) {
+                    return;
+                }
+
+                this.maintenancePassword.isSet = isSet === true;
                 this.maintenancePassword.isEnabled = this.maintenancePassword.isSet;
             } catch (_error) {
+                if (this.salesChannel?.id !== salesChannelId) {
+                    return;
+                }
+
                 this.createNotificationError({
                     message: this.$t('sw-sales-channel.detail.maintenancePasswordLoadError'),
                 });
@@ -751,14 +786,16 @@ export default {
                 this.maintenancePassword.error = new ShopwareError({ code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3' });
             } else {
                 const passwordLength = [...value].length;
+                // bcrypt uses only the first 72 bytes of the UTF-8 encoded password
+                const passwordBytes = new Blob([value]).size;
 
-                if (passwordLength >= MIN_MAINTENANCE_PASSWORD_LENGTH && passwordLength <= MAX_MAINTENANCE_PASSWORD_LENGTH) {
+                if (passwordLength >= MIN_MAINTENANCE_PASSWORD_LENGTH && passwordBytes <= MAX_MAINTENANCE_PASSWORD_BYTES) {
                     return true;
                 }
 
                 this.maintenancePassword.error = new ShopwareError({
                     code: 'SYSTEM__MAINTENANCE_PASSWORD_INVALID_LENGTH',
-                    detail: this.$t('sw-sales-channel.detail.maintenancePasswordMinLength'),
+                    detail: this.$t('sw-sales-channel.detail.maintenancePasswordInvalidLength'),
                 });
             }
 
@@ -780,29 +817,24 @@ export default {
             return !isEnabled && isSet ? '' : null;
         },
 
-        async saveMaintenancePassword() {
-            const password = this.getMaintenancePasswordToSave();
-
-            if (password === null || !this.salesChannel?.id) {
+        async saveMaintenancePassword(password) {
+            if (!this.salesChannel?.id) {
                 return true;
             }
 
             try {
-                await this.salesChannelRepository.httpClient.post(
-                    this.getMaintenancePasswordUrl(),
-                    { password },
-                    { headers: this.salesChannelRepository.buildHeaders() },
-                );
+                await this.salesChannelService.saveMaintenancePassword(this.salesChannel.id, password);
 
                 return true;
             } catch (error) {
-                const detail = error?.response?.data?.errors?.[0]?.detail;
+                const code = error?.response?.data?.errors?.[0]?.code;
 
+                // the server message is not translated, so only known error codes get a specific message
                 this.createNotificationError({
-                    message:
-                        typeof detail === 'string' && detail.length > 0
-                            ? detail
-                            : this.$t('sw-sales-channel.detail.maintenancePasswordSaveError'),
+                    message: this.$t(
+                        MAINTENANCE_PASSWORD_SAVE_ERROR_SNIPPETS.get(code) ??
+                            'sw-sales-channel.detail.maintenancePasswordSaveError',
+                    ),
                 });
 
                 return false;
@@ -947,11 +979,18 @@ export default {
                 return Promise.reject();
             }
 
+            this.isLoading = true;
+            this.isSaveSuccessful = false;
+
             const saveSuccessful = await this.saveSalesChannel();
+
+            this.isLoading = false;
 
             if (!saveSuccessful) {
                 return Promise.reject();
             }
+
+            this.isSaveSuccessful = true;
 
             return true;
         },

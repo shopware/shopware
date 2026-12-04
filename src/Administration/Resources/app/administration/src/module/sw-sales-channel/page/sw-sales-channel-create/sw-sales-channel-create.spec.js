@@ -56,6 +56,10 @@ async function createWrapper(options = {}) {
                     getProductExportTemplateRegistry: () => ({}),
                 },
                 systemConfigApiService,
+                salesChannelService: {
+                    getMaintenancePasswordStatus: () => Promise.resolve({ isSet: false }),
+                    saveMaintenancePassword: () => Promise.resolve(),
+                },
             },
             mocks: {
                 $route: {

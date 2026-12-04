@@ -212,9 +212,7 @@ EOF;
 
         $replace = str_replace('#class#', $class, $replace);
 
-        $content = str_replace($find, $replace, $content);
-
-        return $content;
+        return str_replace($find, $replace, $content);
     }
 
     private function generateService(EntityDefinition $definition): string

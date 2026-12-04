@@ -77,10 +77,10 @@ class OrderLineItemCollectionTest extends TestCase
 
     public function testGetOrderIdsAndFilterByOrderId(): void
     {
-        $first = $this->createLineItem('first');
+        $first = $this->createOrderLineItemEntity('first');
         $first->setOrderId('order-a');
 
-        $second = $this->createLineItem('second');
+        $second = $this->createOrderLineItemEntity('second');
         $second->setOrderId('order-b');
 
         $collection = new OrderLineItemCollection([$first, $second]);
@@ -91,10 +91,10 @@ class OrderLineItemCollectionTest extends TestCase
 
     public function testSortByCreationDateAscendingAndDescending(): void
     {
-        $older = $this->createLineItem('older');
+        $older = $this->createOrderLineItemEntity('older');
         $older->setCreatedAt(new \DateTimeImmutable('2024-01-01'));
 
-        $newer = $this->createLineItem('newer');
+        $newer = $this->createOrderLineItemEntity('newer');
         $newer->setCreatedAt(new \DateTimeImmutable('2025-01-01'));
 
         $collection = new OrderLineItemCollection([$newer, $older]);
@@ -107,10 +107,10 @@ class OrderLineItemCollectionTest extends TestCase
 
     public function testSortByPosition(): void
     {
-        $second = $this->createLineItem('second');
+        $second = $this->createOrderLineItemEntity('second');
         $second->setPosition(2);
 
-        $first = $this->createLineItem('first');
+        $first = $this->createOrderLineItemEntity('first');
         $first->setPosition(1);
 
         $collection = new OrderLineItemCollection([$second, $first]);
@@ -119,12 +119,42 @@ class OrderLineItemCollectionTest extends TestCase
         static::assertSame(['first', 'second'], $collection->getKeys());
     }
 
+    public function testSortByPositionPreservesStableTiesKeysAndEntities(): void
+    {
+        $firstTie = $this->createOrderLineItemEntity('z');
+        $firstTie->setPosition(10);
+        $secondTie = $this->createOrderLineItemEntity('a');
+        $secondTie->setPosition(10);
+        $first = $this->createOrderLineItemEntity('first');
+        $first->setPosition(0);
+        $collection = new OrderLineItemCollection([$firstTie, $secondTie, $first]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['first' => $first, 'z' => $firstTie, 'a' => $secondTie], $collection->getElements());
+    }
+
+    public function testSortByPositionAcceptsEmptyAndSingleCollections(): void
+    {
+        $empty = new OrderLineItemCollection();
+        $empty->sortByPosition();
+        static::assertSame([], $empty->getElements());
+
+        $lineItem = $this->createOrderLineItemEntity('single');
+        $lineItem->setPosition(10);
+        $collection = new OrderLineItemCollection([$lineItem]);
+
+        $collection->sortByPosition();
+
+        static::assertSame(['single' => $lineItem], $collection->getElements());
+    }
+
     public function testFilterByType(): void
     {
-        $product = $this->createLineItem('product-item');
+        $product = $this->createOrderLineItemEntity('product-item');
         $product->setType(LineItem::PRODUCT_LINE_ITEM_TYPE);
 
-        $discount = $this->createLineItem('discount-item');
+        $discount = $this->createOrderLineItemEntity('discount-item');
         $discount->setType(LineItem::DISCOUNT_LINE_ITEM);
 
         $collection = new OrderLineItemCollection([$product, $discount]);
@@ -134,10 +164,10 @@ class OrderLineItemCollectionTest extends TestCase
 
     public function testHasLineItemWithType(): void
     {
-        $physical = $this->createLineItem('physical');
+        $physical = $this->createOrderLineItemEntity('physical');
         $physical->setPayload([LineItem::PAYLOAD_PRODUCT_TYPE => State::IS_PHYSICAL]);
 
-        $collection = new OrderLineItemCollection([$physical, $this->createLineItem('without-payload')]);
+        $collection = new OrderLineItemCollection([$physical, $this->createOrderLineItemEntity('without-payload')]);
 
         static::assertTrue($collection->hasLineItemWithType(State::IS_PHYSICAL));
         static::assertFalse($collection->hasLineItemWithType(State::IS_DOWNLOAD));
@@ -146,10 +176,10 @@ class OrderLineItemCollectionTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testHasLineItemWithState(): void
     {
-        $download = $this->createLineItem('download');
+        $download = $this->createOrderLineItemEntity('download');
         $download->setStates([State::IS_DOWNLOAD]);
 
-        $collection = new OrderLineItemCollection([$download, $this->createLineItem('stateless')]);
+        $collection = new OrderLineItemCollection([$download, $this->createOrderLineItemEntity('stateless')]);
 
         static::assertTrue($collection->hasLineItemWithState(State::IS_DOWNLOAD));
         static::assertFalse($collection->hasLineItemWithState(State::IS_PHYSICAL));
@@ -157,10 +187,10 @@ class OrderLineItemCollectionTest extends TestCase
 
     public function testGetPricesSkipsLineItemsWithoutPrice(): void
     {
-        $priced = $this->createLineItem('priced');
+        $priced = $this->createOrderLineItemEntity('priced');
         $priced->setPrice(new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
-        $collection = new OrderLineItemCollection([$priced, $this->createLineItem('unpriced')]);
+        $collection = new OrderLineItemCollection([$priced, $this->createOrderLineItemEntity('unpriced')]);
 
         static::assertCount(1, $collection->getPrices());
     }
@@ -170,7 +200,7 @@ class OrderLineItemCollectionTest extends TestCase
         static::assertSame('order_line_item_collection', (new OrderLineItemCollection())->getApiAlias());
     }
 
-    private function createLineItem(string $id): OrderLineItemEntity
+    private function createOrderLineItemEntity(string $id): OrderLineItemEntity
     {
         $lineItem = new OrderLineItemEntity();
         $lineItem->setId($id);

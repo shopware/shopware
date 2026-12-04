@@ -583,7 +583,8 @@ class StoreApiGeneratorTest extends TestCase
             foreach ($methods as $operation) {
                 if (isset($operation['operationId'], $operation['description'])
                     && str_starts_with($operation['operationId'], 'read')
-                    && str_contains($operation['description'], '**Available Associations:**')) {
+                    && str_contains($operation['description'], '**Available Associations:**')
+                ) {
                     ++$operationsWithAssociationsCount;
                     // Count occurrences of the associations header
                     $count = substr_count($operation['description'], '**Available Associations:**');
@@ -598,7 +599,7 @@ class StoreApiGeneratorTest extends TestCase
 
         // The test fixtures may not have entities with associations, so we just verify the logic works
         // by checking that IF there are associations, they don't appear twice
-        static::assertGreaterThanOrEqual(0, $operationsWithAssociationsCount, 'Verified no duplicate associations in operations');
+        static::assertSame(0, $operationsWithAssociationsCount, 'Verified no duplicate associations in operations');
     }
 
     public function testAssociationDocumentationOnlyForEntitiesWithAssociations(): void

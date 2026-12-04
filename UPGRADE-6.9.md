@@ -2,6 +2,11 @@
 
 # Core
 
+## Drain legacy media indexing iterations before upgrading
+
+Shopware 6.8 workers acknowledged pending `media.indexer` iteration messages from 6.7 after the service was removed.
+Drain those messages before upgrading to 6.9, when workers report the missing indexer.
+
 ## Document generation v1 removed
 
 The legacy document generation implementation was removed together with the `DOCUMENT_GENERATION_REWORK` feature flag. Document generation v2 is now the only implementation. The full strategy is described in the [migration ADR](adr/2026-08-05-document-generation-v1-to-v2-migration-strategy.md).
@@ -128,6 +133,19 @@ The legacy document services and components in the Administration were removed:
 - The legacy document modals and their component registrations: `sw-order-document-settings-modal`, `sw-order-document-settings-invoice-modal`, `sw-order-document-settings-credit-note-modal`, `sw-order-document-settings-delivery-note-modal`, `sw-order-document-settings-storno-modal`, and `sw-order-select-document-type-modal`.
 
 # Storefront
+
+## Refactor of providing cookies
+
+The `\Shopware\Storefront\Framework\Cookie\CookieProviderInterface` and all its implementations were removed.
+Use the `\Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent` instead to register new cookie groups and cookie entries.
+The `snippet_name` and `snippet_description` properties on cookies in Twig templates have been removed.
+Use `name` and `description` instead.
+
+## Removed `seo:repair:link-category-takeover` command
+
+The `seo:repair:link-category-takeover` command has been removed.
+It repaired categories whose SEO URL was taken over by a link category of the same name during category indexing in 6.7.
+Run it before upgrading if you have not done so yet, and remove it from your deployment scripts.
 
 ## Removed `category_url` and `category_linknewtab` Twig functions
 

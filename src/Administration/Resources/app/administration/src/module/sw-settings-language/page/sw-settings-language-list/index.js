@@ -40,6 +40,8 @@ export default {
             deleteCandidates: [],
             deleteTranslationFiles: true,
             isDeleting: false,
+            translationSource: null,
+            isSwitchingTranslationSource: false,
         };
     },
 
@@ -180,6 +182,10 @@ export default {
             return `${this.$t('sw-settings-language.list.cardTitle')} (${this.total})`;
         },
 
+        showTranslationSource() {
+            return Boolean(this.translationSource?.selectable);
+        },
+
         snippetStatusConfig() {
             return {
                 updateAvailable: {
@@ -275,6 +281,29 @@ export default {
             }, {});
 
             this.builtInLocales = metaResponse?.builtInLocales ?? this.builtInLocales;
+            this.translationSource = metaResponse?.source ?? this.translationSource;
+        },
+
+        async onChangeTranslationSource(useReleasePackage) {
+            this.isSwitchingTranslationSource = true;
+
+            try {
+                await this.translationService.setSource(useReleasePackage);
+                this.createNotificationSuccess({
+                    message: useReleasePackage
+                        ? this.$t('sw-settings-language.list.translationSource.loadReleaseSuccess', {
+                              version: this.translationSource.releasePackage,
+                          })
+                        : this.$t('sw-settings-language.list.translationSource.loadNewestSuccess'),
+                });
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('sw-settings-language.list.translationSource.loadError'),
+                });
+            } finally {
+                this.isSwitchingTranslationSource = false;
+                await this.loadTranslationMetadata();
+            }
         },
 
         salesChannelLabel(item) {

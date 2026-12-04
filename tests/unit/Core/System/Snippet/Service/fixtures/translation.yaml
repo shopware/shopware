@@ -1,6 +1,8 @@
 repository-url: https://raw.githubusercontent.com/shopware/translations/main/translations
 metadata-url: https://raw.githubusercontent.com/shopware/translations/main/crowdin-metadata.json
 archive-manifest-url: https://github.com/shopware/translations/releases/latest/download/manifest.json
+archive-packages-url: https://github.com/shopware/translations/releases/download
+package-files-url: https://raw.githubusercontent.com/shopware/translations
 
 excluded-locales: ['it-IT']
 

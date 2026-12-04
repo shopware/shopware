@@ -98,6 +98,96 @@
                                         "completenessThreshold": {
                                             "description": "Minimum translation completeness in percent considered sufficient.",
                                             "type": "integer"
+                                        },
+                                        "source": {
+                                            "description": "Where the translations of this installation are read from.",
+                                            "type": "object",
+                                            "properties": {
+                                                "package": {
+                                                    "description": "The translation package that is read, for example `v6.7.16.2`, or null when the newest translations are read. While the package of the installed release is not published yet, this is the newest package below it.",
+                                                    "type": "string"
+                                                },
+                                                "releasePackage": {
+                                                    "description": "The translation package of the installed Shopware release, or null when the installed version is no release.",
+                                                    "type": "string"
+                                                },
+                                                "useReleasePackage": {
+                                                    "description": "Whether the package of the installed Shopware release is always read.",
+                                                    "type": "boolean"
+                                                },
+                                                "enforced": {
+                                                    "description": "Whether `useReleasePackage` is set by the configuration `shopware.translation.use_release_package` and cannot be changed.",
+                                                    "type": "boolean"
+                                                },
+                                                "selectable": {
+                                                    "description": "Whether the installation can choose between the newest translations and the package of its release. An installation of a Shopware release reads the package of its release unless it chooses the newest translations.",
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/translation/source": {
+            "post": {
+                "tags": [
+                    "Translation Management"
+                ],
+                "summary": "Choose the source of the translations",
+                "description": "Chooses whether the translations are always read from the package of the installed Shopware release, and updates all installed translations from the chosen source.",
+                "operationId": "translationSource",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "useReleasePackage"
+                                ],
+                                "properties": {
+                                    "useReleasePackage": {
+                                        "description": "Read the package of the installed Shopware release instead of the newest translations.",
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The locales that were updated and the ones skipped as already up to date.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "updated": {
+                                            "description": "Locale codes that were downloaded and installed.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "skipped": {
+                                            "description": "Locale codes that were already up to date.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "unavailable": {
+                                            "description": "Requested locale codes that have no translation available and were not installed.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
                                         }
                                     }
                                 }

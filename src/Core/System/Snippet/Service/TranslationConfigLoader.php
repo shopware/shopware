@@ -29,6 +29,10 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
 
     private const ARCHIVE_MANIFEST_URL = 'archive-manifest-url';
 
+    private const ARCHIVE_PACKAGES_URL = 'archive-packages-url';
+
+    private const PACKAGE_FILES_URL = 'package-files-url';
+
     private const COMMUNITY_TRANSLATIONS_URL = 'community-translations-url';
 
     private const DOCUMENTATION_URL_SNIPPET_KEY = 'documentation-url-snippet-key';
@@ -40,6 +44,8 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
         'repository_url' => self::REPOSITORY_URL,
         'metadata_url' => self::METADATA_URL,
         'archive_manifest_url' => self::ARCHIVE_MANIFEST_URL,
+        'archive_packages_url' => self::ARCHIVE_PACKAGES_URL,
+        'package_files_url' => self::PACKAGE_FILES_URL,
         'community_translations_url' => self::COMMUNITY_TRANSLATIONS_URL,
         'documentation_url_snippet_key' => self::DOCUMENTATION_URL_SNIPPET_KEY,
         'completeness_threshold' => 'completeness-threshold',
@@ -74,6 +80,12 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
         $metadataUrl = $this->getUrlFromConfigByType(self::METADATA_URL, $config);
         $archiveManifestUrl = isset($config[self::ARCHIVE_MANIFEST_URL])
             ? $this->getUrlFromConfigByType(self::ARCHIVE_MANIFEST_URL, $config)
+            : null;
+        $archivePackagesUrl = isset($config[self::ARCHIVE_PACKAGES_URL])
+            ? $this->getUrlFromConfigByType(self::ARCHIVE_PACKAGES_URL, $config)
+            : null;
+        $packageFilesUrl = isset($config[self::PACKAGE_FILES_URL])
+            ? $this->getUrlFromConfigByType(self::PACKAGE_FILES_URL, $config)
             : null;
         $communityTranslationsUrl = isset($config[self::COMMUNITY_TRANSLATIONS_URL])
             ? $this->getUrlFromConfigByType(self::COMMUNITY_TRANSLATIONS_URL, $config)
@@ -115,6 +127,8 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
             $pseudoLocales,
             $completenessThreshold,
             $archiveManifestUrl,
+            $archivePackagesUrl,
+            $packageFilesUrl,
         );
     }
 
@@ -139,6 +153,14 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
             if (($this->translationConfig[$overrideKey] ?? null) !== null) {
                 $config[$configKey] = $this->translationConfig[$overrideKey];
             }
+        }
+
+        $readsCustomRepository = ($this->translationConfig['repository_url'] ?? null) !== null
+            || ($this->translationConfig['metadata_url'] ?? null) !== null;
+
+        // The shipped package files belong to the shipped repository and must not bypass a custom one
+        if ($readsCustomRepository && ($this->translationConfig['package_files_url'] ?? null) === null) {
+            $config[self::PACKAGE_FILES_URL] = null;
         }
 
         return $config;

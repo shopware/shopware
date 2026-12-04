@@ -8,8 +8,10 @@ use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\Snippet\DataTransfer\TranslationUpdate\TranslationUpdateResult;
 use Shopware\Core\System\Snippet\Request\InstallTranslationRequest;
+use Shopware\Core\System\Snippet\Request\TranslationSourceRequest;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
 use Shopware\Core\System\Snippet\Service\TranslationRemover;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\Service\TranslationUpdater;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
@@ -31,6 +33,7 @@ class TranslationController extends AbstractController
         private readonly TranslationMetadataStore $metadataStore,
         private readonly TranslationUpdater $translationUpdater,
         private readonly TranslationRemover $translationRemover,
+        private readonly TranslationSourceResolver $sourceResolver,
     ) {
     }
 
@@ -64,7 +67,48 @@ class TranslationController extends AbstractController
             'communityTranslationsUrl' => $this->config->communityTranslationsUrl?->__toString(),
             'documentationUrlSnippetKey' => $this->config->documentationUrlSnippetKey,
             'completenessThreshold' => $this->config->completenessThreshold,
+            'source' => [
+                'package' => $this->sourceResolver->getPackage(),
+                'releasePackage' => $this->sourceResolver->getReleasePackage(),
+                'useReleasePackage' => $this->sourceResolver->usesReleasePackage(),
+                'enforced' => $this->sourceResolver->isReleasePackageEnforced(),
+                'selectable' => $this->sourceResolver->isSelectable(),
+            ],
         ]);
+    }
+
+    #[Route(
+        path: '/api/_action/translation/source',
+        name: 'api.action.translation.source',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:translation:create']],
+        methods: ['POST'],
+    )]
+    public function source(
+        #[MapRequestPayload]
+        TranslationSourceRequest $parameters,
+        Context $context,
+    ): Response {
+        if ($this->sourceResolver->isReleasePackageEnforced()) {
+            throw SnippetException::translationReleasePackageEnforced();
+        }
+
+        if ($parameters->useReleasePackage && $this->sourceResolver->getReleasePackage() === null) {
+            throw SnippetException::translationReleasePackageUnavailable();
+        }
+
+        $previous = $this->sourceResolver->usesReleasePackage();
+        $this->sourceResolver->useReleasePackage($parameters->useReleasePackage);
+
+        try {
+            $result = $this->translationUpdater->updateInstalled($context);
+        } catch (\Throwable $e) {
+            // Locales that were already replaced are known to the metadata and are read from the previous source again with the next update
+            $this->sourceResolver->useReleasePackage($previous);
+
+            throw $e;
+        }
+
+        return $this->translationResponse($result, []);
     }
 
     #[Route(

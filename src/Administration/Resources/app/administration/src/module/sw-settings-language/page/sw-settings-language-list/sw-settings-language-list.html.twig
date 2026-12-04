@@ -31,22 +31,65 @@
     {% block sw_settings_language_list_smart_bar_actions %}
     <template #smart-bar-actions>
         {% block sw_settings_language_list_smart_bar_actions_update_snippets %}
-        <mt-button
-            v-if="updatableLocales.length"
+        <sw-button-group
+            v-if="updatableLocales.length || showTranslationSource"
             v-tooltip.bottom="{
                 message: $t('sw-privileges.tooltip.warning'),
                 disabled: allowEdit,
                 showOnDisabledElements: true
             }"
-            class="sw-settings-language-list__button-update-snippets"
-            variant="secondary"
-            size="default"
-            :disabled="!allowEdit || undefined"
-            :is-loading="isUpdatingSnippets"
-            @click="onUpdateAllSnippets"
+            class="sw-settings-language-list__update-snippets-group"
+            :split-button="showTranslationSource"
         >
-            {{ $t('sw-settings-language.list.buttonUpdateAllSnippets') }}
-        </mt-button>
+            <mt-button
+                class="sw-settings-language-list__button-update-snippets"
+                variant="secondary"
+                size="default"
+                :disabled="!allowEdit || !updatableLocales.length || isSwitchingTranslationSource || undefined"
+                :is-loading="isUpdatingSnippets"
+                @click="onUpdateAllSnippets"
+            >
+                {{ $t('sw-settings-language.list.buttonUpdateAllSnippets') }}
+            </mt-button>
+
+            {% block sw_settings_language_list_smart_bar_actions_translation_source %}
+            <sw-context-button
+                v-if="showTranslationSource"
+                class="sw-settings-language-list__translation-source"
+            >
+                <template #button>
+                    <mt-button
+                        class="sw-settings-language-list__button-translation-source"
+                        square
+                        variant="secondary"
+                        size="default"
+                        :aria-label="$t('sw-settings-language.list.translationSource.buttonLabel')"
+                        :disabled="!allowEdit || isUpdatingSnippets || undefined"
+                        :is-loading="isSwitchingTranslationSource"
+                    >
+                        <mt-icon
+                            name="regular-chevron-down-xs"
+                            size="16"
+                        />
+                    </mt-button>
+                </template>
+
+                <sw-context-menu-item
+                    class="sw-settings-language-list__load-newest-translations"
+                    @click="onChangeTranslationSource(false)"
+                >
+                    {{ $t('sw-settings-language.list.translationSource.loadNewest') }}
+                </sw-context-menu-item>
+
+                <sw-context-menu-item
+                    class="sw-settings-language-list__load-release-translations"
+                    @click="onChangeTranslationSource(true)"
+                >
+                    {{ $t('sw-settings-language.list.translationSource.loadRelease', { version: translationSource.releasePackage }) }}
+                </sw-context-menu-item>
+            </sw-context-button>
+            {% endblock %}
+        </sw-button-group>
         {% endblock %}
 
         {% block sw_settings_language_list_smart_bar_actions_add %}

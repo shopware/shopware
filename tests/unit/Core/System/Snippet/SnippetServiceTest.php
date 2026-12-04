@@ -28,6 +28,7 @@ use Shopware\Core\System\Snippet\Files\RemoteSnippetFile;
 use Shopware\Core\System\Snippet\Files\SnippetFileCollection;
 use Shopware\Core\System\Snippet\Filter\SnippetFilterFactory;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetCollection;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\SnippetService;
@@ -561,6 +562,7 @@ class SnippetServiceTest extends TestCase
             client: static::createStub(ClientInterface::class),
             config: $config,
             eventDispatcher: new EventDispatcher(),
+            sourceResolver: static::createStub(TranslationSourceResolver::class),
         );
     }
 }

@@ -120,6 +120,22 @@ describe('sw-category.store', () => {
         expect(swCategoryDetailStore.category).toStrictEqual(categoriesMock['with-parent']);
     });
 
+    it('keeps the category column flag when the category is not found', async () => {
+        const swCategoryDetailStore = Shopware.Store.get('swCategoryDetail');
+        swCategoryDetailStore.isCategoryColumn = true;
+
+        await swCategoryDetailStore.loadActiveCategory({
+            id: 'missing' as EntityKey<'category'>,
+            repository: {
+                get: jest.fn(() => Promise.resolve(null)),
+            } as unknown as Repository<'category'>,
+            apiContext: apiContextMock,
+        });
+
+        expect(swCategoryDetailStore.category).toBeNull();
+        expect(swCategoryDetailStore.isCategoryColumn).toBe(true);
+    });
+
     it('loads the parent footer sales channels in the same request', async () => {
         const swCategoryDetailStore = Shopware.Store.get('swCategoryDetail');
         const criteria = new Shopware.Data.Criteria(1, 1);

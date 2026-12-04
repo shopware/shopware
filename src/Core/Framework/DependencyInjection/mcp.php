@@ -34,6 +34,9 @@ use Shopware\Core\Framework\Mcp\Controller\McpServerController;
 use Shopware\Core\Framework\Mcp\Controller\McpToolListController;
 use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Mcp\Controller\UserMcpAllowlistController;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackIssueLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
 use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpCapabilityExecutor;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
@@ -78,6 +81,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
@@ -87,6 +91,7 @@ use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
+use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
@@ -552,6 +557,31 @@ return static function (ContainerConfigurator $container): void {
             service(McpToolsetRegistry::class),
             service(McpToolsetSessionStorage::class),
             service('request_stack'),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(McpFeedbackScrubber::class);
+
+    $services->set(McpFeedbackIssueLink::class);
+
+    $services->set(McpFeedbackEnvironment::class)
+        ->args([
+            param('kernel.shopware_version'),
+            service('mcp.server.admin.registry')->nullOnInvalid(),
+            service(McpAllowlistProvider::class),
+            service(KernelPluginCollection::class),
+            service(AppMcpPrivilegeProvider::class),
+            service(McpToolsetRegistry::class),
+            service(McpRequestedToolsetResolver::class),
+            service(McpToolsetSessionStorage::class),
+            service('request_stack'),
+        ]);
+
+    $services->set(FeedbackTool::class)
+        ->args([
+            service(McpFeedbackScrubber::class),
+            service(McpFeedbackEnvironment::class),
+            service(McpFeedbackIssueLink::class),
         ])
         ->tag('mcp.tool');
 

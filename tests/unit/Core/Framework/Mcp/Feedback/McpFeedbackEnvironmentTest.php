@@ -1,0 +1,270 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Unit\Core\Framework\Mcp\Feedback;
+
+use Mcp\Capability\Registry;
+use Mcp\Schema\Enum\ProtocolVersion;
+use Mcp\Schema\Request\CallToolRequest;
+use Mcp\Schema\Tool;
+use Mcp\Server\RequestContext;
+use Mcp\Server\Session\SessionInterface;
+use Mcp\Server\Stateless\RequestMeta;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
+use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
+use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
+use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
+use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\KernelPluginCollection;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(McpFeedbackEnvironment::class)]
+class McpFeedbackEnvironmentTest extends TestCase
+{
+    private Registry $registry;
+
+    private RequestStack $requestStack;
+
+    /**
+     * @var array<string, string>
+     */
+    private array $appToolGroups = [];
+
+    private McpAllowlist $allowlist;
+
+    /**
+     * @var list<string>
+     */
+    private array $enabledInSession = [];
+
+    protected function setUp(): void
+    {
+        $this->registry = new Registry();
+        $this->registry->registerTool(self::tool('shopware-entity-search'), 'Shopware\\Core\\Framework\\Mcp\\Tool\\EntitySearchTool');
+        $this->registry->registerTool(self::tool('shopware-entity-read'), ['Shopware\\Core\\Framework\\Mcp\\Tool\\EntityReadTool', '__invoke']);
+        $this->registry->registerTool(self::tool('acme-report-revenue'), AcmeRevenueTool::class);
+        $this->registry->registerTool(self::tool('other-bundle-tool'), 'Vendor\\OtherBundle\\Tool');
+        $this->registry->registerTool(self::tool('fooapp-lookup'), static fn (): string => '');
+        $this->registry->registerTool(self::tool(McpToolsetRegistry::TOOL_SEARCH_TOOL), 'Shopware\\Core\\Framework\\Mcp\\Tool\\ToolSearchTool');
+
+        $this->requestStack = new RequestStack();
+        $this->allowlist = McpAllowlist::unrestricted();
+        $this->appToolGroups = ['fooapp-lookup' => 'FooApp'];
+        $this->enabledInSession = [];
+    }
+
+    public function testNamesOnlyToolsOfTheCatalogueAsKnown(): void
+    {
+        static::assertSame(
+            ['shopware-made-up'],
+            $this->environment()->unknownTools(['shopware-entity-search', 'shopware-made-up', 'shopware-made-up', 'fooapp-lookup']),
+        );
+    }
+
+    public function testKnownToolsFollowTheAllowlistOfTheCaller(): void
+    {
+        $this->allowlist = new McpAllowlist(['shopware-entity-search'], null, null);
+
+        static::assertSame(
+            ['shopware-entity-read', 'acme-report-revenue'],
+            $this->environment()->unknownTools(['shopware-entity-search', 'shopware-entity-read', 'acme-report-revenue']),
+        );
+    }
+
+    public function testDiscoveryToolsAreKnownEvenWhenTheAllowlistOmitsThem(): void
+    {
+        $this->allowlist = McpAllowlist::blocked();
+
+        static::assertSame([], $this->environment()->unknownTools([McpToolsetRegistry::TOOL_SEARCH_TOOL, McpToolsetRegistry::LIST_TOOLSETS_TOOL]));
+    }
+
+    public function testDescribesVersionClientProtocolToolsetsAndOwningExtensions(): void
+    {
+        $this->requestStack->push($this->request('toolsets=entity,unknown-toolset', 'session-1'));
+        $this->enabledInSession = ['order', 'not-a-toolset'];
+
+        $description = $this->environment()->describe(
+            $this->handshakeContext('claude-code', '2.1.0'),
+            ['shopware-entity-search', 'shopware-entity-read', 'acme-report-revenue', 'fooapp-lookup', 'other-bundle-tool'],
+        );
+
+        static::assertSame([
+            'shopwareVersion' => '6.7.11.1',
+            'protocolVersion' => '2025-06-18',
+            'client' => ['name' => 'claude-code', 'version' => '2.1.0'],
+            'toolsets' => ['entity', 'order'],
+            'extensions' => [
+                ['type' => 'app', 'name' => 'FooApp'],
+                ['type' => 'plugin', 'name' => 'AcmeMcpPlugin'],
+            ],
+        ], $description);
+    }
+
+    public function testIgnoresTheSessionIdOfAStatelessRequest(): void
+    {
+        $body = json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => ['name' => 'shopware-mcp-feedback', 'arguments' => [], '_meta' => [RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value]],
+        ], \JSON_THROW_ON_ERROR);
+        $request = Request::create('/api/_mcp?toolsets=entity', 'POST', content: $body);
+        $request->headers->set('Mcp-Session-Id', 'session-of-someone-else');
+        $request->headers->set('MCP-Protocol-Version', ProtocolVersion::V2026_07_28->value);
+        $this->requestStack->push($request);
+        $this->enabledInSession = ['order'];
+
+        $description = $this->environment()->describe(null, []);
+
+        static::assertSame(['entity'], $description['toolsets']);
+    }
+
+    public function testCoreToolsAndInactivePluginsAreNotReportedAsExtensions(): void
+    {
+        $description = $this->environment(pluginActive: false)->describe(null, ['shopware-entity-search', 'acme-report-revenue']);
+
+        static::assertSame([], $description['extensions']);
+    }
+
+    public function testTakesTheClientFromTheMetaOfAStatelessRequest(): void
+    {
+        $request = CallToolRequest::fromArray([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => 'shopware-entity-search',
+                'arguments' => [],
+                '_meta' => [
+                    RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value,
+                    RequestMeta::CLIENT_INFO => ['name' => 'cursor', 'version' => '3.0'],
+                ],
+            ],
+        ]);
+
+        $context = new RequestContext($this->session(null), $request);
+        $description = $this->environment()->describe($context, []);
+
+        static::assertSame('2026-07-28', $description['protocolVersion']);
+        static::assertSame(['name' => 'cursor', 'version' => '3.0'], $description['client']);
+    }
+
+    public function testReportsNothingAboutAnUnknownClientOrProtocol(): void
+    {
+        $description = $this->environment()->describe(null, []);
+
+        static::assertNull($description['protocolVersion']);
+        static::assertSame(['name' => null, 'version' => null], $description['client']);
+        static::assertSame([], $description['toolsets']);
+    }
+
+    public function testShopLiteralsAreTheHostOfTheCurrentRequest(): void
+    {
+        $this->requestStack->push(Request::create('https://customer-shop.example:8443/api/_mcp'));
+
+        static::assertSame(
+            ['customer-shop.example', 'customer-shop.example:8443', 'https://customer-shop.example:8443'],
+            $this->environment()->shopLiterals(),
+        );
+    }
+
+    public function testHasNoShopLiteralsWithoutARequest(): void
+    {
+        static::assertSame([], $this->environment()->shopLiterals());
+    }
+
+    private function environment(bool $pluginActive = true): McpFeedbackEnvironment
+    {
+        $allowlistProvider = static::createStub(McpAllowlistProvider::class);
+        $allowlistProvider->method('forCurrentRequest')->willReturn($this->allowlist);
+
+        $appProvider = static::createStub(AppMcpPrivilegeProvider::class);
+        $appProvider->method('getAppToolGroups')->willReturn($this->appToolGroups);
+
+        $toolsetRegistry = static::createStub(McpToolsetRegistry::class);
+        $toolsetRegistry->method('toolsets')->willReturn([
+            ['name' => 'entity', 'title' => 'Entity', 'description' => '', 'tools' => []],
+            ['name' => 'order', 'title' => 'Order', 'description' => '', 'tools' => []],
+        ]);
+
+        $storage = static::createStub(McpToolsetSessionStorage::class);
+        $storage->method('enabledToolsets')->willReturn($this->enabledInSession);
+
+        return new McpFeedbackEnvironment(
+            '6.7.11.1',
+            $this->registry,
+            $allowlistProvider,
+            new KernelPluginCollection([AcmeMcpPlugin::class => new AcmeMcpPlugin($pluginActive, __DIR__)]),
+            $appProvider,
+            $toolsetRegistry,
+            new McpRequestedToolsetResolver($this->requestStack),
+            $storage,
+            $this->requestStack,
+        );
+    }
+
+    private function request(string $query, string $sessionId): Request
+    {
+        $request = Request::create('/api/_mcp?' . $query, 'POST');
+        $request->headers->set('Mcp-Session-Id', $sessionId);
+
+        return $request;
+    }
+
+    private function handshakeContext(string $clientName, string $clientVersion): RequestContext
+    {
+        $session = $this->session(['name' => $clientName, 'version' => $clientVersion]);
+
+        return new RequestContext($session, new CallToolRequest('shopware-entity-search', []));
+    }
+
+    /**
+     * @param array<string, string>|null $clientInfo
+     */
+    private function session(?array $clientInfo): SessionInterface
+    {
+        $session = static::createStub(SessionInterface::class);
+        $session->method('get')->willReturnCallback(static fn (string $key): mixed => match ($key) {
+            'client_info' => $clientInfo,
+            'protocol_version' => '2025-06-18',
+            default => null,
+        });
+
+        return $session;
+    }
+
+    private static function tool(string $name): Tool
+    {
+        return new Tool(
+            name: $name,
+            title: null,
+            inputSchema: ['type' => 'object', 'properties' => [], 'required' => []],
+            description: $name,
+            annotations: null,
+        );
+    }
+}
+
+/**
+ * @internal
+ */
+class AcmeMcpPlugin extends Plugin
+{
+}
+
+/**
+ * @internal
+ */
+class AcmeRevenueTool
+{
+}

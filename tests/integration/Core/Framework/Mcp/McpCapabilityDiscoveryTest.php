@@ -221,6 +221,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         static::assertContains('shopware-tool-search', $tools);
         static::assertContains('shopware-toolset-enable', $tools);
         static::assertContains('shopware-toolsets-list', $tools);
+        static::assertContains('shopware-mcp-feedback', $tools);
 
         // ...but no domain tool is, until its toolset is enabled.
         static::assertNotContains('shopware-entity-schema', $tools);
@@ -389,6 +390,7 @@ class McpCapabilityDiscoveryTest extends TestCase
     {
         yield 'shopware-toolsets-list' => ['shopware-toolsets-list'];
         yield 'shopware-toolset-enable' => ['shopware-toolset-enable'];
+        yield 'shopware-mcp-feedback' => ['shopware-mcp-feedback'];
         yield 'shopware-entity-schema' => ['shopware-entity-schema'];
         yield 'shopware-entity-search' => ['shopware-entity-search'];
         yield 'shopware-tool-search' => ['shopware-tool-search'];

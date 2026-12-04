@@ -1065,6 +1065,12 @@
                 "batch_size": {
                     "type": "integer"
                 },
+                "indexing_batch_size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 500,
+                    "description": "Default number of IDs per full DAL indexing message and maximum product or category IDs per message after DAL writes."
+                },
                 "max_rule_prices": {
                     "type": "integer"
                 },

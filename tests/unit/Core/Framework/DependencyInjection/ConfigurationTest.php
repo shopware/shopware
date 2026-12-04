@@ -33,6 +33,36 @@ class ConfigurationTest extends TestCase
         static::assertSame('shopware', $tree->buildTree()->getName());
     }
 
+    public function testIndexingBatchSizeDefaultsTo500(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame(500, $config['dal']['indexing_batch_size']);
+        static::assertSame(125, $config['dal']['batch_size']);
+    }
+
+    public function testIndexingBatchSizeCanBeOverridden(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'dal' => ['indexing_batch_size' => 50],
+        ]]);
+
+        static::assertSame(50, $config['dal']['indexing_batch_size']);
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    #[TestWith([1.5])]
+    #[TestWith(['invalid'])]
+    public function testIndexingBatchSizeMustBeAPositiveInteger(mixed $value): void
+    {
+        static::expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [[
+            'dal' => ['indexing_batch_size' => $value],
+        ]]);
+    }
+
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [['api' => []]]);

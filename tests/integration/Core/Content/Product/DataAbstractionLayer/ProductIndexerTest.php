@@ -78,7 +78,8 @@ class ProductIndexerTest extends TestCase
             self::getContainer()->get(ProductStreamUpdater::class),
             $this->messageBus,
             Feature::isActive('v6.8.0.0') ? null : self::getContainer()->get(StatesUpdater::class),
-            new NativeClock()
+            new NativeClock(),
+            indexingBatchSize: 50
         );
     }
 

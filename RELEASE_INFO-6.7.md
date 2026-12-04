@@ -141,6 +141,23 @@ Product search configuration is now memoized for each language fallback chain wi
 The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
 The PHP class is deprecated and will be removed in 6.8.
 
+### Configurable DAL indexing batches
+
+Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
+Full DAL reindexing uses the same default for indexers without an explicit iteration limit.
+Configure a positive `shopware.dal.indexing_batch_size` in `config/packages/shopware.yaml`, for example to restore the previous limit:
+
+```yaml
+shopware:
+    dal:
+        indexing_batch_size: 50
+```
+
+The setting applies to synchronous and queued DAL indexing.
+Larger messages can require more memory and make individual synchronous writes take longer.
+Calls to `IteratorFactory::createIterator()` that omit the limit also use this setting; pass an explicit limit when the caller needs its own size.
+Elasticsearch and OpenSearch retain their separate indexing settings.
+
 ### Environment-specific bundle and plugin configuration
 
 Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.

@@ -32,6 +32,7 @@ use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -43,6 +44,98 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(ProductIndexer::class)]
 class ProductIndexerTest extends TestCase
 {
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedSizes
+     */
+    #[DataProvider('writtenProductBatchCases')]
+    public function testUpdateChunksWrittenProducts(int $batchSize, int $count, array $expectedSizes): void
+    {
+        $ids = array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        $context = Context::createDefaultContext();
+        $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
+            new EntityWrittenEvent(ProductDefinition::ENTITY_NAME, array_map(
+                static fn (string $id): EntityWriteResult => new EntityWriteResult($id, [], ProductDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE),
+                $ids
+            ), $context),
+        ]), []);
+        $bus = new CollectingMessageBus();
+        $indexer = $this->createIndexer(static::createStub(Connection::class), static::createStub(AbstractStockStorage::class), indexingBatchSize: $batchSize, messageBus: $bus);
+
+        $returned = $indexer->update($event);
+
+        static::assertNotNull($returned);
+        $messages = [$returned];
+        foreach ($bus->getMessages() as $envelope) {
+            $message = $envelope->getMessage();
+            static::assertInstanceOf(ProductIndexingMessage::class, $message);
+            $messages[] = $message;
+        }
+        $sizes = [];
+        $indexed = [];
+        foreach ($messages as $message) {
+            $data = $message->getData();
+            static::assertIsArray($data);
+            $sizes[] = \count($data);
+            $indexed = [...$indexed, ...$data];
+            static::assertContains(ProductIndexer::INHERITANCE_UPDATER, $message->getSkip());
+            static::assertContains(ProductIndexer::STOCK_UPDATER, $message->getSkip());
+        }
+        static::assertSame($expectedSizes, $sizes);
+        static::assertSame($ids, $indexed);
+    }
+
+    public static function writtenProductBatchCases(): \Generator
+    {
+        yield 'new default' => [ProductIndexer::UPDATE_IDS_CHUNK_SIZE, 501, [500, 1]];
+        yield 'custom size' => [3, 7, [3, 3, 1]];
+        yield 'single ID messages' => [1, 3, [1, 1, 1]];
+        yield 'previous default can be restored' => [50, 51, [50, 1]];
+    }
+
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedQueuedSizes
+     */
+    #[DataProvider('relatedProductBatchCases')]
+    public function testUpdateChunksRelatedProducts(int $batchSize, int $childCount, int $returnedSize, array $expectedQueuedSizes): void
+    {
+        $parent = Uuid::randomHex();
+        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, $childCount));
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn($children, []);
+        $bus = new CollectingMessageBus();
+        $indexer = $this->createIndexer($connection, static::createStub(AbstractStockStorage::class), indexingBatchSize: $batchSize, messageBus: $bus);
+
+        $returned = $indexer->update($this->writtenEvent(Context::createDefaultContext(), $parent));
+
+        static::assertNotNull($returned);
+        $data = $returned->getData();
+        static::assertIsArray($data);
+        static::assertCount($returnedSize, $data);
+        $sizes = [];
+        foreach ($bus->getMessages() as $envelope) {
+            $message = $envelope->getMessage();
+            static::assertInstanceOf(ProductIndexingMessage::class, $message);
+            $chunk = $message->getData();
+            static::assertIsArray($chunk);
+            $sizes[] = \count($chunk);
+            $data = [...$data, ...$chunk];
+            static::assertNotContains(ProductIndexer::INHERITANCE_UPDATER, $message->getSkip());
+            static::assertNotContains(ProductIndexer::STOCK_UPDATER, $message->getSkip());
+        }
+        static::assertSame($expectedQueuedSizes, $sizes);
+        static::assertEqualsCanonicalizing([$parent, ...$children], array_values($data));
+    }
+
+    public static function relatedProductBatchCases(): \Generator
+    {
+        yield 'related products use the configured chunks' => [3, 5, 1, [3, 2]];
+        yield 'small families stay inline' => [4, 2, 3, []];
+        yield 'families at the boundary stay queued' => [3, 2, 1, [2]];
+        yield 'single ID related messages' => [1, 2, 1, [1, 1]];
+    }
+
     public function testHandleMarksTheIndexerEventOfAFullIndexingRun(): void
     {
         $events = [];
@@ -158,7 +251,10 @@ class ProductIndexerTest extends TestCase
         $this->createIndexer($connection, $stockStorage)->update($this->writtenEvent($context, $parentId, ['stock' => 0]));
     }
 
-    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null): ProductIndexer
+    /**
+     * @param positive-int $indexingBatchSize
+     */
+    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null, int $indexingBatchSize = ProductIndexer::UPDATE_IDS_CHUNK_SIZE, ?MessageBusInterface $messageBus = null): ProductIndexer
     {
         return new ProductIndexer(
             $iteratorFactory ?? static::createStub(IteratorFactory::class),
@@ -175,9 +271,10 @@ class ProductIndexerTest extends TestCase
             $eventDispatcher ?? static::createStub(EventDispatcher::class),
             static::createStub(CheapestPriceUpdater::class),
             static::createStub(ProductStreamUpdater::class),
-            static::createStub(MessageBusInterface::class),
+            $messageBus ?? static::createStub(MessageBusInterface::class),
             Feature::isActive('v6.8.0.0') ? null : static::createStub(StatesUpdater::class),
-            new NativeClock()
+            new NativeClock(),
+            $indexingBatchSize
         );
     }
 

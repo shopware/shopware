@@ -14,7 +14,6 @@ use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTag\ProductTagDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
-use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
@@ -37,6 +36,8 @@ use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
 #[Package('inventory')]
 final class ProductAdminSearchIndexer extends AbstractAdminIndexer
 {
+    private const DOCUMENT_UPDATE_FAMILY_LIMIT = 50;
+
     /**
      * @internal
      *
@@ -565,14 +566,14 @@ SQL,
         }
 
         $variantIds = $this->connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . ProductIndexer::UPDATE_IDS_CHUNK_SIZE,
+            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . self::DOCUMENT_UPDATE_FAMILY_LIMIT,
             ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
         $variantIds = array_values(array_filter($variantIds, '\is_string'));
 
         $familyIds = array_values(array_unique([...$productIds, ...$variantIds]));
-        if (\count($familyIds) >= ProductIndexer::UPDATE_IDS_CHUNK_SIZE) {
+        if (\count($familyIds) >= self::DOCUMENT_UPDATE_FAMILY_LIMIT) {
             return $productIds;
         }
 

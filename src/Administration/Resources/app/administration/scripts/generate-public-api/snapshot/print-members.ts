@@ -6,7 +6,16 @@
 import { byCodePoint } from '../helpers/code-point-order';
 import { blockLabel } from '../model/blocks';
 import type { FlagContext } from '../model/flag-states';
-import { hasSharedNames, isKind, KINDS, MEMBER_KINDS, namePath, positionKind, propType } from '../model/members';
+import {
+    enclosingNames,
+    hasSharedNames,
+    isKind,
+    KINDS,
+    MEMBER_KINDS,
+    namePath,
+    positionKind,
+    propType,
+} from '../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../model/members';
 import { flagStateMarker, line, markerLabels } from './report-outline';
 import type { Line, Section } from './report-outline';
@@ -121,7 +130,7 @@ const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } =
 
 /** The names a member is sorted by, the outermost first. */
 function sortPath(member: Member): string[] {
-    return member.kind === 'route' ? [...member.ancestors, member.name] : namePath(member);
+    return [...enclosingNames(member), member.name];
 }
 
 function byName(a: Member, b: Member): number {

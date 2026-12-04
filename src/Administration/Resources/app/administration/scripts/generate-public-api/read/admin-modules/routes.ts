@@ -312,10 +312,13 @@ function readRoute(
     const coreRoute = writtenIn(route, 'coreRoute', 'routes', reading)?.kind === ts.SyntaxKind.TrueKeyword;
     const ownPath = ownPathOf(route, context);
     const withPrefix = coreRoute ? ownPath : `/${prefix.path}/${ownPath}`;
+    const common = reading.common(`${parent?.name ?? prefix.name}.${key}`, member);
     const routes = perDetails(
         {
             kind: 'route',
-            ...reading.common(`${parent?.name ?? prefix.name}.${key}`, member),
+            ...common,
+            // A child renders inside its parent, so plugin code cannot use it without the parent.
+            isPrivate: common.isPrivate || parent?.isPrivate === true,
             path: parent === null ? withPrefix : `${parent.path}/${ownPath}`,
             ancestors: parent === null ? [] : [...parent.ancestors, parent.name],
             coreRoute,

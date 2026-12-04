@@ -11,6 +11,7 @@ import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import {
     CALLABLE_KINDS,
+    enclosingNames,
     hasSharedNames,
     isKind,
     isSdkKind,
@@ -168,11 +169,14 @@ function ownMarkers({ kind, name }: Pick<Member, 'kind' | 'name'>, facts: UnitFa
     return facts.members[kind].get(name)?.flatMap(({ markers }) => markers) ?? [];
 }
 
-/** The markers that announce a change to a member: its own and, for a nested data key, those of its objects. */
+/**
+ * The markers that announce a change to a member: its own and those of the members it stands in. A change only
+ * carries the name, so the member is looked up in the facts, where a route has its ancestors.
+ */
 function announcingMarkers(member: Pick<Member, 'kind' | 'name'>, facts: UnitFacts): Marker[] {
-    return namePath(member).flatMap((_key, index, path) =>
-        ownMarkers({ kind: member.kind, name: path.slice(0, index + 1).join('.') }, facts),
-    );
+    const [place = member] = facts.members[member.kind].get(member.name) ?? [];
+
+    return [...enclosingNames(place), member.name].flatMap((name) => ownMarkers({ kind: member.kind, name }, facts));
 }
 
 function serialized(marker: Marker): string {

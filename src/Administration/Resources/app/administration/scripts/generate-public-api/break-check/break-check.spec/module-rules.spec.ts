@@ -21,6 +21,15 @@ const DETAIL = "detail: { component: 'sw-example-detail', path: 'detail/:id' }";
 
 const DEPRECATED = '/** @deprecated tag:v6.7.0 - Will be removed. */';
 
+/** A route with a child that has a child of its own. */
+const DETAIL_TREE = [
+    "detail: { component: 'sw-example-detail', path: 'detail/:id', children: {",
+    "    base: { component: 'sw-example-base', path: 'base', children: {",
+    "        deep: { component: 'sw-example-deep', path: 'deep' },",
+    '    } },',
+    '} }',
+].join('\n');
+
 function check(before: SourceTree, after: SourceTree): Finding[] {
     return classifyChanges(buildModel(before, OPTIONS), buildModel(after, OPTIONS));
 }
@@ -163,6 +172,16 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
             ]);
         });
 
+        it('allows the removal of the routes below a route that carried a released @deprecated marker', () => {
+            const before = routesTree(INDEX, `${DEPRECATED}\n${DETAIL_TREE}`);
+
+            expect(summary(check(before, routesTree(INDEX)))).toEqual([
+                'Allowed  deprecated_removal  module:sw-example/route:sw.example.detail  current, major',
+                'Allowed  deprecated_removal  module:sw-example/route:sw.example.detail.base  current, major',
+                'Allowed  deprecated_removal  module:sw-example/route:sw.example.detail.base.deep  current, major',
+            ]);
+        });
+
         it('reports nothing for a route that moves to another module and keeps its name', () => {
             const after = modulesTree({
                 'sw-example': `routes: { ${INDEX} }`,
@@ -179,6 +198,27 @@ describe('scripts/generate-public-api/break-check/break-check module rules', () 
 
             expect(summary(check(before, routesTree(INDEX)))).toEqual([
                 'Private  route_missing  module:sw-example/route:sw.example.detail  current, major',
+            ]);
+        });
+
+        it('lets the announcement that a route becomes private cover the routes below it', () => {
+            const before = routesTree(INDEX, `/** @bc-change BecomesPrivate version:v6.7.0 */\n${DETAIL_TREE}`);
+            const after = routesTree(INDEX, `/** @private */\n${DETAIL_TREE}`);
+
+            expect(summary(check(before, after))).toEqual([
+                'Allowed  announced_change  module:sw-example/route:sw.example.detail  current, major',
+                'Allowed  announced_change  module:sw-example/route:sw.example.detail.base  current, major',
+                'Allowed  announced_change  module:sw-example/route:sw.example.detail.base.deep  current, major',
+            ]);
+        });
+
+        it('reports the removed routes below a private route as private, because they render inside it', () => {
+            const before = routesTree(INDEX, `/** @private */\n${DETAIL_TREE}`);
+
+            expect(summary(check(before, routesTree(INDEX)))).toEqual([
+                'Private  route_missing  module:sw-example/route:sw.example.detail  current, major',
+                'Private  route_missing  module:sw-example/route:sw.example.detail.base  current, major',
+                'Private  route_missing  module:sw-example/route:sw.example.detail.base.deep  current, major',
             ]);
         });
 

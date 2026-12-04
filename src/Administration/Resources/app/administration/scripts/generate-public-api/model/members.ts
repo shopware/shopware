@@ -387,6 +387,26 @@ export function namePath({ kind, name }: Pick<Member, 'kind' | 'name'>): string[
 /**
  * @private
  *
+ * The full names of the members that a member stands in, the outermost first: the objects of a data key, the
+ * routes above a route. A data key has them in its name, a route only with its `ancestors`.
+ */
+export function enclosingNames({
+    kind,
+    name,
+    ancestors,
+}: Pick<Member, 'kind' | 'name'> & Partial<Pick<Member<'route'>, 'ancestors'>>): string[] {
+    if (kind === 'route') {
+        return ancestors ?? [];
+    }
+
+    const path = namePath({ kind, name });
+
+    return path.slice(0, -1).map((_key, index) => path.slice(0, index + 1).join('.'));
+}
+
+/**
+ * @private
+ *
  * The type a prop declares: its `PropType`, or the constructors without one.
  */
 export function propType({ annotation, constructors }: Pick<Member<'prop'>, 'annotation' | 'constructors'>): string | null {

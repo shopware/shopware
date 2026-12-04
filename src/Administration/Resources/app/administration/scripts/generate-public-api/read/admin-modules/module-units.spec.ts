@@ -386,5 +386,21 @@ describe('scripts/generate-public-api/read/admin-modules/module-units', () => {
             });
             expect(index(tree).navigation).toEqual({ 'sw-hidden': ['sw-hidden'] });
         });
+
+        it('leaves out the routes below a private route, because they render inside it', () => {
+            const tree = routesTree(
+                INDEX_ROUTE,
+                [
+                    '/** @private */',
+                    "internal: { component: 'sw-example-internal', path: 'internal', children: {",
+                    "    base: { component: 'sw-example-base', path: 'base', children: {",
+                    "        deep: { component: 'sw-example-deep', path: 'deep' },",
+                    '    } },',
+                    '} }',
+                ].join('\n'),
+            );
+
+            expect(index(tree).routes).toEqual({ 'sw.example.index': ['sw-example'] });
+        });
     });
 });

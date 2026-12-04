@@ -467,7 +467,7 @@ navigation
 A module is private when the comment directly above its registration has an `@private` tag, and its report says so with the line `visibility-source registration`.
 Its routes and navigation entries stay public API, because plugin code names them without the module.
 Their lines in the report of a private module are marked `[public]`, as those of a position identifier in a private component are.
-A single route or navigation entry is private when the comment directly above it says so.
+A single route or navigation entry is private when the comment directly above it says so, and so are the routes below a private route, because a child renders inside its parent.
 15 of the 71 core modules are private, among them `sw-dashboard`, `sw-flow` and `sw-extension`, and plugins open their routes all the same.
 
 `read/admin-modules/runtime-routes.spec/` registers every module of the checkout with the real module factory and compares the routes of the registry with the snapshot, in both directions.
@@ -869,6 +869,7 @@ Plugin code names a route and a navigation id without the module, so the break c
 - A route or a navigation entry that is `@private` itself is listed as `Private`, and one that becomes `@private` is `visibility_became_private`.
 - A module that is gone reports `module_missing` and every route and navigation entry it took with it.
   A `@deprecated` marker on the module announces all of them.
+- A route that is gone takes the routes below it along, and a `@deprecated` marker on it announces theirs too.
 - A child whose parent loses a parameter loses it too, so both report `route_param_missing`.
 - A removed route or navigation entry points to the registration of the module.
 - The id of a module is `module:<id>`, and a route or a navigation entry stands below it, as in `module:sw-order/route:sw.order.detail` and `module:sw-order/navigation:sw-order`.

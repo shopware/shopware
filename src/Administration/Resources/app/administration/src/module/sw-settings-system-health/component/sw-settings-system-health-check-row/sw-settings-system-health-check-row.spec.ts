@@ -32,19 +32,26 @@ const result = {
     message: 'APP_URL points to this shop',
     extra: { appUrl: 'https://shop.example' },
     checkedAt: '2026-11-24T10:00:00+00:00',
-    stale: false,
 };
 
 describe('module/sw-settings-system-health/component/sw-settings-system-health-check-row', () => {
+    beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-24T10:30:00+00:00'));
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     it('should show the registered component of the check', async () => {
-        const wrapper = await createWrapper({ name: 'AppUrlVerification', category: 'EXTERNAL', result });
+        const wrapper = await createWrapper({ name: 'AppUrlVerification', category: 'EXTERNAL', ttl: 3600, result });
 
         expect(wrapper.find('.own-view').exists()).toBe(true);
         expect(wrapper.find('.default-view').exists()).toBe(false);
     });
 
     it('should show the default view for a check without its own component', async () => {
-        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', result });
+        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, result });
 
         expect(wrapper.find('.default-view').exists()).toBe(true);
     });
@@ -53,7 +60,8 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
         const wrapper = await createWrapper({
             name: 'MyCheck',
             category: 'EXTERNAL',
-            result: { ...result, stale: true },
+            ttl: 3600,
+            result: { ...result, checkedAt: '2026-11-24T08:00:00+00:00' },
         });
 
         expect(wrapper.find('.sw-settings-system-health-check-row__checked-at').text()).toContain(
@@ -62,7 +70,7 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-c
     });
 
     it('should offer to run a check that never ran', async () => {
-        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', result: null });
+        const wrapper = await createWrapper({ name: 'MyCheck', category: 'EXTERNAL', ttl: 3600, result: null });
 
         await wrapper.find('.sw-settings-system-health-check-row__panel .mt-button').trigger('click');
 

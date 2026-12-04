@@ -1,6 +1,6 @@
 import template from './sw-settings-system-health-index.html.twig';
 import './sw-settings-system-health-index.scss';
-import { needsAttention, type SystemHealthCheck } from '../../types';
+import { isOutdated, needsAttention, type SystemHealthCheck } from '../../types';
 
 // SystemChecker runs categories in this order; a failing SYSTEM check skips the rest
 const CATEGORY_ORDER = [
@@ -78,7 +78,7 @@ export default Shopware.Component.wrapComponentConfig({
                 };
             }
 
-            const outdated = passed.filter((check) => check.result?.stale).length;
+            const outdated = passed.filter((check) => isOutdated(check)).length;
             const message = this.$t('sw-settings-system-health.summary.passed', { count: total }, total);
 
             return {

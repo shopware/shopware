@@ -9,13 +9,13 @@ describe('module/sw-settings-system-health/use-check-view', () => {
             check: {
                 name: 'MyCheck',
                 category: 'FEATURE',
+                ttl: 3600,
                 result: {
                     status: 'OK',
                     healthy: true,
                     message: '',
                     extra: { code: 200 },
                     checkedAt: '2026-11-24T10:00:00+00:00',
-                    stale: false,
                 },
             },
         });
@@ -25,7 +25,7 @@ describe('module/sw-settings-system-health/use-check-view', () => {
     });
 
     it('should give empty details for a check that never ran', () => {
-        const { extra, status } = useCheckView({ check: { name: 'MyCheck', category: 'FEATURE', result: null } });
+        const { extra, status } = useCheckView({ check: { name: 'MyCheck', category: 'FEATURE', ttl: 3600, result: null } });
 
         expect(extra.value).toEqual({});
         expect(status.value).toBeNull();

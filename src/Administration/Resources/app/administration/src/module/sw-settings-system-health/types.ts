@@ -18,8 +18,6 @@ export type SystemHealthResult = {
     message: string;
     extra: Record<string, unknown>;
     checkedAt: string;
-    // older than the check allows, run it again for a current result
-    stale: boolean;
 };
 
 /**
@@ -28,6 +26,8 @@ export type SystemHealthResult = {
 export type SystemHealthCheck = {
     name: string;
     category: string;
+    // seconds a result stays current, older results are outdated
+    ttl: number;
     // null until the check ran for the first time
     result: SystemHealthResult | null;
 };
@@ -72,4 +72,13 @@ const ATTENTION_STATUSES: SystemHealthStatus[] = [
  */
 export function needsAttention(check: SystemHealthCheck): boolean {
     return !!check.result && ATTENTION_STATUSES.includes(check.result.status);
+}
+
+/**
+ * The check's result is older than its TTL, so a run gives a more current one.
+ *
+ * @private
+ */
+export function isOutdated(check: SystemHealthCheck, now: number = Date.now()): boolean {
+    return !!check.result && new Date(check.result.checkedAt).getTime() + check.ttl * 1000 < now;
 }

@@ -340,20 +340,6 @@
             "major"
         ]
     },
-    "sw-settings-number-range-detail.loadSalesChannels() is deprecated and will be removed, use buildSelectedSalesChannelsCollection instead.": {
-        "src/module/sw-settings-number-range/page/sw-settings-number-range-create/index.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-number-range/page/sw-settings-number-range-create/sw-settings-number-range-create.spec.js": [
-            "default",
-            "major"
-        ],
-        "src/module/sw-settings-number-range/page/sw-settings-number-range-detail/sw-settings-number-range-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.": {
         "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
             "default",

@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Loader\ArrayLoader;
 use Twig\Loader\LoaderInterface;
@@ -62,6 +63,62 @@ class HierarchyAwareLoaderTest extends TestCase
 
         static::assertSame($cacheKey, $this->loader->getCacheKey('page.html.twig'));
         static::assertNotSame($cacheKey, $this->loader->getCacheKey('other.html.twig'));
+    }
+
+    public function testRepeatedLookupsResolveEachInnerKeyOnlyOnce(): void
+    {
+        $inner = $this->createMock(LoaderInterface::class);
+        $inner->expects($this->exactly(2))->method('getCacheKey')->willReturnArgument(0);
+        $loader = new HierarchyAwareLoader($inner, $this->currentNamespaceHierarchy);
+
+        $first = $loader->getCacheKey('page.html.twig');
+        static::assertSame($first, $loader->getCacheKey('page.html.twig'));
+        $other = $loader->getCacheKey('other.html.twig');
+        static::assertNotSame($first, $other);
+        static::assertSame($other, $loader->getCacheKey('other.html.twig'));
+    }
+
+    public function testResetResolvesChangedInnerKeysAgain(): void
+    {
+        $first = $this->loader->getCacheKey('page.html.twig');
+        $this->innerLoader->setTemplate('page.html.twig', 'changed');
+        static::assertSame($first, $this->loader->getCacheKey('page.html.twig'));
+
+        $this->loader->reset();
+
+        static::assertNotSame($first, $this->loader->getCacheKey('page.html.twig'));
+    }
+
+    public function testScopeChangesAreVisibleWithoutResettingCachedInnerKeys(): void
+    {
+        $request = new Request();
+        $this->requestStack->push($request);
+        $first = $this->loader->getCacheKey('page.html.twig');
+
+        $request->attributes->set(TemplateScopeDetector::SCOPES_ATTRIBUTE, ['document']);
+        static::assertNotSame($first, $this->loader->getCacheKey('page.html.twig'));
+
+        $request->attributes->set(TemplateScopeDetector::SCOPES_ATTRIBUTE, ['default']);
+        static::assertSame($first, $this->loader->getCacheKey('page.html.twig'));
+    }
+
+    public function testAutoReloadBypassesAndClearsCachedInnerKeys(): void
+    {
+        $environment = new Environment($this->innerLoader, ['auto_reload' => false]);
+        $loader = new HierarchyAwareLoader($this->innerLoader, $this->currentNamespaceHierarchy, static fn (): Environment => $environment);
+        $first = $loader->getCacheKey('page.html.twig');
+
+        $environment->enableAutoReload();
+        $this->innerLoader->setTemplate('page.html.twig', 'changed');
+        $second = $loader->getCacheKey('page.html.twig');
+        static::assertNotSame($first, $second);
+
+        $this->innerLoader->setTemplate('page.html.twig', 'changed again');
+        $third = $loader->getCacheKey('page.html.twig');
+        static::assertNotSame($second, $third);
+
+        $environment->disableAutoReload();
+        static::assertSame($third, $loader->getCacheKey('page.html.twig'));
     }
 
     /**

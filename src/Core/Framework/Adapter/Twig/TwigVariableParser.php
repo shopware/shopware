@@ -7,12 +7,13 @@ use Shopware\Core\Framework\Log\Package;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\Node\Expression\ArrowFunctionExpression;
-use Twig\Node\Expression\AssignNameExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\GetAttrExpression;
 use Twig\Node\Expression\NameExpression;
 use Twig\Node\Expression\Ternary\ConditionalTernary;
+use Twig\Node\Expression\Variable\AssignContextVariable;
+use Twig\Node\Expression\Variable\ContextVariable;
 use Twig\Node\ForNode;
 use Twig\Node\Node;
 use Twig\Node\SetNode;
@@ -54,11 +55,11 @@ class TwigVariableParser
     {
         $variables = [];
         foreach ($nodes as $node) {
-            if ($node instanceof AssignNameExpression || $node instanceof ArrowFunctionExpression) {
+            if ($node instanceof AssignContextVariable || $node instanceof ArrowFunctionExpression) {
                 continue;
             }
 
-            if ($node instanceof NameExpression) {
+            if ($node instanceof ContextVariable) {
                 $name = $node->getAttribute('name');
 
                 if (isset($aliases[$name]) && \is_array($aliases[$name])) {

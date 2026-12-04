@@ -50,7 +50,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
 )]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['read'])]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStoredValues', whenArgumentEquals: '1')]
 class EntitySchemaTool extends McpToolResponse
 {
     private const STORED_VALUES_LIMIT = 50;
@@ -76,10 +76,6 @@ class EntitySchemaTool extends McpToolResponse
         }
 
         $definition = $this->registry->getByEntityName($entity);
-
-        if ($includeStoredValues && $error = $this->requirePrivilegeResult($this->contextProvider->getContext(), $entity . ':read')) {
-            return $error;
-        }
 
         $fields = [];
         $associations = [];

@@ -4,9 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
-use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -256,29 +254,6 @@ class EntitySchemaToolTest extends TestCase
 
         static::assertSame(['landing'], $fieldMap['kind']['storedValues']);
         static::assertArrayNotHasKey('storedValues', $fieldMap['mode'], 'strict lists are not aggregated');
-    }
-
-    public function testStoredValuesNeedTheReadPrivilege(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-
-        $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->never())->method('aggregate');
-
-        $tool = new EntitySchemaTool(
-            $this->registryFor(new ConstrainedTestEntityDefinition(), $repository),
-            new FieldConstraintResolver(),
-            $this->contextProvider(new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM])),
-        );
-
-        $result = ($tool)('constrained_test', true);
-
-        static::assertTrue($result->isError());
-        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
-        static::assertStringContainsString('constrained_test:read', $result->error->message);
-
-        static::assertFalse(($tool)('constrained_test')->isError(), 'the plain schema needs no privilege');
     }
 
     public function testUnknownEntityReturnsError(): void

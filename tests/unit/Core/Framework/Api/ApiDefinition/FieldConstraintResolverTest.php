@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
@@ -80,6 +82,8 @@ class FieldConstraintResolverTest extends TestCase
         static::assertTrue($resolver->isReadOnly((new StringField('a', 'a'))->addFlags(new WriteProtected())));
         static::assertTrue($resolver->isReadOnly((new StringField('a', 'a'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))));
         static::assertFalse($resolver->isReadOnly((new StringField('a', 'a'))->addFlags(new WriteProtected(Context::USER_SCOPE))));
+        static::assertTrue($resolver->isReadOnly((new StringField('a', 'a'))->addFlags(new Computed())));
+        static::assertTrue($resolver->isReadOnly((new StringField('a', 'a'))->addFlags(new Runtime())));
     }
 
     /**

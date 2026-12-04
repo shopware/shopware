@@ -8,7 +8,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
@@ -32,18 +31,11 @@ class SystemConfigWriteTool extends McpToolResponse
      */
     public function __construct(
         private readonly SystemConfigService $systemConfigService,
-        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
     public function __invoke(string $key, string $value, ?string $salesChannelId = null, bool $dryRun = true): McpToolResult
     {
-        $context = $this->contextProvider->getContext();
-
-        if ($error = $this->requirePrivilegeResult($context, 'system_config:update')) {
-            return $error;
-        }
-
         $decodedValue = json_decode($value, true);
         $actualValue = json_last_error() === \JSON_ERROR_NONE ? $decodedValue : $value;
 

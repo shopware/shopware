@@ -5,6 +5,8 @@ namespace Shopware\Core\Framework\Api\ApiDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
@@ -68,11 +70,16 @@ class FieldConstraintResolver
 
     /**
      * A field is read-only for API users when it is write-protected for the user scope
-     * or is one of the timestamps the DAL maintains.
+     * or is one of the timestamps the DAL maintains. `Computed` and `Runtime` fields are read-only too,
+     * as the DAL never writes them.
      */
     public function isReadOnly(Field $field): bool
     {
         if (\in_array($field->getPropertyName(), ['createdAt', 'updatedAt'], true)) {
+            return true;
+        }
+
+        if ($field->is(Computed::class) || $field->is(Runtime::class)) {
             return true;
         }
 

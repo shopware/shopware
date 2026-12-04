@@ -13,7 +13,7 @@ Indexers and updaters run for every batch of every write and every full reindex,
 
 ## Check
 
-- **WRITE-001** Look for a new `UPDATE` or `DELETE` in code that runs per indexing batch or per request, whose `WHERE` reaches the rows through an index but filters them by a column without one. InnoDB locks every scanned row, so the statement holds locks even when it changes nothing, and it competes with stock updates and other indexer workers. Read first and write only the rows that need it, addressed by primary key. Example: `CheapestPriceUpdater.php` ran `UPDATE product SET cheapest_price = NULL WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL` on every batch; `cheapest_price` has no index, so all variants found through `fk.product.parent_id` were locked while 0 rows changed.
+- **WRITE-001** Look for a new `UPDATE` or `DELETE` in code that runs per indexing batch or per request, whose `WHERE` reaches the rows through an index but filters them by a column without one. InnoDB locks every scanned row, so the statement holds locks even when it changes nothing, and it competes with stock updates and other indexer workers. Read first and write only the rows that need it, addressed by primary key. When the diff does not show that the `WHERE` is covered by an index, ask for a measurement instead of guessing: the statement run inside an open transaction on a shop with demo data, for the case where it changes no row, with the number of row locks the transaction holds and the `EXPLAIN` output. Set `requires_human: true`. Example: `CheapestPriceUpdater.php` ran `UPDATE product SET cheapest_price = NULL WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL` on every batch; `cheapest_price` has no index, so all variants found through `fk.product.parent_id` were locked while 0 rows changed.
 - **WRITE-002** Look for a new write that selects its rows with the same condition as a `SELECT` already running in the same method. The check costs a second round trip per batch although the read already sees the rows. Add the column to the existing `SELECT`, collect the affected ids in PHP and run the write only when the list is not empty. Example: `CheapestPriceUpdater.php` already read the variants with `WHERE parent_id IN (:ids) AND version_id = :version` a few lines below the new `UPDATE`; folding the check into that query halved the queries of the step.
 
 ## Do not flag
@@ -29,6 +29,7 @@ Legitimate patterns:
 ## Severity
 
 - `major`, category `performance`: a write on a per-batch or per-request path that locks rows it does not change, on a table with concurrent writers such as `product` (WRITE-001).
+- `major`, category `performance`, `requires_human: true`: the index coverage of such a write is unclear and no measurement is given. No finding once the measurement shows no locks beyond the changed rows.
 - `minor`, category `performance`: a redundant round trip without a locking effect (WRITE-002).
 
 ## Retired

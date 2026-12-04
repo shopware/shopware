@@ -412,6 +412,7 @@ describe('a save that conflicts with a write made elsewhere', () => {
             isWorkspaceTransitioning: false,
             pendingMutationCount: 0,
             isLayoutDirty: methods.isLayoutDirty,
+            isLayoutDiscardable: methods.isLayoutDiscardable,
             $refs: {},
             editorStore: { removeLayout: jest.fn(), initialize: jest.fn() },
         });
@@ -452,6 +453,20 @@ describe('a save that conflicts with a write made elsewhere', () => {
             'revision-opened',
             'revision-elsewhere',
         ]);
+    });
+
+    it('lists and discards a conflicted layout whose edits were undone, loading the current version', async () => {
+        const { editor } = createConflictingEditor();
+        await methods.saveOpenLayout.call(editor, editor.layout.id);
+        editor.layout.layout[0].properties = { text: 'Saved' };
+        expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(false);
+
+        expect(computed.changedLayouts.call(editor)).toEqual([{ id: editor.layout.id, name: editor.layout.name }]);
+
+        await methods.onDiscardLayout.call(editor, editor.layout.id);
+
+        expect(editor.openLayouts[0].hasConflict).toBe(false);
+        expect(editor.layout.layout[0].properties).toEqual({ text: 'Changed elsewhere' });
     });
 
     it('keeps the conflict when the current version cannot be loaded', async () => {

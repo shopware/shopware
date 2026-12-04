@@ -411,7 +411,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         changedLayouts(): Array<{ id: string; name: string }> {
             return this.openLayouts
-                .filter((openLayout) => this.isLayoutDirty(openLayout))
+                .filter((openLayout) => this.isLayoutDiscardable(openLayout))
                 .map((openLayout) => ({ id: openLayout.id, name: openLayout.layout.name ?? '' }));
         },
 
@@ -1384,6 +1384,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         isLayoutDirty(openLayout: ExperienceStudioOpenLayout): boolean {
             return openLayout.isNew || this.serializeLayoutState(openLayout.layout) !== openLayout.savedState;
+        },
+
+        isLayoutDiscardable(openLayout: ExperienceStudioOpenLayout): boolean {
+            return openLayout.hasConflict || this.isLayoutDirty(openLayout);
         },
 
         syncActiveLayoutState(): void {
@@ -2853,7 +2857,7 @@ export default Shopware.Component.wrapComponentConfig({
                 this.isWorkspaceTransitioning ||
                 this.pendingMutationCount > 0 ||
                 this.openLayouts.some((item) => item.isSaving) ||
-                !this.isLayoutDirty(openLayout)
+                !this.isLayoutDiscardable(openLayout)
             ) {
                 return;
             }

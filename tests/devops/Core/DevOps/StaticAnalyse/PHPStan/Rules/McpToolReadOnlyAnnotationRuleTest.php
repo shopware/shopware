@@ -41,11 +41,11 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
      */
     public static function readToolsWithoutReadOnlyHint(): iterable
     {
-        yield 'no annotations' => ['ReadPrivilegeWithoutAnnotation', 10];
-        yield 'readOnlyHint false' => ['ReadPrivilegeWithReadOnlyFalse', 10];
-        yield 'annotations without readOnlyHint' => ['ReadPrivilegeWithoutReadOnlyHint', 10];
-        yield 'entity privilege with read operation' => ['DynamicReadPrivilegeWithoutAnnotation', 10];
-        yield 'tool attribute on __invoke' => ['ReadPrivilegeOnInvokeWithoutAnnotation', 13];
+        yield 'no annotations' => ['ReadPrivilegeWithoutAnnotation', 8];
+        yield 'readOnlyHint false' => ['ReadPrivilegeWithReadOnlyFalse', 9];
+        yield 'annotations without readOnlyHint' => ['ReadPrivilegeWithoutReadOnlyHint', 9];
+        yield 'entity privilege with read operation' => ['DynamicReadPrivilegeWithoutAnnotation', 8];
+        yield 'tool attribute on __invoke' => ['ReadPrivilegeOnInvokeWithoutAnnotation', 11];
     }
 
     #[DataProvider('readOnlyToolsWithWritePrivilege')]
@@ -59,7 +59,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
                     $class,
                     $privileges,
                 ),
-                10,
+                9,
             ],
         ]);
     }

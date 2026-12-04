@@ -21,6 +21,79 @@ class AfterSort
             return $elements;
         }
 
+        $roots = [];
+        $linked = [];
+        foreach ($elements as $element) {
+            if (!method_exists($element, 'getId') || !\is_string($element->getId())) {
+                return self::sortByScanning($elements, $propertyName);
+            }
+
+            // @phpstan-ignore property.dynamicName (The predecessor property is selected by the caller.)
+            $after = $element->$propertyName;
+            if ($after === null) {
+                $roots[] = $element;
+            } elseif (\is_string($after)) {
+                $linked[] = $element;
+            } else {
+                return self::sortByScanning($elements, $propertyName);
+            }
+        }
+
+        $ordered = array_merge($roots, $linked);
+        $remaining = [];
+        $successors = [];
+        foreach ($ordered as $index => $element) {
+            $remaining[$index] = true;
+            // @phpstan-ignore property.dynamicName (The predecessor property is selected by the caller.)
+            $after = $element->$propertyName;
+            if ($after !== null) {
+                $successors[$after][] = $index;
+            }
+        }
+
+        $positions = [];
+        $fallback = 0;
+        $lastId = null;
+        $sorted = [];
+        while ($remaining !== []) {
+            $index = null;
+            if ($lastId !== null && isset($successors[$lastId])) {
+                $position = $positions[$lastId] ?? 0;
+                while (isset($successors[$lastId][$position])) {
+                    $candidate = $successors[$lastId][$position++];
+                    if (isset($remaining[$candidate])) {
+                        $index = $candidate;
+                        break;
+                    }
+                }
+                $positions[$lastId] = $position;
+            }
+
+            if ($index === null) {
+                while (!isset($remaining[$fallback])) {
+                    ++$fallback;
+                }
+                $index = $fallback;
+            }
+
+            unset($remaining[$index]);
+            $element = $ordered[$index];
+            $lastId = $element->getId();
+            $sorted[$lastId] = $element;
+        }
+
+        return $sorted;
+    }
+
+    /**
+     * @template TElement of Struct
+     *
+     * @param non-empty-array<array-key, TElement> $elements
+     *
+     * @return array<array-key, TElement>
+     */
+    private static function sortByScanning(array $elements, string $propertyName): array
+    {
         // @codeCoverageIgnoreStart - This is covered randomly
 
         // pre-sort elements to pull elements without an after id parent to the front

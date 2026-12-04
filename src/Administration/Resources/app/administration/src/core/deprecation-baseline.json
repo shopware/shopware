@@ -134,49 +134,327 @@
         ]
     },
     "sw-product-detail.advancedModeSetting is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.changeModeSettings() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.createUserModeSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getAdvancedModeDefaultSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getAdvancedModeSetting() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getModeSettingGeneralTab is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.getModeSettingSpecificationsTab is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]
     },
     "sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/advanced-mode.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/language.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/variant-documents.spec.js": [
             "default",
             "major"
         ]

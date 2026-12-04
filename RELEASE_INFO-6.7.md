@@ -82,6 +82,12 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Covering index for media ID scans
+
+The migration adds a secondary index on `media(id)` for DAL indexing jobs.
+Allow time and disk space for the online index build on large catalogs.
+For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
 ### Media thumbnails are available immediately after a write
 
 Read `media.thumbnails` through the DAL.

@@ -19,6 +19,9 @@ use Twig\Source;
 class HierarchyAwareLoader implements LoaderInterface, ResetInterface
 {
     /**
+     * TODO: Reassess this cache once https://github.com/twigphp/Twig/pull/5027 lands in supported Twig versions,
+     * including reset and auto-reload behavior.
+     *
      * @var array<string, string>
      */
     private array $cacheKeys = [];

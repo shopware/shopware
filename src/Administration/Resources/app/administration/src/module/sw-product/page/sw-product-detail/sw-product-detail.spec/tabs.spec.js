@@ -147,7 +147,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
     it.deprecated('v6.8.0.0')('should show Advance mode setting on the variant product page', async () => {
         await flushPromises();
         Shopware.Store.get('swProductDetail').product = {
-            ...wrapper.vm.product,
+            ...Shopware.Store.get('swProductDetail').product,
             parentId: 'parent-id',
         };
 

@@ -79,11 +79,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         wrapper.vm.getCmsPageOverrides = jest.fn(() => {
             return null;
         });
-        wrapper.vm.product.isNew = jest.fn(() => {
+        Shopware.Store.get('swProductDetail').product.isNew = jest.fn(() => {
             return false;
         });
-        wrapper.vm.product.prices = [];
-        wrapper.vm.product.price = [
+        Shopware.Store.get('swProductDetail').product.prices = [];
+        Shopware.Store.get('swProductDetail').product.price = [
             {
                 currencyId: undefined,
                 linked: true,
@@ -108,7 +108,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
             return Promise.resolve();
         });
 
-        wrapper.vm.product.getEntityName = () => 'product';
+        Shopware.Store.get('swProductDetail').product.getEntityName = () => 'product';
         Shopware.EntityDefinition.get = () => ({
             properties: {
                 name: {
@@ -125,13 +125,13 @@ describe('module/sw-product/page/sw-product-detail', () => {
             parentId: 'd4e5f6',
         };
 
-        wrapper.vm.product.name = null;
+        Shopware.Store.get('swProductDetail').product.name = null;
 
         await wrapper.vm.onSave();
 
         expect(wrapper.vm.ignoreFieldsValidation).toContain('name');
         expect(spyValidationService).toHaveBeenCalledWith(
-            wrapper.vm.product,
+            Shopware.Store.get('swProductDetail').product,
             expect.anything(),
             expect.arrayContaining(['name']),
         );
@@ -143,11 +143,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         wrapper.vm.getCmsPageOverrides = jest.fn(() => {
             return null;
         });
-        wrapper.vm.product.isNew = jest.fn(() => {
+        Shopware.Store.get('swProductDetail').product.isNew = jest.fn(() => {
             return false;
         });
-        wrapper.vm.product.prices = [];
-        wrapper.vm.product.price = [
+        Shopware.Store.get('swProductDetail').product.prices = [];
+        Shopware.Store.get('swProductDetail').product.price = [
             {
                 currencyId: undefined,
                 linked: true,
@@ -172,7 +172,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
             return Promise.resolve();
         });
 
-        wrapper.vm.product.getEntityName = () => 'product';
+        Shopware.Store.get('swProductDetail').product.getEntityName = () => 'product';
         Shopware.EntityDefinition.get = () => ({
             properties: {
                 name: {
@@ -189,11 +189,15 @@ describe('module/sw-product/page/sw-product-detail', () => {
             parentId: null,
         };
 
-        wrapper.vm.product.name = null;
+        Shopware.Store.get('swProductDetail').product.name = null;
 
         await wrapper.vm.onSave();
 
         expect(wrapper.vm.ignoreFieldsValidation).not.toContain('name');
-        expect(spyValidationService).toHaveBeenCalledWith(wrapper.vm.product, expect.anything(), []);
+        expect(spyValidationService).toHaveBeenCalledWith(
+            Shopware.Store.get('swProductDetail').product,
+            expect.anything(),
+            [],
+        );
     });
 });

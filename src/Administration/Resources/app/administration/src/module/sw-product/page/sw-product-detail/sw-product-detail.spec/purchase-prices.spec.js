@@ -22,7 +22,8 @@ describe('module/sw-product/page/sw-product-detail', () => {
         }
     });
 
-    it('should set purchasePrices to default value when given purchasePrices are empty', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+    it.deprecated('v6.8.0.0')('should set purchasePrices to default value when given purchasePrices are empty', async () => {
         await flushPromises();
         wrapper.unmount();
         wrapper = await createWrapper(() =>
@@ -37,7 +38,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
         await nextTick();
 
-        expect(wrapper.vm.product.purchasePrices).toStrictEqual([
+        expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toStrictEqual([
             {
                 currencyId: undefined,
                 gross: 0,
@@ -51,11 +52,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         wrapper.vm.getCmsPageOverrides = jest.fn(() => {
             return null;
         });
-        wrapper.vm.product.isNew = jest.fn(() => {
+        Shopware.Store.get('swProductDetail').product.isNew = jest.fn(() => {
             return false;
         });
-        wrapper.vm.product.prices = [];
-        wrapper.vm.product.price = [
+        Shopware.Store.get('swProductDetail').product.prices = [];
+        Shopware.Store.get('swProductDetail').product.price = [
             {
                 currencyId: undefined,
                 linked: true,
@@ -78,7 +79,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         wrapper.vm.onSave();
 
-        expect(wrapper.vm.product.price).toStrictEqual([
+        expect(Shopware.Store.get('swProductDetail').product.price).toStrictEqual([
             {
                 currencyId: undefined,
                 gross: 100,
@@ -98,7 +99,8 @@ describe('module/sw-product/page/sw-product-detail', () => {
      */
     describe('missing purchase price', () => {
         /** @regression */
-        it('should handle the purchase price if its not set', async () => {
+        // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+        it.deprecated('v6.8.0.0')('should handle the purchase price if its not set', async () => {
             wrapper = await createWrapper(
                 () => Promise.resolve([]),
                 () =>
@@ -114,13 +116,18 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await wrapper.vm.loadProduct();
             await flushPromises();
 
-            expect(wrapper.vm.product.id).toBe('test');
-            expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, net: 0, linked: true, gross: 0 }]);
-            expect(wrapper.vm.product._origin.purchasePrices).toEqual(wrapper.vm.product.purchasePrices);
+            expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+                { currencyId: undefined, net: 0, linked: true, gross: 0 },
+            ]);
+            expect(Shopware.Store.get('swProductDetail').product._origin.purchasePrices).toEqual(
+                Shopware.Store.get('swProductDetail').product.purchasePrices,
+            );
         });
 
         /** @regression */
-        it('should handle the purchase price if its null', async () => {
+        // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+        it.deprecated('v6.8.0.0')('should handle the purchase price if its null', async () => {
             wrapper = await createWrapper(
                 () => Promise.resolve([]),
                 () =>
@@ -137,12 +144,15 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await wrapper.vm.loadProduct();
             await flushPromises();
 
-            expect(wrapper.vm.product.id).toBe('test');
-            expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, net: 0, linked: true, gross: 0 }]);
+            expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+                { currencyId: undefined, net: 0, linked: true, gross: 0 },
+            ]);
         });
 
         /** @regression */
-        it('should handle the purchase price if its undefined', async () => {
+        // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+        it.deprecated('v6.8.0.0')('should handle the purchase price if its undefined', async () => {
             wrapper = await createWrapper(
                 () => Promise.resolve([]),
                 () =>
@@ -159,8 +169,10 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await wrapper.vm.loadProduct();
             await flushPromises();
 
-            expect(wrapper.vm.product.id).toBe('test');
-            expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, net: 0, linked: true, gross: 0 }]);
+            expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+                { currencyId: undefined, net: 0, linked: true, gross: 0 },
+            ]);
         });
     });
 
@@ -169,7 +181,8 @@ describe('module/sw-product/page/sw-product-detail', () => {
      * @regression
      * @see https://github.com/shopware/shopware/issues/18959
      */
-    it('should synchronize the default purchase price with the parent product origin', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+    it.deprecated('v6.8.0.0')('should synchronize the default purchase price with the parent product origin', async () => {
         wrapper = await createWrapper(
             () => Promise.resolve([]),
             (id) => {
@@ -226,33 +239,37 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await wrapper.vm.loadProduct();
             await flushPromises();
 
-            expect(wrapper.vm.product.id).toBe('test');
-            expect(wrapper.vm.product.purchasePrices).toBeNull();
+            expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toBeNull();
         });
 
         /** @regression */
-        it('should not overwrite purchase price for variant products with parentId when undefined', async () => {
-            wrapper = await createWrapper(
-                () => Promise.resolve([]),
-                () =>
-                    Promise.resolve({
-                        id: 'test',
-                        parentId: 'parent-id',
-                        price: null,
-                        purchasePrices: undefined,
-                    }),
-            );
+        // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+        it.deprecated('v6.8.0.0')(
+            'should not overwrite purchase price for variant products with parentId when undefined',
+            async () => {
+                wrapper = await createWrapper(
+                    () => Promise.resolve([]),
+                    () =>
+                        Promise.resolve({
+                            id: 'test',
+                            parentId: 'parent-id',
+                            price: null,
+                            purchasePrices: undefined,
+                        }),
+                );
 
-            await wrapper.setProps({
-                productId: '1234',
-            });
+                await wrapper.setProps({
+                    productId: '1234',
+                });
 
-            await wrapper.vm.loadProduct();
-            await flushPromises();
+                await wrapper.vm.loadProduct();
+                await flushPromises();
 
-            expect(wrapper.vm.product.id).toBe('test');
-            expect(wrapper.vm.product.purchasePrices).toBeNull();
-        });
+                expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+                expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toBeNull();
+            },
+        );
     });
 
     it('should keep existing purchase price for variant products with their own values', async () => {
@@ -288,75 +305,87 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await wrapper.vm.loadProduct();
         await flushPromises();
 
-        expect(wrapper.vm.product.id).toBe('test');
-        expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, net: 5, linked: true, gross: 6 }]);
+        expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+        expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+            { currencyId: undefined, net: 5, linked: true, gross: 6 },
+        ]);
     });
 
-    it('should sync purchasePrices to null when price is inherited but purchasePrices is not', async () => {
-        wrapper = await createWrapper(
-            () => Promise.resolve([]),
-            () =>
-                Promise.resolve({
-                    id: 'test',
-                    parentId: 'parent-id',
-                    price: null,
-                    purchasePrices: [
-                        {
-                            currencyId: undefined,
-                            net: 5,
-                            gross: 6,
-                            linked: true,
-                        },
-                    ],
-                }),
-        );
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+    it.deprecated('v6.8.0.0')(
+        'should sync purchasePrices to null when price is inherited but purchasePrices is not',
+        async () => {
+            wrapper = await createWrapper(
+                () => Promise.resolve([]),
+                () =>
+                    Promise.resolve({
+                        id: 'test',
+                        parentId: 'parent-id',
+                        price: null,
+                        purchasePrices: [
+                            {
+                                currencyId: undefined,
+                                net: 5,
+                                gross: 6,
+                                linked: true,
+                            },
+                        ],
+                    }),
+            );
 
-        await wrapper.setProps({
-            productId: '1234',
-        });
+            await wrapper.setProps({
+                productId: '1234',
+            });
 
-        await wrapper.vm.loadProduct();
-        await flushPromises();
+            await wrapper.vm.loadProduct();
+            await flushPromises();
 
-        expect(wrapper.vm.product.id).toBe('test');
-        expect(wrapper.vm.product.purchasePrices).toBeNull();
-    });
+            expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toBeNull();
+        },
+    );
 
     /**
      * Variants with own prices kept inherited purchase prices, leaving them uneditable and unsavable.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14218
      */
-    it('should sync purchasePrices from parent when price is not inherited but purchasePrices is', async () => {
-        wrapper = await createWrapper(
-            () => Promise.resolve([]),
-            (id) => {
-                if (id === 'parent-id') {
+    // @deprecated tag:v6.8.0 - The test will be removed with the legacy purchase price handling.
+    it.deprecated('v6.8.0.0')(
+        'should sync purchasePrices from parent when price is not inherited but purchasePrices is',
+        async () => {
+            wrapper = await createWrapper(
+                () => Promise.resolve([]),
+                (id) => {
+                    if (id === 'parent-id') {
+                        return Promise.resolve({
+                            id: 'parent-id',
+                            price: [{ currencyId: undefined, net: 84, gross: 100, linked: true }],
+                            purchasePrices: [{ currencyId: undefined, net: 42, gross: 50, linked: true }],
+                        });
+                    }
+
                     return Promise.resolve({
-                        id: 'parent-id',
+                        id: 'variant-id',
+                        parentId: 'parent-id',
                         price: [{ currencyId: undefined, net: 84, gross: 100, linked: true }],
-                        purchasePrices: [{ currencyId: undefined, net: 42, gross: 50, linked: true }],
+                        purchasePrices: null,
                     });
-                }
+                },
+            );
 
-                return Promise.resolve({
-                    id: 'variant-id',
-                    parentId: 'parent-id',
-                    price: [{ currencyId: undefined, net: 84, gross: 100, linked: true }],
-                    purchasePrices: null,
-                });
-            },
-        );
+            await wrapper.setProps({
+                productId: '1234',
+            });
 
-        await wrapper.setProps({
-            productId: '1234',
-        });
+            await wrapper.vm.loadProduct();
+            await flushPromises();
 
-        await wrapper.vm.loadProduct();
-        await flushPromises();
-
-        expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, gross: 50, net: 42, linked: true }]);
-    });
+            expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+                { currencyId: undefined, gross: 50, net: 42, linked: true },
+            ]);
+        },
+    );
 
     it('should ignore purchase price if its set', async () => {
         wrapper = await createWrapper(
@@ -382,7 +411,45 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await wrapper.vm.loadProduct();
         await flushPromises();
 
-        expect(wrapper.vm.product.id).toBe('test');
-        expect(wrapper.vm.product.purchasePrices).toEqual([{ currencyId: undefined, net: 10, linked: false, gross: 19 }]);
+        expect(Shopware.Store.get('swProductDetail').product.id).toBe('test');
+        expect(Shopware.Store.get('swProductDetail').product.purchasePrices).toEqual([
+            { currencyId: undefined, net: 10, linked: false, gross: 19 },
+        ]);
+    });
+
+    describe('with the v6.8 prices card', () => {
+        async function loadProduct(products) {
+            wrapper = await createWrapper(
+                () => Promise.resolve([]),
+                (id) => Promise.resolve(products.find((product) => product.id === id)),
+                products.at(-1)?.id ?? null,
+            );
+            await flushPromises();
+
+            return Shopware.Store.get('swProductDetail').product;
+        }
+
+        it.activeFeatureFlags(['v6.8.0.0'])('should create a product without purchase prices', async () => {
+            expect((await loadProduct([])).purchasePrices).toBeNull();
+        });
+
+        it.activeFeatureFlags(['v6.8.0.0'])('should keep the missing purchase prices of a product', async () => {
+            expect((await loadProduct([{ id: 'test', purchasePrices: [] }])).purchasePrices).toBeNull();
+        });
+
+        it.activeFeatureFlags(['v6.8.0.0'])(
+            'should keep the own purchase prices of a variant with inherited display prices',
+            async () => {
+                const purchasePrices = [{ currencyId: undefined, net: 5, gross: 6, linked: true }];
+
+                const product = await loadProduct([
+                    { id: 'parent-id', price: [{ currencyId: undefined, net: 84, gross: 100, linked: true }] },
+                    { id: 'test', parentId: 'parent-id', price: null, purchasePrices },
+                ]);
+
+                expect(product.price).toBeNull();
+                expect(product.purchasePrices).toEqual(purchasePrices);
+            },
+        );
     });
 });

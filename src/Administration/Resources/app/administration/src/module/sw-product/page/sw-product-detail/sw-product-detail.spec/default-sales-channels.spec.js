@@ -40,7 +40,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         await flushPromises();
         await flushPromises();
-        expect(wrapper.vm.product.visibilities).toHaveLength(1);
+        expect(Shopware.Store.get('swProductDetail').product.visibilities).toHaveLength(1);
     });
 
     /**

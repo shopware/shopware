@@ -1016,11 +1016,6 @@
       "count": 1
     }
   },
-  "src/app/component/form/sw-list-price-field/sw-list-price-field.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 9
-    }
-  },
   "src/app/component/form/sw-maintain-currencies-modal/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -1054,11 +1049,6 @@
   "src/app/component/form/sw-purchase-price-field/index.js": {
     "filename-rules/not-match": {
       "count": 1
-    }
-  },
-  "src/app/component/form/sw-purchase-price-field/sw-purchase-price-field.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 2
     }
   },
   "src/app/component/form/sw-radio-field/index.js": {
@@ -8725,7 +8715,7 @@
   },
   "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 34
+      "count": 31
     }
   },
   "src/module/sw-order/component/sw-order-promotion-tag-field/index.js": {
@@ -8944,7 +8934,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 43
+      "count": 41
     }
   },
   "src/module/sw-order/service/documentV2.service.ts": {
@@ -9319,9 +9309,6 @@
     }
   },
   "src/module/sw-product/component/sw-product-price-form/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -9616,11 +9603,6 @@
       "count": 1
     }
   },
-  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/default-sales-channels.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 1
-    }
-  },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 5
@@ -9638,7 +9620,7 @@
   },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 39
+      "count": 15
     }
   },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": {
@@ -9646,14 +9628,9 @@
       "count": 55
     }
   },
-  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/tabs.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 1
-    }
-  },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 26
+      "count": 14
     }
   },
   "src/module/sw-product/page/sw-product-list/index.js": {

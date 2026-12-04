@@ -65,6 +65,8 @@ computed
   filterType: any  [private]
   gte: any  [private]
   inputComponent: any  [private]
+  isEmptyCondition: any  [private]
+  isEmptyFilterType: any  [private]
   isMultiSelectValue: any  [private]
   isProductEntity: any  [private]
   lte: any  [private]
@@ -138,6 +140,7 @@ crossings
 refs
   product-stream-state-options  -> sw-single-select  block=sw_product_stream_value  [until v6.8.0] [private]
   product-stream-type-options  -> sw-single-select  block=sw_product_stream_value  [private]
+  product-stream-value-empty-placeholder  -> sw-container  block=sw_product_stream_value_single_value  [private]
   product-stream-value-multi-value-tagged-field  -> sw-multi-tag-select  block=sw_product_stream_value_multi_value  [private]
   product-stream-value-operator-select  -> sw-single-select  block=sw_product_stream_value_operator_select  [private]
   product-stream-value-placeholder  -> sw-container  block=sw_product_stream_value_no_definition_placeholder  [private]

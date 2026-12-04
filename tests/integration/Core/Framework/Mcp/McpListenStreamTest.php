@@ -45,15 +45,11 @@ use Symfony\Contracts\Cache\CacheInterface;
  * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
  *
  * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own to swap servers with both protocol legs
- * into the controllers. The version is bumped while the stream is open, with plain SQL, the way another
- * process would do it. The list versions are restored afterwards.
+ * into the controllers. The version is bumped with plain SQL while the stream is open. The list versions are
+ * restored afterwards.
  *
- * The bump does not come from a child process on purpose: Symfony's process component selects on the pipes of
- * the child, and PHP's stream_select() ignores file descriptors above 1023, which the PHPUnit process exceeds
- * late in a run of the whole integration suite. The child then never starts its work.
- *
- * What this cannot cover is a bump from another process or host and a real PHP-FPM worker behind a web
- * server; see "List change notifications" in `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
+ * What this cannot cover is a bump from another process and a real PHP-FPM worker behind a web server; see
+ * "List change notifications" in `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
  *
  * @internal
  */
@@ -70,17 +66,14 @@ class McpListenStreamTest extends TestCase
     private const LIFETIME = 4.0;
 
     /**
-     * The poll of the stream that bumps the tools version. A stream polls every 250 ms, so about a second
-     * after it opened.
+     * A stream polls every 250 ms, so the bump comes about a second after it opened.
      */
     private const BUMP_ON_POLL = 4;
 
     private static ?Kernel $listenKernel = null;
 
     /**
-     * Called on every poll of an open stream with the number of the poll, starting at 1.
-     *
-     * @var (\Closure(int): void)|null
+     * @var (\Closure(int): void)|null called with the number of each poll of an open stream
      */
     private static ?\Closure $onPoll = null;
 
@@ -137,7 +130,6 @@ class McpListenStreamTest extends TestCase
         $connection = $this->container()->get(Connection::class);
         $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
 
-        // the same statement as McpListVersions::bump(), which the stream only sees through the table
         $bumpedAt = null;
         self::$onPoll = static function (int $poll) use ($connection, &$bumpedAt): void {
             if ($poll !== self::BUMP_ON_POLL) {
@@ -255,9 +247,6 @@ class McpListenStreamTest extends TestCase
         return $builder->build();
     }
 
-    /**
-     * Reports every poll of a stream to {@see self::$onPoll} before the bus answers it.
-     */
     private static function reportPolls(NotificationBusInterface $bus): NotificationBusInterface
     {
         $report = static function (int $poll): void {

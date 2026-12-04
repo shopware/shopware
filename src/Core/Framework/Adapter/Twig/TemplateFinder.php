@@ -2,7 +2,7 @@
 
 namespace Shopware\Core\Framework\Adapter\Twig;
 
-use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
@@ -36,7 +36,7 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         private readonly Environment $twig,
         private readonly LoaderInterface $loader,
         private readonly string $cacheDir,
-        private readonly NamespaceHierarchyBuilder $namespaceHierarchyBuilder,
+        private readonly CurrentNamespaceHierarchy $currentNamespaceHierarchy,
         private readonly TemplateScopeDetector $templateScopeDetector,
     ) {
     }
@@ -71,6 +71,9 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
     {
         $this->namespaceHierarchy = null;
         $this->resultCache = [];
+        // WHY: document and sales channel file rendering reset the finder after switching the theme within a request,
+        // where `kernel.reset` does not run.
+        $this->currentNamespaceHierarchy->reset();
     }
 
     private function resolve(string $template, bool $ignoreMissing, ?string $source): string
@@ -159,19 +162,20 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Build hierarchy: returns ['Storefront' => -2, 'PayPal' => 0, 'MyTheme' => 1]
-        $namespaceHierarchy = $this->namespaceHierarchyBuilder->buildHierarchy();
+        // Hierarchy of the current reset cycle, an app namespace maps to its version:
+        // ['Storefront' => -2, 'MyApp' => '1.0.0', 'MyTheme' => 1]
+        $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
         // Different hierarchies get different cache directories
         $this->defineCache($namespaceHierarchy);
 
-        // Final step: Extract keys only, discarding priority values
+        // Final step: Extract keys only, discarding the values
         // Transforms: ['Storefront' => -2, 'PayPal' => 0] → ['Storefront', 'PayPal']
         return $this->namespaceHierarchy = array_keys($namespaceHierarchy);
     }
 
     /**
-     * @param array<string, int> $queue
+     * @param array<string, int|string> $queue
      */
     private function defineCache(array $queue): void
     {

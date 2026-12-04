@@ -93,19 +93,6 @@ export const deprecatedMethods = {
     },
 
     /**
-     * @deprecated tag:v6.8.0 - Use listing mixin implementation directly
-     */
-    updateCriteria(criteria: unknown[]): unknown {
-        Shopware.Feature.triggerDeprecationOrThrow(
-            'V6_8_0_0',
-            'sw-order-list.updateCriteria() is deprecated. Use listing mixin implementation directly.',
-        );
-
-        // Delegate to listing mixin implementation
-        return Shopware.Mixin.getByName('listing').methods?.updateCriteria.call(this, criteria);
-    },
-
-    /**
      * @deprecated tag:v6.8.0 - will be removed, use order.primaryOrderTransaction instead
      */
     transaction(order: Order): OrderTransaction | null {

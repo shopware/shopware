@@ -75,14 +75,8 @@ class SystemCheckController
             $checks[] = [
                 'name' => $check->name(),
                 'category' => $check->category()->name,
-                'result' => $last === null ? null : [
-                    'status' => $last->result->status->value,
-                    'healthy' => $last->result->healthy,
-                    'message' => $last->result->message,
-                    'extra' => $last->result->extra,
-                    'checkedAt' => $last->checkedAt->format(\DATE_ATOM),
-                    'stale' => $last->checkedAt->getTimestamp() + $check->ttl() < $now->getTimestamp(),
-                ],
+                'ttl' => $check->ttl(),
+                'result' => $last,
             ];
         }
 

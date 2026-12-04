@@ -8,12 +8,12 @@
     hidden = false,
 %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: 'sw-boolean-filter sw-filter' ~ (hidden ? ' is--hidden' : ''),
     'data-component': 'Sw:Filter:Type:BooleanFilter',
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <input
         type="checkbox"
         class="sw-boolean-filter__input form-check-input"

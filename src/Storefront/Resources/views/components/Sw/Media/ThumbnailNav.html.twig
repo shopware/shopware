@@ -17,7 +17,7 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: thumbnailNavCVA.apply({ isHorizontal }),
 } %}
 
@@ -26,7 +26,7 @@
 {% set scrollForwardText = isHorizontal ? 'component.cms.mediaGallery.thumbnailNavScrollRight'|trans : 'component.cms.mediaGallery.thumbnailNavScrollDown'|trans %}
 {% set scrollBackwardText = isHorizontal ? 'component.cms.mediaGallery.thumbnailNavScrollLeft'|trans : 'component.cms.mediaGallery.thumbnailNavScrollUp'|trans %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <twig:Sw:Button
         class="sw-thumbnail-nav__scroll-control is--backward"
         variant="light"

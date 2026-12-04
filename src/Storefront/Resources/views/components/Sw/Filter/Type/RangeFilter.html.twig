@@ -12,7 +12,7 @@
     maxInputValue = 100,
  %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: 'sw-range-filter sw-filter',
     'data-component': 'Sw:Filter:Type:RangeFilter',
 } %}
@@ -23,7 +23,7 @@
     maxLabel: maxLabel,
 } %}
 
-<div {{ attributes.defaults(defaultAttributes) }} data-range-filter-options="{{ rangeFilterOptions|json_encode }}">
+<div {{ attributes.defaults(attributeDefaults) }} data-range-filter-options="{{ rangeFilterOptions|json_encode }}">
     <div class="sw-range-filter__range-min">
         {% set minId = 'min-input-' ~ minKey ~ '-' ~ random() %}
 

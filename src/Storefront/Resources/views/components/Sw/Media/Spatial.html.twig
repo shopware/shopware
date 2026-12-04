@@ -55,18 +55,18 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: spatialCVA.apply({ previewMode }),
 } %}
 
 {% if not previewMode %}
-    {% set defaultAttributes = defaultAttributes|merge({
+    {% set attributeDefaults = attributeDefaults|merge({
         'data-component': 'Sw:Media:Spatial',
         'data-component-options': componentOptions|json_encode,
     }) %}
 {% endif %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     {% if previewMode %}
         <twig:Sw:Icon 
             name="3d-placeholder"

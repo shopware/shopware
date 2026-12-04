@@ -20,7 +20,7 @@
     },
 }) %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     class: itemCVA.apply({ displayType }),
     'data-component': 'Sw:Filter:Item',
 } %}
@@ -44,7 +44,7 @@
     {% set buttonAttributes = buttonAttributes|merge({ 'data-bs-target': '#' ~ filterItemId }) %}
 {% endif %}
 
-<div {{ attributes.defaults(defaultAttributes) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     <twig:Sw:Button {{ ...attributes.defaults(buttonAttributes) }}>
         {{ filterName }}
         <span class="sw-filter-item__count badge text-bg-secondary is--hidden">0</span>

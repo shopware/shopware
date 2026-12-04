@@ -59,7 +59,7 @@
     setTitleFromAjaxContent: setTitleFromAjaxContent,
 } %}
 
-{% set defaultAttributes = {
+{% set attributeDefaults = {
     id: id,
     tabindex: '-1',
     'aria-labelledby': id ~ '-title',
@@ -69,7 +69,7 @@
     'data-component-options': options|json_encode,
 } %}
 
-<div class="{{ modalCVA.apply({ size, animation }, attributes.render('class')) }}" {{ attributes.defaults(defaultAttributes) }}>
+<div class="{{ modalCVA.apply({ size, animation }, attributes.render('class')) }}" {{ attributes.defaults(attributeDefaults) }}>
     <div class="{{ modalDialogCVA.apply({ scrollable, verticallyCentered, fullscreen }, attributes.render('class')) }}">
         <div class="sw-modal__content modal-content">
             {% block modal_content %}

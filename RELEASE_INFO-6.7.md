@@ -59,6 +59,10 @@ Before, the order followed the registration order, which depended on the plugin 
 A stable order lets clients and LLM prompt caches reuse the list.
 Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
 `prompts/list` and `resources/list` are not changed.
+### Twig loader cache keys are cached per request
+
+Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
+Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
 
 ### Company accounts can register without a contact person
 
@@ -431,6 +435,11 @@ The warning about it is only logged in development builds.
 `sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
+
+### `createdComponent()` and `updateCriteria()` of the customer list stay
+
+The methods `createdComponent()` and `updateCriteria()` of `sw-customer-list` are no longer deprecated and stay in 6.8.
+Overrides that call `this.$super('createdComponent')` or `this.$super('updateCriteria', criteria)` keep working.
 
 ### Deprecated index request of the variant generator
 

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -63,7 +64,11 @@ class AttachmentMappingStateTest extends TestCase
                 'layout' => [['id' => 'existing-container', 'component' => 'Sw:Grid:Container']],
             ]], Context::createDefaultContext());
             $action = $layoutId . '/attach-element';
-            $payload = ['element' => $incoming, 'index' => 0];
+            $payload = [
+                'element' => $incoming,
+                'index' => 0,
+                'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
+            ];
         }
 
         $attached = $this->mutate($action, $payload)['layout'][0];

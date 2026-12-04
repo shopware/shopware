@@ -8,7 +8,7 @@
 
 - `Diagnostics/LayoutDiagnostics` maps a caught per-element defect to `ViolationCode::InvalidConfig`.
 - `Api/DraftLayoutDecoder` maps a codec defect to `invalidLayoutStructure` in strict decoding and collects it as an `invalid_config` violation in lintable decoding.
-- The DAL layout write maps a codec or write-boundary defect to a 400 write rejection. `Layout/Field/StoredElementListFieldSerializer` separately maps `INVALID_LAYOUT_STRUCTURE` from its duplicate-id check.
+- `Layout/LayoutAdmission::normalize()` maps a codec or write-boundary defect, and `INVALID_LAYOUT_STRUCTURE` from the duplicate-id check, to a 400 write rejection for the DAL layout write and a layout draft revision alike.
 - `Resolution/ElementResolver` treats a caught defect as no stored candidate or an incomplete config.
 - `Binding/Validation/TypeConsistentBindingSpecificationValidator` turns a caught defect into a constraint violation.
 

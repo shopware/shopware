@@ -2,11 +2,9 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Mutation;
 
-use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
@@ -19,32 +17,19 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\Di
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutDraft;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevision;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
-use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
-use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
-use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
-use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
-use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
-use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
+use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\RemoveElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
-use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\InMemoryStore;
 
 /**
  * @internal
@@ -53,471 +38,272 @@ use Symfony\Component\Lock\Store\InMemoryStore;
 #[CoversClass(PersistedLayoutMutator::class)]
 class PersistedLayoutMutatorTest extends TestCase
 {
-    private const VERSION = '2026-06-22T10:00:00.000+00:00';
+    private const LAYOUT_ID = 'layout';
 
-    private IdsCollection $ids;
+    private const LIVE = 'live-revision';
 
-    protected function setUp(): void
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function targetProvider(): iterable
     {
-        parent::setUp();
-        $this->ids = new IdsCollection();
+        yield 'a live mutation' => [false];
+        yield 'a draft mutation' => [true];
     }
 
-    #[TestDox('persists an orphaning mutation without the detached subtree and reports it for re-attachment')]
-    public function testPersistsOrphaningMutationAndReportsOrphans(): void
+    #[DataProvider('targetProvider')]
+    #[TestDox('runs the draft pipeline, consumer mirroring included, on the target tree of $_dataName with the layout\'s root source and context')]
+    public function testRunsThePipelineOnTheTargetTree(bool $draft): void
     {
-        $id = $this->ids->get('layout');
         $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($this->entity($id, null), $id, $context);
-
-        $orphaning = $this->orphaningMutation('block-a');
-
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
-
-        $result = $mutator->mutate($id, null, $orphaning, $context);
-
-        static::assertCount(1, $result->orphaned);
-        static::assertSame('block-a', $result->orphaned[0]->id);
-        // The detached element is gone from the committed payload, so a mutator that keeps the pre-mutation tree
-        // (or skips the write) fails here rather than passing on the double's orphaned() report alone.
-        $persisted = $repository->updates[0][0]['layout'];
-        static::assertIsArray($persisted);
-        static::assertSame(['block-b'], array_column($persisted, 'id'));
-    }
-
-    #[TestDox('persists the mutated tree to the repository and returns the re-resolved layout')]
-    public function testPersistsMutatedTreeAndReturnsReResolvedLayout(): void
-    {
-        $id = $this->ids->get('layout');
-        $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($this->entity($id, self::VERSION), $id, $context);
-
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
-
-        $result = $mutator->mutate($id, self::VERSION, new RemoveElement('block-a'), $context);
-
-        static::assertSame($id, $repository->updates[0][0]['id']);
-        static::assertCount(1, $repository->updates[0][0]['layout']);
-        static::assertSame(['block-b'], array_map(static fn (StoredElement $e): string => $e->id, $result->layout->roots));
-    }
-
-    public function testMutationReceivesTheRootSourceFromTheLockedLayout(): void
-    {
-        $id = $this->ids->get('layout');
-        $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($this->entity($id, null, 'category'), $id, $context);
-        $mutation = $this->createMock(LayoutMutation::class);
-        $mutation->expects($this->once())->method('apply')->willReturnCallback(static function (StoredTree $tree): StoredTree {
-            static::assertSame('category', $tree->rootSource);
-
-            return $tree->remove('block-a');
-        });
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
-
-        $result = $mutator->mutate($id, null, $mutation, $context);
-
-        static::assertSame('category', $result->layout->rootSource);
-    }
-
-    #[DataProvider('diagnosesAgainstRootSourceProvider')]
-    #[TestDox('diagnoses the mutated tree against the context resolved from the layouts root source ($_dataName)')]
-    public function testDiagnosesAgainstResolvedRootSource(string $rootSource, bool $rooted): void
-    {
-        $id = $this->ids->get('layout');
-        $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($this->entity($id, null, $rootSource), $id, $context);
-
-        $rootContext = $rooted ? [$this->providedContext()] : [];
+        $mutation = new RemoveElement('block-a');
+        $rootContext = [$this->providedContext()];
+        $tree = [new StoredElement('block-a', 'text'), new StoredElement('block-b', 'text')];
 
         $registry = $this->createMock(RootSourceRegistry::class);
-        $registry->expects($this->once())->method('resolveGated')->with($rootSource, static::identicalTo($context))->willReturn($rootContext);
+        $registry->expects($this->once())->method('resolveGated')->with('category', static::identicalTo($context))->willReturn($rootContext);
 
-        $report = new DiagnosticsReport([]);
+        $pipeline = $this->createMock(MutationPipeline::class);
+        $pipeline->expects($this->once())->method('run')
+            ->with(static::identicalTo($mutation), static::equalTo(new StoredTree($tree, 'category')), $rootContext)
+            ->willReturn($this->pipelineResult([$tree[1]], $mutation));
+
+        $this->mutate($draft, $this->mutator($this->revisions($tree), $registry, $pipeline), $mutation, $context);
+    }
+
+    #[DataProvider('targetProvider')]
+    #[TestDox('answers the tree the write boundary stored for $_dataName, diagnosed against the layout\'s root context')]
+    public function testAnswersTheStoredTree(bool $draft): void
+    {
+        $mutation = new RemoveElement('block-a');
+        $stored = [new StoredElement('block-b', 'text-as-stored')];
+        $rootContext = [$this->providedContext()];
+
+        $registry = static::createStub(RootSourceRegistry::class);
+        $registry->method('resolveGated')->willReturn($rootContext);
+        $pipeline = static::createStub(MutationPipeline::class);
+        $pipeline->method('run')->willReturn($this->pipelineResult([new StoredElement('block-b', 'text')], $mutation));
+        $analysis = new LayoutAnalysis(new DiagnosticsReport([]), []);
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
-        $diagnostics->expects($this->once())
-            ->method('analyze')
-            // The mutated stored roots go in unconverted: block-a is the removed element, so a tree still carrying
-            // it (or carrying anything but stored elements) fails here rather than passing on an anything() match.
-            ->with(
-                static::callback(static function (array $tree): bool {
-                    static::assertSame(['block-b'], array_map(static fn (StoredElement $element): string => $element->id, $tree));
+        $diagnostics->expects($this->once())->method('analyze')->with($stored, $rootContext, 'category')->willReturn($analysis);
 
-                    return true;
-                }),
-                static::identicalTo($rootContext),
-                $rootSource,
-            )
-            ->willReturn(new LayoutAnalysis($report, []));
+        $result = $this->mutate($draft, $this->mutator($this->revisions([new StoredElement('block-a', 'text')], $stored), $registry, $pipeline, $diagnostics), $mutation, Context::createDefaultContext());
 
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $registry, $diagnostics, $this->defaultMappingSeeder());
-
-        $result = $mutator->mutate($id, null, new RemoveElement('block-a'), $context);
-
-        static::assertSame($report, $result->diagnostics);
+        static::assertEquals(new StoredTree($stored, 'category'), $result->layout);
+        static::assertSame(['block-b'], $result->affectedElementIds);
     }
 
-    #[TestDox('accepts a token that matches updatedAt to the millisecond, ignoring sub-millisecond noise')]
-    public function testAcceptsTokenMatchingToTheMillisecond(): void
+    #[TestDox('passes the live revision the caller saw to the live edit and answers the revision it made live')]
+    public function testALiveMutationAnswersTheNewLiveRevision(): void
     {
-        $id = $this->ids->get('layout');
-        $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($this->entity($id, '2026-06-22T10:00:00.123456+00:00'), $id, $context);
+        $revisions = $this->revisions([new StoredElement('block-a', 'text')]);
 
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
+        $result = $this->mutator($revisions)->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('block-a'), Context::createDefaultContext());
 
-        $result = $mutator->mutate($id, '2026-06-22T10:00:00.123000+00:00', new RemoveElement('block-a'), $context);
-
-        static::assertSame(['block-b'], array_map(static fn (StoredElement $e): string => $e->id, $result->layout->roots));
+        static::assertSame('written-revision', $result->liveRevisionId);
     }
 
-    #[DataProvider('callerScopeProvider')]
-    #[TestDox('runs the repository write on the caller\'s scope when the mutation declares no write privilege ($_dataName)')]
-    public function testWritesOnTheCallersScopeWithoutAWritePrivilege(string $callerScope): void
+    #[TestDox('reports only the mutation of the last attempt when the lock retries the derivation')]
+    public function testARetriedDerivationReportsTheLastAttemptOnly(): void
     {
-        $id = $this->ids->get('layout');
-        $scopes = [];
-        $mutator = $this->scopeRecordingMutator($id, ['block-b'], $scopes);
+        $revisions = static::createStub(LayoutRevisionService::class);
+        $revisions->method('edit')->willReturnCallback(
+            static function (string $layoutId, string $expected, \Closure $derive): array {
+                $derive([new StoredElement('first', 'text')]);
+                $derived = self::derive($derive, [new StoredElement('second', 'text')]);
 
-        // RemoveElement keeps the inherited AbstractLayoutMutation::writePrivilege(), so this pins its null default.
-        // The caller holds no privilege, so a mutator that checked one on this path would throw instead of writing.
-        $this->adminApiContext()->scope(
-            $callerScope,
-            static fn (Context $callerContext): MutationResult => $mutator->mutate($id, null, new RemoveElement('block-a'), $callerContext),
+                return ['revisionId' => 'written-revision', 'layout' => $derived->roots];
+            }
         );
+        $pipeline = static::createStub(MutationPipeline::class);
+        $pipeline->method('run')->willReturnCallback(static fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => MutationResult::fromParts(
+            new StoredTree($tree->roots, 'category'),
+            [],
+            new DiagnosticsReport([]),
+            array_map(static fn (StoredElement $element): string => $element->id, $tree->roots),
+            $tree->roots,
+        ));
 
-        static::assertSame(['search' => $callerScope, 'update' => $callerScope, 'resolve' => $callerScope], $scopes);
+        $result = $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('gone'), Context::createDefaultContext());
+
+        static::assertSame(['second'], $result->mutation->affectedElementIds);
+        static::assertSame(['second'], array_map(static fn (StoredElement $element): string => $element->id, $result->mutation->orphaned));
     }
 
     /**
-     * @return iterable<string, array{string}>
-     */
-    public static function callerScopeProvider(): iterable
-    {
-        yield 'a caller in user scope' => [Context::USER_SCOPE];
-
-        // A second caller scope, so a default naming any one fixed scope moves the write off one of the two callers.
-        yield 'a caller in crud scope' => [Context::CRUD_API_SCOPE];
-    }
-
-    #[DataProvider('writePrivilegeProvider')]
-    #[TestDox('runs only the repository write in system scope for a caller holding the declared $_dataName and restores the caller\'s scope afterwards')]
-    public function testScopesOnlyTheWriteToSystemScopeWhenTheCallerHoldsTheWritePrivilege(string $writePrivilege): void
-    {
-        $id = $this->ids->get('layout');
-        $context = $this->adminApiContext([$writePrivilege]);
-        $scopes = [];
-        // The mutation removes block-a, so the committed roots differ from the stored ones: a commit that wrote the
-        // pre-mutation roots would fail the payload assertion in the update() callback.
-        $mutator = $this->scopeRecordingMutator($id, ['block-b'], $scopes);
-
-        $removal = new RemoveElement('block-a');
-        $mutation = static::createStub(LayoutMutation::class);
-        // apply() receives no context, so the scope it runs in is read off the caller's context, which
-        // Context::scope() would switch in place.
-        $mutation->method('apply')->willReturnCallback(static function (StoredTree $tree) use ($removal, $context, &$scopes): StoredTree {
-            $scopes['apply'] = $context->getScope();
-
-            return $removal->apply($tree);
-        });
-        $mutation->method('writePrivilege')->willReturn($writePrivilege);
-
-        $mutator->mutate($id, null, $mutation, $context);
-
-        static::assertSame(
-            ['search' => Context::USER_SCOPE, 'apply' => Context::USER_SCOPE, 'update' => Context::SYSTEM_SCOPE, 'resolve' => Context::USER_SCOPE],
-            $scopes,
-        );
-        static::assertSame(Context::USER_SCOPE, $context->getScope());
-    }
-
-    #[TestDox('throws a missing-privilege 403 naming the declared write privilege before any read when the caller lacks it')]
-    public function testRejectsACallerLackingTheWritePrivilegeBeforeAnyRead(): void
-    {
-        $id = $this->ids->get('layout');
-        // The caller holds the entity's update privilege but not the declared one, so a mutator checking any
-        // privilege other than the declared one lets the write through.
-        $context = $this->adminApiContext(['content_layout:update']);
-
-        // Neither the lock nor the load may happen, so the 403 also wins over a 404 for a layout that does not exist.
-        $lockFactory = $this->createMock(LockFactory::class);
-        $lockFactory->expects($this->never())->method('createLock');
-        $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->never())->method('search');
-        $repository->expects($this->never())->method('update');
-
-        $mutation = $this->createMock(LayoutMutation::class);
-        $mutation->expects($this->never())->method('apply');
-        $mutation->method('writePrivilege')->willReturn('content_layout:translate');
-
-        $mutator = new PersistedLayoutMutator($lockFactory, $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
-
-        $this->expectExceptionObject(ContentSystemException::missingPrivileges(['content_layout:translate']));
-
-        $mutator->mutate($id, null, $mutation, $context);
-    }
-
-    #[TestDox('propagates a WriteException from the committing write without swallowing it')]
-    public function testPropagatesWriteGateRejection(): void
-    {
-        $id = $this->ids->get('layout');
-        $repository = $this->repository($this->entity($id, null));
-
-        $writeException = (new WriteException())->add(new \RuntimeException('binding broke resolvability'));
-        $repository->method('update')->willThrowException($writeException);
-
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
-
-        $this->expectExceptionObject($writeException);
-
-        $mutator->mutate($id, null, new RemoveElement('block-a'), Context::createDefaultContext());
-    }
-
-    #[TestDox('throws layoutNotFound and never writes when the layout does not exist')]
-    public function testThrowsWhenLayoutDoesNotExist(): void
-    {
-        $id = $this->ids->get('layout');
-
-        $this->assertMutateThrowsWithoutWriting($id, null, null, ContentSystemException::contentLayoutNotFound($id));
-    }
-
-    /**
-     * @param ?string $committedUpdatedAt the row's stored updatedAt
-     * @param string $token the optimistic-concurrency token the caller passes
-     */
-    #[DataProvider('rejectsVersionConflictProvider')]
-    #[TestDox('throws layoutVersionConflict and never writes when the token does not match updatedAt ($_dataName)')]
-    public function testRejectsVersionConflictWithoutWriting(?string $committedUpdatedAt, string $token): void
-    {
-        $id = $this->ids->get('layout');
-
-        $this->assertMutateThrowsWithoutWriting(
-            $id,
-            $this->entity($id, $committedUpdatedAt),
-            $token,
-            ContentSystemException::layoutVersionConflict($id),
-        );
-    }
-
-    #[TestDox('rejects an unparseable expected version token with a 400 without writing')]
-    public function testRejectsUnparseableVersionTokenWithoutWriting(): void
-    {
-        $id = $this->ids->get('layout');
-
-        $this->assertMutateThrowsWithoutWriting(
-            $id,
-            $this->entity($id, self::VERSION),
-            'not-a-date',
-            ContentSystemException::invalidVersionToken('not-a-date'),
-        );
-    }
-
-    /**
-     * @return iterable<string, array{string, bool}>
-     */
-    public static function diagnosesAgainstRootSourceProvider(): iterable
-    {
-        yield 'an entity root source threads its resolved root-ambient context' => ['product', true];
-        yield 'a none-rooted layout threads an empty context, never a null context' => ['none', false];
-    }
-
-    /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{?string, bool}>
      */
     public static function writePrivilegeProvider(): iterable
     {
-        yield 'translate privilege' => ['content_layout:translate'];
-
-        // A second privilege, held alone, so a mutator that checks a fixed privilege instead of the declared one fails.
-        yield 'update privilege' => ['content_layout:update'];
+        yield 'the caller\'s scope for an operation declaring no write privilege' => [null, false];
+        yield 'system scope for an operation declaring a write privilege its caller holds' => ['content_layout:translate', true];
     }
 
-    /**
-     * @return iterable<string, array{?string, string}>
-     */
-    public static function rejectsVersionConflictProvider(): iterable
+    #[DataProvider('writePrivilegeProvider')]
+    #[TestDox('writes the live tree in $_dataName')]
+    public function testScopesTheLiveWriteByTheDeclaredWritePrivilege(?string $writePrivilege, bool $systemScope): void
     {
-        yield 'a stale token older than the committed updatedAt' => [self::VERSION, '2020-01-01T00:00:00.000+00:00'];
-        yield 'a token differing from updatedAt at the millisecond' => ['2026-06-22T10:00:00.123000+00:00', '2026-06-22T10:00:00.456000+00:00'];
-        yield 'a non-null token for a never-updated layout' => [null, '2026-01-01T00:00:00.000+00:00'];
+        $mutation = $writePrivilege === null ? new RemoveElement('block-a') : $this->privilegedMutation();
+        $revisions = $this->createMock(LayoutRevisionService::class);
+        $revisions->expects($this->once())->method('edit')
+            ->with(self::LAYOUT_ID, self::LIVE, static::anything(), $systemScope, static::anything())
+            ->willReturnCallback(
+                static fn (string $layoutId, string $expected, \Closure $derive): array => ['revisionId' => 'written-revision', 'layout' => self::derive($derive, [])->roots],
+            );
+        $pipeline = static::createStub(MutationPipeline::class);
+        $pipeline->method('run')->willReturn($this->pipelineResult([], $mutation));
+
+        $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, $mutation, $this->adminApiContext(['content_layout:translate']));
     }
 
-    /**
-     * Asserts mutate() throws the expected exception and commits no write, reading the absence of a write off the
-     * StaticEntityRepository's recorded updates rather than a mock interaction.
-     */
-    private function assertMutateThrowsWithoutWriting(
-        string $layoutId,
-        ?ContentLayoutEntity $entity,
-        ?string $token,
-        ContentSystemException $expected,
-    ): void {
-        $context = Context::createDefaultContext();
-        $repository = $this->staticRepository($entity, $layoutId, $context);
-        $mutator = new PersistedLayoutMutator($this->lockFactory(), $repository, $this->registry(), $this->diagnostics(), $this->defaultMappingSeeder());
+    #[DataProvider('targetProvider')]
+    #[TestDox('rejects $_dataName by a caller lacking the declared write privilege with a 403 before anything is read or written')]
+    public function testRejectsACallerLackingTheWritePrivilegeFirst(bool $draft): void
+    {
+        $revisions = $this->createMock(LayoutRevisionService::class);
+        $revisions->expects($this->never())->method($draft ? 'appendRevision' : 'edit');
 
         try {
-            $mutator->mutate($layoutId, $token, new RemoveElement('block-a'), $context);
-            static::fail('Expected a ' . $expected->getErrorCode() . ' exception, but none was thrown.');
-        } catch (ContentSystemException $exception) {
-            static::assertSame($expected->getErrorCode(), $exception->getErrorCode());
-            static::assertSame($expected->getMessage(), $exception->getMessage());
+            $this->mutate($draft, $this->mutator($revisions), $this->privilegedMutation(), $this->adminApiContext());
+            static::fail('Expected the missing write privilege to be rejected.');
+        } catch (\Throwable $exception) {
+            static::assertEquals(ContentSystemException::missingPrivileges(['content_layout:translate']), $exception);
+        }
+    }
+
+    #[DataProvider('targetProvider')]
+    #[TestDox('rejects $_dataName of a layout that does not exist as not found')]
+    public function testALayoutThatDoesNotExistIsNotFound(bool $draft): void
+    {
+        $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound(self::LAYOUT_ID));
+
+        $this->mutate($draft, $this->mutator($this->revisions([]), null, null, null, null), new RemoveElement('block-a'), Context::createDefaultContext());
+    }
+
+    #[TestDox('answers the moved draft for a draft mutation')]
+    public function testADraftMutationAnswersTheMovedDraft(): void
+    {
+        $revisions = $this->revisions([new StoredElement('block-a', 'text')]);
+
+        $result = $this->mutator($revisions)->mutateDraft(self::LAYOUT_ID, 'draft', 'head', new RemoveElement('block-a'), Context::createDefaultContext());
+
+        static::assertSame('appended-revision', $result->draft->head);
+    }
+
+    private function mutate(bool $draft, PersistedLayoutMutator $mutator, LayoutMutation $mutation, Context $context): MutationResult
+    {
+        return $draft
+            ? $mutator->mutateDraft(self::LAYOUT_ID, 'draft', 'head', $mutation, $context)->mutation
+            : $mutator->mutate(self::LAYOUT_ID, self::LIVE, $mutation, $context)->mutation;
+    }
+
+    /**
+     * A revision service that hands `$tree` to the derivation of either target and stores `$stored`, or the derived
+     * tree when it is null.
+     *
+     * @param list<StoredElement> $tree
+     * @param list<StoredElement>|null $stored
+     */
+    private function revisions(array $tree, ?array $stored = null): LayoutRevisionService
+    {
+        $now = new \DateTimeImmutable();
+        $revisions = static::createStub(LayoutRevisionService::class);
+        $revisions->method('edit')->willReturnCallback(
+            static function (string $layoutId, string $expected, \Closure $derive) use ($tree, $stored): array {
+                static::assertSame(self::LIVE, $expected);
+                $derived = self::derive($derive, $tree)->roots;
+
+                return ['revisionId' => 'written-revision', 'layout' => $stored ?? $derived];
+            }
+        );
+        $revisions->method('appendRevision')->willReturnCallback(
+            static function (string $layoutId, string $draftId, string $expected, \Closure $derive) use ($tree, $stored, $now): array {
+                $derived = self::derive($derive, $tree)->roots;
+
+                return [
+                    'revision' => new LayoutRevision('appended-revision', $expected, $now, null),
+                    'draft' => new LayoutDraft($draftId, 'Draft', 'base', 'appended-revision', 'base', 0, $now, null, $now),
+                    'layout' => $stored ?? $derived,
+                ];
+            }
+        );
+
+        return $revisions;
+    }
+
+    /**
+     * @param list<StoredElement> $tree
+     */
+    private static function derive(\Closure $derive, array $tree): StoredTree
+    {
+        $derived = $derive($tree);
+        static::assertInstanceOf(StoredTree::class, $derived);
+
+        return $derived;
+    }
+
+    private function mutator(
+        LayoutRevisionService $revisions,
+        ?RootSourceRegistry $registry = null,
+        ?MutationPipeline $pipeline = null,
+        ?LayoutDiagnostics $diagnostics = null,
+        ?ContentLayoutEntity $entity = new ContentLayoutEntity(),
+    ): PersistedLayoutMutator {
+        if ($entity !== null) {
+            $entity->setId(self::LAYOUT_ID);
+            $entity->setUniqueIdentifier(self::LAYOUT_ID);
+            $entity->setRootSource('category');
         }
 
-        static::assertSame([], $repository->updates);
-    }
+        if ($registry === null) {
+            $registry = static::createStub(RootSourceRegistry::class);
+            $registry->method('resolveGated')->willReturn([]);
+        }
 
-    /**
-     * @return EntityRepository<ContentLayoutCollection>&Stub
-     */
-    private function repository(?ContentLayoutEntity $entity): EntityRepository
-    {
-        $context = Context::createDefaultContext();
-        $collection = new ContentLayoutCollection($entity === null ? [] : [$entity]);
-        $searchResult = new EntitySearchResult('content_layout', $collection->count(), $collection, null, new Criteria(), $context);
+        if ($pipeline === null) {
+            $pipeline = static::createStub(MutationPipeline::class);
+            $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($mutation->apply($tree)->roots, $mutation));
+        }
 
-        $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn($searchResult);
+        if ($diagnostics === null) {
+            $diagnostics = static::createStub(LayoutDiagnostics::class);
+            $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
+        }
 
-        return $repository;
-    }
+        $search = static fn (): ContentLayoutCollection => new ContentLayoutCollection($entity === null ? [] : [$entity]);
 
-    /**
-     * The search is served through the callable form so the load is pinned: the queued-value form ignores the
-     * Criteria and the Context entirely, and would answer a lookup by any id, in any context, with this row.
-     *
-     * @return StaticEntityRepository<ContentLayoutCollection>
-     */
-    private function staticRepository(?ContentLayoutEntity $entity, string $expectedLayoutId, Context $expectedContext): StaticEntityRepository
-    {
-        $collection = new ContentLayoutCollection($entity === null ? [] : [$entity]);
-
-        $repository = StaticEntityRepository::of(ContentLayoutCollection::class, [
-            static function (Criteria $criteria, Context $context) use ($collection, $expectedLayoutId, $expectedContext): ContentLayoutCollection {
-                static::assertSame([$expectedLayoutId], array_values($criteria->getIds()));
-                static::assertSame($expectedContext, $context);
-
-                return $collection;
-            },
-        ]);
-
-        return $repository;
-    }
-
-    /**
-     * A mutator whose repository and root-source registry record, under 'search', 'update' and 'resolve', the scope
-     * the context carries while each call runs. Context::scope() switches the scope in place and restores it on
-     * return, so only a capture inside the call observes the scope that call ran in. The update callback also pins
-     * the committed payload to one write of the layout id with the expected root ids, and fails a second update().
-     *
-     * @param list<string> $expectedRootIds the ids of the roots the single update() must carry
-     * @param array<string, string> $scopes
-     */
-    private function scopeRecordingMutator(string $layoutId, array $expectedRootIds, array &$scopes): PersistedLayoutMutator
-    {
-        $collection = new ContentLayoutCollection([$this->entity($layoutId, null)]);
-
-        $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturnCallback(
-            static function (Criteria $criteria, Context $context) use ($collection, &$scopes): EntitySearchResult {
-                $scopes['search'] = $context->getScope();
-
-                return new EntitySearchResult('content_layout', $collection->count(), $collection, null, $criteria, $context);
-            }
+        return new PersistedLayoutMutator(
+            StaticEntityRepository::of(ContentLayoutCollection::class, [$search, $search, $search]),
+            $registry,
+            $diagnostics,
+            $pipeline,
+            $revisions,
         );
-        $repository->method('update')->willReturnCallback(
-            static function (array $data, Context $context) use (&$scopes, $layoutId, $expectedRootIds): EntityWrittenContainerEvent {
-                static::assertArrayNotHasKey('update', $scopes, 'The layout must be written by exactly one update() call.');
-                static::assertCount(1, $data);
-                static::assertSame($layoutId, $data[0]['id']);
-                static::assertSame($expectedRootIds, array_column($data[0]['layout'], 'id'));
-
-                $scopes['update'] = $context->getScope();
-
-                return new EntityWrittenContainerEvent($context, new NestedEventCollection(), []);
-            }
-        );
-
-        $registry = static::createStub(RootSourceRegistry::class);
-        $registry->method('resolveGated')->willReturnCallback(
-            static function (?string $rootSource, Context $context) use (&$scopes): array {
-                $scopes['resolve'] = $context->getScope();
-
-                return [];
-            }
-        );
-
-        return new PersistedLayoutMutator($this->lockFactory(), $repository, $registry, $this->diagnostics(), $this->defaultMappingSeeder());
     }
 
     /**
-     * An Admin API caller's context starts in user scope. A SystemSource context starts in system scope already,
-     * so a write switched to system scope would be indistinguishable from one left on the caller's scope, and it
-     * holds every privilege, so a missing one could not be modelled.
-     *
+     * @param list<StoredElement> $tree
+     */
+    private function pipelineResult(array $tree, LayoutMutation $mutation): MutationResult
+    {
+        return MutationResult::fromParts(
+            new StoredTree($tree, 'category'),
+            [],
+            new DiagnosticsReport([]),
+            array_map(static fn (StoredElement $element): string => $element->id, $tree),
+            $mutation->orphaned(),
+        );
+    }
+
+    /**
      * @param list<string> $permissions
      */
     private function adminApiContext(array $permissions = []): Context
     {
-        $source = new AdminApiSource($this->ids->get('user'));
+        $source = new AdminApiSource('0123456789abcdef0123456789abcdef');
         $source->setPermissions($permissions);
 
         return Context::createDefaultContext($source);
-    }
-
-    private function entity(string $id, ?string $updatedAt, string $rootSource = 'product'): ContentLayoutEntity
-    {
-        $entity = new ContentLayoutEntity();
-        $entity->setId($id);
-        $entity->setUniqueIdentifier($id);
-        $entity->setRootSource($rootSource);
-        $entity->setLayout([
-            StoredElementBuilder::create('Sw:Card', 'block-a')->build(),
-            StoredElementBuilder::create('Sw:Card', 'block-b')->build(),
-        ]);
-
-        if ($updatedAt !== null) {
-            $entity->setUpdatedAt(new \DateTimeImmutable($updatedAt));
-        }
-
-        return $entity;
-    }
-
-    private function lockFactory(): LockFactory
-    {
-        return new LockFactory(new InMemoryStore());
-    }
-
-    private function registry(): RootSourceRegistry
-    {
-        $registry = static::createStub(RootSourceRegistry::class);
-        $registry->method('resolveGated')->willReturn([]);
-
-        return $registry;
-    }
-
-    private function diagnostics(): LayoutDiagnostics
-    {
-        $diagnostics = static::createStub(LayoutDiagnostics::class);
-        $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-
-        return $diagnostics;
-    }
-
-    private function defaultMappingSeeder(): DefaultMappingSeeder
-    {
-        $types = static::createStub(AbstractContentSystemElementTypeRegistry::class);
-        $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
-
-        return new DefaultMappingSeeder(
-            $types,
-            new StoredMappingInspector(
-                $types,
-                $candidateRegistry,
-                new MappingTypeCompatibility(),
-                new MappingConsumers(),
-                new InlineMappingTokenParser(),
-            ),
-        );
     }
 
     private function providedContext(): ProvidedContext
@@ -531,31 +317,12 @@ class PersistedLayoutMutatorTest extends TestCase
         );
     }
 
-    private function orphaningMutation(string $orphanId): LayoutMutation
+    private function privilegedMutation(): LayoutMutation
     {
-        return new class($orphanId) implements LayoutMutation {
-            /**
-             * @var list<StoredElement>
-             */
-            private array $detached = [];
-
-            public function __construct(private readonly string $orphanId)
-            {
-            }
-
+        return new class implements LayoutMutation {
             public function apply(StoredTree $tree): StoredTree
             {
-                $node = $tree->find($this->orphanId);
-
-                Assert::assertInstanceOf(
-                    StoredElement::class,
-                    $node,
-                    \sprintf('The orphaning double expects "%s" in the tree.', $this->orphanId)
-                );
-
-                $this->detached = [$node];
-
-                return $tree->remove($this->orphanId);
+                return $tree;
             }
 
             public function affected(): array
@@ -575,7 +342,7 @@ class PersistedLayoutMutatorTest extends TestCase
 
             public function orphaned(): array
             {
-                return $this->detached;
+                return [];
             }
 
             public function droppedWiring(): array
@@ -588,9 +355,9 @@ class PersistedLayoutMutatorTest extends TestCase
                 return [];
             }
 
-            public function writePrivilege(): ?string
+            public function writePrivilege(): string
             {
-                return null;
+                return 'content_layout:translate';
             }
         };
     }

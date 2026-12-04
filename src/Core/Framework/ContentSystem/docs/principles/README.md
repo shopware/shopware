@@ -9,6 +9,7 @@
 | ordinary wiring / data mapping | Both can deliver a value to an element property. | A typed `source` marks a mapping; its catalogue admission and fallback rules differ from ordinary wiring. | [data-mapping.md](data-mapping.md) |
 | FULL / SKELETON | Both run the one render path and produce the same structure. | FULL resolves data. SKELETON switches off the steps the [mode table](rendering.md#structure-is-a-function-independent-of-rendering-mode) lists. | [rendering.md](rendering.md) |
 | write gate / write boundary | Both sit on the DAL write path of a layout tree. | The write boundary (`LayoutWriteBoundary::apply()`) returns a new tree from its passes, while the write gate (`LayoutGate`, `StoredTreeConstraints`) only checks the tree. | [write-admission.md](write-admission.md), [drafts-and-gates.md](drafts-and-gates.md) |
+| unsaved draft / layout draft | Both are layout trees under edit. | An unsaved draft is the stateless tree a draft route receives and returns, with no stored head. A layout draft is stored: a named set of pointers into the layout's revision graph, edited through the persisted routes with `draftId` under the layout's row lock, whose head may be the live revision. | [drafts-and-gates.md](drafts-and-gates.md), [revision-graph.md](revision-graph.md) |
 | client defect / internal fault | Both are defects that `ContentSystemException` throws. | A code a client causes through the element tree is a client defect (`CLIENT_DEFECT_CODES`), while a defect whose only possible cause is a core or plugin bug or data that bypassed the write gate is an internal fault. | [failure-and-loss.md](failure-and-loss.md) |
 | interface translation / content translation | Both make text appear in more than one language. | Interface translation resolves snippet keys for declaration text the Administration shows, while content translation stores per-language property values as language maps. | [extending.md](../extending.md#administration-translations), [translation.md](translation.md) |
 
@@ -50,7 +51,7 @@ In this module, "context" is the per-element delivery map. In the platform, `Con
 
 ```mermaid
 graph LR
-    W(["Layout write<br/>Admin API, Sync API, DAL"])
+    W(["Layout write<br/>layout write route, mutations, publish, system-scope DAL"])
     WB["Write boundary<br/>LayoutWriteBoundary::apply()"]
     WG{{"Write gate<br/>LayoutGate, StoredTreeConstraints"}}
     SF[("Stored forest<br/>StoredElement")]
@@ -79,6 +80,7 @@ The render path's steps are in [data-flow.md](../data-flow.md).
 ### By task
 
 - A layout write is rejected: [write-admission.md](write-admission.md), [drafts-and-gates.md](drafts-and-gates.md), [values.md](values.md)
+- A publish or a live write conflicts: [revision-graph.md](revision-graph.md)
 - A mapping is unavailable, has the wrong value, or is overridden: [data-mapping.md](data-mapping.md)
 - A rendered value is wrong: [rendering.md](rendering.md), [data-loading.md](data-loading.md), [context-wiring.md](context-wiring.md)
 - A client shows the wrong error: [failure-and-loss.md](failure-and-loss.md)
@@ -93,6 +95,7 @@ The render path's steps are in [data-flow.md](../data-flow.md).
 - [type-declarations.md](type-declarations.md): what a type declaration may state
 - [write-admission.md](write-admission.md): the write boundary and the order of its passes
 - [drafts-and-gates.md](drafts-and-gates.md): well-formedness for a draft and resolvability for a write
+- [revision-graph.md](revision-graph.md): the revision graph, the live pointer, the row lock, publishing and compaction
 - [data-mapping.md](data-mapping.md): curated sources, authored choices, admission, runtime outcomes, and guarded overrides
 - [mutation.md](mutation.md): a mutation operation as a pure tree transform
 - [data-loading.md](data-loading.md): loaders as consumers of typed inputs

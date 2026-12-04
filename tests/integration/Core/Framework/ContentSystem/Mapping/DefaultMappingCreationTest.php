@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -55,16 +56,15 @@ class DefaultMappingCreationTest extends TestCase
     }
 
     #[DataProvider('directWritePaths')]
-    public function testDirectCreationSeedsStoredDefaultsWithoutInventingMappings(bool $sync): void
+    public function testDirectCreationSeedsStoredDefaultsWithoutInventingMappings(bool $writeRoute): void
     {
         $id = Uuid::randomHex();
         $payload = $this->layoutPayload($id, [['id' => 'product-price', 'component' => self::COMPONENT]]);
 
-        if ($sync) {
-            $this->getBrowser()->jsonRequest('POST', '/api/_action/sync', [[
-                'action' => 'upsert',
-                'entity' => 'content_layout',
-                'payload' => [$payload],
+        if ($writeRoute) {
+            $fields = array_diff_key($payload, ['id' => true, 'layout' => true]);
+            $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [
+                ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => $payload['layout'], 'fields' => $fields],
             ]]);
             $response = $this->getBrowser()->getResponse();
             static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
@@ -83,7 +83,7 @@ class DefaultMappingCreationTest extends TestCase
     public static function directWritePaths(): iterable
     {
         yield 'plain DAL creation' => [false];
-        yield 'Sync API creation' => [true];
+        yield 'layout write route creation' => [true];
     }
 
     public function testPersistedInsertionSeedsTheRootMapping(): void
@@ -91,7 +91,7 @@ class DefaultMappingCreationTest extends TestCase
         $id = Uuid::randomHex();
         $this->repository()->create([$this->layoutPayload($id, [['id' => 'container', 'component' => 'Sw:Grid:Container']])], Context::createDefaultContext());
 
-        $this->mutate($id . '/insert-element', ['type' => self::COMPONENT]);
+        $this->mutate($id . '/insert-element', ['type' => self::COMPONENT, 'expectedHeadRevisionId' => $this->live($id)]);
 
         $element = $this->reload($id)->getLayout()[1];
         static::assertSame(['type' => 'root', 'id' => 'product'], $element->contextDefinitions->getAllConsumers()['product']->source?->jsonSerialize());
@@ -103,7 +103,7 @@ class DefaultMappingCreationTest extends TestCase
             'type' => 'single', 'required' => false, 'scope' => 'root', 'source' => ['type' => 'root', 'id' => 'product'],
         ]]);
 
-        $this->mutate($layout->getId() . '/unmap-property', ['elementId' => 'product-element', 'propertyKey' => 'product', 'expectedVersion' => null]);
+        $this->mutate($layout->getId() . '/unmap-property', ['elementId' => 'product-element', 'propertyKey' => 'product', 'expectedHeadRevisionId' => $this->live($layout->getId())]);
 
         $element = $this->reload($layout->getId())->getLayout()[0];
         static::assertSame([], $element->contextDefinitions->getAllConsumers());
@@ -184,6 +184,11 @@ class DefaultMappingCreationTest extends TestCase
         ]])], Context::createDefaultContext());
 
         return $this->reload($id);
+    }
+
+    private function live(string $layoutId): string
+    {
+        return static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId);
     }
 
     /**

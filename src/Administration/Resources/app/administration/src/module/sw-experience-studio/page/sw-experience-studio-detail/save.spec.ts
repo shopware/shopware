@@ -1,5 +1,6 @@
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import type { ContentSystemViolation } from 'src/core/service/api/content-system-layout-draft-mutation.api.service';
+import type { ContentLayoutWriteRow } from 'src/core/service/api/content-system-layout-write.api.service';
 import Entity from 'src/core/data/entity.data';
 import { createContentLayoutRepository } from '../../util/content-layout-repository.util';
 import detailComponent from './index';
@@ -18,7 +19,10 @@ const missingMedia: ContentSystemViolation = {
 };
 
 function createEditor(elements: ContentElementNode[] = []) {
-    const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const repository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layout = Object.assign(repository.create(Shopware.Context.api), {
         id: 'layout-1',
         name: 'Layout',
@@ -38,7 +42,9 @@ function createEditor(elements: ContentElementNode[] = []) {
         diagnoseTimeoutId: null as number | null,
         diagnoseRequestSequence: 0,
         latestDiagnoseRequestId: 0,
-        openLayouts: [{ id: layout.id, layout, savedState: '', isNew: true, isSaving: false, saveError: null }],
+        openLayouts: [
+            { id: layout.id, layout, savedState: '', isNew: true, isSaving: false, saveError: null, hasConflict: false },
+        ],
         layoutLoadCriteria: {},
         layoutRepository: {
             save: jest.fn().mockResolvedValue(undefined),
@@ -47,6 +53,8 @@ function createEditor(elements: ContentElementNode[] = []) {
         serializeLayoutState: methods.serializeLayoutState,
         getLayoutRootSource: (value: typeof layout) => value.rootSource,
         extractApiErrorDetail: methods.extractApiErrorDetail,
+        isLayoutVersionConflict: methods.isLayoutVersionConflict,
+        loadCurrentLayout: methods.loadCurrentLayout,
         reloadSavedLayout: methods.reloadSavedLayout,
         diagnoseLayout: jest.fn(methods.diagnoseLayout),
         draftMutationService: () => ({ diagnose }),
@@ -176,7 +184,7 @@ describe('workspace layout save errors and reload', () => {
         );
         expect(editor.openLayouts[0].isSaving).toBe(false);
         expect(editor.openLayouts[0].saveError).toBeNull();
-        expect(editor.layout.isNew()).toBe(false);
+        expect(editor.openLayouts[0].isNew).toBe(false);
         expect(editor.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-experience-studio.detail.messageReloadError',
         });
@@ -201,10 +209,7 @@ describe('workspace layout save errors and reload', () => {
 
         expect(await methods.saveOpenLayout.call(editor, 'layout-1')).toBe(true);
 
-        expect(editor.layoutRepository.save).toHaveBeenCalledWith(
-            expect.objectContaining({ layout: [authoredElement] }),
-            Shopware.Context.api,
-        );
+        expect(editor.layoutRepository.save).toHaveBeenCalledWith(expect.objectContaining({ layout: [authoredElement] }));
         expect(editor.layout).toBe(reloaded);
         expect(editor.openLayouts[0].layout).toBe(reloaded);
         expect(editor.layout.layout[0]).toBe(canonicalElement);
@@ -248,118 +253,233 @@ describe('workspace layout save errors and reload', () => {
     });
 });
 
-describe('saving a new layout with the entity repository', () => {
+describe('saving a layout through the layout write route', () => {
     afterEach(() => {
         jest.restoreAllMocks();
     });
 
-    it.each(['write', 'reload'])('keeps edits made during the first %s and sends PATCH on the next save', async (phase) => {
-        const editor = createEditor([{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Original' } }]);
-        const original = editor.layout;
-        const repository = Shopware.Service('repositoryFactory').create('content_layout');
-        const submitted = {
-            ...original.getOrigin(),
-            id: original.id,
-            name: original.name,
-            rootSource: original.rootSource,
-            layout: cloneDeep(original.layout),
+    function createWriteService() {
+        const finishes: Array<() => void> = [];
+        const write = jest.fn(
+            (rows: ContentLayoutWriteRow[]) =>
+                new Promise<Record<string, string>>((resolve) => {
+                    finishes.push(() => resolve({ [rows[0].id]: `written-${write.mock.calls.length}` }));
+                }),
+        );
+
+        return {
+            service: { write, liveRevisionId: jest.fn().mockResolvedValue('live-after-reload') },
+            finishWrite: () => finishes.shift()?.(),
         };
-        const reloaded = new Entity(original.id, 'content_layout', submitted);
-        let finishWrite!: () => void;
-        const post = jest.spyOn(repository.httpClient, 'post').mockImplementation(
-            () =>
-                new Promise((resolve) => {
-                    finishWrite = () => resolve({ data: {}, status: 204, statusText: '', headers: {}, config: {} });
-                }),
-        );
-        const patch = jest.spyOn(repository.httpClient, 'patch').mockResolvedValue({ data: {}, status: 204 });
-        let finishReload!: () => void;
-        const get = jest.spyOn(repository, 'get').mockImplementation(
-            () =>
-                new Promise((resolve) => {
-                    finishReload = () => resolve(reloaded);
-                }),
-        );
-        Object.assign(editor, { layoutRepository: createContentLayoutRepository(repository) });
+    }
 
-        const saving = methods.saveOpenLayout.call(editor, original.id);
-        await flushPromises();
-        if (phase === 'reload') {
-            finishWrite();
+    it.each(['write', 'reload'])(
+        'keeps edits made during the first %s and names the revision it wrote on the next save',
+        async (phase) => {
+            const editor = createEditor([{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Original' } }]);
+            const original = editor.layout;
+            const repository = Shopware.Service('repositoryFactory').create('content_layout');
+            const { service, finishWrite } = createWriteService();
+            const submitted = {
+                ...original.getOrigin(),
+                id: original.id,
+                name: original.name,
+                rootSource: original.rootSource,
+                layout: cloneDeep(original.layout),
+            };
+            let finishReload!: () => void;
+            const get = jest.spyOn(repository, 'get').mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        finishReload = () => resolve(new Entity(original.id, 'content_layout', cloneDeep(submitted)));
+                    }),
+            );
+            Object.assign(editor, {
+                layoutRepository: createContentLayoutRepository(repository, service as never),
+            });
+
+            const saving = methods.saveOpenLayout.call(editor, original.id);
             await flushPromises();
-        }
-        editor.layout.name = 'Edited name';
-        editor.layout.layout[0].properties = { text: 'Edited while saving' };
-        if (phase === 'write') {
-            finishWrite();
+            if (phase === 'reload') {
+                finishWrite();
+                await flushPromises();
+            }
+            editor.layout.name = 'Edited name';
+            editor.layout.layout[0].properties = { text: 'Edited while saving' };
+            if (phase === 'write') {
+                finishWrite();
+                await flushPromises();
+            }
+            finishReload();
+
+            expect(await saving).toBe(true);
+            expect(editor.layout.name).toBe('Edited name');
+            expect(editor.layout.layout[0].properties).toEqual({ text: 'Edited while saving' });
+            expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(true);
+            expect(JSON.parse(editor.openLayouts[0].savedState)).toMatchObject({ name: 'Layout' });
+
+            get.mockResolvedValueOnce(null);
+            const second = methods.saveOpenLayout.call(editor, original.id);
             await flushPromises();
-        }
-        finishReload();
+            finishWrite();
+            expect(await second).toBe(true);
 
-        expect(await saving).toBe(true);
-        expect(editor.layout.isNew()).toBe(false);
-        expect(editor.layout.name).toBe('Edited name');
-        expect(editor.layout.layout[0].properties).toEqual({ text: 'Edited while saving' });
-        expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(true);
-        expect(JSON.parse(editor.openLayouts[0].savedState)).toMatchObject({ name: 'Layout' });
+            expect(service.write).toHaveBeenCalledTimes(2);
+            expect(service.write.mock.calls[0][0]).toEqual([
+                expect.objectContaining({
+                    expectedHeadRevisionId: null,
+                    fields: { name: 'Layout', version: undefined, rootSource: 'category' },
+                }),
+            ]);
+            expect(service.write.mock.calls[1][0]).toEqual([
+                expect.objectContaining({
+                    expectedHeadRevisionId: 'written-1',
+                    layout: editor.layout.layout,
+                    fields: { name: 'Edited name', version: undefined },
+                }),
+            ]);
+        },
+    );
 
-        get.mockResolvedValueOnce(
-            new Entity(original.id, 'content_layout', {
-                ...submitted,
-                name: editor.layout.name,
-                layout: cloneDeep(editor.layout.layout),
-            }),
-        );
-        expect(await methods.saveOpenLayout.call(editor, original.id)).toBe(true);
-        expect(post).toHaveBeenCalledTimes(1);
-        expect(patch).toHaveBeenCalledTimes(1);
-        expect(patch).toHaveBeenCalledWith(
-            `/content-layout/${original.id}`,
-            expect.objectContaining({ name: 'Edited name', layout: editor.layout.layout }),
-            expect.any(Object),
-        );
-        expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(false);
-    });
-
-    it.each(['failed', 'missing'])('allows PATCH after a successful create with a %s reload', async (reload) => {
+    it.each(['failed', 'missing'])('names the written revision after a %s reload', async (reload) => {
         const editor = createEditor();
         const repository = Shopware.Service('repositoryFactory').create('content_layout');
-        const origin = cloneDeep(editor.layout.getOrigin());
-        const post = jest.spyOn(repository.httpClient, 'post').mockResolvedValue({ data: {}, status: 204 });
-        const patch = jest.spyOn(repository.httpClient, 'patch').mockResolvedValue({ data: {}, status: 204 });
+        const { service, finishWrite } = createWriteService();
         const get = jest.spyOn(repository, 'get');
         if (reload === 'failed') {
-            get.mockRejectedValueOnce(new Error('Network down'));
+            get.mockRejectedValue(new Error('Network down'));
         } else {
-            get.mockResolvedValueOnce(null);
+            get.mockResolvedValue(null);
         }
-        Object.assign(editor, { layoutRepository: createContentLayoutRepository(repository) });
+        Object.assign(editor, { layoutRepository: createContentLayoutRepository(repository, service as never) });
 
         const saving = methods.saveOpenLayout.call(editor, editor.layout.id);
-        editor.layout.name = 'Edited during create';
+        await flushPromises();
+        finishWrite();
         expect(await saving).toBe(true);
         expect(editor.openLayouts[0].saveError).toBeNull();
-        expect(editor.layout.isNew()).toBe(false);
         expect(editor.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-experience-studio.detail.messageReloadError',
         });
-        expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(true);
 
-        get.mockResolvedValueOnce(
-            new Entity(editor.layout.id, 'content_layout', {
-                ...origin,
-                name: editor.layout.name,
-                rootSource: editor.layout.rootSource,
-                layout: [],
-            }),
-        );
+        const second = methods.saveOpenLayout.call(editor, editor.layout.id);
+        await flushPromises();
+        finishWrite();
+        expect(await second).toBe(true);
+        expect(service.write.mock.calls[1][0][0].expectedHeadRevisionId).toBe('written-1');
+    });
+});
+
+describe('a save that conflicts with a write made elsewhere', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    const conflict = () =>
+        Object.assign(new Error('Conflict'), {
+            response: {
+                status: 409,
+                data: {
+                    errors: [
+                        {
+                            code: 'CONTENT_SYSTEM__LAYOUT_VERSION_CONFLICT',
+                            detail: 'Content layout "layout-1" was modified concurrently.',
+                        },
+                    ],
+                },
+            },
+        });
+
+    function createConflictingEditor() {
+        const editor = createEditor([{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Saved' } }]);
+        const repository = Shopware.Service('repositoryFactory').create('content_layout');
+        const write = jest
+            .fn<Promise<Record<string, string>>, [ContentLayoutWriteRow[]]>()
+            .mockRejectedValueOnce(conflict());
+        const service = { write, liveRevisionId: jest.fn().mockResolvedValue('revision-elsewhere') };
+        const current = new Entity(editor.layout.id, 'content_layout', {
+            ...cloneDeep(editor.layout),
+            layout: [{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Changed elsewhere' } }],
+        });
+        jest.spyOn(repository, 'get').mockResolvedValue(current);
+        editor.layout.liveRevisionId = 'revision-opened';
+        Object.assign(editor.openLayouts[0], { isNew: false, savedState: methods.serializeLayoutState(editor.layout) });
+        editor.layout.layout[0].properties = { text: 'Edited here' };
+        Object.assign(editor, {
+            layoutRepository: createContentLayoutRepository(repository, service as never),
+            isLoading: false,
+            isSavingAll: false,
+            isWorkspaceTransitioning: false,
+            pendingMutationCount: 0,
+            isLayoutDirty: methods.isLayoutDirty,
+            isLayoutDiscardable: methods.isLayoutDiscardable,
+            $refs: {},
+            editorStore: { removeLayout: jest.fn(), initialize: jest.fn() },
+        });
+
+        return { editor, write };
+    }
+
+    it('asks to discard the changes instead of showing the API detail, and keeps the edits', async () => {
+        const { editor } = createConflictingEditor();
+
+        expect(await methods.saveOpenLayout.call(editor, editor.layout.id)).toBe(false);
+
+        expect(editor.openLayouts[0]).toMatchObject({
+            hasConflict: true,
+            saveError: 'sw-experience-studio.detail.messageSaveConflict',
+        });
+        expect(editor.layout.layout[0].properties).toEqual({ text: 'Edited here' });
+        expect(editor.diagnoseLayout).not.toHaveBeenCalled();
+    });
+
+    it('loads the current version on discard, so the next save names the live revision written elsewhere', async () => {
+        const { editor, write } = createConflictingEditor();
+        await methods.saveOpenLayout.call(editor, editor.layout.id);
+        write.mockResolvedValue({ [editor.layout.id]: 'revision-saved' });
+
+        await methods.onDiscardLayout.call(editor, editor.layout.id);
+
+        const openLayout = editor.openLayouts[0];
+        expect(openLayout.hasConflict).toBe(false);
+        expect(openLayout.saveError).toBeNull();
+        expect(editor.layout).toBe(openLayout.layout);
+        expect(editor.layout.layout[0].properties).toEqual({ text: 'Changed elsewhere' });
+        expect(methods.isLayoutDirty.call(editor, openLayout)).toBe(false);
+
+        editor.layout.layout[0].properties = { text: 'Edited again' };
         expect(await methods.saveOpenLayout.call(editor, editor.layout.id)).toBe(true);
-        expect(post).toHaveBeenCalledTimes(1);
-        expect(patch).toHaveBeenCalledWith(
-            `/content-layout/${editor.layout.id}`,
-            { id: editor.layout.id, name: 'Edited during create' },
-            expect.any(Object),
-        );
+        expect(write.mock.calls.map(([[row]]) => row.expectedHeadRevisionId)).toEqual([
+            'revision-opened',
+            'revision-elsewhere',
+        ]);
+    });
+
+    it('lists and discards a conflicted layout whose edits were undone, loading the current version', async () => {
+        const { editor } = createConflictingEditor();
+        await methods.saveOpenLayout.call(editor, editor.layout.id);
+        editor.layout.layout[0].properties = { text: 'Saved' };
         expect(methods.isLayoutDirty.call(editor, editor.openLayouts[0])).toBe(false);
+
+        expect(computed.changedLayouts.call(editor)).toEqual([{ id: editor.layout.id, name: editor.layout.name }]);
+
+        await methods.onDiscardLayout.call(editor, editor.layout.id);
+
+        expect(editor.openLayouts[0].hasConflict).toBe(false);
+        expect(editor.layout.layout[0].properties).toEqual({ text: 'Changed elsewhere' });
+    });
+
+    it('keeps the conflict when the current version cannot be loaded', async () => {
+        const { editor } = createConflictingEditor();
+        await methods.saveOpenLayout.call(editor, editor.layout.id);
+        jest.spyOn(editor.layoutRepository, 'get').mockRejectedValue(new Error('Network down'));
+
+        await methods.onDiscardLayout.call(editor, editor.layout.id);
+
+        expect(editor.openLayouts[0]).toMatchObject({ hasConflict: true, isSaving: false });
+        expect(editor.layout.layout[0].properties).toEqual({ text: 'Edited here' });
+        expect(editor.createNotificationError).toHaveBeenCalledWith({
+            message: 'sw-experience-studio.detail.messageLoadCurrentError',
+        });
     });
 });

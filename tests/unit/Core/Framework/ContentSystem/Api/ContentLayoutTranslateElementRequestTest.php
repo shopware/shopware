@@ -25,7 +25,7 @@ class ContentLayoutTranslateElementRequestTest extends TestCase
     #[TestDox('accepts a request that translates one key')]
     public function testAcceptsARequestCarryingOneValue(): void
     {
-        $request = new ContentLayoutTranslateElementRequest(elementId: 'block-a', expectedVersion: null, values: ['headline' => ['language-en' => 'Hi']]);
+        $request = new ContentLayoutTranslateElementRequest(elementId: 'block-a', values: ['headline' => ['language-en' => 'Hi']]);
 
         $violations = $this->validator()->validate($request);
 
@@ -35,7 +35,7 @@ class ContentLayoutTranslateElementRequestTest extends TestCase
     #[TestDox('rejects a request that translates nothing, on the values property')]
     public function testRejectsARequestWithEmptyValues(): void
     {
-        $violations = $this->validator()->validate(new ContentLayoutTranslateElementRequest(elementId: 'block-a', expectedVersion: null));
+        $violations = $this->validator()->validate(new ContentLayoutTranslateElementRequest(elementId: 'block-a'));
 
         static::assertCount(1, $violations);
         static::assertSame('values', $violations->get(0)->getPropertyPath());

@@ -25,16 +25,23 @@
                     }
                 }
             },
-            "ContentLayoutVersionEnvelope": {
-                "title": "Content layout version envelope",
+            "ContentLayoutRevisionEnvelope": {
+                "title": "Content layout revision envelope",
                 "type": "object",
-                "description": "The optimistic-concurrency token shared by every persisted mutation request.",
-                "required": ["expectedVersion"],
+                "description": "The mutation target shared by every persisted mutation request: the live layout or, with `draftId`, a draft, guarded either way by `expectedHeadRevisionId`. A request without `expectedHeadRevisionId` is rejected with `400` (`FRAMEWORK__MISSING_REQUEST_PARAMETER`), and a `draftId` or `expectedHeadRevisionId` that is not a lower-case hex UUID with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`).",
+                "required": ["expectedHeadRevisionId"],
                 "properties": {
-                    "expectedVersion": {
-                        "type": ["string", "null"],
-                        "description": "Optimistic-concurrency token: the stored layout's `updatedAt` as last read, compared at millisecond precision. `null` for a layout that was never updated. A mismatch is rejected with `409` and an unparseable value with `400`; nothing is written in either case. Take this value from the `updatedAt` the layout read returned.",
-                        "example": "2026-06-22T10:00:00.000+00:00"
+                    "draftId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$",
+                        "description": "The draft to edit instead of the live layout. The edit is appended to the draft head as one revision and the live layout is not written. An unknown draft is rejected with `404` (`contentLayoutDraftNotFound`).",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                    },
+                    "expectedHeadRevisionId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$",
+                        "description": "Optimistic-concurrency token: the revision the caller last saw. Without `draftId`, the live revision, as `GET /api/_action/content-system/layout/{layoutId}/live-revision` or the previous live mutation returned it in `liveRevisionId`; with `draftId`, the draft head (`draft.headRevisionId`). A stale token is rejected with `409` and nothing is written.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
                     }
                 }
             },
@@ -407,7 +414,7 @@
                 "title": "Insert element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["type"],
@@ -451,7 +458,7 @@
                 "title": "Remove element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId"],
@@ -470,7 +477,7 @@
                 "title": "Move element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId"],
@@ -508,7 +515,7 @@
                 "title": "Replace element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId", "newType"],
@@ -533,7 +540,7 @@
                 "title": "Duplicate element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId"],
@@ -558,7 +565,7 @@
                 "title": "Wrap elements request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementIds", "containerType"],
@@ -591,7 +598,7 @@
                 "title": "Unwrap element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["containerElementId"],
@@ -610,7 +617,7 @@
                 "title": "Attach element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["element"],
@@ -648,7 +655,7 @@
                 "title": "Bind element request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId", "bindingSpecificationId"],
@@ -674,7 +681,7 @@
                 "type": "object",
                 "description": "Writes property values onto one element of the stored layout and drops property keys from it. At least one of `values` and `removeKeys` must be non-empty, else the request is rejected with `400`. The operation rejects with `400` in a fixed order and the first failing rule reports: `mutationTargetNotFound`, `mutationUnknownType`, `mutationPropertyUnknown`, `mutationPropertyConflict`, `mutationPropertyValueRejected`, `mutationPropertyLanguageKeyInvalid`.",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId"],
@@ -710,7 +717,7 @@
                 "type": "object",
                 "description": "Replaces the language maps of translatable properties on one element of the stored layout. An empty or absent `values` is rejected with `400`. The operation rejects with `400` in a fixed order and the first failing rule reports: `mutationTargetNotFound`, `mutationUnknownType`, `mutationPropertyNotTranslatable`, `mutationPropertyValueRejected`, `mutationPropertyLanguageKeyInvalid`.",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId", "values"],
@@ -783,7 +790,7 @@
                 "title": "Map property request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId", "propertyKey", "source"],
@@ -799,7 +806,7 @@
                 "title": "Unmap property request (persisted)",
                 "type": "object",
                 "allOf": [
-                    { "$ref": "#/components/schemas/ContentLayoutVersionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
                     {
                         "type": "object",
                         "required": ["elementId", "propertyKey"],

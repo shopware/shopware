@@ -8,16 +8,14 @@ use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
-use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
-use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\AbstractContentSystemLayoutPresetRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElements;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -29,9 +27,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class ContentSystemLayoutProvisioner
 {
-    /**
-     * @param EntityRepository<ContentLayoutCollection> $contentLayoutRepository
-     */
     public function __construct(
         private readonly AbstractContentSystemLayoutPresetRegistry $presetRegistry,
         private readonly DraftLayoutDecoder $decoder,
@@ -40,8 +35,7 @@ class ContentSystemLayoutProvisioner
         private readonly AbstractContentSystemBindingSpecificationRegistry $bindingRegistry,
         private readonly BindingApplicator $bindingApplicator,
         private readonly RootSourceRegistry $rootSourceRegistry,
-        private readonly StoredElementCodec $codec,
-        private readonly EntityRepository $contentLayoutRepository,
+        private readonly LayoutRevisionService $revisions,
         private readonly DefinitionInstanceRegistry $definitionRegistry,
     ) {
     }
@@ -61,26 +55,41 @@ class ContentSystemLayoutProvisioner
         $mutation = new AttachElements($this->typeRegistry, $this->decoder->decode($preset->payload), $this->bindingRegistry, $this->bindingApplicator, isNewScaffold: true);
         $result = $this->pipeline->run($mutation, new StoredTree([], $rootSource), $this->rootSourceRegistry->resolveGated($rootSource, $context));
 
-        $layout = [
-            'id' => $layoutId ?? Uuid::randomHex(),
-            'name' => $name,
-            'version' => $version,
-            'rootSource' => $rootSource,
-            'layout' => array_map($this->codec->encode(...), $result->layout->roots),
-        ];
+        $layoutId ??= Uuid::randomHex();
 
-        $this->contentLayoutRepository->upsert([$layout], $context);
+        $this->revisions->write([[
+            'id' => $layoutId,
+            'expectedHeadRevisionId' => $this->liveRevisionId($layoutId),
+            'layout' => $result->layout,
+            'fields' => ['name' => $name, 'version' => $version, 'rootSource' => $rootSource],
+        ]], $context);
 
         if ($entityId !== null && $definition !== null) {
             $this->definitionRegistry->getRepository($definition->getEntityName())->create([[
                 'id' => Uuid::randomHex(),
                 $definition->getContentLayoutEntityIdField() => $entityId,
                 'salesChannelId' => null,
-                'contentLayoutId' => $layout['id'],
+                'contentLayoutId' => $layoutId,
             ]], $context);
         }
 
-        return $layout['id'];
+        return $layoutId;
+    }
+
+    /**
+     * A provisioned layout replaces whatever is live.
+     */
+    private function liveRevisionId(string $layoutId): ?string
+    {
+        try {
+            return $this->revisions->liveRevisionId($layoutId);
+        } catch (ContentSystemException $exception) {
+            if ($exception->getErrorCode() !== ContentSystemException::CONTENT_LAYOUT_NOT_FOUND) {
+                throw $exception;
+            }
+
+            return null;
+        }
     }
 
     private function assignmentDefinition(string $rootSource): AbstractContentLayoutAssignableDefinition

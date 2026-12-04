@@ -1,0 +1,44 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": [],
+    "components": {
+        "responses": {
+            "ContentSystemDefinitionLoadFailed": {
+                "description": "Internal server error. An installed element-type, style-option or binding-specification definition failed to load (`CONTENT_SYSTEM__ELEMENT_TYPE_LOAD_FAILED`, `CONTENT_SYSTEM__STYLE_OPTION_LOAD_FAILED`, `CONTENT_SYSTEM__BINDING_SPECIFICATION_LOAD_FAILED`). This is a server configuration fault, not a client error: retrying does not help until the definition is fixed. Nothing was written.",
+                "content": {
+                    "application/vnd.api+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/failure"
+                        },
+                        "example": {
+                            "errors": [
+                                {
+                                    "status": "500",
+                                    "code": "CONTENT_SYSTEM__ELEMENT_TYPE_LOAD_FAILED",
+                                    "title": "Internal Server Error",
+                                    "detail": "Failed to load element type from \"custom/apps/AcmeApp/Resources/content-system/element-types/hero.yaml\": the definition declares no properties."
+                                }
+                            ]
+                        }
+                    },
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/failure"
+                        },
+                        "example": {
+                            "errors": [
+                                {
+                                    "status": "500",
+                                    "code": "CONTENT_SYSTEM__ELEMENT_TYPE_LOAD_FAILED",
+                                    "title": "Internal Server Error",
+                                    "detail": "Failed to load element type from \"custom/apps/AcmeApp/Resources/content-system/element-types/hero.yaml\": the definition declares no properties."
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

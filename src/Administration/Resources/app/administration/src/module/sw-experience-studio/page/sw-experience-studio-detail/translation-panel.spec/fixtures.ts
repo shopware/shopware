@@ -28,7 +28,10 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
     };
     const types = Shopware.Store.get('experienceStudioElementType' as never) as ExperienceStudioElementTypeStore;
     types.typesByName = { [textType.name]: textType, [richType.name]: richType };
-    const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const repository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layout = Object.assign(repository.create(Shopware.Context.api), {
         name: 'Product page',
         rootSource: 'product',
@@ -58,7 +61,7 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
             },
         ],
     });
-    const save = jest.fn().mockResolvedValue(undefined);
+    const write = jest.fn(([row]: Array<{ id: string }>) => Promise.resolve({ [row.id]: 'written' }));
     const get = jest.fn(() =>
         Promise.resolve(new Entity(layout.id, 'content_layout', Shopware.Utils.object.cloneDeep(layout.getDraft()))),
     );
@@ -120,7 +123,8 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
                             privilege === 'experience_studio.viewer' ||
                             (role === 'editor' && privilege === 'experience_studio.editor'),
                     },
-                    repositoryFactory: { create: () => ({ save, get }) },
+                    repositoryFactory: { create: () => ({ get }) },
+                    contentSystemLayoutWriteService: { write, liveRevisionId: () => Promise.resolve('live') },
                 },
                 mocks: { $route: { params: {} } },
                 stubs: {
@@ -176,5 +180,5 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
     } as DOMRect);
     await wrapper.getComponent<ComponentPublicInstance>({ ref: 'experienceStudioCanvas' }).setData({ canvasZoom: 0.25 });
     await flushPromises();
-    return { wrapper, layout, save, editor };
+    return { wrapper, layout, write, editor };
 }

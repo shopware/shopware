@@ -12,12 +12,14 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\Enti
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -49,11 +51,17 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $body = $this->mutate('insert-element', $layoutId, [
             'type' => TestElementTypeLoader::RESOLVABLE,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
-        static::assertCount(2, $body['layout']);
-        static::assertCount(2, $this->reload($layoutId)->getLayout());
+        static::assertSame('block-a', $body['layout'][0]['id']);
+        $inserted = $body['layout'][1];
+        static::assertNotSame('block-a', $inserted['id']);
+        static::assertSame(TestElementTypeLoader::RESOLVABLE, $inserted['component']);
+
+        $stored = $this->reload($layoutId)->getLayout();
+        static::assertSame(['block-a', $inserted['id']], array_map(static fn (StoredElement $element): string => $element->id, $stored));
+        static::assertSame(TestElementTypeLoader::RESOLVABLE, $stored[1]->component);
     }
 
     public function testMapPropertyPersistsTheAuthoredMapping(): void
@@ -71,7 +79,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             'elementId' => 'mapped-image',
             'propertyKey' => 'media',
             'source' => $source,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertSame($source, $body['layout'][0]['acceptsContext']['media']['source']);
@@ -90,10 +98,10 @@ class ContentLayoutMutationControllerTest extends TestCase
             'elementId' => 'image',
             'propertyKey' => 'media',
             'source' => ['type' => 'root', 'id' => 'category', 'path' => 'media'],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
-        static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        $this->assertMissingPrivilege('content_layout:update');
         static::assertSame([], $this->reload($layoutId)->getLayout()[0]->contextDefinitions->getAllConsumers());
     }
 
@@ -110,7 +118,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             'elementId' => 'mapped-image',
             'propertyKey' => 'media',
             'source' => ['type' => 'root', 'id' => ''],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
         $response = $this->getBrowser()->getResponse();
 
@@ -122,7 +130,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertSame('250px', $saved->property('height')?->asString());
     }
 
-    #[TestDox('rejects a mutation with a stale expected version (409) without writing')]
+    #[TestDox('rejects a mutation naming a stale live revision (409) without writing')]
     public function testStaleVersionConflictDoesNotWrite(): void
     {
         $layoutId = $this->createLayout([
@@ -132,7 +140,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $this->request('remove-element', $layoutId, [
             'elementId' => 'block-a',
-            'expectedVersion' => '2020-01-01T00:00:00.000+00:00',
+            'expectedHeadRevisionId' => $this->ids->get('stale-revision'),
         ]);
 
         static::assertSame(Response::HTTP_CONFLICT, $this->getBrowser()->getResponse()->getStatusCode());
@@ -147,35 +155,28 @@ class ContentLayoutMutationControllerTest extends TestCase
             $this->element('block-b', TestElementTypeLoader::RESOLVABLE),
         ]);
 
-        // Both writers read the same starting revision: a never-updated layout, whose token is null.
-        // The named lock in PersistedLayoutMutator serializes them under real concurrency; here the
-        // sequential manifestation is pinned: the first writer commits and bumps updatedAt, so the
-        // second writer's once-valid token no longer matches and it gets a 409 without writing.
-        $token = null;
+        $token = $this->live($layoutId);
 
-        $this->mutate('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedVersion' => $token]);
+        $this->mutate('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedHeadRevisionId' => $token]);
 
-        $this->request('remove-element', $layoutId, ['elementId' => 'block-b', 'expectedVersion' => $token]);
+        $this->request('remove-element', $layoutId, ['elementId' => 'block-b', 'expectedHeadRevisionId' => $token]);
 
         static::assertSame(Response::HTTP_CONFLICT, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertSame(['block-b'], $this->layoutIds($layoutId));
     }
 
-    #[TestDox('accepts the updatedAt token a client reads back through the Admin API')]
-    public function testMatchingVersionTokenAfterUpdateIsAccepted(): void
+    #[TestDox('answers the live revision it wrote, which the next mutation names')]
+    public function testTheAnsweredLiveRevisionGuardsTheNextMutation(): void
     {
         $layoutId = $this->createLayout([
             $this->element('block-a', TestElementTypeLoader::RESOLVABLE),
             $this->element('block-b', TestElementTypeLoader::RESOLVABLE),
         ]);
 
-        // first mutation: a never-updated layout matches a null token and sets updatedAt
-        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedVersion' => null]);
+        $inserted = $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedHeadRevisionId' => $this->live($layoutId)]);
+        static::assertSame($this->live($layoutId), $inserted['liveRevisionId']);
 
-        // the token a real client holds is the updatedAt serialized by the Admin API, not a format of our choosing
-        $token = $this->apiUpdatedAt($layoutId);
-
-        $this->mutate('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedVersion' => $token]);
+        $this->mutate('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedHeadRevisionId' => $inserted['liveRevisionId']]);
 
         static::assertNotContains('block-a', $this->layoutIds($layoutId));
     }
@@ -189,7 +190,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('replace-element', $layoutId, [
             'elementId' => 'block-a',
             'newType' => TestElementTypeLoader::UNRESOLVABLE,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -204,17 +205,17 @@ class ContentLayoutMutationControllerTest extends TestCase
     #[TestDox('persists a replace that detaches slot content and returns the orphans for re-attachment')]
     public function testReplaceDetachingContentReportsOrphans(): void
     {
-        $parent = $this->element('parent', TestElementTypeLoader::RESOLVABLE);
-        $parent['slots'] = ['content' => [$this->element('kid', TestElementTypeLoader::RESOLVABLE)]];
-        $layoutId = $this->createLayout([$parent]);
+        $layoutId = $this->createLayout([$this->parentWithDetachableKid()]);
 
         $body = $this->mutate('replace-element', $layoutId, [
             'elementId' => 'parent',
             'newType' => TestElementTypeLoader::RESOLVABLE,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertSame(['kid'], array_column($body['orphaned'], 'id'));
+        static::assertSame('Kid headline', $body['orphaned'][0]['properties']['headline']);
+        static::assertSame(['grandkid'], array_column($body['orphaned'][0]['slots']['content'], 'id'));
         static::assertSame([], $this->reload($layoutId)->getLayout()[0]->slots);
     }
 
@@ -225,7 +226,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $body = $this->mutate('attach-element', $layoutId, [
             'element' => $this->element('incoming', TestElementTypeLoader::RESOLVABLE),
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertCount(2, $body['layout']);
@@ -236,34 +237,41 @@ class ContentLayoutMutationControllerTest extends TestCase
     #[TestDox('re-attaches an orphan returned by a persisted replace, recovering the detached subtree')]
     public function testReplaceOrphanCanBeReattached(): void
     {
-        $parent = $this->element('parent', TestElementTypeLoader::RESOLVABLE);
-        $parent['slots'] = ['content' => [$this->element('kid', TestElementTypeLoader::RESOLVABLE)]];
-        $layoutId = $this->createLayout([$parent]);
+        $layoutId = $this->createLayout([$this->parentWithDetachableKid()]);
 
         // a replace into a type without that slot detaches the child and hands it back as an orphan
         $replaced = $this->mutate('replace-element', $layoutId, [
             'elementId' => 'parent',
             'newType' => TestElementTypeLoader::RESOLVABLE,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
         static::assertCount(1, $replaced['orphaned']);
 
-        // feed the returned orphan straight back to attach (with the bumped token) to recover it at the root
+        // feed the returned orphan straight back to attach to recover it at the root
         $reattached = $this->mutate('attach-element', $layoutId, [
             'element' => $replaced['orphaned'][0],
-            'expectedVersion' => $this->apiUpdatedAt($layoutId),
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
-        static::assertCount(2, $reattached['layout']);
-        static::assertCount(2, $this->reload($layoutId)->getLayout());
+        static::assertSame('parent', $reattached['layout'][0]['id']);
+        $attached = $reattached['layout'][1];
+        static::assertNotSame('kid', $attached['id']);
+        static::assertSame(TestElementTypeLoader::DEFAULTED_PRIMITIVE, $attached['component']);
+        static::assertSame('Kid headline', $attached['properties']['headline']);
+
+        $stored = $this->reload($layoutId)->getLayout();
+        static::assertCount(2, $stored);
+        static::assertSame($attached['id'], $stored[1]->id);
+        static::assertSame(TestElementTypeLoader::DEFAULTED_PRIMITIVE, $stored[1]->component);
+        static::assertSame('Kid headline', $stored[1]->property('headline')?->asString());
     }
 
     #[TestDox('returns 404 for a mutation targeting an unknown layout id')]
     public function testUnknownLayoutReturnsNotFound(): void
     {
-        $this->request('remove-element', $this->ids->get('unknown-layout'), ['elementId' => 'block-a', 'expectedVersion' => null]);
+        $this->request('remove-element', $this->ids->get('unknown-layout'), ['elementId' => 'block-a', 'expectedHeadRevisionId' => $this->ids->get('stale-revision')]);
 
-        static::assertSame(Response::HTTP_NOT_FOUND, $this->getBrowser()->getResponse()->getStatusCode());
+        $this->assertErrorCode(Response::HTTP_NOT_FOUND, ContentSystemException::CONTENT_LAYOUT_NOT_FOUND);
     }
 
     #[TestDox('reorders two stored root elements via a persisted move and commits the new order')]
@@ -274,23 +282,36 @@ class ContentLayoutMutationControllerTest extends TestCase
             $this->element('block-b', TestElementTypeLoader::RESOLVABLE),
         ]);
 
-        $body = $this->mutate('move-element', $layoutId, ['elementId' => 'block-b', 'index' => 0, 'expectedVersion' => null]);
+        $body = $this->mutate('move-element', $layoutId, ['elementId' => 'block-b', 'index' => 0, 'expectedHeadRevisionId' => $this->live($layoutId)]);
 
         static::assertSame(['block-b', 'block-a'], array_column($body['layout'], 'id'));
         static::assertSame(['block-b', 'block-a'], $this->layoutIds($layoutId));
     }
 
-    #[TestDox('duplicates a stored element with a server-minted id and commits the clone')]
+    #[TestDox('duplicates a stored element with its properties and nested slot under server-minted ids and commits the clone')]
     public function testDuplicateElementPersistsToStorage(): void
     {
-        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $source = ['id' => 'block-a', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => 'Authored headline']];
+        $source['slots'] = ['content' => [$this->element('child', TestElementTypeLoader::RESOLVABLE)]];
+        $layoutId = $this->createLayout([$source]);
 
-        $body = $this->mutate('duplicate-element', $layoutId, ['elementId' => 'block-a', 'expectedVersion' => null]);
+        $body = $this->mutate('duplicate-element', $layoutId, ['elementId' => 'block-a', 'expectedHeadRevisionId' => $this->live($layoutId)]);
 
-        static::assertCount(2, $body['layout']);
-        static::assertCount(2, $this->reload($layoutId)->getLayout());
-        static::assertCount(1, $body['affectedElementIds']);
-        static::assertNotSame('block-a', $body['affectedElementIds'][0]);
+        static::assertSame('block-a', $body['layout'][0]['id']);
+        $clone = $body['layout'][1];
+        static::assertNotSame('block-a', $clone['id']);
+        static::assertSame(TestElementTypeLoader::DEFAULTED_PRIMITIVE, $clone['component']);
+        static::assertSame('Authored headline', $clone['properties']['headline']);
+        $cloneChildIds = array_column($clone['slots']['content'], 'id');
+        static::assertCount(1, $cloneChildIds);
+        static::assertNotSame('child', $cloneChildIds[0]);
+        static::assertEqualsCanonicalizing([$clone['id'], $cloneChildIds[0]], array_values($body['affectedElementIds']));
+
+        $stored = $this->reload($layoutId)->getLayout();
+        static::assertCount(2, $stored);
+        static::assertSame($clone['id'], $stored[1]->id);
+        static::assertSame('Authored headline', $stored[1]->property('headline')?->asString());
+        static::assertSame($cloneChildIds, array_map(static fn (StoredElement $element): string => $element->id, $stored[1]->slots['content']));
     }
 
     #[TestDox('wraps two stored sibling roots into a freshly minted container and commits it')]
@@ -305,7 +326,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             'elementIds' => ['block-a', 'block-b'],
             'containerType' => TestElementTypeLoader::RESOLVABLE,
             'slot' => 'content',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertCount(1, $body['layout']);
@@ -315,6 +336,10 @@ class ContentLayoutMutationControllerTest extends TestCase
         // the two roots are nested inside the new container's slot, not silently dropped or orphaned
         static::assertSame([], $body['orphaned']);
         static::assertSame(['block-a', 'block-b'], array_column($body['layout'][0]['slots']['content'], 'id'));
+        static::assertSame(
+            ['block-a', 'block-b'],
+            array_map(static fn (StoredElement $element): string => $element->id, $this->reload($layoutId)->getLayout()[0]->slots['content']),
+        );
     }
 
     #[TestDox('unwraps a stored container, hoists its children to the root, and reports nothing dropped')]
@@ -327,7 +352,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         ]];
         $layoutId = $this->createLayout([$container]);
 
-        $body = $this->mutate('unwrap-element', $layoutId, ['containerElementId' => 'container', 'expectedVersion' => null]);
+        $body = $this->mutate('unwrap-element', $layoutId, ['containerElementId' => 'container', 'expectedHeadRevisionId' => $this->live($layoutId)]);
 
         static::assertSame(['block-a', 'block-b'], array_column($body['layout'], 'id'));
         static::assertSame(['block-a', 'block-b'], $this->layoutIds($layoutId));
@@ -336,28 +361,26 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertSame([], $body['droppedProperties']);
     }
 
-    #[TestDox('rejects an unparseable version token with a 400 once the layout has been updated, without writing')]
-    public function testInvalidVersionTokenReturnsBadRequest(): void
+    #[TestDox('rejects a live mutation without the live revision it replaces with a 400, without writing')]
+    public function testLiveMutationWithoutTheLiveRevisionIsABadRequest(): void
     {
-        $layoutId = $this->createLayout([
-            $this->element('block-a', TestElementTypeLoader::RESOLVABLE),
-            $this->element('block-b', TestElementTypeLoader::RESOLVABLE),
-        ]);
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
 
-        // A never-updated layout short-circuits any non-null token to a 409 before the token is parsed; bump
-        // updatedAt with a first mutation so the unparseable-token branch (400 invalidVersionToken) is the one under test.
-        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedVersion' => null]);
-        $committed = $this->layoutIds($layoutId);
+        $this->request('remove-element', $layoutId, ['elementId' => 'block-a']);
 
-        $this->request('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedVersion' => 'not-a-valid-token']);
+        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, RoutingException::MISSING_REQUEST_PARAMETER_CODE);
+        static::assertSame(['block-a'], $this->layoutIds($layoutId));
+    }
 
-        $response = $this->getBrowser()->getResponse();
-        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    #[TestDox('rejects an upper-case live revision with a 400 instead of a conflict, without writing')]
+    public function testUpperCaseLiveRevisionIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
 
-        // confirm this is the unparseable-token 400, not some other 400 (e.g. a payload-binding failure)
-        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertContains(ContentSystemException::INVALID_VERSION_TOKEN, array_column($body['errors'], 'code'));
-        static::assertSame($committed, $this->layoutIds($layoutId));
+        $this->request('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedHeadRevisionId' => strtoupper($this->live($layoutId))]);
+
+        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, ContentSystemException::INVALID_REVISION_ID);
+        static::assertSame(['block-a'], $this->layoutIds($layoutId));
     }
 
     #[TestDox('rejects an unknown request field on a persisted mutation with a 400 and the unknownRequestField code without writing')]
@@ -367,7 +390,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $this->request('insert-element', $layoutId, [
             'type' => TestElementTypeLoader::RESOLVABLE,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
             'entityType' => 'product',
         ]);
 
@@ -384,7 +407,7 @@ class ContentLayoutMutationControllerTest extends TestCase
     {
         $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
 
-        $this->request('remove-element', $layoutId, ['elementId' => 'ghost', 'expectedVersion' => null]);
+        $this->request('remove-element', $layoutId, ['elementId' => 'ghost', 'expectedHeadRevisionId' => $this->live($layoutId)]);
 
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
@@ -405,7 +428,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('bind-element', $this->ids->get('unknown-layout'), [
             'elementId' => 'block-a',
             'bindingSpecificationId' => 'core:Sw:Media:Image',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->ids->get('stale-revision'),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -423,7 +446,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('bind-element', $layoutId, [
             'elementId' => 'block-a',
             'bindingSpecificationId' => 'core:Sw:Media:Image',
-            'expectedVersion' => '2020-01-01T00:00:00.000+00:00',
+            'expectedHeadRevisionId' => $this->ids->get('stale-revision'),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -438,11 +461,12 @@ class ContentLayoutMutationControllerTest extends TestCase
     public function testBindElementRejectsUnknownBindingSpecification(): void
     {
         $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $before = $this->reload($layoutId)->getLayout();
 
         $this->request('bind-element', $layoutId, [
             'elementId' => 'block-a',
             'bindingSpecificationId' => 'ghost:not-a-spec',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -450,7 +474,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertContains(ContentSystemException::BINDING_SPECIFICATION_NOT_FOUND, array_column($body['errors'], 'code'));
-        static::assertSame(['block-a'], $this->layoutIds($layoutId));
+        static::assertEquals($before, $this->reload($layoutId)->getLayout());
     }
 
     #[TestDox('inlines the core Sw:Media:Image default specification\'s wiring and attribution on a persisted bind, committing it to storage')]
@@ -476,7 +500,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = $this->mutate('bind-element', $layoutId, [
             'elementId' => 'img-1',
             'bindingSpecificationId' => 'core:Sw:Media:Image',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertSame(
@@ -511,7 +535,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = $this->mutate('replace-element', $layoutId, [
             'elementId' => 'el',
             'newType' => 'Sw:Media:Image',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $replaced = $body['layout'][0];
@@ -547,7 +571,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->mutate('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => $map],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $stored = $this->reload($layoutId)->getLayout()[0]->property('label');
@@ -555,22 +579,22 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertEquals($map, $stored->jsonSerialize());
     }
 
-    #[TestDox('rejects a second property update carrying the now-stale version token with a 409 and leaves the committed map in place')]
+    #[TestDox('rejects a second property update naming the replaced live revision with a 409 and leaves the committed map in place')]
     public function testUpdatePropertiesStaleVersionLeavesTheMapUnchanged(): void
     {
         $layoutId = $this->createLayout([$this->translatableElement('block-a', [Defaults::LANGUAGE_SYSTEM => 'Autumn sale'])]);
 
-        // the first write bumps updatedAt, so the null token the second call still holds no longer matches
+        $stale = $this->live($layoutId);
         $this->mutate('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $stale,
         ]);
 
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Spring sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $stale,
         ]);
 
         static::assertSame(Response::HTTP_CONFLICT, $this->getBrowser()->getResponse()->getStatusCode());
@@ -588,7 +612,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = $this->mutate('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $this->ids->get('no-such-language') => 'Ghost']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $violations = array_values(array_filter(
@@ -616,7 +640,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->mutate('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'removeKeys' => ['headline'],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $stored = $this->reload($layoutId)->getLayout()[0]->property('headline');
@@ -639,7 +663,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->mutate('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'removeKeys' => ['tagline'],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $stored = $this->reload($layoutId)->getLayout()[0]->property('tagline');
@@ -657,7 +681,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $this->assertMissingPrivilege('content_layout:update');
@@ -677,7 +701,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $this->assertMissingPrivilege('content_layout:translate');
@@ -697,7 +721,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $this->assertMissingPrivilege('content_layout:read');
@@ -717,7 +741,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $this->assertMissingPrivilege('content_layout:translate');
@@ -737,7 +761,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = $this->mutate('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => $map],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         static::assertSame(['block-a'], array_column($body['layout'], 'id'));
@@ -754,13 +778,13 @@ class ContentLayoutMutationControllerTest extends TestCase
         $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
 
         // bump updated_at with a successful op so the before/after comparison is a real timestamp, not null == null
-        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedVersion' => null]);
+        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedHeadRevisionId' => $this->live($layoutId)]);
         $before = $this->reload($layoutId)->getUpdatedAt();
 
         $this->request('insert-element', $layoutId, [
             'type' => 'Sw:Content:Text',
             'bindingSpecificationId' => 'core:Sw:Media:Image',
-            'expectedVersion' => $this->apiUpdatedAt($layoutId),
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
         $response = $this->getBrowser()->getResponse();
 
@@ -770,7 +794,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertContains(ContentSystemException::BINDING_TYPE_MISMATCH, array_column($body['errors'], 'code'));
 
-        // the op throws before PersistedLayoutMutator reaches update(): the stored tree keeps the two elements from
+        // the op throws before anything is written: the stored tree keeps the two elements from
         // the bump and its updated_at is unchanged, so the mismatched insert persisted nothing
         static::assertCount(2, $this->layoutIds($layoutId));
         static::assertEquals($before, $this->reload($layoutId)->getUpdatedAt());
@@ -784,13 +808,13 @@ class ContentLayoutMutationControllerTest extends TestCase
         $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)], 'none');
 
         // bump updated_at with a successful op so the before/after comparison is a real timestamp, not null == null
-        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedVersion' => null]);
+        $this->mutate('insert-element', $layoutId, ['type' => TestElementTypeLoader::RESOLVABLE, 'expectedHeadRevisionId' => $this->live($layoutId)]);
         $before = $this->reload($layoutId)->getUpdatedAt();
         $idsBefore = $this->layoutIds($layoutId);
 
         $this->request('insert-element', $layoutId, [
             'type' => 'Sw:Navigation:Breadcrumb',
-            'expectedVersion' => $this->apiUpdatedAt($layoutId),
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
         $response = $this->getBrowser()->getResponse();
 
@@ -801,7 +825,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame(ContentSystemException::BINDING_ROOT_SOURCE_NOT_SCOPED, $body['errors'][0]['code'] ?? null, (string) $response->getContent());
 
-        // the op throws before PersistedLayoutMutator reaches update(): the stored tree keeps exactly the two elements
+        // the op throws before anything is written: the stored tree keeps exactly the two elements
         // from the bump and its updated_at is unchanged, so the rejected insert persisted nothing
         static::assertSame($idsBefore, $this->layoutIds($layoutId));
         static::assertEquals($before, $this->reload($layoutId)->getUpdatedAt());
@@ -820,7 +844,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $this->request('attach-element', $layoutId, [
             'element' => $incoming,
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -853,7 +877,7 @@ class ContentLayoutMutationControllerTest extends TestCase
 
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
         $response = $this->getBrowser()->getResponse();
 
@@ -870,10 +894,14 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => 'not-a-map',
-            'expectedVersion' => null,
+            'removeKeys' => ['headline'],
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(['This value should be of type array.'], array_column($body['errors'], 'detail'));
         static::assertSame(['block-a'], $this->layoutIds($layoutId));
     }
 
@@ -885,7 +913,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'removeKeys' => ['headline'],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
             'entityType' => 'product',
         ]);
 
@@ -913,7 +941,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale', 'de-DE' => 'Winterschlussverkauf']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -938,7 +966,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [$secondLanguageId => 'Herbstschlussverkauf']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -967,7 +995,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('update-element-properties', $layoutId, [
             'elementId' => 'block-a',
             'removeKeys' => ['label'],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -990,7 +1018,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => [],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -1014,7 +1042,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
             'entityType' => 'product',
         ]);
 
@@ -1047,7 +1075,7 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->request('translate-element', $layoutId, [
             'elementId' => 'block-a',
             'values' => ['label' => [$secondLanguageId => 'Herbstschlussverkauf']],
-            'expectedVersion' => null,
+            'expectedHeadRevisionId' => $this->live($layoutId),
         ]);
 
         $response = $this->getBrowser()->getResponse();
@@ -1061,6 +1089,106 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertEquals($map, $stored->jsonSerialize());
     }
 
+    #[TestDox('appends a revision to the draft a mutation names and leaves the live layout alone')]
+    public function testDraftInsertAppendsARevision(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
+
+        $body = $this->mutate('insert-element', $layoutId, [
+            'draftId' => $draft->id,
+            'type' => TestElementTypeLoader::RESOLVABLE,
+            'expectedHeadRevisionId' => $draft->head,
+        ]);
+
+        static::assertCount(2, $body['layout']);
+        static::assertSame($draft->id, $body['draft']['id']);
+        static::assertNotSame($draft->head, $body['draft']['headRevisionId']);
+        static::assertSame($this->revisions()->getDraft($layoutId, $draft->id)['draft']->head, $body['draft']['headRevisionId']);
+        static::assertArrayNotHasKey('revision', $body);
+        static::assertCount(2, $this->revisions()->getDraft($layoutId, $draft->id)['layout']);
+        static::assertSame(['block-a'], $this->layoutIds($layoutId));
+    }
+
+    #[TestDox('rejects a draft mutation against a stale head with a 409 and appends nothing')]
+    public function testDraftMutationWithStaleHeadIs409(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
+        $edited = $this->mutate('insert-element', $layoutId, ['draftId' => $draft->id, 'type' => TestElementTypeLoader::RESOLVABLE, 'expectedHeadRevisionId' => $draft->head]);
+
+        $this->request('insert-element', $layoutId, ['draftId' => $draft->id, 'type' => TestElementTypeLoader::RESOLVABLE, 'expectedHeadRevisionId' => $draft->head]);
+
+        $this->assertErrorCode(Response::HTTP_CONFLICT, ContentSystemException::LAYOUT_VERSION_CONFLICT);
+        $stored = $this->revisions()->getDraft($layoutId, $draft->id);
+        static::assertSame($edited['draft']['headRevisionId'], $stored['draft']->head);
+        static::assertCount(2, $stored['layout']);
+    }
+
+    #[TestDox('rejects a mutation on an unknown draft with a 404')]
+    public function testDraftMutationOnUnknownDraftIs404(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+
+        $this->request('remove-element', $layoutId, ['draftId' => $this->ids->get('missing-draft'), 'elementId' => 'block-a', 'expectedHeadRevisionId' => $this->ids->get('head')]);
+
+        $this->assertErrorCode(Response::HTTP_NOT_FOUND, ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND);
+    }
+
+    #[TestDox('rejects a draft mutation without the head token with a 400 and appends nothing')]
+    public function testDraftMutationWithoutExpectedHeadIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
+
+        $this->request('remove-element', $layoutId, ['draftId' => $draft->id, 'elementId' => 'block-a']);
+
+        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, RoutingException::MISSING_REQUEST_PARAMETER_CODE);
+        static::assertSame($draft->head, $this->revisions()->getDraft($layoutId, $draft->id)['draft']->head);
+    }
+
+    #[TestDox('rejects a malformed draft id with a 400 naming the invalid revision id and writes nothing')]
+    public function testMalformedDraftIdIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+
+        $this->request('remove-element', $layoutId, ['draftId' => 'not-a-uuid', 'elementId' => 'block-a', 'expectedHeadRevisionId' => $this->ids->get('head')]);
+
+        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, ContentSystemException::INVALID_REVISION_ID);
+        static::assertSame(['block-a'], $this->layoutIds($layoutId));
+    }
+
+    #[TestDox('keeps the translate ACL on a draft: a translator may translate it but not restructure it')]
+    public function testDraftTranslateKeepsTheTranslateAcl(): void
+    {
+        $layoutId = $this->createLayout([$this->translatableElement('block-a', [Defaults::LANGUAGE_SYSTEM => 'Autumn sale'])]);
+        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
+        $this->actAs(['content_layout:read', 'content_layout:translate']);
+
+        $body = $this->mutate('translate-element', $layoutId, [
+            'draftId' => $draft->id,
+            'elementId' => 'block-a',
+            'values' => ['label' => [Defaults::LANGUAGE_SYSTEM => 'Winter sale']],
+            'expectedHeadRevisionId' => $draft->head,
+        ]);
+
+        $this->request('remove-element', $layoutId, ['draftId' => $draft->id, 'elementId' => 'block-a', 'expectedHeadRevisionId' => $body['draft']['headRevisionId']]);
+
+        $this->assertMissingPrivilege('content_layout:update');
+    }
+
+    #[TestDox('rejects an upper-case draft id with a 400 instead of a missing draft, and appends nothing')]
+    public function testUpperCaseDraftIdIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+        $draft = $this->revisions()->createDraft($layoutId, Context::createDefaultContext());
+
+        $this->request('remove-element', $layoutId, ['draftId' => strtoupper($draft->id), 'elementId' => 'block-a', 'expectedHeadRevisionId' => $draft->head]);
+
+        $this->assertErrorCode(Response::HTTP_BAD_REQUEST, ContentSystemException::INVALID_REVISION_ID);
+        static::assertSame($draft->head, $this->revisions()->getDraft($layoutId, $draft->id)['draft']->head);
+    }
+
     /**
      * Replaces the default admin browser with one authenticated as a non-admin user holding exactly $privileges, so
      * every later request in the test runs through the route ACL.
@@ -1071,6 +1199,20 @@ class ContentLayoutMutationControllerTest extends TestCase
     {
         $this->resetBrowser();
         $this->getBrowser(true, [], $privileges);
+    }
+
+    private function assertErrorCode(int $status, string $errorCode): void
+    {
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame($status, $response->getStatusCode(), (string) $response->getContent());
+
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame($errorCode, $body['errors'][0]['code']);
+    }
+
+    private function revisions(): LayoutRevisionService
+    {
+        return static::getContainer()->get(LayoutRevisionService::class);
     }
 
     private function assertMissingPrivilege(string $privilege): void
@@ -1157,22 +1299,28 @@ class ContentLayoutMutationControllerTest extends TestCase
     /**
      * @return array<string, mixed>
      */
+    private function parentWithDetachableKid(): array
+    {
+        $kid = ['id' => 'kid', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => 'Kid headline']];
+        $kid['slots'] = ['content' => [$this->element('grandkid', TestElementTypeLoader::RESOLVABLE)]];
+
+        $parent = $this->element('parent', TestElementTypeLoader::RESOLVABLE);
+        $parent['slots'] = ['content' => [$kid]];
+
+        return $parent;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function element(string $id, string $component): array
     {
         return ['id' => $id, 'component' => $component, 'properties' => []];
     }
 
-    private function apiUpdatedAt(string $layoutId): string
+    private function live(string $layoutId): string
     {
-        $this->getBrowser()->request('GET', '/api/content-layout/' . $layoutId, [], [], ['HTTP_ACCEPT' => 'application/json']);
-        $response = $this->getBrowser()->getResponse();
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-
-        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        $updatedAt = $body['data']['updatedAt'] ?? null;
-        static::assertIsString($updatedAt, 'Admin API did not return an updatedAt for the layout: ' . (string) $response->getContent());
-
-        return $updatedAt;
+        return $this->revisions()->liveRevisionId($layoutId);
     }
 
     private function reload(string $layoutId): ContentLayoutEntity

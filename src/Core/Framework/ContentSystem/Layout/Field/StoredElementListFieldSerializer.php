@@ -4,12 +4,10 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Field;
 
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
-use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeConstraints;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
-use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
-use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -20,10 +18,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\Constraint;
-use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -40,16 +36,14 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         ValidatorInterface $validator,
         DefinitionInstanceRegistry $definitionRegistry,
         private readonly StoredTreeCodec $treeCodec,
-        private readonly ViolationConstraintMapper $violationMapper,
-        private readonly LayoutWriteBoundary $writeBoundary,
-        private readonly StoredTreeConstraints $treeConstraints
+        private readonly LayoutAdmission $admission,
     ) {
         parent::__construct($validator, $definitionRegistry);
     }
 
     /**
      * The write's first decode, and the admission that follows it. The payload is decoded into the typed tree,
-     * the tree's global invariants are checked, {@see LayoutWriteBoundary} admits it, and the result is
+     * {@see LayoutAdmission::normalize()} admits it, rejecting a repeated element id first, and the result is
      * re-encoded to the arrays the DAL's constraint pass and {@see encode()} expect.
      *
      * A client defect raised in that chain is remapped exactly as {@see encode()} remaps a codec defect: the
@@ -80,23 +74,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
         }
 
-        try {
-            $this->rejectIllFormedTree($tree);
-        } catch (ContentSystemException $exception) {
-            throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
-        }
-
-        try {
-            $tree = $this->writeBoundary->apply($tree);
-        } catch (ContentSystemException $exception) {
-            if (!ContentSystemException::isClientDefect($exception)) {
-                throw $exception;
-            }
-
-            throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
-        }
-
-        $data[$key] = $this->treeCodec->encode($tree);
+        $data[$key] = $this->treeCodec->encode($this->admission->normalize($tree, $key, $value, $parameters->getPath()));
 
         return $data;
     }
@@ -153,7 +131,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $data->getKey(), $data->getValue(), $parameters->getPath());
         }
 
-        $encoded = Json::encode($this->treeCodec->encode($tree));
+        $encoded = $this->treeCodec->encodeToJson($tree);
 
         $this->memoize($parameters, $encoded, $tree);
 
@@ -174,7 +152,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         }
 
         if (\is_string($value)) {
-            $value = json_decode($value, true, 512, \JSON_THROW_ON_ERROR);
+            return $this->treeCodec->decodeJson($value)->roots;
         }
 
         if (!\is_array($value)) {
@@ -185,10 +163,9 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
     }
 
     /**
-     * The write's constraint pass, over the same wire shape {@see StoredTreeCodec} decodes: the descriptor is
-     * {@see StoredTreeConstraints}'s, so what the constraint pass admits and what the codec can decode are one
-     * expression rather than two that drift. The descriptor already covers the whole forest including its own
-     * `All()`, so nothing wraps it here; only the field's own `Required` flag is the DAL's to add.
+     * The write's constraint pass, {@see LayoutAdmission::constraints()}, which admits a draft revision too. The
+     * descriptor covers the whole forest including its own `All()`, so nothing wraps it here; the field's own
+     * `Required` flag decides whether it adds `NotBlank`.
      *
      * @return list<Constraint>
      */
@@ -198,13 +175,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::invalidFieldType(StoredElementListField::class, $field::class);
         }
 
-        $constraints = $this->treeConstraints->build();
-
-        if ($field->is(Required::class)) {
-            $constraints[] = new NotBlank();
-        }
-
-        return $constraints;
+        return $this->admission->constraints($field->is(Required::class));
     }
 
     protected function getConstraints(Field $field): array
@@ -238,24 +209,6 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         }
 
         return $this->treeCodec->decode($value);
-    }
-
-    /**
-     * The tree-global invariants the codec cannot see, checked before the boundary rebuilds anything: a
-     * forest that repeats an element id addresses two nodes under one id, and every later stage — the
-     * boundary's own walks included — would silently pick one of them.
-     */
-    private function rejectIllFormedTree(StoredTree $tree): void
-    {
-        $duplicates = $tree->duplicateElementIds();
-
-        if ($duplicates === []) {
-            return;
-        }
-
-        throw ContentSystemException::invalidLayoutStructure(
-            $this->violationMapper->fromDuplicateElementIds($duplicates)
-        );
     }
 
     /**

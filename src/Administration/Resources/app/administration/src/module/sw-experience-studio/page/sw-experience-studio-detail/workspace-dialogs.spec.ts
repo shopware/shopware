@@ -38,6 +38,7 @@ describe('Experience Studio workspace dialogs', () => {
                 attachTo: document.body,
                 global: {
                     provide: {
+                        contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
                         shortcutService: { startEventListener: jest.fn(), stopEventListener: jest.fn() },
                     },
                     stubs: {

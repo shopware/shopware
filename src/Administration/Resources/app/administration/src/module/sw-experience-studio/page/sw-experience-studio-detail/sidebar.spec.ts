@@ -34,6 +34,7 @@ async function createWrapper(renderMenus = false, role: 'viewer' | 'editor' | 'c
         {
             global: {
                 provide: {
+                    contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
                     acl: {
                         can: (privilege: string) =>
                             privilege === 'experience_studio.viewer' ||

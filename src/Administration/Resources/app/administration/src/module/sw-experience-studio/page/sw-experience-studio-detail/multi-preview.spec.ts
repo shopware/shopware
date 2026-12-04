@@ -6,13 +6,16 @@ import { createContentLayoutRepository } from '../../util/content-layout-reposit
 import '../../store/experience-studio-workspace.store';
 
 async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
-    const repository = createContentLayoutRepository(Shopware.Service('repositoryFactory').create('content_layout'));
+    const repository = createContentLayoutRepository(
+        Shopware.Service('repositoryFactory').create('content_layout'),
+        Shopware.Service('contentSystemLayoutWriteService'),
+    );
     const layout = Object.assign(repository.create(Shopware.Context.api), {
         name: 'Product page',
         rootSource: 'product',
         layout: [{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Original copy' } }],
     });
-    const save = jest.fn().mockResolvedValue(undefined);
+    const write = jest.fn(([row]: Array<{ id: string }>) => Promise.resolve({ [row.id]: 'written' }));
     const get = jest.fn(() =>
         Promise.resolve(new Entity(layout.id, 'content_layout', Shopware.Utils.object.cloneDeep(layout.getDraft()))),
     );
@@ -80,7 +83,8 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                             privilege === 'experience_studio.viewer' ||
                             (role === 'editor' && privilege === 'experience_studio.editor'),
                     },
-                    repositoryFactory: { create: () => ({ save, get }) },
+                    repositoryFactory: { create: () => ({ get }) },
+                    contentSystemLayoutWriteService: { write, liveRevisionId: () => Promise.resolve('live') },
                 },
                 mocks: { $route: { params: {} } },
                 stubs: {
@@ -114,7 +118,7 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
     const stage = wrapper.get('.sw-experience-studio-canvas__stage').element;
     jest.spyOn(stage, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 2000, height: 1200 } as DOMRect);
     await flushPromises();
-    return { wrapper, layout, save, get };
+    return { wrapper, layout, write, get };
 }
 
 describe('multiple previews of one layout', () => {
@@ -196,7 +200,7 @@ describe('multiple previews of one layout', () => {
             );
             expect(Shopware.Context.api.languageId).toBe(adminLanguage);
             expect(view.wrapper.get('sw-experience-studio-toolbar-stub').attributes('changed-layouts')).toBe('');
-            expect(view.save).not.toHaveBeenCalled();
+            expect(view.write).not.toHaveBeenCalled();
         },
     );
 
@@ -218,7 +222,7 @@ describe('multiple previews of one layout', () => {
         expect(view.wrapper.findAll('.sw-experience-studio-layout-tree__select')).toHaveLength(1);
         expect(view.wrapper.findAll('.sw-experience-studio-preview-list__select')).toHaveLength(2);
         expect(view.get).not.toHaveBeenCalled();
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
     });
 
     it.each(['active', 'unselected'])(
@@ -250,7 +254,7 @@ describe('multiple previews of one layout', () => {
             expect(previews[0].props('layout')).toBe(previews[1].props('layout'));
             expect(previews.map((preview) => preview.text())).toEqual(['Unsaved copy', 'Unsaved copy']);
             expect(view.get).not.toHaveBeenCalled();
-            expect(view.save).not.toHaveBeenCalled();
+            expect(view.write).not.toHaveBeenCalled();
         },
     );
 
@@ -348,7 +352,7 @@ describe('multiple previews of one layout', () => {
         view.wrapper.getComponent<ComponentPublicInstance>('sw-experience-studio-toolbar-stub').vm.$emit('save');
         await flushPromises();
 
-        expect(view.save).toHaveBeenCalledTimes(1);
+        expect(view.write).toHaveBeenCalledTimes(1);
         expect(view.get).toHaveBeenCalledTimes(1);
         expect(view.wrapper.findAll('.test-preview').map((preview) => preview.text())).toEqual([
             'Updated copy',
@@ -375,7 +379,7 @@ describe('multiple previews of one layout', () => {
         await view.wrapper.get('.test-dialog').findAll('button')[1].trigger('click');
         expect(view.wrapper.findAll('.sw-experience-studio-canvas__frame')).toHaveLength(0);
         expect(view.wrapper.findAll('.sw-experience-studio-layout-tree__select')).toHaveLength(0);
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
     });
 
     it('clears the active selection and returns to the layout overview when its preview closes', async () => {
@@ -425,19 +429,19 @@ describe('multiple previews of one layout', () => {
 
         expect(view.wrapper.findAll('.sw-experience-studio-canvas__frame')).toHaveLength(0);
         expect(view.wrapper.find('.test-dialog').exists()).toBe(false);
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
     });
 
     it('keeps one shared dirty document after saving fails', async () => {
         view = await createWrapper();
         await openAnotherPreview();
         view.layout.layout[0].properties.text = 'Unsaved copy';
-        view.save.mockRejectedValueOnce(new Error('Save failed'));
+        view.write.mockRejectedValueOnce(new Error('Save failed'));
 
         view.wrapper.getComponent<ComponentPublicInstance>('sw-experience-studio-toolbar-stub').vm.$emit('save');
         await flushPromises();
 
-        expect(view.save).toHaveBeenCalledTimes(1);
+        expect(view.write).toHaveBeenCalledTimes(1);
         expect(view.wrapper.findAll('.test-preview').map((preview) => preview.text())).toEqual([
             'Unsaved copy',
             'Unsaved copy',
@@ -455,6 +459,6 @@ describe('multiple previews of one layout', () => {
         expect(
             second.get('button[aria-label="sw-experience-studio.detail.toolbar.undo"]').attributes('disabled'),
         ).toBeDefined();
-        expect(view.save).not.toHaveBeenCalled();
+        expect(view.write).not.toHaveBeenCalled();
     });
 });

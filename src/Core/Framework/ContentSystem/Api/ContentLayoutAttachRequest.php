@@ -6,23 +6,25 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Envelope DTO for the persisted attach-element mutation action: splices a supplied element subtree into a stored
- * layout. Carries the optimistic-concurrency token (the layout's updatedAt, null for a never-updated layout);
- * the layout id is a path parameter.
+ * layout. The layout id is a path parameter.
  *
  * @internal
  */
 #[Package('framework')]
-final class ContentLayoutAttachRequest
+final readonly class ContentLayoutAttachRequest
 {
+    use TargetsMutation;
+
     /**
      * @param array<string, mixed> $element
      */
     public function __construct(
-        public readonly array $element,
-        public readonly ?string $expectedVersion,
-        public readonly ?string $parentElementId = null,
-        public readonly ?string $slot = null,
-        public readonly ?int $index = null,
+        public array $element,
+        public ?string $parentElementId = null,
+        public ?string $slot = null,
+        public ?int $index = null,
+        public ?string $draftId = null,
+        public ?string $expectedHeadRevisionId = null,
     ) {
     }
 }

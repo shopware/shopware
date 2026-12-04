@@ -82,6 +82,20 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Media thumbnails are available immediately after a write
+
+Read `media.thumbnails` through the DAL.
+The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
+Projected thumbnail data is hydrated using `MediaThumbnailDefinition`.
+Extensions that rely on thumbnail-loaded subscribers should request the explicit association.
+`MediaIndexerEvent` is deprecated and is no longer dispatched.
+Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
+
+The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
+During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
+On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
+
 ### Search config cache is kept per language
 
 `CachedSearchConfigLoader` now caches the search config per language id chain and tags each entry with `CachedSearchConfigLoader::CACHE_KEY`.
@@ -198,7 +212,17 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Subscription IDs on `RecurringDataStruct`
+
+`RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
+It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
+Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
+
 ## API
+
+### Payment change of orders with payment-bound promotions
+
+`POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -238,6 +262,11 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Subscription IDs in the payment payload
+
+The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
+It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
@@ -319,6 +348,26 @@ The prop is removed in 6.8 without replacement.
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Selects open from the keyboard instead of on focus
+
+Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
+They open on ArrowDown, ArrowUp, Enter, Space or a typed character, and TAB moves on to the next field.
+Backspace and Delete remove the last value of a closed multi select without opening it.
+Closing a select with the keyboard returns the focus to it.
+While a closed select has the focus, ESC no longer triggers the ESC shortcut of the page, like in a text field.
+Automated tests that open a select by focusing it must click it or press one of these keys instead.
+
+Extensions that replace the search input of a select bind the new `searchInputAttrs` prop of the `sw-select-selection` slot to it:
+
+```twig
+<template #sw-select-selection="{ searchInputAttrs }">
+    <input v-bind="searchInputAttrs">
+</template>
+```
+
+It keeps the search out of the tab order and lets a typed character reach it.
+Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
+
 ### Variants lead back to their main product
 
 The back button of the variant detail page now leads to its main product and reads "Main product".
@@ -366,6 +415,12 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 `UPGRADE-6.8.md` describes the changes they cover.
 
 ## Storefront
+
+### Stable JSON-LD identifiers
+
+With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.
+With `JSON_LD_DATA` enabled, the `@id` of the `WebPage` node on product, category, and landing pages now uses the technical URL instead of the SEO URL.
+The `Product` and `ProductGroup` identifiers use technical URLs as well, so renaming an entity does not change its `@id`.
 
 ### Production Vite builds generate JavaScript SBOMs
 

@@ -510,6 +510,14 @@ Previously, these routes could return unrelated records or fail because the unde
 
 # Core
 
+## Removed the denormalized media thumbnail column
+
+The destructive migration removed `media.thumbnails_ro`.
+Use the DAL thumbnails association or query `media_thumbnail` by `media_id`.
+Remove calls and decorators targeting the deprecated `MediaIndexer` and remove `media.indexer` from indexing jobs.
+Replace subscriptions to `MediaIndexerEvent` with `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` as appropriate.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
+
 ## Recovery entity accessors
 
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
@@ -1754,6 +1762,11 @@ Orders already saved with such duplicates can still be recalculated, converting 
 
 The constant was unused.
 Use `'sha256'` directly if you computed the imitation token hash yourself.
+
+## `RecurringDataStruct::getSubscriptionId()` and `getNextSchedule()` removed
+
+`RecurringDataStruct::getSubscriptionId()` and `RecurringDataStruct::getNextSchedule()` were removed.
+Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
 
 # Administration
 
@@ -3788,6 +3801,11 @@ Catch `AppException` and check the error codes `FRAMEWORK__APP_CMS_BLOCK_FILE_MI
 ## Old shop ID format no longer read
 
 The system config key `core.app.shopId` is no longer read, read the shop ID from `core.app.shopIdV2` instead.
+
+## `subscriptionId` and `nextSchedule` removed from the payment payload
+
+The `recurring` object of the payment payload no longer contains `subscriptionId` and `nextSchedule`.
+Use its `subscriptionIds` field instead of `subscriptionId`, and load the subscriptions by these IDs when you need their schedule.
 
 </details>
 

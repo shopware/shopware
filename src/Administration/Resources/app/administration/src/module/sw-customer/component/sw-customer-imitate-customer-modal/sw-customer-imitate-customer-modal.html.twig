@@ -8,7 +8,10 @@
         :subtitle="modalSubtitle"
     >
         <div class="sw-customer-imitate-customer-modal">
-            <mt-loader v-if="isLoading" />
+            <mt-loader
+                v-if="isLoading"
+                :backdrop="false"
+            />
 
     {% block sw_customer_imitate_customer_modal_alert %}
             <mt-banner

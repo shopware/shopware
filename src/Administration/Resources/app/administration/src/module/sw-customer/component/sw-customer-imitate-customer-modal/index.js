@@ -109,14 +109,16 @@ export default {
 
             try {
                 await this.fetchSalesChannelDomains();
-                this.preselectOnlySalesChannel();
+
+                this.selectSalesChannelIfOnlyOne();
+
                 await this.fetchImitateCustomerTokens();
             } finally {
                 this.isLoading = false;
             }
         },
 
-        preselectOnlySalesChannel() {
+        selectSalesChannelIfOnlyOne() {
             if (this.salesChannelOptions.length !== 1) {
                 return;
             }

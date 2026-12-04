@@ -1,4 +1,7 @@
 .sw-customer-imitate-customer-modal {
+    position: relative;
+    min-height: var(--scale-size-48);
+
     .imitate-customer-modal-description {
         margin: 0 0 var(--scale-size-24);
         font-size: var(--font-size-xs);

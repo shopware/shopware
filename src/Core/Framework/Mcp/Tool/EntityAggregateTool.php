@@ -62,10 +62,6 @@ class EntityAggregateTool extends McpToolResponse
             return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
         }
 
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
-        }
-
         $definition = $this->registry->getByEntityName($entity);
         $repository = $this->registry->getRepository($entity);
 

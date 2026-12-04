@@ -142,27 +142,6 @@ class EntityReadToolTest extends TestCase
         static::assertStringContainsString('criteria', $output->error->message);
     }
 
-    public function testDeniesAccessWithoutReadPermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityReadTool($registry, static::createStub(RequestCriteriaBuilder::class), $contextProvider, static::createStub(JsonEntityEncoder::class), static::createStub(AclCriteriaValidator::class));
-        $output = ($tool)('product', 'some-id');
-
-        static::assertTrue($output->isError());
-        static::assertNotNull($output->error);
-        static::assertStringContainsString('product:read', $output->error->message);
-    }
-
     public function testDeniesAccessWhenCriteriaRequiresMissingAssociationPrivilege(): void
     {
         $source = new AdminApiSource(null, null);

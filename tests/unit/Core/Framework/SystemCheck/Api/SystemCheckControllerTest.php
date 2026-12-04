@@ -65,21 +65,21 @@ class SystemCheckControllerTest extends TestCase
         $checks = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'result', 'name');
 
         static::assertSame(
-            ['status' => 'OK', 'healthy' => true, 'message' => 'Shop identity unchanged', 'extra' => [], 'checkedAt' => '2026-11-24T12:00:00+00:00', 'stale' => false],
+            ['status' => 'OK', 'healthy' => true, 'message' => 'Shop identity unchanged', 'extra' => [], 'checkedAt' => '2026-11-24T12:00:00+00:00'],
             $checks['ShopId'],
         );
         static::assertSame('2026-11-24T10:00:00+00:00', $checks['AppUrlVerification']['checkedAt']);
         static::assertNull($checks['LocalesReadiness']);
     }
 
-    public function testFlagsResultsOlderThanTheirCheckAllowsAsStale(): void
+    public function testListsTheTtlOfEachCheck(): void
     {
         $this->systemChecker->expects($this->once())->method('check')->willReturn([]);
 
-        $checks = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'result', 'name');
+        $ttls = array_column(json_decode((string) $this->controller->list()->getContent(), true)['checks'], 'ttl', 'name');
 
-        static::assertTrue($checks['AppUrlVerification']['stale']);
-        static::assertFalse($checks['SalesChannelsReadiness']['stale']);
+        static::assertSame(3600, $ttls['AppUrlVerification']);
+        static::assertSame(86400, $ttls['SalesChannelsReadiness']);
     }
 
     public function testQueuesAllChecksAndAnswersWithTheFastOnesThatJustRan(): void

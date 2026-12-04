@@ -36,6 +36,25 @@ class StoredResultTest extends TestCase
         );
     }
 
+    public function testJsonSerialize(): void
+    {
+        $stored = new StoredResult(
+            new Result('AppUrlVerification', Status::WARNING, 'APP_URL could not be verified', false, ['statusCode' => 503]),
+            new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')),
+        );
+
+        static::assertSame(
+            [
+                'status' => 'WARNING',
+                'healthy' => false,
+                'message' => 'APP_URL could not be verified',
+                'extra' => ['statusCode' => 503],
+                'checkedAt' => '2026-11-24T10:00:00+00:00',
+            ],
+            $stored->jsonSerialize(),
+        );
+    }
+
     public function testUnknownStatusIsLeftOut(): void
     {
         static::assertNull(StoredResult::fromRow([

@@ -298,9 +298,7 @@ class FileSaverTest extends TestCase
             $events[] = $event;
         });
 
-        $file = tmpfile();
-        static::assertIsResource($file);
-        $mediaFile = new MediaFile(stream_get_meta_data($file)['uri'] ?? '', 'image/png', 'png', 2048);
+        $mediaFile = new MediaFile(__DIR__ . '/_fixtures/image1x1.png', 'image/png', 'png', 2048);
 
         $this->createFileSaver(eventDispatcher: $eventDispatcher)
             ->persistFileToMedia($mediaFile, 'manual', $mediaId, Context::createDefaultContext());

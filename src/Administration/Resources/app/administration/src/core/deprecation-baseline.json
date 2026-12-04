@@ -352,12 +352,6 @@
             "major"
         ]
     },
-    "sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated. Will be removed without replacement.": {
-        "src/module/sw-settings-document/page/sw-settings-document-detail/sw-settings-document-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-settings-number-range-detail.loadSalesChannels() is deprecated and will be removed, use buildSelectedSalesChannelsCollection instead.": {
         "src/module/sw-settings-number-range/page/sw-settings-number-range-create/index.js": [
             "default",

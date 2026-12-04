@@ -146,44 +146,19 @@ describe('element settings property controls', () => {
         ).toBe('slider');
     });
 
-    it('maps style option adminUI components to controls', () => {
+    it.each([
+        'number',
+        'switch',
+        'text',
+        'box-spacing',
+    ])('maps the %s style option component to its control regardless of the property type', (component) => {
         expect(
             getPropertyControlType({
                 ...stringProperty,
-                type: 'integer',
-                adminUI: {
-                    component: 'number',
-                },
+                type: 'object',
+                adminUI: { component },
             }),
-        ).toBe('number');
-
-        expect(
-            getPropertyControlType({
-                ...stringProperty,
-                type: 'boolean',
-                adminUI: {
-                    component: 'switch',
-                },
-            }),
-        ).toBe('switch');
-
-        expect(
-            getPropertyControlType({
-                ...stringProperty,
-                adminUI: {
-                    component: 'text',
-                },
-            }),
-        ).toBe('text');
-
-        expect(
-            getPropertyControlType({
-                ...stringProperty,
-                adminUI: {
-                    component: 'box-spacing',
-                },
-            }),
-        ).toBe('box-spacing');
+        ).toBe(component);
     });
 
     it('maps entity select properties to entity controls', () => {

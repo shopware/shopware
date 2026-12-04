@@ -169,8 +169,10 @@ describe('canvas workspace restoration', () => {
             },
         });
         await flushPromises();
-        expect(wrapper.find('[data-frame-id="layout-a"]').attributes('style')).toContain('width: 641px');
-        expect(wrapper.find('[data-frame-id="layout-a"]').attributes('style')).toContain('height: 815px');
+        const frameStyle = wrapper.get('[data-frame-id="layout-a"]').attributes('style');
+        expect(frameStyle).toContain('translate(-120px, 75px)');
+        expect(frameStyle).toContain('width: 641px');
+        expect(frameStyle).toContain('height: 815px');
         expect(wrapper.find('.sw-experience-studio-canvas__world').attributes('style')).toContain(
             'translate3d(45px, -90px, 0) scale(0.75)',
         );

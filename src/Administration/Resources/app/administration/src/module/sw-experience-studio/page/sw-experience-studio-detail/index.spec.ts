@@ -191,6 +191,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             frames: [{ id: 'frame', previewEntityId: null }],
             previewEntityId: null,
             previewEntityType: 'category',
+            workspaceStore: { activeWorkspace: { id: 'workspace' } },
             repositoryFactory: {
                 create: jest.fn().mockReturnValue({
                     search: jest.fn().mockResolvedValue({

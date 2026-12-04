@@ -131,21 +131,27 @@ describe('module/sw-experience-studio/util/content-element.util', () => {
     ];
 
     it('finds root element locations', () => {
-        expect(findElementLocation(layout, 'root-2')).toEqual({
-            elements: layout,
-            index: 1,
-        });
+        const location = findElementLocation(layout, 'root-2');
+
+        expect(location?.elements).toBe(layout);
+        expect(location?.index).toBe(1);
     });
 
     it('finds nested element locations', () => {
-        expect(findElementLocation(layout, 'child-2')).toEqual({
-            elements: rootElement.slots!.content,
-            index: 1,
-        });
+        const location = findElementLocation(layout, 'child-2');
+
+        expect(location?.elements).toBe(rootElement.slots!.content);
+        expect(location?.index).toBe(1);
     });
 
-    it('updates nested element properties in place', () => {
+    it('updates nested element properties in place and keeps the others', () => {
         const testLayout = cloneDeep(layout);
+        testLayout[0].slots!.content[0].properties = {
+            text: {
+                [ANCHOR_LANGUAGE_ID]: 'Hello',
+            },
+            tag: 'h2',
+        };
 
         const updated = updateElementPropertiesInLayout(testLayout, 'child-1', {
             text: {
@@ -159,6 +165,7 @@ describe('module/sw-experience-studio/util/content-element.util', () => {
             text: {
                 [ANCHOR_LANGUAGE_ID]: 'Updated text',
             },
+            tag: 'h2',
             visibility: 'public',
         });
     });

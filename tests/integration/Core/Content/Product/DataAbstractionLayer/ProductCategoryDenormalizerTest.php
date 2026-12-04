@@ -12,6 +12,7 @@ use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -101,12 +102,13 @@ class ProductCategoryDenormalizerTest extends TestCase
     #[DataProvider('categoryTreeSizes')]
     public function testBatchUpdateReplacesCategoryTreesAndClearsMissingCategories(int $ancestorCount): void
     {
+        $inserts = new MultiInsertQueryQueue($this->connection);
         $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
         $ancestorIds = [];
         for ($index = 0; $index < $ancestorCount; ++$index) {
             $id = Uuid::randomHex();
             $ancestorIds[] = $id;
-            $this->connection->insert('category', [
+            $inserts->addInsert('category', [
                 'id' => Uuid::fromHexToBytes($id),
                 'version_id' => $version,
                 'type' => 'page',
@@ -114,7 +116,7 @@ class ProductCategoryDenormalizerTest extends TestCase
             ]);
         }
         $categoryId = Uuid::randomBytes();
-        $this->connection->insert('category', [
+        $inserts->addInsert('category', [
             'id' => $categoryId,
             'version_id' => $version,
             'type' => 'page',
@@ -127,7 +129,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         for ($index = 0; $index < 501; ++$index) {
             $id = Uuid::randomHex();
             $ids[] = $id;
-            $this->connection->insert('product', [
+            $inserts->addInsert('product', [
                 'id' => Uuid::fromHexToBytes($id),
                 'version_id' => $version,
                 'product_number' => $id,
@@ -137,7 +139,7 @@ class ProductCategoryDenormalizerTest extends TestCase
             ]);
             $expected[$id] = null;
             if ($index % 2 === 0) {
-                $this->connection->insert('product_category', [
+                $inserts->addInsert('product_category', [
                     'product_id' => Uuid::fromHexToBytes($id),
                     'product_version_id' => $version,
                     'category_id' => $categoryId,
@@ -146,6 +148,8 @@ class ProductCategoryDenormalizerTest extends TestCase
                 $expected[$id] = [...$ancestorIds, Uuid::fromBytesToHex($categoryId)];
             }
         }
+
+        $inserts->execute();
 
         (new ProductCategoryDenormalizer($this->connection))->update($ids, $this->context);
 

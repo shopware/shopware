@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -69,8 +70,8 @@ class CheapestPriceUpdater
             ['ids' => ArrayParameterType::BINARY]
         );
 
-        $existingContainers = $this->connection->fetchAllKeyValue(
-            'SELECT id, cheapest_price FROM product WHERE id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL',
+        $existingContainerHashes = $this->connection->fetchAllKeyValue(
+            'SELECT id, SHA2(cheapest_price, 256) FROM product WHERE id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL',
             ['ids' => Uuid::fromHexToBytesList($parentIds), 'version' => $versionId],
             ['ids' => ArrayParameterType::BINARY]
         );
@@ -81,7 +82,7 @@ class CheapestPriceUpdater
 
             // The accessors below are still checked one by one, so a variant whose accessor got out
             // of sync is repaired even when the container itself did not change.
-            if (($existingContainers[Uuid::fromHexToBytes($productId)] ?? null) !== $serializedContainer) {
+            if (($existingContainerHashes[Uuid::fromHexToBytes($productId)] ?? null) !== Hasher::hash($serializedContainer, 'sha256')) {
                 $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price' => $serializedContainer]);
             }
 

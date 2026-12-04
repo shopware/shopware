@@ -1,5 +1,6 @@
 import { config, mount } from '@vue/test-utils';
 import ShopwareError from 'src/core/data/ShopwareError';
+import { deprecations } from 'test/_helper_/deprecations';
 import { COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY } from './index';
 
 /**
@@ -441,6 +442,11 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         expect(wrapper.find('.sw-settings-document-detail__company_card_display_return').exists()).toBe(true);
     });
 
+    /**
+     * The document company logo upload never finished and stored no logo.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20870
+     */
     it('should upload the company logo right away and assign it', async () => {
         const wrapper = await createWrapper({
             props: { documentConfigId: 'documentConfigWithDocumentType' },
@@ -623,6 +629,11 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         expect(multiSelect.attributes().value).toBe('pdf,html');
     });
 
+    /**
+     * Document file types could not be selected when the config had no file types.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7997
+     */
     it('should be possible to select fileTypes without fileTypes property in config', async () => {
         const wrapper = await createWrapper(
             {
@@ -760,6 +771,11 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         expect(wrapper.find('.sw-settings-document-detail__filename_infix_headline').exists()).toBe(false);
     });
 
+    /**
+     * Document configs without infixes stored an empty array instead of null.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19855
+     */
     it('should set filenameInfixes on save to null when no infixes were configured', async () => {
         let savedConfig;
         documentBaseConfigRepositoryMock.save.mockImplementationOnce((config) => {
@@ -917,4 +933,40 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
             translate.mockRestore();
         },
     );
+
+    describe('core use of the deprecated documentBaseConfigSalesChannelRepository member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-settings-document-detail');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `documentBaseConfigSalesChannelRepository`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')(
+            'loads and creates the sales channel options through an override of the repository',
+            async () => {
+                const repository = {
+                    create: jest.fn(() => ({})),
+                    search: jest.fn(() => Promise.resolve([])),
+                };
+                Shopware.Component.override('sw-settings-document-detail', {
+                    computed: {
+                        documentBaseConfigSalesChannelRepository() {
+                            return repository;
+                        },
+                    },
+                });
+
+                await createWrapper({ props: { documentConfigId: 'documentConfigWithDocumentType' } });
+                await flushPromises();
+
+                expect(repository.search).toHaveBeenCalledTimes(1);
+                expect(repository.create).toHaveBeenCalled();
+                expect(deprecations).not.toHaveTriggered(
+                    'sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated',
+                );
+            },
+        );
+    });
 });

@@ -44,6 +44,11 @@ final readonly class McpToolError
     public const INTERNAL_ERROR = 'internal_error';
 
     /**
+     * The app behind an app tool answered with a non-2xx status or an empty body.
+     */
+    public const APP_ERROR = 'app_error';
+
+    /**
      * @param array<string, mixed> $details
      * @param string|null $pointer JSON pointer to the field inside the record, for example `/price/0/gross`
      * @param int|null $recordIndex position of the failed record in the payload, starting at 0

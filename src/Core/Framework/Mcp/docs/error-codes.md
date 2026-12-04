@@ -52,6 +52,7 @@ A duplicate value has a pointer only when its unique key is named `uniq.<table>.
 | `delete_restricted` | The record cannot be deleted because other records use it; `details.usages` lists them when the DAL knows them. | no | no |
 | `write_failed` | A write failed for several reasons at once, or for a database constraint of no known kind. | no | no |
 | `internal_error` | An unexpected exception. The message names no cause; the exception is in the server log. | no | no |
+| `app_error` | The app behind an app tool answered with a non-2xx status or an empty body. The message names the status and the error Shopware reported. An error the app returns itself with `success: false` passes through unchanged. | no | no |
 
 ## Unknown and read-only fields
 

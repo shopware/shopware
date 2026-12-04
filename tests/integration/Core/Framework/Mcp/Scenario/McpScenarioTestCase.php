@@ -82,8 +82,8 @@ abstract class McpScenarioTestCase extends TestCase
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);
-        $this->systemConfigReadTool = new SystemConfigReadTool($systemConfigService, $contextProvider);
-        $this->systemConfigWriteTool = new SystemConfigWriteTool($systemConfigService, $contextProvider);
+        $this->systemConfigReadTool = new SystemConfigReadTool($systemConfigService);
+        $this->systemConfigWriteTool = new SystemConfigWriteTool($systemConfigService);
 
         $stateMachineRegistry = $container->get(StateMachineRegistry::class);
         \assert($stateMachineRegistry instanceof StateMachineRegistry);

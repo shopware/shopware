@@ -511,10 +511,9 @@ class WebhookOutboxStore
             ['sequence' => $sequence, 'id' => $eventLogId]
         );
 
-        // Restart the stream's cleanup grace window on every delivery write.
+        // Insert only: updating the shared stream row fails with 1020 under MariaDB snapshot isolation.
         $this->connection->executeStatement(
-            'INSERT INTO webhook_stream (id, partition_key, created_at) VALUES (:id, :pk, :now)
-             ON DUPLICATE KEY UPDATE created_at = :now',
+            'INSERT IGNORE INTO webhook_stream (id, partition_key, created_at) VALUES (:id, :pk, :now)',
             [
                 'id' => Uuid::randomBytes(),
                 'pk' => $insert->partitionKey,

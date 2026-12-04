@@ -54,12 +54,12 @@
                                             {% set contactPerson = (context.customer.firstName ~ ' ' ~ context.customer.lastName)|trim %}
 
                                             {% if contactPerson %}
-                                                <p>
+                                                <p class="mb-0">
                                                     {% if context.customer.salutation and context.customer.salutation.salutationKey != 'not_specified' %}
                                                         {{ context.customer.salutation.translated.displayName }}
                                                     {% endif %}
                                                     {% if context.customer.title %}
-                                                        {{ context.customer.title }}<br>
+                                                        {{ context.customer.title }}
                                                     {% endif %}
                                                     {{ context.customer.displayName }}
                                                 </p>
@@ -73,7 +73,7 @@
                                         {% endblock %}
 
                                         {% block page_account_overview_profile_email %}
-                                            <p>
+                                            <p class="mb-0">
                                                 {{ context.customer.email|decodeIdnEmail }}
                                             </p>
                                         {% endblock %}

@@ -30,8 +30,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -74,39 +72,13 @@ class DocumentRouteTest extends TestCase
 
     private DocumentGenerator $documentGenerator;
 
-    private static bool $rateLimitedKernelBooted = false;
-
-    public static function setUpBeforeClass(): void
-    {
-        DisableRateLimiterCompilerPass::disableNoLimit();
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        DisableRateLimiterCompilerPass::enableNoLimit();
-        // shut down only: the next class boots its kernel lazily inside a test context, which
-        // recompiles with the rate limiter restored
-        KernelLifecycleManager::ensureKernelShutdown();
-        self::$rateLimitedKernelBooted = false;
-    }
-
     protected function setUp(): void
     {
-        // the rate-limiter pass applies at container compile time, so this class needs a freshly
-        // compiled kernel. It is booted here rather than in setUpBeforeClass(): a deprecation
-        // triggered during a static-context kernel boot has no TestCase object on the call stack
-        // and crashes PHPUnit's event system instead of being recorded
-        if (!self::$rateLimitedKernelBooted) {
-            KernelLifecycleManager::bootKernel(true, Uuid::randomHex());
-            self::$rateLimitedKernelBooted = true;
-        }
-
         $this->context = Context::createDefaultContext();
         $this->ids = new IdsCollection();
 
         $this->documentGenerator = static::getContainer()->get(DocumentGenerator::class);
         static::getContainer()->get(DocumentConfigLoader::class)->reset();
-        static::getContainer()->get('cache.rate_limiter')->clear();
 
         $this->createCustomer(null, false, ['id' => $this->ids->get('customer')]);
         $this->createCustomer(null, true, ['id' => $this->ids->get('guest')]);

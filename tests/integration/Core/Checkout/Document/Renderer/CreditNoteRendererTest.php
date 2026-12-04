@@ -141,7 +141,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
         $invoiceId = $result->getId();
@@ -212,7 +212,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoice = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $result = $this->documentGenerator->generate(
@@ -411,7 +412,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
 
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
@@ -441,7 +442,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoice = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $result = $this->documentGenerator->generate(
@@ -520,7 +522,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
 
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
@@ -537,7 +539,7 @@ class CreditNoteRendererTest extends TestCase
 
         $operation = new DocumentGenerateOperation(
             $orderId,
-            FileTypes::PDF,
+            HtmlRenderer::FILE_EXTENSION,
             $config,
             $invoiceId
         );
@@ -959,7 +961,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoiceA = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $invoice = $this->documentGenerator->generate(

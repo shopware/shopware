@@ -186,7 +186,6 @@ export default {
                 const criteria = new Criteria(1, 25);
 
                 criteria.addAssociation('configuratorSettings.option');
-                criteria.addAssociation('prices');
 
                 this.productRepository.get(this.product.id, Shopware.Context.api, criteria).then((product) => {
                     this.productEntity = product;

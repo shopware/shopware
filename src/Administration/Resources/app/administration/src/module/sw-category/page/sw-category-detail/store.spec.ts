@@ -17,10 +17,18 @@ const categoriesMock: Record<string, Partial<Entity<'category'>>> = {
     'with-parent': {
         id: '67890' as EntityKey<'category'>,
         parentId: 'parent' as EntityKey<'category'>,
+        parent: {
+            id: 'parent' as EntityKey<'category'>,
+            footerSalesChannels: [{ typeId: '12345' }] as EntityCollection<'sales_channel'>,
+        } as Entity<'category'>,
     },
-    parent: {
-        id: '111213' as EntityKey<'category'>,
-        footerSalesChannels: [{ typeId: '12345' }] as EntityCollection<'sales_channel'>,
+    'with-parent-without-footer': {
+        id: '141516' as EntityKey<'category'>,
+        parentId: 'parent' as EntityKey<'category'>,
+        parent: {
+            id: 'parent' as EntityKey<'category'>,
+            footerSalesChannels: [] as unknown as EntityCollection<'sales_channel'>,
+        } as Entity<'category'>,
     },
 };
 
@@ -40,6 +48,7 @@ const categoryRepositoryMock = {
 describe('sw-category.store', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
+        jest.clearAllMocks();
     });
 
     it('should have the initial state', () => {
@@ -106,11 +115,43 @@ describe('sw-category.store', () => {
         });
 
         // eslint-disable-next-line @typescript-eslint/unbound-method
-        expect(categoryRepositoryMock.get).toHaveBeenCalledWith('with-parent', apiContextMock, expect.anything());
+        expect(categoryRepositoryMock.get).toHaveBeenCalledTimes(1);
         expect(swCategoryDetailStore.isCategoryColumn).toBe(true);
-        expect(swCategoryDetailStore.category).toStrictEqual({
-            ...categoriesMock['with-parent'],
-            parent: categoriesMock.parent,
+        expect(swCategoryDetailStore.category).toStrictEqual(categoriesMock['with-parent']);
+    });
+
+    it('keeps the category column flag when the category is not found', async () => {
+        const swCategoryDetailStore = Shopware.Store.get('swCategoryDetail');
+        swCategoryDetailStore.isCategoryColumn = true;
+
+        await swCategoryDetailStore.loadActiveCategory({
+            id: 'missing' as EntityKey<'category'>,
+            repository: {
+                get: jest.fn(() => Promise.resolve(null)),
+            } as unknown as Repository<'category'>,
+            apiContext: apiContextMock,
         });
+
+        expect(swCategoryDetailStore.category).toBeNull();
+        expect(swCategoryDetailStore.isCategoryColumn).toBe(true);
+    });
+
+    it('loads the parent footer sales channels in the same request', async () => {
+        const swCategoryDetailStore = Shopware.Store.get('swCategoryDetail');
+        const criteria = new Shopware.Data.Criteria(1, 1);
+
+        await swCategoryDetailStore.loadActiveCategory({
+            id: 'with-parent-without-footer' as EntityKey<'category'>,
+            repository: categoryRepositoryMock,
+            apiContext: apiContextMock,
+            criteria,
+        });
+
+        const [[, , categoryCriteria]] = (categoryRepositoryMock.get as jest.Mock).mock.calls as [
+            [string, unknown, InstanceType<typeof Shopware.Data.Criteria>],
+        ];
+        expect(categoryCriteria.getAssociation('parent').hasAssociation('footerSalesChannels')).toBe(true);
+        expect(criteria.hasAssociation('parent')).toBe(false);
+        expect(swCategoryDetailStore.isCategoryColumn).toBe(false);
     });
 });

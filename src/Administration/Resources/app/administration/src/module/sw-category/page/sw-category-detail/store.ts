@@ -42,29 +42,16 @@ const swCategoryDetailStore = Shopware.Store.register({
         },
 
         loadActiveCategory({ repository, id, apiContext, criteria = new Criteria(1, 25) }: LoadPayload<'category'>) {
-            return repository
-                .get(id, apiContext, criteria)
-                .then((category) => {
-                    if (category) {
-                        this.isCategoryColumn = false;
-                        if (category.parentId) {
-                            const parentCriteria = new Criteria(1, 25);
-                            parentCriteria.addAssociation('footerSalesChannels');
+            const categoryCriteria = Criteria.fromCriteria(criteria);
+            categoryCriteria.addAssociation('parent.footerSalesChannels');
 
-                            return repository.get(category.parentId, apiContext, parentCriteria).then((parent) => {
-                                category.parent = parent ?? undefined;
+            return repository.get(id, apiContext, categoryCriteria).then((category) => {
+                if (category) {
+                    this.isCategoryColumn = !!category.parentId && category.parent?.footerSalesChannels?.length !== 0;
+                }
 
-                                this.isCategoryColumn = category.parent?.footerSalesChannels?.length !== 0;
-
-                                return category;
-                            });
-                        }
-                    }
-                    return category;
-                })
-                .then((category) => {
-                    this.category = category;
-                });
+                this.category = category;
+            });
         },
     },
 });

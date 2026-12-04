@@ -54,6 +54,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Twig\Environment;
@@ -250,7 +251,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(SeoUrlUpdater::class)
         ->args([
-            service('language.repository'),
+            service(LanguageLoader::class),
             service(SeoUrlRouteRegistry::class),
             service(SeoUrlGenerator::class),
             service(SeoUrlPersister::class),

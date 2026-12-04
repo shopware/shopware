@@ -114,11 +114,11 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         });
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
     /**
      * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
-     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
      */
     it.deprecated('v6.8.0.0')(
         'shows Deliverability item fields although the stored advanced mode setting is off',
@@ -141,9 +141,9 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
         },
     );
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
     /**
      * @characterization
-     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
      */
     it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
         wrapper = await createWrapper();
@@ -288,9 +288,9 @@ describe('module/sw-product/component/sw-product-deliverability-downloadable-for
             Shopware.Component.getOverrideRegistry().delete('sw-product-deliverability-downloadable-form');
         });
 
+        // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
         /**
          * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
             Shopware.Component.override('sw-product-deliverability-downloadable-form', {

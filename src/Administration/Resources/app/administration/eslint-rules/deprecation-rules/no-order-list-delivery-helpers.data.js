@@ -28,12 +28,6 @@ module.exports = {
         filterSelectCriteria: `filterSelectCriteria of ${COMPONENT} is removed in 6.8 without replacement.`,
     },
 
-    // Members that still resolve through a mixin, so only `this.$super('<name>')` breaks
-    superOnly: {
-        updateCriteria: `updateCriteria() of ${COMPONENT} is removed in 6.8, so this.$super('updateCriteria') has nothing to call. `
-            + "Call Shopware.Mixin.getByName('listing').methods.updateCriteria.call(this, criteria) instead.",
-    },
-
     associations: {
         deliveries: 'order.primaryOrderDelivery',
         transactions: 'order.primaryOrderTransaction',

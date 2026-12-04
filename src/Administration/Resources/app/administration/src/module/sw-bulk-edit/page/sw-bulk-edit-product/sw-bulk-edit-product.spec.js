@@ -10,6 +10,8 @@ let bulkEditResponse = {
     data: {},
 };
 
+const bulkEditMock = jest.fn();
+
 describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
     let routes;
     let router;
@@ -234,7 +236,9 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     bulkEditApiFactory: {
                         getHandler: () => {
                             return {
-                                bulkEdit: (selectedIds) => {
+                                bulkEdit: (selectedIds, ...args) => {
+                                    bulkEditMock(selectedIds, ...args);
+
                                     if (selectedIds.length === 0) {
                                         return Promise.reject();
                                     }
@@ -1883,6 +1887,136 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 { salesChannelId: 'scn_1', visibility: 30 },
                 { salesChannelId: 'scn_2', visibility: 30 },
             ]);
+        });
+    });
+
+    async function submitChange(wrapper, field, changeTypeOption) {
+        bulkEditMock.mockClear();
+
+        const changeField = wrapper.find(`.sw-bulk-edit-change-field-${field}`);
+        await changeField.find('.sw-bulk-edit-change-field__change input').setValue('checked');
+        await flushPromises();
+
+        await changeField.find('.sw-select__selection').trigger('click');
+        await flushPromises();
+
+        const changeTypeOptionElement = new DOMWrapper(document.body).get(
+            `.sw-select-result-list__item-list .sw-select-option--${changeTypeOption}`,
+        );
+        await changeTypeOptionElement.trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(bulkEditMock).toHaveBeenCalledTimes(1);
+
+        return bulkEditMock.mock.lastCall[1].find((change) => change.field === field);
+    }
+
+    function createParentProductRepositoryMock(field) {
+        const { EntityCollection } = Shopware.Data;
+
+        return {
+            create: () => ({ isNew: () => true }),
+            get: () =>
+                Promise.resolve({
+                    id: 'parent_id',
+                    [field]: new EntityCollection(`/${field}`, field, Shopware.Context.api, null, [
+                        { id: 'item_parent_1' },
+                        { id: 'item_parent_2' },
+                    ]),
+                }),
+        };
+    }
+
+    describe.each([
+        'properties',
+        'categories',
+        'tags',
+    ])('%s of variants', (field) => {
+        it.each([
+            // The change type options are overwrite (0), clear (1), add (2), remove (3).
+            [
+                'a variant add',
+                'parent_id',
+                2,
+                'add',
+                'parent_id',
+            ],
+            [
+                'a variant remove',
+                'parent_id',
+                3,
+                'remove',
+                'parent_id',
+            ],
+            [
+                'a variant overwrite',
+                'parent_id',
+                0,
+                'overwrite',
+                undefined,
+            ],
+            [
+                'a parent add',
+                'null',
+                2,
+                'add',
+                undefined,
+            ],
+        ])('should send the parent id only for %s', async (_, parentId, option, type, expected) => {
+            Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
+
+            const wrapper = await createWrapper(
+                undefined,
+                {
+                    name: 'sw.bulk.edit.product',
+                    params: { parentId, includesDigital: '0' },
+                },
+                { productRepositoryMock: createParentProductRepositoryMock(field) },
+            );
+            await flushPromises();
+
+            const change = await submitChange(wrapper, field, option);
+
+            expect(change.type).toBe(type);
+            expect(change.parentId).toBe(expected);
+        });
+
+        it.each([
+            ['add', 2, { addedIds: ['item_new'], removedIds: [] }],
+            ['remove', 3, { addedIds: [], removedIds: ['item_new'] }],
+        ])('should send the selected items as %s ids', async (_, option, expected) => {
+            Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
+
+            const wrapper = await createWrapper(
+                undefined,
+                {
+                    name: 'sw.bulk.edit.product',
+                    params: { parentId: 'parent_id', includesDigital: '0' },
+                },
+                { productRepositoryMock: createParentProductRepositoryMock(field) },
+            );
+            await flushPromises();
+
+            const changeField = wrapper.find(`.sw-bulk-edit-change-field-${field}`);
+            changeField.findComponent({ name: 'sw-inheritance-switch' }).vm.$emit('inheritance-remove');
+            await flushPromises();
+
+            // The field component writes the selection to the product in the store. Categories and
+            // tags start with the parent's items, which the merchant deselects here.
+            const selection = Shopware.Store.get('swProductDetail').product[field];
+            selection.getIds().forEach((id) => selection.remove(id));
+            selection.add({ id: 'item_new' });
+
+            const change = await submitChange(wrapper, field, option);
+
+            expect([...change.addedIds]).toEqual(expected.addedIds);
+            expect([...change.removedIds]).toEqual(expected.removedIds);
         });
     });
 

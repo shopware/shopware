@@ -181,6 +181,8 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         static::assertArrayHasKey('extensions', $properties);
         static::assertArrayHasKey('properties', $properties['extensions']);
         static::assertArrayHasKey('extendedJsonField', $properties['extensions']['properties']);
+        static::assertTrue($properties['extensions']['properties']['computedExtension']['readOnly']);
+        static::assertArrayNotHasKey('readOnly', $properties['extensions']['properties']['extendedJsonField']);
     }
 
     public function testExtensionSchemaDoesNotGenerateBaseDefinitionFields(): void

@@ -5,12 +5,14 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Computed;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SimpleDefinition;
 
@@ -38,6 +40,7 @@ class SimpleExtendedDefinition extends EntityDefinition
                 (new IdField('id', 'id'))->addFlags(new ApiAware(), new Required(), new PrimaryKey()),
                 new FkField('simple_id', 'simpleId', SimpleDefinition::class),
                 (new JsonField('extended_json_field', 'extendedJsonField'))->addFlags(new Extension()),
+                (new StringField('computed_extension', 'computedExtension'))->addFlags(new Extension(), new Computed()),
 
                 new OneToOneAssociationField('simpleIdField', 'simple_id', 'id_field', SimpleDefinition::class, false),
             ]

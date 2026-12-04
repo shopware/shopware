@@ -22,7 +22,6 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('framework')]
 #[CoversClass(FieldConstraintResolver::class)]
-#[CoversClass(FieldAllowedValues::class)]
 class FieldConstraintResolverTest extends TestCase
 {
     public function testFieldWithoutChoicesHasNoAllowedValues(): void

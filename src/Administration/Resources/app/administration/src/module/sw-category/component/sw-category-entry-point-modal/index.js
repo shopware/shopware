@@ -1,6 +1,8 @@
 import template from './sw-category-entry-point-modal.html.twig';
 import './sw-category-entry-point-modal.scss';
 
+const { CMS } = Shopware.Constants;
+
 /**
  * @sw-package discovery
  */
@@ -25,7 +27,7 @@ export default {
             salesChannelOptions: [],
             selectedSalesChannelId: '',
             showLayoutSelectionModal: false,
-            pageTypes: ['page', 'landingpage', 'product_list'],
+            pageTypes: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING],
             nextRoute: null,
             isDisplayingLeavePageWarning: false,
         };

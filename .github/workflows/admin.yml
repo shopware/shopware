@@ -107,7 +107,7 @@ jobs:
     runs-on: ${{ github.repository == 'shopware/shopware-private' && format('runs-on={0}/runner=sw-amd64/cpu=4', github.run_id) || 'ubuntu-24.04' }}
     name: "Jest Admin (unit)"
     env:
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
       JEST_MAX_WORKERS: 100%
       NODE_OPTIONS: "--max_old_space_size=8192"
 
@@ -122,7 +122,7 @@ jobs:
         run: composer run framework:schema:dump
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -156,7 +156,7 @@ jobs:
     name: "Admin build (Vite 8)"
     timeout-minutes: 30
     env:
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
 
     steps:
       - name: Setup Shopware
@@ -166,7 +166,7 @@ jobs:
           shopware-repository: ${{ github.repository }}
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -204,7 +204,7 @@ jobs:
     runs-on: ubuntu-24.04
     name: "Extension tooling e2e (nightly)"
     env:
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
 
     steps:
       - name: Setup Shopware
@@ -217,7 +217,7 @@ jobs:
         run: composer run framework:schema:dump
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -232,6 +232,41 @@ jobs:
       - name: Run extension tooling e2e suite
         run: npm --prefix src/Administration/Resources/app/administration run unit:extension-tooling-e2e
 
+  # Shadow mode: the job annotates unannounced breaks of the public API but does not fail on them, and admin-check
+  # does not wait for it. It runs on pull requests only, because the annotations belong to the diff of one.
+  public-api-break-check:
+    needs:
+      - markdown-only-changes
+    if: ${{ github.event_name == 'pull_request' && needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    name: "Public API break check (report only)"
+    timeout-minutes: 5
+    env:
+      NODE_VERSION: '26'
+    steps:
+      # The merge commit of the pull request and its first parent, the head of the base branch
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            src/Administration/Resources/app/administration/package-lock.json
+            src/Administration/Resources/app/administration/build/vite-8/package-lock.json
+
+      - name: Install admin dependencies
+        run: npm --prefix src/Administration/Resources/app/administration ci
+
+      - name: Check the public API of the pull request
+        working-directory: src/Administration/Resources/app/administration
+        run: npm run check-public-api -- --github --report-only HEAD^1 HEAD
+
   license-check:
     needs:
       - markdown-only-changes
@@ -240,11 +275,11 @@ jobs:
     name: "License check"
     env:
       WHITELISTED_JS_PACKAGES: 'abab@2.0.1;administration;taffydb@2.6.2'
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: install packages

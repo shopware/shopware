@@ -109,6 +109,10 @@ export default {
 
             return this.mediaItems.filter((mediaItem) => this._checkInUsage(mediaItem));
         },
+
+        mediaIds() {
+            return this.mediaItems.map((mediaItem) => mediaItem.id);
+        },
     },
 
     created() {
@@ -123,6 +127,12 @@ export default {
 
             this.folders = this.itemsToDelete.filter((item) => {
                 return item.getEntityName() === 'media_folder';
+            });
+
+            Shopware.ExtensionAPI.publishData({
+                id: 'sw-media-modal-delete__mediaIds',
+                path: 'mediaIds',
+                scope: this,
             });
         },
 
@@ -247,6 +257,7 @@ export default {
             const mediaAssociations = [
                 'categories',
                 'productMedia',
+                'productDocumentTranslations',
                 'productManufacturers',
                 'mailTemplateMedia',
                 'documentBaseConfigs',
@@ -258,7 +269,7 @@ export default {
             ];
 
             return mediaAssociations.some((association) => {
-                return mediaItem[association].length > 0;
+                return (mediaItem[association]?.length ?? 0) > 0;
             });
         },
     },

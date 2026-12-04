@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\Content\Product\DataAbstractionLayer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
-use Doctrine\DBAL\Statement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -18,6 +17,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Assert\Serialization;
 
@@ -28,6 +28,8 @@ use Shopware\Core\Test\Assert\Serialization;
 #[CoversClass(CheapestPriceUpdater::class)]
 class CheapestPriceUpdaterTest extends TestCase
 {
+    private const PRICE_JSON = '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca":{"net":16.806722689076,"gross":20,"linked":true,"currencyId":"b7d2554b0ce847cd82f3ac9bd1c0dfca"}}';
+
     private Connection&Stub $connection;
 
     private QueryBuilder&Stub $queryBuilder;
@@ -85,8 +87,8 @@ class CheapestPriceUpdaterTest extends TestCase
 
     /**
      * The fetched sales channel visibility only surfaces as the container serialized into the
-     * `cheapest_price` UPDATE, so the test captures that written value (see "Asserting writes
-     * when there is no other seam" in coding-guidelines/core/unit-tests.md).
+     * batched `cheapest_price` UPDATE, so the test captures that written value (see "Asserting
+     * writes when there is no other seam" in coding-guidelines/core/unit-tests.md).
      *
      * @param list<string> $salesChannelIds
      */
@@ -109,20 +111,20 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $updater = $this->createMockedUpdater($mockedData, $mockedVisibility);
 
-        $writtenPrices = [];
-        $cheapestPriceStatement = $this->createMock(Statement::class);
-        $cheapestPriceStatement->method('bindValue')->willReturnCallback(
-            static function (string $param, mixed $value) use (&$writtenPrices): void {
-                if ($param === 'price') {
-                    $writtenPrices[] = (string) $value;
-                }
-            }
+        $this->connection->method('transactional')->willReturnCallback(
+            fn (\Closure $closure): mixed => $closure($this->connection)
         );
-        $cheapestPriceStatement->expects($this->once())->method('executeStatement')->willReturn(1);
 
-        $accessorStatement = static::createStub(Statement::class);
-        $this->connection->method('prepare')->willReturnCallback(
-            static fn (string $sql): Statement => str_contains($sql, 'cheapest_price_accessor') ? $accessorStatement : $cheapestPriceStatement
+        $writtenPrices = [];
+        $this->connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$writtenPrices): int {
+                // the payload of a single-row batch is the THEN value following the CASE key
+                if (str_contains($sql, '`cheapest_price` = CASE')) {
+                    $writtenPrices[] = (string) $params[1];
+                }
+
+                return 1;
+            }
         );
 
         $updater->update([$parentId], Context::createDefaultContext());
@@ -132,13 +134,288 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $rulePrices = $container->getPricesForVariant($variantId);
         static::assertArrayHasKey('default', $rulePrices);
-        static::assertSame($salesChannelIds, $rulePrices['default']['sales_channel_ids']);
+        static::assertArrayNotHasKey('sales_channel_ids', $rulePrices['default']);
+        static::assertSame(
+            ['parent' => [], 'variants' => $salesChannelIds === [] ? [] : [$variantId => $salesChannelIds]],
+            $container->getVars()['salesChannelIds']
+        );
+    }
+
+    #[TestDox('The sales channel ids of the parent are written once, not into every price entry')]
+    public function testUpdateWritesInheritedSalesChannelIdsOncePerProduct(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantIds = [Uuid::randomHex(), Uuid::randomHex()];
+        $salesChannelIds = [Uuid::randomHex(), Uuid::randomHex()];
+        $priceJson = '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca":{"net":16.806722689076,"gross":20,"linked":true,"currencyId":"b7d2554b0ce847cd82f3ac9bd1c0dfca"}}';
+
+        $mockedData = [];
+        foreach ($variantIds as $variantId) {
+            $mockedData[] = $this->createPriceRow($parentId, $variantId, Uuid::randomHex(), $priceJson);
+            $mockedData[] = $this->createPriceRow($parentId, $variantId, Uuid::randomHex(), $priceJson);
+        }
+
+        $mockedVisibility = array_map(
+            static fn (string $salesChannelId): array => ['product_id' => $parentId, 'sales_channel_id' => $salesChannelId],
+            $salesChannelIds
+        );
+
+        $updater = $this->createMockedUpdater($mockedData, $mockedVisibility);
+        $capturedPrices = $this->captureWrittenCheapestPrices();
+
+        $updater->update([$parentId], Context::createDefaultContext());
+
+        $writtenPrices = $capturedPrices->getArrayCopy();
+        static::assertCount(1, $writtenPrices);
+        foreach ($salesChannelIds as $salesChannelId) {
+            static::assertSame(1, substr_count($writtenPrices[0], $salesChannelId));
+        }
+
+        $container = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, $writtenPrices[0]);
+        foreach ($variantIds as $variantId) {
+            foreach ($container->getPricesForVariant($variantId) as $price) {
+                static::assertIsArray($price);
+                static::assertArrayNotHasKey('sales_channel_ids', $price);
+            }
+        }
+
+        static::assertSame(['parent' => $salesChannelIds, 'variants' => []], $container->getVars()['salesChannelIds']);
+    }
+
+    #[TestDox('A variant with own visibility keeps its own sales channel ids')]
+    public function testUpdateWritesOwnSalesChannelIdsOfVariant(): void
+    {
+        $parentId = Uuid::randomHex();
+        $inheritingVariantId = Uuid::randomHex();
+        $ownVariantId = Uuid::randomHex();
+        $parentSalesChannelId = Uuid::randomHex();
+        $variantSalesChannelId = Uuid::randomHex();
+        $priceJson = '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca":{"net":16.806722689076,"gross":20,"linked":true,"currencyId":"b7d2554b0ce847cd82f3ac9bd1c0dfca"}}';
+
+        $updater = $this->createMockedUpdater(
+            [
+                $this->createPriceRow($parentId, $inheritingVariantId, Uuid::randomHex(), $priceJson),
+                $this->createPriceRow($parentId, $ownVariantId, Uuid::randomHex(), $priceJson),
+            ],
+            [
+                ['product_id' => $parentId, 'sales_channel_id' => $parentSalesChannelId],
+                ['product_id' => $ownVariantId, 'sales_channel_id' => $variantSalesChannelId],
+            ]
+        );
+        $capturedPrices = $this->captureWrittenCheapestPrices();
+
+        $updater->update([$parentId], Context::createDefaultContext());
+
+        $writtenPrices = $capturedPrices->getArrayCopy();
+        static::assertCount(1, $writtenPrices);
+        $container = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, $writtenPrices[0]);
+
+        static::assertSame(
+            ['parent' => [$parentSalesChannelId], 'variants' => [$ownVariantId => [$variantSalesChannelId]]],
+            $container->getVars()['salesChannelIds']
+        );
+    }
+
+    #[TestDox('A container whose stored hash is unchanged is not written again')]
+    public function testUnchangedContainerIsNotWrittenAgain(): void
+    {
+        $parentId = Uuid::randomHex();
+        $priceRows = [
+            $this->createPriceRow($parentId, Uuid::randomHex(), 'default', '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca":{"net":16.806722689076,"gross":20,"linked":true,"currencyId":"b7d2554b0ce847cd82f3ac9bd1c0dfca"}}'),
+        ];
+
+        $prices = static::createStub(Result::class);
+        $prices->method('fetchAllAssociative')->willReturn($priceRows);
+        $parents = static::createStub(Result::class);
+        $parents->method('fetchAllAssociative')->willReturn([]);
+        $this->queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls($prices, $parents, $prices, $parents);
+
+        $this->connection->method('fetchAllAssociative')->willReturn([]);
+        $storedHashes = [];
+        $this->connection->method('fetchAllKeyValue')->willReturnCallback(
+            static function (string $sql) use (&$storedHashes): array {
+                return str_contains($sql, 'SHA2(cheapest_price, 256)') ? $storedHashes : [];
+            }
+        );
+        $capturedPrices = $this->captureWrittenCheapestPrices();
+
+        $updater = new CheapestPriceUpdater($this->connection, $this->quantitySelector, static::createStub(EventDispatcherInterface::class));
+
+        $updater->update([$parentId], Context::createDefaultContext());
+        static::assertCount(1, $capturedPrices);
+
+        $storedHashes = [Uuid::fromHexToBytes($parentId) => Hasher::hash($capturedPrices->offsetGet(0), 'sha256')];
+        $updater->update([$parentId], Context::createDefaultContext());
+
+        static::assertCount(1, $capturedPrices);
     }
 
     public static function salesChannelVisibilityProvider(): \Generator
     {
         yield 'variant visible in two sales channels' => [[Uuid::randomHex(), Uuid::randomHex()]];
         yield 'variant without visibility rows' => [[]];
+    }
+
+    #[TestDox('Nothing is written when the stored price container and accessor are up to date')]
+    #[DataProvider('productShapeProvider')]
+    public function testUpdateSkipsUnchangedCheapestPriceAndAccessor(bool $withoutVariants): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = $withoutVariants ? $parentId : Uuid::randomHex();
+        $rows = [$this->createPriceRow($parentId, $variantId, 'default', self::PRICE_JSON)];
+
+        $firstRun = $this->runUpdateAgainstStoredState($parentId, $rows, [], [], [], static::createStub(EventDispatcherInterface::class));
+        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price')[0];
+        $storedAccessor = $this->writtenValues($firstRun, 'cheapest_price_accessor')[0];
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->never())->method('dispatch');
+
+        $secondRun = $this->runUpdateAgainstStoredState(
+            $parentId,
+            $rows,
+            [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
+            $withoutVariants ? [Uuid::fromHexToBytes($parentId) => $storedAccessor] : [],
+            $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor]],
+            $dispatcher
+        );
+
+        static::assertSame([], $secondRun);
+    }
+
+    #[TestDox('A drifted accessor is repaired although the price container is unchanged')]
+    public function testUpdateRepairsDriftedAccessorOfUnchangedContainer(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $rows = [$this->createPriceRow($parentId, $variantId, 'default', self::PRICE_JSON)];
+
+        $firstRun = $this->runUpdateAgainstStoredState($parentId, $rows, [], [], [], static::createStub(EventDispatcherInterface::class));
+        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price')[0];
+        $expectedAccessor = $this->writtenValues($firstRun, 'cheapest_price_accessor')[0];
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with(static::callback(static fn (ProductIndexerEvent $event): bool => $event->getIds() === [$variantId]));
+
+        $secondRun = $this->runUpdateAgainstStoredState(
+            $parentId,
+            $rows,
+            [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
+            [],
+            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}']],
+            $dispatcher
+        );
+
+        static::assertSame([], $this->writtenValues($secondRun, 'cheapest_price'));
+        static::assertSame([$expectedAccessor], $this->writtenValues($secondRun, 'cheapest_price_accessor'));
+    }
+
+    public static function productShapeProvider(): \Generator
+    {
+        yield 'variant of a parent' => [false];
+        yield 'product without variants' => [true];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $priceRows
+     * @param array<string, string> $storedPriceHashes
+     * @param array<string, string> $storedParentAccessors
+     * @param list<array{parentId: string, id: string, accessor: string}> $storedVariantAccessors
+     *
+     * @return list<array{sql: string, params: array<mixed>}>
+     */
+    private function runUpdateAgainstStoredState(
+        string $parentId,
+        array $priceRows,
+        array $storedPriceHashes,
+        array $storedParentAccessors,
+        array $storedVariantAccessors,
+        EventDispatcherInterface $dispatcher,
+    ): array {
+        $queryBuilder = static::createStub(QueryBuilder::class);
+        $queryBuilder->method('setParameter')->willReturnSelf();
+        $queryBuilder->method('select')->willReturnSelf();
+        $queryBuilder->method('from')->willReturnSelf();
+        $queryBuilder->method('innerJoin')->willReturnSelf();
+        $queryBuilder->method('leftJoin')->willReturnSelf();
+        $queryBuilder->method('andWhere')->willReturnSelf();
+
+        $prices = static::createStub(Result::class);
+        $prices->method('fetchAllAssociative')->willReturn($priceRows);
+        $defaults = static::createStub(Result::class);
+        $defaults->method('fetchAllAssociative')->willReturn([]);
+        $queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls($prices, $defaults);
+
+        $quantitySelector = static::createStub(AbstractCheapestPriceQuantitySelector::class);
+        $quantitySelector->method('add')->willReturnSelf();
+
+        /** @var \ArrayObject<int, array{sql: string, params: array<mixed>}> $statements */
+        $statements = new \ArrayObject();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->method('fetchAllAssociative')->willReturnCallback(
+            static fn (string $sql): array => str_contains($sql, 'cheapest_price_accessor') ? $storedVariantAccessors : []
+        );
+        $connection->method('fetchAllKeyValue')->willReturnCallback(
+            static fn (string $sql): array => str_contains($sql, 'cheapest_price_accessor') ? $storedParentAccessors : $storedPriceHashes
+        );
+        $connection->method('transactional')->willReturnCallback(
+            static fn (\Closure $closure): mixed => $closure($connection)
+        );
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use ($statements): int {
+                $statements->append(['sql' => $sql, 'params' => $params]);
+
+                return 1;
+            }
+        );
+
+        (new CheapestPriceUpdater($connection, $quantitySelector, $dispatcher))->update([$parentId], Context::createDefaultContext());
+
+        return array_values($statements->getArrayCopy());
+    }
+
+    /**
+     * @param list<array{sql: string, params: array<mixed>}> $statements
+     *
+     * @return list<string>
+     */
+    private function writtenValues(array $statements, string $column): array
+    {
+        $values = [];
+        foreach ($statements as $statement) {
+            if (str_contains($statement['sql'], '`' . $column . '` = CASE')) {
+                $values[] = (string) $statement['params'][1];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * @return \ArrayObject<int, string>
+     */
+    private function captureWrittenCheapestPrices(): \ArrayObject
+    {
+        $writtenPrices = new \ArrayObject();
+        $this->connection->method('transactional')->willReturnCallback(
+            fn (\Closure $closure): mixed => $closure($this->connection)
+        );
+        $this->connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use ($writtenPrices): int {
+                // the payload of a single-row batch is the THEN value following the CASE key
+                if (str_contains($sql, '`cheapest_price` = CASE')) {
+                    $writtenPrices->append((string) $params[1]);
+                }
+
+                return 1;
+            }
+        );
+
+        return $writtenPrices;
     }
 
     /**

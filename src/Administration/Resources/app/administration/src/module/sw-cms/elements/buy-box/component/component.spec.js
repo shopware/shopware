@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import { setupCmsEnvironment } from 'src/module/sw-cms/test-utils';
 
+const { CMS } = Shopware.Constants;
+
 const productMock = {
     name: 'Lorem Ipsum dolor',
     productNumber: '1234',
@@ -56,19 +58,24 @@ describe('module/sw-cms/elements/buy-box/component', () => {
 
     it('should show skeleton if page type is product page', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
 
         expect((await createWrapper()).get('.sw-cms-el-buy-box__skeleton')).toBeTruthy();
     });
 
+    /**
+     * Opening a product layout marked it as changed and triggered the unsaved changes modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8552
+     */
     it('should not change the persisted lock state on product detail pages', async () => {
         const element = {
             data: {},
             config: {},
         };
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
 
         await createWrapper({ element });

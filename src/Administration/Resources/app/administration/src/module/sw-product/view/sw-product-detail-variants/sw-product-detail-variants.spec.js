@@ -8,6 +8,7 @@ import 'src/app/component/utils/sw-loader';
 import 'src/app/component/base/sw-button';
 import 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview';
 import ShopwareDiscountCampaignService from 'src/app/service/discount-campaign.service';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 async function createWrapper(options = {}) {
     const { privileges = [], featureActive = false } = Array.isArray(options) ? { privileges: options } : options;
@@ -20,6 +21,7 @@ async function createWrapper(options = {}) {
                 },
                 repositoryFactory: {
                     create: () => ({
+                        searchIds: jest.fn(() => Promise.resolve({ total: 1, data: ['1'] })),
                         search: jest.fn(() =>
                             Promise.resolve([
                                 {
@@ -261,6 +263,11 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         store.creationType = 'physical';
     });
 
+    beforeEach(() => {
+        allowDeprecation('sw-product-detail-variants.currentProductStates is deprecated');
+        allowDeprecation('sw-product-detail-variants.loadConfigSettingGroups() is deprecated');
+    });
+
     it('should render the fallback tabs branch while the major feature flag is inactive', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -391,6 +398,11 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         ]);
     });
 
+    /**
+     * Products without configurator settings loaded every property group and froze the variants tab.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14697
+     */
     it('should return empty configSettingGroups when product has no configurator settings', async () => {
         const wrapper = await createWrapper();
         wrapper.vm.groups = [{ id: 'id-1', name: 'group-1' }];
@@ -430,6 +442,11 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         expect(wrapper.vm.configSettingGroups).toEqual([{ id: '1', name: 'g1' }]);
     });
 
+    /**
+     * Only the first 500 property groups loaded, so the storefront presentation modal never finished.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6807
+     */
     it('should correctly load and merge paginated results', async () => {
         const wrapper = await createWrapper();
         const loadGroupsSpy = jest.spyOn(wrapper.vm, 'loadGroups');

@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils';
 
 const { Context } = Shopware;
 const { EntityCollection } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 async function createWrapper() {
     const salesChannelCollection = new EntityCollection('/sales_channel', 'sales_channel', Context.api, null, [
@@ -53,20 +54,20 @@ async function createWrapper() {
                         getTypes: () => {
                             return [
                                 {
-                                    name: 'page',
-                                    title: 'page',
+                                    name: CMS.PAGE_TYPES.SHOP,
+                                    title: CMS.PAGE_TYPES.SHOP,
                                 },
                                 {
-                                    name: 'landingpage',
-                                    title: 'landingpage',
+                                    name: CMS.PAGE_TYPES.LANDING,
+                                    title: CMS.PAGE_TYPES.LANDING,
                                 },
                                 {
-                                    name: 'product_list',
-                                    title: 'product_list',
+                                    name: CMS.PAGE_TYPES.LISTING,
+                                    title: CMS.PAGE_TYPES.LISTING,
                                 },
                                 {
-                                    name: 'product_detail',
-                                    title: 'product_detail',
+                                    name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
+                                    title: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                                 },
                             ];
                         },

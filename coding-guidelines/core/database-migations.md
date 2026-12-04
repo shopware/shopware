@@ -135,6 +135,25 @@ We do not know the timeout values of the customers, so this value should never b
 Customer systems may be slower than developer systems, and contain a lot of data.
 Make sure to test your migration with big data sets.
 
+Schema changes can copy the whole table.
+On a large table like `product`, this takes several minutes.
+You can avoid the copy in the following cases:
+
+- Add a new column with its final definition.
+  Changing a column from `NOT NULL` to `NULL` afterwards copies the table.
+- Use `ALTER COLUMN ... SET DEFAULT` to change only the default value of a column.
+  `MODIFY COLUMN` can copy the table, e.g. on MySQL when the table has a `JSON_VALID` check on a text column.
+- Disable `FOREIGN_KEY_CHECKS` while adding a foreign key to a column that was added in the same migration run, and restore the previous value afterwards.
+
+> **NOTE:** Keep `FOREIGN_KEY_CHECKS` enabled if the column already existed. It may contain values that reference nothing.
+
+Update data in batches and continue after the last processed id.
+Otherwise, every batch reads the rows of all previous batches again:
+
+```mysql
+SELECT `id` FROM `product` WHERE `id` > :lastId ORDER BY `id` LIMIT 1000;
+```
+
 ### 7. There are no default languages
 
 The customers can select any language as their default.

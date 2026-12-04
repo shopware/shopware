@@ -74,7 +74,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             productTypes: ['physical', 'digital'],
             normalizeCategoryFilters: (filters) => filters,
             productRepository: { search },
-            repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+            currencyRepository: { search: jest.fn(async () => []) },
         });
 
         const [variantCriteria] = search.mock.calls[0];
@@ -109,7 +109,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
                 productTypes: ['physical', 'digital'],
                 normalizeCategoryFilters: (filters) => filters,
                 productRepository: { search },
-                repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+                currencyRepository: { search: jest.fn(async () => []) },
             });
 
             return search.mock.calls[0][2];

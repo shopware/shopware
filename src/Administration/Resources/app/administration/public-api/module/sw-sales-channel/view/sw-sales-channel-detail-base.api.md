@@ -26,6 +26,7 @@ props
   agenticCommerceExportConfig?: any[]  default=factory
   customFieldSets: any[]
   isLoading?: boolean  default=false
+  maintenancePassword?: object  default=null
   productComparisonAccessUrl?: string  default=''
   productExport: object
   salesChannel: any
@@ -41,6 +42,7 @@ emits
   template-modal-close(...args: any[])
   template-modal-confirm(...args: any[])
   template-selected(...args: any[])
+  update:maintenance-password(...args: any[])
   valid-file-name(...args: any[])
 
 data
@@ -153,6 +155,7 @@ methods
   onAgenticCommerceExportFieldUpdate(configEntry: any, fieldName: any, value: any): any  [deprecated tag:v6.8.0]
   onChangeFileName(): any
   onChangeFileNameDebounce(): any
+  onChangeMaintenancePassword(value: any): any
   onClickCreateDomainForUnservedLanguage(): any
   onCloseDeleteModal(): any
   onConfirmDelete(): any
@@ -168,6 +171,7 @@ methods
   onStorefrontDomainSelectionChange(storefrontSalesChannelDomainId: any): any
   onStorefrontSelectionChange(storefrontSalesChannelId: any): any
   onToggleActive(): any
+  onToggleMaintenancePassword(isEnabled: any): any
   onTrackingConfigChange(config: any): any
   validateMaintenanceIpCidr(term: any): any
 
@@ -226,9 +230,13 @@ blocks
     sw_sales_channel_detail_base_options_status  [after v-if]
       sw_sales_channel_detail_base_maintenance_input_active
       sw_sales_channel_detail_base_maintenance_ipwhitelist
+      sw_sales_channel_detail_base_maintenance_password
+        sw_sales_channel_detail_base_maintenance_password_field  [after v-if]
+        sw_sales_channel_detail_base_maintenance_password_stored_hint
+        sw_sales_channel_detail_base_maintenance_password_toggle
       sw_sales_channel_detail_base_options_maintenance_header
       sw_sales_channel_detail_base_options_status_description
-      sw_sales_channel_detail_base_settings_link
+      sw_sales_channel_detail_base_settings_link  [after v-if]
       sw_sales_channel_detail_base_status_input_active
     sw_sales_channel_detail_custom_field_sets  [after v-if]
     sw_sales_channel_shipping_payment  [after v-if]

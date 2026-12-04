@@ -41,6 +41,7 @@ export default {
         'valid-file-name',
         'access-key-changed',
         'domain-changed',
+        'update:maintenance-password',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
@@ -95,6 +96,12 @@ export default {
             type: Array,
             required: false,
             default: () => [],
+        },
+
+        maintenancePassword: {
+            type: Object,
+            required: false,
+            default: null,
         },
     },
 
@@ -639,6 +646,24 @@ export default {
             }
 
             this.productExport.feedLabel = value.toUpperCase();
+        },
+
+        onToggleMaintenancePassword(isEnabled) {
+            this.$emit('update:maintenance-password', {
+                ...this.maintenancePassword,
+                isEnabled,
+                // a typed password is dropped, so enabling the protection again does not save it unseen
+                value: isEnabled ? this.maintenancePassword.value : '',
+                error: null,
+            });
+        },
+
+        onChangeMaintenancePassword(value) {
+            this.$emit('update:maintenance-password', {
+                ...this.maintenancePassword,
+                value: value ?? '',
+                error: null,
+            });
         },
 
         onGenerateKeys() {

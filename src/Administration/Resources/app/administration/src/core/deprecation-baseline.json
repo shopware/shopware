@@ -241,6 +241,10 @@
             "default",
             "major"
         ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-maintenance-password.spec.ts": [
+            "default",
+            "major"
+        ],
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": [
             "default",
             "major"
@@ -265,6 +269,10 @@
             "default",
             "major"
         ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-maintenance-password.spec.ts": [
+            "default",
+            "major"
+        ],
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": [
             "default",
             "major"
@@ -280,6 +288,10 @@
     },
     "sw-sales-channel-detail.loadAgenticCommerceExportConfig() is deprecated. Will be removed.": {
         "src/module/sw-sales-channel/page/sw-sales-channel-create/index.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-maintenance-password.spec.ts": [
             "default",
             "major"
         ],
@@ -299,6 +311,10 @@
         ]
     },
     "sw-sales-channel-detail.saveAgenticCommerceExportConfig() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-maintenance-password.spec.ts": [
+            "default",
+            "major"
+        ],
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
             "default",
             "major"
@@ -315,6 +331,10 @@
         ]
     },
     "sw-sales-channel-detail.validateAgenticCommerceExportConfig() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-maintenance-password.spec.ts": [
+            "default",
+            "major"
+        ],
         "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
             "default",
             "major"

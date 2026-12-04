@@ -128,7 +128,7 @@ class SeoUrlPersister
             if (($seoUrl['error'] ?? '') !== '') {
                 continue;
             }
-            $existing = $canonicals[$fk][$salesChannelId] ?? null;
+            $existing = $canonicals[$fk][$salesChannelId ?? ''] ?? null;
 
             if ($existing !== null) {
                 if ($existing['pathInfo'] !== $seoUrl['pathInfo']) {
@@ -278,12 +278,8 @@ class SeoUrlPersister
         foreach ($rows as $row) {
             $row['isModified'] = (bool) $row['isModified'];
             $foreignKey = (string) $row['foreignKey'];
-            if (!isset($canonicals[$foreignKey])) {
-                $canonicals[$foreignKey] = [$row['salesChannelId'] => $row];
-
-                continue;
-            }
-            $canonicals[$foreignKey][$row['salesChannelId']] = $row;
+            // URLs without a sales channel are keyed by an empty string, null is deprecated as an array offset.
+            $canonicals[$foreignKey][$row['salesChannelId'] ?? ''] = $row;
         }
 
         return $canonicals;

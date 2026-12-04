@@ -1775,6 +1775,12 @@ Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscripti
 
 # Administration
 
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
+
 ## Product prices card extension points
 
 The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.

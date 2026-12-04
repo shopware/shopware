@@ -164,6 +164,14 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Twig `set` values with a ternary or fallback resolve each path separately
+
+The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.
+A template such as `{% set url = product.cover ? product.cover.media.url : '' %}` therefore made the product export load the association `cover.product.cover.media`, so every exported product was loaded again through its cover, which made the export slow and memory hungry.
+A `{% set %}` variable now resolves to each possible value, for example both sides of `product.cover.media ?? product.manufacturer.media`.
+Later accesses, filters like `|first` or `|last`, and `{% for %}` loops load the nested associations of each value.
+Template authors don't need to change anything.
+
 ### PHPUnit 13 allowed
 
 The platform's development dependency on PHPUnit now allows version 13 next to version 11.

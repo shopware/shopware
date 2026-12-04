@@ -312,7 +312,12 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         cmsBlocksBySelectedBlockCategory() {
-            const result = Object.values(this.cmsBlocks).filter((block) => block && !block.hidden);
+            const blocks = Object.values(this.cmsBlocks);
+            const sortLabel = (block: (typeof blocks)[number]) =>
+                block?.label ? this.$t(block.label) : (block?.name ?? '');
+            const result = blocks
+                .filter((block) => block && !block.hidden)
+                .sort((first, second) => sortLabel(first).localeCompare(sortLabel(second)));
 
             if (this.currentBlockCategory === 'favorite') {
                 return result.filter((block) => block && this.cmsBlockFavorites.isFavorite(block.name));

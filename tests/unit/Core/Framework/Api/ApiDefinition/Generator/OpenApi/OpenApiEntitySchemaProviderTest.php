@@ -126,7 +126,8 @@ class OpenApiEntitySchemaProviderTest extends TestCase
 
         // Neither the in-memory copy nor the cache is refreshed by a changed file.
         $this->writeOverlay('AdminApi', ['Simple' => ['description' => 'second']]);
-        static::assertSame('first', $provider->getSchema(DefinitionService::API, 'simple')['Simple']['description'] ?? null);
+        $again = $provider->getSchema(DefinitionService::API, 'simple');
+        static::assertSame('first', $again['Simple']['description']);
 
         $other = $this->createProvider([$this->definition(SimpleDefinition::class)]);
         static::assertSame('first', $other->getSchema(DefinitionService::API, 'simple')['Simple']['description'] ?? null);
@@ -202,9 +203,15 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         return $registry->get($class);
     }
 
+    /**
+     * @param non-empty-string $name
+     */
     private function namedDefinition(string $name): EntityDefinition
     {
         $definition = new class($name) extends EntityDefinition {
+            /**
+             * @param non-empty-string $name
+             */
             public function __construct(private readonly string $name)
             {
                 parent::__construct();

@@ -4,7 +4,20 @@
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { LoginService } from 'src/core/service/login.service';
 import ApiService from 'src/core/service/api.service';
-import type { SystemHealthCheck } from '../types';
+import type { SystemHealthCheck, SystemHealthResult } from '../types';
+
+type LatestResults = {
+    checks: Omit<SystemHealthCheck, 'result'>[];
+    results: (SystemHealthResult & { name: string })[];
+};
+
+// the API lists the checks and their results separately, a check that never ran has no result
+function withResults({ checks, results }: LatestResults): SystemHealthCheck[] {
+    return checks.map((check) => ({
+        ...check,
+        result: results.find((result) => result.name === check.name) ?? null,
+    }));
+}
 
 /**
  * @private
@@ -17,8 +30,8 @@ export default class SystemHealthApiService extends ApiService {
 
     getChecks(): Promise<SystemHealthCheck[]> {
         return this.httpClient
-            .get('_info/system-check/results', { headers: this.getBasicHeaders() })
-            .then((response) => (response.data as { checks: SystemHealthCheck[] }).checks);
+            .get('_info/system-check/latest-results', { headers: this.getBasicHeaders() })
+            .then((response) => withResults(response.data as LatestResults));
     }
 
     /**
@@ -31,6 +44,6 @@ export default class SystemHealthApiService extends ApiService {
                 headers: this.getBasicHeaders(),
                 params: name ? { check: name } : {},
             })
-            .then((response) => (response.data as { checks: SystemHealthCheck[] }).checks);
+            .then((response) => withResults(response.data as LatestResults));
     }
 }

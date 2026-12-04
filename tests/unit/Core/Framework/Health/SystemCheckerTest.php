@@ -252,6 +252,7 @@ class SystemCheckerTest extends TestCase
             [
                 new RecordedResult(new Result('ShopId', Status::OK, 'fine', true), new \DateTimeImmutable('2026-11-24 12:00:00', new \DateTimeZone('UTC'))),
                 new RecordedResult(new Result('AppUrlVerification', Status::OK, 'fine', true), $tenOClock),
+                new RecordedResult(new Result('Uninstalled', Status::OK, 'fine', true), $tenOClock),
             ],
             $checker->latestResults(),
         );

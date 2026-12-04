@@ -23,7 +23,7 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
  *   — renders as "<entity>:read" in the UI and CLI
  *
- * A privilege that is not needed by every call is conditional. Add one of these to the instance, see
+ * A privilege that is not needed by every call is conditional. Add these conditions to the instance, see
  * adr/2026-12-03-mcp-conditional-privileges.md:
  *
  * - `whenArgument` (with `whenArgumentEquals`): needed only when the call sets that argument, or sets it to that value.
@@ -36,6 +36,10 @@ use Shopware\Core\Framework\Log\Package;
  *   `update` when its `id` exists. The executor looks the ids up with one query per call, and only for a caller that
  *   holds exactly one of the two privileges.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
+ *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
+ *   `upsert`, or leaving the argument out, keeps the other conditions of the instance. Any other value needs every operation.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
@@ -52,6 +56,7 @@ final class McpToolRequires
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
+     * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -61,6 +66,7 @@ final class McpToolRequires
         public readonly ?string $whenArgumentEquals = null,
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
+        public readonly ?string $modeArgument = null,
     ) {
     }
 }

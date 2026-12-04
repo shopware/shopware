@@ -24,12 +24,17 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * read from the app storage. See McpToolPrivilegeReferenceHandler for where this runs, and
  * adr/2026-12-03-mcp-conditional-privileges.md for the conditional forms.
  *
- * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string}
+ * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, modeArgument: ?string}
  */
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
 {
     private const DRY_RUN_ARGUMENT = 'dryRun';
+
+    /**
+     * The value of a `modeArgument` that leaves the operation to the other conditions of the rule.
+     */
+    private const MODE_UPSERT = 'upsert';
 
     /**
      * @param array<string, list<PrivilegeRule>> $rules tool-name => the rules of its #[McpToolRequires] attributes
@@ -146,11 +151,31 @@ class McpToolPrivilegeEnforcer
 
         $operations = $rule['operations'];
 
-        if ($rule['recordsArgument'] !== null) {
+        if ($rule['modeArgument'] !== null && \array_key_exists($rule['modeArgument'], $arguments) && $arguments[$rule['modeArgument']] !== self::MODE_UPSERT) {
+            $operations = $this->operationsOfMode($operations, $arguments[$rule['modeArgument']]);
+        } elseif ($rule['recordsArgument'] !== null) {
             $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null, $context);
         }
 
         return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
+    }
+
+    /**
+     * A mode that is one of the operations of the rule needs only that operation, whatever the records hold: the tool
+     * then performs only that operation and fails for a record that does not fit it. No ids are looked up. Any other
+     * value needs every operation, the tool rejects it as invalid anyway.
+     *
+     * @param list<string> $operations
+     *
+     * @return list<string>
+     */
+    private function operationsOfMode(array $operations, mixed $mode): array
+    {
+        if (\is_string($mode) && \in_array($mode, $operations, true)) {
+            return [$mode];
+        }
+
+        return $operations;
     }
 
     /**

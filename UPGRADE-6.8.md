@@ -1627,7 +1627,7 @@ A privilege that not every call needs is declared on the attribute:
 #[McpToolRequires('media:create')]
 #[McpToolRequires('product:update', whenArgument: 'productId')]
 #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 ```
 
 App tools are checked against `<required-privileges>` of their `mcp.xml` as well.

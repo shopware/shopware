@@ -2,6 +2,8 @@
  * @sw-package inventory
  */
 
+import { searchRankingPoint } from 'src/app/service/search-ranking.service';
+import Criteria from 'src/core/data/criteria.data';
 import swProductList from './index';
 
 function buildCriteria(overrides = {}) {
@@ -45,5 +47,48 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         const criteria = buildCriteria({ sortBy: 'id', sortDirection: 'DESC' });
 
         expect(criteria.sortings).toEqual([expect.objectContaining({ field: 'id', order: 'DESC' })]);
+    });
+
+    it('loads only the parent ids of the first page of matching variants when searching', async () => {
+        Shopware.Service().register('filterService', () => ({
+            mergeWithStoredFilters: (storeKey, criteria) => criteria,
+        }));
+
+        const search = jest.fn(async (criteria, context) => {
+            const variants = context?.inheritance ? [{ parentId: 'parent-id' }, { parentId: 'parent-id' }] : [];
+
+            return Object.assign(variants, { total: variants.length });
+        });
+        const productCriteria = buildCriteria({ page: 2, term: 'SW10001' });
+        productCriteria.addAssociation('cover.media');
+
+        await swProductList.methods.getList.call({
+            storeKey: 'grid.filter.product',
+            productCriteria,
+            term: 'SW10001',
+            adminEsEnable: true,
+            entitySearchable: true,
+            freshSearchTerm: false,
+            productTypes: ['physical', 'digital'],
+            normalizeCategoryFilters: (filters) => filters,
+            productRepository: { search },
+            repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+        });
+
+        const [variantCriteria] = search.mock.calls[0];
+        expect(variantCriteria.page).toBe(1);
+        expect(variantCriteria.sortings).toEqual([]);
+        expect(variantCriteria.associations).toEqual([]);
+        expect(variantCriteria.totalCountMode).toBe(0);
+        expect(variantCriteria.fields).toEqual(['parentId']);
+        expect(variantCriteria.includes).toEqual({ product: ['id', 'parentId'] });
+
+        const [listCriteria] = search.mock.calls[1];
+        expect(listCriteria.page).toBe(2);
+        expect(listCriteria.hasAssociation('cover')).toBe(true);
+        expect(listCriteria.queries).toContainEqual({
+            score: searchRankingPoint.HIGH_SEARCH_RANKING,
+            query: Criteria.equalsAny('id', ['parent-id']),
+        });
     });
 });

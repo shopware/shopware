@@ -60,7 +60,10 @@ class LowCostPasswordFieldSerializerTest extends TestCase
     #[TestDox('The hash options of a field are kept')]
     public function testTheHashOptionsOfAFieldAreKept(): void
     {
-        $hash = $this->encode(new PasswordField('password', 'password', \PASSWORD_BCRYPT, ['cost' => 5]), 'shopware');
+        // @phpstan-ignore argument.type (the declared type does not fit the named options of password_hash())
+        $field = new PasswordField('password', 'password', \PASSWORD_BCRYPT, ['cost' => 5]);
+
+        $hash = $this->encode($field, 'shopware');
 
         static::assertIsString($hash);
         static::assertSame(['cost' => 5], password_get_info($hash)['options']);

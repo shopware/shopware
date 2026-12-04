@@ -57,7 +57,7 @@ final class LowCostPasswordFieldSerializer implements FieldSerializerInterface
             $field->getStorageName(),
             $field->getPropertyName(),
             $field->getAlgorithm(),
-            self::HASH_OPTIONS,
+            self::HASH_OPTIONS, // @phpstan-ignore argument.type (the declared type does not fit the named options of password_hash())
             $field->getFor(),
         ))->setFlags(...$field->getFlags());
     }

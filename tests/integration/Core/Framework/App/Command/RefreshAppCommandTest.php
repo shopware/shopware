@@ -9,6 +9,7 @@ use Shopware\Core\Framework\App\Command\AppPrinter;
 use Shopware\Core\Framework\App\Command\RefreshAppCommand;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -325,7 +326,8 @@ class RefreshAppCommandTest extends TestCase
             new AppService(
                 new AppLifecycleIterator(
                     static::getContainer()->get('app.repository'),
-                    $this->getAppLoader($appFolder)
+                    $this->getAppLoader($appFolder),
+                    static::getContainer()->get(AppSecretStore::class),
                 ),
                 static::getContainer()->get(AppLifecycle::class)
             ),

@@ -250,7 +250,7 @@
     ],
     "scripts-descriptions": {
         "admin:check-extensions": "[EXPERIMENTAL] Type-checks and lints Administration extensions (interactive; -- --help for flags)",
-        "admin:check-public-api": "Compare the Administration public API of two commits and list the breaks (-- <base> <head>).",
+        "admin:check-public-api": "Compare the Administration public API of two commits and list the breaks (-- [--github] [--report-only] [--json <file>] <base> <head>).",
         "admin:code-mods": "[DEPRECATED] Run admin code mods, use admin:upgrade-extensions instead",
         "admin:codemod:sfc-migration": "Convert Options API Administration components into native setup SFCs (-- <path> [--write] [--replace-originals])",
         "admin:create:test": "Create a admin test blueprint",

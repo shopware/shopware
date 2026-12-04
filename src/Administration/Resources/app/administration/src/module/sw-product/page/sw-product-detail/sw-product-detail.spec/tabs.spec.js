@@ -29,6 +29,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         restoreConsoleError();
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `sw-tabs` branch of the page.
     it.deprecated('v6.8.0.0')('should show item tabs', async () => {
         await wrapper.setProps({
             productId: '1234',
@@ -49,6 +50,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `sw-tabs` branch of the page.
     it.deprecated('v6.8.0.0')('should render the fallback tabs branch while the major feature flag is inactive', () => {
         const tabs = wrapper.getComponent({ name: 'sw-tabs' });
 
@@ -151,6 +153,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `sw-tabs` branch of the page.
     it.deprecated('v6.8.0.0')('should show Advance mode setting on the variant product page', async () => {
         await flushPromises();
         Shopware.Store.get('swProductDetail').product = {

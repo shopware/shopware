@@ -325,7 +325,7 @@ The members that read the advanced mode are deprecated and will be removed in v6
 - `sw-product-detail`: `showModeSetting`, `advanceModeEnabled` and `modeSettings`
 - `sw-product-detail-base` and `sw-product-detail-specifications`: `showModeSetting` and `showProductCard()`
 - `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
-- the `swProductDetail` store: `modeSettings` and `showProductCard()`
+- the `swProductDetail` store: `modeSettings`, `showProductCard()`, and the getters `showModeSetting` and `advanceModeEnabled`, which were deprecated before and now report it
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 

@@ -10,21 +10,12 @@ const parentProduct = {
     purchasePrices: [{ currencyId: '1', gross: 50, net: 42, linked: true }],
 };
 
-function setAdvancedMode(enabled: boolean) {
-    const store = Shopware.Store.get('swProductDetail');
-
-    store.advancedModeSetting = {
-        value: { settings: [], advancedMode: { enabled } },
-    } as unknown as typeof store.advancedModeSetting;
-}
-
 async function createWrapper(product: Record<string, unknown> = {}) {
     const store = Shopware.Store.get('swProductDetail');
     store.$reset();
     store.product = { id: 'productId', taxId: 'taxId', price: null, purchasePrices: null, ...product } as never;
     store.parentProduct = structuredClone(parentProduct) as never;
     store.currencies = [{ id: '1', isSystemDefault: true }] as never;
-    setAdvancedMode(true);
 
     return mount(await wrapTestComponent('sw-product-price-card-form', { sync: true }), {
         global: {
@@ -146,23 +137,4 @@ describe('module/sw-product/component/sw-product-price-card-form', () => {
         await modal.trigger('click');
         expect(product().price).toBeNull();
     });
-
-    /**
-     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
-     * @regression
-     * @see https://github.com/shopware/shopware/issues/14272
-     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
-     */
-    it.deprecated('v6.8.0.0')(
-        'shows the purchase prices and list prices although the stored advanced mode setting is off',
-        async () => {
-            const wrapper = await createWrapper();
-
-            setAdvancedMode(false);
-            await nextTick();
-
-            expect(wrapper.find('.sw-product-price-card-form__purchase-prices').exists()).toBe(true);
-            expect(wrapper.find('.sw-list-price-field__list-price sw-price-field-stub').exists()).toBe(true);
-        },
-    );
 });

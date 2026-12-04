@@ -168,6 +168,11 @@ const swProductDetail = Shopware.Store.register({
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
         showModeSetting(): boolean {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'swProductDetail.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
             return true;
         },
 
@@ -175,6 +180,11 @@ const swProductDetail = Shopware.Store.register({
          * @deprecated tag:v6.8.0 - will be removed without replacement
          */
         advanceModeEnabled(): boolean {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'swProductDetail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+            );
+
             return true;
         },
 

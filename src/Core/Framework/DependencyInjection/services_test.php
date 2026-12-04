@@ -47,7 +47,7 @@ use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
 use Shopware\Core\Test\Integration\App\TestAppServer;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
-use Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController;
+use Shopware\Core\Test\Integration\Twig\AllowedFragmentController;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Messenger\TraceableMessageBus;

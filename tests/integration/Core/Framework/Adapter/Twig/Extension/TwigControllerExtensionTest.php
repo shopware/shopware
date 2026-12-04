@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\PlatformRequest;
-use Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController;
+use Shopware\Core\Test\Integration\Twig\AllowedFragmentController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;

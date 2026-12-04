@@ -26,12 +26,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -49,7 +47,6 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
-     * @param EntityRepository<LanguageCollection> $languageRepository
      */
     public function __construct(
         private readonly Connection $connection,
@@ -57,7 +54,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly EntityRepository $repository,
         private readonly MessageBusInterface $messageBus,
         private readonly ManyToManyIdFieldUpdater $manyToManyIdFieldUpdater,
-        private readonly EntityRepository $languageRepository,
+        private readonly ProductIndexingLanguageLoader $languageLoader,
         private readonly bool $indexingEnabled,
         ?ParameterBagInterface $parameterBag = null,
     ) {
@@ -375,11 +372,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function getLanguageContexts(Context $context): array
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new NotEqualsFilter('salesChannels.id', null));
-        $languages = $this->languageRepository->search($criteria, Context::createDefaultContext())->getEntities();
-
-        return array_values($languages->map(
+        return array_values($this->languageLoader->load()->map(
             fn (LanguageEntity $language): Context => $this->createLanguageContext($context, $language)
         ));
     }

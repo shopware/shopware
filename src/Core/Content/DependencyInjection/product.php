@@ -77,6 +77,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserB
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductExceptionHandler;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\RatingAverageUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
@@ -708,7 +709,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('product.repository'),
             service('messenger.default_bus'),
             service(ManyToManyIdFieldUpdater::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             param('shopware.product_stream.indexing'),
             service('parameter_bag'),
         ])
@@ -752,10 +753,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
         ]);
 
+    $services->set(ProductIndexingLanguageLoader::class)
+        ->args([
+            service('language.repository'),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set(SearchKeywordUpdater::class)
         ->args([
             service(Connection::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             service('product.repository'),
             service(ProductSearchKeywordAnalyzer::class),
             service(ClockInterface::class),

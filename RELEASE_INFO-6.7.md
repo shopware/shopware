@@ -34,6 +34,11 @@ Larger batches reduce query round trips and increase peak memory per batch.
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
 
+### Twig loader cache keys are cached per request
+
+Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
+Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
+
 ### Company accounts can register without a contact person
 
 `Settings > Login & Registration` gains `nameFieldsRequiredForCompanyAccounts`. It decides per sales channel whether a commercial customer has to name a contact person. The first and last name fields stay visible either way. It defaults to on, so nothing changes until a shop turns it off.
@@ -81,6 +86,28 @@ Do not store the parameter in the profile config: exports no longer use an escap
 Reindexing or updating media shared by many products uses bounded batches to reduce worker memory usage.
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
+
+### Sort collections using precomputed values
+
+`Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
+Return a scalar sort value and optionally pass a PHP sorting flag such as `SORT_NATURAL | SORT_FLAG_CASE`.
+Equal values retain their original order.
+For search results, call `$result->getEntities()->sortBy(...)`.
+Calling `sortBy()` directly on `EntitySearchResult` is deprecated with its other collection methods and is removed in 6.8.
+
+### Media thumbnails are available immediately after a write
+
+Read `media.thumbnails` through the DAL.
+The `MediaIndexer` service and its `media.indexer` CLI name are deprecated and perform no work.
+Projected thumbnail data is hydrated using `MediaThumbnailDefinition`.
+Extensions that rely on thumbnail-loaded subscribers should request the explicit association.
+`MediaIndexerEvent` is deprecated and is no longer dispatched.
+Subscribe to `media.written`, `media.deleted` or `ThumbnailGeneratedEvent` depending on the change you need to observe.
+Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL media writes invalidate affected caches automatically.
+
+The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batches.
+During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
+On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
 
 ### Search config cache is kept per language
 
@@ -188,6 +215,15 @@ When several raisers block the same shipping method, like the delivery calculato
 Deliveries without an identifier and deliveries with negative shipping costs, like shipping discounts, are left out of the list.
 The list is empty when the error is not tied to a delivery.
 When your extension raises this error for specific deliveries, build it with `ShippingMethodBlockedError::forDeliveries()`, which leaves out the same deliveries, or pass `deliveryIdentifiers` yourself.
+### Product indexing only writes rows that changed
+
+The product indexer no longer clears and rebuilds the denormalized data it maintains.
+Category assignments (`product_category_tree`), dynamic product group mappings (`product_stream_mapping`), search keywords (`product_search_keyword`), `product.cheapest_price` and the variant `product.display_group` are compared against the stored state, and only the differences are written.
+For products that did not change, nothing is written to these tables and columns, which reduces write and replication load on large catalogs.
+`product.updated_at` is still set for every indexed product.
+
+The indexed result is unchanged.
+If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
 ### Subscription IDs on `RecurringDataStruct`
 
@@ -196,6 +232,10 @@ It replaces the deprecated `getSubscriptionId()`, which only describes a single 
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
 ## API
+
+### Payment change of orders with payment-bound promotions
+
+`POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -242,6 +282,31 @@ The `recurring` object of the payment payload has a new `subscriptionIds` field 
 It replaces the deprecated `subscriptionId` field.
 
 ## Administration
+
+### Address and canonical variant selects load their options page by page in 6.8
+
+With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
+They load their options page by page and search on the server.
+The old members and Twig blocks are deprecated, see `UPGRADE-6.8.md`.
+
+### Product prices card restructured behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, the product prices card renders the new `sw-product-price-card-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
+Without the flag, the card renders `sw-product-price-form` as before.
+
+Deprecated for 6.8, see [Product prices card extension points](./UPGRADE-6.8.md#product-prices-card-extension-points) for the replacements:
+
+* The `sw-product-price-form` component.
+* The `sw_product_detail_base_advanced_prices_link` block of `sw-product-detail-base`.
+* The `purchasePrices` and `hidePurchasePrices` props and the purchase price blocks of `sw-list-price-field`.
+* The `getDefaultPurchasePrices()` and `syncVariantPriceInheritance()` methods of `sw-product-detail`.
+
+These shared price fields changed also without the flag:
+
+* `sw-price-field`: the lock button is an `mt-button` instead of a plain `button`; the class `sw-price-field__lock` stays.
+* `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
+* `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
 ### Meteor Component Library updated to 5.12.0
 
@@ -316,10 +381,35 @@ The warning about it is only logged in development builds.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
 
+### `createdComponent()` and `updateCriteria()` of the customer list stay
+
+The methods `createdComponent()` and `updateCriteria()` of `sw-customer-list` are no longer deprecated and stay in 6.8.
+Overrides that call `this.$super('createdComponent')` or `this.$super('updateCriteria', criteria)` keep working.
+
 ### Deprecated index request of the variant generator
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
+### Selects open from the keyboard instead of on focus
+
+Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
+They open on ArrowDown, ArrowUp, Enter, Space or a typed character, and TAB moves on to the next field.
+Backspace and Delete remove the last value of a closed multi select without opening it.
+Closing a select with the keyboard returns the focus to it.
+While a closed select has the focus, ESC no longer triggers the ESC shortcut of the page, like in a text field.
+Automated tests that open a select by focusing it must click it or press one of these keys instead.
+
+Extensions that replace the search input of a select bind the new `searchInputAttrs` prop of the `sw-select-selection` slot to it:
+
+```twig
+<template #sw-select-selection="{ searchInputAttrs }">
+    <input v-bind="searchInputAttrs">
+</template>
+```
+
+It keeps the search out of the tab order and lets a typed character reach it.
+Other inputs that extensions add inside a select need `tabindex="-1"`, so TAB moves on to the next field.
 
 ### Variants lead back to their main product
 
@@ -394,6 +484,22 @@ The format comes from the new snippet `general.pagination.metaPageSuffix`, set i
 The notice SVGs are now `aria-hidden`, and the notice link is described by the notice's text, visually hidden and rendered by the new Twig filter `sw_legal_guarantee_notice_text`.
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
+
+### Manufacturer filter sorting
+
+The Storefront manufacturer filter precomputes lowercase translated names before sorting.
+Themes can use `manufacturers.sortByName()` on a `ProductManufacturerCollection` to sort it in place in the same case-insensitive order while retaining entity keys.
+
+### Account order document sorting
+
+The account order document list now sorts documents in PHP before rendering.
+Themes can use `order.documents.sortByCreationDateDescending()` to sort a `DocumentCollection` in place while preserving keys and the existing newest-first ordering.
+
+### Thumbnail srcsets sort by width
+
+The Storefront thumbnail utility now sorts thumbnails by width descending instead of comparing thumbnail entities.
+When `loadOriginalImage` is enabled, the original image's width descriptor is now based on the largest thumbnail.
+Themes can use `media.thumbnails.sortByWidthDescending()` to apply the same ordering in place while preserving entity keys.
 
 ### Modals and offcanvas move the keyboard focus to their first focusable element
 

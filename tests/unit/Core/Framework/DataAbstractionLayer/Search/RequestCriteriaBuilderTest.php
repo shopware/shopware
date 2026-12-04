@@ -45,13 +45,13 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Feature\Triggerer;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateDefinition;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\TestEnvironment;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -63,8 +63,6 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(RequestCriteriaBuilder::class)]
 class RequestCriteriaBuilderTest extends TestCase
 {
-    use EnvTestBehaviour;
-
     private RequestCriteriaBuilder $requestCriteriaBuilder;
 
     private StaticDefinitionInstanceRegistry $staticDefinitionRegistry;
@@ -696,7 +694,7 @@ class RequestCriteriaBuilderTest extends TestCase
         );
         $previousTriggerer = Feature::$triggerer;
         $previousEmitDeprecations = Feature::$emitDeprecations;
-        $this->setEnvVars(['TESTS_RUNNING' => false]);
+        TestEnvironment::set(['TESTS_RUNNING' => false]);
         Feature::$triggerer = $triggerer;
         Feature::$emitDeprecations = true;
 
@@ -809,7 +807,7 @@ class RequestCriteriaBuilderTest extends TestCase
         );
         $previousTriggerer = Feature::$triggerer;
         $previousEmitDeprecations = Feature::$emitDeprecations;
-        $this->setEnvVars(['TESTS_RUNNING' => false]);
+        TestEnvironment::set(['TESTS_RUNNING' => false]);
         Feature::$triggerer = $triggerer;
         Feature::$emitDeprecations = true;
 

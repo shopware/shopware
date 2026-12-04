@@ -40,7 +40,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(LayoutAdmission::class)]
 class LayoutAdmissionTest extends TestCase
 {
-    #[TestDox('a well-formed tree is admitted as the write boundary rebuilt it')]
+    #[TestDox('admits a well-formed tree as the write boundary rebuilt it')]
     public function testAdmitsAWellFormedTree(): void
     {
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()]);
@@ -48,7 +48,7 @@ class LayoutAdmissionTest extends TestCase
         static::assertEquals($tree->roots, $this->admission()->admit($tree, 'layout', true));
     }
 
-    #[TestDox('a repeated element id is rejected with the field-level violation a layout write gives it')]
+    #[TestDox('rejects a repeated element id with the field-level violation a layout write gives it')]
     public function testRejectsARepeatedElementIdAtTheField(): void
     {
         $tree = new StoredTree([
@@ -62,7 +62,7 @@ class LayoutAdmissionTest extends TestCase
         static::assertSame('/layout', $violation->getPropertyPath());
     }
 
-    #[TestDox('a constraint violation points into the field as the DAL field validation points it')]
+    #[TestDox('points a constraint violation into the field as the DAL field validation points it')]
     public function testPointsAConstraintViolationIntoTheField(): void
     {
         $validator = static::createStub(ValidatorInterface::class);
@@ -76,7 +76,7 @@ class LayoutAdmissionTest extends TestCase
         static::assertSame('STYLE_CODE', $violation->getCode());
     }
 
-    #[TestDox('the gate does not run on a tree that already violates a constraint, as in a layout write')]
+    #[TestDox('skips the gate on a tree that already violates a constraint, as a layout write does')]
     public function testTheGateDoesNotRunPastAConstraintViolation(): void
     {
         $validator = static::createStub(ValidatorInterface::class);
@@ -93,7 +93,7 @@ class LayoutAdmissionTest extends TestCase
         static::assertSame('/layout', $violations->get(0)->getPropertyPath());
     }
 
-    #[TestDox('an intrinsic gate error rejects a tree that passes the constraint descriptor')]
+    #[TestDox('rejects a tree that passes the constraint descriptor on an intrinsic gate error')]
     public function testRejectsAnIntrinsicGateError(): void
     {
         $gate = static::createStub(LayoutGate::class);
@@ -106,7 +106,7 @@ class LayoutAdmissionTest extends TestCase
         static::assertSame(ViolationCode::UnregisteredComponent->value, $violations->get(0)->getCode());
     }
 
-    #[TestDox('an internal fault of the write boundary propagates unchanged')]
+    #[TestDox('propagates an internal fault of the write boundary unchanged')]
     public function testPropagatesAnInternalBoundaryFault(): void
     {
         $fault = ContentSystemException::bindingSpecificationCanonicalizationFailed('Sw:Block', 'unexpanded sugar');
@@ -118,7 +118,7 @@ class LayoutAdmissionTest extends TestCase
         $this->admission(null, null, $reconciler)->admit($this->singleElement(), 'layout', false);
     }
 
-    #[TestDox('a required layout field adds NotBlank to the constraint descriptor')]
+    #[TestDox('adds NotBlank to the constraint descriptor of a required layout field')]
     public function testARequiredFieldAddsNotBlank(): void
     {
         $admission = $this->admission();

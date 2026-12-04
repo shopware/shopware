@@ -13,8 +13,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutDraft;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
-use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\RemoveElement;
+use Shopware\Core\Framework\ContentSystem\Mutation\Op\TranslateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -121,9 +122,7 @@ class PersistedDraftMutationTest extends TestCase
     public function testDeclaredWritePrivilegeIsRequired(): void
     {
         $layoutId = $this->createLayout(['a']);
-        $mutation = $this->createMock(LayoutMutation::class);
-        $mutation->method('writePrivilege')->willReturn('content_layout:translate');
-        $mutation->expects($this->never())->method('apply');
+        $mutation = new TranslateElement(static::getContainer()->get(ContentSystemElementTypeRegistry::class), 'a', ['label' => ['en-GB' => 'Label']]);
         $source = new AdminApiSource(null);
         $source->setPermissions(['content_layout:read', 'content_layout:update']);
 

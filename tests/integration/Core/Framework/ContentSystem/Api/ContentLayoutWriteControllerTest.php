@@ -29,7 +29,7 @@ class ContentLayoutWriteControllerTest extends TestCase
 
     private const BASE_URL = '/api/_action/content-system/layout/';
 
-    #[TestDox('a write names the live revision it replaces and answers the new one, which the next write names')]
+    #[TestDox('answers the new live revision of a write that names the one it replaces, and accepts it on the next write')]
     public function testWriteRoundTrip(): void
     {
         $layoutId = $this->createLayout();
@@ -43,7 +43,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame(['second'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('a write naming a stale live revision is a conflict and writes nothing')]
+    #[TestDox('rejects a write naming a stale live revision as a conflict and writes nothing')]
     public function testWriteWithAStaleLiveRevisionConflicts(): void
     {
         $layoutId = $this->createLayout();
@@ -56,7 +56,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame(['first'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('a write without a live revision creates the layout from its fields')]
+    #[TestDox('creates the layout from its fields when a write names no live revision')]
     public function testWriteCreatesALayout(): void
     {
         $layoutId = Uuid::randomHex();
@@ -70,7 +70,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame($written[$layoutId], $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
     }
 
-    #[TestDox('a tree the codec rejects is a write rejection pointing at the row\'s layout')]
+    #[TestDox('rejects a tree the codec rejects as a write rejection pointing at the row\'s layout')]
     public function testUndecodableTreeIsAWriteRejection(): void
     {
         $layoutId = $this->createLayout();
@@ -90,8 +90,8 @@ class ContentLayoutWriteControllerTest extends TestCase
     /**
      * @param array<string, mixed> $row
      */
-    #[DataProvider('invalidRows')]
-    #[TestDox('$_dataName is a bad request')]
+    #[DataProvider('invalidRowProvider')]
+    #[TestDox('rejects $_dataName as a bad request')]
     public function testInvalidRowIsABadRequest(array $row): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$row]]);
@@ -102,7 +102,7 @@ class ContentLayoutWriteControllerTest extends TestCase
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
-    public static function invalidRows(): iterable
+    public static function invalidRowProvider(): iterable
     {
         $valid = ['id' => str_repeat('a', 32), 'expectedHeadRevisionId' => str_repeat('b', 32), 'layout' => []];
 
@@ -115,7 +115,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         yield 'fields with a non-string name' => [[...$valid, 'fields' => ['name' => ['x']]]];
     }
 
-    #[TestDox('fields reaching another layout through an association are a bad request and write neither layout')]
+    #[TestDox('rejects fields reaching another layout through an association as a bad request and writes neither layout')]
     public function testFieldsCannotWriteAnotherLayoutThroughAnAssociation(): void
     {
         $layoutId = $this->createLayout();
@@ -141,8 +141,8 @@ class ContentLayoutWriteControllerTest extends TestCase
     /**
      * @param \Closure(string): array{string, string, array<mixed>} $request
      */
-    #[DataProvider('entityApiWrites')]
-    #[TestDox('$_dataName cannot write a layout tree and writes nothing')]
+    #[DataProvider('entityApiWriteProvider')]
+    #[TestDox('refuses a layout tree written through $_dataName and writes nothing')]
     public function testTheEntityApiCannotWriteALayoutTree(\Closure $request): void
     {
         $layoutId = $this->createLayout();
@@ -158,7 +158,7 @@ class ContentLayoutWriteControllerTest extends TestCase
     /**
      * @return iterable<string, array{\Closure(string): array{string, string, array<mixed>}}>
      */
-    public static function entityApiWrites(): iterable
+    public static function entityApiWriteProvider(): iterable
     {
         $layout = [['id' => 'entity-api', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]];
 
@@ -170,7 +170,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         ]]]];
     }
 
-    #[TestDox('the entity API still writes the other fields of a layout')]
+    #[TestDox('writes the other fields of a layout through the entity API')]
     public function testTheEntityApiWritesTheOtherFields(): void
     {
         $layoutId = $this->createLayout();
@@ -181,7 +181,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame('renamed', $this->reload($layoutId)->getName());
     }
 
-    #[TestDox('a clone keeps the tree, and its first write names the live revision the clone reports')]
+    #[TestDox('keeps the tree of a clone and accepts its first write naming the live revision the clone reports')]
     public function testACloneKeepsItsTreeAndCanBeWritten(): void
     {
         $layoutId = $this->createLayout();
@@ -196,7 +196,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame(['live'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('writing requires the update privilege and reading the live revision the read privilege')]
+    #[TestDox('requires the update privilege for writing and the read privilege for reading the live revision')]
     public function testRoutesRequireTheirPrivilege(): void
     {
         $layoutId = $this->createLayout();

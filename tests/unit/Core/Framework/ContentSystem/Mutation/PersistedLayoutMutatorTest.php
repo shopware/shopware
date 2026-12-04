@@ -116,11 +116,18 @@ class PersistedLayoutMutatorTest extends TestCase
             }
         );
         $pipeline = static::createStub(MutationPipeline::class);
-        $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($tree->roots, $mutation));
+        $pipeline->method('run')->willReturnCallback(static fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => MutationResult::fromParts(
+            new StoredTree($tree->roots, 'category'),
+            [],
+            new DiagnosticsReport([]),
+            array_map(static fn (StoredElement $element): string => $element->id, $tree->roots),
+            $tree->roots,
+        ));
 
         $result = $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('gone'), Context::createDefaultContext());
 
         static::assertSame(['second'], $result->mutation->affectedElementIds);
+        static::assertSame(['second'], array_map(static fn (StoredElement $element): string => $element->id, $result->mutation->orphaned));
     }
 
     /**

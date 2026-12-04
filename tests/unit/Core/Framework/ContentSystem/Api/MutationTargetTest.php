@@ -22,7 +22,7 @@ class MutationTargetTest extends TestCase
 
     private const HEAD = 'fedcba9876543210fedcba9876543210';
 
-    #[TestDox('without a draft the live layout is the target, guarded by the live revision it names')]
+    #[TestDox('targets the live layout without a draft, guarded by the live revision it names')]
     public function testWithoutDraftTargetsTheLiveLayout(): void
     {
         $target = MutationTarget::fromRequest(null, self::HEAD);
@@ -31,7 +31,7 @@ class MutationTargetTest extends TestCase
         static::assertSame(self::HEAD, $target->expectedHeadRevisionId);
     }
 
-    #[TestDox('a draft id makes the draft the target, guarded by its head')]
+    #[TestDox('targets the draft a draft id names, guarded by its head')]
     public function testDraftIdTargetsTheDraft(): void
     {
         $target = MutationTarget::fromRequest(self::DRAFT, self::HEAD);
@@ -41,7 +41,7 @@ class MutationTargetTest extends TestCase
         static::assertSame(self::HEAD, $target->expectedHeadRevisionId);
     }
 
-    #[TestDox('every target requires the head token')]
+    #[TestDox('requires the head token for every target')]
     public function testEveryTargetRequiresTheHeadToken(): void
     {
         $this->expectExceptionObject(RoutingException::missingRequestParameter('expectedHeadRevisionId'));
@@ -49,7 +49,7 @@ class MutationTargetTest extends TestCase
         MutationTarget::fromRequest(null, null);
     }
 
-    #[TestDox('a draft-only target requires the draft id')]
+    #[TestDox('requires the draft id for a draft-only target')]
     public function testADraftOnlyTargetRequiresTheDraftId(): void
     {
         $this->expectExceptionObject(RoutingException::missingRequestParameter('draftId'));
@@ -57,8 +57,8 @@ class MutationTargetTest extends TestCase
         MutationTarget::draftFromRequest(null, self::HEAD);
     }
 
-    #[DataProvider('malformedIds')]
-    #[TestDox('$_dataName is a bad request, not a conflict')]
+    #[DataProvider('malformedIdProvider')]
+    #[TestDox('rejects $_dataName as a bad request, not a conflict')]
     public function testAMalformedIdIsABadRequest(?string $draftId, string $expectedHeadRevisionId, string $field, string $value): void
     {
         $this->expectExceptionObject(ContentSystemException::invalidRevisionId($field, $value));
@@ -69,7 +69,7 @@ class MutationTargetTest extends TestCase
     /**
      * @return iterable<string, array{?string, string, string, string}>
      */
-    public static function malformedIds(): iterable
+    public static function malformedIdProvider(): iterable
     {
         yield 'an upper-case head token' => [null, strtoupper(self::HEAD), 'expectedHeadRevisionId', strtoupper(self::HEAD)];
         yield 'a head token with a trailing newline' => [null, self::HEAD . "\n", 'expectedHeadRevisionId', self::HEAD . "\n"];

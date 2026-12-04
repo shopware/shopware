@@ -171,6 +171,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
 
     private function createLayout(string $id): void
     {
+        $this->layoutIds[] = $id;
         $this->repository()->create([[
             'id' => $id,
             'name' => 'revision-concurrency-' . $id,
@@ -178,7 +179,6 @@ class LayoutRevisionConcurrencyTest extends TestCase
             'rootSource' => 'category',
             'layout' => [['id' => 'element', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], $this->context);
-        $this->layoutIds[] = $id;
     }
 
     private function service(): LayoutRevisionService

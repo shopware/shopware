@@ -850,6 +850,9 @@ describe('module/sw-product/page/sw-product-list', () => {
             expect.objectContaining({
                 inheritance: true,
             }),
+            expect.objectContaining({
+                cacheKey: expect.arrayContaining(['sw-product-list-variant-parents']),
+            }),
         );
         expect(
             lastProductSearchCriteria.queries.some((query) => {

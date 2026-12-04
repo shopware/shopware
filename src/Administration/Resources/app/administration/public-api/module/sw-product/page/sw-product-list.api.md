@@ -24,6 +24,7 @@ computed
   assetFilter: any
   currenciesColumns: any
   currencyFilter: any
+  currencyRepository: any
   dateFilter: any  [deprecated tag:v6.8.0]
   listFilterOptions: any
   listFilters: any

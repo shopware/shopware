@@ -172,10 +172,8 @@ class TwigVariableParser
 
     private function getRootNode(Node $node): Node
     {
-        // The first filter selects an element whose attributes still belong to the input association.
-        while ($node instanceof GetAttrExpression
-            || ($node instanceof FilterExpression && $node->getAttribute('name') === 'first')
-        ) {
+        // Filters like first, last, slice or sort select elements whose attributes still belong to the input association.
+        while ($node instanceof GetAttrExpression || $node instanceof FilterExpression) {
             $node = $node->getNode('node');
         }
 

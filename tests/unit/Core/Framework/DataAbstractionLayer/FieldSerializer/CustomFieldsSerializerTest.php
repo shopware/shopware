@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\FieldSerializer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -96,6 +97,62 @@ class CustomFieldsSerializerTest extends TestCase
 
         static::assertSame([], iterator_to_array($encoded));
         static::assertSame([], $this->queue->getCommandsInOrder($this->registry));
+    }
+
+    #[DataProvider('emptyValuesProvider')]
+    public function testDecodingEmptyValuesPreservesMappingAndSubsequentPopulatedValues(?string $value, bool $clearsMapping): void
+    {
+        $field = $this->customFieldsField();
+        static::assertSame(['customText' => 'first'], $this->serializer->decode($field, '{"customText":"first"}'));
+
+        static::assertSame($value === null ? null : [], $this->serializer->decode($field, $value));
+        static::assertSame($clearsMapping, $field->getPropertyMapping() === []);
+        static::assertSame(['customText' => 'second'], $this->serializer->decode($field, '{"customText":"second"}'));
+    }
+
+    /**
+     * @return iterable<string, array{string|null, bool}>
+     */
+    public static function emptyValuesProvider(): iterable
+    {
+        yield 'empty object clears previous mapping' => ['{}', true];
+        yield 'empty array clears previous mapping' => ['[]', true];
+        yield 'whitespace object keeps normal decoding' => [' { } ', true];
+        yield 'whitespace array keeps normal decoding' => [' [ ] ', true];
+        yield 'SQL null preserves previous mapping' => [null, false];
+    }
+
+    /**
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('defaultValuesProvider')]
+    public function testOnlySqlNullUsesTheFieldDefault(?string $value, array $expected): void
+    {
+        $field = new class extends CustomFields {
+            public function getDefault(): array
+            {
+                return ['default' => 'value'];
+            }
+        };
+
+        static::assertSame($expected, $this->serializer->decode($field, $value));
+    }
+
+    /**
+     * @return iterable<string, array{string|null, array<string, string>}>
+     */
+    public static function defaultValuesProvider(): iterable
+    {
+        yield 'SQL null uses default' => [null, ['default' => 'value']];
+        yield 'empty object stays empty' => ['{}', []];
+        yield 'empty array stays empty' => ['[]', []];
+    }
+
+    public function testMalformedJsonStillThrows(): void
+    {
+        $this->expectException(\JsonException::class);
+
+        $this->serializer->decode($this->customFieldsField(), '{');
     }
 
     private function customFieldsField(): CustomFields

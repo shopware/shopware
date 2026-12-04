@@ -91,7 +91,8 @@ class StoreApiSeoResolver implements EventSubscriberInterface
 
     private function find(SeoResolverData $data, Struct $struct): void
     {
-        $visited = [];
+        /** @var \WeakMap<Struct, true> $visited */
+        $visited = new \WeakMap();
 
         if ($struct instanceof AggregationResultCollection) {
             foreach ($struct as $item) {
@@ -120,17 +121,15 @@ class StoreApiSeoResolver implements EventSubscriberInterface
     }
 
     /**
-     * @param array<int, Struct> $visited
+     * @param \WeakMap<Struct, true> $visited
      */
-    private function findStruct(SeoResolverData $data, Struct $struct, array &$visited): void
+    private function findStruct(SeoResolverData $data, Struct $struct, \WeakMap $visited): void
     {
-        $objectId = spl_object_id($struct);
-
-        if (isset($visited[$objectId])) {
+        if (isset($visited[$struct])) {
             return;
         }
 
-        $visited[$objectId] = $struct;
+        $visited[$struct] = true;
 
         if ($struct instanceof Entity) {
             $definition = $this->definitionInstanceRegistry->getByEntityClass($struct) ?? $this->salesChannelDefinitionInstanceRegistry->getByEntityClass($struct);

@@ -142,7 +142,7 @@ class DeliveryTransformerTest extends TestCase
 
         $result = DeliveryTransformer::transform($delivery, [], 'initial-state-id', Context::createDefaultContext());
 
-        static::assertSame('initial-state-id', $result['stateId'] ?? null);
+        static::assertSame('initial-state-id', $result['stateId']);
     }
 
     public function testTransformCollectionWithOriginalAddresses(): void

@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\Order\PositionStruct;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
@@ -34,7 +35,7 @@ use Shopware\Core\Framework\Struct\Struct;
  *         orderLineItemId: string,
  *         orderLineItemVersionId: string
  *     }>,
- *     stateId?: string,
+ *     stateId: string,
  *     position?: int
  * }
  */
@@ -47,6 +48,7 @@ class DeliveryTransformer
      *
      * @return list<DeliveryArray>
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: 'list<array{stateId?: string, ...}>', description: 'The stateId is left out for deliveries with an original id.')]
     public static function transformCollection(
         DeliveryCollection $deliveries,
         array $lineItems,
@@ -76,6 +78,7 @@ class DeliveryTransformer
      *
      * @return DeliveryArray
      */
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: 'array{stateId?: string, ...}', description: 'The stateId is left out for deliveries with an original id.')]
     public static function transform(
         Delivery $delivery,
         array $lineItems,
@@ -143,7 +146,7 @@ class DeliveryTransformer
             ];
         }
 
-        return $deliveryData;
+        return $deliveryData; // @phpstan-ignore return.type (stateId is left out with v6.8.0.0, announced by ReturnTypeWidening)
     }
 
     private static function getId(Struct $struct): ?string

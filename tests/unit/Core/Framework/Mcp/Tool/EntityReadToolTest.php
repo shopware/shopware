@@ -16,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
@@ -24,6 +25,7 @@ use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -280,5 +282,66 @@ class EntityReadToolTest extends TestCase
         $this->expectExceptionObject(new \RuntimeException('bug, not bad input'));
 
         ($tool)('product', 'prod-123');
+    }
+
+    public function testSearchesWithInheritanceOnACopyOfTheRequestContext(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        static::assertFalse($requestContext->considerInheritance());
+
+        $searchContext = $this->invokeCapturingSearchContext($requestContext);
+
+        static::assertInstanceOf(Context::class, $searchContext);
+        static::assertTrue($searchContext->considerInheritance());
+        static::assertNotSame($requestContext, $searchContext);
+        static::assertFalse($requestContext->considerInheritance(), 'The shared request context must not be mutated');
+    }
+
+    public function testKeepsAnInheritingRequestContext(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        $requestContext->setConsiderInheritance(true);
+
+        static::assertSame($requestContext, $this->invokeCapturingSearchContext($requestContext));
+    }
+
+    private function invokeCapturingSearchContext(Context $requestContext): ?Context
+    {
+        $id = Uuid::randomHex();
+        $criteria = new Criteria([$id]);
+        $criteria->setIncludes([]);
+
+        $entity = new ArrayEntity(['id' => $id]);
+        $entity->internalSetEntityData('product', new FieldVisibility([]));
+
+        $seen = null;
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willReturnCallback(
+            static function (Criteria $criteria, Context $context) use (&$seen, $entity): EntitySearchResult {
+                $seen = $context;
+
+                return new EntitySearchResult('product', 1, new EntityCollection([$entity]), new AggregationResultCollection(), $criteria, $context);
+            }
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn(static::createStub(EntityDefinition::class));
+        $registry->method('getRepository')->willReturn($repository);
+
+        $criteriaBuilder = static::createStub(RequestCriteriaBuilder::class);
+        $criteriaBuilder->method('fromArray')->willReturn($criteria);
+
+        $encoder = static::createStub(JsonEntityEncoder::class);
+        $encoder->method('encode')->willReturn([]);
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($requestContext);
+
+        $result = (new EntityReadTool($registry, $criteriaBuilder, $contextProvider, $encoder, static::createStub(AclCriteriaValidator::class)))('product', $id);
+
+        static::assertFalse($result->isError(), (string) $result->error?->message);
+
+        return $seen;
     }
 }

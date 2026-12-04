@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Storefront\Framework\Routing;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
@@ -33,21 +34,12 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
         );
     }
 
-    public function testInvalidateIsCalledForSalesChannelWrittenEvent(): void
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('maintenanceAccessChangeProvider')]
+    public function testPurgesTheMaintenanceTagWhenMaintenanceAccessChanges(array $payload, string $operation): void
     {
-        $context = Context::createDefaultContext();
-        $event = new EntityWrittenContainerEvent(
-            $context,
-            new NestedEventCollection([
-                new EntityWrittenEvent(
-                    SalesChannelDefinition::ENTITY_NAME,
-                    [new EntityWriteResult('sales-channel-id', [], SalesChannelDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE)],
-                    $context
-                ),
-            ]),
-            []
-        );
-
         $cacheInvalidator = $this->createMock(CacheInvalidator::class);
         $cacheInvalidator->expects($this->once())->method('invalidate')->with(
             [
@@ -58,7 +50,31 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
             true,
         );
 
-        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($event);
+        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($this->createSalesChannelEvent($payload, $operation));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function maintenanceAccessChangeProvider(): iterable
+    {
+        yield 'toggling the maintenance mode' => [['maintenance' => true], EntityWriteResult::OPERATION_UPDATE];
+        yield 'changing the maintenance password' => [['maintenancePassword' => 'hash'], EntityWriteResult::OPERATION_UPDATE];
+        yield 'rotating the password generation' => [['maintenancePasswordGeneration' => 'generation'], EntityWriteResult::OPERATION_UPDATE];
+        yield 'deleting the sales channel' => [[], EntityWriteResult::OPERATION_DELETE];
+    }
+
+    public function testKeepsTheMaintenanceTagForUnrelatedSalesChannelChanges(): void
+    {
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())->method('invalidate')->with(
+            [CachedDomainLoader::CACHE_KEY, CachedDomainLoader::DOMAIN_COLLECTION_CACHE_KEY],
+            true,
+        );
+
+        (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate(
+            $this->createSalesChannelEvent(['name' => 'Renamed'], EntityWriteResult::OPERATION_UPDATE)
+        );
     }
 
     public function testInvalidateIsCalledForThemeSalesChannelWrittenEvent(): void
@@ -94,5 +110,25 @@ class CachedDomainLoaderInvalidatorTest extends TestCase
         $cacheInvalidator->expects($this->never())->method('invalidate');
 
         (new CachedDomainLoaderInvalidator($cacheInvalidator))->invalidate($event);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function createSalesChannelEvent(array $payload, string $operation): EntityWrittenContainerEvent
+    {
+        $context = Context::createDefaultContext();
+
+        return new EntityWrittenContainerEvent(
+            $context,
+            new NestedEventCollection([
+                new EntityWrittenEvent(
+                    SalesChannelDefinition::ENTITY_NAME,
+                    [new EntityWriteResult('sales-channel-id', $payload, SalesChannelDefinition::ENTITY_NAME, $operation)],
+                    $context
+                ),
+            ]),
+            []
+        );
     }
 }

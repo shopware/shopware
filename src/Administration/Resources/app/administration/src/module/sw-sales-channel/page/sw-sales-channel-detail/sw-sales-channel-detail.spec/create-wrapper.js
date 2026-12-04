@@ -170,6 +170,10 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
                 customFieldDataProviderService: {
                     getCustomFieldSets: mockGetCustomFieldSets,
                 },
+                salesChannelService: {
+                    getMaintenancePasswordStatus: () => Promise.resolve({ isSet: false }),
+                    saveMaintenancePassword: () => Promise.resolve(),
+                },
             },
             mocks: {
                 $route: {

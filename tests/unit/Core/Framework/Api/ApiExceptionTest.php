@@ -326,6 +326,15 @@ class ApiExceptionTest extends TestCase
         $exception = ApiException::salesChannelInMaintenanceMode();
 
         static::assertSame(ApiException::API_SALES_CHANNEL_MAINTENANCE_MODE, $exception->getErrorCode());
+        static::assertSame(503, $exception->getStatusCode());
+        static::assertSame(['passwordProtected' => false], $exception->getParameters());
+    }
+
+    public function testPasswordProtectedSalesChannelInMaintenanceMode(): void
+    {
+        $exception = ApiException::salesChannelInMaintenanceMode(passwordProtected: true);
+
+        static::assertSame(['passwordProtected' => true], $exception->getParameters());
     }
 
     public function testAdminApiSourceExpected(): void

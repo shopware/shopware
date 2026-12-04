@@ -43,6 +43,7 @@ export default {
         'valid-file-name',
         'access-key-changed',
         'domain-changed',
+        'update:maintenance-password',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
@@ -694,17 +695,21 @@ export default {
         },
 
         onToggleMaintenancePassword(isEnabled) {
-            this.maintenancePassword.isEnabled = isEnabled;
-            this.maintenancePassword.error = null;
-
-            if (!isEnabled) {
-                this.maintenancePassword.value = '';
-            }
+            this.$emit('update:maintenance-password', {
+                ...this.maintenancePassword,
+                isEnabled,
+                // a typed password is dropped, so enabling the protection again does not save it unseen
+                value: isEnabled ? this.maintenancePassword.value : '',
+                error: null,
+            });
         },
 
         onChangeMaintenancePassword(value) {
-            this.maintenancePassword.value = value ?? '';
-            this.maintenancePassword.error = null;
+            this.$emit('update:maintenance-password', {
+                ...this.maintenancePassword,
+                value: value ?? '',
+                error: null,
+            });
         },
 
         onGenerateKeys() {

@@ -789,13 +789,22 @@
             class="sw-sales-channel-detail-base__maintenance-password"
         >
             {% block sw_sales_channel_detail_base_maintenance_password_toggle %}
-            <mt-checkbox
-                :checked="maintenancePassword.isEnabled"
+            <mt-switch
+                :model-value="maintenancePassword.isEnabled"
                 name="sw-field--maintenancePassword-isEnabled"
                 :label="$t('sw-sales-channel.detail.maintenancePasswordEnabled')"
                 :disabled="!acl.can('sales_channel.editor') || undefined"
-                @update:checked="onToggleMaintenancePassword"
+                @update:model-value="onToggleMaintenancePassword"
             />
+            {% endblock %}
+
+            {% block sw_sales_channel_detail_base_maintenance_password_stored_hint %}
+            <p
+                v-if="maintenancePassword.isSet"
+                class="sw-sales-channel-detail-base__description-text sw-sales-channel-detail-base__maintenance-password-stored-hint"
+            >
+                {{ $t('sw-sales-channel.detail.maintenancePasswordStoredHint') }}
+            </p>
             {% endblock %}
 
             {% block sw_sales_channel_detail_base_maintenance_password_field %}

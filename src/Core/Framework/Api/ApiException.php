@@ -502,12 +502,13 @@ class ApiException extends HttpException
         );
     }
 
-    public static function salesChannelInMaintenanceMode(): self
+    public static function salesChannelInMaintenanceMode(bool $passwordProtected = false): self
     {
         return new self(
             Response::HTTP_SERVICE_UNAVAILABLE,
             self::API_SALES_CHANNEL_MAINTENANCE_MODE,
             'The sales channel is in maintenance mode.',
+            ['passwordProtected' => $passwordProtected],
         );
     }
 

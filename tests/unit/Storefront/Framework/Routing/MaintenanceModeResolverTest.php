@@ -9,7 +9,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\MaintenanceModeResolver as CoreMaintenanceModeResolver;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
+use Shopware\Core\System\SalesChannel\Maintenance\MaintenancePasswordService;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelMaintenancePasswordAccessSubscriber;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Framework\Routing\MaintenanceModeResolver;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -112,10 +116,14 @@ class MaintenanceModeResolverTest extends TestCase
         $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD, 'stored-password-hash');
         $request->attributes->set(SalesChannelRequest::ATTRIBUTE_SALES_CHANNEL_MAINTENANCE_PASSWORD_GENERATION, 'generation-id');
         $session = new Session(new MockArraySessionStorage());
-        $session->set('maintenance_access_sales-channel-id', 'stored-password-hash:generation-id');
+        $grant = new MaintenancePasswordService(StaticEntityRepository::of(SalesChannelCollection::class), 'app-secret');
+        $session->set(MaintenancePasswordService::getSessionKey('sales-channel-id'), $grant->createGrant('sales-channel-id', 'generation-id'));
         $request->setSession($session);
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addSubscriber(new SalesChannelMaintenancePasswordAccessSubscriber());
+        $eventDispatcher->addSubscriber(new SalesChannelMaintenancePasswordAccessSubscriber(
+            $grant,
+            static::createStub(SalesChannelContextPersister::class)
+        ));
 
         $resolver = new MaintenanceModeResolver($this->getRequestStack($request), new CoreMaintenanceModeResolver($eventDispatcher));
 

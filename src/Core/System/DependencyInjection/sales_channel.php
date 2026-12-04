@@ -40,6 +40,7 @@ use Shopware\Core\Framework\Gateway\Context\Command\Handler\RegisterCustomerComm
 use Shopware\Core\Framework\Gateway\Context\Command\Registry\ContextGatewayCommandRegistry;
 use Shopware\Core\Framework\Gateway\Context\SalesChannel\ContextGatewayRoute;
 use Shopware\Core\Framework\Log\ExceptionLogger;
+use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelAnalytics\SalesChannelAnalyticsDefinition;
@@ -88,10 +89,12 @@ use Shopware\Core\System\SalesChannel\File\SalesChannelFileCacheInvalidator;
 use Shopware\Core\System\SalesChannel\File\SalesChannelFileNotFoundSubscriber;
 use Shopware\Core\System\SalesChannel\File\SalesChannelFileRequestPathResolver;
 use Shopware\Core\System\SalesChannel\File\SalesChannelFileTemplateResolver;
+use Shopware\Core\System\SalesChannel\Maintenance\MaintenancePasswordService;
 use Shopware\Core\System\SalesChannel\ProductAssignment\Api\SalesChannelProductAssignmentController;
 use Shopware\Core\System\SalesChannel\ProductAssignment\SalesChannelProductAssigner;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextRoute;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
+use Shopware\Core\System\SalesChannel\SalesChannel\MaintenancePasswordRoute;
 use Shopware\Core\System\SalesChannel\SalesChannel\SalesChannelContextSwitcher;
 use Shopware\Core\System\SalesChannel\SalesChannel\StoreApiInfoController;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
@@ -120,7 +123,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(SalesChannelMaintenancePasswordController::class)
         ->public()
-        ->args([service('sales_channel.repository')])
+        ->args([service(MaintenancePasswordService::class)])
         ->call('setContainer', [service('service_container')]);
 
     $services->set(SalesChannelTranslationDefinition::class)
@@ -397,6 +400,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExtensionDispatcher::class),
         ]);
 
+    $services->set(MaintenancePasswordRoute::class)
+        ->public()
+        ->args([
+            service(MaintenancePasswordService::class),
+            service(SalesChannelContextPersister::class),
+            service(RateLimiter::class),
+            service(ExtensionDispatcher::class),
+        ]);
+
     $services->set(SalesChannelDefinitionInstanceRegistry::class)
         ->public()
         ->args([
@@ -562,7 +574,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SalesChannelMaintenancePasswordGenerationSubscriber::class)
         ->tag('kernel.event_subscriber');
 
+    $services->set(MaintenancePasswordService::class)
+        ->args([
+            service('sales_channel.repository'),
+            param('kernel.secret'),
+        ]);
+
     $services->set(SalesChannelMaintenancePasswordAccessSubscriber::class)
+        ->args([
+            service(MaintenancePasswordService::class),
+            service(SalesChannelContextPersister::class),
+        ])
         ->tag('kernel.event_subscriber');
 
     // Telemetry: shared sales_channel_type label resolver (cart calculation, order placed metrics)

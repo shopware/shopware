@@ -72,16 +72,13 @@ class McpListenStreamTest extends TestCase
 
     private static ?Kernel $listenKernel = null;
 
-    /**
-     * @var (\Closure(int): void)|null called with the number of each poll of an open stream
-     */
-    private static ?\Closure $onPoll = null;
+    private static ?PollReportingNotificationBus $bus = null;
 
     public static function tearDownAfterClass(): void
     {
         self::$listenKernel?->shutdown();
         self::$listenKernel = null;
-        self::$onPoll = null;
+        self::$bus = null;
     }
 
     protected function setUp(): void
@@ -130,8 +127,9 @@ class McpListenStreamTest extends TestCase
         $connection = $this->container()->get(Connection::class);
         $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
 
+        \assert(self::$bus !== null);
         $bumpedAt = null;
-        self::$onPoll = static function (int $poll) use ($connection, &$bumpedAt): void {
+        self::$bus->onPoll = static function (int $poll) use ($connection, &$bumpedAt): void {
             if ($poll !== self::BUMP_ON_POLL) {
                 return;
             }
@@ -152,7 +150,7 @@ class McpListenStreamTest extends TestCase
 
             $frames = self::sendAndTimeFrames($response);
         } finally {
-            self::$onPoll = null;
+            self::$bus->onPoll = null;
             $connection->executeStatement('DELETE FROM `mcp_list_version`');
             foreach ($saved as $row) {
                 $connection->insert('mcp_list_version', $row);
@@ -193,9 +191,10 @@ class McpListenStreamTest extends TestCase
         $listVersions = $container->get(McpListVersions::class);
         $cache = $container->get('cache.app');
         \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
+        self::$bus = new PollReportingNotificationBus(new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()));
 
         $container->set(McpServerController::class, new McpServerController(
-            self::server($container, 'mcp.server.admin.builder', self::reportPolls(new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()))),
+            self::server($container, 'mcp.server.admin.builder', self::$bus),
             $container->get(McpHttpTransportFactory::class),
             $container->get(McpRateLimiter::class),
             $container->get(McpSessionIdValidator::class),
@@ -245,47 +244,6 @@ class McpListenStreamTest extends TestCase
         }
 
         return $builder->build();
-    }
-
-    private static function reportPolls(NotificationBusInterface $bus): NotificationBusInterface
-    {
-        $report = static function (int $poll): void {
-            if (self::$onPoll !== null) {
-                (self::$onPoll)($poll);
-            }
-        };
-
-        return new class($bus, $report) implements NotificationBusInterface {
-            private int $polls = 0;
-
-            /**
-             * @param \Closure(int): void $report
-             */
-            public function __construct(
-                private readonly NotificationBusInterface $bus,
-                private readonly \Closure $report,
-            ) {
-            }
-
-            public function publish(Notification $notification): void
-            {
-                $this->bus->publish($notification);
-            }
-
-            public function cursor(): int
-            {
-                $this->polls = 0;
-
-                return $this->bus->cursor();
-            }
-
-            public function since(int $cursor): array
-            {
-                ($this->report)(++$this->polls);
-
-                return $this->bus->since($cursor);
-            }
-        };
     }
 
     /**
@@ -402,5 +360,44 @@ class McpListenStreamTest extends TestCase
         \assert($container instanceof ContainerInterface);
 
         return $container;
+    }
+}
+
+/**
+ * @internal
+ */
+final class PollReportingNotificationBus implements NotificationBusInterface
+{
+    /**
+     * @var (\Closure(int): void)|null called with the number of each poll of an open stream
+     */
+    public ?\Closure $onPoll = null;
+
+    private int $polls = 0;
+
+    public function __construct(private readonly NotificationBusInterface $bus)
+    {
+    }
+
+    public function publish(Notification $notification): void
+    {
+        $this->bus->publish($notification);
+    }
+
+    public function cursor(): int
+    {
+        $this->polls = 0;
+
+        return $this->bus->cursor();
+    }
+
+    public function since(int $cursor): array
+    {
+        ++$this->polls;
+        if ($this->onPoll !== null) {
+            ($this->onPoll)($this->polls);
+        }
+
+        return $this->bus->since($cursor);
     }
 }

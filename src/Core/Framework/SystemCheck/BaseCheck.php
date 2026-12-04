@@ -8,7 +8,7 @@ use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
 
 #[Package('framework')]
-abstract class BaseCheck
+abstract class BaseCheck implements \JsonSerializable
 {
     abstract public function run(): Result;
 
@@ -22,6 +22,18 @@ abstract class BaseCheck
     public function ttl(): int
     {
         return 3600;
+    }
+
+    /**
+     * @return array{name: string, category: string, ttl: int}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'name' => $this->name(),
+            'category' => $this->category()->name,
+            'ttl' => $this->ttl(),
+        ];
     }
 
     public function allowedToRunIn(SystemCheckExecutionContext $context): bool

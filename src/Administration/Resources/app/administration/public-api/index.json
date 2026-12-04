@@ -17335,6 +17335,14 @@
             "file": "core/service/api/system-config.api.service",
             "visibility": "public"
         },
+        "systemHealthApiService": {
+            "file": "module/sw-settings-system-health/service/system-health.api.service",
+            "visibility": "private"
+        },
+        "systemHealthCheckRegistry": {
+            "file": "module/sw-settings-system-health/service/system-health-check-registry",
+            "visibility": "private"
+        },
         "tagApiService": {
             "file": "core/service/api/tag.api.service",
             "visibility": "public"

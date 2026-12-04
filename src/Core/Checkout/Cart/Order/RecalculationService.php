@@ -285,12 +285,14 @@ class RecalculationService
         $orderData['id'] = $order->getId();
         $orderData['stateId'] = $order->getStateId();
 
-        /** @var array<array{id?: string}> $deliveries */
-        $deliveries = $orderData['deliveries'] ?? [];
-        $existingDeliveryIds = $order->getDeliveries()?->getKeys() ?? [];
-        foreach ($deliveries as $index => $delivery) {
-            if (\in_array($delivery['id'] ?? null, $existingDeliveryIds, true)) {
-                unset($orderData['deliveries'][$index]['stateId']);
+        if (!Feature::isActive('v6.8.0.0')) {
+            /** @var array<array{id?: string}> $deliveries */
+            $deliveries = $orderData['deliveries'] ?? [];
+            $existingDeliveryIds = $order->getDeliveries()?->getKeys() ?? [];
+            foreach ($deliveries as $index => $delivery) {
+                if (\in_array($delivery['id'] ?? null, $existingDeliveryIds, true)) {
+                    unset($orderData['deliveries'][$index]['stateId']);
+                }
             }
         }
 

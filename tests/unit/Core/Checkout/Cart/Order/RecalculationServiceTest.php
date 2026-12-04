@@ -200,6 +200,7 @@ class RecalculationServiceTest extends TestCase
         $recalculationService->recalculate($orderEntity->getId(), $this->context);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testRecalculationWritesTheStateOnlyOfTheDeliveriesItCreates(): void
     {
         $primaryShipment = $this->orderDeliveryEntity(10);

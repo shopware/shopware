@@ -125,13 +125,24 @@ class DeliveryTransformerTest extends TestCase
                 'shippingCosts' => $delivery->getShippingCosts(),
                 'payload' => [],
                 'positions' => [],
-                'stateId' => $stateId,
                 'shippingDateEarliest' => $delivery->getDeliveryDate()->getEarliest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 'shippingDateLatest' => $delivery->getDeliveryDate()->getLatest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                 'position' => 1,
             ],
             $result[0]
         );
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testTransformWritesTheInitialStateOfAnExistingDeliveryWithoutTheMajorFlag(): void
+    {
+        $delivery = $this->createCart()->getDeliveries()->first();
+        static::assertInstanceOf(Delivery::class, $delivery);
+        $delivery->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct('deliveryId'));
+
+        $result = DeliveryTransformer::transform($delivery, [], 'initial-state-id', Context::createDefaultContext());
+
+        static::assertSame('initial-state-id', $result['stateId'] ?? null);
     }
 
     public function testTransformCollectionWithOriginalAddresses(): void

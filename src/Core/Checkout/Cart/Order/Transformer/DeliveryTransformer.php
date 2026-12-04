@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Cart\Order\PositionStruct;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 
@@ -33,7 +34,7 @@ use Shopware\Core\Framework\Struct\Struct;
  *         orderLineItemId: string,
  *         orderLineItemVersionId: string
  *     }>,
- *     stateId: string,
+ *     stateId?: string,
  *     position?: int
  * }
  */
@@ -102,9 +103,10 @@ class DeliveryTransformer
         )?->getId();
 
         $originalPosition = $delivery->getExtensionOfType(OrderConverter::ORIGINAL_POSITION, PositionStruct::class)?->getPosition();
+        $originalId = self::getId($delivery);
 
         $deliveryData = [
-            'id' => self::getId($delivery),
+            'id' => $originalId,
             'identifier' => $delivery->getIdentifier(),
             'shippingDateEarliest' => $delivery->getDeliveryDate()->getEarliest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
             'shippingDateLatest' => $delivery->getDeliveryDate()->getLatest()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
@@ -113,9 +115,13 @@ class DeliveryTransformer
             'shippingCosts' => $delivery->getShippingCosts(),
             'payload' => $delivery->getPayload(),
             'positions' => [],
-            'stateId' => $stateId,
+            'stateId' => $originalId === null ? $stateId : null,
             'position' => $originalPosition,
         ];
+
+        if (!Feature::isActive('v6.8.0.0')) {
+            $deliveryData['stateId'] = $stateId;
+        }
 
         if ($originalAddressId !== null && $originalAddressVersionId !== null) {
             $deliveryData['shippingOrderAddressId'] = $originalAddressId;

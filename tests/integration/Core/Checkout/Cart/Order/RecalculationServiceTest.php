@@ -18,7 +18,7 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
-use Shopware\Core\Checkout\Cart\Order\IdStruct;
+use Shopware\Core\Checkout\Cart\Order\OrderConversionContext;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
 use Shopware\Core\Checkout\Cart\Order\RecalculationService;
@@ -1055,7 +1055,6 @@ class RecalculationServiceTest extends TestCase
                 new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
                 $id
             );
-            $split->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct($id));
 
             return $split;
         };
@@ -1069,7 +1068,7 @@ class RecalculationServiceTest extends TestCase
             $split($firstPosition, 1.0, $cheapId),
             $split($secondPosition, 10.0, $expensiveId),
         ]));
-        $orderId = $this->persistCart($cart)['orderId'];
+        $orderId = $this->persistCartWithIdentifiersAsDeliveryIds($cart);
 
         $versionContext = $this->context->createWithVersionId($this->createVersionedOrder($orderId));
         static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
@@ -1098,20 +1097,18 @@ class RecalculationServiceTest extends TestCase
         foreach (array_values($delivery->getPositions()->getElements()) as $index => $position) {
             $id = Uuid::randomHex();
             $shippingCosts = 10.0 * ($index + 1);
-            $shipment = new Delivery(
+            $shipments->add(new Delivery(
                 new DeliveryPositionCollection([$position]),
                 $delivery->getDeliveryDate(),
                 $delivery->getShippingMethod(),
                 $delivery->getLocation(),
                 new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
                 $id
-            );
-            $shipment->addExtension(OrderConverter::ORIGINAL_ID, new IdStruct($id));
-            $shipments->add($shipment);
+            ));
             $shipmentIds[] = $id;
         }
         $cart->setDeliveries($shipments);
-        $orderId = $this->persistCart($cart)['orderId'];
+        $orderId = $this->persistCartWithIdentifiersAsDeliveryIds($cart);
 
         $expectedStates = [
             $shipmentIds[0] => OrderDeliveryStates::STATE_PARTIALLY_SHIPPED,
@@ -2092,6 +2089,23 @@ class RecalculationServiceTest extends TestCase
             'orderDateTime' => $order->getOrderDateTime(),
             'stateId' => $order->getStateId(),
         ];
+    }
+
+    private function persistCartWithIdentifiersAsDeliveryIds(Cart $cart): string
+    {
+        $order = static::getContainer()->get(OrderConverter::class)->convertToOrder($cart, $this->salesChannelContext, new OrderConversionContext());
+
+        /** @var list<array{identifier: string}> $deliveries */
+        $deliveries = $order['deliveries'];
+        $order['deliveries'] = array_map(static fn (array $delivery): array => [...$delivery, 'id' => $delivery['identifier']], $deliveries);
+        $order['primaryOrderDeliveryId'] = $deliveries[0]['identifier'];
+
+        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->create([$order], $context));
+
+        $orderId = $order['id'];
+        static::assertIsString($orderId);
+
+        return $orderId;
     }
 
     private function fetchOrderWithTransactions(string $orderId, Context $context): OrderEntity

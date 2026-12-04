@@ -1168,7 +1168,7 @@ export default {
 
         async onConfirmLayoutSetAsDefault() {
             let configKey = 'category_cms_page';
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 configKey = 'product_cms_page';
             }
 

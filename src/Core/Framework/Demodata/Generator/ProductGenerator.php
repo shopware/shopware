@@ -162,7 +162,9 @@ class ProductGenerator implements DemodataGeneratorInterface
      */
     private function buildCombinations(array $properties): array
     {
-        $properties = $this->faker->randomElements($properties, random_int(min(\count($properties), 1), min(\count($properties), 4)));
+        $propertyCount = \count($properties);
+        $selectedCount = $propertyCount === 0 ? 0 : random_int(1, min($propertyCount, 4));
+        $properties = $this->faker->randomElements($properties, $selectedCount);
 
         $mapped = [];
         // reduce permutation count

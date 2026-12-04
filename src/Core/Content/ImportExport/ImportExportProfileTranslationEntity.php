@@ -18,7 +18,7 @@ class ImportExportProfileTranslationEntity extends TranslationEntity
 
     protected ?string $label = null;
 
-    protected ImportExportProfileEntity $importExportProfile;
+    protected ?ImportExportProfileEntity $importExportProfile = null;
 
     public function __construct()
     {
@@ -45,7 +45,7 @@ class ImportExportProfileTranslationEntity extends TranslationEntity
         $this->label = $label;
     }
 
-    public function getImportExportProfile(): ImportExportProfileEntity
+    public function getImportExportProfile(): ?ImportExportProfileEntity
     {
         return $this->importExportProfile;
     }

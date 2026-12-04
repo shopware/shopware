@@ -8,7 +8,7 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollect
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlist\CustomerWishlistCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -197,7 +197,7 @@ class SalesChannelEntityTest extends TestCase
         $numberRangeSalesChannels = new NumberRangeSalesChannelCollection();
         $footerCategory = new CategoryEntity();
         $serviceCategory = new CategoryEntity();
-        $documentBaseConfigSalesChannels = new DocumentBaseConfigDefinition();
+        $documentBaseConfigSalesChannels = new DocumentBaseConfigSalesChannelCollection();
         $productReviews = new ProductReviewCollection();
         $seoUrls = new SeoUrlCollection();
         $seoUrlTemplates = new SeoUrlTemplateCollection();

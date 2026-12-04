@@ -102,13 +102,6 @@ parameters:
             message: '#Access to protected property *#'
             path: src/*/*Hydrator.php
 
-        - # Exception is thrown in trait
-            message: '#Expected domain exception class Shopware\\Core\\.*, got Shopware\\Core\\Framework\\FrameworkException#'
-            identifier: shopware.domainException
-            paths:
-                - src/Core/Checkout/Cart/Error/Error.php
-                - src/Core/Content/ProductExport/Error/Error.php
-
         # Internal deprecations of Shopware are handled in other places
         - '#deprecated.*(class|interface) Shopware\\#'
 

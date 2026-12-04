@@ -12,8 +12,10 @@ use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
+use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -57,10 +59,22 @@ class AccountOrderControllerTest extends TestCase
      */
     private EntityRepository $salesChannelRepository;
 
+    /**
+     * @var EntityRepository<OrderCollection>
+     */
+    private EntityRepository $orderRepository;
+
+    /**
+     * @var EntityRepository<ProductCollection>
+     */
+    private EntityRepository $productRepository;
+
     protected function setUp(): void
     {
         $this->addCountriesToSalesChannel();
         $this->salesChannelRepository = static::getContainer()->get('sales_channel.repository');
+        $this->orderRepository = static::getContainer()->get('order.repository');
+        $this->productRepository = static::getContainer()->get('product.repository');
     }
 
     /**
@@ -95,8 +109,7 @@ class AccountOrderControllerTest extends TestCase
         $orderData[0]['lineItems'][0]['identifier'] = $productId;
         $orderData[0]['lineItems'][0]['productId'] = $productId;
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
 
         $renderEvent = null;
         EventHookDispatcher::fromContainer(static::getContainer())->on(
@@ -165,8 +178,7 @@ class AccountOrderControllerTest extends TestCase
         $orderData[0]['lineItems'][0]['identifier'] = $productId;
         $orderData[0]['lineItems'][0]['productId'] = $productId;
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
 
         $browser->followRedirects();
 
@@ -227,8 +239,7 @@ class AccountOrderControllerTest extends TestCase
         $orderData[0]['lineItems'][0]['identifier'] = $productId;
         $orderData[0]['lineItems'][0]['productId'] = $productId;
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
 
         // Change default SalesChannel ShippingMethod to another than the ordered one
         $orderShippingMethodId = $orderData[0]['deliveries'][0]['shippingMethodId'];
@@ -325,8 +336,7 @@ class AccountOrderControllerTest extends TestCase
         $orderData[0]['orderCustomer']['customer']['id'] = $customer->getId();
         $orderData[0]['orderCustomer']['customer']['guest'] = false;
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
 
         $browser = $this->login($customer->getEmail());
 
@@ -363,8 +373,8 @@ class AccountOrderControllerTest extends TestCase
         $completedOrderData[0]['deepLinkCode'] = Uuid::randomHex();
         $completedOrderData[0]['stateId'] = $this->getStateMachineState(OrderStates::STATE_MACHINE, OrderStates::STATE_COMPLETED);
 
-        static::getContainer()->get('order.repository')->create([$openOrderData[0]], $context);
-        static::getContainer()->get('order.repository')->create([$completedOrderData[0]], $context);
+        $this->orderRepository->create([$openOrderData[0]], $context);
+        $this->orderRepository->create([$completedOrderData[0]], $context);
 
         static::getContainer()->get(SystemConfigService::class)->set('core.cart.enableOrderRefunds', true);
 
@@ -399,8 +409,8 @@ class AccountOrderControllerTest extends TestCase
         $completedOrderData[0]['deepLinkCode'] = Uuid::randomHex();
         $completedOrderData[0]['stateId'] = $this->getStateMachineState(OrderStates::STATE_MACHINE, OrderStates::STATE_COMPLETED);
 
-        static::getContainer()->get('order.repository')->create([$openOrderData[0]], $context);
-        static::getContainer()->get('order.repository')->create([$completedOrderData[0]], $context);
+        $this->orderRepository->create([$openOrderData[0]], $context);
+        $this->orderRepository->create([$completedOrderData[0]], $context);
 
         static::getContainer()->get(SystemConfigService::class)->set('core.cart.enableOrderRefunds', true);
 
@@ -488,8 +498,7 @@ class AccountOrderControllerTest extends TestCase
         static::assertNotNull($salesChannel);
         $orderData[0]['salesChannelId'] = $salesChannel->getId();
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
         $browser = $this->login($customer->getEmail());
         $browser->request(
             'GET',
@@ -524,8 +533,7 @@ class AccountOrderControllerTest extends TestCase
         static::assertNotNull($salesChannel);
         $orderData[0]['salesChannelId'] = $salesChannel->getId();
 
-        $orderRepo = static::getContainer()->get('order.repository');
-        $orderRepo->create($orderData, $context);
+        $this->orderRepository->create($orderData, $context);
 
         $browser = $this->login($customer->getEmail());
         $url = '/account/order/edit/' . $orderData[0]['id'];
@@ -554,7 +562,7 @@ class AccountOrderControllerTest extends TestCase
         $orderData[0]['orderCustomer']['customer']['guest'] = false;
         $orderData[0]['salesChannelId'] = $this->getStorefrontSalesChannelId($context);
 
-        static::getContainer()->get('order.repository')->create([$orderData[0]], $context);
+        $this->orderRepository->create([$orderData[0]], $context);
 
         // Malformed tracking URL: a stray "%" that is not a valid sprintf specifier
         static::getContainer()->get('shipping_method.repository')->update([
@@ -590,10 +598,10 @@ class AccountOrderControllerTest extends TestCase
             $deletedProductId => 'Deleted product',
         ]);
 
-        static::getContainer()->get('product.repository')->update([
+        $this->productRepository->update([
             ['id' => $deactivatedProductId, 'active' => false],
         ], $context);
-        static::getContainer()->get('product.repository')->delete([
+        $this->productRepository->delete([
             ['id' => $deletedProductId],
         ], $context);
 
@@ -629,7 +637,7 @@ class AccountOrderControllerTest extends TestCase
             $deactivatedProductId => 'Deactivated product',
         ]);
 
-        static::getContainer()->get('product.repository')->update([
+        $this->productRepository->update([
             ['id' => $deactivatedProductId, 'active' => false],
         ], $context);
 
@@ -680,7 +688,7 @@ class AccountOrderControllerTest extends TestCase
             $partlyAvailableProductId => 'Second product',
         ]);
 
-        static::getContainer()->get('product.repository')->update([
+        $this->productRepository->update([
             ['id' => $unavailableProductId, 'active' => false],
             ['id' => $goneProductId, 'active' => false],
         ], $context);
@@ -716,7 +724,7 @@ class AccountOrderControllerTest extends TestCase
             $deactivatedProductId => 'Deactivated product',
         ]);
 
-        static::getContainer()->get('product.repository')->update([
+        $this->productRepository->update([
             ['id' => $deactivatedProductId, 'active' => false],
         ], $context);
 
@@ -759,8 +767,13 @@ class AccountOrderControllerTest extends TestCase
     /**
      * @param array<string, string> $products product id => label
      */
-    private function createOrderWithProducts(Context $context, CustomerEntity $customer, string $salesChannelId, array $products, string $type = LineItem::PRODUCT_LINE_ITEM_TYPE): string
-    {
+    private function createOrderWithProducts(
+        Context $context,
+        CustomerEntity $customer,
+        string $salesChannelId,
+        array $products,
+        string $type = LineItem::PRODUCT_LINE_ITEM_TYPE
+    ): string {
         $orderId = Uuid::randomHex();
         $orderData = $this->getOrderData($orderId, $context);
         $orderData[0]['orderCustomer']['customer']['id'] = $customer->getId();
@@ -791,7 +804,7 @@ class AccountOrderControllerTest extends TestCase
 
         $orderData[0]['lineItems'] = $lineItems;
 
-        static::getContainer()->get('order.repository')->create([$orderData[0]], $context);
+        $this->orderRepository->create([$orderData[0]], $context);
 
         return $orderId;
     }
@@ -854,8 +867,11 @@ class AccountOrderControllerTest extends TestCase
         return $customer;
     }
 
-    private function createProduct(Context $context, string $name = 'Test Product', ?string $salesChannelId = null): string
-    {
+    private function createProduct(
+        Context $context,
+        string $name = 'Test Product',
+        ?string $salesChannelId = null
+    ): string {
         $productId = Uuid::randomHex();
 
         $productNumber = Uuid::randomHex();
@@ -872,7 +888,7 @@ class AccountOrderControllerTest extends TestCase
                 ['salesChannelId' => $salesChannelId ?? TestDefaults::SALES_CHANNEL, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
             ],
         ];
-        static::getContainer()->get('product.repository')->create([$data], $context);
+        $this->productRepository->create([$data], $context);
 
         return $productId;
     }
@@ -897,8 +913,12 @@ class AccountOrderControllerTest extends TestCase
         return $paymentMethodId;
     }
 
-    private function createOrderWithTransaction(Context $context, CustomerEntity $customer, string $salesChannelId, string $paymentMethodId): string
-    {
+    private function createOrderWithTransaction(
+        Context $context,
+        CustomerEntity $customer,
+        string $salesChannelId,
+        string $paymentMethodId
+    ): string {
         $orderId = Uuid::randomHex();
         $transactionId = Uuid::randomHex();
 
@@ -916,7 +936,7 @@ class AccountOrderControllerTest extends TestCase
             ],
         ];
 
-        static::getContainer()->get('order.repository')->create([$orderData[0]], $context);
+        $this->orderRepository->create([$orderData[0]], $context);
 
         return $orderId;
     }

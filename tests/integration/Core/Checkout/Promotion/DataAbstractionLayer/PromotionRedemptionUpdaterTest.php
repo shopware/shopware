@@ -92,13 +92,12 @@ class PromotionRedemptionUpdaterTest extends TestCase
         $criteria = new Criteria([$this->ids->get('order')]);
         $criteria->addAssociation('lineItems');
 
-        /** @var OrderEntity|null $order */
         $order = static::getContainer()
             ->get('order.repository')
             ->search($criteria, $this->salesChannelContext->getContext())->getEntities()
             ->first();
 
-        static::assertNotNull($order);
+        static::assertInstanceOf(OrderEntity::class, $order);
 
         $dispatcher = static::getContainer()->get('event_dispatcher');
 
@@ -121,13 +120,12 @@ class PromotionRedemptionUpdaterTest extends TestCase
         $criteria = new Criteria([$this->ids->create('order')]);
         $criteria->addAssociation('lineItems');
 
-        /** @var OrderEntity|null $order */
         $order = static::getContainer()
             ->get('order.repository')
             ->search($criteria, Context::createDefaultContext())->getEntities()
             ->first();
 
-        static::assertNotNull($order);
+        static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItems = $order->getLineItems();
 

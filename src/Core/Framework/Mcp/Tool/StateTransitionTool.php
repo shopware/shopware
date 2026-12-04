@@ -141,7 +141,7 @@ class StateTransitionTool extends McpToolResponse
         }
 
         if (!$this->registry->has($entity)) {
-            return \sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity);
+            return McpUnknownEntity::message($entity, McpUnknownEntity::suggest($this->registry, $entity));
         }
 
         $stateFields = [];

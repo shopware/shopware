@@ -252,6 +252,7 @@ class StateTransitionToolTest extends TestCase
         yield 'a state field that is no string' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel', 'stateField' => 5]], 'required strings'];
         yield 'an id that is no uuid' => [[['entity' => 'mcp_one_state', 'id' => 'abc', 'action' => 'cancel']], '"id" "abc" is not a valid id'];
         yield 'an unknown entity' => [[['entity' => 'nope', 'id' => $id, 'action' => 'cancel']], 'Entity "nope" not found'];
+        yield 'an unknown entity close to a known one' => [[['entity' => 'mcp_one_states', 'id' => $id, 'action' => 'cancel']], 'Entity "mcp_one_states" not found. Did you mean "mcp_one_state"?'];
         yield 'an entity without a state machine' => [[['entity' => 'mcp_no_state', 'id' => $id, 'action' => 'cancel']], 'Entity "mcp_no_state" has no state machine'];
         yield 'a state field the entity does not have' => [[['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel', 'stateField' => 'other']], 'has no state field "other", its state fields are: stateId'];
         yield 'every wrong record is listed' => [[['entity' => 'nope', 'id' => $id, 'action' => 'cancel'], ['entity' => 'mcp_one_state', 'id' => 'abc', 'action' => 'cancel']], 'transitions[0]: Entity "nope" not found. Use the shopware://entities resource for available entity names. transitions[1]'];
@@ -309,6 +310,7 @@ class StateTransitionToolTest extends TestCase
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturnCallback(static fn (string $name): bool => \in_array($name, ['mcp_one_state', 'mcp_two_states', 'mcp_no_state'], true));
+        $registry->method('getDefinitions')->willReturn([new McpOneStateDefinition(), new McpTwoStatesDefinition(), new McpNoStateDefinition()]);
         $registry->method('getByEntityName')->willReturnCallback(static function (string $name): EntityDefinition {
             $definition = match ($name) {
                 'mcp_one_state' => new McpOneStateDefinition(),

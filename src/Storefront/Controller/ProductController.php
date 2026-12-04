@@ -77,7 +77,6 @@ class ProductController extends StorefrontController
                 [
                     'page' => $page,
                     'contentPage' => $contentPage,
-                    'isNewContentStructure' => true,
                     'redirectTo' => ProductPageSeoUrlRoute::ROUTE_NAME,
                 ]
             );

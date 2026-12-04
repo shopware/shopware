@@ -8,6 +8,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\ConfigurableFilesystemCache;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -44,7 +45,7 @@ class TemplateFinderTest extends TestCase
             $this->twig,
             $this->loader,
             '',
-            $this->hierarchyBuilder,
+            new CurrentNamespaceHierarchy($this->hierarchyBuilder, $this->templateScopeDetector),
             $this->templateScopeDetector
         );
     }

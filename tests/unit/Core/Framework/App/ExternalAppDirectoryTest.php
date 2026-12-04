@@ -46,7 +46,7 @@ class ExternalAppDirectoryTest extends TestCase
 
         static::assertArrayHasKey('SwagApp', $apps);
         static::assertSame($appDirectory . '/SwagApp.zip', $apps['SwagApp']->getPath());
-        static::assertSame(ExternalStorage::name(), $apps['SwagApp']->getSourceType());
+        static::assertSame(ExternalStorage::getName(), $apps['SwagApp']->getSourceType());
     }
 
     public function testLoadSupportsLegacyLayout(): void
@@ -101,7 +101,7 @@ class ExternalAppDirectoryTest extends TestCase
      */
     public static function supportedSourceTypes(): \Generator
     {
-        yield 'external storage' => [ExternalStorage::name()];
+        yield 'external storage' => [ExternalStorage::getName()];
         yield 'legacy private app' => [ExternalStorage::LEGACY_SOURCE_TYPE];
     }
 
@@ -110,7 +110,7 @@ class ExternalAppDirectoryTest extends TestCase
         $storage = new Filesystem(new InMemoryFilesystemAdapter());
         $storage->createDirectory('private-apps/SwagApp/old');
         $manifest = AppFixture::createManifest('SwagApp');
-        $manifest->setSourceType(ExternalStorage::name());
+        $manifest->setSourceType(ExternalStorage::getName());
         $manifest->setPath('private-apps/SwagApp/SwagApp.zip');
 
         $this->createDirectory($storage)->prune($manifest);

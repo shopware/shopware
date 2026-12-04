@@ -22,7 +22,7 @@ class LocalTest extends TestCase
     public function testName(): void
     {
         $source = new Local('/');
-        static::assertSame('local', $source->name());
+        static::assertSame('local', $source->getName());
     }
 
     public function testSupportsExistingAppWithLocalType(): void
@@ -110,7 +110,7 @@ class LocalTest extends TestCase
         $app = $appFactory($this);
 
         $source = new Local('/root');
-        $fs = $source->filesystem($app);
+        $fs = $source->getFilesystem($app);
 
         static::assertSame('/root/path', $fs->location);
     }

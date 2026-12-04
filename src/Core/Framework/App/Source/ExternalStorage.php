@@ -34,17 +34,17 @@ class ExternalStorage implements Source
     ) {
     }
 
-    public static function name(): string
+    public static function getName(): string
     {
         return 'external-storage';
     }
 
     public function supports(Manifest|AppEntity $app): bool
     {
-        return \in_array($app->getSourceType(), [self::name(), self::LEGACY_SOURCE_TYPE], true);
+        return \in_array($app->getSourceType(), [self::getName(), self::LEGACY_SOURCE_TYPE], true);
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         $version = $app instanceof Manifest ? $app->getMetadata()->getVersion() : $app->getVersion();
         $name = $app instanceof Manifest ? $app->getMetadata()->getName() : $app->getName();

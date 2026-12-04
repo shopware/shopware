@@ -30,21 +30,21 @@ class ExternalStorageTest extends TestCase
     {
         $source = $this->createSource(static::createStub(FilesystemOperator::class));
 
-        static::assertSame(ExternalStorage::name(), $source->name());
+        static::assertSame(ExternalStorage::getName(), $source->getName());
 
         $app = new AppEntity();
         $app->setId(Uuid::randomHex());
 
         static::assertFalse($source->supports($app));
 
-        $app->setSourceType(ExternalStorage::name());
+        $app->setSourceType(ExternalStorage::getName());
         static::assertTrue($source->supports($app));
 
         $app->setSourceType(ExternalStorage::LEGACY_SOURCE_TYPE);
         static::assertTrue($source->supports($app));
 
         $manifest = static::createStub(Manifest::class);
-        $manifest->method('getSourceType')->willReturn(ExternalStorage::name());
+        $manifest->method('getSourceType')->willReturn(ExternalStorage::getName());
         static::assertTrue($source->supports($manifest));
     }
 
@@ -71,9 +71,9 @@ class ExternalStorageTest extends TestCase
         $app->setName('TestApp');
         $app->setVersion('1.0.0');
         $app->setPath($path);
-        $app->setSourceType(ExternalStorage::name());
+        $app->setSourceType(ExternalStorage::getName());
 
-        $filesystem = $this->createSource($storage, $downloader, $extractor)->filesystem($app);
+        $filesystem = $this->createSource($storage, $downloader, $extractor)->getFilesystem($app);
 
         static::assertSame(Path::join($expectedDirectory, 'TestApp'), $filesystem->location);
     }

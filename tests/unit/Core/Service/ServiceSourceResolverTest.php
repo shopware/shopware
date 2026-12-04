@@ -77,7 +77,7 @@ class ServiceSourceResolverTest extends TestCase
             static::createStub(Filesystem::class),
             new NullLogger()
         );
-        static::assertSame('service', $source->name());
+        static::assertSame('service', $source->getName());
     }
 
     public function testSupportsOnlyConsidersServiceTypes(): void
@@ -192,7 +192,7 @@ class ServiceSourceResolverTest extends TestCase
         $app->setName('TestService');
         $app->setSourceType('service');
 
-        $result = $source->filesystem($app);
+        $result = $source->getFilesystem($app);
 
         static::assertSame('/tmp/test/TestService', $result->location);
     }
@@ -235,7 +235,7 @@ class ServiceSourceResolverTest extends TestCase
             'requirements' => ['service_consent'],
         ]);
 
-        $result = $source->filesystem($app);
+        $result = $source->getFilesystem($app);
 
         static::assertSame('/tmp/test/TestService', $result->location);
     }
@@ -290,7 +290,7 @@ class ServiceSourceResolverTest extends TestCase
 
         $source = new ServiceSourceResolver($client, $temporaryDirectoryFactory, $appExtractor, $filesystem, new NullLogger());
 
-        $result = $source->filesystem($manifest);
+        $result = $source->getFilesystem($manifest);
 
         static::assertSame('/tmp/test/ManifestApp', $result->location);
     }
@@ -338,7 +338,7 @@ class ServiceSourceResolverTest extends TestCase
 
         $this->expectExceptionObject(AppException::cannotMountAppFilesystem('FailingService', ServiceException::cannotWriteAppToDestination('/tmp/test/FailingService', ServiceException::missingAppVersionInformation('version'))));
 
-        $source->filesystem($app);
+        $source->getFilesystem($app);
     }
 
     public function testDownloadVersionThrowsExceptionOnExtractorError(): void
@@ -392,7 +392,7 @@ class ServiceSourceResolverTest extends TestCase
 
         $this->expectExceptionObject(AppException::cannotMountAppFilesystem('FailingExtraction', new AppArchiveValidationFailure(400, 'INVALID', 'Invalid archive')));
 
-        $source->filesystem($app);
+        $source->getFilesystem($app);
     }
 
     public function testDownloadVersionThrowsExceptionOnFileWriteError(): void

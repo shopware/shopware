@@ -32,7 +32,7 @@ class RemoteZipTest extends TestCase
             static::createStub(AppDownloader::class),
             static::createStub(AppExtractor::class),
         );
-        static::assertSame('remote-zip', $source->name());
+        static::assertSame('remote-zip', $source->getName());
     }
 
     public function testSupportsExistingAppWithRemoteZipType(): void
@@ -106,7 +106,7 @@ class RemoteZipTest extends TestCase
             $fs
         );
 
-        $filesystem = $source->filesystem($app);
+        $filesystem = $source->getFilesystem($app);
 
         static::assertSame($dirFactory->path() . '/TestApp', $filesystem->location);
     }
@@ -183,7 +183,7 @@ class RemoteZipTest extends TestCase
             $fs
         );
 
-        $filesystem = $source->filesystem($app);
+        $filesystem = $source->getFilesystem($app);
 
         static::assertSame($dirFactory->path() . '/TestApp', $filesystem->location);
     }
@@ -217,6 +217,6 @@ class RemoteZipTest extends TestCase
             $fs
         );
 
-        $source->filesystem($app);
+        $source->getFilesystem($app);
     }
 }

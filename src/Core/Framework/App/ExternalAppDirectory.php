@@ -92,7 +92,7 @@ class ExternalAppDirectory implements AppDirectory
             }
 
             $manifest->setPath($app['path']);
-            $manifest->setSourceType(ExternalStorage::name());
+            $manifest->setSourceType(ExternalStorage::getName());
 
             $manifests[$manifest->getMetadata()->getName()] = $manifest;
         }
@@ -107,7 +107,7 @@ class ExternalAppDirectory implements AppDirectory
 
     public function prune(Manifest $manifest): void
     {
-        if (!\in_array($manifest->getSourceType(), [ExternalStorage::name(), ExternalStorage::LEGACY_SOURCE_TYPE], true)) {
+        if (!\in_array($manifest->getSourceType(), [ExternalStorage::getName(), ExternalStorage::LEGACY_SOURCE_TYPE], true)) {
             return;
         }
 

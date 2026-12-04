@@ -117,7 +117,7 @@ class SourceResolverTest extends TestCase
         $fs = new Filesystem('/');
         $sourceMock = $this->createMock(Source::class);
         $sourceMock->expects($this->once())
-            ->method('filesystem')
+            ->method('getFilesystem')
             ->with($app)
             ->willReturn($fs);
         $sourceMock->expects($this->once())
@@ -151,7 +151,7 @@ class SourceResolverTest extends TestCase
 
         $sourceMock = $this->createMock(Source::class);
         $sourceMock->expects($this->exactly(2))
-            ->method('filesystem')
+            ->method('getFilesystem')
             ->willReturnOnConsecutiveCalls($firstFs, $secondFs);
         $sourceMock->expects($this->exactly(2))
             ->method('supports')
@@ -175,7 +175,7 @@ class SourceResolverTest extends TestCase
         $fs = new Filesystem('/');
         $sourceMock = $this->createMock(Source::class);
         $sourceMock->expects($this->exactly(2))
-            ->method('filesystem')
+            ->method('getFilesystem')
             ->with($app)
             ->willReturn($fs);
         $sourceMock->expects($this->exactly(2))
@@ -260,7 +260,7 @@ class SourceResolverTest extends TestCase
 #[Package('framework')]
 class SupportingSource implements Source
 {
-    public static function name(): string
+    public static function getName(): string
     {
         return 'supporting-source';
     }
@@ -270,7 +270,7 @@ class SupportingSource implements Source
         return true;
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         return new Filesystem('/');
     }
@@ -286,7 +286,7 @@ class SupportingSource implements Source
 #[Package('framework')]
 class NonSupportingSource implements Source
 {
-    public static function name(): string
+    public static function getName(): string
     {
         return 'nonsupporting-source';
     }
@@ -296,7 +296,7 @@ class NonSupportingSource implements Source
         return false;
     }
 
-    public function filesystem(Manifest|AppEntity $app): Filesystem
+    public function getFilesystem(Manifest|AppEntity $app): Filesystem
     {
         return new Filesystem('/');
     }

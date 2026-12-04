@@ -18,24 +18,24 @@ readonly class Local implements Source
     {
     }
 
-    public static function name(): string
+    public static function getName(): string
     {
         return 'local';
     }
 
     public function supports(Manifest|AppEntity $app): bool
     {
-        if ($app->getSourceType() !== null && $app->getSourceType() !== self::name()) {
+        if ($app->getSourceType() !== null && $app->getSourceType() !== self::getName()) {
             return false;
         }
 
         return match (true) {
-            $app instanceof AppEntity => $app->getSourceType() === $this->name(),
+            $app instanceof AppEntity => $app->getSourceType() === $this->getName(),
             $app instanceof Manifest => is_dir(\dirname($app->getPath())),
         };
     }
 
-    public function filesystem(AppEntity|Manifest $app): Filesystem
+    public function getFilesystem(AppEntity|Manifest $app): Filesystem
     {
         return new Filesystem(
             match (true) {

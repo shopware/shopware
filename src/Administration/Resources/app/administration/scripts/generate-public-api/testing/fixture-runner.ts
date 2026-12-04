@@ -97,16 +97,20 @@ interface Parts {
     elementKinds: readonly string[];
 }
 
-/** The units a unit kind is about: `component` reads the outlines that start with `component`, and so on. */
-const OWNERS = [
-    'component',
-    'service',
-    'store',
-    'global',
-    'module',
-] as const;
+/**
+ * The units a unit kind is about, with the key of their entries in `index.json`: `component` reads the outlines
+ * that start with `component` and the entries below `components`, and so on.
+ */
+const OWNERS = {
+    component: 'components',
+    service: 'services',
+    store: 'stores',
+    global: 'globals',
+    module: 'modules',
+    snippets: 'snippetFiles',
+} as const;
 
-type Owner = (typeof OWNERS)[number];
+type Owner = keyof typeof OWNERS;
 
 interface UnitKind extends Parts {
     owner: Owner;
@@ -131,8 +135,9 @@ const BLOCK_CONTEXT = { reportSection: 'block-context', contractMember: 'blockCo
 /*
  * The block tree, its contract, the block structure and the findings on blocks are built in separate steps, and
  * so are the members of a component, their contract and the findings on them. A service, a store, an object of the
- * `Shopware` object and a module are built in two each: the unit with its registration, and its members. A part can only be listed once a case expects
- * it: the `mixins`, `provide` and `notes` sections of a report are covered by the specs instead.
+ * `Shopware` object, a module and a snippet folder are built in two each: the unit, and its members. A part can
+ * only be listed once a case expects it: the `mixins`, `provide` and `notes` sections of a report are covered by
+ * the specs instead.
  */
 const UNIT_KINDS: Record<string, UnitKind> = {
     'block-tree': {
@@ -299,6 +304,21 @@ const UNIT_KINDS: Record<string, UnitKind> = {
             'navigation',
         ],
     },
+    'snippet-units': {
+        ...NO_PARTS,
+        owner: 'snippets',
+        reportSections: ['snippets'],
+        indexKeys: [
+            'file',
+            'sources',
+        ],
+    },
+    'snippet-members': {
+        ...NO_PARTS,
+        owner: 'snippets',
+        reportSections: ['keys'],
+        elementKinds: ['snippet'],
+    },
 };
 
 // Without the line break before the closing fence, which would otherwise belong to whatever section comes last.
@@ -348,7 +368,7 @@ const REPORT_SECTION_SPLITS: Partial<Record<string, (section: string) => string[
 };
 
 function isOwner(name: string): name is Owner {
-    return (OWNERS as readonly string[]).includes(name);
+    return Object.hasOwn(OWNERS, name);
 }
 
 /** The sections of the report with the owner of the outline each one belongs to, whose header starts with its name. */
@@ -477,10 +497,10 @@ function contractMembers(contract: string, members: readonly string[]): string {
         .join('\n');
 }
 
-/** The entries of the owner stand in the index below its plural, `components` or `services`. */
+/** The entries of the owner stand in the index below its key in `OWNERS`. */
 function indexEntries(index: string, { owner, indexKeys: keys }: UnitKind): string {
     const registries = JSON.parse(index) as Partial<Record<string, Record<string, Record<string, unknown>>>>;
-    const entries = Object.entries(registries[`${owner}s`] ?? {})
+    const entries = Object.entries(registries[OWNERS[owner]] ?? {})
         .map(([name, entry]) => [
             name,
             Object.fromEntries(keys.filter((key) => Object.hasOwn(entry, key)).map((key) => [key, entry[key]])),

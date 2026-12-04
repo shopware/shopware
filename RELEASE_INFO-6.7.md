@@ -463,6 +463,15 @@ It lists the routes of the module with the names and paths they have in the rout
 A route or a navigation entry that is marked `@private` itself is left out, with the routes below such a route, while those of a `@private` module are listed.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### Snippet keys are part of the public API snapshot
+
+The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
+It lists the keys of the English snippets with their placeholders and the number of their plural forms, but not the texts.
+`public-api/index.json` lists the folders under `snippetFiles` and maps every key to the folders that define it under `snippets`.
+A snippet key has no comment for a `@deprecated` marker, so core announces the removal of a key in a `deprecated.json` beside the `en.json` of its folder, for example `{ "sw-order.detail.title": "@deprecated tag:v6.8.0 - Use {@link sw-order.detail.headline} instead." }`.
+The server does not load that file.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
 
 ### Stable JSON-LD identifiers

@@ -174,6 +174,26 @@ export type ModuleUnit = RegisteredUnit & {
 /**
  * @private
  *
+ * One snippet folder that the server loads, named by the folder that holds it: `app` for `src/app/snippet`,
+ * `sw-order` for `src/module/sw-order/snippet`. Its members are the keys of its English snippets. Plugin code
+ * uses a key without the folder, so the folder is no API of its own and is always public.
+ *
+ * - `folder`: the snippet folder below the Administration root.
+ * - `sources`: the files the keys come from, `en.json` and `en-GB.json`.
+ * - `file`: the path of its report below `public-api/`, without extension.
+ */
+export type SnippetUnit = UnitMembers & {
+    name: string;
+    folder: string;
+    sources: string[];
+    file: string;
+    visibility: 'public';
+    states: FlagStates;
+};
+
+/**
+ * @private
+ *
  * A block of a template that no registered component and no core override uses.
  */
 export interface UnusedBlock {
@@ -195,6 +215,7 @@ export interface Model {
     stores: StoreUnit[];
     globals: GlobalUnit[];
     modules: ModuleUnit[];
+    snippets: SnippetUnit[];
     droppedBlocks: DroppedBlock[];
     unusedBlocks: UnusedBlock[];
 }

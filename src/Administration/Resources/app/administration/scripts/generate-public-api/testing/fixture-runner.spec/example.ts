@@ -148,6 +148,19 @@ const MODULE_REPORT = [
     '',
 ].join('\n');
 
+const SNIPPET_REPORT = [
+    '# Snippet keys of src/module/sw-example/snippet',
+    '',
+    '```text',
+    'snippets sw-example',
+    '  source src/module/sw-example/snippet/en.json',
+    '',
+    'keys',
+    '  sw-example.list.productsCount  {count}  plural/2',
+    '```',
+    '',
+].join('\n');
+
 const INDEX = `${JSON.stringify(
     {
         components: {
@@ -164,6 +177,9 @@ const INDEX = `${JSON.stringify(
         },
         modules: {
             'sw-example': { file: 'module/sw-example/module', visibility: 'public' },
+        },
+        snippetFiles: {
+            'sw-example': { file: 'module/sw-example/snippet', sources: ['src/module/sw-example/snippet/en.json'] },
         },
         mixins: {},
     },
@@ -276,6 +292,15 @@ const MODULE_FINDINGS: Finding[] = [
 }));
 
 /** @private */
+export const SNIPPET_FINDING: Finding = {
+    group: 'Break',
+    rule: 'snippet_missing',
+    element: 'snippets:sw-example/snippet:sw-example.list.title',
+    states: ['current', 'major'],
+    explanation: 'The snippet key sw-example.list.title is gone.',
+};
+
+/** @private */
 export const FINDINGS = [
     BLOCK_FINDING,
     CROSSING_FINDING,
@@ -284,6 +309,7 @@ export const FINDINGS = [
     ...STORE_FINDINGS,
     ...GLOBAL_FINDINGS,
     ...MODULE_FINDINGS,
+    SNIPPET_FINDING,
 ];
 
 /** @private */
@@ -300,6 +326,7 @@ export const FILES = {
     'app/store/example.store.api.md': STORE_REPORT,
     'core/shopware.api.md': GLOBAL_REPORT,
     'module/sw-example/module.api.md': MODULE_REPORT,
+    'module/sw-example/snippet.api.md': SNIPPET_REPORT,
     'index.json': INDEX,
     'current.d.ts': '/// <reference path="./app/component/base/sw-example-card.d.ts" />\n',
 };
@@ -358,6 +385,8 @@ export const VIEWS = [
     'global-members',
     'module-units',
     'module-members',
+    'snippet-units',
+    'snippet-members',
     'complete',
 ];
 

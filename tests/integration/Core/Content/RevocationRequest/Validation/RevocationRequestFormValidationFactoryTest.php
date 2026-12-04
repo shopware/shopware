@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\RevocationRequest\Validation;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Content\RevocationRequest\Validation\RevocationRequestFormValidationFactory;
@@ -33,7 +34,7 @@ class RevocationRequestFormValidationFactoryTest extends TestCase
             $this->createSystemConfigServiceMock($requireNames)
         );
 
-        $validation = $factory->create($this->createSalesChannelContextMock());
+        $validation = $factory->create($this->createSalesChannelContextStub());
 
         $validator = static::getContainer()->get(DataValidator::class);
 
@@ -181,9 +182,9 @@ class RevocationRequestFormValidationFactoryTest extends TestCase
         ];
     }
 
-    private function createSalesChannelContextMock(): SalesChannelContext&MockObject
+    private function createSalesChannelContextStub(): SalesChannelContext&Stub
     {
-        return $this->createMock(SalesChannelContext::class);
+        return static::createStub(SalesChannelContext::class);
     }
 
     private function createSystemConfigServiceMock(?bool $returns = true): SystemConfigService&MockObject

@@ -22,9 +22,7 @@ use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
-use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
-use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestEnvironment;
@@ -68,7 +66,7 @@ class UserRecoveryServiceTest extends TestCase
         $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
 
         $userRepository = new StaticEntityRepository([
-            new UserCollection([]),
+            [],
         ], new UserDefinition());
 
         $recoveryRepository = new StaticEntityRepository([
@@ -109,9 +107,6 @@ class UserRecoveryServiceTest extends TestCase
 
         $userEmail = 'existing@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
 
         $recoveryEntity = new UserRecoveryEntity();
         $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
@@ -119,11 +114,11 @@ class UserRecoveryServiceTest extends TestCase
         $recoveryEntity->setHash(Uuid::randomHex());
 
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
         $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([$recoveryEntity]),
+            [$recoveryEntity->getId()],
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
@@ -161,10 +156,7 @@ class UserRecoveryServiceTest extends TestCase
 
         $userEmail = 'existing@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
         $recoveryEntity = new UserRecoveryEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
         $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
         $recoveryEntity->setId(Uuid::randomHex());
         $recoveryEntity->setHash(Uuid::randomHex());
@@ -175,11 +167,11 @@ class UserRecoveryServiceTest extends TestCase
         $salesChannelEntity->setCurrencyId(Uuid::randomHex());
 
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
         $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([$recoveryEntity]),
+            [$recoveryEntity->getId()],
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
@@ -223,24 +215,21 @@ class UserRecoveryServiceTest extends TestCase
 
         $userEmail = 'existing@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
         $recoveryEntity = new UserRecoveryEntity();
         $salesChannelEntity = new SalesChannelEntity();
         $salesChannelEntity->setUniqueIdentifier(Uuid::randomHex());
         $salesChannelEntity->setId(Uuid::randomHex());
         $salesChannelEntity->setLanguageId(Uuid::randomHex());
         $salesChannelEntity->setCurrencyId(Uuid::randomHex());
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
         $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
         $recoveryEntity->setHash(Uuid::randomHex());
 
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
         $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([]),
+            [],
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
@@ -384,10 +373,6 @@ class UserRecoveryServiceTest extends TestCase
 
     private function getGeneratedRecoveryUrl(RouterInterface $router): string
     {
-        $user = new UserEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
-
         $recoveryEntity = new UserRecoveryEntity();
         $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
         $recoveryEntity->setId(Uuid::randomHex());
@@ -415,12 +400,12 @@ class UserRecoveryServiceTest extends TestCase
             });
 
         $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([]),
+            [],
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
         $salesChannelRepository = new StaticEntityRepository([

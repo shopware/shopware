@@ -341,6 +341,11 @@ class McpCapabilityCatalogTest extends TestCase
             array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/{entity}']), 'uri'),
         );
         static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/product']), 'uri'),
+            'A concrete URI of the template keeps the template listed, like resources/templates/list.',
+        );
+        static::assertSame(
             ['shopware://aaa'],
             array_column($catalog->enrichedResources(['shopware://aaa']), 'uri'),
         );

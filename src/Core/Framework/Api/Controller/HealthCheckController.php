@@ -68,6 +68,34 @@ class HealthCheckController
     }
 
     /**
+     * @internal
+     */
+    #[Route(path: '/api/_info/system-check/latest-results', name: 'api.info.system-check.latest-results', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['GET'])]
+    public function latestSystemCheckResults(): JsonResponse
+    {
+        return new JsonResponse([
+            'checks' => $this->systemChecker->checks(),
+            'results' => $this->systemChecker->latestResults(),
+        ]);
+    }
+
+    /**
+     * Queues the checks too slow for a web request and answers like latestSystemCheckResults().
+     *
+     * @internal
+     */
+    #[Route(path: '/api/_action/system-check/run', name: 'api.action.system-check.run', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['POST'])]
+    public function runSystemChecks(Request $request): JsonResponse
+    {
+        $this->systemChecker->queueCheck($request->query->has('check') ? $request->query->getString('check') : null);
+
+        return new JsonResponse([
+            'checks' => $this->systemChecker->checks(),
+            'results' => $this->systemChecker->latestResults(),
+        ], Response::HTTP_ACCEPTED);
+    }
+
+    /**
      * Validates Authorization header for either a 'Static' token or 'Bearer' token that is valid
      * Otherwise throws exception.
      *

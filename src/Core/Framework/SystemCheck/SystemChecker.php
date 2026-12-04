@@ -2,8 +2,10 @@
 
 namespace Shopware\Core\Framework\SystemCheck;
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
@@ -25,7 +27,46 @@ class SystemChecker
         private readonly iterable $checks,
         private readonly SystemCheckResultStorage $resultStorage,
         private readonly MessageBusInterface $messageBus,
+        private readonly ClockInterface $clock,
     ) {
+    }
+
+    /**
+     * @return list<BaseCheck>
+     */
+    public function checks(): array
+    {
+        return array_values([...$this->checks]);
+    }
+
+    /**
+     * The latest result of every check: checks fast enough for a web request run now, the others give their stored
+     * result. A check that never ran has none.
+     *
+     * @return list<RecordedResult>
+     */
+    public function latestResults(): array
+    {
+        $stored = $this->resultStorage->all();
+        $now = $this->clock->now();
+
+        $fresh = [];
+        foreach ($this->check(SystemCheckExecutionContext::WEB) as $result) {
+            $fresh[$result->name] = new RecordedResult($result, $now);
+        }
+
+        $latest = [];
+        foreach ($this->checks as $check) {
+            $result = $check->allowedToRunIn(SystemCheckExecutionContext::WEB)
+                ? $fresh[$check->name()] ?? null
+                : $stored[$check->name()] ?? null;
+
+            if ($result !== null) {
+                $latest[] = $result;
+            }
+        }
+
+        return $latest;
     }
 
     /**

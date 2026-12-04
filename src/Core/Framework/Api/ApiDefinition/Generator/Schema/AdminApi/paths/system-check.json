@@ -2,21 +2,21 @@
     "openapi": "3.2.0",
     "info": [],
     "paths": {
-        "\/_info\/system-check\/results": {
+        "\/_info\/system-check\/latest-results": {
             "get": {
                 "tags": [
                     "System Info & Health Check"
                 ],
-                "summary": "List the system checks with their result",
-                "description": "Runs the checks that are fast enough for a web request. Every other check shows its last stored result. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
-                "operationId": "systemCheckResults",
+                "summary": "The system checks with their latest results",
+                "description": "Runs the checks that are fast enough for a web request. Every other check gives its last stored result, and a check that never ran has none. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
+                "operationId": "latestSystemCheckResults",
                 "responses": {
                     "200": {
-                        "description": "Every registered system check with its result",
+                        "description": "Every registered system check and the latest results",
                         "content": {
                             "application\/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/SystemCheckResults"
+                                    "$ref": "#\/components\/schemas\/SystemCheckLatestResults"
                                 }
                             }
                         }
@@ -30,7 +30,7 @@
                     "System Info & Health Check"
                 ],
                 "summary": "Run the system checks",
-                "description": "Runs the checks that are fast enough for a web request and answers with every check, like `\/_info\/system-check\/results`. The other checks are queued, all of them or the one named in `check`. Their results show up in `\/_info\/system-check\/results` once a worker ran them.",
+                "description": "Queues the checks that are too slow for a web request, all of them or the one named in `check`, and answers like `\/_info\/system-check\/latest-results`. The queued results show up there once a worker ran them.",
                 "operationId": "runSystemChecks",
                 "parameters": [
                     {
@@ -45,11 +45,11 @@
                 ],
                 "responses": {
                     "202": {
-                        "description": "The slow checks are queued. Every registered system check with its result, the fast ones just ran",
+                        "description": "The slow checks are queued. Every registered system check and the latest results",
                         "content": {
                             "application\/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/SystemCheckResults"
+                                    "$ref": "#\/components\/schemas\/SystemCheckLatestResults"
                                 }
                             }
                         }
@@ -63,18 +63,22 @@
     },
     "components": {
         "schemas": {
-            "SystemCheckResults": {
+            "SystemCheckLatestResults": {
                 "type": "object",
+                "required": [
+                    "checks",
+                    "results"
+                ],
                 "properties": {
                     "checks": {
                         "type": "array",
+                        "description": "Every registered system check",
                         "items": {
                             "type": "object",
                             "required": [
                                 "name",
                                 "category",
-                                "ttl",
-                                "result"
+                                "ttl"
                             ],
                             "properties": {
                                 "name": {
@@ -92,53 +96,54 @@
                                 "ttl": {
                                     "type": "integer",
                                     "description": "Seconds a result of this check stays current. Older results are outdated."
+                                }
+                            }
+                        }
+                    },
+                    "results": {
+                        "type": "array",
+                        "description": "The latest result of each check that ran, matched to its check by name",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "status",
+                                "healthy",
+                                "message",
+                                "extra",
+                                "checkedAt"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
                                 },
-                                "result": {
-                                    "oneOf": [
-                                        {
-                                            "type": "null"
-                                        },
-                                        {
-                                            "type": "object",
-                                            "required": [
-                                                "status",
-                                                "healthy",
-                                                "message",
-                                                "extra",
-                                                "checkedAt"
-                                            ],
-                                            "properties": {
-                                                "status": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "OK",
-                                                        "UNKNOWN",
-                                                        "SKIPPED",
-                                                        "WARNING",
-                                                        "ERROR",
-                                                        "FAILURE"
-                                                    ]
-                                                },
-                                                "healthy": {
-                                                    "type": [
-                                                        "boolean",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "message": {
-                                                    "type": "string"
-                                                },
-                                                "extra": {
-                                                    "type": "object",
-                                                    "additionalProperties": true
-                                                },
-                                                "checkedAt": {
-                                                    "type": "string",
-                                                    "format": "date-time"
-                                                }
-                                            }
-                                        }
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "OK",
+                                        "UNKNOWN",
+                                        "SKIPPED",
+                                        "WARNING",
+                                        "ERROR",
+                                        "FAILURE"
                                     ]
+                                },
+                                "healthy": {
+                                    "type": [
+                                        "boolean",
+                                        "null"
+                                    ]
+                                },
+                                "message": {
+                                    "type": "string"
+                                },
+                                "extra": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                },
+                                "checkedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
                                 }
                             }
                         }

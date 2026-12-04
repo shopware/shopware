@@ -55,7 +55,7 @@
         {% endblock %}
 
         {% block component_form_checkbox_label %}
-            <label class="custom-control-label{% if additionalLabelClass is not empty %} {{ additionalLabelClass }}{% endif %}"
+            <label class="form-check-label{% if additionalLabelClass is not empty %} {{ additionalLabelClass }}{% endif %}"
                    for="{{ id }}">
                 {{ label|raw }}
 

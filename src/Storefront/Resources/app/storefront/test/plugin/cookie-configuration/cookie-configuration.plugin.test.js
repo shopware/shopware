@@ -57,8 +57,10 @@ const template = `
 
     </div>
 
-    <button type="submit" class="btn btn-primary btn-block js-offcanvas-cookie-submit"></button>
-    <button type="submit" class="btn btn-primary btn-block js-offcanvas-cookie-accept-all"></button>
+    <div class="d-grid gap-2">
+        <button type="submit" class="btn btn-primary js-offcanvas-cookie-submit"></button>
+        <button type="submit" class="btn btn-primary js-offcanvas-cookie-accept-all"></button>
+    </div>
 </div>
 `;
 

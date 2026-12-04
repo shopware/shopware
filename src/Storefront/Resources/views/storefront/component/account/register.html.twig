@@ -191,7 +191,7 @@
                                             <div class="form-check register-different-shipping mb-3">
                                                 {% block component_account_register_address_different_shipping_input %}
                                                     <input type="checkbox"
-                                                           class="form-check-input js-different-shipping-checkbox"
+                                                           class="form-check-input js-different-shipping-checkbox no-validation"
                                                            name="differentShippingAddress"
                                                            value="1"
                                                            id="differentShippingAddress"
@@ -203,7 +203,7 @@
                                                 {% endblock %}
 
                                                 {% block component_account_register_address_different_shipping_label %}
-                                                    <label class="custom-control-label no-validation"
+                                                    <label class="form-check-label"
                                                            for="differentShippingAddress">
                                                         {{ 'account.registerDifferentShipping'|trans|sw_sanitize }}
                                                     </label>

@@ -330,6 +330,18 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
     }
 
     /**
+     * @param \Closure(TElement): (scalar|null) $compute
+     *
+     * @deprecated tag:v6.8.0 - Will be removed. Use getEntities()->sortBy() instead.
+     */
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->sortBy()'));
+
+        parent::sortBy($compute, $flags);
+    }
+
+    /**
      * @deprecated tag:v6.8.0 - Will be removed. Use getEntities()->filterInstance() instead.
      */
     public function filterInstance(string $class): static

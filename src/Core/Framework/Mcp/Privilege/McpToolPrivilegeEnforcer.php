@@ -53,7 +53,7 @@ class McpToolPrivilegeEnforcer
     {
         $missing = [];
 
-        foreach ($this->requiredPrivileges($toolName, $arguments) as $privilege) {
+        foreach ($this->requiredPrivileges($toolName, $arguments, $context) as $privilege) {
             if (!$context->isAllowed($privilege)) {
                 $missing[] = $privilege;
             }
@@ -64,10 +64,11 @@ class McpToolPrivilegeEnforcer
 
     /**
      * @param array<string, mixed> $arguments
+     * @param Context|null $context the caller, see recordOperations() for what it changes
      *
      * @return list<string>
      */
-    public function requiredPrivileges(string $toolName, array $arguments): array
+    public function requiredPrivileges(string $toolName, array $arguments, ?Context $context = null): array
     {
         // Every tool the container compiled declares its privileges on its class. Any other name is an app tool.
         if (!isset($this->rules[$toolName]) && !\in_array($toolName, $this->toolNames, true)) {
@@ -80,7 +81,7 @@ class McpToolPrivilegeEnforcer
                 continue;
             }
 
-            foreach ($this->privilegesOf($rule, $arguments) as $privilege) {
+            foreach ($this->privilegesOf($rule, $arguments, $context) as $privilege) {
                 $privileges[] = $privilege;
             }
         }
@@ -127,14 +128,14 @@ class McpToolPrivilegeEnforcer
      *
      * @return list<string>
      */
-    private function privilegesOf(array $rule, array $arguments): array
+    private function privilegesOf(array $rule, array $arguments, ?Context $context): array
     {
         if ($rule['privilege'] !== null) {
             return [$rule['privilege']];
         }
 
         if ($rule['operationsArgument'] !== null) {
-            return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null);
+            return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null, $context);
         }
 
         if ($rule['entityKey'] !== null && $rule['recordsArgument'] !== null) {
@@ -144,15 +145,17 @@ class McpToolPrivilegeEnforcer
         $entityParam = $rule['entityParam'];
         $entity = $entityParam !== null ? ($arguments[$entityParam] ?? null) : null;
 
-        // Without an entity the tool rejects the call as invalid, so there is nothing to name.
-        if (!\is_scalar($entity) || (string) $entity === '') {
+        // Without an entity the tool rejects the call as invalid, so there is nothing to name. An unknown entity
+        // names nothing either: the tool rejects it before it reads or writes anything and suggests the entity the
+        // caller meant, which a `<unknown>:read` privilege nobody holds would hide.
+        if (!\is_scalar($entity) || (string) $entity === '' || !$this->registry->has((string) $entity)) {
             return [];
         }
 
         $operations = $rule['operations'];
 
         if ($rule['recordsArgument'] !== null) {
-            $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null);
+            $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null, $context);
         }
 
         return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
@@ -160,8 +163,8 @@ class McpToolPrivilegeEnforcer
 
     /**
      * Every record names its entity, so the call needs the operations for each distinct entity it names. A record
-     * that names none, or records that cannot be read, name nothing here: the tool rejects such a call as invalid
-     * before it reads or writes anything.
+     * that names none or an unknown entity, or records that cannot be read, name nothing here: the tool rejects such
+     * a call as invalid before it reads or writes anything.
      *
      * @param list<string> $operations
      *
@@ -179,7 +182,7 @@ class McpToolPrivilegeEnforcer
         foreach (\array_is_list($decoded) ? $decoded : [$decoded] as $record) {
             $entity = \is_array($record) ? ($record[$entityKey] ?? null) : null;
 
-            if (\is_string($entity) && $entity !== '') {
+            if (\is_string($entity) && $entity !== '' && $this->registry->has($entity)) {
                 $entities[$entity] = true;
             }
         }
@@ -204,7 +207,7 @@ class McpToolPrivilegeEnforcer
      *
      * @return list<string>
      */
-    private function operationsOfRecords(array $operations, string $entity, mixed $records): array
+    private function operationsOfRecords(array $operations, string $entity, mixed $records, ?Context $context): array
     {
         $decoded = \is_string($records) ? json_decode($records, true) : null;
 
@@ -212,7 +215,7 @@ class McpToolPrivilegeEnforcer
             return $operations;
         }
 
-        [$needsCreate, $needsUpdate] = $this->recordOperations($entity, \array_is_list($decoded) ? $decoded : [$decoded]);
+        [$needsCreate, $needsUpdate] = $this->recordOperations($entity, \array_is_list($decoded) ? $decoded : [$decoded], $context);
 
         if (!$needsCreate && !$needsUpdate) {
             $needsCreate = true;
@@ -232,11 +235,17 @@ class McpToolPrivilegeEnforcer
      * Whether the records need `create`, because a record has no valid id or its id does not exist yet, and
      * whether they need `update`, because the id of a record exists.
      *
+     * Only a caller that holds exactly one of `<entity>:create` and `<entity>:update` gets its ids looked up, as
+     * only then the answer decides the call. A caller that holds both needs no lookup, and a caller that holds
+     * neither needs both for any record with an id: looking its ids up would tell it which ids exist in a table
+     * it may not even read. Without a context, as in tests that only ask for the declared privileges, the ids are
+     * looked up in the live version.
+     *
      * @param list<mixed> $records
      *
      * @return array{bool, bool}
      */
-    private function recordOperations(string $entity, array $records): array
+    private function recordOperations(string $entity, array $records, ?Context $context): array
     {
         $needsCreate = false;
         $needsUpdate = false;
@@ -250,15 +259,21 @@ class McpToolPrivilegeEnforcer
             }
         }
 
-        if ($ids !== []) {
-            $existing = $this->existingIds($entity, array_values(array_unique($ids)));
+        if ($ids === []) {
+            return [$needsCreate, $needsUpdate];
+        }
 
-            foreach ($ids as $id) {
-                if (isset($existing[$id])) {
-                    $needsUpdate = true;
-                } else {
-                    $needsCreate = true;
-                }
+        if ($context !== null && $context->isAllowed($entity . ':create') === $context->isAllowed($entity . ':update')) {
+            return [true, true];
+        }
+
+        $existing = $this->existingIds($entity, array_values(array_unique($ids)), $context?->getVersionId() ?? Defaults::LIVE_VERSION);
+
+        foreach ($ids as $id) {
+            if (isset($existing[$id])) {
+                $needsUpdate = true;
+            } else {
+                $needsCreate = true;
             }
         }
 
@@ -268,14 +283,14 @@ class McpToolPrivilegeEnforcer
     /**
      * The privileges of a batch: `delete` for a delete operation, and for an upsert record `create` when its id does
      * not exist yet and `update` when it does, on the entity of each operation, like `recordsArgument`. An operation
-     * without an entity, or a batch that is no valid JSON, names no privilege: the tool rejects it as invalid before
-     * it writes anything.
+     * without an entity or with an unknown one, or a batch that is no valid JSON, names no privilege: the tool rejects
+     * it as invalid before it writes anything.
      *
      * @param list<string> $operations the operations the instance allows
      *
      * @return list<string>
      */
-    private function privilegesOfOperations(?string $entityKey, array $operations, mixed $batch): array
+    private function privilegesOfOperations(?string $entityKey, array $operations, mixed $batch, ?Context $context): array
     {
         $decoded = \is_string($batch) ? json_decode($batch, true) : null;
         if (!\is_array($decoded)) {
@@ -287,7 +302,7 @@ class McpToolPrivilegeEnforcer
         $records = [];
         foreach ($decoded as $operation) {
             $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
-            if (!\is_string($entity) || $entity === '') {
+            if (!\is_string($entity) || $entity === '' || !$this->registry->has($entity)) {
                 continue;
             }
 
@@ -311,7 +326,7 @@ class McpToolPrivilegeEnforcer
             }
 
             // One existence lookup per entity, not per operation, so a batch stays one query per table.
-            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? []);
+            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? [], $context);
 
             if ($needsCreate) {
                 $needed[] = [$entity, 'create'];
@@ -335,9 +350,9 @@ class McpToolPrivilegeEnforcer
     /**
      * @param list<string> $ids valid hex ids
      *
-     * @return array<string, true> the given ids that exist, as keys
+     * @return array<string, true> the given ids that exist in the version, as keys
      */
-    private function existingIds(string $entity, array $ids): array
+    private function existingIds(string $entity, array $ids, string $versionId): array
     {
         if (!$this->registry->has($entity)) {
             return [];
@@ -356,7 +371,7 @@ class McpToolPrivilegeEnforcer
 
         if ($definition->isVersionAware()) {
             $query .= ' AND `version_id` = :version';
-            $params['version'] = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+            $params['version'] = Uuid::fromHexToBytes($versionId);
         }
 
         /** @var list<string> $found */

@@ -33,7 +33,8 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
  *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
- *   `update` when its `id` exists. The executor looks the ids up with one query per call.
+ *   `update` when its `id` exists. The executor looks the ids up with one query per call, and only for a caller that
+ *   holds exactly one of the two privileges.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
  * - `operationsArgument` (with `entityParam` and the operations `create`, `update` and `delete`): the argument holds
  *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like

@@ -7,6 +7,7 @@ import type { SystemHealthCheck } from '../../types';
 const check: SystemHealthCheck = {
     name: 'ShopId',
     category: 'EXTERNAL',
+    ttl: 3600,
     tags: ['apps'],
     result: {
         status: 'ERROR',
@@ -25,7 +26,6 @@ const check: SystemHealthCheck = {
             appsOnHold: ['Acme Payments'],
         },
         checkedAt: '2026-11-24T10:00:00+00:00',
-        stale: false,
     },
 };
 

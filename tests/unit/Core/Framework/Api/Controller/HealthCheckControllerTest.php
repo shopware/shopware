@@ -12,6 +12,8 @@ use Shopware\Core\Framework\Api\HealthCheck\Event\HealthCheckEvent;
 use Shopware\Core\Framework\Api\OAuth\SymfonyBearerTokenValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\SystemCheck\BaseCheck;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\SystemChecker;
@@ -117,6 +119,48 @@ class HealthCheckControllerTest extends TestCase
 
         $response = $controller->health($request);
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    public function testLatestSystemCheckResults(): void
+    {
+        $controller = $this->createHealthCheckController();
+        $check = static::createStub(BaseCheck::class);
+        $check->method('jsonSerialize')->willReturn(['name' => 'ShopId', 'category' => 'EXTERNAL', 'ttl' => 3600]);
+        $this->systemChecker->expects($this->once())->method('checks')->willReturn([$check]);
+        $this->systemChecker->method('latestResults')->willReturn([
+            new RecordedResult(new Result('ShopId', Status::OK, 'Shop identity unchanged', true), new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC'))),
+        ]);
+
+        $response = $controller->latestSystemCheckResults();
+
+        static::assertJsonStringEqualsJsonString(
+            json_encode([
+                'checks' => [['name' => 'ShopId', 'category' => 'EXTERNAL', 'ttl' => 3600]],
+                'results' => [['name' => 'ShopId', 'status' => 'OK', 'healthy' => true, 'message' => 'Shop identity unchanged', 'extra' => [], 'checkedAt' => '2026-11-24T10:00:00+00:00']],
+            ], \JSON_THROW_ON_ERROR),
+            (string) $response->getContent(),
+        );
+    }
+
+    public function testRunSystemChecksQueuesTheNamedCheckAndAnswersWithTheLatestResults(): void
+    {
+        $controller = $this->createHealthCheckController();
+        $this->systemChecker->expects($this->once())->method('queueCheck')->with('ShopId');
+        $this->systemChecker->method('checks')->willReturn([]);
+        $this->systemChecker->method('latestResults')->willReturn([]);
+
+        $response = $controller->runSystemChecks(new Request(['check' => 'ShopId']));
+
+        static::assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
+        static::assertJsonStringEqualsJsonString('{"checks": [], "results": []}', (string) $response->getContent());
+    }
+
+    public function testRunSystemChecksQueuesAllChecksWithoutAName(): void
+    {
+        $controller = $this->createHealthCheckController();
+        $this->systemChecker->expects($this->once())->method('queueCheck')->with(null);
+
+        $controller->runSystemChecks(new Request());
     }
 
     public static function authorizationTokenProvider(): \Generator

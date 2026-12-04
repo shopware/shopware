@@ -5,20 +5,20 @@ namespace Shopware\Tests\Unit\Core\Framework\SystemCheck\Check;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
-use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
 
 /**
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(StoredResult::class)]
-class StoredResultTest extends TestCase
+#[CoversClass(RecordedResult::class)]
+class RecordedResultTest extends TestCase
 {
     public function testFromRow(): void
     {
-        $stored = StoredResult::fromRow([
+        $recorded = RecordedResult::fromRow([
             'name' => 'AppUrlVerification',
             'status' => 'WARNING',
             'healthy' => 0,
@@ -28,36 +28,37 @@ class StoredResultTest extends TestCase
         ]);
 
         static::assertEquals(
-            new StoredResult(
+            new RecordedResult(
                 new Result('AppUrlVerification', Status::WARNING, 'APP_URL could not be verified', false, ['statusCode' => 503]),
                 new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')),
             ),
-            $stored,
+            $recorded,
         );
     }
 
     public function testJsonSerialize(): void
     {
-        $stored = new StoredResult(
+        $recorded = new RecordedResult(
             new Result('AppUrlVerification', Status::WARNING, 'APP_URL could not be verified', false, ['statusCode' => 503]),
             new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC')),
         );
 
         static::assertSame(
             [
+                'name' => 'AppUrlVerification',
                 'status' => 'WARNING',
                 'healthy' => false,
                 'message' => 'APP_URL could not be verified',
                 'extra' => ['statusCode' => 503],
                 'checkedAt' => '2026-11-24T10:00:00+00:00',
             ],
-            $stored->jsonSerialize(),
+            $recorded->jsonSerialize(),
         );
     }
 
     public function testUnknownStatusIsLeftOut(): void
     {
-        static::assertNull(StoredResult::fromRow([
+        static::assertNull(RecordedResult::fromRow([
             'name' => 'AppUrlVerification',
             'status' => 'MAYBE',
             'healthy' => null,

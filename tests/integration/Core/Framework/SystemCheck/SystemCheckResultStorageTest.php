@@ -5,9 +5,9 @@ namespace Shopware\Tests\Integration\Core\Framework\SystemCheck;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
-use Shopware\Core\Framework\SystemCheck\Check\StoredResult;
 use Shopware\Core\Framework\SystemCheck\SystemCheckResultStorage;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -64,7 +64,7 @@ class SystemCheckResultStorageTest extends TestCase
         ], $this->rows());
     }
 
-    public function testALaterRunOverwritesTheStoredResult(): void
+    public function testALaterRunOverwritesTheRecordedResult(): void
     {
         $this->storage->save([new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true)]);
 
@@ -78,7 +78,7 @@ class SystemCheckResultStorageTest extends TestCase
         static::assertSame('2026-11-24 11:00:00.000', $rows[0]['checked_at']);
     }
 
-    public function testReadsBackTheStoredResults(): void
+    public function testReadsBackTheRecordedResults(): void
     {
         $this->storage->save([
             new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true, ['statusCode' => 204]),
@@ -88,12 +88,12 @@ class SystemCheckResultStorageTest extends TestCase
         $checkedAt = new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC'));
 
         static::assertEquals([
-            'AppUrlVerification' => new StoredResult(new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true, ['statusCode' => 204]), $checkedAt),
-            'LocalesReadiness' => new StoredResult(new Result('LocalesReadiness', Status::SKIPPED, 'Check is not run due to previous failed checks.'), $checkedAt),
+            'AppUrlVerification' => new RecordedResult(new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true, ['statusCode' => 204]), $checkedAt),
+            'LocalesReadiness' => new RecordedResult(new Result('LocalesReadiness', Status::SKIPPED, 'Check is not run due to previous failed checks.'), $checkedAt),
         ], $this->storage->all());
     }
 
-    public function testACacheClearRemovesTheStoredResults(): void
+    public function testACacheClearRemovesTheRecordedResults(): void
     {
         $this->storage->save([new Result('AppUrlVerification', Status::OK, 'APP_URL points to this shop', true)]);
 

@@ -481,12 +481,16 @@ export default {
 
         getDocumentFileFormats(document) {
             const v2Formats = (document.documentFiles ?? []).map((documentFile) => documentFile.documentFormat);
+            if (v2Formats.length > 0) {
+                return [...new Set(v2Formats)];
+            }
+
             const legacyFormats = [
                 document.documentMediaFile?.fileExtension,
                 document.documentA11yMediaFile?.fileExtension,
             ].filter((fileType) => fileType);
 
-            return [...new Set([...v2Formats, ...legacyFormats])];
+            return [...new Set(legacyFormats)];
         },
 
         getDocumentActionFormats(document) {

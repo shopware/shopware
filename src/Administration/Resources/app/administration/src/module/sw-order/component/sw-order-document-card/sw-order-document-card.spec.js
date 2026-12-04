@@ -1545,6 +1545,36 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         expect(fileTypes.text()).toBe('pdf--snippet, html--snippet');
     });
 
+    /**
+     * A ZUGFeRD-only document was listed with an extra PDF taken from its deprecated primary media file.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23515
+     */
+    it('should render only the generated formats of a V2 document on available formats column', async () => {
+        wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+        await wrapper.setData({
+            documents: getCollection('document', [
+                {
+                    ...documentFixture,
+                    documentFiles: [
+                        { documentFormat: 'zugferd_embedded_pdf' },
+                        { documentFormat: 'html' },
+                    ],
+                    documentMediaFile: { fileExtension: 'pdf' },
+                    documentA11yMediaFile: { fileExtension: 'html' },
+                },
+            ]),
+        });
+
+        await flushPromises();
+
+        const row = wrapper.find('.sw-data-grid__row--0');
+        const fileTypes = row.find('.sw-data-grid__cell--fileTypes');
+
+        expect(fileTypes.text()).toBe('zugferd_embedded_pdf--snippet, html--snippet');
+    });
+
     it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
         'should render the delete-button when attachView is false',
         async () => {

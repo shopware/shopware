@@ -6,7 +6,7 @@
 import { byCodePoint } from '../helpers/code-point-order';
 import { blockLabel } from '../model/blocks';
 import type { FlagContext } from '../model/flag-states';
-import { isKind, KINDS, MEMBER_KINDS, namePath, propType } from '../model/members';
+import { isKind, isSdkKind, KINDS, MEMBER_KINDS, namePath, positionKind, propType } from '../model/members';
 import type { CallableKind, DefaultValue, Member, MemberKind, Parameter } from '../model/members';
 import { flagStateMarker, line, markerLabels } from './report-outline';
 import type { Line, Section } from './report-outline';
@@ -83,11 +83,12 @@ const MEMBER_TEXTS: { [Kind in MemberKind]: (member: Member<Kind>) => string } =
     property: valueText,
     method: callableText,
     action: callableText,
+    position: ({ name, host, block }) => `${name}  ${positionKind(host)}  host=${host}  block=${blockLabel(block)}`,
+    dataset: ({ name, path }) => (path === null ? name : `${name}  path=${path}`),
     ref: ({ name, target, list, block }) => `${name}  -> ${target}${list ? '  list' : ''}  block=${blockLabel(block)}`,
 };
 
-/** By name, a nested data key directly below its parent. */
-function inSectionOrder(a: Member, b: Member): number {
+function byName(a: Member, b: Member): number {
     const pathA = namePath(a);
     const pathB = namePath(b);
     const differs = pathA.findIndex((part, index) => part !== pathB[index]);
@@ -97,15 +98,31 @@ function inSectionOrder(a: Member, b: Member): number {
         : byCodePoint(pathA[differs], pathB[differs]);
 }
 
+/**
+ * By name, a nested data key directly below its parent. Of two places of one name, the one of the current state
+ * comes first.
+ */
+function inSectionOrder(a: Member, b: Member): number {
+    return byName(a, b) || Number(b.states.current) - Number(a.states.current);
+}
+
+/** What a private unit adds to the line of a member that is public API there. */
+function privateUnitMarkers({ kind }: Pick<Member, 'kind'>): Pick<Line, 'privateUnitMarkers'> {
+    return isSdkKind(kind) ? { privateUnitMarkers: ['public'] } : {};
+}
+
 function memberLine<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line {
     const text = (MEMBER_TEXTS[member.kind] as (member: Member<Kind>) => string)(member);
 
-    return line(
-        `  ${text}`,
-        flagStateMarker(member.states, flags),
-        ...markerLabels(member.markers),
-        member.isPrivate ? 'private' : null,
-    );
+    return {
+        ...line(
+            `  ${text}`,
+            flagStateMarker(member.states, flags),
+            ...markerLabels(member.markers),
+            member.isPrivate ? 'private' : null,
+        ),
+        ...privateUnitMarkers(member),
+    };
 }
 
 /** The mixins of a component are one line, in the order the component applies them. */

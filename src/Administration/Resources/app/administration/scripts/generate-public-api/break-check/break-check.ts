@@ -4,16 +4,17 @@
  * The break check: compares the models of the base and the head commit and reports what changed for plugins.
  * The rules find the changes per unit and flag state. This file decides what each change counts as: a break,
  * a change that a marker announced (see `announcements.ts`), or a change to a private unit. A unit that only
- * one of the commits has is the business of `unit-changes.ts`.
+ * one of the commits has is the business of `unit-changes.ts`. The rules only see what such a unit holds under
+ * a name that all units share, see `compared-units.ts`.
  */
 import { byCodePoint } from '../helpers/code-point-order';
-import { FLAG_STATES } from '../model/flag-states';
 import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Model } from '../model/model';
 import { buildModel } from '../read/build-model';
 import type { SourceTree } from '../source/source-tree';
 import { announced } from './announcements';
-import type { ChangedFacts } from './facts/unit-facts';
+import { comparedUnits } from './compared-units';
+import type { ComparedUnit } from './compared-units';
 import { FINDING_GROUPS, findingFor, summaryOf } from './finding';
 import type { ExplainedFinding, Finding } from './finding';
 import { RULES } from './rules';
@@ -21,12 +22,6 @@ import type { Detection, Rule } from './rules/rule';
 import { unitFindings } from './unit-changes';
 import { checkedUnits, UNIT_KINDS } from './units';
 import type { CheckedUnit } from './units';
-
-/** A unit that both commits have, with its facts in each flag state. */
-interface ComparedUnit extends ChangedFacts {
-    base: CheckedUnit;
-    head: CheckedUnit;
-}
 
 /** What a rule found for one element, with the flag states it found it in. */
 interface Found {
@@ -41,22 +36,15 @@ interface UnitFinding {
     finding: ExplainedFinding;
 }
 
-function unitsInBoth(base: ReadonlyMap<string, CheckedUnit>, head: ReadonlyMap<string, CheckedUnit>): ComparedUnit[] {
-    return [...head.values()].flatMap((unit) => {
-        const baseUnit = base.get(unit.id);
-
-        return baseUnit === undefined
-            ? []
-            : [{ base: baseUnit, head: unit, baseFacts: baseUnit.facts, headFacts: unit.facts }];
-    });
-}
-
-/** A unit that one commit has in a flag state and the other has not is no change to its elements. */
-function foundBy(rule: Rule, { base, head, baseFacts, headFacts }: ComparedUnit): Found[] {
+/**
+ * A unit that one commit has in a flag state and the other has not is no change to its elements. A rule across
+ * units judges it all the same, because the name of the element may be gone from every unit with it.
+ */
+function foundBy(rule: Rule, change: ComparedUnit): Found[] {
     const byElement = new Map<string, Found>();
 
-    FLAG_STATES.filter((state) => base.states[state] && head.states[state]).forEach((state) => {
-        rule.detect(baseFacts[state], headFacts[state]).forEach((detection) => {
+    (rule.acrossUnits ? change.states.either : change.states.both).forEach((state) => {
+        rule.detect(change.baseFacts[state], change.headFacts[state]).forEach((detection) => {
             const key = `${detection.element}\n${detection.variant}`;
             const known = byElement.get(key);
 
@@ -76,15 +64,18 @@ function foundBy(rule: Rule, { base, head, baseFacts, headFacts }: ComparedUnit)
 
 /**
  * A unit that becomes private in the change was public API until then, so its changes still break plugins.
- * A private element of a public unit never was public API.
+ * A private element of a public unit never was public API. An element that extensions reach through the
+ * Extension SDK is public API in a private unit too.
  */
-function isPrivate({ base }: ComparedUnit, detection: Detection): boolean {
-    return base.visibility === 'private' || detection.isPrivate === true;
+function isPrivate({ wasPrivate }: ComparedUnit, detection: Detection): boolean {
+    const privateByUnit = wasPrivate && detection.isPublicInPrivateUnit !== true;
+
+    return privateByUnit || detection.isPrivate === true;
 }
 
 function findingOf(result: Found, change: ComparedUnit, flags: FlagContext): ExplainedFinding {
     const { rule, detection, states } = result;
-    const { kind, name } = change.head;
+    const { kind, name } = change.unit;
     const judged = announced(detection.announcement, states, change, flags) ?? {
         group: rule.group,
         rule: rule.id,
@@ -176,9 +167,9 @@ function inSummaryOrder(a: Finding, b: Finding): number {
 export function explainChanges(base: Model, head: Model): ExplainedFinding[] {
     const before = checkedUnits(base);
     const after = checkedUnits(head);
-    const findings = unitsInBoth(before, after).flatMap((change) =>
+    const findings = comparedUnits(before, after).flatMap((change) =>
         RULES.flatMap((rule) => foundBy(rule, change)).map((result) => ({
-            unit: change.head,
+            unit: change.unit,
             finding: findingOf(result, change, head.flags),
         })),
     );

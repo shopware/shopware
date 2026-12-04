@@ -254,9 +254,7 @@
         "admin:code-mods": "[DEPRECATED] Run admin code mods, use admin:upgrade-extensions instead",
         "admin:codemod:sfc-migration": "Convert Options API Administration components into native setup SFCs (-- <path> [--write] [--replace-originals])",
         "admin:create:test": "Create a admin test blueprint",
-        "admin:generate-data-set-list": "Generate the list of all data sets. Used to track breaking changes.",
         "admin:generate-entity-schema-types": "Generate the Typescript definition for the entity schema",
-        "admin:generate-position-identifier-list": "Generate the list of all position identifiers. Used to track breaking changes.",
         "admin:generate-public-api": "Generate the snapshot of the Administration public API in public-api/. Used to show public API changes in pull requests.",
         "admin:generate-shopware-modules": "Generate the shopware:* module registry and its ambient declarations.",
         "admin:lint:snippets": "Checks that no admin snippet duplicates a global.default translation in every locale.",
@@ -361,15 +359,9 @@
         "admin:code-mods": "@npm:admin run code-mods --",
         "admin:codemod:sfc-migration": "@npm:admin run codemod:sfc-migration --",
         "admin:create:test": "@npm:admin run create-test",
-        "admin:generate-data-set-list": [
-            "@npm:admin run generate-data-set-list"
-        ],
         "admin:generate-entity-schema-types": [
             "@framework:schema:dump",
             "@npm:admin run convert-entity-schema"
-        ],
-        "admin:generate-position-identifier-list": [
-            "@npm:admin run generate-position-identifier-list"
         ],
         "admin:generate-public-api": "@npm:admin run generate-public-api",
         "admin:generate-shopware-modules": "@npm:admin run generate-shopware-modules",

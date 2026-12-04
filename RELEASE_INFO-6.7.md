@@ -444,6 +444,17 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Position identifiers and data sets are part of the public API snapshot
+
+`public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
+The `.api.md` report of a component lists them in the sections `position-ids` and `data-sets`.
+A position identifier that gets its value at runtime, such as `positionIdentifier + '__before'`, is a note in the report of its component and is not part of `index.json`.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
+The repository no longer contains `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which were never part of the Composer package.
+Tools that read one of them from the repository have to read `public-api/index.json` instead.
+Core contributors run `composer admin:generate-public-api` instead of `composer admin:generate-position-identifier-list` and `composer admin:generate-data-set-list`.
+
 ## Storefront
 
 ### Stable JSON-LD identifiers

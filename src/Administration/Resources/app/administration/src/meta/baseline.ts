@@ -2,9 +2,6 @@
  * @sw-package framework
  */
 
-import positionIdentifiers from './position-identifiers.json';
-import dataSetIds from './data-sets.json';
-
 const missingTests = [
     'src/app/adapter/view/sw-vue-devtools.ts',
     'src/app/component/media/sw-media-add-thumbnail-form/index.js',
@@ -499,4 +496,4 @@ const missingTests = [
 /**
  * @private
  */
-export { missingTests, positionIdentifiers, dataSetIds };
+export { missingTests };

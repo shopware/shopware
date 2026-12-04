@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +18,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\CustomFieldsAccessorBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
@@ -25,7 +27,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\Unit\Aggregate\UnitTranslation\UnitTranslationDefinition;
+use Shopware\Core\System\Unit\UnitDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\Stub\Doctrine\FakeConnection;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -308,6 +314,53 @@ class EntityDefinitionQueryHelperTest extends TestCase
         $field->removeFlag(ApiAware::class);
 
         EntityDefinitionQueryHelper::validateFieldsAccessorIsApiAware($definition, 'manufacturer.link', new Context(new SalesChannelApiSource('test')));
+    }
+
+    #[DataProvider('provideComparisonAccessors')]
+    public function testGetFieldAccessorForComparisonDetectsJsonDateTimes(string $entityName, string $fieldName, bool $expectedJsonDateTime): void
+    {
+        $helper = new EntityDefinitionQueryHelper();
+        $definition = $this->getCustomFieldRegistry()->getByEntityName($entityName);
+        $context = Context::createDefaultContext();
+
+        [$accessor, $isJsonDateTime] = $helper->getFieldAccessorForComparison($fieldName, $definition, $entityName, $context);
+
+        static::assertSame($helper->getFieldAccessor($fieldName, $definition, $entityName, $context), $accessor);
+        static::assertSame($expectedJsonDateTime, $isJsonDateTime);
+    }
+
+    public static function provideComparisonAccessors(): \Generator
+    {
+        yield 'datetime custom field' => [UnitDefinition::ENTITY_NAME, 'customFields.my_date', true];
+        yield 'text custom field' => [UnitDefinition::ENTITY_NAME, 'customFields.my_text', false];
+        yield 'datetime custom field behind an association' => [UnitTranslationDefinition::ENTITY_NAME, 'unit_translation.unit.customFields.my_date', true];
+        yield 'translated string field' => [UnitDefinition::ENTITY_NAME, 'shortCode', false];
+    }
+
+    public function testGetFieldAccessorForComparisonRejectsAnUnmappedField(): void
+    {
+        $definition = $this->getCustomFieldRegistry()->getByEntityName(UnitDefinition::ENTITY_NAME);
+
+        $this->expectExceptionObject(DataAbstractionLayerException::unmappedField('unit.unknown.name', $definition));
+
+        (new EntityDefinitionQueryHelper())->getFieldAccessorForComparison('unknown.name', $definition, UnitDefinition::ENTITY_NAME, Context::createDefaultContext());
+    }
+
+    private function getCustomFieldRegistry(): DefinitionInstanceRegistry
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('quote')->willReturnCallback(static fn (string $value): string => '\'' . $value . '\'');
+
+        $customFieldService = new CustomFieldService(new FakeConnection([['my_date', 'datetime'], ['my_text', 'text']]));
+
+        return new StaticDefinitionInstanceRegistry(
+            [UnitDefinition::class, UnitTranslationDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+            accessorBuilders: [
+                CustomFieldsAccessorBuilder::class => new CustomFieldsAccessorBuilder($customFieldService, $connection),
+            ],
+        );
     }
 
     private function getRegistry(): DefinitionInstanceRegistry

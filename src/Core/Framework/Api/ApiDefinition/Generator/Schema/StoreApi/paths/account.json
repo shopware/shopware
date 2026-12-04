@@ -1316,7 +1316,7 @@
                                                         ]
                                                     },
                                                     "billingAddress": {
-                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
                                                         "allOf": [
                                                             {
                                                                 "$ref": "#/components/schemas/CustomerAddressBody"

@@ -4,12 +4,15 @@
 
 import { nextTick } from 'vue';
 import { deprecations } from 'test/_helper_/deprecations';
-import { createWrapper, registerCmsPageStoreStub, setupProductDetailPage } from './setup';
+import { createWrapper, registerCmsPageStoreStub, setupProductDetailPage, silenceBaselinedPageDeprecations } from './setup';
 
 describe('module/sw-product/page/sw-product-detail', () => {
     let wrapper;
 
+    let restoreConsoleError;
+
     beforeAll(() => {
+        restoreConsoleError = silenceBaselinedPageDeprecations();
         registerCmsPageStoreStub();
     });
 
@@ -21,6 +24,10 @@ describe('module/sw-product/page/sw-product-detail', () => {
         if (wrapper) {
             wrapper.unmount();
         }
+    });
+
+    afterAll(() => {
+        restoreConsoleError();
     });
 
     /**

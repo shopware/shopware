@@ -186,6 +186,30 @@ export async function createWrapper(
 }
 
 /**
+ * Keeps the page's own baselined deprecations out of `console.error` and returns the function that restores it.
+ * Call it in `beforeAll` of every spec that mounts the page, and the returned function in `afterAll`.
+ */
+export function silenceBaselinedPageDeprecations() {
+    const consoleError = console.error;
+
+    console.error = (...args) => {
+        const isBaselinedPageDeprecation =
+            args[0] === '[Deprecation]' &&
+            typeof args[1] === 'string' &&
+            args[1].startsWith('sw-product-detail.') &&
+            args[1].includes('core deprecation baseline');
+
+        if (!isBaselinedPageDeprecation) {
+            consoleError(...args);
+        }
+    };
+
+    return () => {
+        console.error = consoleError;
+    };
+}
+
+/**
  * Replaces the `cmsPage` store with a stub, so the page can reset it without loading CMS data.
  * Call it once in `beforeAll` of every spec that mounts the page.
  */

@@ -2,12 +2,21 @@
  * @sw-package inventory
  */
 
-import { createWrapper, registerCmsPageStoreStub, setupProductDetailPage, updateCanonicalUrlMock } from './setup';
+import {
+    createWrapper,
+    registerCmsPageStoreStub,
+    setupProductDetailPage,
+    silenceBaselinedPageDeprecations,
+    updateCanonicalUrlMock,
+} from './setup';
 
 describe('module/sw-product/page/sw-product-detail', () => {
     let wrapper;
 
+    let restoreConsoleError;
+
     beforeAll(() => {
+        restoreConsoleError = silenceBaselinedPageDeprecations();
         registerCmsPageStoreStub();
     });
 
@@ -19,6 +28,10 @@ describe('module/sw-product/page/sw-product-detail', () => {
         if (wrapper) {
             wrapper.unmount();
         }
+    });
+
+    afterAll(() => {
+        restoreConsoleError();
     });
 
     it('should allow saving and duplicating a product that has not been saved yet', async () => {

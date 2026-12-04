@@ -2,12 +2,15 @@
  * @sw-package inventory
  */
 
-import { registerCmsPageStoreStub, setupProductDetailPage } from './setup';
+import { registerCmsPageStoreStub, setupProductDetailPage, silenceBaselinedPageDeprecations } from './setup';
 
 describe('module/sw-product/page/sw-product-detail', () => {
     let wrapper;
 
+    let restoreConsoleError;
+
     beforeAll(() => {
+        restoreConsoleError = silenceBaselinedPageDeprecations();
         registerCmsPageStoreStub();
     });
 
@@ -19,6 +22,10 @@ describe('module/sw-product/page/sw-product-detail', () => {
         if (wrapper) {
             wrapper.unmount();
         }
+    });
+
+    afterAll(() => {
+        restoreConsoleError();
     });
 
     it('should run custom validation service and handle errors', async () => {

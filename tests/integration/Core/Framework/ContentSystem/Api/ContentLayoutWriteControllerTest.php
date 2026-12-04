@@ -110,6 +110,32 @@ class ContentLayoutWriteControllerTest extends TestCase
         yield 'an upper-case live revision id' => [[...$valid, 'expectedHeadRevisionId' => str_repeat('B', 32)]];
         yield 'a row without its live revision id' => [array_diff_key($valid, ['expectedHeadRevisionId' => true])];
         yield 'a row with an unknown field' => [[...$valid, 'expectedVersion' => 'x']];
+        yield 'fields carrying the layout tree' => [[...$valid, 'fields' => ['layout' => []]]];
+        yield 'fields carrying an association' => [[...$valid, 'fields' => ['categoryContentLayouts' => []]]];
+        yield 'fields with a non-string name' => [[...$valid, 'fields' => ['name' => ['x']]]];
+    }
+
+    #[TestDox('fields reaching another layout through an association are a bad request and write neither layout')]
+    public function testFieldsCannotWriteAnotherLayoutThroughAnAssociation(): void
+    {
+        $layoutId = $this->createLayout();
+        $otherId = $this->createLayout();
+        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $otherLive = $this->json('GET', $otherId . '/live-revision')['liveRevisionId'];
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [[
+            ...$this->row($layoutId, $live, ['first']),
+            'fields' => ['categoryContentLayouts' => [[
+                'id' => Uuid::randomHex(),
+                'categoryId' => Uuid::randomHex(),
+                'contentLayout' => ['id' => $otherId, 'layout' => [['id' => 'hijacked', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]]],
+            ]]],
+        ]]]);
+
+        $this->errors(Response::HTTP_BAD_REQUEST);
+        static::assertSame(['live'], $this->liveIds($layoutId));
+        static::assertSame(['live'], $this->liveIds($otherId));
+        static::assertSame($otherLive, $this->json('GET', $otherId . '/live-revision')['liveRevisionId']);
     }
 
     /**

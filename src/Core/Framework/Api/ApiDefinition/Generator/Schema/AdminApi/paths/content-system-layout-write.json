@@ -82,8 +82,13 @@
                                                 },
                                                 "fields": {
                                                     "type": "object",
-                                                    "description": "Other `content_layout` fields written with the tree, such as `name` or, on create, `rootSource`.",
-                                                    "additionalProperties": true
+                                                    "description": "The layout's own scalar fields written with the tree: `name`, `version` and, on create, `rootSource`. Any other key, an association included, is rejected with `400`.",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "name": { "type": "string" },
+                                                        "version": { "type": "string" },
+                                                        "rootSource": { "type": "string" }
+                                                    }
                                                 }
                                             }
                                         }

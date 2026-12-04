@@ -69,7 +69,8 @@ A clone through the DAL keeps the tree, and its first write names the revision `
 
 Each row is `{id, expectedHeadRevisionId, layout, fields?}`.
 `expectedHeadRevisionId` is the live revision the row replaces, as `live-revision` or the previous write answered it, or `null` to create the layout from `fields`.
-`fields` carries the other columns of the layout, for example `name` and `version`.
+`fields` carries the layout's own scalar columns, `name`, `version` and, on create, `rootSource`.
+Any other key is a `400`, an association included, since it could write another layout's `layout` column past that layout's lock and token.
 Every layout of the request is locked before anything is read, and all rows commit together: one stale token, one missing layout or one rejected tree writes nothing.
 The written tree becomes the new live revision through the DAL write, which runs the full write gate, so a draft opened before the write can no longer be published.
 A live revision that no draft published survives compaction only while it is live or a draft points at it.

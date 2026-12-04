@@ -2,7 +2,7 @@
 
     {% set currencyIsoCode = order.currency.isoCode %}
 
-    Hallo {% if order.orderCustomer.salutation %}{{ order.orderCustomer.salutation.translated.letterName ~ ' ' }}{% endif %}{{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},<br>
+    {{ order.orderCustomer.salutation.translated.letterName|default('Hallo') }} {{ order.orderCustomer.displayName|default(order.orderCustomer.firstName ~ ' ' ~ order.orderCustomer.lastName) }},<br>
     <br>
     Ihre Bestellung ist am {{ order.orderDateTime|format_datetime('medium', 'short', locale='de-DE') }} bei uns eingegangen.<br>
     <br>
@@ -106,7 +106,7 @@
         {% endfor %}
     </table>
 
-    {% set shipments = order.deliveries|filter(delivery => delivery.shippingCosts.totalPrice >= 0)|sort((a, b) => [b.id == order.primaryOrderDeliveryId, b.shippingCosts.unitPrice, a.id] <=> [a.id == order.primaryOrderDeliveryId, a.shippingCosts.unitPrice, b.id]) %}
+    {% set shipments = order.deliveries|filter(delivery => delivery.shippingCosts.totalPrice >= 0)|sort((a, b) => [a.position|default(0), b.id == order.primaryOrderDeliveryId, b.shippingCosts.unitPrice, a.id] <=> [b.position|default(0), a.id == order.primaryOrderDeliveryId, a.shippingCosts.unitPrice, b.id]) %}
     {% set delivery = shipments|first %}
 
     {% set displayRounded = order.totalRounding.interval != 0.01 or order.totalRounding.decimals != order.itemRounding.decimals %}

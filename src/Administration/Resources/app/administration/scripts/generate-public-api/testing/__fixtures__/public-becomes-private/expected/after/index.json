@@ -1,0 +1,24 @@
+{
+    "components": {
+        "sw-example-filter": {
+            "file": "app/component/base/sw-example-filter",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_example_filter",
+                "sw_example_filter_actions",
+                "sw_example_filter_field"
+            ]
+        }
+    },
+    "services": {},
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

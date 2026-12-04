@@ -7,7 +7,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -133,7 +135,7 @@ class AppSecretRotationServiceTest extends TestCase
         static::assertSame($oldIntegrationId, $rolledBack->getIntegrationId());
         static::assertSame($integration->getSecretAccessKey(), $rolledBackIntegration->getSecretAccessKey());
         static::assertSame($originalAppSecret, $rolledBack->getAppSecret());
-        static::assertNull($rolledBack->getUnconfirmedAppSecrets());
+        static::assertSame([], static::getContainer()->get(AppSecretStore::class)->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $rolledBack->getName()));
     }
 
     private function buildHandshakeResponse(Manifest $manifest, string $appSecret): string

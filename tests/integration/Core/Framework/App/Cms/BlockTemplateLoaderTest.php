@@ -1,8 +1,7 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\Framework\App\Cms;
+namespace Shopware\Tests\Integration\Core\Framework\App\Cms;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Cms\BlockTemplateLoader;
@@ -17,7 +16,6 @@ use Symfony\Component\Filesystem\Path;
  * @internal
  */
 #[Package('discovery')]
-#[CoversClass(BlockTemplateLoader::class)]
 class BlockTemplateLoaderTest extends TestCase
 {
     private Io $io;
@@ -29,10 +27,10 @@ class BlockTemplateLoaderTest extends TestCase
     protected function setUp(): void
     {
         $this->io = new Io();
-        $this->root = Path::join(sys_get_temp_dir(), $this->name());
+        $this->root = Path::join(sys_get_temp_dir(), uniqid('block-template-loader-', true));
         $this->io->mkdir($this->root . '/app/cms/blocks/my-block');
 
-        $this->cmsExtensions = CmsExtensions::createFromXmlFile(__DIR__ . '/../_fixtures/Resources/cms.xml');
+        $this->cmsExtensions = CmsExtensions::createFromXmlFile(__DIR__ . '/_fixtures/cms.xml');
         $this->cmsExtensions->setPath($this->root . '/app');
     }
 

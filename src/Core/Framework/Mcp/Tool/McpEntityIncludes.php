@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
@@ -21,6 +22,10 @@ use Shopware\Core\Framework\Log\Package;
  *
  * The `translated` pseudo-field is always injected for entities with translated fields,
  * ensuring inherited/resolved values (e.g. variant product names) are never lost.
+ *
+ * `translated` is a plain array on the entity, so the encoder keeps or drops it as a whole. When the caller
+ * narrows an entity with `includes`, `narrowTranslated()` cuts the injected block down to the translated fields
+ * the caller asked for, after encoding.
  */
 #[Package('framework')]
 trait McpEntityIncludes
@@ -28,16 +33,87 @@ trait McpEntityIncludes
     /**
      * Single entry point for tools. Applies smart default includes when none are
      * provided, and ensures `translated` is present for entities with translated fields.
+     *
+     * @return list<string> names of the entities whose `translated` block was injected on top of caller includes;
+     *                      pass it to `narrowTranslated()` after encoding. Empty when the defaults were built,
+     *                      and for entities where the caller listed `translated` themselves.
      */
-    private function applyDefaultIncludes(EntityDefinition $definition, Criteria $criteria): void
+    private function applyDefaultIncludes(EntityDefinition $definition, Criteria $criteria): array
     {
         if ($criteria->getIncludes() === null) {
             $criteria->setIncludes($this->buildDefaultIncludes($definition, $criteria));
 
-            return;
+            return [];
         }
 
-        $this->ensureTranslatedIncludes($definition, $criteria);
+        return $this->ensureTranslatedIncludes($definition, $criteria);
+    }
+
+    /**
+     * Cuts the injected `translated` block of an encoded entity (and of its encoded associations) down to the
+     * fields the caller listed in `includes`. A `translated` block that ends up empty is dropped.
+     *
+     * @param array<string, mixed> $encoded one encoded entity
+     * @param list<string> $narrowedEntities the result of `applyDefaultIncludes()`
+     *
+     * @return array<string, mixed>
+     */
+    private function narrowTranslated(array $encoded, EntityDefinition $definition, Criteria $criteria, array $narrowedEntities): array
+    {
+        $includes = $criteria->getIncludes();
+
+        if ($narrowedEntities === [] || $includes === null) {
+            return $encoded;
+        }
+
+        return $this->narrowTranslatedRecursive($encoded, $definition, $criteria, $includes, $narrowedEntities);
+    }
+
+    /**
+     * @param array<string, mixed> $encoded
+     * @param array<string, list<string>> $includes
+     * @param list<string> $narrowedEntities
+     *
+     * @return array<string, mixed>
+     */
+    private function narrowTranslatedRecursive(array $encoded, EntityDefinition $definition, Criteria $criteria, array $includes, array $narrowedEntities): array
+    {
+        $entityName = $definition->getEntityName();
+
+        if (\in_array($entityName, $narrowedEntities, true) && isset($includes[$entityName], $encoded['translated']) && \is_array($encoded['translated'])) {
+            $translated = array_intersect_key($encoded['translated'], array_flip($includes[$entityName]));
+
+            if ($translated === []) {
+                unset($encoded['translated']);
+            } else {
+                $encoded['translated'] = $translated;
+            }
+        }
+
+        foreach ($criteria->getAssociations() as $name => $assocCriteria) {
+            $field = $definition->getField($name);
+            if (!$field instanceof AssociationField || !isset($encoded[$name]) || !\is_array($encoded[$name])) {
+                continue;
+            }
+
+            $refDef = $field instanceof ManyToManyAssociationField
+                ? $field->getToManyReferenceDefinition()
+                : $field->getReferenceDefinition();
+
+            if ($field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField) {
+                foreach ($encoded[$name] as $index => $row) {
+                    if (\is_array($row)) {
+                        $encoded[$name][$index] = $this->narrowTranslatedRecursive($row, $refDef, $assocCriteria, $includes, $narrowedEntities);
+                    }
+                }
+
+                continue;
+            }
+
+            $encoded[$name] = $this->narrowTranslatedRecursive($encoded[$name], $refDef, $assocCriteria, $includes, $narrowedEntities);
+        }
+
+        return $encoded;
     }
 
     /**
@@ -53,14 +129,19 @@ trait McpEntityIncludes
 
     /**
      * Injects `translated` into user-provided includes for entities with translated fields.
+     *
+     * @return list<string> names of the entities `translated` was injected for
      */
-    private function ensureTranslatedIncludes(EntityDefinition $definition, Criteria $criteria): void
+    private function ensureTranslatedIncludes(EntityDefinition $definition, Criteria $criteria): array
     {
         $includes = $criteria->getIncludes();
         \assert($includes !== null, 'ensureTranslatedIncludes is only called when includes are set');
 
-        $this->addTranslatedToIncludes($includes, $definition, $criteria);
+        $injected = [];
+        $this->addTranslatedToIncludes($includes, $definition, $criteria, $injected);
         $criteria->setIncludes($includes);
+
+        return $injected;
     }
 
     /**
@@ -112,8 +193,9 @@ trait McpEntityIncludes
 
     /**
      * @param array<string, list<string>> $includes
+     * @param list<string> $injected
      */
-    private function addTranslatedToIncludes(array &$includes, EntityDefinition $definition, Criteria $criteria): void
+    private function addTranslatedToIncludes(array &$includes, EntityDefinition $definition, Criteria $criteria, array &$injected): void
     {
         $entityName = $definition->getEntityName();
 
@@ -123,6 +205,7 @@ trait McpEntityIncludes
 
         if ($this->hasTranslatedFields($definition) && !\in_array('translated', $includes[$entityName], true)) {
             $includes[$entityName][] = 'translated';
+            $injected[] = $entityName;
         }
 
         foreach ($criteria->getAssociations() as $name => $assocCriteria) {
@@ -135,7 +218,7 @@ trait McpEntityIncludes
                 ? $field->getToManyReferenceDefinition()
                 : $field->getReferenceDefinition();
 
-            $this->addTranslatedToIncludes($includes, $refDef, $assocCriteria);
+            $this->addTranslatedToIncludes($includes, $refDef, $assocCriteria, $injected);
         }
     }
 

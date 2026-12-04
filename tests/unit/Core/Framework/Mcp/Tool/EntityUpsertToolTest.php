@@ -240,30 +240,6 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
     }
 
-    /**
-     * @param (MockObject&EntityRepository<EntityCollection<Entity>>)|null $repository
-     */
-    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null): EntityUpsertTool
-    {
-        if ($repository === null) {
-            $repository = static::createStub(EntityRepository::class);
-            $events = static::createStub(EntityWrittenContainerEvent::class);
-            $events->method('getEvents')->willReturn(new NestedEventCollection());
-            $repository->method('upsert')->willReturn($events);
-        }
-
-        $connection ??= static::createStub(Connection::class);
-
-        $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->method('getRepository')->willReturn($repository);
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        return new EntityUpsertTool($registry, $contextProvider, $connection);
-    }
-
     public function testKeepsTheRequestContextWithoutEnablingInheritance(): void
     {
         $requestContext = Context::createDefaultContext();
@@ -290,5 +266,29 @@ class EntityUpsertToolTest extends TestCase
 
         static::assertSame([$requestContext], $seen);
         static::assertFalse($requestContext->considerInheritance());
+    }
+
+    /**
+     * @param (MockObject&EntityRepository<EntityCollection<Entity>>)|null $repository
+     */
+    private function createTool(?EntityRepository $repository = null, ?Connection $connection = null): EntityUpsertTool
+    {
+        if ($repository === null) {
+            $repository = static::createStub(EntityRepository::class);
+            $events = static::createStub(EntityWrittenContainerEvent::class);
+            $events->method('getEvents')->willReturn(new NestedEventCollection());
+            $repository->method('upsert')->willReturn($events);
+        }
+
+        $connection ??= static::createStub(Connection::class);
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getRepository')->willReturn($repository);
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
+
+        return new EntityUpsertTool($registry, $contextProvider, $connection);
     }
 }

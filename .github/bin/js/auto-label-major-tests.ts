@@ -18,7 +18,9 @@
  * major behaviour, so `.md` files never count, the same definition of docs-only the
  * `markdown-only-changes` action uses.
  *
- * The PHP arm retains that repository-wide marker detection. The JavaScript
+ * The PHP arm retains that repository-wide marker detection, except for the Administration and
+ * Storefront app folders: PHP reads only their source and test files, so their tooling scripts,
+ * fixtures and package files never count. The JavaScript
  * Jest arm uses the same markers only in Administration and Storefront source and test files;
  * a feature-registry change enables both arms because it changes both baselines.
  * A change to the Jest deprecation baseline enables the Jest arm, so the major run checks the
@@ -200,6 +202,18 @@ export function isMarkdownFile(path: string): boolean {
     return /\.md$/i.test(path);
 }
 
+const JS_APP_PATHS = [ADMINISTRATION_APP_PATH, STOREFRONT_APP_PATH];
+
+/**
+ * PHP reads snippets, styles and the entity schema mock from `src/` and `test/` of the two
+ * JavaScript apps, nothing else in them.
+ */
+function isJsAppFileOutsidePhpReach(path: string): boolean {
+    const app = JS_APP_PATHS.find((appPath) => path.startsWith(appPath));
+
+    return app !== undefined && !path.startsWith(`${app}src/`) && !path.startsWith(`${app}test/`);
+}
+
 export function splitDiffByFile(diff: string): DiffFileSection[] {
     return diff
         .split(/^diff --git /m)
@@ -213,7 +227,7 @@ export function splitDiffByFile(diff: string): DiffFileSection[] {
 
 export function hasMajorMarkers(diff: string, majorFlags: string[]): boolean {
     const files = splitDiffByFile(diff).filter(
-        ({ path }) => !path.startsWith(EXCLUDED_PATH_PREFIX) && !isMarkdownFile(path),
+        ({ path }) => !path.startsWith(EXCLUDED_PATH_PREFIX) && !isMarkdownFile(path) && !isJsAppFileOutsidePhpReach(path),
     );
 
     if (files.some(({ path }) => path === FEATURE_REGISTRY_PATH)) {

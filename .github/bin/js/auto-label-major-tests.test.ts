@@ -213,6 +213,39 @@ test('registry path mentioned inside a .github file does not match', () => {
     assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), false);
 });
 
+test('Administration and Storefront app files outside source and tests do not match', () => {
+    for (const path of [
+        'src/Administration/Resources/app/administration/scripts/generate-public-api/read/snippets/snippet-units.spec.ts',
+        'src/Administration/Resources/app/administration/scripts/generate-public-api/testing/__fixtures__/snippet-keys/case.json',
+        'src/Administration/Resources/app/administration/package-lock.json',
+        'src/Storefront/Resources/app/storefront/package.json',
+        'src/Storefront/Resources/app/storefront/build/webpack.config.js',
+    ]) {
+        const diff = diffFor(path, '+    "majorFlags": ["v6.8.0.0"], "version": "6.8.0"');
+        assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), false, path);
+    }
+});
+
+test('Administration and Storefront source and test files still match', () => {
+    for (const path of [
+        'src/Administration/Resources/app/administration/src/module/sw-example/snippet/deprecated.json',
+        'src/Administration/Resources/app/administration/test/_mocks_/entity-schema.json',
+        'src/Storefront/Resources/app/storefront/src/scss/base.scss',
+        'src/Storefront/Resources/app/storefront/test/helper/feature.helper.test.js',
+    ]) {
+        const diff = diffFor(path, '+    @deprecated tag:v6.8.0');
+        assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), true, path);
+    }
+});
+
+test('app tooling next to a PHP change does not hide the PHP change', () => {
+    const diff =
+        diffFor('src/Administration/Resources/app/administration/scripts/example.ts', "+ const tag = 'v6.8.0';") +
+        '\n' +
+        diffFor('src/Core/CustomCartProcessor.php', "+        if (Feature::isActive('v6.8.0.0')) {");
+    assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), true);
+});
+
 test('mixed diff matches through the non-excluded file only', () => {
     const diff =
         diffFor('.github/workflows/php.yml', '+  # v6.8.0.0 gate') +

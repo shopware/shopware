@@ -121,6 +121,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         }
     }
 
+    public function testThePlainEntitySchemaNeedsNoPrivilege(): void
+    {
+        static::assertSame([], $this->enforcer()->requiredPrivileges('shopware-entity-schema', ['entity' => 'tax']));
+        static::assertSame([], $this->enforcer()->requiredPrivileges('shopware-entity-schema', ['entity' => 'tax', 'includeStoredValues' => false]));
+    }
+
     public function testEveryToolThatDeclaresPrivilegesHasACase(): void
     {
         $declared = array_keys(static::getContainer()->getParameter('shopware.mcp.tool_privilege_rules'));
@@ -144,6 +150,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity aggregate' => ['shopware-entity-aggregate', EntityAggregateTool::class, ['entity' => 'tax', 'aggregations' => '[{"name":"c","type":"count","field":"id"}]'], ['tax:read']];
         yield 'entity schema with stored values' => ['shopware-entity-schema', EntitySchemaTool::class, ['entity' => 'tax', 'includeStoredValues' => true], ['tax:read']];
         yield 'entity delete' => ['shopware-entity-delete', EntityDeleteTool::class, ['entity' => 'tax', 'ids' => self::MISSING_ID], ['tax:delete']];
+        yield 'entity schema with stored values' => ['shopware-entity-schema', EntitySchemaTool::class, ['entity' => 'tax', 'includeStoredValues' => true], ['tax:read']];
         yield 'entity upsert creates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"name":"MCP","taxRate":5}'], ['tax:create']];
         yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
         yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];

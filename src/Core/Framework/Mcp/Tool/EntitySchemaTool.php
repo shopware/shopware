@@ -77,10 +77,6 @@ class EntitySchemaTool extends McpToolResponse
 
         $definition = $this->registry->getByEntityName($entity);
 
-        if ($includeStoredValues && $error = $this->requirePrivilegeResult($this->contextProvider->getContext(), $entity . ':read')) {
-            return $error;
-        }
-
         $fields = [];
         $associations = [];
         $storedValueFields = [];

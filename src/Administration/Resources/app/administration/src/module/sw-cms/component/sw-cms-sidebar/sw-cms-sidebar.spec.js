@@ -853,6 +853,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
      * Choosing an image in one block set it in the others,
      * and blocks dropped afterwards got no default image and the layout could not be saved.
      * @regression
+     * @see https://github.com/shopware/shopware/pull/23826
      */
     describe('default slot data of dropped blocks', () => {
         const defaultMedia = { value: 'preview_mountain_large.webp', source: 'default' };

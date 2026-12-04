@@ -9,13 +9,13 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-l
         const check: SystemHealthCheck = {
             name: 'LocalesReadiness',
             category: 'SYSTEM',
+            ttl: 3600,
             result: {
                 status: 'WARNING',
                 healthy: false,
                 message: '',
                 extra: { languageA: 'xx_XX', languageB: 'yy_YY' },
                 checkedAt: '2026-11-24T10:00:00+00:00',
-                stale: false,
             },
         };
 

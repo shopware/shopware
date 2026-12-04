@@ -9,13 +9,13 @@ describe('module/sw-settings-system-health/component/sw-settings-system-health-a
         const check: SystemHealthCheck = {
             name: 'AppUrlVerification',
             category: 'EXTERNAL',
+            ttl: 3600,
             result: {
                 status: 'ERROR',
                 healthy: false,
                 message: '',
                 extra: { appUrl: 'https://shop.example', statusCode: 404, info: 'Unexpected response' },
                 checkedAt: '2026-11-24T10:00:00+00:00',
-                stale: false,
             },
         };
 

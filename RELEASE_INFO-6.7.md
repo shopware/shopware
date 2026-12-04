@@ -233,6 +233,15 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+
+### Expired sales channel contexts are deleted through an index
+
+`sales_channel_api_context` gains an index on `updated_at`, used by the `sales_channel_context.cleanup` scheduled task.
+Without it, the task scanned and locked the whole table, and storefront requests that write their context waited until it finished.
+On large tables, the migration that adds the index can take several minutes.
+MySQL and MariaDB build it online, without blocking writes.
+If your project already added an index on `updated_at` under a different name, drop one of the two after the update.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.

@@ -25,13 +25,24 @@ abstract class BaseCheck implements \JsonSerializable
     }
 
     /**
-     * @return array{name: string, category: string, ttl: int}
+     * Topics the check is about, for example "apps", so checks can be filtered by them.
+     *
+     * @return list<string>
+     */
+    public function tags(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return array{name: string, category: string, tags: list<string>, ttl: int}
      */
     public function jsonSerialize(): array
     {
         return [
             'name' => $this->name(),
             'category' => $this->category()->name,
+            'tags' => $this->tags(),
             'ttl' => $this->ttl(),
         ];
     }

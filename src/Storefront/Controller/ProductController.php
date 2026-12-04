@@ -5,16 +5,15 @@ namespace Shopware\Storefront\Controller;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\Exception\ReviewNotActiveExeption;
 use Shopware\Core\Content\Product\Exception\VariantNotFoundException;
-use Shopware\Core\Content\Product\SalesChannel\Detail\AbstractProductDetailRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\AbstractFindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\AbstractGaranLabelRoute;
 use Shopware\Core\Content\Product\SalesChannel\PurchaseLimit\AbstractProductPurchaseLimitRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewLoader;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewSaveRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewsWidgetLoadedHook;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -31,7 +30,6 @@ use Shopware\Storefront\Page\Product\ProductPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\MinimalQuickViewPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\ProductQuickViewWidgetLoadedHook;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -57,7 +55,6 @@ class ProductController extends StorefrontController
         private readonly AbstractProductPurchaseLimitRoute $productPurchaseLimitRoute,
         private readonly AbstractGaranLabelRoute $garanLabelRoute,
         private readonly SystemConfigService $systemConfigService,
-        private readonly AbstractProductDetailRoute $productDetailRoute,
     ) {
     }
 
@@ -69,11 +66,6 @@ class ProductController extends StorefrontController
     )]
     public function index(SalesChannelContext $context, Request $request): Response
     {
-        $variantRedirect = $this->getDisplayedVariantRedirect($request, $context);
-        if ($variantRedirect !== null) {
-            return $variantRedirect;
-        }
-
         $page = $this->productPageLoader->load($request, $context);
 
         $this->hook(new ProductPageLoadedHook($page, $context));
@@ -83,6 +75,7 @@ class ProductController extends StorefrontController
             [
                 'page' => $page,
                 'redirectTo' => ProductPageSeoUrlRoute::ROUTE_NAME,
+                'displayedVariantUrl' => $this->getDisplayedVariantUrl($page->getProduct(), $request, $context),
             ]
         );
     }
@@ -125,8 +118,20 @@ class ProductController extends StorefrontController
             // nth
         }
 
+        $host = $request->attributes->get(RequestTransformer::SALES_CHANNEL_ABSOLUTE_BASE_URL)
+            . $request->attributes->get(RequestTransformer::SALES_CHANNEL_BASE_URL);
+
+        $url = $this->seoUrlPlaceholderHandler->replace(
+            $this->seoUrlPlaceholderHandler->generate(
+                ProductPageSeoUrlRoute::ROUTE_NAME,
+                ['productId' => $productId]
+            ),
+            $host,
+            $salesChannelContext
+        );
+
         return new JsonResponse([
-            'url' => $this->generateProductUrl($productId, $request, $salesChannelContext),
+            'url' => $url,
             'productId' => $productId,
         ]);
     }
@@ -273,50 +278,17 @@ class ProductController extends StorefrontController
         return $this->renderStorefront('@Storefront/storefront/component/product/garan-label-modal.html.twig', ['garanLabel' => $garanLabel]);
     }
 
-    private function getDisplayedVariantRedirect(Request $request, SalesChannelContext $context): ?RedirectResponse
+    private function getDisplayedVariantUrl(SalesChannelProductEntity $product, Request $request, SalesChannelContext $context): ?string
     {
-        if (!$this->systemConfigService->getBool('core.listing.redirectMainProductToVariant', $context->getSalesChannelId())) {
+        $parentId = $product->getParentId();
+        if ($parentId === null || $parentId !== $request->attributes->get('productId')) {
             return null;
         }
 
-        $productId = $request->attributes->get('productId');
-        if (!\is_string($productId)) {
+        if (!$this->systemConfigService->getBool('core.listing.showDisplayedVariantUrl', $context->getSalesChannelId())) {
             return null;
         }
 
-        $routeRequest = $request->duplicate(query: [
-            ...$request->query->all(),
-            'skipCmsPage' => true,
-            'skipConfigurator' => true,
-        ]);
-
-        $displayedProductId = $this->productDetailRoute->load($productId, $routeRequest, $context, new Criteria())->getProduct()->getId();
-        if ($displayedProductId === $productId) {
-            return null;
-        }
-
-        $url = $this->generateProductUrl($displayedProductId, $request, $context);
-
-        $queryString = $request->getQueryString();
-        if ($queryString !== null && parse_url($url, \PHP_URL_QUERY) === null) {
-            $url .= '?' . $queryString;
-        }
-
-        return new RedirectResponse($url);
-    }
-
-    private function generateProductUrl(string $productId, Request $request, SalesChannelContext $context): string
-    {
-        $host = $request->attributes->get(RequestTransformer::SALES_CHANNEL_ABSOLUTE_BASE_URL)
-            . $request->attributes->get(RequestTransformer::SALES_CHANNEL_BASE_URL);
-
-        return $this->seoUrlPlaceholderHandler->replace(
-            $this->seoUrlPlaceholderHandler->generate(
-                ProductPageSeoUrlRoute::ROUTE_NAME,
-                ['productId' => $productId]
-            ),
-            $host,
-            $context
-        );
+        return $this->seoUrlPlaceholderHandler->generate(ProductPageSeoUrlRoute::ROUTE_NAME, ['productId' => $product->getId()]);
     }
 }

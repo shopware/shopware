@@ -12,9 +12,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * @internal
  */
 #[Package('framework')]
-class Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariant extends MigrationStep
+class Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrl extends MigrationStep
 {
-    private const CONFIG_KEY = 'core.listing.redirectMainProductToVariant';
+    private const CONFIG_KEY = 'core.listing.showDisplayedVariantUrl';
 
     public function getCreationTimestamp(): int
     {

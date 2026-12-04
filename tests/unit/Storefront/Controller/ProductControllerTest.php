@@ -12,8 +12,6 @@ use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewEntity;
 use Shopware\Core\Content\Product\Exception\VariantNotFoundException;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\ProductException;
-use Shopware\Core\Content\Product\SalesChannel\Detail\AbstractProductDetailRoute;
-use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRouteResponse;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FindProductVariantRouteResponse;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FoundCombination;
@@ -49,7 +47,6 @@ use Shopware\Storefront\Page\Product\QuickView\MinimalQuickViewPage;
 use Shopware\Storefront\Page\Product\QuickView\MinimalQuickViewPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\ProductQuickViewWidgetLoadedHook;
 use Shopware\Tests\Unit\Storefront\Controller\Stub\ProductControllerStub;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -79,8 +76,6 @@ class ProductControllerTest extends TestCase
 
     private StaticSystemConfigService $systemConfigService;
 
-    private Stub&AbstractProductDetailRoute $productDetailRouteMock;
-
     private ProductControllerStub $controller;
 
     protected function setUp(): void
@@ -94,7 +89,6 @@ class ProductControllerTest extends TestCase
         $this->productPurchaseLimitRouteMock = static::createStub(AbstractProductPurchaseLimitRoute::class);
         $this->garanLabelRouteMock = static::createStub(AbstractGaranLabelRoute::class);
         $this->systemConfigService = new StaticSystemConfigService();
-        $this->productDetailRouteMock = static::createStub(AbstractProductDetailRoute::class);
 
         $this->controller = new ProductControllerStub(
             $this->productPageLoaderMock,
@@ -106,7 +100,6 @@ class ProductControllerTest extends TestCase
             $this->productPurchaseLimitRouteMock,
             $this->garanLabelRouteMock,
             $this->systemConfigService,
-            $this->productDetailRouteMock,
         );
     }
 
@@ -128,73 +121,24 @@ class ProductControllerTest extends TestCase
         static::assertSame('@Storefront/storefront/page/content/product-detail.html.twig', $this->controller->recorder()->renderStorefrontView);
     }
 
-    #[DataProvider('variantRedirectProvider')]
-    public function testIndexRedirectsMainProductToDisplayedVariant(string $variantUrl, string $expectedUrl): void
+    #[DataProvider('displayedVariantUrlProvider')]
+    public function testIndexPassesUrlOfVariantDisplayedByMainProduct(bool $settingEnabled, string $requestedProductId, ?string $expectedUrl): void
     {
         $context = Generator::generateSalesChannelContext();
-        $this->systemConfigService->set('core.listing.redirectMainProductToVariant', true, $context->getSalesChannelId());
+        $this->systemConfigService->set('core.listing.showDisplayedVariantUrl', $settingEnabled, $context->getSalesChannelId());
+        $this->productPageLoaderMock->method('load')->willReturn($this->createProductPage(id: 'variant', parentId: 'parent'));
         $this->seoUrlPlaceholderHandlerMock->method('generate')->willReturn('variant-placeholder');
-        $this->seoUrlPlaceholderHandlerMock->method('replace')->willReturn($variantUrl);
 
-        $routeRequest = null;
-        $this->productDetailRouteMock->method('load')->willReturnCallback(
-            function (string $productId, Request $request) use (&$routeRequest): ProductDetailRouteResponse {
-                $routeRequest = $request;
+        $this->controller->index($context, new Request(attributes: ['productId' => $requestedProductId]));
 
-                return $this->createDetailRouteResponse(id: 'variant', parentId: $productId);
-            }
-        );
-
-        $request = Request::create('/detail/parent?search=red');
-        $request->attributes->set('productId', 'parent');
-
-        $response = $this->controller->index($context, $request);
-
-        static::assertInstanceOf(RedirectResponse::class, $response);
-        static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
-        static::assertSame($expectedUrl, $response->getTargetUrl());
-
-        static::assertInstanceOf(Request::class, $routeRequest);
-        static::assertTrue($routeRequest->query->getBoolean('skipCmsPage'));
-        static::assertTrue($routeRequest->query->getBoolean('skipConfigurator'));
-        static::assertSame('red', $routeRequest->query->get('search'));
+        static::assertSame($expectedUrl, $this->controller->recorder()->renderStorefrontParameters['displayedVariantUrl']);
     }
 
-    public static function variantRedirectProvider(): \Generator
+    public static function displayedVariantUrlProvider(): \Generator
     {
-        yield 'query of the request is appended to the variant URL' => [
-            'https://shop.test/Product/SW10000.1',
-            'https://shop.test/Product/SW10000.1?search=red',
-        ];
-
-        yield 'variant SEO URL with its own query is kept as it is' => [
-            'https://shop.test/Product?color=red',
-            'https://shop.test/Product?color=red',
-        ];
-    }
-
-    public function testIndexRendersDisplayedVariantOfMainProductWithoutRedirectSetting(): void
-    {
-        $this->productDetailRouteMock->method('load')->willReturn($this->createDetailRouteResponse(id: 'variant', parentId: 'parent'));
-        $this->productPageLoaderMock->method('load')->willReturn($this->createProductPage(id: 'variant', parentId: 'parent'));
-
-        $response = $this->controller->index(Generator::generateSalesChannelContext(), new Request(attributes: ['productId' => 'parent']));
-
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertSame('@Storefront/storefront/page/content/product-detail.html.twig', $this->controller->recorder()->renderStorefrontView);
-    }
-
-    public function testIndexRendersVariantRequestedByItsOwnUrl(): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        $this->systemConfigService->set('core.listing.redirectMainProductToVariant', true, $context->getSalesChannelId());
-        $this->productDetailRouteMock->method('load')->willReturn($this->createDetailRouteResponse(id: 'variant', parentId: 'parent'));
-        $this->productPageLoaderMock->method('load')->willReturn($this->createProductPage(id: 'variant', parentId: 'parent'));
-
-        $response = $this->controller->index($context, new Request(attributes: ['productId' => 'variant']));
-
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertSame('@Storefront/storefront/page/content/product-detail.html.twig', $this->controller->recorder()->renderStorefrontView);
+        yield 'main product URL displaying a variant passes the variant URL' => [true, 'parent', 'variant-placeholder'];
+        yield 'setting disabled passes no variant URL' => [false, 'parent', null];
+        yield 'variant URL passes no variant URL' => [true, 'variant', null];
     }
 
     public function testSwitchNoVariantReturn(): void
@@ -473,23 +417,13 @@ class ProductControllerTest extends TestCase
 
     private function createProductPage(string $id, string $parentId): ProductPage
     {
-        $page = new ProductPage();
-        $page->setProduct($this->createVariant($id, $parentId));
-
-        return $page;
-    }
-
-    private function createDetailRouteResponse(string $id, string $parentId): ProductDetailRouteResponse
-    {
-        return new ProductDetailRouteResponse($this->createVariant($id, $parentId), null);
-    }
-
-    private function createVariant(string $id, string $parentId): SalesChannelProductEntity
-    {
         $product = new SalesChannelProductEntity();
         $product->setId($id);
         $product->setParentId($parentId);
 
-        return $product;
+        $page = new ProductPage();
+        $page->setProduct($product);
+
+        return $page;
     }
 }

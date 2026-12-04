@@ -8,18 +8,18 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Migration\V6_7\Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariant;
+use Shopware\Core\Migration\V6_7\Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrl;
 use Shopware\Tests\Migration\MigrationTestTrait;
 
 /**
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariant::class)]
-class Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariantTest extends TestCase
+#[CoversClass(Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrl::class)]
+class Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrlTest extends TestCase
 {
     use MigrationTestTrait;
-    private const CONFIG_KEY = 'core.listing.redirectMainProductToVariant';
+    private const CONFIG_KEY = 'core.listing.showDisplayedVariantUrl';
 
     private Connection $connection;
 
@@ -31,14 +31,14 @@ class Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariantTest 
 
     public function testGetCreationTimestamp(): void
     {
-        static::assertSame(1796030315, (new Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariant())->getCreationTimestamp());
+        static::assertSame(1796030315, (new Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrl())->getCreationTimestamp());
     }
 
     public function testMigration(): void
     {
         static::assertCount(0, $this->getConfig());
 
-        $migration = new Migration1796030315SetDefaultSystemConfigRedirectMainProductToVariant();
+        $migration = new Migration1796030315SetDefaultSystemConfigShowDisplayedVariantUrl();
         $migration->update($this->connection);
         $migration->update($this->connection);
 

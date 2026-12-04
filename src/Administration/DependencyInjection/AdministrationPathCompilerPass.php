@@ -17,6 +17,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[Package('framework')]
 final class AdministrationPathCompilerPass implements CompilerPassInterface
 {
+    /**
+     * @phpstan-ignore shopware.deprecatedClass (The method content will only be executed with 6.8 feature flag)
+     */
     public function process(ContainerBuilder $container): void
     {
         if (!Feature::isActive('v6.8.0.0')) {

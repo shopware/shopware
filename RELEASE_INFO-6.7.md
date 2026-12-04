@@ -287,6 +287,7 @@ It replaces the deprecated `subscriptionId` field.
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
 If you use a custom path, remove these settings and update your reverse proxy rules and integrations to use `/admin` before upgrading.
+
 ### Address and canonical variant selects load their options page by page in 6.8
 
 With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.

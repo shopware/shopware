@@ -47,26 +47,13 @@ class SystemChecker
      */
     public function latestResults(): array
     {
-        $stored = $this->resultStorage->all();
-        $now = $this->clock->now();
+        $results = $this->resultStorage->all();
 
-        $fresh = [];
-        foreach ($this->check(SystemCheckExecutionContext::WEB) as $result) {
-            $fresh[$result->name] = new RecordedResult($result, $now);
+        foreach ($this->run($this->checksAllowedIn(SystemCheckExecutionContext::WEB)) as $result) {
+            $results[$result->name] = new RecordedResult($result, $this->clock->now());
         }
 
-        $latest = [];
-        foreach ($this->checks as $check) {
-            $result = $check->allowedToRunIn(SystemCheckExecutionContext::WEB)
-                ? $fresh[$check->name()] ?? null
-                : $stored[$check->name()] ?? null;
-
-            if ($result !== null) {
-                $latest[] = $result;
-            }
-        }
-
-        return $latest;
+        return array_values($results);
     }
 
     /**
@@ -102,15 +89,33 @@ class SystemChecker
         $contexts = \is_array($contexts) ? $contexts : [$contexts];
         [$allowedChecks, $disallowedChecks] = $this->groupByPermissionToRun($contexts, $name);
 
-        $results = $this->runChecksByCategory($this->groupByCategory($allowedChecks));
-        $skippedChecksResults = $this->skipChecks($disallowedChecks, \sprintf(
-            'Check not allowed to run in this execution context: %s',
-            implode(', ', array_map(static fn (SystemCheckExecutionContext $context) => $context->name, $contexts))
-        ));
-
+        $results = $this->run($allowedChecks);
         $this->resultStorage->save($results);
 
-        return array_merge($results, $skippedChecksResults);
+        return [...$results, ...$this->skipChecks($disallowedChecks, \sprintf(
+            'Check not allowed to run in this execution context: %s',
+            implode(', ', array_map(static fn (SystemCheckExecutionContext $context) => $context->name, $contexts))
+        ))];
+    }
+
+    /**
+     * Runs the given checks, category by category.
+     *
+     * @param array<BaseCheck> $checks
+     *
+     * @return array<Result>
+     */
+    private function run(array $checks): array
+    {
+        return $this->runChecksByCategory($this->groupByCategory($checks));
+    }
+
+    /**
+     * @return list<BaseCheck>
+     */
+    private function checksAllowedIn(SystemCheckExecutionContext $context): array
+    {
+        return array_values(array_filter($this->checks(), static fn (BaseCheck $check) => $check->allowedToRunIn($context)));
     }
 
     /**

@@ -4,8 +4,8 @@ namespace Shopware\Core\Checkout\Order\SalesChannel;
 
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\CartException;
-use Shopware\Core\Checkout\Cart\Rule\PaymentMethodRule;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
+use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Order\Event\OrderCriteriaEvent;
 use Shopware\Core\Checkout\Order\Extension\OrderRouteExtension;
@@ -13,9 +13,6 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
-use Shopware\Core\Checkout\Promotion\PromotionCollection;
-use Shopware\Core\Checkout\Promotion\PromotionEntity;
-use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Adapter\Database\ReplicaConnection;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -29,7 +26,6 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
-use Shopware\Core\Framework\Rule\Container\Container;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -44,11 +40,10 @@ class OrderRoute extends AbstractOrderRoute
      * @internal
      *
      * @param EntityRepository<OrderCollection> $orderRepository
-     * @param EntityRepository<PromotionCollection> $promotionRepository
      */
     public function __construct(
         private readonly EntityRepository $orderRepository,
-        private readonly EntityRepository $promotionRepository,
+        private readonly OrderPromotionPaymentChecker $promotionPaymentChecker,
         private readonly RateLimiter $rateLimiter,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly AccountService $accountService,
@@ -155,17 +150,13 @@ class OrderRoute extends AbstractOrderRoute
         }
 
         $response = new OrderRouteResponse($orderResult);
-        if ($request->query->getBoolean('checkPromotion') === true) {
+        $checkPromotion = $request->query->has('checkPromotion')
+            ? $request->query->getBoolean('checkPromotion')
+            : $request->request->getBoolean('checkPromotion');
+
+        if ($checkPromotion) {
             foreach ($orders as $order) {
-                $promotions = $this->getActivePromotions($order, $context);
-                $changeable = true;
-                foreach ($promotions as $promotion) {
-                    $changeable = $this->checkPromotion($promotion);
-                    if ($changeable === true) {
-                        break;
-                    }
-                }
-                $response->addPaymentChangeable([$order->getId() => $changeable]);
+                $response->addPaymentChangeable([$order->getId() => $this->promotionPaymentChecker->isPaymentChangeable($order, $context->getContext())]);
             }
         }
 
@@ -174,71 +165,6 @@ class OrderRoute extends AbstractOrderRoute
         }
 
         return $response;
-    }
-
-    private function getActivePromotions(OrderEntity $order, SalesChannelContext $context): PromotionCollection
-    {
-        $promotionIds = [];
-        foreach ($order->getLineItems() ?? [] as $lineItem) {
-            $payload = $lineItem->getPayload();
-            if (isset($payload['promotionId']) && \is_string($payload['promotionId'])) {
-                $promotionIds[] = $payload['promotionId'];
-            }
-        }
-
-        if (!$promotionIds) {
-            return new PromotionCollection();
-        }
-
-        $criteria = (new Criteria($promotionIds))
-            ->addAssociation('cartRules');
-
-        return $this->promotionRepository->search($criteria, $context->getContext())->getEntities();
-    }
-
-    private function checkRuleType(Container $rule): bool
-    {
-        foreach ($rule->getRules() as $nestedRule) {
-            if ($nestedRule instanceof Container && $this->checkRuleType($nestedRule) === false) {
-                return false;
-            }
-            if ($nestedRule instanceof PaymentMethodRule) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function checkPromotion(PromotionEntity $promotion): bool
-    {
-        if ($promotion->getCartRules() === null) {
-            return true;
-        }
-
-        foreach ($promotion->getCartRules() as $cartRule) {
-            if (!$this->checkCartRule($cartRule)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function checkCartRule(RuleEntity $cartRule): bool
-    {
-        $payload = $cartRule->getPayload();
-        if (!$payload instanceof Container) {
-            return true;
-        }
-
-        foreach ($payload->getRules() as $rule) {
-            if ($rule instanceof Container && $this->checkRuleType($rule) === false) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private function filterOldOrders(OrderCollection $orders): OrderCollection
@@ -278,7 +204,7 @@ class OrderRoute extends AbstractOrderRoute
             if ($billingZipCode === null
                 || !\is_string($email)
                 || !\is_string($zipcode)
-                || strtolower($email) !== strtolower($orderCustomer->getEmail())
+                || strtolower(EmailIdnConverter::encode($email)) !== strtolower(EmailIdnConverter::encode($orderCustomer->getEmail()))
                 || strtoupper($zipcode) !== strtoupper($billingZipCode)) {
                 throw OrderException::wrongGuestCredentials();
             }

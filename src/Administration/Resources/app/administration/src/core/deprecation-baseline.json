@@ -1,1 +1,361 @@
-{}
+{
+    "The component \"sw-agentic-commerce-tracking-config\" is deprecated and will be removed in Shopware v6.8.0.0.\nWill be removed.": {
+        "sw-agentic-commerce-tracking-config": [
+            "default",
+            "major"
+        ]
+    },
+    "The component \"sw-order-document-settings-credit-note-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
+        "sw-order-document-card > sw-order-document-settings-credit-note-modal": [
+            "default",
+            "major"
+        ]
+    },
+    "The component \"sw-order-document-settings-delivery-note-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
+        "sw-order-document-card > sw-order-document-settings-delivery-note-modal": [
+            "default",
+            "major"
+        ]
+    },
+    "The component \"sw-order-document-settings-invoice-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
+        "sw-order-document-card > sw-order-document-settings-invoice-modal": [
+            "default",
+            "major"
+        ]
+    },
+    "The component \"sw-order-document-settings-storno-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
+        "sw-order-document-card > sw-order-document-settings-storno-modal": [
+            "default",
+            "major"
+        ]
+    },
+    "The old usage of \"sw-loader\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-loader\" instead.": {
+        "sw-extension-card-bought > sw-loader": [
+            "default",
+            "major"
+        ],
+        "sw-select-base > sw-loader": [
+            "default",
+            "major"
+        ]
+    },
+    "The old usage of \"sw-popover\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-floating-ui\" instead.": {
+        "sw-colorpicker-deprecated > sw-popover": [
+            "default"
+        ]
+    },
+    "The old usage of \"sw-skeleton-bar\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-skeleton-bar\" instead.": {
+        "sw-cms-slot > sw-skeleton-bar": [
+            "default",
+            "major"
+        ]
+    },
+    "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {
+        "sw-product-variants-overview": [
+            "default",
+            "major"
+        ]
+    },
+    "documentService.setListener() is deprecated. Removed with document generation v1; use documentV2ApiService instead.": {
+        "sw-order-document-card": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.": {
+        "sw-bulk-edit-save-modal-process": [
+            "default"
+        ]
+    },
+    "sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.": {
+        "sw-mail-template-index": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail-documents.isV68Active is deprecated. Will be removed without replacement.": {
+        "sw-order-detail-documents": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail.isLoading is deprecated. Use loading.order instead.": {
+        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail.onChangeLanguage() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail.onUpdateEditing() is deprecated. Use editing instead.": {
+        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.": {
+        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-detail.updateCreatedById() is deprecated and createdById will be removed (there is a template usage that needs to be removed as well).": {
+        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-order-document-card.documentModal is deprecated. Removed with document generation v1.": {
+        "sw-order-document-card": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail-base.productStates is deprecated. Will be removed, use `productType` instead.": {
+        "sw-product-detail-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail-specifications.productStates is deprecated. Will be removed, use `productType` instead.": {
+        "sw-product-detail-specifications": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail-variants.currentProductStates is deprecated. Will be removed, use `currentProductType` instead.": {
+        "sw-product-detail-variants": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.advancedModeSetting is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.changeModeSettings() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.createUserModeSetting() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.getAdvancedModeDefaultSetting() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.getAdvancedModeSetting() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.getModeSettingGeneralTab is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.getModeSettingSpecificationsTab is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.": {
+        "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-product-stream-value.productStateOptions is deprecated. Will be removed, product.states will be replaced by productType.": {
+        "sw-product-stream-value": [
+            "default"
+        ]
+    },
+    "sw-sales-channel-create-base.prefillAgenticCommerceDefaults() is deprecated. Will be removed.": {
+        "sw-sales-channel-create-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-base.getAgenticCommerceExportCardTitle() is deprecated. Will be removed.": {
+        "sw-sales-channel-detail-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-base.getAgenticCommerceExportElementBind() is deprecated. Will be removed.": {
+        "sw-sales-channel-detail-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-base.isAgenticCommerce is deprecated. Will be removed.": {
+        "sw-sales-channel-create-base": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-detail-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-base.onAgenticCommerceExportFieldUpdate() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/view/sw-sales-channel-detail-base/sw-sales-channel-detail-base.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-base.resolvedAgenticCommerceExportConfig is deprecated. Will be removed.": {
+        "sw-sales-channel-create-base": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-detail-base": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail-product-comparison.isAgenticCommerce is deprecated. Will be removed.": {
+        "sw-sales-channel-detail-product-comparison": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.defaultAgenticCommerceExportConfig is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-create/index.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.hasSwagAgenticCommercePlugin is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-detail": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.isAgenticCommerce is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-create/index.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-detail": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.loadAgenticCommerceExportConfig() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-create/index.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": [
+            "default",
+            "major"
+        ],
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.onClickInstallAgenticCommercePlugin() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.saveAgenticCommerceExportConfig() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.showAgenticCommerceDeprecationBanner is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-detail": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-detail.validateAgenticCommerceExportConfig() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-modal-grid.isAgenticCommerceSalesChannelType() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/component/sw-sales-channel-modal-grid/sw-sales-channel-modal-grid.spec.js": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-modal-grid": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-sales-channel-modal-grid.showAgenticCommerceType() is deprecated. Will be removed.": {
+        "src/module/sw-sales-channel/component/sw-sales-channel-modal-grid/sw-sales-channel-modal-grid.spec.js": [
+            "default",
+            "major"
+        ],
+        "sw-sales-channel-modal-grid": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.": {
+        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.": {
+        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
+            "default",
+            "major"
+        ]
+    },
+    "systemConfigApiService.getConfig() is deprecated. Use `getSchema` instead.": {
+        "src/module/sw-sales-channel/page/sw-sales-channel-detail/index.js": [
+            "default",
+            "major"
+        ]
+    }
+}

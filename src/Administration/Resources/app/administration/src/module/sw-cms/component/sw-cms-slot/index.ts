@@ -143,7 +143,7 @@ export default Shopware.Component.wrapComponentConfig({
         isElementLocked() {
             return (
                 this.element.locked ||
-                (Shopware.Store.get('cmsPage').currentPage?.type === 'product_detail' &&
+                (Shopware.Store.get('cmsPage').currentPage?.type === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL &&
                     ['buy-box', 'product-description-reviews'].includes(this.element.type))
             );
         },

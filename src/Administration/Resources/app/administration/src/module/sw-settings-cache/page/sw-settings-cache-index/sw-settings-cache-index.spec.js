@@ -64,6 +64,10 @@ async function createWrapper(indexMock = jest.fn(() => Promise.resolve()), delay
                 'mt-popover-deprecated': {
                     template: '<div class="mt-popover-deprecated"><slot></slot></div>',
                 },
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
+                },
             },
         },
     });
@@ -127,6 +131,11 @@ describe('module/sw-settings-cache/page/sw-settings-cache-index', () => {
         expect(mock).toHaveBeenCalledTimes(1);
     });
 
+    /**
+     * The clear button of the indexer select did not clear the selection.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20133
+     */
     it('should clear the selected indexers with the clear button', async () => {
         const wrapper = await createWrapper();
         await flushPromises();

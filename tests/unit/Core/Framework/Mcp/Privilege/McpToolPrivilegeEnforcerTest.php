@@ -272,6 +272,62 @@ class McpToolPrivilegeEnforcerTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $arguments
+     * @param list<string> $expected
+     */
+    #[DataProvider('modeProvider')]
+    public function testModeArgumentNeedsOnlyTheOperationOfTheMode(array $arguments, array $expected): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode'),
+        ]], [self::EXISTING_A]);
+
+        static::assertSame($expected, $enforcer->requiredPrivileges('tool', $arguments + ['entity' => 'product']));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function modeProvider(): iterable
+    {
+        yield 'create with an existing id needs only create' => [['mode' => 'create', 'payload' => '{"id":"' . self::EXISTING_A . '"}'], ['product:create']];
+        yield 'create with new and existing records needs only create' => [['mode' => 'create', 'payload' => '[{"name":"a"},{"id":"' . self::EXISTING_A . '"}]'], ['product:create']];
+        yield 'update without an id needs only update' => [['mode' => 'update', 'payload' => '{"name":"a"}'], ['product:update']];
+        yield 'update with new and existing records needs only update' => [['mode' => 'update', 'payload' => '[{"id":"' . self::NEW_A . '"},{"id":"' . self::EXISTING_A . '"}]'], ['product:update']];
+        yield 'update with invalid json needs only update' => [['mode' => 'update', 'payload' => '{nope'], ['product:update']];
+        yield 'upsert decides by the records' => [['mode' => 'upsert', 'payload' => '{"id":"' . self::EXISTING_A . '"}'], ['product:update']];
+        yield 'upsert of a new record decides by the records' => [['mode' => 'upsert', 'payload' => '{"id":"' . self::NEW_A . '"}'], ['product:create']];
+        yield 'no mode decides by the records' => [['payload' => '[{"name":"a"},{"id":"' . self::EXISTING_A . '"}]'], ['product:create', 'product:update']];
+        yield 'an unknown mode needs both' => [['mode' => 'replace', 'payload' => '{"name":"a"}'], ['product:create', 'product:update']];
+        yield 'a mode in another case needs both' => [['mode' => 'CREATE', 'payload' => '{"name":"a"}'], ['product:create', 'product:update']];
+        yield 'a null mode needs both' => [['mode' => null, 'payload' => '{"name":"a"}'], ['product:create', 'product:update']];
+        yield 'a mode that is no string needs both' => [['mode' => ['create'], 'payload' => '{"name":"a"}'], ['product:create', 'product:update']];
+    }
+
+    public function testAModeOfOneOperationLooksNoIdUp(): void
+    {
+        $enforcer = $this->enforcerWithoutIdLookup('mode');
+        $existing = '{"id":"' . self::EXISTING_A . '"}';
+
+        static::assertSame([], $enforcer->missingPrivileges($this->context(['product:create']), 'tool', ['entity' => 'product', 'mode' => 'create', 'payload' => $existing]));
+        static::assertSame([], $enforcer->missingPrivileges($this->context(['product:update']), 'tool', ['entity' => 'product', 'mode' => 'update', 'payload' => '{"id":"' . self::NEW_A . '"}']));
+        static::assertSame(['product:create'], $enforcer->missingPrivileges($this->context([]), 'tool', ['entity' => 'product', 'mode' => 'create', 'payload' => $existing]));
+    }
+
+    public function testAModeThatIsNoOperationOfTheRuleNeedsEveryOperation(): void
+    {
+        $enforcer = $this->enforcer(['update' => [
+            $this->rule(entityParam: 'entity', operations: ['update'], modeArgument: 'mode'),
+        ], 'write' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update'], modeArgument: 'mode'),
+        ]]);
+
+        static::assertSame(['product:update'], $enforcer->requiredPrivileges('update', ['entity' => 'product', 'mode' => 'create']));
+        static::assertSame(['product:create'], $enforcer->requiredPrivileges('write', ['entity' => 'product', 'mode' => 'create']));
+        static::assertSame(['product:create', 'product:update'], $enforcer->requiredPrivileges('write', ['entity' => 'product', 'mode' => 'upsert']));
+    }
+
+    /**
      * The tool rejects an unknown entity and suggests the one the caller meant, so no privilege of it may stop the call first.
      */
     public function testAnUnknownEntityNamesNoPrivilege(): void
@@ -514,7 +570,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         );
     }
 
-    private function enforcerWithoutIdLookup(): McpToolPrivilegeEnforcer
+    private function enforcerWithoutIdLookup(?string $modeArgument = null): McpToolPrivilegeEnforcer
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('fetchFirstColumn');
@@ -524,7 +580,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $registry->method('getByEntityName')->willReturn($this->definition(false));
 
         return new McpToolPrivilegeEnforcer(
-            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]],
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: $modeArgument)]],
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
@@ -583,6 +639,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         ?string $recordsArgument = null,
         ?string $operationsArgument = null,
         ?string $entityKey = null,
+        ?string $modeArgument = null,
     ): array {
         return [
             'privilege' => $privilege,
@@ -594,6 +651,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             'recordsArgument' => $recordsArgument,
             'operationsArgument' => $operationsArgument,
             'entityKey' => $entityKey,
+            'modeArgument' => $modeArgument,
         ];
     }
 

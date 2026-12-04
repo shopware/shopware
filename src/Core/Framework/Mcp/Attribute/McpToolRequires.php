@@ -23,7 +23,7 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
  *   — renders as "<entity>:read" in the UI and CLI
  *
- * A privilege that is not needed by every call is conditional. Add one of these to the instance, see
+ * A privilege that is not needed by every call is conditional. Add these conditions to the instance, see
  * adr/2026-12-03-mcp-conditional-privileges.md:
  *
  * - `whenArgument` (with `whenArgumentEquals`): needed only when the call sets that argument, or sets it to that value.
@@ -46,6 +46,10 @@ use Shopware\Core\Framework\Log\Package;
  * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
  *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
  *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
+ * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
+ *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
+ *   `upsert`, or leaving the argument out, keeps the other conditions of the instance. Any other value needs every operation.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
  * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
  * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
@@ -64,6 +68,7 @@ final class McpToolRequires
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
      * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
+     * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -75,6 +80,7 @@ final class McpToolRequires
         public readonly ?string $recordsArgument = null,
         public readonly ?string $operationsArgument = null,
         public readonly ?string $entityKey = null,
+        public readonly ?string $modeArgument = null,
     ) {
     }
 }

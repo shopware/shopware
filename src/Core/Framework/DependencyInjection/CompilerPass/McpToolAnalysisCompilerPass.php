@@ -140,7 +140,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
         $privilegeMap = [];
 
-        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string}>> $ruleMap */
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
         $ruleMap = [];
 
         /** @var list<string> $toolNames */
@@ -176,6 +176,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'recordsArgument' => $instance->recordsArgument,
                     'operationsArgument' => $instance->operationsArgument,
                     'entityKey' => $instance->entityKey,
+                    'modeArgument' => $instance->modeArgument,
                 ];
 
                 if ($instance->privilege !== null) {

@@ -39,7 +39,7 @@ The DAL keeps checking the ACL of every repository operation on top.
 ### Declaring a condition
 
 `#[McpToolRequires]` stays repeatable, and a call needs every instance that applies to it.
-An instance gets one of these optional conditions:
+An instance gets these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
 - `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
@@ -55,6 +55,12 @@ An instance gets one of these optional conditions:
 - `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
   `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
   A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
+- `modeArgument` with `entityParam` names the argument that tells the one operation the call performs, as the `mode` of `shopware-entity-upsert` does.
+  A value that is one of the operations of the instance needs only that operation, as the tool then performs only that operation and fails for a record that does not fit it.
+  `mode=create` with an existing `id` therefore needs only `create`, and `mode=update` only `update`.
+  The enforcer looks no ids up for such a call.
+  `upsert`, or leaving the argument out, leaves the decision to `recordsArgument`, or to every operation without it.
+  Any other value needs every operation of the instance, like any value the enforcer cannot interpret.
 
 The enforcer reads the arguments as the client sent them and does not apply the defaults of the tool, so a missing argument counts as not set, except `dryRun`, which defaults to a dry run on every write tool.
 A value it cannot interpret, such as records that are no valid JSON, needs every privilege of the instance, so the stricter reading never lets a call through that the tool would run.

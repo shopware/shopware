@@ -5,6 +5,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Flow\Api\FlowActionCollector;
 use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AppSecretResolver;
@@ -435,7 +436,11 @@ return static function (ContainerConfigurator $container): void {
         ->tag('mcp.tool');
 
     $services->set(EntitySchemaTool::class)
-        ->args([service(DefinitionInstanceRegistry::class)])
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(FieldConstraintResolver::class),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.tool');
 
     $services->set(EntitySearchTool::class)

@@ -14,6 +14,7 @@ use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\Sim
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\ComplexDefinition;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\DefinitionWithHiddenRequiredTranslation;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\DefinitionWithHiddenRequiredTranslationTranslation;
+use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\DefinitionWithReadOnlyJsonFields;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi\_fixtures\SimpleExtendedDefinition;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -39,6 +40,7 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
                 DefinitionWithJsonOverride::class,
                 DefinitionWithHiddenRequiredTranslation::class,
                 DefinitionWithHiddenRequiredTranslationTranslation::class,
+                DefinitionWithReadOnlyJsonFields::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
@@ -153,6 +155,20 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         static::assertSame('Runtime field, cannot be used as part of the criteria.', $properties['runtimeField']['description']);
     }
 
+    public function testComputedAndRuntimeJsonFieldsAreReadOnly(): void
+    {
+        $schema = $this->schemaBuilder->getSchemaByDefinition(
+            $this->definitionRegistry->get(DefinitionWithReadOnlyJsonFields::class),
+            '/definition-with-read-only-json-fields',
+            false
+        );
+        $properties = json_decode($schema['DefinitionWithReadOnlyJsonFields']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+
+        static::assertArrayNotHasKey('readOnly', $properties['writableJson']);
+        static::assertTrue($properties['computedJson']['readOnly']);
+        static::assertTrue($properties['runtimeList']['readOnly']);
+    }
+
     public function testExtensionConversion(): void
     {
         $schema = $this->schemaBuilder->getSchemaByDefinition(
@@ -165,6 +181,8 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         static::assertArrayHasKey('extensions', $properties);
         static::assertArrayHasKey('properties', $properties['extensions']);
         static::assertArrayHasKey('extendedJsonField', $properties['extensions']['properties']);
+        static::assertTrue($properties['extensions']['properties']['computedExtension']['readOnly']);
+        static::assertArrayNotHasKey('readOnly', $properties['extensions']['properties']['extendedJsonField']);
     }
 
     public function testExtensionSchemaDoesNotGenerateBaseDefinitionFields(): void

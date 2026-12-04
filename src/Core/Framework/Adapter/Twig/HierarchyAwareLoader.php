@@ -13,7 +13,7 @@ use Twig\Source;
  * Makes the cache key of every template depend on the namespace hierarchy and template scopes of the current reset cycle.
  * Templates created with Environment::createTemplate() bypass the loader and keep one compiled class per process.
  *
- * @internal
+ * @final
  */
 #[Package('framework')]
 class HierarchyAwareLoader implements LoaderInterface, ResetInterface
@@ -24,6 +24,8 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     private array $cacheKeys = [];
 
     /**
+     * @internal
+     *
      * @param (\Closure(): Environment)|null $getEnvironment
      */
     public function __construct(
@@ -68,6 +70,9 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
         return $this->inner->exists($name);
     }
 
+    /**
+     * @internal
+     */
     public function getInnerLoader(): LoaderInterface
     {
         return $this->inner;

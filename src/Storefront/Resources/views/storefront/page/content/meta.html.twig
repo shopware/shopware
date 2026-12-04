@@ -2,24 +2,31 @@
 
 {% block layout_head_json_ld %}
     {% if feature('JSON_LD_DATA') %}
-        {% set jsonLdWebPageType = page.landingPage is not empty ? 'WebPage' : 'CollectionPage' %}
-        {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-webpage.html.twig' %}
-        {% if feature('BREADCRUMB_REWORK') %}
-            {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-breadcrumb.html.twig' with {
-                breadcrumbItems: page.breadcrumb
-            } only %}
-        {% else %}
-            {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-breadcrumb.html.twig' with {
-                categoryId: shopware.navigation.id
-            } only %}
-        {% endif %}
+        {% block layout_head_json_ld_webpage %}
+            {% set jsonLdWebPageType = page.landingPage is not empty ? 'WebPage' : 'CollectionPage' %}
+            {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-webpage.html.twig' %}
+        {% endblock %}
 
-        {# Add structured data for product listings if listing element is present #}
-        {% set listingSlot = page.cmsPage ? page.cmsPage.getFirstElementOfType('product-listing') : null %}
-        {% if listingSlot and listingSlot.data and listingSlot.data.listing %}
-            {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-item-list.html.twig' with {
-                searchResult: listingSlot.data.listing
-            } only %}
-        {% endif %}
+        {% block layout_head_json_ld_breadcrumb %}
+            {% if feature('BREADCRUMB_REWORK') %}
+                {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-breadcrumb.html.twig' with {
+                    breadcrumbItems: page.breadcrumb
+                } only %}
+            {% else %}
+                {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-breadcrumb.html.twig' with {
+                    categoryId: shopware.navigation.id
+                } only %}
+            {% endif %}
+        {% endblock %}
+
+        {% block layout_head_json_ld_listing %}
+            {# Add structured data for product listings if listing element is present #}
+            {% set listingSlot = page.cmsPage ? page.cmsPage.getFirstElementOfType('product-listing') : null %}
+            {% if listingSlot and listingSlot.data and listingSlot.data.listing %}
+                {% sw_include '@Storefront/storefront/layout/structured-data/json-ld-item-list.html.twig' with {
+                    searchResult: listingSlot.data.listing
+                } only %}
+            {% endif %}
+        {% endblock %}
     {% endif %}
 {% endblock %}

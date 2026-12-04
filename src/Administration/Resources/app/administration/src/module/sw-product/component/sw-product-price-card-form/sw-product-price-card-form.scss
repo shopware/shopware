@@ -1,0 +1,65 @@
+.sw-product-price-card-form {
+    container-type: inline-size;
+
+    &__tax-row {
+        display: grid;
+        grid-template-columns: 1fr var(--scale-size-56) 1fr;
+    }
+
+    &__tax-rate.sw-inherit-wrapper {
+        justify-content: flex-start;
+    }
+
+    &__display-prices,
+    &__purchase-prices {
+        .sw-inherit-wrapper__inheritance-label {
+            font-weight: var(--font-weight-semibold);
+        }
+    }
+
+    &__section-description {
+        margin-bottom: var(--scale-size-16);
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-regular);
+        line-height: var(--font-line-height-xs);
+    }
+
+    &__currency-link {
+        margin-bottom: var(--scale-size-32);
+        color: var(--color-text-brand-default);
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-medium);
+        line-height: var(--font-line-height-xs);
+        text-decoration: underline;
+        text-decoration-skip-ink: none;
+        text-underline-position: from-font;
+    }
+
+    @container (max-width: 500px) {
+        &__tax-row {
+            grid-template-columns: 1fr;
+        }
+
+        .sw-inherit-wrapper .sw-price-field .price-field-grid {
+            grid-template-columns: 1fr var(--scale-size-56);
+            grid-template-areas:
+                "gross lock"
+                "net lock";
+            align-items: center;
+
+            .sw-price-field__gross {
+                grid-area: gross;
+            }
+
+            .sw-price-field__net {
+                grid-area: net;
+            }
+
+            .sw-price-field__lock {
+                grid-area: lock;
+                margin-bottom: 0;
+            }
+        }
+    }
+}

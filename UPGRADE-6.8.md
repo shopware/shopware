@@ -407,6 +407,11 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Business account registration requires a company
+
+`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
+Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
+
 <details>
 
 ## Plain JSON is the default Admin API response format
@@ -716,7 +721,7 @@ Previously, a result had two mutable entity lists: the collection inherited from
 
 Changes affecting all three classes:
 
-- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
+- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, `sortBy`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
 - The results are no longer iterable or countable: use `foreach ($result->getEntities() as $entity)` instead of `foreach ($result as $entity)`, and `$result->getEntities()->count()` (or `getTotal()` for the overall match count) instead of `count($result)` or `$result->count()`.
 - Twig: iterate `searchResult.entities` instead of `searchResult`, and read `searchResult.entities` instead of `searchResult.elements`.
 - A parameter or return type declared as `EntityCollection` no longer matches a result — narrow it to `EntitySearchResult`. A type declared as `EntitySearchResult` still matches a `ProductListingResult` or a `ProductReviewResult`.
@@ -2061,6 +2066,14 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Address and canonical variant selects based on `sw-entity-single-select`
+
+The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.
+The members that loaded the options for the old `sw-single-select` were removed.
+Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
+The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
+Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
 
 ## Product indexing members removed from `sw-category-tree`
 

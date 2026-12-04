@@ -464,11 +464,20 @@ class RegisterRoute extends AbstractRegisterRoute
         bool $isShippingAddress
     ): DataValidationDefinition {
         $validation = $this->addressValidationFactory->create($context);
+        $isBusinessAccount = $accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS;
+        $showAccountTypeSelection = $this->systemConfigService->getBool('core.loginRegistration.showAccountTypeSelection', $context->getSalesChannelId());
+
+        // only the billing address sets the company of the customer
+        $requiresCompany = $isBusinessAccount && ($isBillingAddress || $showAccountTypeSelection);
+
+        // @deprecated tag:v6.8.0 - remove this if block
+        if (!Feature::isActive('v6.8.0.0')) {
+            $requiresCompany = $isBusinessAccount && $showAccountTypeSelection;
+        }
 
         if ($isBillingAddress && $this->namesAreOptional($data, $context)) {
             $this->companyAccountNameFields->makeNamesOptional($validation, requireCompany: true);
-        } elseif ($accountType === CustomerEntity::ACCOUNT_TYPE_BUSINESS
-            && $this->systemConfigService->get('core.loginRegistration.showAccountTypeSelection', $context->getSalesChannelId())) {
+        } elseif ($requiresCompany) {
             $validation->add('company', CompanyAccountNameFields::companyNotBlank());
         }
 

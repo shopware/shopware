@@ -540,19 +540,21 @@ Nothing reports a marker on an element its kind does not fit, or a marker whose 
 ## Break check
 
 The break check compares the snapshot of a base commit with that of a head commit and reports what changed for plugins.
-It generates both snapshots with the generator and the major flags of the checkout, and it ignores the committed files.
+It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- <base> <head>
+composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
 `--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
 `--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
+`--json` also writes the report that the compare page reads.
 A commit the check cannot read still fails the command.
 
 The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with both options on every pull request, between the merge commit and its first parent.
 This is the shadow mode of the check: it shows its findings on live pull requests, but it fails no pull request, and `admin-check` does not wait for it.
+On pull requests into trunk, the pipeline also stores the report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
 
 A commit can hold templates that no component uses.
 The generator rejects those for the committed snapshot, and the check leaves them out, because it prints no snapshot.
@@ -746,6 +748,21 @@ The element id names the owner first and the element below it, for example `comp
 A crossing is named `crossing:<tag>@<opening block>><closing block>`, with `v-if` as the tag of a chain.
 A finding about a service or a store as a whole has the id of the unit alone, `service:acl`.
 The owner and the kind of the element below it, `component` and `block` in this example, decide which unit kind the finding belongs to.
+
+`explainChanges` returns the same findings for a view that shows one finding at a time.
+Each has a `detail` beside what the summary prints:
+
+- `headline`: what changed, in a sentence that names the element, such as `The parameter itemIndex is gone`.
+- `atBase`: the file and the line of the element at the base commit.
+- `isGone`: the element has no line at the head commit, so `at` is the line of what held it.
+- `marker`: the comment that the fix adds, as the source writes it: `{# @bc-change ... #}` in a template and `/** @bc-change ... */` in a script.
+- `example`: plugin code that the change breaks, with the index of the line that no longer works.
+
+Only a break has a headline, a marker and an example, and each only when there is one.
+A break that no marker announces has no marker, and a mixin has no example, because a plugin uses its members in no one way.
+
+`check-public-api --json` writes the findings with their detail, and for breaks and announced changes also the changed code.
+The compare page shows them, see `scripts/generate-public-api/README.md`.
 
 ## Fixtures
 

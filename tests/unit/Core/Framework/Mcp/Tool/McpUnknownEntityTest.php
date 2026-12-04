@@ -58,7 +58,9 @@ class McpUnknownEntityTest extends TestCase
         yield 'case and separators' => ['Customer-Address', 'customer_address'];
         yield 'typo' => ['prodcut', 'product'];
         yield 'translation entities are no guess' => ['translation', null];
-        yield 'mapping entities are no guess' => ['product_categories', null];
+        yield 'plural of a mapping entity' => ['product_categories', 'product_category'];
+        yield 'typo of a mapping entity' => ['prodcut_category', 'product_category'];
+        yield 'longer than any table name' => [str_repeat('product', 10), null];
         yield 'nothing close' => ['carrier_label', null];
         yield 'empty' => ['  ', null];
     }

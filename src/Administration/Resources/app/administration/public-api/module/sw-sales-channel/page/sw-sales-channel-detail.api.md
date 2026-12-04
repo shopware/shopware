@@ -19,6 +19,7 @@ inject
   exportTemplateService
   feature
   repositoryFactory
+  salesChannelService
   systemConfigApiService
 
 provide
@@ -29,6 +30,7 @@ data
   customFieldSets: any
   isLoading: any
   isSaveSuccessful: any
+  maintenancePassword: any
   productComparison: object
     invalidFileName: any
     newProductExport: any
@@ -70,7 +72,9 @@ methods
   createdComponent(): any
   detectCurrentTemplate(): any
   generateAccessUrl(): any
+  getDefaultMaintenancePassword(): any
   getLoadSalesChannelCriteria(): any
+  getMaintenancePasswordToSave(): any
   getRequiredSalesChannelFieldError(fieldName: any): any
   getRequiredSalesChannelFieldErrorExpression(fieldName: any): any
   getRequiredSalesChannelFields(): any
@@ -79,6 +83,7 @@ methods
   loadAgenticCommerceExportConfig(): Promise<any>  [deprecated tag:v6.8.0]
   loadCustomFieldSets(): any
   loadEntityData(): any
+  loadMaintenancePasswordStatus(): Promise<any>
   loadProductExportTemplates(): any
   loadSalesChannel(): any
   onChangeLanguage(): any
@@ -87,14 +92,18 @@ methods
   onTemplateModalClose(): any
   onTemplateModalConfirm(): any
   onTemplateSelected(templateName: any): any
+  onUpdateMaintenancePassword(maintenancePassword: any): any
   prepareSaveData(): any
   saveAgenticCommerceExportConfig(): Promise<any>  [deprecated tag:v6.8.0]
+  saveAll(): Promise<any>
   saveFinish(): any
+  saveMaintenancePassword(password: any): Promise<any>
   saveOnLanguageChange(): Promise<any>
   saveSalesChannel(): Promise<any>
   setInvalidFileName(invalidFileName: any): any
   updateAnalytics(): any
   validateAgenticCommerceExportConfig(): any  [deprecated tag:v6.8.0]
+  validateMaintenancePassword(): any
   validateRequiredSalesChannelFields(): any
 
 blocks

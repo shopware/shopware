@@ -218,6 +218,48 @@ class EntityHydratorTest extends TestCase
         static::assertSame(2, $hydrator->propertyLookups);
     }
 
+    /**
+     * @param array<string, string> $translations
+     * @param list<list<string|null>> $expectedInputs
+     * @param array<string, bool>|null $expectedRaw
+     */
+    #[DataProvider('customFieldMergeOverrideProvider')]
+    public function testCustomFieldMergeOverridesReceiveCompleteTranslationChains(bool $inheritance, array $translations, array $expectedInputs, ?array $expectedRaw): void
+    {
+        $container = new ContainerBuilder();
+        $hydrator = new CustomFieldMergeOverrideTestHydrator($container);
+        $container->set(EntityHydrator::class, $hydrator);
+        $definition = $this->definitionInstanceRegistry->get(CustomFieldTestDefinition::class);
+        $context = new Context(new SystemSource(), languageIdChain: [str_repeat('1', 32), Defaults::LANGUAGE_SYSTEM], considerInheritance: $inheritance);
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.parentId' => Uuid::randomBytes(),
+            ...$translations,
+        ]], 'test', $context);
+
+        static::assertSame($expectedInputs, $hydrator->mergeInputs);
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame(['fromMergeOverride' => true], $entity->getTranslation('customTranslated'));
+        static::assertSame($expectedRaw, $entity->get('customTranslated'));
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, string>, list<list<string|null>>, array<string, bool>|null}>
+     */
+    public static function customFieldMergeOverrideProvider(): iterable
+    {
+        yield 'null translations still call the override' => [false, [], [[null, null]], null];
+        yield 'populated translations retain null positions' => [false, [
+            'test.translation.override_1.customTranslated' => '{"current":true}',
+        ], [[null, '{"current":true}']], ['current' => true]];
+        yield 'null inherited values still call both overrides' => [true, [], [[null, null, null, null], [null, null]], ['fromMergeOverride' => true]];
+        yield 'inherited values retain chain and merge order' => [true, [
+            'test.translation.override_1.customTranslated' => '{"current":true}',
+        ], [[null, null, null, '{"current":true}'], [null, '{"current":true}']], ['current' => true, 'fromMergeOverride' => true]];
+    }
+
     public function testFkExtensionFieldHydration(): void
     {
         $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);
@@ -880,6 +922,31 @@ class EntityHydratorTest extends TestCase
             1.0,
             $inheritance
         );
+    }
+}
+
+/**
+ * @internal
+ */
+class CustomFieldMergeOverrideTestHydrator extends EntityHydrator
+{
+    /**
+     * @var list<array<string|null>>
+     */
+    public array $mergeInputs = [];
+
+    protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
+    {
+        $this->customFields($definition, $row, $root, $entity, $definition->getField('customTranslated'), $context);
+
+        return $entity;
+    }
+
+    protected function mergeJson(array $jsonStrings): string
+    {
+        $this->mergeInputs[] = $jsonStrings;
+
+        return '{"fromMergeOverride":true}';
     }
 }
 

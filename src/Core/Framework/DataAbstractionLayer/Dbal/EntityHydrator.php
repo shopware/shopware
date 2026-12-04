@@ -338,6 +338,8 @@ class EntityHydrator
     }
 
     /**
+     * @internal
+     *
      * @param array<mixed> $row
      * @param array<Field> $fields
      * @param array<string, true> $customFields
@@ -447,17 +449,18 @@ class EntityHydrator
 
             $values = [];
             foreach ($chain as $accessor) {
-                $translation = self::value($row, $accessor, $propertyName);
-                if ($translation !== null) {
-                    $values[] = $translation;
-                }
+                $values[] = self::value($row, $accessor, $propertyName);
+            }
+
+            if ($values === []) {
+                return;
             }
 
             /**
              * `array_merge`s ordering is reversed compared to the translations array.
              * In other terms: The first argument has the lowest 'priority', so we need to reverse the array
              */
-            $merged = $values === [] ? '[]' : $this->mergeJson(array_reverse($values, false));
+            $merged = $this->mergeJson(array_reverse($values, false));
             $decoded = $customField->getSerializer()->decode($customField, $merged);
             $entity->addTranslated($propertyName, $decoded);
 
@@ -477,7 +480,7 @@ class EntityHydrator
                     self::value($row, $chain[0], $propertyName),
                 ];
 
-                $merged = $values[0] === null && $values[1] === null ? '[]' : $this->mergeJson($values);
+                $merged = $this->mergeJson($values);
                 $decoded = $customField->getSerializer()->decode($customField, $merged);
                 $entity->assign([$propertyName => $decoded]);
             }
@@ -571,7 +574,7 @@ class EntityHydrator
             }
         }
 
-        return json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
+        return $merged === [] ? '[]' : json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
     }
 
     /**

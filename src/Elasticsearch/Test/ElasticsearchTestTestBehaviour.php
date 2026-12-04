@@ -11,7 +11,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityAggregator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntitySearcher;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\MemoizedSearchConfigLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Elasticsearch\Framework\Command\ElasticsearchIndexingCommand;
@@ -21,7 +21,6 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
-use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -196,15 +195,12 @@ trait ElasticsearchTestTestBehaviour
     }
 
     /**
-     * The raw SQL config writes above bypass entity events, so the
-     * CachedSearchConfigLoader keeps serving whatever was loaded first. Under the v6.8 flag
-     * the search-keyword updater already primes that cache while the fixture products are
-     * indexed, which would freeze the pristine configuration for the whole test.
+     * Refresh memoized configuration after the direct SQL fixture changes.
      */
     private function invalidateSearchConfigCache(): void
     {
-        $cache = $this->getDiContainer()->get('cache.object');
-        \assert($cache instanceof TagAwareAdapterInterface);
-        $cache->invalidateTags([CachedSearchConfigLoader::CACHE_KEY]);
+        $loader = $this->getDiContainer()->get(MemoizedSearchConfigLoader::class);
+        \assert($loader instanceof MemoizedSearchConfigLoader);
+        $loader->reset();
     }
 }

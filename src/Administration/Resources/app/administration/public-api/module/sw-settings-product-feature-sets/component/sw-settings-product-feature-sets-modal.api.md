@@ -20,6 +20,8 @@ emits
   modal-close(...args: any[])
 
 data
+  customFieldLimit: any
+  customFieldSearchTerm: any
   customFields: any
   featureType: any
   features: any
@@ -41,10 +43,13 @@ data
 computed
   addButtonDisabled: any
   checkIfReferencePriceSelected: any
+  currentLocale: any
   customFieldColumns: any
   customFieldCriteria: any
   customFieldTotal: any
   customFieldsRepository: any
+  fallbackLocale: any
+  labelLocales: any
   productFeatureSetCriteria: any
   productFeatureSetRepository: any
   productInformationColumns: any

@@ -38,7 +38,6 @@ use Shopware\Core\System\StateMachine\Transition;
  */
 #[Package('framework')]
 #[CoversClass(StateTransitionTool::class)]
-#[CoversClass(McpStateTransitionService::class)]
 class StateTransitionToolTest extends TestCase
 {
     private string $recordId;
@@ -347,7 +346,7 @@ class StateTransitionToolTest extends TestCase
         }
 
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('search')->willReturn(new EntitySearchResult('mcp', $entities->count(), $entities, null, new Criteria(), $context));
+        $repository->method('search')->willReturn(new EntitySearchResult('array', $entities->count(), $entities, null, new Criteria(), $context));
 
         return $repository;
     }

@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper() {
+async function createWrapper({ mocks = {}, stubs = {} } = {}) {
     const repositoryClone = jest.fn(() => Promise.resolve({ id: 'new-promotion-id' }));
 
     return mount(await wrapTestComponent('sw-promotion-v2-list', { sync: true }), {
@@ -18,6 +18,7 @@ async function createWrapper() {
                         },
                     },
                 },
+                ...mocks,
             },
             stubs: {
                 'sw-page': {
@@ -30,6 +31,7 @@ async function createWrapper() {
                 'sw-language-switch': true,
                 'sw-sidebar-item': true,
                 'sw-sidebar': true,
+                ...stubs,
             },
             provide: {
                 repositoryFactory: {
@@ -65,6 +67,64 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
         const grid = wrapper.find('sw-entity-listing-stub');
 
         expect(grid.attributes('identifier')).toBe('sw-promotion-v2-list');
+    });
+
+    /**
+     * Page, limit and sorting changes never reached the URL, so a reload or the sidebar refresh reset them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23475
+     */
+    describe('when the grid changes page or sorting', () => {
+        let router;
+        let wrapper;
+
+        beforeEach(async () => {
+            router = { push: jest.fn(), replace: jest.fn(), resolve: jest.fn(() => ({})) };
+            wrapper = await createWrapper({
+                mocks: {
+                    $router: router,
+                    $route: {
+                        name: 'sw.promotion.v2.index',
+                        params: {},
+                        query: { page: 1, limit: 25, sortBy: 'createdAt', sortDirection: 'DESC' },
+                        meta: { $module: { icon: 'regular-content' } },
+                    },
+                },
+                stubs: {
+                    'sw-entity-listing': {
+                        emits: ['page-change', 'column-sort'],
+                        template: `<div>
+                            <button class="page-change" @click="$emit('page-change', { page: 2, limit: 50 })" />
+                            <button class="column-sort" @click="$emit('column-sort', { dataIndex: 'name', naturalSorting: false })" />
+                        </div>`,
+                    },
+                },
+            });
+            await flushPromises();
+            await wrapper.setData({ isLoading: false, total: 60 });
+        });
+
+        /** @regression */
+        it('should write the page and limit into the route', async () => {
+            await wrapper.find('.page-change').trigger('click');
+
+            expect(router.push).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    query: expect.objectContaining({ page: 2, limit: 50 }),
+                }),
+            );
+        });
+
+        /** @regression */
+        it('should write the sorting into the route', async () => {
+            await wrapper.find('.column-sort').trigger('click');
+
+            expect(router.push).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    query: expect.objectContaining({ sortBy: 'name', sortDirection: 'ASC' }),
+                }),
+            );
+        });
     });
 
     it('should disable create button when privilege not available', async () => {

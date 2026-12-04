@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 
 async function createWrapper(getNumberRangePatternCollisions = () => Promise.resolve({ collisions: [] }), numberRange = {}) {
     return mount(
@@ -86,9 +87,12 @@ async function createWrapper(getNumberRangePatternCollisions = () => Promise.res
                     'sw-container': true,
                     'sw-language-info': true,
                     'sw-help-text': true,
-                    'sw-entity-multi-select': true,
+                    'sw-entity-multi-select': {
+                        template: '<div class="sw-entity-multi-select-test"></div>',
+                        props: ['entityCollection', 'disabled'],
+                    },
                     'sw-entity-single-select': {
-                        template: '<div class="sw-entity-single-select"></div>',
+                        template: '<div class="sw-entity-single-select" @click="$emit(\'update:value\')"></div>',
                         props: ['disabled'],
                     },
 
@@ -319,5 +323,81 @@ describe('src/module/sw-settings-number-range/page/sw-settings-number-range-deta
         expect(debugErrorSpy).toHaveBeenCalled();
 
         debugErrorSpy.mockRestore();
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('shows the sales channels of the loaded number range', async () => {
+        const salesChannel = { id: 'sales-channel-id', name: 'Storefront' };
+        const wrapper = await createWrapper(undefined, {
+            global: false,
+            numberRangeSalesChannels: [{ salesChannelId: salesChannel.id, salesChannel }],
+        });
+        await flushPromises();
+
+        const salesChannelSelect = wrapper.getComponent('.sw-entity-multi-select-test');
+        expect([...salesChannelSelect.props('entityCollection').getIds()]).toEqual([salesChannel.id]);
+    });
+
+    describe('core use of the deprecated loadSalesChannels() member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-settings-number-range-detail');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('runs an override of loadSalesChannels() on load and after the type changed', async () => {
+            const loadSalesChannels = jest.fn();
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-settings-number-range-detail', {
+                    methods: {
+                        loadSalesChannels() {
+                            loadSalesChannels();
+                            return this.$super('loadSalesChannels');
+                        },
+                    },
+                }),
+            );
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(loadSalesChannels).toHaveBeenCalledTimes(1);
+
+            await wrapper.get('#numberRangeTypes').trigger('click');
+
+            expect(loadSalesChannels).toHaveBeenCalledTimes(2);
+            expect(deprecations).not.toHaveTriggered('sw-settings-number-range-detail.loadSalesChannels() is deprecated');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `loadSalesChannels()`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('waits for an asynchronous override of loadSalesChannels() while loading', async () => {
+            let resolveSalesChannels;
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-settings-number-range-detail', {
+                    methods: {
+                        loadSalesChannels() {
+                            return new Promise((resolve) => {
+                                resolveSalesChannels = resolve;
+                            });
+                        },
+                    },
+                }),
+            );
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.find('sw-skeleton-stub').exists()).toBe(true);
+
+            resolveSalesChannels();
+            await flushPromises();
+
+            expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
+        });
     });
 });

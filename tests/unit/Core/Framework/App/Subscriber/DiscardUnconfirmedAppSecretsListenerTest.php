@@ -4,11 +4,11 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\App\AppCollection;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdDeletedEvent;
 use Shopware\Core\Framework\App\Subscriber\DiscardUnconfirmedAppSecretsListener;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
 /**
  * @internal
@@ -19,17 +19,10 @@ class DiscardUnconfirmedAppSecretsListenerTest extends TestCase
 {
     public function testDiscardsUnconfirmedSecretsOfEveryPendingApp(): void
     {
-        $appRepository = StaticEntityRepository::of(AppCollection::class, [['app-one', 'app-two']]);
+        $appSecretStore = $this->createMock(AppSecretStore::class);
+        $appSecretStore->expects($this->once())->method('forgetType')->with(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED);
 
-        $listener = new DiscardUnconfirmedAppSecretsListener($appRepository);
+        $listener = new DiscardUnconfirmedAppSecretsListener($appSecretStore);
         $listener(new ShopIdDeletedEvent());
-
-        static::assertSame(
-            [[
-                ['id' => 'app-one', 'unconfirmedAppSecrets' => null],
-                ['id' => 'app-two', 'unconfirmedAppSecrets' => null],
-            ]],
-            $appRepository->updates
-        );
     }
 }

@@ -276,8 +276,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(DocumentUploader::class)
         ->args([
             service(DocumentPersister::class),
-            service('document_base_config.repository'),
+            service(DocumentConfigLoader::class),
             service('order.repository'),
+            service('document.repository'),
             service('media.repository'),
             service(DocumentMediaGuard::class),
         ]);

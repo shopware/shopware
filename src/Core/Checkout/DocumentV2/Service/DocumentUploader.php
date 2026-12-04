@@ -2,7 +2,8 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Service;
 
-use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
+use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
+use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
@@ -13,7 +14,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -23,14 +23,15 @@ use Shopware\Core\Framework\Log\Package;
 final readonly class DocumentUploader
 {
     /**
-     * @param EntityRepository<DocumentBaseConfigCollection> $documentBaseConfigRepository
      * @param EntityRepository<OrderCollection> $orderRepository
+     * @param EntityRepository<DocumentCollection> $documentRepository
      * @param EntityRepository<MediaCollection> $mediaRepository
      */
     public function __construct(
         private DocumentPersister $documentPersister,
-        private EntityRepository $documentBaseConfigRepository,
+        private DocumentConfigLoader $documentConfigLoader,
         private EntityRepository $orderRepository,
+        private EntityRepository $documentRepository,
         private EntityRepository $mediaRepository,
         private DocumentMediaGuard $documentMediaGuard,
     ) {
@@ -45,12 +46,13 @@ final readonly class DocumentUploader
             $this->assertMediaIsUsable($uploadRequest->mediaId, $context);
         }
 
-        return $this->documentPersister->persistUploaded(
-            $uploadRequest,
-            $file,
-            $this->loadDisplayInCustomerAccount($uploadRequest, $context),
-            $context,
-        );
+        $displayInCustomerAccount = $this->loadDisplayInCustomerAccount($uploadRequest, $context);
+
+        if ($uploadRequest->referencedDocumentId !== null) {
+            $this->assertReferencedDocumentExists($uploadRequest->referencedDocumentId, $uploadRequest->orderId, $context);
+        }
+
+        return $this->documentPersister->persistUploaded($uploadRequest, $file, $displayInCustomerAccount, $context);
     }
 
     /**
@@ -66,26 +68,28 @@ final readonly class DocumentUploader
             ->getEntities()
             ->first();
 
-        if ($order === null || $order->get('versionId') !== $uploadRequest->orderVersionId) {
+        $salesChannelId = $order?->get('salesChannelId');
+
+        if (!\is_string($salesChannelId) || $order?->get('versionId') !== $uploadRequest->orderVersionId) {
             throw DocumentV2Exception::orderNotFound($uploadRequest->orderId);
         }
 
-        $salesChannelId = $order->get('salesChannelId');
+        $config = $this->documentConfigLoader->loadConfig($uploadRequest->documentType, $salesChannelId, $context);
 
-        $configCriteria = (new Criteria())
-            ->addFilter(
-                new EqualsFilter('typeName', $uploadRequest->documentType),
-                new OrFilter([
-                    new EqualsFilter('global', true),
-                    new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
-                ]),
-            );
+        return $config->displayInCustomerAccount;
+    }
 
-        $configs = $this->documentBaseConfigRepository->search($configCriteria, $context)->getEntities();
+    /**
+     * @throws DocumentV2Exception
+     */
+    private function assertReferencedDocumentExists(string $referencedDocumentId, string $orderId, Context $context): void
+    {
+        $criteria = (new Criteria([$referencedDocumentId]))
+            ->addFilter(new EqualsFilter('orderId', $orderId));
 
-        return $configs->filterByProperty('global', false)->first()?->getDisplayInCustomerAccount()
-            ?? $configs->filterByProperty('global', true)->first()?->getDisplayInCustomerAccount()
-            ?? false;
+        if ($this->documentRepository->searchIds($criteria, $context)->firstId() === null) {
+            throw DocumentV2Exception::documentNotFound($referencedDocumentId);
+        }
     }
 
     /**

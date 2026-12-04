@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseC
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileDefinition;
+use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentDefinition;
 use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
@@ -37,6 +38,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticDocumentType;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -140,10 +142,56 @@ class DocumentUploaderTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{0: bool}>
+     */
+    public static function referencedDocumentProvider(): iterable
+    {
+        yield 'referenced document belongs to the order' => [true];
+        yield 'referenced document is missing or belongs to another order' => [false];
+    }
+
+    #[DataProvider('referencedDocumentProvider')]
+    public function testUploadChecksTheReferencedDocumentBeforeStoringTheFile(bool $exists): void
+    {
+        $orderId = Uuid::randomHex();
+        $referencedDocumentId = Uuid::randomHex();
+
+        $documentRepository = $this->createDocumentRepository();
+        array_unshift($documentRepository->searches, static function (Criteria $criteria) use ($orderId, $referencedDocumentId, $exists): array {
+            static::assertSame([$referencedDocumentId], $criteria->getIds());
+            static::assertEquals([new EqualsFilter('orderId', $orderId)], $criteria->getFilters());
+
+            return $exists ? [$referencedDocumentId] : [];
+        });
+
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($exists ? $this->once() : $this->never())
+            ->method('saveMediaFile')
+            ->willReturn(Uuid::randomHex());
+
+        $uploader = $this->createUploader(documentRepository: $documentRepository, mediaService: $mediaService);
+
+        if (!$exists) {
+            $this->expectExceptionObject(DocumentV2Exception::documentNotFound($referencedDocumentId));
+        }
+
+        try {
+            $uploader->upload(
+                $this->createUploadRequest(orderId: $orderId, referencedDocumentId: $referencedDocumentId),
+                new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10),
+                Context::createDefaultContext(),
+            );
+        } finally {
+            static::assertSame($exists ? $referencedDocumentId : null, $documentRepository->creates[0][0]['referencedDocumentId'] ?? null);
+        }
+    }
+
     private function createUploadRequest(
         ?string $orderId = null,
         ?string $orderVersionId = null,
         ?string $mediaId = null,
+        ?string $referencedDocumentId = null,
     ): DocumentUploadRequest {
         return new DocumentUploadRequest(
             orderId: $orderId ?? Uuid::randomHex(),
@@ -152,6 +200,7 @@ class DocumentUploaderTest extends TestCase
             format: DocumentFormat::PDF->value,
             documentNumber: '1000',
             mediaId: $mediaId,
+            referencedDocumentId: $referencedDocumentId,
         );
     }
 
@@ -182,7 +231,13 @@ class DocumentUploaderTest extends TestCase
                 static::createStub(FileNameProvider::class),
                 static::createStub(EventDispatcherInterface::class),
             ),
-            $baseConfigRepository ?? $this->createBaseConfigRepository(global: null, salesChannel: null),
+            new DocumentConfigLoader(
+                $baseConfigRepository ?? $this->createBaseConfigRepository(global: null, salesChannel: null),
+                new StaticEntityRepository([]),
+                new StaticEntityRepository([]),
+                static::createStub(SystemConfigService::class),
+                $documentTypeRegistry,
+            ),
             $orderRepository ?? StaticEntityRepository::of(OrderCollection::class, [
                 static function (Criteria $criteria, Context $context): OrderCollection {
                     $order = new OrderEntity();
@@ -193,6 +248,7 @@ class DocumentUploaderTest extends TestCase
                     return new OrderCollection([$order]);
                 },
             ]),
+            $documentRepository,
             new StaticEntityRepository([new MediaCollection([$media])]),
             new DocumentMediaGuard(StaticEntityRepository::of(MediaFolderCollection::class, [[]])),
         );
@@ -233,6 +289,9 @@ class DocumentUploaderTest extends TestCase
                 $globalConfig = new DocumentBaseConfigEntity();
                 $globalConfig->setId(Uuid::randomHex());
                 $globalConfig->setGlobal(true);
+                $globalConfig->setPageSize('A4');
+                $globalConfig->setPageOrientation('portrait');
+                $globalConfig->setItemsPerPage(10);
                 $globalConfig->setDisplayInCustomerAccount($global);
 
                 $salesChannelConfig = new DocumentBaseConfigEntity();

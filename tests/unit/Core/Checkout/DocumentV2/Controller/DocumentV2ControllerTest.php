@@ -10,7 +10,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeDefinition;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity;
-use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileDefinition;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileEntity;
@@ -1360,7 +1359,7 @@ class DocumentV2ControllerTest extends TestCase
     ): DocumentUploader {
         return new DocumentUploader(
             $this->createDocumentPersister($mediaService, $fileNameProvider, $documentTypeRegistry),
-            new StaticEntityRepository([new DocumentBaseConfigCollection([])]),
+            DocumentConfigLoaderFactory::create($this->createTypeRegistry(), static::createStub(SystemConfigService::class)),
             StaticEntityRepository::of(OrderCollection::class, [
                 static function (Criteria $criteria, Context $context): OrderCollection {
                     $order = new OrderEntity();
@@ -1371,6 +1370,7 @@ class DocumentV2ControllerTest extends TestCase
                     return new OrderCollection([$order]);
                 },
             ]),
+            $this->documentRepository,
             $mediaRepository ?? $this->mediaRepository,
             $this->createDocumentMediaGuard(),
         );

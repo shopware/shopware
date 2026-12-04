@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseC
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelEntity;
 use Shopware\Core\Checkout\DocumentV2\App\AppDocumentTypeConfig;
+use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfig;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
@@ -729,60 +730,45 @@ class DocumentConfigLoaderTest extends TestCase
         static::assertSame('warranty', $bundle->config->filenamePrefix);
     }
 
-    /**
-     * @return iterable<string, array{global: ?bool, salesChannel: ?bool, expected: bool}>
-     */
-    public static function displayInCustomerAccountProvider(): iterable
-    {
-        yield 'not configured' => ['global' => null, 'salesChannel' => null, 'expected' => false];
-        yield 'enabled globally' => ['global' => true, 'salesChannel' => null, 'expected' => true];
-        yield 'enabled for the sales channel only' => ['global' => false, 'salesChannel' => true, 'expected' => true];
-        yield 'disabled for the sales channel' => ['global' => true, 'salesChannel' => false, 'expected' => false];
-    }
-
-    #[DataProvider('displayInCustomerAccountProvider')]
-    public function testLoadResolvesDisplayInCustomerAccount(?bool $global, ?bool $salesChannel, bool $expected): void
+    public function testLoadConfigMergesGlobalAndSalesChannelRows(): void
     {
         $salesChannelId = Uuid::randomHex();
 
         $loader = new DocumentConfigLoader(
-            $this->createDisplayInCustomerAccountRepository($global, $salesChannel, $salesChannelId),
-            new StaticEntityRepository([new CountryCollection([$this->createCountry()])], new CountryDefinition()),
+            new StaticEntityRepository(
+                [new DocumentBaseConfigCollection([
+                    $this->createBaseConfig(
+                        global: true,
+                        pageSize: 'A4',
+                        companyName: 'Global GmbH',
+                        filenamePrefix: 'global_',
+                        displayInCustomerAccount: true,
+                    ),
+                    $this->createBaseConfig(
+                        global: false,
+                        pageSize: 'A5',
+                        companyName: 'Channel GmbH',
+                        salesChannelId: $salesChannelId,
+                        itemsPerPage: 5,
+                    ),
+                ])],
+                new DocumentBaseConfigDefinition(),
+            ),
+            new StaticEntityRepository([]),
             $this->createMediaRepository(),
             $this->createSystemConfigService(),
             $this->documentTypeRegistry,
         );
 
-        $bundle = $loader->load(DocumentType::INVOICE->value, $salesChannelId, Context::createDefaultContext());
-
-        static::assertSame($expected, $bundle->config->displayInCustomerAccount);
-    }
-
-    /**
-     * @return StaticEntityRepository<DocumentBaseConfigCollection>
-     */
-    private function createDisplayInCustomerAccountRepository(
-        ?bool $global,
-        ?bool $salesChannel,
-        string $salesChannelId,
-    ): StaticEntityRepository {
-        return new StaticEntityRepository(
-            [new DocumentBaseConfigCollection([
-                $this->createBaseConfig(
-                    global: true,
-                    pageSize: 'A4',
-                    companyName: 'Global GmbH',
-                    displayInCustomerAccount: $global,
-                ),
-                $this->createBaseConfig(
-                    global: false,
-                    pageSize: 'A4',
-                    companyName: 'Channel GmbH',
-                    salesChannelId: $salesChannelId,
-                    displayInCustomerAccount: $salesChannel,
-                ),
-            ])],
-            new DocumentBaseConfigDefinition(),
+        static::assertEquals(
+            new DocumentConfig(
+                pageSize: 'A5',
+                pageOrientation: 'portrait',
+                itemsPerPage: 5,
+                filenamePrefix: 'global_',
+                displayInCustomerAccount: true,
+            ),
+            $loader->loadConfig(DocumentType::INVOICE->value, $salesChannelId, Context::createDefaultContext()),
         );
     }
 

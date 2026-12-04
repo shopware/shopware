@@ -117,20 +117,7 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
             return $cached;
         }
 
-        $criteria = (new Criteria())
-            ->addFilter(
-                new EqualsFilter('typeName', $documentType),
-                new OrFilter([
-                    new EqualsFilter('global', true),
-                    new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
-                ]),
-            )
-            ->addAssociation('logo');
-
-        $rows = $this->documentConfigRepository->search($criteria, $context)->getEntities();
-
-        $globalRow = $rows->filterByProperty('global', true)->first();
-        $salesChannelRow = $rows->filterByProperty('global', false)->first();
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context);
 
         $legacyConfig = $this->mergeJsonConfig($globalRow, $salesChannelRow);
         $systemConfigCompanyInfo = $this->resolveCompanyInfoFromSystemConfig($salesChannelId);
@@ -151,6 +138,20 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         $this->bundles[$documentType] ??= [];
 
         return $this->bundles[$documentType][$salesChannelId] = $bundle;
+    }
+
+    public function loadConfig(string $documentType, string $salesChannelId, Context $context): DocumentConfig
+    {
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context);
+
+        return $this->buildDocumentConfig(
+            $globalRow,
+            $salesChannelRow,
+            $this->resolveCompanyInfoFromSystemConfig($salesChannelId),
+            $documentType,
+            $context,
+            $this->documentTypeRegistry->getAppConfig($documentType),
+        );
     }
 
     /**
@@ -179,6 +180,29 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         }
 
         return $configured;
+    }
+
+    /**
+     * @return array{?DocumentBaseConfigEntity, ?DocumentBaseConfigEntity}
+     */
+    private function loadConfigRows(string $documentType, string $salesChannelId, Context $context): array
+    {
+        $criteria = (new Criteria())
+            ->addFilter(
+                new EqualsFilter('typeName', $documentType),
+                new OrFilter([
+                    new EqualsFilter('global', true),
+                    new EqualsFilter('salesChannels.salesChannelId', $salesChannelId),
+                ]),
+            )
+            ->addAssociation('logo');
+
+        $rows = $this->documentConfigRepository->search($criteria, $context)->getEntities();
+
+        return [
+            $rows->filterByProperty('global', true)->first(),
+            $rows->filterByProperty('global', false)->first(),
+        ];
     }
 
     /**

@@ -231,11 +231,11 @@
 
         <service id="Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController" public="true"/>
 
-        <service id="Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController">
+        <service id="Shopware\Core\Test\Integration\Twig\AllowedFragmentController">
             <tag name="controller.service_arguments"/>
-            <tag name="shopware.twig.allowed_controller" controller="Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController::renderAction"/>
-            <tag name="shopware.twig.allowed_controller" controller="Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController::renderContextAction"/>
-            <tag name="shopware.twig.allowed_controller" controller="Shopware\Tests\Integration\Core\Framework\Adapter\Twig\Extension\Fixture\AllowedFragmentController::renderNamedContextArgumentAction"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderAction"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderContextAction"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderNamedContextArgumentAction"/>
         </service>
 
         <service id="test_payment_decoration" class="Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler" decorates="Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler">

@@ -52,9 +52,9 @@ class EntityHydrator
     private static array $hydrated = [];
 
     /**
-     * @var array<string>
+     * @var \WeakMap<AssociationField, string>|null
      */
-    private static array $manyToOne = [];
+    private static ?\WeakMap $manyToOne = null;
 
     /**
      * Keyed by the definition instance: multiple definition instances for the same entity name can
@@ -320,9 +320,8 @@ class EntityHydrator
      */
     protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields): void
     {
-        $inherited = $definition->isInheritanceAware() && $context->considerInheritance();
-
-        $chain = EntityDefinitionQueryHelper::buildTranslationChain($root, $context, $inherited);
+        $languageIndex = \count($context->getLanguageIdChain()) - 1;
+        $translationRoot = $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
 
         $translatedFields = $this->getTranslatedFields($definition, $fields);
 
@@ -332,8 +331,38 @@ class EntityHydrator
 
             $entity->addTranslated($field, $translation);
 
-            $chainFieldValue = self::value($row, $chain[0], $field);
+            $chainFieldValue = self::value($row, $translationRoot, $field);
             // @phpstan-ignore property.dynamicName (We have to dynamically set all translated field in the original entity)
+            $entity->$field = $chainFieldValue !== null ? ($fieldValue === $chainFieldValue ? $translation : $typed->getSerializer()->decode($typed, $chainFieldValue)) : null;
+        }
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<mixed> $row
+     * @param array<Field> $fields
+     * @param array<string, true> $customFields
+     */
+    protected function translateWithoutCustomFields(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields): void
+    {
+        $languageIndex = \count($context->getLanguageIdChain()) - 1;
+        $translationRoot = $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
+
+        foreach ($this->getTranslatedFields($definition, $fields) as $field => $typed) {
+            if (isset($customFields[$field])) {
+                // Reserve its position; the dedicated handler supplies the value after extension hydration.
+                $entity->addTranslated($field, null);
+
+                continue;
+            }
+
+            $fieldValue = self::value($row, $root, $field);
+            $translation = $fieldValue !== null ? $typed->getSerializer()->decode($typed, $fieldValue) : null;
+            $entity->addTranslated($field, $translation);
+
+            $chainFieldValue = self::value($row, $translationRoot, $field);
+            // @phpstan-ignore property.dynamicName (We have to dynamically set all properties)
             $entity->$field = $chainFieldValue !== null ? ($fieldValue === $chainFieldValue ? $translation : $typed->getSerializer()->decode($typed, $chainFieldValue)) : null;
         }
     }
@@ -409,7 +438,8 @@ class EntityHydrator
         $value = self::value($row, $root, $propertyName);
 
         if ($field instanceof TranslatedField) {
-            $customField = EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
+            $customField = self::$translatedFields[$definition][$propertyName]
+                ?? EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
 
             $chain = EntityDefinitionQueryHelper::buildTranslationChain($root, $context, $inherited);
 
@@ -497,9 +527,9 @@ class EntityHydrator
 
     protected function getManyToOneProperty(AssociationField $field): string
     {
-        $key = $field->getReferenceDefinition()->getEntityName() . '.' . $field->getReferenceField();
-        if (isset(self::$manyToOne[$key])) {
-            return self::$manyToOne[$key];
+        $property = self::$manyToOne[$field] ?? null;
+        if ($property !== null) {
+            return $property;
         }
 
         $reference = $field->getReferenceDefinition()->getFields()->getByStorageName(
@@ -513,7 +543,9 @@ class EntityHydrator
             );
         }
 
-        return self::$manyToOne[$key] = $reference->getPropertyName();
+        self::$manyToOne ??= new \WeakMap();
+
+        return self::$manyToOne[$field] = $reference->getPropertyName();
     }
 
     /**
@@ -542,7 +574,7 @@ class EntityHydrator
             }
         }
 
-        return json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
+        return $merged === [] ? '[]' : json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
     }
 
     /**

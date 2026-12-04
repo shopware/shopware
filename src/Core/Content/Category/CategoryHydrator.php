@@ -77,8 +77,13 @@ class CategoryHydrator extends EntityHydrator
         $entity->cmsPage = $this->manyToOne($row, $root, $definition->getField('cmsPage'), $context);
         $entity->productStream = $this->manyToOne($row, $root, $definition->getField('productStream'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $extensionFields = $definition->getExtensionFields();
+        if (static::class === self::class && $entity::class === CategoryEntity::class && $extensionFields === []) {
+            $this->translateWithoutCustomFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), ['customFields' => true]);
+        } else {
+            $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
+        }
+        $this->hydrateFields($definition, $entity, $root, $row, $context, $extensionFields);
         $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
         $this->manyToMany($row, $root, $entity, $definition->getField('products'));
         $this->manyToMany($row, $root, $entity, $definition->getField('nestedProducts'));

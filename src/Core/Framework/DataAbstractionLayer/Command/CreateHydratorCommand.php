@@ -32,6 +32,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Struct\Struct;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -243,6 +244,7 @@ EOF;
 
         $fields = [];
         $calls = [];
+        $translatedCustomFields = [];
 
         $handled = [];
         foreach ($order as $field) {
@@ -261,6 +263,7 @@ EOF;
 
                 if ($typed instanceof CustomFields) {
                     $calls[] = $this->renderCustomFields($field);
+                    $translatedCustomFields[] = $field->getPropertyName();
                 }
 
                 continue;
@@ -299,7 +302,8 @@ EOF;
             $this->getNamespace($definition),
             $this->getClass($definition),
             $fields,
-            $calls
+            $calls,
+            $translatedCustomFields
         );
     }
 
@@ -322,9 +326,30 @@ EOF;
     /**
      * @param list<string> $fields
      * @param list<string> $calls
+     * @param list<string> $translatedCustomFields
      */
-    private function renderClass(EntityDefinition $definition, string $namespace, string $class, array $fields, array $calls): string
+    private function renderClass(EntityDefinition $definition, string $namespace, string $class, array $fields, array $calls, array $translatedCustomFields): string
     {
+        $translations = <<<'EOF'
+$this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
+        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+EOF;
+
+        if ($translatedCustomFields !== [] && (new \ReflectionMethod($definition->getEntityClass(), 'assign'))->getDeclaringClass()->getName() === Struct::class) {
+            $customFields = '[' . implode(', ', array_map(static fn (string $property): string => var_export($property, true) . ' => true', $translatedCustomFields)) . ']';
+            // Extension hydration and hydrator overrides can observe the intermediate custom-field values.
+            $translations = <<<'EOF'
+$extensionFields = $definition->getExtensionFields();
+        if (static::class === self::class && $entity::class === #entity#::class && $extensionFields === []) {
+            $this->translateWithoutCustomFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), #custom_fields#);
+        } else {
+            $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
+        }
+        $this->hydrateFields($definition, $entity, $root, $row, $context, $extensionFields);
+EOF;
+            $translations = str_replace('#custom_fields#', $customFields, $translations);
+        }
+
         $template = <<<EOF
 <?php declare(strict_types=1);
 
@@ -342,8 +367,7 @@ class #class# extends EntityHydrator
     {
         #fields#
 
-        \$this->translate(\$definition, \$entity, \$row, \$root, \$context, \$definition->getTranslatedFields());
-        \$this->hydrateFields(\$definition, \$entity, \$root, \$row, \$context, \$definition->getExtensionFields());#calls#
+        #translations##calls#
 
         return \$entity;
     }
@@ -365,6 +389,7 @@ EOF;
             '#entity#' => $entity,
             '#fields#' => implode("\n        ", $fields),
             '#calls#' => $callTemplate,
+            '#translations#' => str_replace('#entity#', $entity, $translations),
         ];
 
         return str_replace(array_keys($vars), array_values($vars), $template);

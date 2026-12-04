@@ -78,6 +78,12 @@ class CustomFieldsSerializer extends JsonFieldSerializer
             throw DataAbstractionLayerException::invalidSerializerField(CustomFields::class, $field);
         }
 
+        if ($value === '{}' || $value === '[]') {
+            $field->setPropertyMapping([]);
+
+            return [];
+        }
+
         if ($value) {
             // set fields dynamically
             /** @var list<string> $attributes */

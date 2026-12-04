@@ -503,11 +503,11 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         expect(mediaCardElement.attributes().style).toBeFalsy();
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` and `modeSettings` store state.
     /**
      * The advanced mode switch is gone, so stored advanced mode settings must not hide anything.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` and `modeSettings` store state.
      */
     it.deprecated('v6.8.0.0')('shows all cards although the stored advanced mode settings hide them', async () => {
         const wrapper = await createWrapper();
@@ -530,9 +530,9 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
     /**
      * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
      */
     it.deprecated('v6.8.0.0')('reports `showModeSetting` and `showProductCard()` as deprecated', async () => {
         const wrapper = await createWrapper();
@@ -550,9 +550,9 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         );
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `showProductCard()` store action.
     /**
      * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `showProductCard()` store action.
      */
     it.deprecated('v6.8.0.0')('reports the `showProductCard()` store action as deprecated', () => {
         expect(Shopware.Store.get('swProductDetail').showProductCard('media')).toBe(true);
@@ -562,9 +562,9 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         );
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `showModeSetting` and `advanceModeEnabled` store getters.
     /**
      * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `showModeSetting` and `advanceModeEnabled` store getters.
      */
     it.deprecated('v6.8.0.0')('reports the `showModeSetting` and `advanceModeEnabled` store getters as deprecated', () => {
         expect(Shopware.Store.get('swProductDetail').showModeSetting).toBe(true);
@@ -583,9 +583,9 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
             Shopware.Component.getOverrideRegistry().delete('sw-product-detail-base');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
         /**
          * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
          */
         it.deprecated('v6.8.0.0')(
             'hides the cards and fields that overrides of `showModeSetting` and `showProductCard()` hide',

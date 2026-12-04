@@ -535,11 +535,11 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
     /**
      * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
      * @regression
      * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
      */
     it.deprecated('v6.8.0.0')('shows all tabs although the stored advanced mode setting is off', async () => {
         Shopware.Store.get('swProductDetail').product = { parentId: '' };
@@ -564,9 +564,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
         });
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
     /**
      * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
      */
     it.deprecated('v6.8.0.0')('reports `modeSettings`, `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
         /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
@@ -591,9 +591,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
             Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
         /**
          * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {
             Shopware.Component.override('sw-product-detail', {

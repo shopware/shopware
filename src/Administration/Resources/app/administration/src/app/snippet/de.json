@@ -185,6 +185,7 @@
       "textProjectName": "Administration",
       "textVersion": "Version:",
       "administrator": "Administrator",
+      "firstRoleAndMore": "{role} und weitere",
       "navigation": {
         "label": "Hauptnavigation",
         "mainMenuItemProducts": "Produkte",

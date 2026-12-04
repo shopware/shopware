@@ -36699,6 +36699,12 @@
         "sw-product.packagingForm.placeholderSellingUnit": [
             "sw-product"
         ],
+        "sw-product.priceForm.displayPrices.description": [
+            "sw-product"
+        ],
+        "sw-product.priceForm.displayPrices.title": [
+            "sw-product"
+        ],
         "sw-product.priceForm.labelPackUnit": [
             "sw-product"
         ],
@@ -36754,6 +36760,12 @@
             "sw-product"
         ],
         "sw-product.priceForm.placeholderTaxRate": [
+            "sw-product"
+        ],
+        "sw-product.priceForm.purchasePrices.description": [
+            "sw-product"
+        ],
+        "sw-product.priceForm.purchasePrices.title": [
             "sw-product"
         ],
         "sw-product.priceForm.taxRateHelpText.label": [

@@ -326,6 +326,8 @@ keys
   sw-product.packagingForm.placeholderPackagingUnitPlural
   sw-product.packagingForm.placeholderProductUnit
   sw-product.packagingForm.placeholderSellingUnit
+  sw-product.priceForm.displayPrices.description
+  sw-product.priceForm.displayPrices.title
   sw-product.priceForm.labelPackUnit
   sw-product.priceForm.labelPackUnitPlural
   sw-product.priceForm.labelPurchasePriceGross
@@ -345,6 +347,8 @@ keys
   sw-product.priceForm.placeholderPurchaseUnit
   sw-product.priceForm.placeholderReferenceUnit
   sw-product.priceForm.placeholderTaxRate
+  sw-product.priceForm.purchasePrices.description
+  sw-product.priceForm.purchasePrices.title
   sw-product.priceForm.taxRateHelpText.label  {link}
   sw-product.priceForm.taxRateHelpText.linkText
   sw-product.prices.buttonAddAdditionalPriceRule

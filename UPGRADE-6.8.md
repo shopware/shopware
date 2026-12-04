@@ -1814,6 +1814,34 @@ Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscripti
 
 # Administration
 
+## Product prices card extension points
+
+The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
+
+Move your extensions as follows:
+
+| Component | Removed | Use instead |
+| --- | --- | --- |
+| `sw-product-price-form` | The whole component | `sw-product-price-card-form` |
+| `sw-product-price-form` | Block `sw_product_price_form` | Block `sw_product_price_card_form` |
+| `sw-product-price-form` | Block `sw_product_price_form_tax_field` | Block `sw_product_price_card_form_tax_field` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_fields` and `sw_product_price_form_price_field` | Blocks `sw_product_price_card_form_tax_field`, `sw_product_price_card_form_display_prices` and `sw_product_price_card_form_purchase_prices` |
+| `sw-product-price-form` | Blocks `sw_product_price_form_link` and `sw_product_price_form_maintain_currencies_link` | Block `sw_product_price_card_form_currency_link` |
+| `sw-product-price-form` | Block `sw_product_price_form_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` of `sw-product-detail-base` |
+| `sw-product-price-form` | Block `sw_product_price_form_maintain_currencies_modal` | Block `sw_product_price_card_form_maintain_currencies_modal` |
+| `sw-product-price-form` | Computed `prices` and `parentPrices` | `product.price`, `product.purchasePrices`, `parentProduct.price` and `parentProduct.purchasePrices`, or `displayPrices` for the effective display prices |
+| `sw-product-price-form` | Method `removePriceInheritation()` | `copyDefaultPrice(prices)` or `copyDefaultPurchasePrice(prices)` |
+| `sw-product-price-form` | Method `inheritationCheckFunction()` | `isPriceInherited(prices)` |
+| `sw-product-price-form` | CSS classes `sw-product-price-form__*` | CSS classes `sw-product-price-card-form__*` |
+| `sw-product-detail-base` | Block `sw_product_detail_base_advanced_prices_link` | Block `sw_product_detail_base_price_card_advanced_prices_button` |
+| `sw-list-price-field` | Props `purchasePrices` and `hidePurchasePrices`, blocks `sw_product_price_form_purchase_price_field` and `sw_product_price_form_purchase_price_field_content` | A separate `sw-purchase-price-field` |
+| `sw-product-detail` | Method `getDefaultPurchasePrices()` | Nothing, products without purchase prices keep `purchasePrices` as `null`; set a default yourself if you need one |
+| `sw-product-detail` | Method `syncVariantPriceInheritance()` | Nothing, display and purchase prices of a variant inherit independently; move load-time customizations to `loadProduct()` |
+
+The price sections of `sw-product-price-card-form` bind a single price array to their inheritance wrapper.
+In a slot override, `currentValue` is that array instead of an object with `price` and `purchasePrices`.
+
 ## Jest helper `test/_helper_/majorFeatureFlags` removed
 
 Extension Jest setups that require `src/Administration/Resources/app/administration/test/_helper_/majorFeatureFlags` to activate the major feature flags should run on the Jest harness of the extension tooling instead.

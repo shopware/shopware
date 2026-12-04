@@ -73,6 +73,7 @@ class UserDefinition extends EntityDefinition
     public function getDefaults(): array
     {
         return [
+            'active' => true,
             'admin' => false,
             'timeZone' => 'UTC',
         ];

@@ -409,8 +409,8 @@ After a customer logs out, the storefront session now holds the context token th
 
 ## Business account registration requires a company
 
-`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off
-Send `billingAddress.company` when you register a business account
+`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
+Send `billingAddress.company` when you register a business account.
 
 <details>
 

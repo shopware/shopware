@@ -64,7 +64,7 @@ class AdministrationPathCompilerPassTest extends TestCase
         $triggerer->expects($this->once())->method('deprecation')->with(
             '',
             '',
-            'Custom Administration paths configured via SHOPWARE_ADMINISTRATION_PATH_NAME or shopware_administration.path_name are deprecated. Use /admin before upgrading to Shopware 6.8.',
+            'Custom Administration path configured via SHOPWARE_ADMINISTRATION_PATH_NAME or shopware_administration.path_name is deprecated. Use /admin before upgrading to Shopware 6.8.',
         );
         $originalTriggerer = Feature::$triggerer;
         Feature::$triggerer = $triggerer;

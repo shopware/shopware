@@ -7,7 +7,7 @@ use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Controller\FinishController;
@@ -26,22 +26,16 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 #[CoversClass(FinishController::class)]
 class FinishControllerTest extends TestCase
 {
-    private SystemLocker&MockObject $systemLocker;
-
-    protected function setUp(): void
-    {
-        $this->systemLocker = $this->createMock(SystemLocker::class);
-    }
-
     public function testFinishWithCompletedParameterRendersTemplate(): void
     {
-        $this->systemLocker
+        $systemLocker = $this->createMock(SystemLocker::class);
+        $systemLocker
             ->expects($this->never())
             ->method('lock');
 
         $controller = $this->getMockBuilder(FinishController::class)
             ->setConstructorArgs([
-                $this->systemLocker,
+                $systemLocker,
                 new Client(),
                 'https://www.shopware.com',
                 new NativeClock(),
@@ -66,28 +60,14 @@ class FinishControllerTest extends TestCase
 
     public function testFinishLocksSystemAndRedirectsWithCookie(): void
     {
-        $this->systemLocker
+        $systemLocker = $this->createMock(SystemLocker::class);
+        $systemLocker
             ->expects($this->once())
             ->method('lock');
 
-        $client = new Client(['handler' => new MockHandler([new GuzzleResponse(
-            body: json_encode([
-                'access_token' => 'access',
-                'refresh_token' => 'refresh',
-                'expires_in' => 3600,
-            ], \JSON_THROW_ON_ERROR)
-        )])]);
+        $controller = $this->createController($this->createLoginClient(), systemLocker: $systemLocker);
 
-        $session = new Session(new MockArraySessionStorage());
-        $session->set('ADMIN_USER', [
-            'username' => 'admin',
-            'password' => 'secret',
-        ]);
-
-        $request = new Request();
-        $request->setSession($session);
-
-        $response = $this->createController($client)->finish($request);
+        $response = $controller->finish($this->createRequestWithAdminUser());
 
         static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
         static::assertSame('https://www.shopware.com/admin', $response->headers->get('Location'));
@@ -98,54 +78,67 @@ class FinishControllerTest extends TestCase
         static::assertSame('bearerAuth', $cookies[0]->getName());
     }
 
-    public function testFinishUsesDefaultAdminPathForRedirectAndCookiePathWithMajorFlagActive(): void
+    #[TestDox('ignores a configured custom admin path once the major flag is active')]
+    public function testFinishIgnoresCustomAdminPathWithMajorFlagActive(): void
     {
-        $this->assertFinishUsesAdminPath('admin');
+        $controller = $this->createController(
+            $this->createLoginClient(),
+            appUrl: 'https://example.com/shop',
+            adminPathName: 'custom-admin',
+        );
+
+        $response = $controller->finish($this->createRequestWithAdminUser());
+
+        static::assertSame('https://example.com/shop/admin', $response->headers->get('Location'));
+
+        $cookies = $response->headers->getCookies();
+        static::assertCount(1, $cookies);
+        static::assertSame('/shop/admin', $cookies[0]->getPath());
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
-    public function testFinishUsesCustomAdminPathNameForRedirectAndCookiePath(): void
+    #[TestDox('uses a configured custom admin path for the redirect and the cookie path')]
+    public function testFinishUsesCustomAdminPathForRedirectAndCookiePath(): void
     {
-        $this->assertFinishUsesAdminPath('custom-admin');
+        $controller = $this->createController(
+            $this->createLoginClient(),
+            appUrl: 'https://example.com/shop',
+            adminPathName: 'custom-admin',
+        );
+
+        $response = $controller->finish($this->createRequestWithAdminUser());
+
+        static::assertSame('https://example.com/shop/custom-admin', $response->headers->get('Location'));
+
+        $cookies = $response->headers->getCookies();
+        static::assertCount(1, $cookies);
+        static::assertSame('/shop/custom-admin', $cookies[0]->getPath());
     }
 
     public function testFinishIgnoresTransferException(): void
     {
-        $this->systemLocker
-            ->expects($this->once())
-            ->method('lock');
-
         $client = new Client(['handler' => new MockHandler([new TransferException()])]);
+        $controller = $this->createController($client);
 
-        $session = new Session(new MockArraySessionStorage());
-        $session->set('ADMIN_USER', [
-            'username' => 'admin',
-            'password' => 'secret',
-        ]);
-
-        $request = new Request();
-        $request->setSession($session);
-
-        $response = $this->createController($client)->finish($request);
+        $response = $controller->finish($this->createRequestWithAdminUser());
 
         static::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
         static::assertCount(0, $response->headers->getCookies());
     }
 
-    private function assertFinishUsesAdminPath(string $expectedPath): void
+    private function createLoginClient(): Client
     {
-        $this->systemLocker
-            ->expects($this->once())
-            ->method('lock');
-
-        $client = new Client(['handler' => new MockHandler([new GuzzleResponse(
+        return new Client(['handler' => new MockHandler([new GuzzleResponse(
             body: json_encode([
                 'access_token' => 'access',
                 'refresh_token' => 'refresh',
-                'expires_in' => 600,
+                'expires_in' => 3600,
             ], \JSON_THROW_ON_ERROR)
         )])]);
+    }
 
+    private function createRequestWithAdminUser(): Request
+    {
         $session = new Session(new MockArraySessionStorage());
         $session->set('ADMIN_USER', [
             'username' => 'admin',
@@ -155,25 +148,17 @@ class FinishControllerTest extends TestCase
         $request = new Request();
         $request->setSession($session);
 
-        $controller = $this->createController($client, 'https://example.com/shop', 'custom-admin');
-
-        $response = $controller->finish($request);
-
-        static::assertSame('https://example.com/shop/' . $expectedPath, $response->headers->get('Location'));
-
-        $cookies = $response->headers->getCookies();
-        static::assertCount(1, $cookies);
-
-        static::assertSame('/shop/' . $expectedPath, $cookies[0]->getPath());
+        return $request;
     }
 
     private function createController(
         Client $client,
         string $appUrl = 'https://www.shopware.com',
-        string $adminPathName = 'admin'
+        string $adminPathName = 'admin',
+        ?SystemLocker $systemLocker = null,
     ): FinishController {
         return new FinishController(
-            $this->systemLocker,
+            $systemLocker ?? static::createStub(SystemLocker::class),
             $client,
             $appUrl,
             new NativeClock(),

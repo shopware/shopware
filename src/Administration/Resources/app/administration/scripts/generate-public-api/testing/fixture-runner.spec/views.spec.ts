@@ -9,6 +9,8 @@ import {
     EXPECTED,
     FINDINGS,
     GLOBAL_METHOD_FINDING,
+    MODULE_FINDING,
+    MODULE_ROUTE_FINDING,
     FIXTURE,
     MEMBER_FINDINGS,
     NO_FAILURES,
@@ -130,6 +132,8 @@ describe('fixtureTests views', () => {
                 'store-members',
                 'global-units',
                 'global-members',
+                'module-units',
+                'module-members',
                 'complete',
             ],
         ],
@@ -226,6 +230,32 @@ describe('fixtureTests views', () => {
             'a finding on a method of an object of the Shopware object',
             withFinding(GLOBAL_METHOD_FINDING, { group: 'Private' }),
             ['global-members', 'complete'],
+        ],
+        [
+            'the header of a module in the report',
+            withFile('module/sw-example/module.api.md', 'js  core', 'js  plugin'),
+            ['module-units', 'complete'],
+        ],
+        [
+            'a route of a module in the report',
+            withFile('module/sw-example/module.api.md', '-> sw-example-list', '-> sw-example-grid'),
+            ['module-members', 'complete'],
+        ],
+        [
+            'a navigation entry of a module in the report',
+            withFile('module/sw-example/module.api.md', 'path=sw.example.index', 'path=sw.example.list'),
+            ['module-members', 'complete'],
+        ],
+        [
+            'a module in the index',
+            withFile('index.json', '"module/sw-example/module"', '"module/sw-other/module"'),
+            ['module-units', 'complete'],
+        ],
+        ['a finding on a module', withFinding(MODULE_FINDING, { group: 'Private' }), ['module-units', 'complete']],
+        [
+            'a finding on a route of a module',
+            withFinding(MODULE_ROUTE_FINDING, { group: 'Private' }),
+            ['module-members', 'complete'],
         ],
     ])('fails only the views that cover a difference in %s', (_, output, expectedFailingViews) => {
         expect(failingViews(output)).toEqual(expectedFailingViews);

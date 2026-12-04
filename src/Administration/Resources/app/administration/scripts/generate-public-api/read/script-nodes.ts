@@ -108,6 +108,17 @@ export function memberValue(member: ts.ObjectLiteralElementLike, source: ts.Sour
 /**
  * @private
  *
+ * What the object literal assigns to `name`, `undefined` without such a property.
+ */
+export function optionValue(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+    const property = object.properties.find((candidate) => memberName(candidate) === name);
+
+    return property !== undefined && ts.isPropertyAssignment(property) ? property.initializer : undefined;
+}
+
+/**
+ * @private
+ *
  * Every node below `node`, and `node` itself, that the guard accepts.
  */
 export function collect<Found extends ts.Node>(node: ts.Node, guard: (candidate: ts.Node) => candidate is Found): Found[] {

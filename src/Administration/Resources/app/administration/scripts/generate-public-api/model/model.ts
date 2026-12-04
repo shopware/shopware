@@ -70,16 +70,16 @@ export type ComponentUnit = Registration &
  * - `reportedIn`: the source file whose report holds the unit. It is `source`, so units of one kind that share
  *   a source share a report, or `registeredIn` for a unit of the `Shopware` object.
  * - `file`: the path of the snapshot files of the unit below `public-api/`, without extension, which is that
- *   of `reportedIn`.
+ *   of `reportedIn`. A module has a report of its own in its folder instead.
  * - `visibilitySource`: where a private unit gets that from: `export` is the comment of its own declaration,
- *   and `parent` the object above it.
+ *   `registration` the comment above its registration, and `parent` the object above it.
  * - `markers`: the `@deprecated` and `@bc-change` markers in the comment about the unit as a whole.
  */
 export type RegisteredUnit = UnitMembers & {
     name: string;
     language: 'js' | 'ts';
     visibility: 'public' | 'private';
-    visibilitySource: 'default' | 'export' | 'parent';
+    visibilitySource: 'default' | 'export' | 'registration' | 'parent';
     markers: Marker[];
     registeredIn: string;
     source: string;
@@ -157,6 +157,23 @@ export type GlobalUnit = RegisteredUnit & {
 /**
  * @private
  *
+ * One registered module, by its id. Its members are its routes of every level and the entries of its navigation
+ * that have an id. The unit is private when the comment above its registration says so.
+ *
+ * - `type`: `core` or `plugin`, as the manifest says, `entity` the entity it manages and `title` the snippet key
+ *   of its title. Each is `null` when the manifest has no plain string for it.
+ * - `routePrefix`: what the name and the path of every route of the module start with.
+ */
+export type ModuleUnit = RegisteredUnit & {
+    type: string | null;
+    entity: string | null;
+    title: string | null;
+    routePrefix: { name: string; path: string };
+};
+
+/**
+ * @private
+ *
  * A block of a template that no registered component and no core override uses.
  */
 export interface UnusedBlock {
@@ -177,6 +194,7 @@ export interface Model {
     serviceClasses: ServiceClass[];
     stores: StoreUnit[];
     globals: GlobalUnit[];
+    modules: ModuleUnit[];
     droppedBlocks: DroppedBlock[];
     unusedBlocks: UnusedBlock[];
 }

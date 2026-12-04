@@ -376,7 +376,6 @@ const missingTests = [
     'src/module/sw-order/component/sw-order-leave-page-modal/index.js',
     'src/module/sw-order/component/sw-order-nested-line-items-row/index.js',
     'src/module/sw-order/component/sw-order-saveable-field/index.js',
-    'src/module/sw-order/component/sw-order-state-change-modal/index.js',
     'src/module/sw-order/component/sw-order-state-history-card-entry/index.js',
     'src/module/sw-order/default-search-configuration.js',
     'src/module/sw-order/index.js',

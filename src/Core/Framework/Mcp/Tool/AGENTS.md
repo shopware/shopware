@@ -348,6 +348,7 @@ Notes on the less obvious rows:
 Plugin and bundle tools use the same `annotations` argument of `#[McpTool]` as core tools and follow the rules above.
 They are tagged `shopware.mcp.tool`, so nothing but the attribute carries the hints; a plugin tool without `annotations` is advertised with the spec defaults and clients ask the user before every call.
 `McpToolRegistrationTest::testEveryCoreToolDeclaresAnnotations()` only covers core tools, so for a plugin the PHPStan rule below is the check.
+The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of its own PHPStan config.
 
 PHPStan (`shopware.mcpToolReadOnlyAnnotation`, `McpToolReadOnlyAnnotationRule`) keeps the annotation and `#[McpToolRequires]` consistent:
 - A tool whose declared privileges are all `:read` must set `readOnlyHint: true`.

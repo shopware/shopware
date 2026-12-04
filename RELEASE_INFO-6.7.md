@@ -1618,6 +1618,7 @@ An app is now rejected on install and update when a tool is `read-only="true"` a
 
 PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
 The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that is not annotated `readOnlyHint: true`, and a `readOnlyHint: true` tool that declares a write privilege.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 
 ### App MCP prompt and resource responses
 

@@ -503,6 +503,8 @@ shopware:
         max_rule_prices: 100
         versioning:
             expire_days: 30
+        validation:
+            ignored_tables: []
 
     mail:
         update_mail_variables_on_send: true

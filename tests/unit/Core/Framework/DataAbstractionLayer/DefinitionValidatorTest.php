@@ -367,6 +367,29 @@ class DefinitionValidatorTest extends TestCase
         yield 'order address billing order' => ['order_address.billingAddressOrder'];
     }
 
+    public function testTableWithoutDefinitionIsReported(): void
+    {
+        $violations = $this->createValidatorWithTablesWithoutDefinition([])->validate();
+
+        static::assertSame(
+            [
+                'Table "custom_log" has no configured definition',
+                'Table "custom_sync_state" has no configured definition',
+            ],
+            $violations[DefinitionInstanceRegistry::class] ?? []
+        );
+    }
+
+    public function testConfiguredIgnoredTablesAreNotReported(): void
+    {
+        $violations = $this->createValidatorWithTablesWithoutDefinition(['custom_log'])->validate();
+
+        static::assertSame(
+            ['Table "custom_sync_state" has no configured definition'],
+            $violations[DefinitionInstanceRegistry::class] ?? []
+        );
+    }
+
     public function testForeignKeyViolationIsAttributedToOwningDefinition(): void
     {
         $parent = $this->createTable('parent', ['id', 'version_id'], ['id', 'version_id']);
@@ -965,6 +988,28 @@ class DefinitionValidatorTest extends TestCase
                 return false;
             }
         };
+    }
+
+    /**
+     * @param list<string> $ignoredTables
+     */
+    private function createValidatorWithTablesWithoutDefinition(array $ignoredTables): DefinitionValidator
+    {
+        $schemaManager = static::createStub(AbstractSchemaManager::class);
+        $schemaManager->method('introspectSchema')->willReturn(new Schema([
+            $this->createTable('custom_log', ['id'], ['id']),
+            $this->createTable('custom_sync_state', ['id'], ['id']),
+            $this->createTable('migration', ['class'], ['class']),
+        ]));
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getDefinitions')->willReturn([]);
+        $registry->method('getByEntityName')->willThrowException(new DefinitionNotFoundException('custom_log'));
+
+        return new DefinitionValidator($registry, $connection, $ignoredTables);
     }
 
     /**

@@ -33,6 +33,24 @@ class ConfigurationTest extends TestCase
         static::assertSame('shopware', $tree->buildTree()->getName());
     }
 
+    public function testDalValidationIgnoresNoTablesByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame([], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testDalValidationIgnoredTablesAreMergedAcrossConfigs(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dal' => ['validation' => ['ignored_tables' => []]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_sync_state']]]],
+        ]);
+
+        static::assertSame(['custom_log', 'custom_sync_state'], $config['dal']['validation']['ignored_tables']);
+    }
+
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [['api' => []]]);

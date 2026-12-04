@@ -1,5 +1,9 @@
 {% block sw_product_detail %}
-<sw-page class="sw-product-detail">
+<sw-page
+    class="sw-product-detail"
+    :back-route="parentProductRoute"
+    :back-label="parentProductBackLabel"
+>
 
     {% block sw_product_detail_header %}
     <template #smart-bar-header>
@@ -16,6 +20,37 @@
 
     {% block sw_product_detail_actions %}
     <template #smart-bar-actions>
+        {% block sw_product_detail_actions_context_menu %}
+        <mt-dropdown-menu-root v-if="productId">
+            <mt-dropdown-menu-trigger as-child>
+                <mt-button
+                    class="sw-product-detail__context-button"
+                    :disabled="isLoading"
+                    variant="secondary"
+                    size="default"
+                    square
+                    :aria-label="$t('global.sw-data-grid.actionsMenu')"
+                >
+                    <mt-icon name="solid-ellipsis-h-s" />
+                </mt-button>
+            </mt-dropdown-menu-trigger>
+
+            <mt-dropdown-menu-portal>
+                <mt-action-menu>
+                    {% block sw_product_detail_actions_context_menu_open_in_storefront %}
+                    <mt-action-menu-item
+                        class="sw-product-detail__open-in-storefront"
+                        icon="solid-window-eye"
+                        @select="onOpenInStorefront"
+                    >
+                        {{ $t('sw-product.detail.buttonOpenInStorefront') }}
+                    </mt-action-menu-item>
+                    {% endblock %}
+                </mt-action-menu>
+            </mt-dropdown-menu-portal>
+        </mt-dropdown-menu-root>
+        {% endblock %}
+
         {% block sw_product_detail_actions_abort %}
         <mt-button
             v-tooltip.bottom="tooltipCancel"
@@ -104,29 +139,7 @@
 
             {% block sw_product_detail_content_top %}
             <template v-if="!isLoading && isChild">
-                <router-link
-                    v-if="advanceModeEnabled"
-                    class="sw-card__back-link"
-                    :to="{ name: 'sw.product.detail.variants', params: { id: product.parentId } }"
-                >
-                    <mt-icon
-                        name="regular-long-arrow-left"
-                        size="var(--scale-size-16)"
-                    />
-                    {{ $t('sw-product.general.backToParent') }}
-                </router-link>
-
-                <router-link
-                    v-else
-                    class="sw-card__back-link"
-                    :to="{ name: 'sw.product.detail.base', params: { id: product.parentId } }"
-                >
-                    <mt-icon
-                        name="regular-long-arrow-left"
-                        size="var(--scale-size-16)"
-                    />
-                    {{ $t('sw-product.general.backToGeneralOverview') }}
-                </router-link>
+                <!-- keep the v-if chain alive -->
             </template>
             {% endblock %}
 
@@ -158,7 +171,10 @@
                 {% endblock %}
             </template>
 
-            <template v-else>
+            <sw-silence-deprecations
+                v-else
+                flag="V6_9_0_0"
+            >
                 <sw-tabs
                     v-if="productId"
                     class="sw-product-detail-page__tabs"
@@ -256,7 +272,7 @@
                 {% endblock %}
 
                 </sw-tabs>
-            </template>
+            </sw-silence-deprecations>
             {% endblock %}
 
             <sw-extension-component-section
@@ -280,6 +296,18 @@
                 :product="product"
                 :product-number-preview="productNumberPreview"
                 @clone-finish="onDuplicateFinish"
+            />
+            {% endblock %}
+
+            {% block sw_product_detail_content_open_in_storefront_modal %}
+            <sw-product-open-in-storefront-modal
+                v-if="showOpenInStorefrontModal"
+                :product="product"
+                :parent-product="parentProduct"
+                :product-name="productTitle"
+                :sales-channels="visibleStorefrontSalesChannels"
+                :has-unsaved-changes="openInStorefrontHasUnsavedChanges"
+                @modal-close="onCloseOpenInStorefrontModal"
             />
             {% endblock %}
 

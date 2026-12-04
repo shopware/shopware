@@ -259,7 +259,7 @@ export default Shopware.Component.wrapComponentConfig({
         tooltipDisabled() {
             return {
                 message: this.$t('sw-cms.detail.tooltip.cannotSelectProductPageLayout'),
-                disabled: this.page.type !== 'product_detail',
+                disabled: this.page.type !== CMS.PAGE_TYPES.PRODUCT_DETAIL,
             };
         },
 
@@ -304,7 +304,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return false;
             }
 
-            if (this.page.type === 'product_list' || this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.LISTING || this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return !this.isDefaultLayout;
             }
 
@@ -354,7 +354,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isDisabledPageType(pageType: PageType) {
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 return true;
             }
 
@@ -362,7 +362,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return !pageType.name.includes('custom_entity_');
             }
 
-            return pageType.name === 'product_detail' || pageType.name.includes('custom_entity_');
+            return pageType.name === CMS.PAGE_TYPES.PRODUCT_DETAIL || pageType.name.includes('custom_entity_');
         },
 
         openSectionSettings(sectionIndex: number) {

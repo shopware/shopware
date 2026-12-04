@@ -26,6 +26,8 @@ class OrderDeliveryEntity extends Entity
 
     protected string $orderVersionId;
 
+    protected ?string $identifier = null;
+
     protected string $shippingOrderAddressId;
 
     protected string $shippingOrderAddressVersionId;
@@ -42,6 +44,13 @@ class OrderDeliveryEntity extends Entity
     protected \DateTimeInterface $shippingDateLatest;
 
     protected CalculatedPrice $shippingCosts;
+
+    protected int $position = 0;
+
+    /**
+     * @var array<string, scalar|array<array-key, mixed>|null>
+     */
+    protected array $payload = [];
 
     protected ?OrderAddressEntity $shippingOrderAddress = null;
 
@@ -133,6 +142,16 @@ class OrderDeliveryEntity extends Entity
         $this->shippingCosts = $shippingCosts;
     }
 
+    public function getPosition(): int
+    {
+        return $this->position;
+    }
+
+    public function setPosition(int $position): void
+    {
+        $this->position = $position;
+    }
+
     public function getShippingOrderAddress(): ?OrderAddressEntity
     {
         return $this->shippingOrderAddress;
@@ -203,6 +222,16 @@ class OrderDeliveryEntity extends Entity
         $this->orderVersionId = $orderVersionId;
     }
 
+    public function getIdentifier(): ?string
+    {
+        return $this->identifier;
+    }
+
+    public function setIdentifier(?string $identifier): void
+    {
+        $this->identifier = $identifier;
+    }
+
     public function getShippingOrderAddressVersionId(): string
     {
         return $this->shippingOrderAddressVersionId;
@@ -221,5 +250,21 @@ class OrderDeliveryEntity extends Entity
     public function setPrimaryOrder(?OrderEntity $primaryOrder): void
     {
         $this->primaryOrder = $primaryOrder;
+    }
+
+    /**
+     * @return array<string, scalar|array<array-key, mixed>|null>
+     */
+    public function getPayload(): array
+    {
+        return $this->payload;
+    }
+
+    /**
+     * @param array<string, scalar|array<array-key, mixed>|null> $payload
+     */
+    public function setPayload(array $payload): void
+    {
+        $this->payload = $payload;
     }
 }

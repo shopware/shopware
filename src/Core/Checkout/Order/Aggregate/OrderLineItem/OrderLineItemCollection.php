@@ -41,7 +41,7 @@ class OrderLineItemCollection extends EntityCollection
 
     public function sortByPosition(): void
     {
-        $this->sort(static fn (OrderLineItemEntity $a, OrderLineItemEntity $b) => $a->getPosition() <=> $b->getPosition());
+        $this->sortBy(static fn (OrderLineItemEntity $entity): int => $entity->getPosition());
     }
 
     /**

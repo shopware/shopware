@@ -21,9 +21,10 @@ A spec also imports from `testing/` and from the step it observes the result thr
 | `read/` | Turns the sources into the model, with `template/` for Twig and Vue templates, `options/` for the options object of a component, `services/` for the registered services, `stores/` for the registered stores and `globals/` for the `Shopware` object |
 | `snapshot/` | Prints the model into the files of `public-api/` |
 | `break-check/` | Compares two models, with `facts/` for what the rules compare about a unit and `rules/` for the rules |
+| `compare-page/` | The page that shows the stored reports of the pipeline, or runs the break check in the browser, and its Worker. See "Compare page" |
 | `testing/` | The fixture cases, their runner, and the example components, services, stores and `Shopware` objects the specs share |
 
-`generate.ts` and `check.ts` are the two commands.
+`generate.ts` and `check.ts` are the two commands, and `compare-page/build.ts` builds the page.
 `snapshot/` and `break-check/` take one thing from `read/`: `buildModel` with its options, which they call to get a model.
 
 ## How a run works
@@ -160,11 +161,126 @@ The text of a finding gets the wording for its kind of unit from `plugin-use.ts`
 An object of the `Shopware` object comes and goes with the member that holds it, so the member rules report it there.
 `unit-changes.ts` reports it only when both commits have that member and the snapshot can read the object behind it in one of them only.
 `rules/texts.ts` holds the texts that such a finding shares with the one about a member, and `findingFor` in `finding.ts` puts both kinds of finding together.
+
+`explainChanges` returns the same findings with a `detail` each, for a view that shows one finding at a time.
+The detail holds a headline that names the element, the line of the element at the base commit, the comment that the fix adds, and plugin code that the change breaks.
+A rule writes the headline and the comment beside its other texts, and a rule of the group `Break` does not compile without a headline.
+The plugin code belongs to the element of a change and comes from `plugin-use.ts`: a template override for a block, and for a member the way plugin code of its kind of unit uses it.
+A rule only sets its own when that code would not break, as an override of a moved block still works.
+`rules/texts.ts` builds the tags of the markers once, for the text of the fix and for the comment.
+`classifyChanges` leaves the detail out, so the summary and the fixtures do not change with it.
+`break-check/comparison.ts` adds the code of each break to its detail, cut out of both source trees by `break-check/finding-code.ts`, and the command and the page both use it.
 A new rule for blocks is one entry in `BLOCK_RULES`, and one for members an entry in `MEMBER_RULES`.
 A new kind of unit is one entry in `UNIT_KINDS` in `units.ts`, with how the model lists its units and how plugin code uses one.
 `rules/member-rules.ts` builds the rules for a member that is gone or new from `COMING_AND_GOING`, which has one entry per kind, so a new kind gets them without a rule of its own.
 The rules for another part of a component get a file of their own in `rules/` and join `RULES` in `rules/index.ts`.
 Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/unit-facts.ts`.
+
+## Compare page
+
+The page shows the report of the break check for a pull request, or for two branches, tags or commits.
+On the left is a tree of the changed units with a search, on the right the summary or the picked entry.
+A break says in a sentence what changed and has three tabs: the changed code, plugin code that breaks, and a hint how to fix it with the places it is about.
+The file name of the changed code links to that change in the GitHub diff of the two commits.
+The hint is text only, because no generated code fits every change. Its marker has a copy button.
+It runs at https://public-admin-api-compare.shopware-team.workers.dev.
+
+`?pr=23448` shows the latest report that the pipeline stored for the pull request.
+`?pr=23448&base=<hash>&head=<hash>` shows the report of one push, which is the link of the commit status.
+`?base=v6.7.0.0&head=trunk` shows a stored report of the two commits if there is one, and compares in the browser otherwise.
+
+### Reports of the pipeline
+
+`.github/workflows/public-api-report.yml` runs on every push to a pull request into trunk that changes the Administration or `feature.yaml`:
+
+1. It sets the commit status "Public API" to pending and stores a pointer with the state `building`.
+2. It fetches the merge base and the head of the pull request as git objects and runs `check-public-api --report-only --json`.
+3. It stores the report, sets the pointer to `ready` and the status to success with the counts, linking the report.
+   A run that fails, is cancelled or times out sets the pointer to `failed` and the status to error, linking the run.
+   A run that a newer push cancelled leaves both to the run of that push.
+
+A pull request of this repository runs on `pull_request`, with the workflow and the checker of its merge with trunk.
+So a pull request that branched off before the checker existed still gets a report.
+A pull request from a fork gets no secrets there, so it runs on `pull_request_target` with the workflow, the checker and the dependencies of trunk.
+For a fork, the workflow never installs, builds or runs anything of the pull request: the checker only parses the files of the two commits.
+The job fails when it can't build or store the report, also while the R2 secrets are missing.
+`.github/bin/public-api-report.bash` stores the pointer and the report and sets the status.
+
+The bucket holds two kinds of objects, which expire after 30 days:
+
+| Key | Content |
+|---|---|
+| `pulls/<number>.json` | The latest run: `state` (`building`, `ready` or `failed`), `base`, `head`, `runUrl`, `updatedAt` |
+| `reports/<base>..<head>.json` | The report: `version`, `checker`, `base`, `head`, `majorFlags`, `generatedAt`, `findings` with the `detail` of each finding, and for breaks and announced changes the `code` that `break-check/finding-code.ts` cut out of both commits |
+
+`break-check/report.ts` defines the report.
+The page refuses a version it doesn't know and offers to compare in the browser instead.
+
+### Comparing in the browser
+
+Without a stored report, the page loads the file lists of both commits from the GitHub REST API and the files from raw.githubusercontent.com, without a login.
+That also works for the commits of a fork.
+GitHub allows 60 API requests per hour and address without a login, and a comparison takes two to four.
+The page reads the major flags from `feature.yaml` of the head, as the command does.
+
+Build it in the Administration folder:
+
+```bash
+npm run build-public-api-page
+```
+
+The result is `compare-page/dist/`, with `index.html`, one script and one stylesheet.
+Opened as a file, the page has no stored reports and always compares in the browser.
+
+### Deployment
+
+`.github/workflows/public-api-page.yml` deploys the page and its Worker from trunk whenever the checker or the page changes, so the browser uses the same checker as the pipeline.
+`compare-page/wrangler.json` configures the Worker, and the Cloudflare account comes from the secrets of the workflow.
+
+The report workflow needs the R2 secrets in pull requests, so they are repository secrets.
+Everyone with write access to the repository can read them through a workflow of a pull request, so they may only reach the bucket:
+
+| Repository secret | Content |
+|---|---|
+| `PUBLIC_ADMIN_API_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+| `PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID`, `PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY` | An R2 API token with "Object Read & Write" on the bucket `public-admin-api-reports` only |
+
+The Worker serves the page that asks for a GitHub token when GitHub limits the requests.
+Whoever can deploy the Worker can replace that page with one that sends the token elsewhere.
+So the Worker secrets live in the environment `public-api-page`, whose deployment branches are limited to `trunk`.
+GitHub doesn't start a job of another branch in that environment, so a workflow of a pull request never gets them.
+They must not exist as repository secrets as well.
+
+| Secret of the environment `public-api-page` | Content |
+|---|---|
+| `PUBLIC_ADMIN_API_WORKER_API_TOKEN` | An account-owned API token with the role Editor on the Worker `public-admin-api-compare` only |
+| `PUBLIC_ADMIN_API_CLOUDFLARE_ACCOUNT_ID` | The id of the Cloudflare account |
+
+Both workflows fail while their secrets are missing.
+
+Someone with access to the Cloudflare account sets up the rest once, because these tokens can't:
+
+1. The bucket `public-admin-api-reports`.
+2. The Worker `public-admin-api-compare`, for example from the Hello World template. A token can only be scoped to a Worker that exists, and the first deploy replaces it.
+3. The lifecycle rules of the bucket from `compare-page/worker/lifecycle.json`: stored reports and pointers expire after 30 days.
+   In `compare-page/`, run `npx wrangler r2 bucket lifecycle set public-admin-api-reports --file worker/lifecycle.json` with a login that may change the bucket, or create the same rules in the dashboard.
+
+| File | What it does |
+|---|---|
+| `view/compare-page.vue`, `main.ts`, `index.html` | The field, the progress, the notices and the report. `main.ts` mounts it with Vue and the Meteor components |
+| `view/report-split.vue`, `view/split-*.vue` | The report: the tree of the changed units with its search on the left, the summary or the detail of the picked entry on the right |
+| `view/clusters.ts`, `view/split-tree.ts`, `view/findings.ts` | Group the findings by unit, merge the ones that share a rule and a fix, and build the tree |
+| `view/code-diff.vue`, `view/fix-*.vue`, `view/kind-names.vue`, `view/code-name.vue` | The parts of the detail: a block of code, the fix and its places, and the names of new elements |
+| `compare-session.ts` | Loads what `compare-request.ts` decided and keeps the state the page draws. Asks again while the pipeline builds a report |
+| `compare-request.ts` | Decides what the page shows for an address or the field: a stored report, a notice, or a comparison in the browser |
+| `report-store.ts` | Reads pointers and reports from the Worker. Without a Worker, the page compares in the browser |
+| `worker/worker.ts` | The Worker: answers `api/pulls/<number>` and `api/reports/<base>..<head>` from the bucket. Cloudflare serves `dist/` itself |
+| `remote-source-tree.ts` | Loads the source trees of commits from a remote, as `source/git-source-tree.ts` reads them from git. A file that two commits share is loaded once |
+| `github.ts`, `repository.ts` | The remote: resolves a pull request to its head and the commit it branched off, lists the files of a commit and reads them. `repository.ts` builds the links to source lines |
+| `content-cache.ts` | Keeps loaded files in the Cache Storage of the browser by their git hash, so the next comparison only loads what changed |
+| `browser-report-store.ts` | Keeps the report of a comparison in the browser, by the checker and both commits, so the next visit shows it without asking to compare again |
+| `browser-caches.ts` | What both caches share: the parts of the Cache Storage they use, and staying quiet when the browser refuses it |
+| `build.ts`, `browser-stubs/` | Builds one script and one stylesheet with Vite. The stubs stand in for `node:fs` and `node:path`, which the generator modules import for reading a checkout |
 
 ## Rules the code follows
 
@@ -197,8 +313,14 @@ Its facts get a file of their own in `facts/` and join `UnitFacts` in `facts/uni
 | `break-check/break-check.spec/global-rules.spec.ts` | What the break check reports for the members of the `Shopware` object, and for an object below it that comes, goes or becomes private |
 | `break-check/break-check.spec/store-rules.spec.ts` | What the break check reports for a store that is gone, new or private, and for a change to its state, getters and actions |
 | `break-check/break-check.spec/verdict.spec.ts` | What the break check reports as announced, private or inherited by an extend child |
-| `break-check/commit-check.spec.ts` | The break check on the commits of a repository that the spec creates |
-| `break-check/check-command.spec.ts` | The options and exit codes of `check.ts`, and its output for GitHub Actions |
+| `break-check/break-check.spec/finding-details.spec.ts` | What the break check says about a finding beyond the summary: the headline, the line at the base commit, the comment of the fix and the plugin code |
+| `break-check/finding-code.spec.ts` | The changed code for findings of two example trees |
+| `break-check/commit-check.spec.ts` | The break check on the commits of a repository that `testing/example-repository.ts` creates |
+| `break-check/check-command.spec.ts` | The options and exit codes of `check.ts`, its output for GitHub Actions and the JSON report |
+| `break-check/report.spec.ts` | Which stored reports the page reads |
+| `compare-page/remote-source-tree.spec.ts`, `compare-page/github.spec.ts`, `compare-page/repository.spec.ts` | The break check on two commits that a stand-in for GitHub serves from a fixture case, what the page asks GitHub for, and the links to source lines |
+| `compare-page/view/compare-page.spec/`, `compare-page/content-cache.spec.ts`, `compare-page/browser-report-store.spec.ts` | The page from the address or the field to the stored, computed or kept report and the detail of a break, and the caches. `page.ts` mounts the page for the specs there |
+| `compare-page/worker/worker.spec.ts` | What the Worker answers, and that it reads nothing else from the bucket |
 | `snapshot/committed-snapshot.spec.ts` | The real Administration: the committed snapshot is up to date and holds nothing machine-specific |
 | `testing/fixture-runner.spec/`, `break-check/print-findings.spec.ts` | The fixture comparison and the summary of the break check |
 

@@ -4,11 +4,14 @@
  * Runs the command behind `composer admin:check-public-api` on the commits of a small repository that the tests
  * create, as a pull request in GitHub Actions does.
  */
-import { CARD_WITHOUT_TITLE, cardFile, cardTemplate, createExampleRepository } from '../testing/example-repository';
+import { WITHOUT_TITLE, cardFile, cardTemplate, createExampleRepository } from '../testing/example-repository';
 import type { ExampleRepository } from '../testing/example-repository';
 import { CHECK_USAGE, runCheck } from './check-command';
 import type { CheckResult } from './check-command';
+import { parseReport } from './report';
 
+const CHECKER = 'c'.repeat(40);
+const NOW = new Date('2026-12-01T10:00:00Z');
 const TITLE_REMOVED = [
     `::error file=${cardFile('sw-example-card.html.twig')},line=1,title=Public API%3A block_missing::`,
     'The block is gone',
@@ -21,13 +24,13 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
     let unchanged: string;
 
     function check(...args: string[]): CheckResult {
-        return runCheck(args, { repository: example.repository, majorFlags: ['v6.8.0.0'] });
+        return runCheck(args, { repository: example.repository, checker: CHECKER, now: () => NOW });
     }
 
     beforeEach(() => {
-        example = createExampleRepository('public-api-check-command-');
+        example = createExampleRepository();
         base = example.git('rev-parse', 'HEAD');
-        withoutTitle = example.commit('feat: remove the title', cardTemplate(CARD_WITHOUT_TITLE));
+        withoutTitle = example.commit('feat: remove the title', cardTemplate(WITHOUT_TITLE));
         unchanged = example.commit('docs: add a readme', { 'README.md': 'Example' });
     });
 
@@ -36,12 +39,13 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
     });
 
     it('prints the summary and fails on an unannounced break', () => {
-        const { output, exitCode, jobSummary } = check(base, withoutTitle);
+        const { output, exitCode, jobSummary, report } = check(base, withoutTitle);
 
         expect(exitCode).toBe(1);
         expect(output).toMatch(/^Public API check failed: 1 unannounced break\.\n/);
         expect(output).not.toContain('::');
         expect(jobSummary).toBeUndefined();
+        expect(report).toBeUndefined();
     });
 
     it('passes a change without breaks', () => {
@@ -74,10 +78,27 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
         expect(() => check('--github', '--report-only', base, 'no-such-commit')).toThrow();
     });
 
+    /** The pipeline stores this report for the compare page. */
+    it('writes the report that the compare page reads', () => {
+        const { report } = check('--report-only', '--json', 'report.json', base, withoutTitle);
+
+        expect(report?.file).toBe('report.json');
+        expect(parseReport(JSON.parse(report?.content ?? ''))).toEqual({
+            version: 1,
+            checker: CHECKER,
+            base,
+            head: withoutTitle,
+            majorFlags: ['v6.8.0.0'],
+            generatedAt: '2026-12-01T10:00:00.000Z',
+            findings: [expect.objectContaining({ group: 'Break', rule: 'block_missing' })],
+        });
+    });
+
     it.each([
         [[]],
         [['HEAD']],
         [['HEAD', 'HEAD', 'HEAD']],
+        [['--json', 'HEAD', 'HEAD']],
         [['--unknown', 'HEAD', 'HEAD']],
     ])('prints the usage for the arguments %j', (args) => {
         expect(check(...args)).toEqual({ output: CHECK_USAGE, exitCode: 2 });

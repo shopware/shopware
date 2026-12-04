@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
-use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\DomainAwareLayoutResolver;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutContextFactory;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutResolver;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\NavigationAliasResolver;
@@ -169,7 +168,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
-    // Filled by the bundle that owns the section assignment tables; the Storefront sets header and footer.
+    // Filled by the bundle that owns the section assignment tables.
     $containerConfigurator->parameters()
         ->set('shopware.content_system.section_assignment_entities', []);
 
@@ -423,9 +422,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service(CacheTagCollector::class),
         ]);
-
-    // Domain-Aware Layout Resolution (Header/Footer)
-    $services->set(DomainAwareLayoutResolver::class);
 
     $services->set(NavigationAliasResolver::class);
 

@@ -8,7 +8,7 @@
                     "System Info & Health Check"
                 ],
                 "summary": "List the system checks with their result",
-                "description": "Runs the checks that are fast enough for a web request. Every other check shows its last stored result, flagged as stale when it is older than the check allows. Stored results are removed on a cache clear.",
+                "description": "Runs the checks that are fast enough for a web request. Every other check shows its last stored result. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
                 "operationId": "systemCheckResults",
                 "responses": {
                     "200": {
@@ -73,6 +73,7 @@
                             "required": [
                                 "name",
                                 "category",
+                                "ttl",
                                 "result"
                             ],
                             "properties": {
@@ -88,6 +89,10 @@
                                         "AUXILIARY"
                                     ]
                                 },
+                                "ttl": {
+                                    "type": "integer",
+                                    "description": "Seconds a result of this check stays current. Older results are outdated."
+                                },
                                 "result": {
                                     "oneOf": [
                                         {
@@ -100,8 +105,7 @@
                                                 "healthy",
                                                 "message",
                                                 "extra",
-                                                "checkedAt",
-                                                "stale"
+                                                "checkedAt"
                                             ],
                                             "properties": {
                                                 "status": {
@@ -131,10 +135,6 @@
                                                 "checkedAt": {
                                                     "type": "string",
                                                     "format": "date-time"
-                                                },
-                                                "stale": {
-                                                    "type": "boolean",
-                                                    "description": "The result is older than the check allows. Run the check again for a current one."
                                                 }
                                             }
                                         }

@@ -9,6 +9,7 @@ use Shopware\Core\Content\Mail\Message\SendMailMessage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\Subscriber\MessageQueueSizeRestrictListener;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Maintenance\Staging\Event\SetupStagingEvent;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -53,6 +54,11 @@ class MailSender extends AbstractMailSender
 
     public function send(Email $email): void
     {
+        // The mailer sends synchronously and does not use the message bus, so the dry-run has to stop it here
+        if (DryRunScope::isActive()) {
+            return;
+        }
+
         $disabled = ($this->configService->getBool(SetupStagingEvent::CONFIG_FLAG) && $this->disableDeliveryInStagingMode) || $this->configService->get(self::DISABLE_MAIL_DELIVERY);
 
         if ($disabled) {

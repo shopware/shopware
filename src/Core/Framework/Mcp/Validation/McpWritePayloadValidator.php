@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
+use Shopware\Core\Framework\Mcp\Suggestion\McpNameSuggester;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -31,7 +32,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * does not know and reports a write-protected field only when the write itself runs, so the Admin API and
  * the Sync API keep their behaviour and this check lives in the MCP layer only.
  *
- * - An unknown key is {@see McpToolError::UNKNOWN_FIELD}, with the closest writable field as `details.suggestion`.
+ * - An unknown key is {@see McpToolError::UNKNOWN_FIELD}, with the writable field the agent most likely meant as
+ *   `details.suggestion`, ranked by {@see McpNameSuggester}. A field the record already sets is never suggested.
  * - A field the payload cannot set is {@see McpToolError::READ_ONLY_FIELD}, with `details.reason`: it is
  *   write-protected for the scope of the context the write runs with, computed, filled at runtime, or a
  *   timestamp the DAL maintains. `updatedAt` is always one. `createdAt` is one on a record that exists, where the
@@ -191,9 +193,12 @@ final class McpWritePayloadValidator
      * @param array<array-key, mixed> $record
      * @param list<McpToolError> $errors
      * @param bool $creates whether the record is created by the write, which is when the DAL stores its `createdAt`
+     * @param list<string> $siblings the keys of the record that holds this one, which the DAL merges it into
      */
-    private function validateRecord(EntityDefinition $definition, array $record, Context $context, string $path, ?int $recordIndex, array &$errors, bool $creates = false): void
+    private function validateRecord(EntityDefinition $definition, array $record, Context $context, string $path, ?int $recordIndex, array &$errors, bool $creates = false, array $siblings = []): void
     {
+        $keys = [...$siblings, ...array_map(strval(...), array_keys($record))];
+
         foreach ($record as $key => $value) {
             $name = (string) $key;
             $pointer = $path . '/' . $this->escape($name);
@@ -202,12 +207,12 @@ final class McpWritePayloadValidator
             if ($field === null) {
                 if ($name === 'extensions' && \is_array($value)) {
                     // The DAL merges the content of `extensions` into the record before it writes it.
-                    $this->validateRecord($definition, $value, $context, $pointer, $recordIndex, $errors, $creates);
+                    $this->validateRecord($definition, $value, $context, $pointer, $recordIndex, $errors, $creates, $keys);
 
                     continue;
                 }
 
-                $errors[] = $this->unknownField($definition, $name, $pointer, $recordIndex, $context);
+                $errors[] = $this->unknownField($definition, $name, $keys, $pointer, $recordIndex, $context);
 
                 continue;
             }
@@ -297,9 +302,12 @@ final class McpWritePayloadValidator
         return null;
     }
 
-    private function unknownField(EntityDefinition $definition, string $name, string $pointer, ?int $recordIndex, Context $context): McpToolError
+    /**
+     * @param list<string> $taken the keys the record sets
+     */
+    private function unknownField(EntityDefinition $definition, string $name, array $taken, string $pointer, ?int $recordIndex, Context $context): McpToolError
     {
-        $suggestion = $this->suggestion($definition, $name, $context);
+        $suggestion = $this->suggestion($definition, $name, $taken, $context);
 
         return $this->errorMapper->located(
             \sprintf('Unknown field "%s" on "%s".%s', $name, $definition->getEntityName(), $suggestion === null ? '' : \sprintf(' Did you mean "%s"?', $suggestion)),
@@ -332,31 +340,21 @@ final class McpWritePayloadValidator
     }
 
     /**
-     * The writable field with the closest name, compared without regard to case. A distance of two edits, which is
-     * a swapped pair of letters, or of more than a third of a long name is a different word, not a typo, and no
-     * suggestion is better than a misleading one. A name of three letters or less allows one edit.
+     * The writable field the agent most likely meant. A field the record already sets is no guess: `{"name": …,
+     * "rate": …}` on a tax means its `taxRate`, not a second `name`.
+     *
+     * @param list<string> $taken
      */
-    private function suggestion(EntityDefinition $definition, string $name, Context $context): ?string
+    private function suggestion(EntityDefinition $definition, string $name, array $taken, Context $context): ?string
     {
-        $needle = strtolower($name);
-        $maxDistance = \strlen($name) <= 3 ? 1 : max(2, (int) floor(\strlen($name) / 3));
-
-        $best = null;
-        $bestDistance = $maxDistance + 1;
-
+        $fields = [];
         foreach ($definition->getFields() as $field) {
-            if ($this->readOnlyReason($field, $context) !== null) {
-                continue;
-            }
-
-            $distance = levenshtein($needle, strtolower($field->getPropertyName()));
-            if ($distance < $bestDistance) {
-                $best = $field->getPropertyName();
-                $bestDistance = $distance;
+            if ($this->readOnlyReason($field, $context) === null && !\in_array($field->getPropertyName(), $taken, true)) {
+                $fields[] = $field->getPropertyName();
             }
         }
 
-        return $best;
+        return McpNameSuggester::suggest($name, $fields);
     }
 
     private function escape(string $segment): string

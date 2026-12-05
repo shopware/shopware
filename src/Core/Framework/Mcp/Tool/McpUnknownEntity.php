@@ -4,8 +4,10 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Suggestion\McpNameSuggester;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -13,8 +15,9 @@ use Shopware\Core\Framework\Log\Package;
  * @internal
  *
  * Names the entity a caller most likely meant when the entity it passed does not exist.
- * Models tend to use the short name a merchant uses, like "manufacturer" for `product_manufacturer`,
- * or a plural, so those are matched before a plain typo.
+ * Models tend to use the short name a merchant uses, like "manufacturer" for `product_manufacturer`, a plural,
+ * or the name of a field, like "tax_rate" for the `taxRate` of `tax`, so those are matched before a plain typo.
+ * The ranking is the one of {@see McpNameSuggester}, which field suggestions share.
  */
 #[Package('framework')]
 final class McpUnknownEntity
@@ -48,7 +51,6 @@ final class McpUnknownEntity
                 continue;
             }
 
-            // Mapping entities are a guess for a typo of their own name, as delete and sync remove links through them.
             if ($definition instanceof MappingEntityDefinition) {
                 $mappings[] = $definition->getEntityName();
             } else {
@@ -58,65 +60,16 @@ final class McpUnknownEntity
         sort($entities);
         sort($mappings);
 
-        // Entities first, so a mapping only wins a tie when no entity is as close.
-        $names = [...$entities, ...$mappings];
-        $needles = array_unique([$needle, ...self::singulars($needle)]);
-
-        foreach ($needles as $candidate) {
-            if (\in_array($candidate, $names, true)) {
-                return $candidate;
-            }
-        }
-
-        // "manufacturer" for `product_manufacturer`: the shortest entity whose last name segments match. A mapping
-        // such as `product_tag` is no guess for "tag", which means the entity.
-        $bySuffix = null;
-        foreach ($needles as $candidate) {
-            foreach ($entities as $name) {
-                if (str_ends_with($name, '_' . $candidate) && ($bySuffix === null || \strlen($name) < \strlen($bySuffix))) {
-                    $bySuffix = $name;
-                }
-            }
-        }
-
-        if ($bySuffix !== null) {
-            return $bySuffix;
-        }
-
-        $maxDistance = \strlen($needle) <= 3 ? 1 : max(2, (int) floor(\strlen($needle) / 3));
-        $best = null;
-        $bestDistance = $maxDistance + 1;
-
-        foreach ($names as $name) {
-            $distance = levenshtein($needle, $name);
-            if ($distance < $bestDistance) {
-                $best = $name;
-                $bestDistance = $distance;
-            }
-        }
-
-        return $best;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function singulars(string $name): array
-    {
-        $singulars = [];
-
-        if (str_ends_with($name, 'ies')) {
-            $singulars[] = substr($name, 0, -3) . 'y';
-        }
-
-        if (str_ends_with($name, 'es')) {
-            $singulars[] = substr($name, 0, -2);
-        }
-
-        if (str_ends_with($name, 's')) {
-            $singulars[] = substr($name, 0, -1);
-        }
-
-        return $singulars;
+        // A mapping entity such as `product_tag` is a guess only for its own name or a typo of it, as delete and sync
+        // remove links through it. "tag" means the entity `tag`.
+        return McpNameSuggester::suggest(
+            $entity,
+            $entities,
+            typoOnly: $mappings,
+            qualifiers: static fn (string $name): array => array_map(
+                static fn (Field $field): string => $field->getPropertyName(),
+                array_values($registry->getByEntityName($name)->getFields()->getElements()),
+            ),
+        );
     }
 }

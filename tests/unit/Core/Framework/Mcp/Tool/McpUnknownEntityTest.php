@@ -10,10 +10,12 @@ use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturerTranslation\ProductManufacturerTranslationDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Tool\McpUnknownEntity;
+use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -36,7 +38,9 @@ class McpUnknownEntityTest extends TestCase
                 ProductCategoryDefinition::class,
                 CategoryDefinition::class,
                 CustomerAddressDefinition::class,
+                ProductPriceDefinition::class,
                 TaxDefinition::class,
+                TaxRuleDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class),
@@ -56,6 +60,11 @@ class McpUnknownEntityTest extends TestCase
         yield 'plural with -es' => ['taxes', 'tax'];
         yield 'plural with -s' => ['products', 'product'];
         yield 'case and separators' => ['Customer-Address', 'customer_address'];
+        yield 'camel case' => ['productManufacturer', 'product_manufacturer'];
+        yield 'a field after its entity names the entity before an entity a typo away' => ['tax_rate', 'tax'];
+        yield 'the plural of a field after its entity' => ['tax_rates', 'tax'];
+        yield 'a field after the longest entity it reads as' => ['product_manufacturer_id', 'product_manufacturer'];
+        yield 'an entity that reads as an entity and its field is itself' => ['product_price', 'product_price'];
         yield 'typo' => ['prodcut', 'product'];
         yield 'translation entities are no guess' => ['translation', null];
         yield 'plural of a mapping entity' => ['product_categories', 'product_category'];

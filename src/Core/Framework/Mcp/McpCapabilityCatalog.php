@@ -5,8 +5,10 @@ namespace Shopware\Core\Framework\Mcp;
 use Mcp\Capability\RegistryInterface;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\AllowList\McpResourceUriMatcher;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 
 /**
@@ -104,7 +106,7 @@ class McpCapabilityCatalog
     }
 
     /**
-     * Returns resource data sorted by URI, optionally filtered to the given allowlist.
+     * Returns resource and resource template data sorted by URI, optionally filtered to the given allowlist.
      *
      * @param list<string>|null $allowlist null = all resources
      *
@@ -121,7 +123,7 @@ class McpCapabilityCatalog
         foreach ($this->registry->getResources()->references as $resource) {
             \assert($resource instanceof ResourceDefinition);
 
-            if ($allowlist !== null && !\in_array($resource->uri, $allowlist, true)) {
+            if ($allowlist !== null && !McpResourceUriMatcher::isAllowed($resource->uri, $allowlist)) {
                 continue;
             }
 
@@ -130,6 +132,28 @@ class McpCapabilityCatalog
                 'name' => $resource->name,
                 'description' => $resource->description,
                 'mimeType' => $resource->mimeType,
+            ];
+        }
+
+        // A resource template is allowlisted by its template URI, which then covers every concrete URI of it, or by
+        // concrete URIs of it. Both keep it listed, like resources/templates/list does.
+        // shopware://tool-result/ is always allowed, so there is nothing to select for it.
+        foreach ($this->registry->getResourceTemplates()->references as $template) {
+            \assert($template instanceof ResourceTemplate);
+
+            if (str_starts_with($template->uriTemplate, 'shopware://tool-result/')) {
+                continue;
+            }
+
+            if ($allowlist !== null && !McpResourceUriMatcher::isTemplateReadable($template->uriTemplate, $allowlist)) {
+                continue;
+            }
+
+            $resources[] = [
+                'uri' => $template->uriTemplate,
+                'name' => $template->name,
+                'description' => $template->description,
+                'mimeType' => $template->mimeType,
             ];
         }
 

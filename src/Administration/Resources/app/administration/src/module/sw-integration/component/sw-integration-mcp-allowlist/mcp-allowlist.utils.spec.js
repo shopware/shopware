@@ -1,7 +1,7 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
+import { buildGroups, humanizeLabel, humanizeCommonPrefix, isResourceUriAvailable } from './mcp-allowlist.utils';
 
 describe('mcp-allowlist.utils', () => {
     describe('buildGroups', () => {
@@ -75,6 +75,40 @@ describe('mcp-allowlist.utils', () => {
             const names = ['shopware-search', 'acme-orders'];
 
             expect(humanizeCommonPrefix(names)).toBe('');
+        });
+    });
+
+    describe('isResourceUriAvailable', () => {
+        const template = 'shopware://openapi/admin/entity/{entity}';
+
+        it('accepts an advertised URI', () => {
+            expect(isResourceUriAvailable('shopware://currencies', ['shopware://currencies'])).toBe(true);
+        });
+
+        it('accepts the advertised template itself', () => {
+            expect(isResourceUriAvailable(template, [template])).toBe(true);
+        });
+
+        it('accepts a concrete URI of an advertised template', () => {
+            expect(isResourceUriAvailable('shopware://openapi/admin/entity/product', [template])).toBe(true);
+        });
+
+        it('rejects a nested path, an empty segment and another scope', () => {
+            expect(isResourceUriAvailable('shopware://openapi/admin/entity/a/b', [template])).toBe(false);
+            expect(isResourceUriAvailable('shopware://openapi/admin/entity/', [template])).toBe(false);
+            expect(isResourceUriAvailable('shopware://openapi/store/entity/product', [template])).toBe(false);
+        });
+
+        it('matches literal parts literally', () => {
+            expect(
+                isResourceUriAvailable('shopware://openapiXadmin/entity/product', [
+                    'shopware://openapi.admin/entity/{entity}',
+                ]),
+            ).toBe(false);
+        });
+
+        it('rejects unknown entries', () => {
+            expect(isResourceUriAvailable('shopware://old', ['shopware://currencies', template])).toBe(false);
         });
     });
 });

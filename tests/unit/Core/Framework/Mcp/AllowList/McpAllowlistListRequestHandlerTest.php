@@ -13,15 +13,19 @@ use Mcp\Schema\Prompt;
 use Mcp\Schema\Request\InitializeRequest;
 use Mcp\Schema\Request\ListPromptsRequest;
 use Mcp\Schema\Request\ListResourcesRequest;
+use Mcp\Schema\Request\ListResourceTemplatesRequest;
 use Mcp\Schema\Request\ListToolsRequest;
 use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Result\ListPromptsResult;
 use Mcp\Schema\Result\ListResourcesResult;
+use Mcp\Schema\Result\ListResourceTemplatesResult;
 use Mcp\Schema\Result\ListToolsResult;
 use Mcp\Schema\Tool;
 use Mcp\Server\Session\SessionInterface;
 use Mcp\Server\Stateless\RequestMeta;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
@@ -48,6 +52,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
 
         static::assertTrue($handler->supports(new ListToolsRequest()));
         static::assertTrue($handler->supports(new ListResourcesRequest()));
+        static::assertTrue($handler->supports(new ListResourceTemplatesRequest()));
         static::assertTrue($handler->supports(new ListPromptsRequest()));
         static::assertFalse($handler->supports(new InitializeRequest('2025-03-26', new ClientCapabilities(), new Implementation('test', '1.0'))));
     }
@@ -98,6 +103,69 @@ class McpAllowlistListRequestHandlerTest extends TestCase
 
         static::assertSame(['tool-c'], array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools));
         static::assertNull($secondResult->nextCursor);
+    }
+
+    public function testResourcesListKeepsAConcreteResourceWhoseTemplateIsAllowlisted(): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(new ResourceDefinition('shopware://openapi/admin/entity/category', 'category', null, null, null, null, null), static fn (): string => '');
+        $registry->registerResource(new ResourceDefinition('shopware://openapi/store/entity/category', 'store-category', null, null, null, null, null), static fn (): string => '');
+        $registry->registerResource(new ResourceDefinition('shopware://currencies', 'currencies', null, null, null, null, null), static fn (): string => '');
+
+        $handler = $this->createHandler(
+            $registry,
+            new McpAllowlist(tools: null, resources: ['shopware://openapi/admin/entity/{entity}'], prompts: null),
+        );
+
+        $result = $this->handleResourcesList($handler, null);
+
+        static::assertSame(['shopware://openapi/admin/entity/category'], array_map(static fn (ResourceDefinition $resource): string => $resource->uri, $result->resources));
+    }
+
+    /**
+     * @param list<string> $allowlist
+     * @param list<string> $expected
+     */
+    #[DataProvider('resourceTemplateAllowlists')]
+    public function testResourceTemplatesListIsFilteredByTheResourceAllowlist(array $allowlist, array $expected): void
+    {
+        $registry = new Registry();
+        foreach (['shopware://openapi/admin/entity/{entity}', 'shopware://openapi/store/entity/{entity}', 'shopware://tool-result/{id}'] as $uriTemplate) {
+            $registry->registerResourceTemplate(new ResourceTemplate($uriTemplate, $uriTemplate), static fn (): string => '', []);
+        }
+
+        $handler = $this->createHandler($registry, new McpAllowlist(tools: null, resources: $allowlist, prompts: null));
+
+        $response = $handler->handle((new ListResourceTemplatesRequest())->withId(1), static::createStub(SessionInterface::class));
+        static::assertInstanceOf(ListResourceTemplatesResult::class, $response->result);
+        static::assertSame($expected, array_map(static fn (ResourceTemplate $template): string => $template->uriTemplate, $response->result->resourceTemplates));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
+    public static function resourceTemplateAllowlists(): iterable
+    {
+        $toolResult = 'shopware://tool-result/{id}';
+
+        yield 'template entry' => [['shopware://openapi/admin/entity/{entity}'], ['shopware://openapi/admin/entity/{entity}', $toolResult]];
+        yield 'template entry with another placeholder name' => [['shopware://openapi/admin/entity/{name}'], ['shopware://openapi/admin/entity/{entity}', $toolResult]];
+        yield 'concrete entry of the template' => [['shopware://openapi/admin/entity/product'], ['shopware://openapi/admin/entity/{entity}', $toolResult]];
+        yield 'unrelated entry' => [['shopware://currencies'], [$toolResult]];
+        yield 'nested path is no match' => [['shopware://openapi/admin/entity/product/extra'], [$toolResult]];
+        yield 'empty allowlist' => [[], [$toolResult]];
+    }
+
+    public function testResourceTemplatesListUsesRegistryPaginationWhenResourceAllowlistAllowsAllResources(): void
+    {
+        $registry = new Registry();
+        $registry->registerResourceTemplate(new ResourceTemplate('shopware://openapi/admin/entity/{entity}', 'admin'), static fn (): string => '', []);
+
+        $handler = $this->createHandler($registry, new McpAllowlist(tools: null, resources: null, prompts: null));
+
+        $response = $handler->handle((new ListResourceTemplatesRequest())->withId(1), static::createStub(SessionInterface::class));
+        static::assertInstanceOf(ListResourceTemplatesResult::class, $response->result);
+        static::assertCount(1, $response->result->resourceTemplates);
     }
 
     public function testToolsListAlwaysAdvertisesToolSearch(): void

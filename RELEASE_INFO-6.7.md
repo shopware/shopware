@@ -239,6 +239,14 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+
 ## API
 
 ### Payment change of orders with payment-bound promotions
@@ -750,14 +758,6 @@ Clients that requested a new token to get a fresh limit are throttled sooner.
 Requests without a known user or integration are still counted per client IP.
 The stateless protocol era is not affected.
 On `/store-api/_mcp`, a `DELETE` of an unknown session now gets `404` instead of `200`.
-
-### MCP entity reads return inherited values of variants
-
-On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
-A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
-Before, a search for active products skipped such variants and the variant showed `null`.
-There is no parameter to turn it off, and writes are unchanged.
-`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
 
 ### `sales-channel:file:enable` switches on `llms.txt` and `AGENTS.md`
 

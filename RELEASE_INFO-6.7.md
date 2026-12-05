@@ -305,6 +305,21 @@ Before, a search for active products skipped such variants and the variant showe
 There is no parameter to turn it off, and writes are unchanged.
 `shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
 
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+
 ## API
 
 ### Payment change of orders with payment-bound promotions
@@ -915,7 +930,6 @@ Tool results of `/api/_mcp` and `/store-api/_mcp` now take their format from the
 * **Clients on 2024-11-05 and 2025-03-26** keep the `{"success": …}` envelope as the only text block, unchanged.
   This legacy envelope is deprecated as a wire format.
   It is kept for these clients and is not removed in 6.8.0.
-  `McpToolResponse::success()` and `::error()` stay; tools don't need to change.
   Tools that still return the `{"success": …}` string keep working; see "MCP tools return `McpToolResult`; the legacy string is deprecated" for the result object.
 
 ### Large MCP results in the result envelope are stored and linked for every tool
@@ -1653,21 +1667,6 @@ toggling the external storefront flag of a domain (or adding/removing domains) c
 The storefront rows are untouched by this and keep being maintained by the Storefront bundle.
 
 ## Features
-
-### MCP tool for bulk writes through the Sync API
-
-The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
-It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
-`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
-The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
-`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
-`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
-
-The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
-A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
-`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
-Only the MCP tool sets that state.
-Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
 
 ### Disable the Administration password recovery flow
 

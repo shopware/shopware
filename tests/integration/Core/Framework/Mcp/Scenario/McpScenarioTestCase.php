@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
@@ -95,7 +96,7 @@ abstract class McpScenarioTestCase extends TestCase
         \assert($stateMachineRegistry instanceof StateMachineRegistry);
         $stateTransitions = new McpStateTransitionService($stateMachineRegistry);
         $this->orderStateTool = new OrderStateTool($registry, $contextProvider, $stateTransitions, $container->get(Connection::class));
-        $this->stateTransitionTool = new StateTransitionTool($registry, $contextProvider, $stateTransitions, $container->get(Connection::class));
+        $this->stateTransitionTool = new StateTransitionTool($registry, $contextProvider, $stateTransitions, $container->get(McpToolErrorMapper::class));
     }
 
     protected function assertToolSucceeded(McpToolResult $output): McpToolResult

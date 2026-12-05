@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
@@ -15,6 +14,7 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -31,13 +31,19 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
     name: 'shopware-state-transition',
     title: 'State Transition',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Move records through their state machine in one call, for example set an order to paid, cancelled or shipped, complete an order, mark a transaction as paid, refund or capture a payment, ship a delivery, or move a return, a quote or a subscription on. Works for every entity that has a state machine, and a call can move several records, even of different entities. All transitions run in one database transaction: if one fails, none is applied. Always use dryRun=true (default) first: it changes nothing and returns the current state and the available transitions of each record. See the shopware://state-machines resource for all valid states and transitions.'
+    description: 'Move records through their state machine in one call, for example set an order to paid, cancelled or shipped, complete an order, mark a transaction as paid, refund or capture a payment, ship a delivery, or move a return, a quote or a subscription on. Works for every entity that has a state machine, and a call can move several records, even of different entities. All transitions are checked first, then applied one by one: the call stops at the first failure and reports each as applied, failed or notAttempted. Always use dryRun=true (default) first: it changes nothing and returns the current state and the available transitions of each record. See the shopware://state-machines resource for all valid states and transitions.'
 )]
 #[McpToolGroup('state', description: 'Move orders, payments, deliveries and every other record with a state machine to another state, for example cancel an order, mark it as paid, refund a payment or ship a delivery. Reading the records is in the entity toolset.')]
 #[McpToolRequires(operations: ['read'], recordsArgument: 'transitions', entityKey: 'entity')]
 #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
 class StateTransitionTool extends McpToolResponse
 {
+    private const STATUS_APPLIED = 'applied';
+
+    private const STATUS_FAILED = 'failed';
+
+    private const STATUS_NOT_ATTEMPTED = 'notAttempted';
+
     /**
      * @internal
      */
@@ -45,12 +51,12 @@ class StateTransitionTool extends McpToolResponse
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
         private readonly McpStateTransitionService $stateTransitions,
-        private readonly Connection $connection,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
     public function __invoke(
-        #[Schema(description: 'The transitions as a JSON string: one OBJECT, or an ARRAY of objects that are applied in the given order. Each object has "entity" (e.g. "order", "order_transaction", "order_delivery"), "id" (the record id), "action" (the transition, e.g. "cancel", "paid", "refund", "ship") and, only when the entity has more than one state field, "stateField" (the property name of the field). Example: [{"entity":"order_transaction","id":"...","action":"paid"},{"entity":"order","id":"...","action":"process"}]')]
+        #[Schema(description: 'The transitions as a JSON string: one OBJECT, or an ARRAY of objects that are applied one by one in the given order. Each object has "entity" (e.g. "order", "order_transaction", "order_delivery"), "id" (the record id), "action" (the transition, e.g. "cancel", "paid", "refund", "ship") and, only when the entity has more than one state field, "stateField" (the property name of the field). Example: [{"entity":"order_transaction","id":"...","action":"paid"},{"entity":"order","id":"...","action":"process"}]')]
         string $transitions,
         #[Schema(description: 'Preview without changing anything. Leave true first, then call again with false to apply.')]
         bool $dryRun = true,
@@ -237,8 +243,9 @@ class StateTransitionTool extends McpToolResponse
     }
 
     /**
-     * Fails before anything is written when a record cannot take its first action. A later action on the
-     * same record depends on the state its earlier actions leave behind, so it is checked while applying.
+     * Fails before anything is written when a record cannot take its first action, with the check of every
+     * transition in `details.transitions`. A later action on the same record depends on the state its earlier
+     * actions leave behind, so it is checked while applying.
      *
      * @param list<TransitionItem> $items
      * @param list<array<string, mixed>> $previews
@@ -256,7 +263,7 @@ class StateTransitionTool extends McpToolResponse
             $seen[$key] = true;
 
             if ($previews[$index]['actionValid'] !== true) {
-                return $this->unavailableResult($index, $item, (string) $previews[$index]['from'], $previews[$index]['availableTransitions'], false);
+                return $this->unavailableResult($index, $item, (string) $previews[$index]['from'], $previews[$index]['availableTransitions'], $previews);
             }
         }
 
@@ -264,67 +271,104 @@ class StateTransitionTool extends McpToolResponse
     }
 
     /**
+     * Applies the transitions one by one, each in its own database transaction, and stops at the first one
+     * that fails. There is no transaction around the whole batch: a transition dispatches its events (flows,
+     * mails, webhooks) right away, and a rollback could not take those back.
+     *
      * @param list<TransitionItem> $items
      */
     private function apply(array $items, Context $context): McpToolResult
     {
-        // Nested DAL transactions run on savepoints. The transition events are dispatched while the
-        // transaction is open, and what they queued outside the database (cache invalidations, messages, mails)
-        // is not undone by the rollback.
-        $this->connection->beginTransaction();
+        $statuses = [];
+        $failure = null;
+        foreach ($items as $index => $item) {
+            $status = ['index' => $index, 'entity' => $item['entity'], 'stateField' => $item['stateField'], 'id' => $item['id'], 'action' => $item['action']];
 
-        try {
-            $applied = [];
-            foreach ($items as $index => $item) {
+            if ($failure !== null) {
+                $statuses[] = $status + ['status' => self::STATUS_NOT_ATTEMPTED];
+
+                continue;
+            }
+
+            $from = 'unknown';
+
+            try {
                 $from = $this->currentState($item, $context) ?? 'unknown';
                 $available = $this->stateTransitions->availableTransitions($item['entity'], $item['id'], $context, $item['stateField']);
                 $result = $this->stateTransitions->resolve($item['entity'], $item['id'], $item['action'], $from, $available, $context, false, $item['stateField']);
+            } catch (\Throwable $e) {
+                $failure = [$index, $this->errorMapper->map($e)];
+                $statuses[] = $status + ['status' => self::STATUS_FAILED, 'from' => $from, 'error' => $this->errorOf($failure[1])];
 
-                if ($result['executed'] !== true) {
-                    $this->connection->rollBack();
-
-                    return $this->unavailableResult($index, $item, $from, $available, true);
-                }
-
-                $applied[] = ['index' => $index, 'entity' => $item['entity'], 'stateField' => $item['stateField']] + $result;
+                continue;
             }
 
-            $this->connection->commit();
-        } catch (ShopwareHttpException $e) {
-            $this->connection->rollBack();
+            if ($result['executed'] !== true) {
+                $failure = [$index, new McpToolError(
+                    $this->unavailableMessage($item, $from),
+                    McpToolError::INVALID_ARGUMENTS,
+                    ['currentState' => $from, 'availableTransitions' => $available],
+                )];
+                $statuses[] = $status + ['status' => self::STATUS_FAILED, 'from' => $from, 'error' => $this->errorOf($failure[1])];
 
-            return $this->errorResult(
-                \sprintf('transitions[%d]: %s All transitions were rolled back.', \count($applied), $e->getMessage()),
-                McpToolError::TOOL_ERROR,
-                $this->details(\count($applied), $items[\count($applied)]) + ['rolledBack' => true],
-            );
-        } catch (\Throwable $e) {
-            $this->connection->rollBack();
+                continue;
+            }
 
-            throw $e;
+            $statuses[] = $status + ['status' => self::STATUS_APPLIED, 'from' => $from, 'to' => $result['to'] ?? null];
         }
 
-        return $this->successResult(['transitions' => $applied], ['dryRun' => false]);
+        if ($failure === null) {
+            return $this->successResult(['transitions' => $statuses], ['dryRun' => false]);
+        }
+
+        [$failedIndex, $error] = $failure;
+
+        return $this->errorResult(
+            \sprintf(
+                'transitions[%d]: %s Applied before it and kept: %d. Not attempted: %d. details.transitions has the status of each transition.',
+                $failedIndex,
+                $error->message,
+                $failedIndex,
+                \count($items) - $failedIndex - 1,
+            ),
+            $error->code,
+            $this->details($failedIndex, $items[$failedIndex]) + $error->details + ['transitions' => $statuses],
+        );
+    }
+
+    /**
+     * @return array{code: string, message: string, details?: array<string, mixed>}
+     */
+    private function errorOf(McpToolError $error): array
+    {
+        $described = ['code' => $error->code, 'message' => $error->message];
+
+        if ($error->details !== []) {
+            $described['details'] = $error->details;
+        }
+
+        return $described;
+    }
+
+    /**
+     * @param TransitionItem $item
+     */
+    private function unavailableMessage(array $item, string $from): string
+    {
+        return \sprintf('Transition "%s" is not available for %s "%s" in state "%s".', $item['action'], $item['entity'], $item['id'], $from);
     }
 
     /**
      * @param TransitionItem $item
      * @param list<array{actionName: string, toStateName: string|null}> $available
+     * @param list<array<string, mixed>> $previews
      */
-    private function unavailableResult(int $index, array $item, string $from, array $available, bool $rolledBack): McpToolResult
+    private function unavailableResult(int $index, array $item, string $from, array $available, array $previews): McpToolResult
     {
         return $this->errorResult(
-            \sprintf(
-                'transitions[%d]: transition "%s" is not available for %s "%s" in state "%s", %s.',
-                $index,
-                $item['action'],
-                $item['entity'],
-                $item['id'],
-                $from,
-                $rolledBack ? 'all transitions were rolled back' : 'nothing was changed',
-            ),
+            \sprintf('transitions[%d]: %s Nothing was changed.', $index, $this->unavailableMessage($item, $from)),
             McpToolError::INVALID_ARGUMENTS,
-            $this->details($index, $item) + ['currentState' => $from, 'availableTransitions' => $available, 'rolledBack' => $rolledBack],
+            $this->details($index, $item) + ['currentState' => $from, 'availableTransitions' => $available, 'transitions' => $previews],
         );
     }
 

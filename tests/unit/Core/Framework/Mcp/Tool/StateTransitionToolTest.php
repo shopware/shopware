@@ -2,10 +2,10 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
@@ -56,10 +57,7 @@ class StateTransitionToolTest extends TestCase
         $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
         $stateMachineRegistry->expects($this->never())->method('transition');
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('beginTransaction');
-
-        $result = $this->tool($stateMachineRegistry, $connection)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+        $result = $this->tool($stateMachineRegistry)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
 
         static::assertFalse($result->isError());
         static::assertTrue($result->meta['dryRun']);
@@ -75,7 +73,7 @@ class StateTransitionToolTest extends TestCase
         ]], $result->data['transitions']);
     }
 
-    public function testCommitAppliesEveryTransitionInOneTransaction(): void
+    public function testAppliesEveryTransitionOneByOne(): void
     {
         $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
         $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
@@ -83,12 +81,7 @@ class StateTransitionToolTest extends TestCase
             ->with(static::callback(static fn (Transition $transition): bool => $transition->getEntityName() === 'mcp_one_state' && $transition->getTransitionName() === 'cancel' && $transition->getStateFieldName() === 'stateId'))
             ->willReturn(new StateMachineStateCollection());
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('beginTransaction');
-        $connection->expects($this->once())->method('commit');
-        $connection->expects($this->never())->method('rollBack');
-
-        $result = $this->tool($stateMachineRegistry, $connection)(
+        $result = $this->tool($stateMachineRegistry)(
             $this->json([
                 ['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel'],
                 ['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel'],
@@ -98,10 +91,76 @@ class StateTransitionToolTest extends TestCase
 
         static::assertFalse($result->isError(), (string) $result->error?->message);
         static::assertFalse($result->meta['dryRun']);
-        static::assertSame([true, true], array_column($result->data['transitions'], 'executed'));
+        static::assertSame([
+            'index' => 0,
+            'entity' => 'mcp_one_state',
+            'stateField' => 'stateId',
+            'id' => $this->recordId,
+            'action' => 'cancel',
+            'status' => 'applied',
+            'from' => 'open',
+            'to' => 'cancelled',
+        ], $result->data['transitions'][0]);
+        static::assertSame(['applied', 'applied'], array_column($result->data['transitions'], 'status'));
     }
 
-    public function testAnUnavailableActionRollsBackWhatWasApplied(): void
+    public function testAnInvalidTransitionAppliesNothing(): void
+    {
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
+        $stateMachineRegistry->expects($this->never())->method('transition');
+
+        $result = $this->tool($stateMachineRegistry)(
+            $this->json([
+                ['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel'],
+                ['entity' => 'mcp_one_state', 'id' => Uuid::randomHex(), 'action' => 'reopen'],
+            ]),
+            dryRun: false,
+        );
+
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
+        static::assertStringContainsString('Nothing was changed', $result->error->message);
+        static::assertSame(1, $result->error->details['index']);
+        static::assertSame('open', $result->error->details['currentState']);
+        static::assertSame([['actionName' => 'cancel', 'toStateName' => 'cancelled']], $result->error->details['availableTransitions']);
+        static::assertSame([true, false], array_column($result->error->details['transitions'], 'actionValid'));
+    }
+
+    public function testAFailureKeepsWhatWasAppliedAndDoesNotAttemptTheRest(): void
+    {
+        $calls = 0;
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
+        $stateMachineRegistry->expects($this->exactly(2))->method('transition')->willReturnCallback(function () use (&$calls): StateMachineStateCollection {
+            if (++$calls === 2) {
+                throw StateMachineException::stateMachineTransitionLocked('mcp_one_state', $this->recordId);
+            }
+
+            return new StateMachineStateCollection();
+        });
+
+        $ids = [$this->recordId, Uuid::randomHex(), Uuid::randomHex()];
+        $result = $this->tool($stateMachineRegistry)(
+            $this->json(array_map(static fn (string $id): array => ['entity' => 'mcp_one_state', 'id' => $id, 'action' => 'cancel'], $ids)),
+            dryRun: false,
+        );
+
+        static::assertSame(McpToolError::TOOL_ERROR, $result->error?->code);
+        static::assertStringContainsString('transitions[1]: State machine transition for entity "mcp_one_state"', $result->error->message);
+        static::assertStringContainsString('Applied before it and kept: 1. Not attempted: 1.', $result->error->message);
+        static::assertSame(1, $result->error->details['index']);
+        static::assertSame($ids[1], $result->error->details['id']);
+
+        $transitions = $result->error->details['transitions'];
+        static::assertSame(['applied', 'failed', 'notAttempted'], array_column($transitions, 'status'));
+        static::assertSame($ids, array_column($transitions, 'id'));
+        static::assertSame('cancelled', $transitions[0]['to']);
+        static::assertSame(McpToolError::TOOL_ERROR, $transitions[1]['error']['code']);
+        static::assertStringContainsString('is locked', $transitions[1]['error']['message']);
+        static::assertSame(['index' => 2, 'entity' => 'mcp_one_state', 'stateField' => 'stateId', 'id' => $ids[2], 'action' => 'cancel', 'status' => 'notAttempted'], $transitions[2]);
+    }
+
+    public function testAnActionTheRecordNoLongerOffersFailsThatTransition(): void
     {
         // The check up front only reads the record once and passes, as the second action depends on the state the first one leaves.
         // While applying, the record is in its new state and no longer offers the second action.
@@ -114,12 +173,7 @@ class StateTransitionToolTest extends TestCase
         });
         $stateMachineRegistry->expects($this->once())->method('transition')->willReturn(new StateMachineStateCollection());
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('beginTransaction');
-        $connection->expects($this->once())->method('rollBack');
-        $connection->expects($this->never())->method('commit');
-
-        $result = $this->tool($stateMachineRegistry, $connection)(
+        $result = $this->tool($stateMachineRegistry)(
             $this->json([
                 ['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel'],
                 ['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel'],
@@ -129,70 +183,30 @@ class StateTransitionToolTest extends TestCase
 
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
         static::assertSame(1, $result->error->details['index']);
-        static::assertTrue($result->error->details['rolledBack']);
+        static::assertSame([], $result->error->details['availableTransitions']);
+        static::assertSame(['applied', 'failed'], array_column($result->error->details['transitions'], 'status'));
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->details['transitions'][1]['error']['code']);
     }
 
-    public function testAnActionTheRecordDoesNotOfferFailsBeforeAnythingIsApplied(): void
-    {
-        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
-        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
-        $stateMachineRegistry->expects($this->never())->method('transition');
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('beginTransaction');
-
-        $result = $this->tool($stateMachineRegistry, $connection)(
-            $this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'reopen']]),
-            dryRun: false,
-        );
-
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
-        static::assertFalse($result->error->details['rolledBack']);
-        static::assertSame('open', $result->error->details['currentState']);
-        static::assertSame([['actionName' => 'cancel', 'toStateName' => 'cancelled']], $result->error->details['availableTransitions']);
-    }
-
-    public function testARegistryErrorRollsBackAndNamesTheTransition(): void
-    {
-        $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
-        $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
-        $stateMachineRegistry->method('transition')->willThrowException(StateMachineException::stateMachineTransitionLocked('mcp_one_state', $this->recordId));
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('rollBack');
-        $connection->expects($this->never())->method('commit');
-
-        $result = $this->tool($stateMachineRegistry, $connection)(
-            $this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]),
-            dryRun: false,
-        );
-
-        static::assertSame(McpToolError::TOOL_ERROR, $result->error?->code);
-        static::assertSame(0, $result->error->details['index']);
-        static::assertTrue($result->error->details['rolledBack']);
-        static::assertStringContainsString('rolled back', $result->error->message);
-    }
-
-    public function testAnUnexpectedErrorRollsBackAndIsNotSwallowed(): void
+    public function testAnUnexpectedErrorFailsTheTransitionWithoutItsMessage(): void
     {
         $stateMachineRegistry = static::createStub(StateMachineRegistry::class);
         $stateMachineRegistry->method('getAvailableTransitions')->willReturn([$this->transition('cancel', 'cancelled')]);
         $stateMachineRegistry->method('transition')->willThrowException(new \RuntimeException('boom'));
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('rollBack');
-
-        $this->expectException(\RuntimeException::class);
-
-        $this->tool($stateMachineRegistry, $connection)(
+        $result = $this->tool($stateMachineRegistry)(
             $this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]),
             dryRun: false,
         );
+
+        static::assertSame(McpToolError::INTERNAL_ERROR, $result->error?->code);
+        static::assertStringNotContainsString('boom', $result->error->message);
+        static::assertSame(['failed'], array_column($result->error->details['transitions'], 'status'));
     }
 
     public function testAMissingRecordIsNotFound(): void
     {
-        $result = $this->tool(null, null, record: false)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
+        $result = $this->tool(record: false)($this->json([['entity' => 'mcp_one_state', 'id' => $this->recordId, 'action' => 'cancel']]));
 
         static::assertSame(McpToolError::NOT_FOUND, $result->error?->code);
         static::assertSame(0, $result->error->details['index']);
@@ -301,7 +315,6 @@ class StateTransitionToolTest extends TestCase
      */
     private function tool(
         ?StateMachineRegistry $stateMachineRegistry = null,
-        ?Connection $connection = null,
         bool $record = true,
         ?EntityRepository $repository = null,
     ): StateTransitionTool {
@@ -331,7 +344,7 @@ class StateTransitionToolTest extends TestCase
             $registry,
             $contextProvider,
             new McpStateTransitionService($stateMachineRegistry ?? static::createStub(StateMachineRegistry::class)),
-            $connection ?? static::createStub(Connection::class),
+            new McpToolErrorMapper(new NullLogger(), $registry),
         );
     }
 

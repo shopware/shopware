@@ -507,6 +507,26 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(variant.price).toBeNull();
     });
 
+    it('should remove only the restored currency price without leaving a hole', async () => {
+        const wrapper = await createWrapper();
+
+        const variant = {
+            price: [
+                { currencyId: 'chfCurrencyId', gross: '10', net: '10' },
+                { currencyId: 'b7d2554b0ce847cd82f3ac9bd1c0dfca', gross: '123', net: '123' },
+                { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+            ],
+        };
+
+        wrapper.vm.onInheritanceRestore(variant, { id: 'chfCurrencyId' });
+
+        expect(variant.price).toHaveLength(2);
+        expect(variant.price.map((price) => price.currencyId)).toEqual([
+            'b7d2554b0ce847cd82f3ac9bd1c0dfca',
+            'gbpCurrencyId',
+        ]);
+    });
+
     it('buildSearchQuery modifies criteria correctly', async () => {
         const criteria = new Criteria();
         const term = 'test';

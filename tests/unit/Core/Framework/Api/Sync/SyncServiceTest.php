@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Api\Sync;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -108,6 +109,62 @@ class SyncServiceTest extends TestCase
         ], $result->getData());
 
         static::assertSame([], $result->getNotFound());
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testADryRunHandsTheWrittenEventOverButDoesNotDispatchIt(bool $dryRun): void
+    {
+        $writer = static::createStub(EntityWriterInterface::class);
+        $writer->method('sync')->willReturn(new WriteResult(
+            [],
+            [],
+            ['product' => [new EntityWriteResult('created-id', [], 'product', EntityWriteResult::OPERATION_INSERT)]],
+        ));
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($dryRun ? $this->never() : $this->once())->method('dispatch');
+
+        $service = new SyncService(
+            $writer,
+            $dispatcher,
+            new StaticDefinitionInstanceRegistry(
+                [ProductDefinition::class],
+                static::createStub(ValidatorInterface::class),
+                static::createStub(EntityWriteGatewayInterface::class),
+            ),
+            static::createStub(EntitySearcherInterface::class),
+            static::createStub(RequestCriteriaBuilder::class),
+            static::createStub(AclCriteriaValidator::class),
+            static::createStub(SyncFkResolver::class),
+            $this->createSyncMetricsStub(),
+        );
+
+        $context = Context::createDefaultContext();
+        if ($dryRun) {
+            $context->addState(Context::DRY_RUN);
+        }
+
+        $handedOver = null;
+        $result = $service->sync(
+            [new SyncOperation('foo', 'product', SyncOperation::ACTION_UPSERT, [['id' => '1', 'name' => 'foo']])],
+            $context,
+            new SyncBehavior(writtenCallback: static function (EntityWrittenContainerEvent $event) use (&$handedOver): void {
+                $handedOver = $event;
+            }),
+        );
+
+        static::assertSame(['product' => ['created-id']], $result->getData());
+        static::assertInstanceOf(EntityWrittenContainerEvent::class, $handedOver);
+        static::assertSame(EntityWriteResult::OPERATION_INSERT, $handedOver->getEventByEntityName('product')?->getWriteResults()[0]->getOperation());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function dryRunProvider(): iterable
+    {
+        yield 'a write dispatches the event' => [false];
+        yield 'a dry run does not' => [true];
     }
 
     public function testCriteriaGetsNoLimit(): void

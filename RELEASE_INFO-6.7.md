@@ -239,6 +239,55 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP tool errors carry a code and a pointer to the field
+
+A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
+Clients on protocol revision 2025-06-18 and later read them from `structuredContent.error`, older clients from the `pointer` and `recordIndex` keys next to `code` in the legacy envelope.
+The new codes are `validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed` and `internal_error`; `src/Core/Framework/Mcp/docs/error-codes.md` lists them all.
+A write that fails for several fields or records returns `write_failed` with every failure under `details.violations`.
+
+An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error, and the message of a database exception is no longer sent to the client.
+`McpToolResultReferenceHandler` turns it into an `isError` result with the code `internal_error`, and the cause is logged on the `mcp` channel.
+Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
+`McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
+`McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+
+### MCP write tools reject unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
+A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
+An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
+The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
+The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, and the `MailSender` sends no mail.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+
 ## API
 
 ### Payment change of orders with payment-bound promotions

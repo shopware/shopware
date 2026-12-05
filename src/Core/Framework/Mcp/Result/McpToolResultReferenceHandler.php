@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Mcp\Result;
 use Mcp\Capability\Registry\ElementReference;
 use Mcp\Capability\Registry\ReferenceHandlerInterface;
 use Mcp\Capability\Registry\ToolReference;
+use Mcp\Exception\ExceptionInterface;
 use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\JsonRpc\Request;
 use Mcp\Schema\Request\CallToolRequest;
@@ -28,6 +29,11 @@ use Shopware\Core\Framework\Log\Package;
  * McpToolResult::text() replaces. This is where the deprecation is reported. App tools keep the envelope
  * as their response format and are not reported. Wired onto both MCP servers by
  * McpToolResultRendererCompilerPass.
+ *
+ * An exception a tool does not handle becomes a failure with a stable code through {@see McpToolErrorMapper},
+ * so the client never gets a raw database message or a bare JSON-RPC internal error. The exceptions of the
+ * MCP SDK are not touched: a ToolCallException is how a tool sends its message, and the others control the
+ * request itself.
  */
 #[Package('framework')]
 class McpToolResultReferenceHandler implements ReferenceHandlerInterface
@@ -39,15 +45,22 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
         private readonly ReferenceHandlerInterface $inner,
         private readonly McpToolResultRenderer $renderer,
         private readonly McpToolResultParser $parser,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
     public function handle(ElementReference $reference, array $arguments): mixed
     {
-        $result = $this->inner->handle($reference, $arguments);
-
         if (!$reference instanceof ToolReference) {
-            return $result;
+            return $this->inner->handle($reference, $arguments);
+        }
+
+        try {
+            $result = $this->inner->handle($reference, $arguments);
+        } catch (ExceptionInterface $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            $result = new McpToolResult(error: $this->errorMapper->map($exception));
         }
 
         // The call is echoed with a stored result, see McpToolResultRenderer.

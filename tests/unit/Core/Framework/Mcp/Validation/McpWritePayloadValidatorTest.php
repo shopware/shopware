@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
@@ -103,6 +104,41 @@ class McpWritePayloadValidatorTest extends TestCase
 
         static::assertSame(McpToolError::UNKNOWN_FIELD, $error?->code);
         static::assertSame([], $error->details);
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     */
+    #[DataProvider('taxRecordProvider')]
+    public function testSuggestsTheFieldTheAgentMeant(array $record, string $pointer, ?string $expected): void
+    {
+        $tax = $this->compile([
+            'tax' => [
+                (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+                new FloatField('tax_rate', 'taxRate'),
+                new StringField('name', 'name'),
+                new IntField('position', 'position'),
+                new JsonField('custom_fields', 'customFields'),
+            ],
+        ])['tax'];
+
+        $error = $this->validator()->validate($tax, [$record], $this->userContext());
+
+        static::assertSame(McpToolError::UNKNOWN_FIELD, $error?->code);
+        static::assertSame($pointer, $error->pointer);
+        static::assertSame($expected === null ? [] : ['suggestion' => $expected], $error->details);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, string|null}>
+     */
+    public static function taxRecordProvider(): iterable
+    {
+        yield 'the last segment of a field names the field before a field a typo away' => [['rate' => 7], '/rate', 'taxRate'];
+        yield 'the last segment of a field next to the fields the record sets' => [['name' => 'Reduced', 'rate' => 7], '/rate', 'taxRate'];
+        yield 'snake case of a field names the field' => [['tax_rate' => 7], '/tax_rate', 'taxRate'];
+        yield 'a field the record sets is no guess' => [['name' => 'Reduced', 'Name' => 'Reduced'], '/Name', null];
+        yield 'a field the record holding the extensions sets is no guess' => [['name' => 'Reduced', 'extensions' => ['Name' => 'Reduced']], '/extensions/Name', null];
     }
 
     #[DataProvider('readOnlyProvider')]

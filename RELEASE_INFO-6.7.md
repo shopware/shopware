@@ -233,6 +233,17 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Orders know whether they are test orders
+
+Orders have a new field `isTest`, which only the system scope can write: the Admin API, the Sync API and imports cannot change it in either direction.
+`OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
+Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
+`OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
+`PaymentProcessor::pay()` does the same while the payment handler runs, so handlers that start after the order was placed see the order's mode too.
+Payment handlers read `isTest` from the transaction's order, and before the order exists from the state.
+Plugins with their own document renderers get test document numbers from `Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator::generate()`.
+The new flow rule `orderIsTest` (`OrderIsTestRule`) checks the flag, and mails whose template data contains a test order get the subject prefix `[TEST] `.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
@@ -273,6 +284,37 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Orders have a read-only `isTest` field
+
+Orders in the Admin API and the Store API carry `isTest`, which marks a test order.
+A write through the Admin API or the Sync API that contains it fails with `400` and `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`, in both directions.
+
+### Test sessions in the Admin API and the Store API
+
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a Storefront or Headless sales channel, and for a Storefront also a start URL for each of its domains.
+It needs the `order:create:test` privilege.
+Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
+An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.
+The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
+Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
+The Store API schema declares the `sw-test-session` header on every operation.
+`POST /api/_proxy-order/{salesChannelId}` creates a test order with `"testOrder": true`, which also needs `order:create:test`.
+
+## Features
+
+### Test orders
+
+Merchants can run through their checkout in a live shop without producing real orders.
+An order placed in a test session, or created in the Administration with the new "Test order" switch, is a test order: `order.isTest` is set.
+Test orders get normal order numbers, but they leave stock, sales, promotion redemptions and the customer's order statistics untouched, and their documents get numbers like `TEST-10001` instead of numbers from the document number ranges.
+The dashboard statistics, the usage data and the order telemetry metrics leave them out.
+Flows run as usual, mails about a test order get `[TEST]` in front of their subject, and the new flow rule "Test order" tells them apart.
+Payments are real unless the payment extension supports test orders: core only flags the order, and each payment extension decides whether to use its sandbox.
+In the Administration, the order list and a customer's order tab mark test orders with a "Test" badge, the order list can filter them, the order detail shows a badge, a banner and a "TEST ORDER" stamp, and the General tab of a Storefront sales channel opens the Storefront in a test session for each domain.
+The Storefront then shows a bar with an "End test session" button.
+Starting test sessions and creating test orders needs the new permission "Create test orders and start test sessions", which no existing role gets automatically.
+The decisions behind it are documented in `adr/2026-10-29-make-test-orders-a-core-order-property.md`.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -283,6 +325,12 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Apps know about test checkouts before the order exists
+
+While a checkout runs in test mode, the sales channel context in the payment validation, checkout gateway, context gateway and tax provider payloads contains `"testMode": true`, and so does the token for app requests from the Storefront.
+Both are absent in live checkouts.
+They describe the visitor's session, so once the order exists, `order.isTest` in the payment payloads tells, also on pages after the order, such as paying a placed order again.
 
 ### Subscription IDs in the payment payload
 
@@ -398,6 +446,12 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
+### Test orders in the order module
+
+The `saveOrder` action of the `swOrder` store sends the new `testOrder` flag next to `sendOrderConfirmationMail`.
+Extensions that replace `saveOrder` have to pass both on, otherwise a test order is created as a live order.
+The document modals no longer reserve a number from the number range for test orders, the backend derives a `TEST-` number instead.
 
 ### Selects open from the keyboard instead of on focus
 
@@ -516,6 +570,15 @@ An element with the `autofocus` attribute inside the dialog takes precedence.
 The same logic is available for custom dialogs with the new `window.focusHandler.setInitialFocus(container)`.
 JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
 
+### Test session bar
+
+The new routes `POST /test-session/start` (`frontend.test-session.start`) and `POST /test-session/end` (`frontend.test-session.end`) start and end a test session; both stay reachable in maintenance mode.
+A customer's logout ends the test session too, a guest's logout after checkout does not.
+A confirm page rendered before the test session started or ended, for example in another tab, places no order: the order fails with the cart hash mismatch, and the confirm page reloads in the current mode.
+The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
+The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
+During a test session, the app client caches app tokens under `app-system.<name>.test-session`.
+
 ### The spatial gallery viewers show scene states
 
 The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`, which defaults to `null`.
@@ -535,6 +598,18 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+## Hosting & Configuration
+
+### Lifetime of test session tokens
+
+`shopware.checkout.test_session_token_ttl` sets how long a token can start test sessions, as an ISO 8601 duration, `PT15M` by default.
+A forwarded token starts test sessions until it expires, so keep it short.
+
+### New index on the order table
+
+The update adds the column `is_test` and the index `idx.order.is_test` to the `order` table.
+InnoDB builds the index online, but on shops with millions of orders the migration can take longer than usual.
 
 # 6.7.17.0
 

@@ -528,7 +528,15 @@
     "collapseTriggerMore": "Show more",
     "collapseTriggerLess": "Show less",
     "createAccountHeading": "To accelerate future purchases create a user account.",
-    "createAccountButton": "Create account"
+    "createAccountButton": "Create account",
+    "testSession": {
+      "barStatus": "Test session active:",
+      "barMessage": "all orders will be marked as test orders.",
+      "endButton": "End test session",
+      "endSuccess": "Test session ended. New orders are real orders again.",
+      "endedByLogout": "Your test session ended when you logged out. New orders are real orders again.",
+      "startError": "The test session link is invalid or has expired. Start a new test session in the Administration."
+    }
   },
   "listing": {
     "filterTitleText": "Filter products",

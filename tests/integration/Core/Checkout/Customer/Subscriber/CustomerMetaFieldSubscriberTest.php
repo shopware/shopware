@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -114,13 +115,41 @@ class CustomerMetaFieldSubscriberTest extends TestCase
         static::assertNotNull($secondCustomer->getLastOrderDate());
     }
 
+    public function testTestOrdersDoNotCountInTheCustomerMetadata(): void
+    {
+        [$liveOrderId, $customerId] = $this->createCompletedOrder();
+        [$testOrderId] = $this->createCompletedOrder($customerId, ['isTest' => true, 'orderDateTime' => '2024-06-01 12:00:00.000']);
+
+        $customer = $this->fetchCustomer($customerId);
+        static::assertSame(1, $customer->getOrderCount());
+        static::assertSame(10, (int) $customer->getOrderTotalAmount());
+        // the date of the live order from the fixture
+        static::assertSame('2019-04-01 08:36:43.267', $customer->getLastOrderDate()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
+
+        $this->orderRepository->delete([['id' => $liveOrderId]], $this->context);
+
+        $customer = $this->fetchCustomer($customerId);
+        static::assertSame(0, $customer->getOrderCount());
+        static::assertSame(0, (int) $customer->getOrderTotalAmount());
+        static::assertNull($customer->getLastOrderDate());
+
+        $this->transitionOrder($testOrderId, StateMachineTransitionActions::ACTION_REOPEN);
+        $this->transitionOrder($testOrderId, StateMachineTransitionActions::ACTION_PROCESS);
+        $this->transitionOrder($testOrderId, StateMachineTransitionActions::ACTION_COMPLETE);
+
+        static::assertSame(0, $this->fetchCustomer($customerId)->getOrderCount());
+    }
+
     /**
+     * @param array<string, mixed> $overrides
+     *
      * @return array{string, string}
      */
-    private function createOrder(?string $customerId = null): array
+    private function createOrder(?string $customerId = null, array $overrides = []): array
     {
         $orderId = Uuid::randomHex();
         $orderData = $this->getOrderData($orderId, $this->context, $customerId);
+        $orderData[0] = [...$orderData[0], ...$overrides];
         // the fixture uses a fixed deep link code, which has to be unique per order
         $orderData[0]['deepLinkCode'] = Random::getAlphanumericString(32);
         $customerId = $orderData[0]['orderCustomer']['customer']['id'];
@@ -132,11 +161,13 @@ class CustomerMetaFieldSubscriberTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $overrides
+     *
      * @return array{string, string}
      */
-    private function createCompletedOrder(?string $customerId = null): array
+    private function createCompletedOrder(?string $customerId = null, array $overrides = []): array
     {
-        [$orderId, $customerId] = $this->createOrder($customerId);
+        [$orderId, $customerId] = $this->createOrder($customerId, $overrides);
         $this->transitionOrder($orderId, StateMachineTransitionActions::ACTION_PROCESS);
         $this->transitionOrder($orderId, StateMachineTransitionActions::ACTION_COMPLETE);
 

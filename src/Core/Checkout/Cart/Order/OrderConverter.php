@@ -34,6 +34,7 @@ use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Order\OrderStates;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -262,6 +263,11 @@ class OrderConverter
         $data['ruleIds'] = $context->getRuleIds();
         $data['taxCalculationType'] = $context->getTaxCalculationType();
 
+        // only test orders carry the key: `isTest` is write-protected to the system scope, so writers of live orders stay unaffected
+        if ($context->hasState(CheckoutTestMode::STATE)) {
+            $data['isTest'] = true;
+        }
+
         $event = new CartConvertedEvent($cart, $data, $context, $conversionContext);
         $this->eventDispatcher->dispatch($event);
 
@@ -433,6 +439,14 @@ class OrderConverter
         $salesChannelContext = $this->salesChannelContextFactory->create(Uuid::randomHex(), $order->getSalesChannelId(), $event->getOptions());
         $salesChannelContext->getContext()->addExtensions($context->getExtensions());
         $salesChannelContext->addState(...$context->getStates());
+
+        // the order decides, not the caller: a test order keeps the state, a live order never inherits it
+        if ($order->isTest()) {
+            $salesChannelContext->addState(CheckoutTestMode::STATE);
+        } else {
+            $salesChannelContext->removeState(CheckoutTestMode::STATE);
+        }
+
         $salesChannelContext->setTaxState($order->getTaxStatus() ?? $order->getPrice()->getTaxStatus());
         $salesChannelContext->addExtension(self::ORIGINAL_ID, new IdStruct($order->getId()));
 

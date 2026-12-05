@@ -1,0 +1,83 @@
+// The domains look like the sales channel domains of the "Log in as" modal (sw-customer-imitate-customer-modal)
+.sw-sales-channel-test-mode-modal {
+    position: relative;
+
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    &__result {
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        color: var(--color-text-primary-default);
+    }
+
+    &__description {
+        margin: 0;
+    }
+
+    &__domains {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-12);
+        margin: var(--scale-size-24) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__domain {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--scale-size-10);
+        width: 100%;
+        padding: var(--scale-size-10) var(--scale-size-12);
+        border: 1px solid var(--color-border-primary-default);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-interaction-secondary-default);
+        color: var(--color-text-primary-default);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.15s ease-out;
+
+        &:hover:not(:disabled) {
+            background: var(--color-interaction-secondary-hover);
+        }
+
+        &:focus-visible {
+            outline: var(--scale-size-2) solid var(--color-border-brand-default);
+            outline-offset: var(--scale-size-2);
+        }
+
+        &:disabled {
+            background: var(--color-background-primary-disabled);
+            color: var(--color-text-primary-disabled);
+            cursor: not-allowed;
+        }
+    }
+
+    &__domain-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    &__domain-label {
+        font-weight: var(--font-weight-semibold);
+    }
+
+    &__domain-url {
+        overflow-wrap: anywhere;
+    }
+
+    &__domain:not(:disabled) &__domain-url,
+    &__valid-until {
+        color: var(--color-text-secondary-default);
+    }
+
+    &__valid-until {
+        margin: var(--scale-size-12) 0 0;
+    }
+}

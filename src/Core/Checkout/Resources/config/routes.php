@@ -14,6 +14,7 @@ return static function (RoutingConfigurator $routes): void {
     $routes->import('../../DocumentV2/**/*Controller.php', 'attribute');
     $routes->import('../../Promotion/**/*Controller.php', 'attribute');
     $routes->import('../../Order/Api/**/*Controller.php', 'attribute');
+    $routes->import('../../TestOrder/Api/**/*Controller.php', 'attribute');
     $routes->import('../../Customer/SalesChannel/**/*Route.php', 'attribute');
     $routes->import('../../Payment/SalesChannel/**/*Route.php', 'attribute');
     $routes->import('../../Shipping/SalesChannel/**/*Route.php', 'attribute');

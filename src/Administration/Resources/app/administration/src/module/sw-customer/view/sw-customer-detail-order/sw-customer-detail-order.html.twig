@@ -52,6 +52,17 @@
                 <mt-link :to="{ name: 'sw.order.detail', params: { id: item.id } }">
                     {{ item.orderNumber }}
                 </mt-link>
+
+                {% block sw_customer_detail_order_card_grid_columns_number_test_order_label %}
+                <sw-label
+                    v-if="item.isTest"
+                    appearance="pill"
+                    size="small"
+                    class="sw-customer-detail-order__test-order-label"
+                >
+                    {{ $t('sw-customer.detailOrder.labelTestOrder') }}
+                </sw-label>
+                {% endblock %}
             </template>
             {% endblock %}
 

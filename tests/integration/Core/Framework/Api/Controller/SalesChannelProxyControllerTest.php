@@ -1186,6 +1186,57 @@ class SalesChannelProxyControllerTest extends TestCase
         }
     }
 
+    #[DataProvider('orderToggleProvider')]
+    public function testProxyCreateOrderStoresTheTestOrderToggle(bool $testOrder, int $isTest): void
+    {
+        $salesChannelContext = $this->createDefaultSalesChannelContext();
+        $customerId = $this->createCustomer($salesChannelContext, Uuid::randomHex() . '@example.com');
+        $browser = $this->createOrderableCart($salesChannelContext, $customerId);
+
+        $browser->jsonRequest('POST', $this->getCreateOrderApiUrl(TestDefaults::SALES_CHANNEL), ['testOrder' => $testOrder]);
+
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame([$isTest], $this->isTestOfOrdersOf($customerId));
+    }
+
+    public function testProxyCreateOrderRequiresThePrivilegeToCreateTestOrders(): void
+    {
+        try {
+            $salesChannelContext = $this->createDefaultSalesChannelContext();
+            $customerId = $this->createCustomer($salesChannelContext, Uuid::randomHex() . '@example.com');
+            $browser = $this->createOrderableCart($salesChannelContext, $customerId);
+
+            $orderPrivileges = [
+                'order:create',
+                'order_customer:create',
+                'order_address:create',
+                'order_delivery:create',
+                'order_line_item:create',
+                'order_transaction:create',
+                'order_delivery_position:create',
+                'mail_template_type:update',
+                'customer:update',
+            ];
+
+            TestUser::createNewTestUser($this->connection, $orderPrivileges)->authorizeBrowser($browser);
+            $browser->jsonRequest('POST', $this->getCreateOrderApiUrl(TestDefaults::SALES_CHANNEL), ['testOrder' => true]);
+
+            $content = (string) $browser->getResponse()->getContent();
+            static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), $content);
+            static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, json_decode($content, true, 512, \JSON_THROW_ON_ERROR)['errors'][0]['code'] ?? null);
+            static::assertStringContainsString('order:create:test', $content);
+            static::assertSame([], $this->isTestOfOrdersOf($customerId));
+
+            TestUser::createNewTestUser($this->connection, [...$orderPrivileges, 'order:create:test'])->authorizeBrowser($browser);
+            $browser->jsonRequest('POST', $this->getCreateOrderApiUrl(TestDefaults::SALES_CHANNEL), ['testOrder' => true]);
+
+            static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+            static::assertSame([1], $this->isTestOfOrdersOf($customerId));
+        } finally {
+            $this->resetBrowser();
+        }
+    }
+
     public function testProxyCreateOrderWithHeadersAreCopied(): void
     {
         $salesChannel = $this->createSalesChannel();
@@ -1224,6 +1275,22 @@ class SalesChannelProxyControllerTest extends TestCase
         yield 'suppress order confirmation mail when disabled' => [
             'sendOrderConfirmationMail' => false,
             'mailExpected' => false,
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{testOrder: bool, isTest: int}>
+     */
+    public static function orderToggleProvider(): iterable
+    {
+        yield 'the toggle stores a test order' => [
+            'testOrder' => true,
+            'isTest' => 1,
+        ];
+
+        yield 'without the toggle the order is live' => [
+            'testOrder' => false,
+            'isTest' => 0,
         ];
     }
 
@@ -1600,6 +1667,35 @@ class SalesChannelProxyControllerTest extends TestCase
         $salesChannelContextFactory = static::getContainer()->get(SalesChannelContextFactory::class);
 
         return $salesChannelContextFactory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+    }
+
+    private function createOrderableCart(SalesChannelContext $salesChannelContext, string $customerId): KernelBrowser
+    {
+        $payload = $this->contextPersister->load($salesChannelContext->getToken(), $salesChannelContext->getSalesChannelId());
+        $payload = array_merge($payload, [
+            'customerId' => $customerId,
+            'paymentMethodId' => $this->getAvailablePaymentMethod()->getId(),
+        ]);
+        $this->contextPersister->save($salesChannelContext->getToken(), $payload, $salesChannelContext->getSalesChannelId());
+
+        $productId = Uuid::randomHex();
+        $this->createTestFixtureProduct($productId, 119, 19, static::getContainer(), $salesChannelContext);
+
+        $browser = $this->createCart(TestDefaults::SALES_CHANNEL, $salesChannelContext->getToken());
+        $this->addProduct($browser, TestDefaults::SALES_CHANNEL, $productId);
+
+        return $browser;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function isTestOfOrdersOf(string $customerId): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT `order`.is_test FROM `order` INNER JOIN order_customer ON order_customer.order_id = `order`.id AND order_customer.order_version_id = `order`.version_id WHERE order_customer.customer_id = :customerId',
+            ['customerId' => Uuid::fromHexToBytes($customerId)],
+        ));
     }
 
     private function mailListener(\Closure $closure): mixed

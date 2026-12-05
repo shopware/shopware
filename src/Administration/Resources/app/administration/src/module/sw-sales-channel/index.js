@@ -9,6 +9,7 @@ import './service/domain-link.service';
 import './service/sales-channel-file.api.service';
 import './service/sales-channel-product-assignment.api.service';
 import './service/sales-channel-favorites.service';
+import './service/test-session.api.service';
 import './component/structure/sw-admin-menu-extension';
 import './acl';
 
@@ -91,6 +92,14 @@ Shopware.Component.register(
 Shopware.Component.register('sw-sales-channel-menu', () => import('./component/structure/sw-sales-channel-menu'));
 
 Shopware.Component.register('sw-sales-channel-measurement', () => import('./component/sw-sales-channel-measurement'));
+Shopware.Component.register(
+    'sw-sales-channel-detail-test-mode',
+    () => import('./component/sw-sales-channel-detail-test-mode'),
+);
+Shopware.Component.register(
+    'sw-sales-channel-test-mode-modal',
+    () => import('./component/sw-sales-channel-test-mode-modal'),
+);
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations

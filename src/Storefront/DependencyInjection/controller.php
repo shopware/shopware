@@ -35,6 +35,7 @@ use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\PaymentProcessor;
 use Shopware\Core\Checkout\Payment\SalesChannel\HandlePaymentMethodRoute;
+use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Content\Breadcrumb\SalesChannel\BreadcrumbRoute;
 use Shopware\Core\Content\Category\SalesChannel\CategoryRoute;
 use Shopware\Core\Content\Category\Service\CategoryUrlGenerator;
@@ -95,6 +96,7 @@ use Shopware\Storefront\Controller\ScriptController;
 use Shopware\Storefront\Controller\SearchController;
 use Shopware\Storefront\Controller\SitemapController;
 use Shopware\Storefront\Controller\StorybookController;
+use Shopware\Storefront\Controller\TestSessionController;
 use Shopware\Storefront\Controller\VerificationHashController;
 use Shopware\Storefront\Controller\WellKnownController;
 use Shopware\Storefront\Controller\WishlistController;
@@ -224,6 +226,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(AppJWTGenerateRoute::class),
         ]);
+
+    $services->set(TestSessionController::class)
+        ->args([
+            service(TestSessionTokenGenerator::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
 
     $services->set(CartLineItemController::class)
         ->args([

@@ -1,0 +1,82 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "/_proxy-order/{salesChannelId}": {
+            "post": {
+                "tags": [
+                    "Order Management"
+                ],
+                "summary": "Create an order from the cart of a sales channel context",
+                "description": "Creates an order from the cart of the sales channel context given in the `sw-context-token` header, as the Administration does when it creates an order. The body is passed on to the Store API route `POST /checkout/order`, so it can also contain `customerComment`, `affiliateCode` and `campaignCode`.\n\nWith `testOrder`, the order is a test order, see `order.isTest`. That requires the privilege `order:create:test`.",
+                "operationId": "proxyCreateOrder",
+                "parameters": [
+                    {
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "description": "Identifier of the sales channel the order is placed in.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    },
+                    {
+                        "name": "sw-context-token",
+                        "in": "header",
+                        "description": "Token of the sales channel context whose cart becomes the order.",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "testOrder": {
+                                        "description": "Creates a test order. Requires the privilege `order:create:test`.",
+                                        "type": "boolean",
+                                        "default": false
+                                    },
+                                    "sendOrderConfirmationMail": {
+                                        "description": "Set to `false` to create the order without sending the order confirmation mail.",
+                                        "type": "boolean",
+                                        "default": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The created order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Order"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The sales channel was not found (`FRAMEWORK__INVALID_SALES_CHANNEL_ID`), or the cart cannot be ordered.",
+                        "$ref": "#/components/responses/400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401"
+                    },
+                    "403": {
+                        "description": "Missing privilege `order:create:test` for a test order.",
+                        "$ref": "#/components/responses/403"
+                    }
+                }
+            }
+        }
+    }
+}

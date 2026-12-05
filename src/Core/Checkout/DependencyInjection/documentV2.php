@@ -50,6 +50,7 @@ use Shopware\Core\Checkout\DocumentV2\Type\DeliveryNoteDocumentType;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
 use Shopware\Core\Checkout\DocumentV2\Type\InvoiceDocumentType;
 use Shopware\Core\Checkout\DocumentV2\Xml\XmlFormatter;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
@@ -87,6 +88,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(DocumentNumberGenerator::class)
         ->args([
             service(NumberRangeValueGeneratorInterface::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ]);
 
     $services->set(DocumentFileResolver::class);
@@ -281,6 +283,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('document.repository'),
             service('media.repository'),
             service(DocumentMediaGuard::class),
+            service(TestOrderDocumentNumberGenerator::class),
         ]);
 
     $services->set(DocumentReader::class)

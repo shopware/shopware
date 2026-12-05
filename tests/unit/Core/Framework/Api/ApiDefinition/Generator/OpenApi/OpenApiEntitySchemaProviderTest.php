@@ -214,7 +214,6 @@ class OpenApiEntitySchemaProviderTest extends TestCase
              */
             public function __construct(private readonly string $name)
             {
-                parent::__construct();
             }
 
             public function getEntityName(): string

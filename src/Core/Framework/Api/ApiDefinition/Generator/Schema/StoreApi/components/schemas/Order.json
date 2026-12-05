@@ -17,7 +17,8 @@
                     "languageId",
                     "salesChannelId",
                     "orderDateTime",
-                    "currencyFactor"
+                    "currencyFactor",
+                    "isTest"
                 ],
                 "properties": {
                     "id": {

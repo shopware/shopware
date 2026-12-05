@@ -68,11 +68,13 @@
                                                     },
                                                     "url": {
                                                         "description": "URL of the sales channel domain.",
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "format": "uri"
                                                     },
                                                     "startUrl": {
                                                         "description": "Storefront URL that starts the test session on this domain. Post the token to it as form field `token`.",
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "format": "uri"
                                                     }
                                                 }
                                             }
@@ -86,8 +88,12 @@
                         "description": "The sales channel has no checkout, for example a product comparison sales channel (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT`).",
                         "$ref": "#/components/responses/400"
                     },
+                    "401": {
+                        "$ref": "#/components/responses/401"
+                    },
                     "403": {
-                        "description": "Missing privilege `order:create:test`."
+                        "description": "Missing privilege `order:create:test`.",
+                        "$ref": "#/components/responses/403"
                     },
                     "404": {
                         "description": "The sales channel was not found (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_NOT_FOUND`).",

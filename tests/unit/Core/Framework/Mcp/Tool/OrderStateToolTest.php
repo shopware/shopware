@@ -37,7 +37,6 @@ use Shopware\Core\System\StateMachine\StateMachineRegistry;
  */
 #[Package('framework')]
 #[CoversClass(OrderStateTool::class)]
-#[CoversClass(McpStateTransitionService::class)]
 class OrderStateToolTest extends TestCase
 {
     public function testDryRunWithCancelAction(): void

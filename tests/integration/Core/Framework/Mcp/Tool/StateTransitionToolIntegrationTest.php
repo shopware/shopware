@@ -213,7 +213,7 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
         $repository = static::getContainer()->get($entity . '.repository');
         static::assertInstanceOf(EntityRepository::class, $repository);
 
-        $record = $repository->search((new Criteria([$this->ids->get($key)]))->addAssociation('stateMachineState'), Context::createDefaultContext())->first();
+        $record = $repository->search((new Criteria([$this->ids->get($key)]))->addAssociation('stateMachineState'), Context::createDefaultContext())->getEntities()->first();
         static::assertNotNull($record);
 
         $state = $record->get('stateMachineState');

@@ -80,7 +80,7 @@ class EntitySyncTool extends McpToolResponse
         string $operations,
         #[Schema(description: 'Run every operation in one transaction and report the result, then roll it back so nothing changes, not even when the last operation fails. Leave true first, then call again with false to write.')]
         bool $dryRun = true,
-        #[Schema(description: 'How the written data is indexed, like the "indexing-behavior" header of the sync endpoint. Leave empty to index right away. "use-queue-indexing" indexes in the background through the message queue, which makes large imports faster. "disable-indexing" is not supported. A dry run indexes nothing.')]
+        #[Schema(description: 'How the written data is indexed, like the "indexing-behavior" header of the sync endpoint. Leave empty to index right away. "use-queue-indexing" indexes in the background through the message queue, which makes large imports faster. A dry run indexes nothing.', enum: self::SUPPORTED_INDEXING_BEHAVIORS)]
         string $indexingBehavior = '',
         #[Schema(description: 'Do not trigger Flow Builder flows for these writes, like the "sw-skip-trigger-flow" header. A dry run never triggers flows.')]
         bool $skipTriggerFlow = false,

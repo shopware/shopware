@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
+use Mcp\Capability\Registry;
+use Mcp\Capability\Registry\Loader\ReflectedElementLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -199,6 +201,30 @@ class EntitySyncToolTest extends TestCase
             });
 
         $this->createTool($syncService)($this->twoOperations(), false);
+    }
+
+    public function testInputSchemaRestrictsIndexingBehaviorToTheAcceptedValues(): void
+    {
+        // Registers the tool the way the MCP SDK does, which generates the advertised input schema from the parameter attributes.
+        $registry = new Registry();
+        (new ReflectedElementLoader(tools: [[
+            'handler' => [EntitySyncTool::class, '__invoke'],
+            'name' => 'shopware-entity-sync',
+            'title' => null,
+            'description' => null,
+            'annotations' => null,
+            'icons' => null,
+            'meta' => null,
+            'outputSchema' => null,
+        ]]))->load($registry);
+
+        $properties = $registry->getTool('shopware-entity-sync')->tool->inputSchema['properties'] ?? null;
+        static::assertIsArray($properties);
+        $indexingBehavior = $properties['indexingBehavior'] ?? null;
+        static::assertIsArray($indexingBehavior);
+        static::assertSame('string', $indexingBehavior['type'] ?? null);
+        static::assertSame('', $indexingBehavior['default'] ?? null);
+        static::assertSame(['', 'use-queue-indexing'], $indexingBehavior['enum'] ?? null);
     }
 
     #[DataProvider('unsupportedIndexingBehaviors')]

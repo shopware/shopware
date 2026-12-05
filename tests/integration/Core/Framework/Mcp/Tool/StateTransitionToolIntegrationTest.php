@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\Connection;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
@@ -16,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -64,6 +64,7 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
 
         static::assertFalse($result->meta['dryRun']);
         static::assertSame(['in_progress', 'paid', 'shipped'], array_column($result->data['transitions'], 'to'));
+        static::assertSame(['applied', 'applied', 'applied'], array_column($result->data['transitions'], 'status'));
         static::assertSame('in_progress', $this->stateOf('order', 'order'));
         static::assertSame('paid', $this->stateOf('order_transaction', 'transaction'));
         static::assertSame('shipped', $this->stateOf('order_delivery', 'delivery'));
@@ -123,23 +124,22 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
         static::assertSame('completed', $this->stateOf('order', 'order'));
     }
 
-    public function testFailureRollsBackEveryTransition(): void
+    public function testAFailureKeepsWhatWasAppliedAndSkipsTheRest(): void
     {
-        // The second "process" on the order fails only once the first one is applied, so the call has
-        // to undo the transaction and the order already moved before it.
+        // The second "process" on the order fails only once the first one is applied. Each transition is
+        // its own unit, so the first one stays applied and the one after the failure is not attempted.
         $error = $this->assertToolFailed(($this->stateTransitionTool)($this->transitions([
+            ['order', 'order', 'process'],
+            ['order', 'order', 'process'],
             ['order_transaction', 'transaction', 'paid'],
-            ['order', 'order', 'process'],
-            ['order_delivery', 'delivery', 'ship'],
-            ['order', 'order', 'process'],
         ]), dryRun: false));
 
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $error->code);
-        static::assertSame(3, $error->details['index']);
-        static::assertTrue($error->details['rolledBack']);
-        static::assertSame('open', $this->stateOf('order', 'order'));
+        static::assertSame(1, $error->details['index']);
+        static::assertSame('in_progress', $error->details['currentState']);
+        static::assertSame(['applied', 'failed', 'notAttempted'], array_column($error->details['transitions'], 'status'));
+        static::assertSame('in_progress', $this->stateOf('order', 'order'));
         static::assertSame('open', $this->stateOf('order_transaction', 'transaction'));
-        static::assertSame('open', $this->stateOf('order_delivery', 'delivery'));
     }
 
     public function testActionUnavailableFromTheStartChangesNothing(): void
@@ -150,7 +150,7 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
         ]), dryRun: false));
 
         static::assertSame(1, $error->details['index']);
-        static::assertFalse($error->details['rolledBack']);
+        static::assertSame([true, false], array_column($error->details['transitions'], 'actionValid'));
         static::assertSame('open', $this->stateOf('order', 'order'));
     }
 
@@ -186,7 +186,7 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
             $container->get(DefinitionInstanceRegistry::class),
             $contextProvider,
             new McpStateTransitionService($container->get(StateMachineRegistry::class)),
-            $container->get(Connection::class),
+            $container->get(McpToolErrorMapper::class),
         );
         $transitions = $this->transitions([['order', 'order', 'process'], ['order_delivery', 'delivery', 'ship']]);
 

@@ -1649,7 +1649,11 @@ An integration whose role lacks one of them can no longer call the tool.
 ## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
 
 The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.
-It takes a list of transitions, each with `entity`, `id`, `action` and, only when the entity has more than one state field, `stateField`, and applies all of them in one database transaction.
+It takes a list of transitions, each with `entity`, `id`, `action` and, only when the entity has more than one state field, `stateField`, and applies them in the given order.
+Every transition is checked first, and if one is invalid, none is applied.
+Then each transition is applied on its own, and the call stops at the first one that fails.
+The result reports every transition with the status `applied`, `failed` or `notAttempted`;
+after a failure the call is an error whose `details.transitions` holds these statuses, so a caller knows which records changed.
 `dryRun` stays `true` by default and returns the current state and the available transitions of each record without changing anything.
 The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for the entities named in `transitions`.
 
@@ -1665,7 +1669,7 @@ Switch agents, prompts and integration allowlists that use it to `shopware-state
 }
 ```
 
-Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` fails the whole call and rolls every transition back.
+Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` applies nothing when a transition is invalid up front, and stops at the first transition that fails while applying.
 
 The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
 

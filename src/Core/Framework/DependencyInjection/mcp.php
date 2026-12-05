@@ -556,7 +556,7 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(McpStateTransitionService::class),
-            service(Connection::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

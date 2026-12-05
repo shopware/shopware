@@ -103,7 +103,8 @@ class UserDefinition extends EntityDefinition
             (new BoolField('admin', 'admin'))->addFlags((new WriteProtected(Context::SYSTEM_SCOPE))->allowWriteThroughAdminApi())->setDescription('Parameter that indicates if the user is an admin.'),
             (new JsonField('mcp_allowlist', 'mcpAllowlist'))->setDescription(
                 'Optional per-type MCP allowlist for this user. Structured as {tools, resources, prompts} '
-                . 'where each key is null (unrestricted) or a list of allowed names/URIs.'
+                . 'where each key is a list of allowed names/URIs. A missing or null key, or no allowlist at all, '
+                . 'allows nothing of that type. Administrators are not restricted by the allowlist.'
             ),
             (new DateTimeField('last_updated_password_at', 'lastUpdatedPasswordAt'))->setDescription('Parameter that indicates when the password was last updated by the user.'),
             (new TimeZoneField('time_zone', 'timeZone'))->addFlags(new Required())->setDescription('Time configuration in the user\'s profile.'),

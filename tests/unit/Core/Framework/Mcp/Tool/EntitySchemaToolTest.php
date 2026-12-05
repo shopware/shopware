@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
@@ -62,6 +63,28 @@ class EntitySchemaToolTest extends TestCase
         static::assertSame('datetime', $fieldMap['createdAt']['type']);
         static::assertSame('json', $fieldMap['config']['type']);
         static::assertSame('fk', $fieldMap['parentId']['type']);
+    }
+
+    public function testMarksInheritedFieldsAndAssociationsAsInheritable(): void
+    {
+        $definition = new InheritableTestEntityDefinition();
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $definition->compile($registry);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($definition);
+
+        $result = (new EntitySchemaTool($registry))('inheritable_test');
+
+        static::assertFalse($result->isError());
+
+        $fieldMap = array_column($result->data['fields'], null, 'name');
+        static::assertTrue($fieldMap['active']['inheritable']);
+        static::assertArrayNotHasKey('inheritable', $fieldMap['position']);
+        static::assertSame(['name', 'type', 'required', 'inheritable'], array_keys($fieldMap['active']));
+
+        $associationMap = array_column($result->data['associations'], null, 'name');
+        static::assertTrue($associationMap['manufacturer']['inheritable']);
+        static::assertArrayNotHasKey('inheritable', $associationMap['parent']);
     }
 
     public function testReturnsAssociationsCorrectly(): void
@@ -156,6 +179,30 @@ class RichTestEntityDefinition extends EntityDefinition
             new OneToManyAssociationField('children', self::class, 'parent_id'),
             new ManyToManyAssociationField('tags', self::class, self::class, 'source_id', 'target_id'),
             new OneToOneAssociationField('detail', 'detail_id', 'id', self::class),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class InheritableTestEntityDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'inheritable_test';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new BoolField('active', 'active'))->addFlags(new Inherited()),
+            new IntField('position', 'position'),
+            new FkField('manufacturer_id', 'manufacturerId', self::class),
+            (new ManyToOneAssociationField('manufacturer', 'manufacturer_id', self::class))->addFlags(new Inherited()),
+            new FkField('parent_id', 'parentId', self::class),
+            new ManyToOneAssociationField('parent', 'parent_id', self::class),
         ]);
     }
 }

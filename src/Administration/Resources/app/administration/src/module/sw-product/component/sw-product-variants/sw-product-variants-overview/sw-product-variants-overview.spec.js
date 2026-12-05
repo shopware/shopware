@@ -507,6 +507,45 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(variant.price).toBeNull();
     });
 
+    /**
+     * Restoring the inheritance of a currency price left a hole in the price array.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23827
+     */
+    it('should remove only the restored currency price without leaving a hole', async () => {
+        global.activeAclRoles = ['product.editor'];
+
+        const variant = {
+            id: 1,
+            productNumber: '1',
+            options: [],
+            price: [
+                { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
+                { currencyId: 'chfCurrencyId', gross: '123', net: '123' },
+                { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+            ],
+        };
+
+        const currency = { id: 'eurCurrencyId', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } };
+        const store = Shopware.Store.get('swProductDetail');
+        store.currencies = [currency];
+        store.defaultCurrency = currency;
+        store.variants = [variant];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        await wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-eurCurrencyId-net').trigger('dblclick');
+
+        const inheritanceSwitch = wrapper.findComponent('.sw-product-detail-context-prices__inherited-icon');
+        await inheritanceSwitch.vm.$emit('inheritance-restore');
+
+        expect(variant.price).toEqual([
+            { currencyId: 'chfCurrencyId', gross: '123', net: '123' },
+            { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+        ]);
+    });
+
     it('buildSearchQuery modifies criteria correctly', async () => {
         const criteria = new Criteria();
         const term = 'test';

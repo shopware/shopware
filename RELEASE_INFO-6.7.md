@@ -375,6 +375,27 @@ It replaces the deprecated `subscriptionId` field.
 When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
 A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
 Successful responses are unchanged.
+### App MCP tools can declare whether they change shop data
+
+A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
+MCP clients use them to decide when to ask the user before a call.
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
+A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user. Existing manifests stay valid and behave as before.
+An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
+
+PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that is not annotated `readOnlyHint: true`, and a `readOnlyHint: true` tool that declares a write privilege.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 
 ## Administration
 
@@ -1700,28 +1721,6 @@ The deprecation of the inline `<custom-fields>` element in `manifest.xml` was wi
 Apps no longer trigger a deprecation when they install or update with inline custom fields.
 `Resources/config/custom-fields.xml` stays the preferred format for new apps.
 If an app ships both, the file takes precedence, the inline definition is ignored, and Shopware logs a warning.
-
-### App MCP tools can declare whether they change shop data
-
-A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
-MCP clients use them to decide when to ask the user before a call.
-
-```xml
-<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
-    <label>Stock Check</label>
-    <required-privileges>
-        <privilege>product:read</privilege>
-    </required-privileges>
-</mcp-tool>
-```
-
-Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
-A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user. Existing manifests stay valid and behave as before.
-An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
-
-PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
-The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that is not annotated `readOnlyHint: true`, and a `readOnlyHint: true` tool that declares a write privilege.
-Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 
 ### App MCP prompt and resource responses
 

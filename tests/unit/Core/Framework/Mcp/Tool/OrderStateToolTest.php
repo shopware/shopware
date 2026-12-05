@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
@@ -101,45 +102,6 @@ class OrderStateToolTest extends TestCase
 
         static::assertFalse($output->isError());
         static::assertCount(2, $output->data['order']['availableTransitions']);
-    }
-
-    public function testDeniesWritePermissionOnCommit(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['order:read']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $order = $this->buildOrder('open', 'open', 'open');
-        $tool = $this->createToolWithContext($order, $context, availableActions: ['cancel']);
-
-        $output = ($tool)(orderNumber: '10001', orderAction: 'cancel', dryRun: false);
-
-        static::assertTrue($output->isError());
-        static::assertStringContainsString('Missing privilege', $output->error->message);
-    }
-
-    public function testDeniesAccessWithoutReadPermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new OrderStateTool(
-            $registry,
-            $contextProvider,
-            static::createStub(StateMachineRegistry::class),
-            static::createStub(Connection::class),
-        );
-        $output = ($tool)(orderNumber: '10001', orderAction: 'cancel');
-
-        static::assertTrue($output->isError());
-        static::assertStringContainsString('order:read', $output->error->message);
     }
 
     public function testOnlyTransactionWritePrivilegeCheckedWhenOnlyTransactionAction(): void
@@ -313,7 +275,7 @@ class OrderStateToolTest extends TestCase
         return new OrderStateTool(
             $registry,
             $contextProvider,
-            $stateMachineRegistry,
+            new McpStateTransitionService($stateMachineRegistry),
             $connection,
         );
     }

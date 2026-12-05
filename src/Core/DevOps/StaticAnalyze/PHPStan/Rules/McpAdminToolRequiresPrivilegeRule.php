@@ -14,9 +14,10 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Reports Admin API MCP tools that declare neither `#[McpToolRequires]` nor the explicit opt-out
- * `#[McpToolRequiresNoPrivilege]`, or both of them. `#[McpToolRequires]` is what `debug:mcp`,
- * `/api/_action/mcp/tools` and the integration allowlist show operators, so a tool without it looks
- * like it needs no privilege at all; the opt-out makes that a reviewed decision instead of an omission.
+ * `#[McpToolRequiresNoPrivilege]`, or both of them. `#[McpToolRequires]` is enforced by the tool
+ * executor before the tool runs, and `debug:mcp`, `/api/_action/mcp/tools` and the integration allowlist show it
+ * to operators, so a tool without it is not checked at all; the opt-out makes that a reviewed decision instead
+ * of an omission.
  * A tool with the opt-out that still calls `requirePrivilege()` or `requirePrivilegeResult()` on itself is
  * reported as well, because it does need the privilege it checks.
  *
@@ -99,11 +100,11 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
 
         return [
             RuleErrorBuilder::message(\sprintf(
-                'Admin API MCP tool %s must declare the ACL privileges it needs with #[McpToolRequires] on the class, or #[McpToolRequiresNoPrivilege] if it needs none. Operators and the integration allowlist read them from there.',
+                'Admin API MCP tool %s must declare the ACL privileges it needs with #[McpToolRequires] on the class, or #[McpToolRequiresNoPrivilege] if it needs none. The tool executor enforces them before the tool runs, and operators and the integration allowlist read them from there.',
                 $className,
             ))
                 ->identifier(self::IDENTIFIER)
-                ->tip('Both attributes are informational. Keep enforcing the privileges with requirePrivilege() and the DAL.')
+                ->tip('Both attributes are enforced by the tool executor before the tool runs. The DAL still checks the ACL of every repository operation on top.')
                 ->build(),
         ];
     }

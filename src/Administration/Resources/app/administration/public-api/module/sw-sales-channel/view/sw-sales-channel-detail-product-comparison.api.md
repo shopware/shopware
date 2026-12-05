@@ -16,6 +16,7 @@ mixins
 inject
   acl
   entityMappingService
+  feature
   productExportService
   repositoryFactory
   salesChannelService
@@ -39,6 +40,7 @@ data
   showDeleteModal: any
 
 computed
+  deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
   domainRepository: any
   editorConfig: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]

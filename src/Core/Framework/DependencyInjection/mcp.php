@@ -51,6 +51,7 @@ use Shopware\Core\Framework\Mcp\Notification\McpAllowlistChangeSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpHandshakeListChangedSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Prompt\ShopwareContextPrompt;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Resource\BusinessEventsResource;
@@ -73,6 +74,7 @@ use Shopware\Core\Framework\Mcp\ScheduledTask\McpToolsetSessionCleanupTaskHandle
 use Shopware\Core\Framework\Mcp\Session\McpSessionCleanupSubscriber;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Mcp\Session\McpSessionPrincipalBinding;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
@@ -82,6 +84,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
@@ -307,6 +310,15 @@ return static function (ContainerConfigurator $container): void {
     $services->set(AppMcpPrivilegeProvider::class)
         ->args([service(AppFeatureStorage::class)]);
 
+    $services->set(McpToolPrivilegeEnforcer::class)
+        ->args([
+            param('shopware.mcp.tool_privilege_rules'),
+            param('shopware.mcp.tool_names'),
+            service(AppMcpPrivilegeProvider::class),
+            service(DefinitionInstanceRegistry::class),
+            service(Connection::class),
+        ]);
+
     $services->set(McpCapabilityCatalog::class)
         ->args([
             service('mcp.server.admin.registry')->nullOnInvalid(),
@@ -497,12 +509,26 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('mcp.tool');
 
+    $services->set(McpStateTransitionService::class)
+        ->args([
+            service(StateMachineRegistry::class),
+        ]);
+
     $services->set(OrderStateTool::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
-            service(StateMachineRegistry::class),
+            service(McpStateTransitionService::class),
             service(Connection::class),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(StateTransitionTool::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(McpStateTransitionService::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

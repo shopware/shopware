@@ -1625,6 +1625,54 @@ App tools are not affected and keep their response format.
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
 
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+```
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
+
+## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
+
+The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.
+It takes a list of transitions, each with `entity`, `id`, `action` and, only when the entity has more than one state field, `stateField`, and applies them in the given order.
+Every transition is checked first, and if one is invalid, none is applied.
+Then each transition is applied on its own, and the call stops at the first one that fails.
+The result reports every transition with the status `applied`, `failed` or `notAttempted`;
+after a failure the call is an error whose `details.transitions` holds these statuses, so a caller knows which records changed.
+`dryRun` stays `true` by default and returns the current state and the available transitions of each record without changing anything.
+The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for the entities named in `transitions`.
+
+`shopware-order-state` is deprecated and its description says so.
+`shopware-tool-search` no longer returns it, so a search for an order state finds `shopware-state-transition`; the tool stays callable by name.
+It will be removed together with the catalogue cleanup of the MCP tools, as MCP is experimental until 6.8, without a deprecation cycle.
+Switch agents, prompts and integration allowlists that use it to `shopware-state-transition`:
+
+```json
+{
+    "transitions": "[{\"entity\":\"order\",\"id\":\"<order id>\",\"action\":\"process\"},{\"entity\":\"order_transaction\",\"id\":\"<transaction id>\",\"action\":\"paid\"}]",
+    "dryRun": false
+}
+```
+
+Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` applies nothing when a transition is invalid up front, and stops at the first transition that fails while applying.
+
+The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
+
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
 Use the new `assertValidExternalUrl()` instance method instead:

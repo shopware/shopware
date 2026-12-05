@@ -4,7 +4,6 @@ namespace Shopware\Core\Checkout\DocumentV2\Generation;
 
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
-use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
@@ -13,13 +12,13 @@ use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Event\DocumentGeneratedEvent;
 use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
 use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\DocumentMetaRenderData;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
 use Shopware\Core\Checkout\DocumentV2\Struct\ReferencedDocument;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
-use Shopware\Core\Checkout\Order\OrderCollection;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\FileNameProvider;
+use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -51,7 +50,6 @@ final readonly class DocumentPersister
      * @param EntityRepository<DocumentCollection> $documentRepository
      * @param EntityRepository<DocumentFileCollection> $documentFileRepository
      * @param EntityRepository<DocumentTypeCollection> $documentTypeRepository
-     * @param EntityRepository<OrderCollection> $orderRepository
      */
     public function __construct(
         private EntityRepository $documentRepository,
@@ -61,9 +59,6 @@ final readonly class DocumentPersister
         private DocumentTypeRegistry $documentTypeRegistry,
         private FileNameProvider $fileNameProvider,
         private EventDispatcherInterface $eventDispatcher,
-        private EntityRepository $orderRepository,
-        private DocumentConfigLoader $documentConfigLoader,
-        private TestOrderDocumentNumberGenerator $testOrderDocumentNumbers,
     ) {
     }
 
@@ -82,8 +77,7 @@ final readonly class DocumentPersister
     ): DocumentEntity {
         $documentId = Uuid::randomHex();
 
-        // replaced by a unique index on document(document_number, type_name) once document_type_id is dropped.
-        $this->assertDocumentNumberIsUnique($generationRequest, $input->documentNumber, $context);
+        $this->assertDocumentNumberIsUnique($generationRequest->documentType, $input->documentNumber, $context);
 
         $persistedFiles = $this->writeMediaFiles(
             $state,
@@ -116,7 +110,7 @@ final readonly class DocumentPersister
                 'deepLinkCode' => Random::getAlphanumericString(32),
                 'config' => [
                     'documentNumber' => $input->documentNumber,
-                    'displayInCustomerAccount' => (bool) ($meta->legacyConfig['displayInCustomerAccount'] ?? false),
+                    'displayInCustomerAccount' => $meta->config->displayInCustomerAccount,
                 ],
             ],
             $documentFiles,
@@ -127,73 +121,71 @@ final readonly class DocumentPersister
     }
 
     /**
-     * Persists a user-uploaded document, bypassing rendering. The uploaded file is used as-is for the single
-     * requested format.
+     * Persists a user-uploaded document, bypassing rendering. The uploaded file, or the referenced media,
+     * is used as-is for the single requested format.
      *
      * @throws DocumentV2Exception
      */
     public function persistUploaded(
-        string $documentType,
-        string $orderId,
-        string $orderVersionId,
-        string $documentNumber,
-        string $format,
-        string $mediaId,
-        ?string $referencedDocumentId,
+        DocumentUploadRequest $uploadRequest,
+        ?MediaFile $file,
+        bool $displayInCustomerAccount,
         Context $context,
     ): DocumentEntity {
         $documentId = Uuid::randomHex();
 
-        $order = $this->orderRepository->search(
-            new Criteria([$orderId]),
-            $context->createWithVersionId($orderVersionId),
-        )->getEntities()->first();
-
-        if ($order === null) {
-            throw DocumentV2Exception::orderNotFound($orderId);
+        if ($uploadRequest->documentNumber !== null) {
+            $this->assertDocumentNumberIsUnique($uploadRequest->documentType, $uploadRequest->documentNumber, $context);
         }
 
-        $salesChannelId = $order->getSalesChannelId();
-
-        // a test order's document never stays without a number: it gets a TEST number like a generated document
-        if ($documentNumber === '' && $order->isTest()) {
-            $documentNumber = $this->testOrderDocumentNumbers->generate($order, $context);
-        }
-
-        $config = $this->documentConfigLoader->loadLegacyConfig($documentType, $salesChannelId, $context);
-        $documentConfig = [
-            'displayInCustomerAccount' => (bool) ($config['displayInCustomerAccount'] ?? false),
-        ];
-
-        // Omit an empty document number so the generated document_number column stays NULL.
-        if ($documentNumber !== '') {
-            $documentConfig['documentNumber'] = $documentNumber;
-        }
+        $mediaId = $uploadRequest->mediaId ?? $this->writeUploadedFile($file, $uploadRequest, $context);
 
         return $this->writeDocument(
             [
                 'id' => $documentId,
-                'orderId' => $orderId,
-                'orderVersionId' => $orderVersionId,
-                'documentTypeId' => $this->getDocumentTypeId($documentType, $context),
+                'orderId' => $uploadRequest->orderId,
+                'orderVersionId' => $uploadRequest->orderVersionId,
+                'documentTypeId' => $this->getDocumentTypeId($uploadRequest->documentType, $context),
+                'typeName' => $uploadRequest->documentType,
                 'documentMediaFileId' => $mediaId,
-                'referencedDocumentId' => $referencedDocumentId,
+                'referencedDocumentId' => $uploadRequest->referencedDocumentId,
                 'static' => true,
                 'deepLinkCode' => Random::getAlphanumericString(32),
-                'config' => $documentConfig,
+                'config' => [
+                    // Omit an empty document number so the generated document_number column stays NULL
+                    ...($uploadRequest->documentNumber === null ? [] : ['documentNumber' => $uploadRequest->documentNumber]),
+                    'displayInCustomerAccount' => $displayInCustomerAccount,
+                ],
             ],
             [
                 [
                     'id' => Uuid::randomHex(),
                     'documentId' => $documentId,
-                    'documentFormat' => $format,
+                    'documentFormat' => $uploadRequest->format,
                     'mediaId' => $mediaId,
                 ],
             ],
-            $documentType,
-            $documentNumber,
+            $uploadRequest->documentType,
+            $uploadRequest->documentNumber ?? '',
             $context,
         );
+    }
+
+    /**
+     * @throws DocumentV2Exception
+     */
+    private function assertDocumentNumberIsUnique(string $documentType, string $documentNumber, Context $context): void
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('documentNumber', $documentNumber))
+            ->addFilter(new EqualsFilter('typeName', $documentType))
+            ->setLimit(1);
+
+        $exists = $this->documentRepository->searchIds($criteria, $context)->firstId() !== null;
+
+        if ($exists) {
+            throw DocumentV2Exception::documentNumberAlreadyExists($documentNumber, $documentType);
+        }
     }
 
     /**
@@ -309,24 +301,24 @@ final readonly class DocumentPersister
 
     /**
      * @throws DocumentV2Exception
-     *
-     * @deprecated tag:v6.9.0 - Will be removed once unique index on document(document_number, type_name) is enforced
      */
-    private function assertDocumentNumberIsUnique(
-        DocumentGenerationRequest $generationRequest,
-        string $documentNumber,
-        Context $context,
-    ): void {
-        $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('documentNumber', $documentNumber))
-            ->addFilter(new EqualsFilter('typeName', $generationRequest->documentType))
-            ->setLimit(1);
-
-        $exists = $this->documentRepository->searchIds($criteria, $context)->firstId() !== null;
-
-        if ($exists) {
-            throw DocumentV2Exception::documentNumberAlreadyExists($documentNumber, $generationRequest->documentType);
+    private function writeUploadedFile(?MediaFile $file, DocumentUploadRequest $uploadRequest, Context $context): string
+    {
+        if ($file === null) {
+            throw DocumentV2Exception::invalidRequestParameter('mediaId');
         }
+
+        $fileName = $uploadRequest->fileName ?? $uploadRequest->documentNumber ?? Uuid::randomHex();
+
+        return $context->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $scoped): string => $this->mediaService->saveMediaFile(
+                $file,
+                $this->fileNameProvider->provide($fileName, $file->getFileExtension(), null, $scoped),
+                $scoped,
+                self::MEDIA_FOLDER,
+            ),
+        );
     }
 
     /**

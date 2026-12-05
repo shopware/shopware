@@ -297,9 +297,6 @@ class GenerateDocumentActionTest extends TestCase
                 $documentTypeRegistry,
                 static::createStub(FileNameProvider::class),
                 static::createStub(EventDispatcherInterface::class),
-                $orderRepository,
-                DocumentConfigLoaderFactory::create($documentTypeRegistry, static::createStub(SystemConfigService::class)),
-                static::createStub(TestOrderDocumentNumberGenerator::class),
             ),
             new DocumentDependencyResolver($rendererRegistry),
             new ReferencedDocumentResolver(

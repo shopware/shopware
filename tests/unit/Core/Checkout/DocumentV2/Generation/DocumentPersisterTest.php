@@ -23,15 +23,15 @@ use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
 use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
 use Shopware\Core\Checkout\DocumentV2\Provider\RenderData\DocumentMetaRenderData;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequest;
 use Shopware\Core\Checkout\DocumentV2\Struct\ReferencedDocument;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderResult;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
-use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\FileNameProvider;
+use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\Context;
@@ -40,9 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\DocumentConfigLoaderFactory;
 use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticRenderData;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -312,7 +310,7 @@ class DocumentPersisterTest extends TestCase
             $this->renderInput->order,
             [
                 'test' => new StaticRenderData(),
-                DocumentMetaProvider::KEY => $this->createMetaRenderData(legacyConfig: ['displayInCustomerAccount' => true]),
+                DocumentMetaProvider::KEY => $this->createMetaRenderData(displayInCustomerAccount: true),
             ],
         );
 
@@ -365,7 +363,29 @@ class DocumentPersisterTest extends TestCase
         );
     }
 
-    public function testPersistUploaded(): void
+    /**
+     * @return iterable<string, array{documentNumber: ?string, displayInCustomerAccount: bool, expectedConfig: array<string, mixed>}>
+     */
+    public static function persistUploadedProvider(): iterable
+    {
+        yield 'shown in the customer account' => [
+            'documentNumber' => '12345',
+            'displayInCustomerAccount' => true,
+            'expectedConfig' => ['documentNumber' => '12345', 'displayInCustomerAccount' => true],
+        ];
+
+        yield 'hidden and without a document number' => [
+            'documentNumber' => null,
+            'displayInCustomerAccount' => false,
+            'expectedConfig' => ['displayInCustomerAccount' => false],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $expectedConfig
+     */
+    #[DataProvider('persistUploadedProvider')]
+    public function testPersistUploaded(?string $documentNumber, bool $displayInCustomerAccount, array $expectedConfig): void
     {
         $documentTypeId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
@@ -373,6 +393,7 @@ class DocumentPersisterTest extends TestCase
         $orderVersionId = Uuid::randomHex();
 
         $documentRepository = StaticEntityRepository::of(DocumentCollection::class, [
+            ...($documentNumber === null ? [] : [[]]),
             static function (
                 Criteria $criteria,
                 Context $context,
@@ -400,25 +421,15 @@ class DocumentPersisterTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository) {
+            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId, $documentRepository, $documentNumber) {
                 static::assertSame($orderId, $event->orderId);
                 static::assertSame($orderVersionId, $event->orderVersionId);
                 static::assertSame($documentRepository->creates[0][0]['id'], $event->documentId);
                 static::assertSame(self::DOCUMENT_TYPE, $event->documentType);
-                static::assertSame('12345', $event->documentNumber);
+                static::assertSame($documentNumber ?? '', $event->documentNumber);
 
                 return $event;
             });
-
-        $order = new OrderEntity();
-        $order->setId($orderId);
-        $order->setSalesChannelId(Uuid::randomHex());
-        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [static function (Criteria $criteria, Context $context) use ($order, $orderVersionId): OrderCollection {
-            static::assertSame($orderVersionId, $context->getVersionId());
-            static::assertSame([], $criteria->getFields(), 'a test order needs its number and flag, so the full order is loaded');
-
-            return new OrderCollection([$order]);
-        }]);
 
         $persister = new DocumentPersister(
             $documentRepository,
@@ -428,19 +439,17 @@ class DocumentPersisterTest extends TestCase
             $this->createEmptyDocumentTypeRegistry(),
             static::createStub(FileNameProvider::class),
             $eventDispatcher,
-            $orderRepository,
-            DocumentConfigLoaderFactory::create($this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $document = $persister->persistUploaded(
-            self::DOCUMENT_TYPE,
-            $orderId,
-            $orderVersionId,
-            '12345',
-            self::FORMAT,
-            $mediaId,
+            $this->createUploadRequest(
+                orderId: $orderId,
+                orderVersionId: $orderVersionId,
+                documentNumber: $documentNumber,
+                mediaId: $mediaId,
+            ),
             null,
+            $displayInCustomerAccount,
             $this->context,
         );
 
@@ -449,59 +458,85 @@ class DocumentPersisterTest extends TestCase
         static::assertSame($orderId, $documentRepository->creates[0][0]['orderId']);
         static::assertSame($orderVersionId, $documentRepository->creates[0][0]['orderVersionId']);
         static::assertSame($documentTypeId, $documentRepository->creates[0][0]['documentTypeId']);
+        static::assertSame(self::DOCUMENT_TYPE, $documentRepository->creates[0][0]['typeName']);
         static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
         static::assertTrue($documentRepository->creates[0][0]['static']);
-        static::assertFalse($documentRepository->creates[0][0]['config']['displayInCustomerAccount']);
+        static::assertSame($expectedConfig, $documentRepository->creates[0][0]['config']);
 
         static::assertCount(1, $documentFileRepository->creates);
         static::assertSame(self::FORMAT, $documentFileRepository->creates[0][0]['documentFormat']);
         static::assertSame($mediaId, $documentFileRepository->creates[0][0]['mediaId']);
     }
 
-    #[DataProvider('uploadedDocumentNumberProvider')]
-    public function testPersistUploadedNumbersTheDocumentOfATestOrder(bool $isTest, string $givenNumber, ?string $expectedNumber): void
+    public function testPersistUploadedStoresTheFileInTheDocumentFolder(): void
     {
-        $order = new OrderEntity();
-        $order->setId(Uuid::randomHex());
-        $order->setSalesChannelId(Uuid::randomHex());
-        $order->setOrderNumber('10001');
-        $order->setIsTest($isTest);
+        $mediaId = Uuid::randomHex();
+        $file = new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10);
 
-        $documentRepository = StaticEntityRepository::of(DocumentCollection::class, [
-            static function (Criteria $criteria, Context $context, StaticEntityRepository $repository): DocumentCollection {
-                $document = new DocumentEntity();
-                $document->setId($repository->creates[0][0]['id']);
-                $document->setOrderId($repository->creates[0][0]['orderId']);
-                $document->setOrderVersionId($repository->creates[0][0]['orderVersionId']);
-                $document->setStatic(true);
+        $fileNameProvider = $this->createMock(FileNameProvider::class);
+        $fileNameProvider->expects($this->once())
+            ->method('provide')
+            ->with('12345', DocumentFormat::PDF->value, null, static::isInstanceOf(Context::class))
+            ->willReturn('12345_(1)');
 
-                return new DocumentCollection([$document]);
-            },
-        ], new DocumentDefinition());
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->once())
+            ->method('saveMediaFile')
+            ->with($file, '12345_(1)', static::isInstanceOf(Context::class), DocumentPersister::MEDIA_FOLDER)
+            ->willReturn($mediaId);
 
-        $persister = new DocumentPersister(
-            $documentRepository,
-            StaticEntityRepository::of(DocumentFileCollection::class, [new DocumentFileCollection([])], new DocumentFileDefinition()),
-            StaticEntityRepository::of(DocumentTypeCollection::class, [[Uuid::randomHex()]], new DocumentTypeDefinition()),
-            static::createStub(MediaService::class),
-            $this->createEmptyDocumentTypeRegistry(),
-            static::createStub(FileNameProvider::class),
-            static::createStub(EventDispatcherInterface::class),
-            new StaticEntityRepository([new OrderCollection([$order])]),
-            DocumentConfigLoaderFactory::create($this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
-            new TestOrderDocumentNumberGenerator(StaticEntityRepository::of(DocumentCollection::class, [new DocumentCollection()])),
+        [$persister, $documentRepository, $documentFileRepository] = $this->createPersister(
+            Uuid::randomHex(),
+            mediaService: $mediaService,
+            fileNameProvider: $fileNameProvider,
         );
 
-        $persister->persistUploaded(self::DOCUMENT_TYPE, $order->getId(), Uuid::randomHex(), $givenNumber, self::FORMAT, Uuid::randomHex(), null, $this->context);
+        $persister->persistUploaded($this->createUploadRequest(), $file, false, $this->context);
 
-        static::assertSame($expectedNumber, $documentRepository->creates[0][0]['config']['documentNumber'] ?? null);
+        static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
+        static::assertSame($mediaId, $documentFileRepository->creates[0][0]['mediaId']);
     }
 
-    public static function uploadedDocumentNumberProvider(): \Generator
+    /**
+     * @return iterable<string, array{existingDocumentIds: list<string>, file: ?MediaFile, exception: DocumentV2Exception}>
+     */
+    public static function persistUploadedRejectionProvider(): iterable
     {
-        yield 'a test order without a number gets a TEST number' => [true, '', 'TEST-10001'];
-        yield 'a number given for a test order wins' => [true, 'CUSTOM-1', 'CUSTOM-1'];
-        yield 'a live order without a number keeps none' => [false, '', null];
+        yield 'document number already exists' => [
+            'existingDocumentIds' => [Uuid::randomHex()],
+            'file' => new MediaFile('/tmp/upload', DocumentFormat::PDF->mimeType(), DocumentFormat::PDF->value, 10),
+            'exception' => DocumentV2Exception::documentNumberAlreadyExists('12345', self::DOCUMENT_TYPE),
+        ];
+
+        yield 'neither media id nor file' => [
+            'existingDocumentIds' => [],
+            'file' => null,
+            'exception' => DocumentV2Exception::invalidRequestParameter('mediaId'),
+        ];
+    }
+
+    /**
+     * @param list<string> $existingDocumentIds
+     */
+    #[DataProvider('persistUploadedRejectionProvider')]
+    public function testPersistUploadedRejectsBeforeStoringAnything(array $existingDocumentIds, ?MediaFile $file, DocumentV2Exception $exception): void
+    {
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->never())->method('saveMediaFile');
+
+        [$persister, $documentRepository] = $this->createPersister(
+            Uuid::randomHex(),
+            existingDocumentIds: $existingDocumentIds,
+            mediaService: $mediaService,
+        );
+
+        $this->expectExceptionObject($exception);
+
+        try {
+            $persister->persistUploaded($this->createUploadRequest(), $file, false, $this->context);
+        } finally {
+            static::assertSame([], $documentRepository->creates);
+        }
     }
 
     #[DataProvider('persistExceptionProvider')]
@@ -625,9 +660,6 @@ class DocumentPersisterTest extends TestCase
             $this->createEmptyDocumentTypeRegistry(),
             static::createStub(FileNameProvider::class),
             static::createStub(EventDispatcherInterface::class),
-            new StaticEntityRepository([new OrderCollection()]),
-            DocumentConfigLoaderFactory::create($this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $persister->persist(
@@ -717,25 +749,36 @@ class DocumentPersisterTest extends TestCase
                 $documentTypeRegistry,
                 $fileNameProvider,
                 $eventDispatcher ?? static::createStub(EventDispatcherInterface::class),
-                new StaticEntityRepository([new OrderCollection()]),
-                DocumentConfigLoaderFactory::create($documentTypeRegistry, static::createStub(SystemConfigService::class)),
-                static::createStub(TestOrderDocumentNumberGenerator::class),
             ),
             $documentRepository,
             $documentFileRepository,
         ];
     }
 
-    /**
-     * @param array<string, mixed> $legacyConfig
-     */
-    private function createMetaRenderData(array $legacyConfig = []): DocumentMetaRenderData
+    private function createUploadRequest(
+        ?string $orderId = null,
+        ?string $orderVersionId = null,
+        ?string $documentNumber = '12345',
+        ?string $mediaId = null,
+    ): DocumentUploadRequest {
+        return new DocumentUploadRequest(
+            orderId: $orderId ?? Uuid::randomHex(),
+            orderVersionId: $orderVersionId ?? Uuid::randomHex(),
+            documentType: self::DOCUMENT_TYPE,
+            format: self::FORMAT,
+            documentNumber: $documentNumber,
+            mediaId: $mediaId,
+        );
+    }
+
+    private function createMetaRenderData(bool $displayInCustomerAccount = false): DocumentMetaRenderData
     {
         return new DocumentMetaRenderData(
             config: new DocumentConfig(
                 pageSize: 'a4',
                 pageOrientation: 'portrait',
                 itemsPerPage: 10,
+                displayInCustomerAccount: $displayInCustomerAccount,
             ),
             company: new DocumentCompanyInfo(
                 'Example',
@@ -748,7 +791,6 @@ class DocumentPersisterTest extends TestCase
             documentDate: '2024-01-01 00:00:00',
             documentNumber: '12345',
             documentComment: null,
-            legacyConfig: $legacyConfig,
         );
     }
 

@@ -103,14 +103,14 @@ class ToolSearch
     private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, ?ToolSearchEntities $entities): array
     {
         $nameLower = mb_strtolower($tool->name);
-        $nameWords = $this->words($tool->name, true);
+        $nameWords = $this->words($tool->name, splitCamelCase: true);
         $description = $tool->description ?? '';
         $descriptionLower = mb_strtolower($description);
         [$lead, $rest] = $this->splitLead($description);
         $leadWords = array_flip([...$this->words($tool->title ?? ''), ...$this->words($lead)]);
         $restWords = array_flip($this->words($rest));
         $propertyNames = $this->inputPropertyNames($tool->inputSchema);
-        $propertyWords = array_flip($this->words(implode(' ', $propertyNames), true));
+        $propertyWords = array_flip($this->words(implode(' ', $propertyNames), splitCamelCase: true));
 
         $score = 0.0;
         $matches = [];
@@ -261,10 +261,12 @@ class ToolSearch
                     continue;
                 }
 
-                for ($end = $start + $length; $start < $end; ++$start) {
-                    $entities[$start] = $name;
+                for ($position = $start; $position < $start + $length; ++$position) {
+                    $entities[$position] = $name;
                 }
-                --$start;
+
+                // Continue after the matched words.
+                $start += $length - 1;
 
                 break;
             }
@@ -289,14 +291,14 @@ class ToolSearch
     }
 
     /**
-     * The words of a text, lowercased and singular. A camelCase name is split into its words when `$name` is set;
+     * The words of a text, lowercased and singular. A camelCase name is split into its words with `$splitCamelCase`;
      * in a description it is a field name, such as `orderCount` of a result, and not a word of the text.
      *
      * @return list<string>
      */
-    private function words(string $text, bool $name = false): array
+    private function words(string $text, bool $splitCamelCase = false): array
     {
-        if ($name) {
+        if ($splitCamelCase) {
             $text = preg_replace('/(?<=\p{Ll}|\d)(?=\p{Lu})/u', ' ', $text) ?? $text;
         }
 

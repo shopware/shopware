@@ -239,6 +239,16 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+"count products" now finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account".
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
+
 ## API
 
 ### Payment change of orders with payment-bound promotions

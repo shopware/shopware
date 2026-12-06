@@ -8,7 +8,11 @@ use Mcp\Schema\Tool;
 use Mcp\Server\Stateless\RequestMeta;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
@@ -94,6 +98,51 @@ class ToolSearchToolTest extends TestCase
 
         static::assertSame([], $data->data);
         static::assertSame(2, $data->meta['totalCandidates']);
+    }
+
+    public function testResultNamesTheEntityOfTheQueryForAnEntityTool(): void
+    {
+        $data = $this->entityAwareTool(['product:read'])('count products', 20);
+
+        static::assertIsArray($data->data);
+        $match = $data->data[0]['tool'];
+        static::assertInstanceOf(Tool::class, $match);
+        static::assertSame('shopware-entity-aggregate', $match->name);
+        static::assertSame('product', $data->data[0]['entity']);
+    }
+
+    public function testResultNamesNoEntityTheCallerMayNotRead(): void
+    {
+        $data = $this->entityAwareTool([])('count products', 20);
+
+        static::assertIsArray($data->data);
+        static::assertNotSame([], $data->data);
+        foreach ($data->data as $entry) {
+            static::assertArrayNotHasKey('entity', $entry);
+        }
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private function entityAwareTool(array $permissions): ToolSearchTool
+    {
+        $registry = new Registry();
+        $registry->registerTool(self::tool('shopware-entity-aggregate', 'The correct tool for count, sum and average questions.'), 'Acme\\AggregateTool');
+        $registry->registerTool(self::tool('acme-product-report', 'Reports the count of products sold.'), 'Acme\\ReportTool');
+
+        $definitions = static::createStub(DefinitionInstanceRegistry::class);
+        $definitions->method('has')->willReturnCallback(static fn (string $entity): bool => $entity === 'product');
+
+        $source = new AdminApiSource(null);
+        $source->setPermissions($permissions);
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn(new Context($source));
+
+        return new ToolSearchTool($registry, new ToolSearch(), null, null, null, $definitions, $contextProvider, [
+            'shopware-entity-aggregate' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read']],
+            'acme-product-report' => ['static' => ['order:read'], 'entityParam' => null, 'operations' => []],
+        ]);
     }
 
     private function toolsetRegistry(): McpToolsetRegistry

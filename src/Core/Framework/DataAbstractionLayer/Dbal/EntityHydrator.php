@@ -322,8 +322,7 @@ class EntityHydrator
      */
     protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields = []): void
     {
-        $languageIndex = \count($context->getLanguageIdChain()) - 1;
-        $translationRoot = $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
+        $translationRoot = EntityDefinitionQueryHelper::getTranslationRoot($root, $context);
 
         $translatedFields = $this->getTranslatedFields($definition, $fields);
 
@@ -461,10 +460,6 @@ class EntityHydrator
             $values = [];
             foreach ($chain as $accessor) {
                 $values[] = self::value($row, $accessor, $propertyName);
-            }
-
-            if ($values === []) {
-                return;
             }
 
             /**

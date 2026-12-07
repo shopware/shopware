@@ -25,12 +25,12 @@ return static function (RoutingConfigurator $routes): void {
     ];
 
     $routes->add('administration.index', $adminPath)
-        ->controller([AdministrationController::class, 'index'])
+        ->controller(AdministrationController::class . '::index')
         ->defaults($defaults)
         ->methods([Request::METHOD_GET]);
 
     $routes->add('administration.plugin.index', $adminPath . '/{pluginName}/index.html')
-        ->controller([AdministrationController::class, 'pluginIndex'])
+        ->controller(AdministrationController::class . '::pluginIndex')
         ->defaults($defaults)
         ->methods([Request::METHOD_GET]);
 };

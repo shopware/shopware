@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -56,26 +57,19 @@ class LineItemWithQuantityRuleTest extends TestCase
 
     public function testValidateWithMissingParameters(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/id' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/quantity' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new LineItemWithQuantityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(3, $exceptions);
-            static::assertSame('/0/value/id', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-
-            static::assertSame('/0/value/quantity', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[2]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[2]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithInvalidTypeId(): void
@@ -126,8 +120,9 @@ class LineItemWithQuantityRuleTest extends TestCase
 
     public function testValidateWithStringQuantity(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/quantity' => Type::INVALID_TYPE_ERROR],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new LineItemWithQuantityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -137,14 +132,8 @@ class LineItemWithQuantityRuleTest extends TestCase
                         'operator' => Rule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/quantity', $exceptions[0]['source']['pointer']);
-            static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testAvailableOperators(): void
@@ -216,8 +205,9 @@ class LineItemWithQuantityRuleTest extends TestCase
 
     public function testValidateWithInvalidOperator(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/operator' => Choice::NO_SUCH_CHOICE_ERROR],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new LineItemWithQuantityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -227,14 +217,8 @@ class LineItemWithQuantityRuleTest extends TestCase
                         'operator' => 'Invalid',
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(Choice::NO_SUCH_CHOICE_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testIfRuleIsConsistent(): void

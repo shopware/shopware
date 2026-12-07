@@ -4,15 +4,16 @@ namespace Shopware\Tests\Integration\Core\Checkout\Shipping;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @phpstan-type DeliveryTimeData array{id: string, name: string, min: int, max: int, unit: string}
@@ -137,15 +138,10 @@ class ShippingMethodRepositoryTest extends TestCase
 
         unset($shippingMethod[0]['name']);
 
-        try {
-            $this->shippingRepository->create($shippingMethod, $defaultContext);
-
-            static::fail('The type should always be required!');
-        } catch (WriteException $e) {
-            $constraintViolation = $e->getExceptions()[0];
-            static::assertInstanceOf(WriteConstraintViolationException::class, $constraintViolation);
-            static::assertSame('/name', $constraintViolation->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
+            fn () => $this->shippingRepository->create($shippingMethod, $defaultContext)
+        );
     }
 
     public function testSearchWithoutEntriesWillBeEmpty(): void

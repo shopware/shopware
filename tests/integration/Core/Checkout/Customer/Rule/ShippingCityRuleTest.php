@@ -10,11 +10,11 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
@@ -49,29 +49,25 @@ class ShippingCityRuleTest extends TestCase
 
     public function testValidationWithMissingCityName(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/cityName' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingCityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/cityName', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidationWithEmptyCityName(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/cityName' => NotBlank::IS_BLANK_ERROR],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingCityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -80,20 +76,15 @@ class ShippingCityRuleTest extends TestCase
                         'operator' => ShippingCityRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/cityName', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithInvalidCityNameType(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/cityName' => Type::INVALID_TYPE_ERROR],
+            fn () => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingCityRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -102,14 +93,8 @@ class ShippingCityRuleTest extends TestCase
                         'operator' => ShippingCityRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/cityName', $exceptions[0]['source']['pointer']);
-            static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testIfRuleIsConsistent(): void

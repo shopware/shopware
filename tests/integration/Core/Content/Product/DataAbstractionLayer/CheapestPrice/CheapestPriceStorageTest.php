@@ -11,6 +11,7 @@ use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -71,8 +72,9 @@ class CheapestPriceStorageTest extends TestCase
         $price = $loaded->get('cheapestPrice');
         static::assertSame($this->serializePrice($expected), $price === null ? null : serialize($price));
 
-        // Selecting only this field must apply the same storage choice without parent inheritance.
+        // A parent join needed by a filter must not enable inheritance for a partial read.
         $context->setConsiderInheritance(false);
+        $criteria->addFilter(new EqualsFilter('parent.productNumber', $product['productNumber']));
         $criteria->addFields(['id', 'cheapestPrice']);
         $loaded = static::getContainer()->get(EntityReaderInterface::class)->read(
             static::getContainer()->get(SalesChannelProductDefinition::class),
@@ -82,6 +84,36 @@ class CheapestPriceStorageTest extends TestCase
         static::assertNotNull($loaded);
         $price = $loaded->get('cheapestPrice');
         static::assertSame($this->serializePrice($childLegacy ?? $childBlob), $price === null ? null : serialize($price));
+    }
+
+    public function testPreservesSerializedBytesWhenTextResultsAreConverted(): void
+    {
+        if (Feature::has('v6.9.0.0')) {
+            Feature::skipTestIfActive('v6.9.0.0', $this);
+        }
+
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('product.repository')->create([(new ProductBuilder($ids, 'product'))->price(100)->build()], $context);
+        $payload = $this->serializePrice('Größe 🐘');
+        $connection = static::getContainer()->get(Connection::class);
+        $connection->update('product', ['cheapest_price' => $payload, 'cheapest_price_blob' => null], ['id' => $ids->getBytes('product')]);
+        $charset = $connection->fetchOne('SELECT @@character_set_results');
+        $criteria = (new Criteria([$ids->get('product')]))->addFields(['id', 'cheapestPrice']);
+
+        try {
+            $connection->executeStatement('SET character_set_results = latin1');
+            $loaded = static::getContainer()->get(EntityReaderInterface::class)->read(
+                static::getContainer()->get(SalesChannelProductDefinition::class),
+                $criteria,
+                $context,
+            )->first();
+
+            static::assertNotNull($loaded);
+            static::assertSame($payload, serialize($loaded->get('cheapestPrice')));
+        } finally {
+            $connection->executeStatement('SET character_set_results = ?', [$charset]);
+        }
     }
 
     public function testPrefersLegacyUntilTheBlobOnlyCutover(): void

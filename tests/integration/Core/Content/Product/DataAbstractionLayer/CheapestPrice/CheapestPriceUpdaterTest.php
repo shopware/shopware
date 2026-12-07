@@ -25,6 +25,39 @@ class CheapestPriceUpdaterTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
+    public function testUnchangedPricesStillMigrateStorage(): void
+    {
+        if (Feature::has('v6.9.0.0')) {
+            Feature::skipTestIfActive('v6.9.0.0', $this);
+        }
+
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $product = (new ProductBuilder($ids, 'unchanged'))->price(100)->build();
+        static::getContainer()->get('product.repository')->create([$product], $context);
+        $connection = static::getContainer()->get(Connection::class);
+        $key = ['id' => $ids->getBytes('unchanged')];
+        $blob = $connection->fetchOne('SELECT cheapest_price_blob FROM product WHERE id = :id', $key);
+        static::assertIsString($blob);
+
+        // A pre-upgrade row has the same price, but still needs a storage migration.
+        $connection->update('product', ['cheapest_price' => $blob, 'cheapest_price_blob' => null], $key);
+        static::getContainer()->get(CheapestPriceUpdater::class)->update([$product['id']], $context);
+
+        $row = $connection->fetchAssociative('SELECT cheapest_price, cheapest_price_blob FROM product WHERE id = :id', $key);
+        static::assertIsArray($row);
+        static::assertSame($blob, $row['cheapest_price_blob']);
+        static::assertSame(Feature::isActive('v6.8.0.0') ? null : $blob, $row['cheapest_price']);
+
+        // A dual-written 6.7 row also needs clearing when its price is unchanged in 6.8.
+        $connection->update('product', ['cheapest_price' => $blob], $key);
+        static::getContainer()->get(CheapestPriceUpdater::class)->update([$product['id']], $context);
+        static::assertSame(
+            Feature::isActive('v6.8.0.0') ? null : $blob,
+            $connection->fetchOne('SELECT cheapest_price FROM product WHERE id = :id', $key)
+        );
+    }
+
     public function testLegacyWritesStopOnlyAtTheMajorCutover(): void
     {
         $blobOnly = Feature::has('v6.9.0.0') && Feature::isActive('v6.9.0.0');

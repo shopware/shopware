@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -17,8 +18,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\AsArray;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\LegacyStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -71,7 +72,8 @@ class EntityReader implements EntityReaderInterface
         private readonly SqlQueryParser $parser,
         private readonly CriteriaQueryBuilder $criteriaQueryBuilder,
         private readonly LoggerInterface $logger,
-        private readonly CriteriaFieldsResolver $criteriaFieldsResolver
+        private readonly CriteriaFieldsResolver $criteriaFieldsResolver,
+        private readonly ?ContainerInterface $projections = null,
     ) {
     }
 
@@ -252,6 +254,19 @@ class EntityReader implements EntityReaderInterface
                 continue;
             }
 
+            $projected = $field->getFlag(Projected::class);
+            if ($projected !== null) {
+                $projection = $this->projections?->has($projected->serviceId)
+                    ? $this->projections->get($projected->serviceId)
+                    : null;
+                if (!$projection instanceof Projection) {
+                    throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
+                }
+                $projection->project($criteria, $definition, $field, $root, $query, $context);
+
+                continue;
+            }
+
             // translated fields are handled after loop all together
             if ($field instanceof TranslatedField) {
                 $this->queryHelper->resolveField($field, $definition, $root, $query, $context);
@@ -343,10 +358,12 @@ class EntityReader implements EntityReaderInterface
                 $parentAlias = $root . '.' . $parentAssociation->getPropertyName();
 
                 // contains the field accessor for the child value (eg. `product.name`.`name`)
-                $childAccessor = $this->buildStorageAccessor($root, $field);
+                $childAccessor = EntityDefinitionQueryHelper::escape($root) . '.'
+                    . EntityDefinitionQueryHelper::escape($field->getStorageName());
 
                 // contains the field accessor for the parent value (eg. `product.parent`.`name`)
-                $parentAccessor = $this->buildStorageAccessor($parentAlias, $field);
+                $parentAccessor = EntityDefinitionQueryHelper::escape($parentAlias) . '.'
+                    . EntityDefinitionQueryHelper::escape($field->getStorageName());
 
                 // contains the alias for the resolved field (eg. `product.name`)
                 $fieldAlias = EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName());
@@ -365,7 +382,8 @@ class EntityReader implements EntityReaderInterface
             // all other StorageAware fields are stored inside the main entity
             if ($field instanceof StorageAware) {
                 $query->addSelect(
-                    $this->buildStorageAccessor($root, $field) . ' as '
+                    EntityDefinitionQueryHelper::escape($root) . '.'
+                    . EntityDefinitionQueryHelper::escape($field->getStorageName()) . ' as '
                     . EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName())
                 );
             }
@@ -381,18 +399,6 @@ class EntityReader implements EntityReaderInterface
                 $excludedFields,
             );
         }
-    }
-
-    private function buildStorageAccessor(string $root, Field&StorageAware $field): string
-    {
-        $root = EntityDefinitionQueryHelper::escape($root);
-        $accessor = $root . '.' . EntityDefinitionQueryHelper::escape($field->getStorageName());
-        $legacy = $field->getFlag(LegacyStorage::class);
-        if ($legacy === null) {
-            return $accessor;
-        }
-
-        return \sprintf('COALESCE(CAST(%s.%s AS BINARY), %s)', $root, EntityDefinitionQueryHelper::escape($legacy->getStorageName()), $accessor);
     }
 
     /**
@@ -1005,6 +1011,12 @@ class EntityReader implements EntityReaderInterface
             $orderBy = ' ORDER BY ' . implode(', ', $parts);
             $query->resetOrderBy();
         }
+
+        $limitQuery = null;
+        if ($fieldCriteria->getLimit() !== null) {
+            $limitQuery = $this->buildManyToManyLimitQuery(clone $query, $root, $localColumn, $referenceColumn, $parts);
+        }
+
         // order by is handled in group_concat
         // Order of IDs in criteria will determine result order, when no order by is given
         $fieldCriteria->resetSorting();
@@ -1016,9 +1028,7 @@ class EntityReader implements EntityReaderInterface
 
         $query->addGroupBy($root . '.' . $localColumn);
 
-        if ($fieldCriteria->getLimit() !== null) {
-            $limitQuery = $this->buildManyToManyLimitQuery($association);
-
+        if ($limitQuery !== null) {
             $params = [
                 '#source_column#' => EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn()),
                 '#reference_column#' => EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn()),
@@ -1037,8 +1047,6 @@ class EntityReader implements EntityReaderInterface
                 )
             );
             $query->setParameter('limit', $fieldCriteria->getLimit());
-
-            $this->connection->executeStatement('SET @n = 0, @c = null');
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();
@@ -1281,32 +1289,37 @@ class EntityReader implements EntityReaderInterface
         return $grouped;
     }
 
-    private function buildManyToManyLimitQuery(ManyToManyAssociationField $association): QueryBuilder
-    {
-        $table = EntityDefinitionQueryHelper::escape($association->getMappingDefinition()->getEntityName());
+    /**
+     * @param array<string> $orderByParts
+     */
+    private function buildManyToManyLimitQuery(
+        QueryBuilder $query,
+        string $table,
+        string $sourceColumn,
+        string $referenceColumn,
+        array $orderByParts
+    ): QueryBuilder {
+        $sourceAccessor = $table . '.' . $sourceColumn;
+        $referenceAccessor = $table . '.' . $referenceColumn;
 
-        $sourceColumn = EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn());
-        $referenceColumn = EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn());
+        $windowOrderBy = implode(', ', [...$orderByParts, $referenceAccessor]);
 
-        $params = [
-            '#table#' => $table,
-            '#source_column#' => $sourceColumn,
-        ];
-
-        $query = new QueryBuilder($this->connection);
         $query->select(
-            str_replace(
-                array_keys($params),
-                array_values($params),
-                '@n:=IF(@c=#table#.#source_column#, @n+1, IF(@c:=#table#.#source_column#,1,1)) as id_count'
-            ),
-            $table . '.' . $referenceColumn,
-            $table . '.' . $sourceColumn,
+            "ROW_NUMBER() OVER (PARTITION BY {$sourceAccessor} ORDER BY {$windowOrderBy}) as position",
+            $referenceAccessor,
+            $sourceAccessor,
         );
-        $query->from($table, $table);
-        $query->orderBy($table . '.' . $sourceColumn);
 
-        return $query;
+        $limitQuery = new QueryBuilder($this->connection);
+        $limitQuery->select(
+            "ROW_NUMBER() OVER (PARTITION BY ranked.{$sourceColumn} ORDER BY MIN(ranked.position)) as id_count",
+            'ranked.' . $referenceColumn,
+            'ranked.' . $sourceColumn,
+        );
+        $limitQuery->from('(' . $query . ')', 'ranked');
+        $limitQuery->groupBy('ranked.' . $sourceColumn, 'ranked.' . $referenceColumn);
+
+        return $limitQuery;
     }
 
     private function buildOneToManyPropertyAccessor(EntityDefinition $definition, OneToManyAssociationField $association): string

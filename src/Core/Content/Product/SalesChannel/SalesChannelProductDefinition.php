@@ -5,12 +5,13 @@ namespace Shopware\Core\Content\Product\SalesChannel;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceField;
+use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceReadProjection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiCriteriaAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\LegacyStorage;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Since;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -102,7 +103,7 @@ class SalesChannelProductDefinition extends ProductDefinition implements SalesCh
         $cheapestPrice = new CheapestPriceField('cheapest_price_blob', 'cheapestPrice');
         // @deprecated tag:v6.9.0 - A non-null legacy value remains authoritative until a 6.8 indexing write clears it.
         if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
-            $cheapestPrice->addFlags(new LegacyStorage('cheapest_price'));
+            $cheapestPrice->addFlags(new Projected(CheapestPriceReadProjection::class));
         }
         $fields->add($cheapestPrice->addFlags(new WriteProtected(), new Inherited(), new ApiCriteriaAware()));
         $fields->add(

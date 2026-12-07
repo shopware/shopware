@@ -9,9 +9,10 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPri
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -43,21 +44,15 @@ class CheapestPriceUpdater
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
-        $priceAssignment = 'cheapest_price_blob = :price';
-        // @deprecated tag:v6.9.0 - Remove the legacy column assignment after the remaining data is migrated.
+        $storageCondition = 'cheapest_price_blob IS NOT NULL';
+        // @deprecated tag:v6.9.0 - Only skip unchanged payloads when their legacy storage is already migrated.
         if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
-            $priceAssignment .= Feature::isActive('v6.8.0.0') ? ', cheapest_price = NULL' : ', cheapest_price = :price';
+            $storageCondition .= Feature::isActive('v6.8.0.0')
+                ? ' AND cheapest_price IS NULL'
+                : ' AND CAST(cheapest_price AS BINARY) = cheapest_price_blob';
         }
 
-        $cheapestPrice = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET ' . $priceAssignment . ' WHERE id = :id AND version_id = :version')
-        );
-
-        $accessorQuery = new RetryableQuery(
-            $this->connection,
-            $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
-        );
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product');
 
         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
@@ -78,14 +73,32 @@ class CheapestPriceUpdater
 
         $variantIdsUpdated = [];
 
+        $parentAccessors = $this->connection->fetchAllKeyValue(
+            'SELECT id, cheapest_price_accessor FROM product WHERE id IN (:ids) AND version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList($parentIds), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        $existingContainerHashes = $this->connection->fetchAllKeyValue(
+            'SELECT id, SHA2(cheapest_price_blob, 256) FROM product WHERE id IN (:ids) AND version_id = :version AND ' . $storageCondition,
+            ['ids' => Uuid::fromHexToBytesList($parentIds), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
         foreach ($all as $productId => $prices) {
             $container = new CheapestPriceContainer($prices);
+            $serializedContainer = serialize($container);
 
-            $cheapestPrice->execute([
-                'price' => serialize($container),
-                'id' => Uuid::fromHexToBytes($productId),
-                'version' => $versionId,
-            ]);
+            // The accessors below are still checked one by one, so a variant whose accessor got out
+            // of sync is repaired even when the container itself did not change.
+            if (($existingContainerHashes[Uuid::fromHexToBytes($productId)] ?? null) !== Hasher::hash($serializedContainer, 'sha256')) {
+                $values = ['cheapest_price_blob' => $serializedContainer];
+                // @deprecated tag:v6.9.0 - Remove the legacy column assignment after the remaining data is migrated.
+                if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+                    $values['cheapest_price'] = Feature::isActive('v6.8.0.0') ? null : $serializedContainer;
+                }
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), $values);
+            }
 
             $variantIds = $container->getVariantIds();
 
@@ -95,10 +108,15 @@ class CheapestPriceUpdater
 
             $existingAccessors = $existingAccessorsByParent[$productId] ?? [];
 
-            foreach ($container->getVariantIds() as $variantId) {
+            foreach ($variantIds as $variantId) {
                 $accessor = Json::encode($this->buildAccessor($container, $variantId));
+                $binaryVariantId = Uuid::fromHexToBytes($variantId);
 
-                if (($existingAccessors[Uuid::fromHexToBytes($variantId)] ?? null) === $accessor) {
+                if (($existingAccessors[$binaryVariantId] ?? null) === $accessor) {
+                    continue;
+                }
+
+                if (($parentAccessors[$binaryVariantId] ?? null) === $accessor) {
                     continue;
                 }
 
@@ -106,13 +124,11 @@ class CheapestPriceUpdater
                     $variantIdsUpdated[] = $variantId;
                 }
 
-                $accessorQuery->execute([
-                    'accessor' => $accessor,
-                    'id' => Uuid::fromHexToBytes($variantId),
-                    'version' => $versionId,
-                ]);
+                $updateQueue->addUpdate(Uuid::fromHexToBytes($variantId), ['cheapest_price_accessor' => $accessor]);
             }
         }
+
+        $updateQueue->execute(['version_id' => $versionId]);
 
         if ($variantIdsUpdated !== []) {
             $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url']));

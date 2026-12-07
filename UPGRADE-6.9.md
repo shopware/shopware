@@ -16,6 +16,10 @@ Keep storefront traffic stopped until `system:update:finish` completes and the r
 The destructive migration completes any pending normal copy before dropping the legacy column, so a failed copy retains its source for retry.
 When the normal migration was already recorded as complete, the destructive step only removes the unused legacy column and preserves newer blob values.
 The default safe migration mode retains the unused legacy column for later removal.
+## Drain legacy media indexing iterations before upgrading
+
+Shopware 6.8 workers acknowledged pending `media.indexer` iteration messages from 6.7 after the service was removed.
+Drain those messages before upgrading to 6.9, when workers report the missing indexer.
 
 ## Document generation v1 removed
 

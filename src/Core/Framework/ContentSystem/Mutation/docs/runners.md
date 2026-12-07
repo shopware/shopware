@@ -35,6 +35,8 @@ A deadlock with a writer of another layout retries the whole transaction, deriva
 The derivation loads the layout by id (`ContentSystemException::contentLayoutNotFound`, 404, if absent) and runs the pipeline against the live tree, its `root_source` and the resolved root context.
 `edit()` writes the result as the new live revision through the DAL, which runs the full write gate and rejects a resolvability-breaking edit, and answers the new live revision id and the tree the write boundary stored.
 `mutate()` diagnoses that stored tree, so a type default the boundary seeded is in the response, and returns a `LiveMutationResult` with the `MutationResult` and the new `liveRevisionId`.
+After the lock transaction returns, `LayoutRevisionService` invalidates the layout's cache tag again, as it does after every write and publish.
+The DAL write invalidated it inside the transaction, so a storefront request before the commit could cache the old tree again.
 
 A mutation may declare a write privilege through `LayoutMutation::writePrivilege()`. Only `Op/TranslateElement` does
 (`content_layout:translate`). `mutate()` and `mutateDraft()` throw `ContentSystemException::missingPrivileges` (`403`) when

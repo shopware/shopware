@@ -64,7 +64,7 @@
                 "tags": ["Content System"],
                 "summary": "Write the element trees of stored layouts",
                 "operationId": "contentSystemLayoutWrite",
-                "description": "The only way for an API client to write the `layout` field of a stored layout: the entity API (CRUD and Sync) rejects it as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
+                "description": "The only route that accepts a caller-supplied tree for the `layout` field of a stored layout: the entity API (CRUD and Sync) rejects it as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -94,12 +94,12 @@
                                                 },
                                                 "layout": {
                                                     "type": "array",
-                                                    "description": "The new element tree.",
+                                                    "description": "The new element tree. An empty tree is rejected with `400`.",
                                                     "items": { "$ref": "#/components/schemas/StoredContentElement" }
                                                 },
                                                 "fields": {
                                                     "type": "object",
-                                                    "description": "The layout's own scalar fields written with the tree: `name`, `version` and, on create, `rootSource`. Any other key, an association included, is rejected with `400`.",
+                                                    "description": "The layout's own scalar fields written with the tree: `name`, `version` and, on create, `rootSource`. A row that creates a layout must carry all three. Any other key, an association included, is rejected with `400`.",
                                                     "additionalProperties": false,
                                                     "properties": {
                                                         "name": { "type": "string" },
@@ -133,8 +133,8 @@
                                             {
                                                 "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
                                                 "expectedHeadRevisionId": null,
-                                                "layout": [],
-                                                "fields": { "name": "Landing page", "rootSource": "product" }
+                                                "layout": [{ "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "Sw:Content:Text" }],
+                                                "fields": { "name": "Landing page", "version": "1.0.0", "rootSource": "product" }
                                             }
                                         ]
                                     }

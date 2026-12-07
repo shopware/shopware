@@ -23,8 +23,8 @@ function listener(eventName) {
     return Shopware.on.mock.calls.find(([name]) => name === eventName)[1];
 }
 
-function requestedParams(fetchListing) {
-    const [url] = fetchListing.mock.calls[0];
+function requestedParams(fetchMock) {
+    const [url] = fetchMock.mock.calls[0];
 
     return Object.fromEntries(url.searchParams);
 }
@@ -36,15 +36,15 @@ function interceptPreLoad(interceptor) {
 }
 
 describe('Sw:Product:Listing', () => {
-    let fetchListing;
+    let fetchMock;
     let pushState;
 
     beforeEach(() => {
         vi.clearAllMocks();
         window.location.search = '?order=name-asc';
         pushState = vi.spyOn(window.history, 'pushState');
-        fetchListing = vi.fn().mockResolvedValue({ text: async () => freshListing });
-        vi.stubGlobal('fetch', fetchListing);
+        fetchMock = vi.fn().mockResolvedValue({ text: async () => freshListing });
+        vi.stubGlobal('fetch', fetchMock);
     });
 
     afterEach(() => {
@@ -64,13 +64,13 @@ describe('Sw:Product:Listing', () => {
 
         listener(eventName)({ elementId: 'other-listing', ...payload });
 
-        expect(fetchListing).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
         expect(pushState).not.toHaveBeenCalled();
 
         listener(eventName)({ elementId: 'listing', ...payload });
 
-        await vi.waitFor(() => expect(fetchListing).toHaveBeenCalledOnce());
-        expect(requestedParams(fetchListing)).toEqual({ elementId: 'listing', order: 'name-asc', ...expectedParams });
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        expect(requestedParams(fetchMock)).toEqual({ elementId: 'listing', order: 'name-asc', ...expectedParams });
     });
 
     it('reloads for the filters of the page, which carry no element id', async () => {
@@ -78,8 +78,8 @@ describe('Sw:Product:Listing', () => {
 
         listener('Filter:Change')({ paramName: 'manufacturer', value: 'acme' });
 
-        await vi.waitFor(() => expect(fetchListing).toHaveBeenCalledOnce());
-        expect(requestedParams(fetchListing)).toEqual({ elementId: 'listing', order: 'name-asc', manufacturer: 'acme', p: '1' });
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        expect(requestedParams(fetchMock)).toEqual({ elementId: 'listing', order: 'name-asc', manufacturer: 'acme', p: '1' });
     });
 
     it('sends the parameters an interceptor adds, without writing them to the browser history', async () => {
@@ -92,9 +92,9 @@ describe('Sw:Product:Listing', () => {
 
         listener('Pagination:Change')({ elementId: 'listing', page: 2 });
 
-        await vi.waitFor(() => expect(fetchListing).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
         expect(Shopware.emitCancelableInterception).toHaveBeenCalledWith('Listing:PreLoad', expect.objectContaining({ elementId: 'listing' }));
-        expect(requestedParams(fetchListing)).toEqual({ elementId: 'listing', order: 'name-asc', p: '2', campaign: 'winter' });
+        expect(requestedParams(fetchMock)).toEqual({ elementId: 'listing', order: 'name-asc', p: '2', campaign: 'winter' });
         expect(pushState.mock.calls[0][2]).not.toContain('campaign');
     });
 
@@ -102,9 +102,9 @@ describe('Sw:Product:Listing', () => {
         const listing = createListing();
         interceptPreLoad((data) => ({ ...data, cancel: true }));
 
-        await listing.load();
+        await listing.fetchListing();
 
-        expect(fetchListing).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
         expect(listing.el.classList.contains('is--loading')).toBe(false);
     });
 
@@ -119,22 +119,22 @@ describe('Sw:Product:Listing', () => {
             return data;
         });
 
-        const loading = listing.load();
+        const loading = listing.fetchListing();
         await Promise.resolve();
 
-        expect(fetchListing).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
         expect(listing.el.classList.contains('is--loading')).toBe(true);
 
         finishTask();
         await loading;
 
-        expect(fetchListing).toHaveBeenCalledOnce();
+        expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it('reports the loaded listing with its new element', async () => {
         const listing = createListing();
 
-        await listing.load();
+        await listing.fetchListing();
 
         const fresh = document.querySelector('[data-element-id="listing"]');
         expect(fresh.querySelector('.fresh')).not.toBeNull();
@@ -147,10 +147,10 @@ describe('Sw:Product:Listing', () => {
 
     it('drops its loading state when the request fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        fetchListing.mockRejectedValueOnce(new Error('offline'));
+        fetchMock.mockRejectedValueOnce(new Error('offline'));
         const listing = createListing();
 
-        await listing.load();
+        await listing.fetchListing();
 
         expect(listing.el.isConnected).toBe(true);
         expect(listing.el.classList.contains('is--loading')).toBe(false);

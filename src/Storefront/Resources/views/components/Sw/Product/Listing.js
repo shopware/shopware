@@ -18,7 +18,7 @@ export default class ProductListing extends ShopwareComponent {
         this.activeParams = {};
 
         this.domParser = new DOMParser();
-        this.debouncedLoad = this.debounce(this.load.bind(this), 200);
+        this.debouncedLoad = this.debounce(this.fetchListing.bind(this), 200);
 
         this.onFilterChange = this.handleFilterChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
@@ -156,15 +156,20 @@ export default class ProductListing extends ShopwareComponent {
         history.pushState(null, '', `${url.pathname}?${query}`);
     }
 
+    /**
+     * Changes in quick succession, such as several filters, collapse into one `fetchListing()`.
+     */
     loadListing() {
         this.debouncedLoad();
     }
 
     /**
+     * Requests the listing right away and replaces it.
+     *
      * `Listing:PreLoad` interceptors can add request parameters, finish work through `tasks`,
      * or take over with `cancel`. The parameters they add are not written to the browser history.
      */
-    async load() {
+    async fetchListing() {
         const elementId = this.options.elementId;
         const requestedState = new URLSearchParams(this.activeParams).toString();
         const data = Shopware.emitCancelableInterception('Listing:PreLoad', {

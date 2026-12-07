@@ -25,7 +25,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Json;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -138,18 +139,12 @@ class JsonFieldSerializerTest extends TestCase
     {
         $field = (new JsonField('data', 'data'))->addFlags(new Required());
 
-        try {
-            $this->serializer->encode(
-                $field,
-                EntityExistence::createEmpty(),
-                new KeyValuePair('data', null, true),
-                $this->createWriteParameterBag()
-            )->current();
-
-            static::fail(WriteConstraintViolationException::class . ' not thrown.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/data', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/data' => NotNull::IS_NULL_ERROR], fn () => $this->serializer->encode(
+            $field,
+            EntityExistence::createEmpty(),
+            new KeyValuePair('data', null, true),
+            $this->createWriteParameterBag()
+        )->current());
     }
 
     public function testNullValueForNotRequiredField(): void

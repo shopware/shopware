@@ -24,10 +24,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\CalculatedPriceFieldTestDefinition;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -109,18 +108,12 @@ class CalculatedPriceFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should be of type array.', 'This value should be of type {{ type }}.', [], null, '/calculatedPrice', $value),
-            ])
-        ));
-
-        iterator_to_array($this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/calculatedPrice' => Type::INVALID_TYPE_ERROR], fn () => iterator_to_array($this->serializer->encode(
             $this->field,
             $this->existence,
             new KeyValuePair('calculatedPrice', $value, false),
             $this->parameters
-        ));
+        )));
     }
 
     /**

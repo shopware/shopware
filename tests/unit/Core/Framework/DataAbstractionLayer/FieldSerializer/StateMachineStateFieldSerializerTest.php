@@ -17,7 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -54,18 +54,12 @@ class StateMachineStateFieldSerializerTest extends TestCase
     public function testEncodeRejectsStateChangeWhenScopeIsNotAllowed(): void
     {
         $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters): void {
-            try {
-                iterator_to_array($this->serializer->encode(
-                    $this->createField(),
-                    new EntityExistence(null, [], true, false, false, []),
-                    new KeyValuePair('stateId', Uuid::randomHex(), true),
-                    $parameters
-                ));
-
-                static::fail(WriteConstraintViolationException::class . ' not thrown.');
-            } catch (WriteConstraintViolationException $exception) {
-                static::assertSame('/stateId', $exception->getViolations()->get(0)->getPropertyPath());
-            }
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn () => iterator_to_array($this->serializer->encode(
+                $this->createField(),
+                new EntityExistence(null, [], true, false, false, []),
+                new KeyValuePair('stateId', Uuid::randomHex(), true),
+                $parameters
+            )));
         });
     }
 

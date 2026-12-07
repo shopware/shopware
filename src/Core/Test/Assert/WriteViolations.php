@@ -39,13 +39,13 @@ final class WriteViolations
 
     /**
      * The pointer is the path of the violation as the API reports it, for example `/0/name`.
-     * A pointer with several violations takes the list of their codes.
+     * A pointer with several violations takes the list of their codes, a violation without a code takes null.
      *
-     * @param non-empty-array<string, string|non-empty-list<string>> $expectedCodesByPointer
+     * @param non-empty-array<string, string|non-empty-list<string|null>|null> $expectedCodesByPointer
      */
     public static function assertRejectedAt(array $expectedCodesByPointer, callable $write): void
     {
-        $expected = array_map(static fn (string|array $codes): array => (array) $codes, $expectedCodesByPointer);
+        $expected = array_map(static fn (string|array|null $codes): array => \is_array($codes) ? $codes : [$codes], $expectedCodesByPointer);
 
         $codesByPointer = [];
         foreach (self::violations($write) as $violation) {

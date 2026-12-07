@@ -16,11 +16,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -93,18 +92,12 @@ class CashRoundingConfigFieldSerializerTest extends TestCase
     #[DataProvider('nonArrayValueProvider')]
     public function testEncodeRejectsNonArrayValue(mixed $value): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should be of type array.', 'This value should be of type {{ type }}.', [], null, '/someField', $value),
-            ])
-        ));
-
-        iterator_to_array($this->serializer->encode(
+        WriteViolations::assertRejectedAt(['/0/someField' => Type::INVALID_TYPE_ERROR], fn () => iterator_to_array($this->serializer->encode(
             $this->field,
             $this->existence,
             new KeyValuePair('someField', $value, false),
             $this->parameters
-        ), true);
+        ), true));
     }
 
     /**

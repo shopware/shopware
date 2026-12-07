@@ -18,7 +18,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Timezone;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -54,18 +55,12 @@ class TimeZoneFieldSerializerTest extends TestCase
     #[DataProvider('invalidTimeZones')]
     public function testEncodeRejectsInvalidTimeZone(string $timeZone): void
     {
-        try {
-            iterator_to_array($this->serializer->encode(
-                new TimeZoneField('time_zone', 'timeZone'),
-                EntityExistence::createEmpty(),
-                new KeyValuePair('timeZone', $timeZone, false),
-                $this->createWriteParameterBag()
-            ));
-
-            static::fail(WriteConstraintViolationException::class . ' not thrown.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/timeZone', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/timeZone' => Timezone::TIMEZONE_IDENTIFIER_ERROR], fn () => iterator_to_array($this->serializer->encode(
+            new TimeZoneField('time_zone', 'timeZone'),
+            EntityExistence::createEmpty(),
+            new KeyValuePair('timeZone', $timeZone, false),
+            $this->createWriteParameterBag()
+        )));
     }
 
     public function testEncodeAllowsNullForOptionalField(): void

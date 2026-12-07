@@ -96,6 +96,14 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertRejectedAt(['/value' => 'A'], static fn () => throw self::violationException('', '/value', 'A'));
     }
 
+    #[TestDox('A violation without a code takes null')]
+    public function testAViolationWithoutACodeTakesNull(): void
+    {
+        $violations = new ConstraintViolationList([new ConstraintViolation('', null, [], null, '/value', null)]);
+
+        WriteViolations::assertRejectedAt(['/0/value' => null], static fn () => throw new WriteConstraintViolationException($violations, '/0'));
+    }
+
     /**
      * @param non-empty-array<string, string|non-empty-list<string>> $expected
      */

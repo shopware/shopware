@@ -23,10 +23,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Choice as ChoiceConstraint;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -97,50 +100,34 @@ class StringFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 'c', true);
 
-        static::expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('Invalid choice.', 'Invalid choice.', [], null, '/test', 'c'),
-            ])
-        ));
-
-        iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag()));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn () => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     /**
      * @param list<Flag> $flags
      */
     #[DataProvider('requiredValueProvider')]
-    public function testRequiredFieldsRejectMissingAndBlankValues(?string $input, array $flags): void
+    public function testRequiredFieldsRejectMissingAndBlankValues(?string $input, array $flags, string $expectedCode): void
     {
         $field = $this->createField($flags);
 
         // Create case
-        try {
-            $this->encodeValue($field, $input);
-            static::fail('Required string fields must reject missing or blank values for new entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn () => $this->encodeValue($field, $input));
 
         // Update case
-        try {
-            $this->encodeValue($field, $input, exists: true);
-            static::fail('Required string fields must reject missing or blank values for existing entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => $expectedCode], fn () => $this->encodeValue($field, $input, exists: true));
     }
 
     /**
-     * @return iterable<string, array{?string, list<Flag>}>
+     * @return iterable<string, array{?string, list<Flag>, string}>
      */
     public static function requiredValueProvider(): iterable
     {
-        yield 'required field rejects null' => [null, [new Required()]];
-        yield 'required field rejects null even when empty string is allowed' => [null, [new Required(), new AllowEmptyString()]];
-        yield 'required field rejects empty string' => ['', [new Required()]];
-        yield 'required field rejects whitespace-only value' => [' ', [new Required()]];
-        yield 'required field rejects HTML-only content after stripping tags' => ['<test>', [new Required()]];
+        yield 'required field rejects null' => [null, [new Required()], NotBlank::IS_BLANK_ERROR];
+        yield 'required field rejects null even when empty string is allowed' => [null, [new Required(), new AllowEmptyString()], NotNull::IS_NULL_ERROR];
+        yield 'required field rejects empty string' => ['', [new Required()], NotBlank::IS_BLANK_ERROR];
+        yield 'required field rejects whitespace-only value' => [' ', [new Required()], NotBlank::IS_BLANK_ERROR];
+        yield 'required field rejects HTML-only content after stripping tags' => ['<test>', [new Required()], NotBlank::IS_BLANK_ERROR];
     }
 
     #[DataProvider('optionalBlankValueProvider')]
@@ -194,20 +181,10 @@ class StringFieldSerializerTest extends TestCase
         $field = $this->createField(maxLength: 5);
 
         // Create case
-        try {
-            $this->encodeValue($field, '123456789');
-            static::fail('String fields must reject values that exceed their max length for new entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn () => $this->encodeValue($field, '123456789'));
 
         // Update case
-        try {
-            $this->encodeValue($field, '123456789', exists: true);
-            static::fail('String fields must reject values that exceed their max length for existing entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => Length::TOO_LONG_ERROR], fn () => $this->encodeValue($field, '123456789', exists: true));
     }
 
     public function testNonStringValueThrowsConstraintViolation(): void
@@ -215,20 +192,10 @@ class StringFieldSerializerTest extends TestCase
         $field = $this->createField([new Required()]);
 
         // Create case
-        try {
-            $this->encodeValue($field, true);
-            static::fail('String fields must reject non-string values for new entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn () => $this->encodeValue($field, true));
 
         // Update case
-        try {
-            $this->encodeValue($field, true, exists: true);
-            static::fail('String fields must reject non-string values for existing entities.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/name', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/name' => Type::INVALID_TYPE_ERROR], fn () => $this->encodeValue($field, true, exists: true));
     }
 
     /**

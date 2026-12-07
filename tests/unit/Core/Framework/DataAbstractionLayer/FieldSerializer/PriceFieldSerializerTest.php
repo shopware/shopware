@@ -22,10 +22,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Validator\Constraints\Collection;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -326,36 +328,26 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeWithWrongPayloadThrows(): void
     {
-        static::expectException(WriteConstraintViolationException::class);
-
-        $this->encode([
+        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY . '/net' => Collection::MISSING_FIELD_ERROR], fn () => $this->encode([
             Defaults::CURRENCY => [
                 'gross' => '5',
                 'currencyId' => Defaults::CURRENCY,
                 'linked' => true,
             ],
-        ]);
+        ]));
     }
 
     public function testSerializeWithWrongTypeThrows(): void
     {
-        static::expectException(WriteConstraintViolationException::class);
-
-        $this->encode([
+        WriteViolations::assertRejectedAt(['/test/' . Defaults::CURRENCY => null], fn () => $this->encode([
             Defaults::CURRENCY => 'foo',
-        ]);
+        ]));
     }
 
     #[DataProvider('nonArrayValueProvider')]
     public function testSerializeNonArrayValueThrows(mixed $value): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should be of type array.', 'This value should be of type {{ type }}.', [], null, '/someId', $value),
-            ])
-        ));
-
-        $this->encode($value);
+        WriteViolations::assertRejectedAt(['/someId' => Type::INVALID_TYPE_ERROR], fn () => $this->encode($value));
     }
 
     /**
@@ -372,13 +364,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeEmptyArrayStillRequiresDefaultCurrency(): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('No price for default currency defined', 'No price for default currency defined', [], '', '/test', []),
-            ])
-        ));
-
-        $this->encode([]);
+        WriteViolations::assertRejectedAt(['/test' => null], fn () => $this->encode([]));
     }
 
     /**
@@ -392,13 +378,7 @@ class PriceFieldSerializerTest extends TestCase
 
     public function testSerializeNullOnRequiredFieldStillReportsBlank(): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should not be blank.', 'This value should not be blank.', [], null, '/someId', null),
-            ])
-        ));
-
-        $this->encode(null, (new PriceField('test', 'test'))->addFlags(new Required()));
+        WriteViolations::assertRejectedAt(['/someId' => NotBlank::IS_BLANK_ERROR], fn () => $this->encode(null, (new PriceField('test', 'test'))->addFlags(new Required())));
     }
 
     public function testDecodeIsBackwardCompatible(): void

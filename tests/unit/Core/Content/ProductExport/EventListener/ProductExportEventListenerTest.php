@@ -2,13 +2,17 @@
 
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\EventListener;
 
+use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\EventListener\ProductExportEventListener;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
+use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -18,6 +22,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -74,7 +80,7 @@ class ProductExportEventListenerTest extends TestCase
         $fs->expects($this->once())->method('fileExists')->with('/export/UnitTest.csv')->willReturn(true);
         $fs->expects($this->once())->method('delete')->with('/export/UnitTest.csv');
 
-        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs);
+        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs, $this->createPartialStorage());
 
         $writeResult = new EntityWriteResult(['id' => $id], ['interval' => 300], 'product_export', EntityWriteResult::OPERATION_UPDATE);
         $event = new EntityWrittenEvent('product_export', [$writeResult], $context);
@@ -101,7 +107,7 @@ class ProductExportEventListenerTest extends TestCase
         $fs->expects($this->never())->method('fileExists');
         $fs->expects($this->never())->method('delete');
 
-        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs);
+        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs, $this->createPartialStorage());
 
         $writeResult = new EntityWriteResult(['id' => Uuid::randomHex()], $payload, 'product_export', EntityWriteResult::OPERATION_UPDATE);
         $event = new EntityWrittenEvent('product_export', [$writeResult], $context);
@@ -133,10 +139,40 @@ class ProductExportEventListenerTest extends TestCase
         $fs = $this->createMock(FilesystemOperator::class);
         $fs->expects($this->never())->method('fileExists');
 
-        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs);
+        $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs, $this->createPartialStorage());
 
         $writeResult = new EntityWriteResult(['id' => $id], ['interval' => 300], 'product_export', EntityWriteResult::OPERATION_UPDATE);
         $listener->afterWrite(new EntityWrittenEvent('product_export', [$writeResult], $context));
+    }
+
+    public function testAfterWriteDiscardsTheChunksOfAnInterruptedRun(): void
+    {
+        $id = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $entity = new ProductExportEntity();
+        $entity->setId($id);
+        $entity->setUniqueIdentifier($id);
+        $entity->setFileName('feed.xml');
+
+        $productExportRepository = new StaticEntityRepository([new ProductExportCollection([$entity])]);
+
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $fileSystem->write('export/feed.xml', '<feed/>');
+        $fileSystem->write('export/feed.xml.chunks/00000000000000000000', '<item/>');
+        $fileHandler = new ProductExportFileHandler($fileSystem, 'export', new MockClock());
+
+        $listener = new ProductExportEventListener(
+            $productExportRepository,
+            $fileHandler,
+            $fileSystem,
+            new PartialProductExportStorage($fileSystem, $fileHandler)
+        );
+
+        $writeResult = new EntityWriteResult(['id' => $id], ['interval' => 300], 'product_export', EntityWriteResult::OPERATION_UPDATE);
+        $listener->afterWrite(new EntityWrittenEvent('product_export', [$writeResult], $context));
+
+        static::assertSame([], $fileSystem->listContents('export', true)->toArray());
     }
 
     public function testSubscribesToTheProductExportWrittenEvent(): void
@@ -157,5 +193,12 @@ class ProductExportEventListenerTest extends TestCase
         yield 'explicit isRunning update' => [[
             'isRunning' => true,
         ]];
+    }
+
+    private function createPartialStorage(): PartialProductExportStorage
+    {
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+
+        return new PartialProductExportStorage($fileSystem, new ProductExportFileHandler($fileSystem, 'export', new MockClock()));
     }
 }

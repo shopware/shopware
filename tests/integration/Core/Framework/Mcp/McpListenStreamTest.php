@@ -3,31 +3,16 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
-use Mcp\Capability\Registry;
 use Mcp\Schema\Enum\ProtocolVersion;
-use Mcp\Schema\ServerCapabilities;
-use Mcp\Server;
 use Mcp\Server\Builder;
 use Mcp\Server\Stateless\RequestMeta;
 use Mcp\Server\Stateless\StatelessProtocol;
-use Mcp\Server\Subscription\NotificationBusInterface;
-use Mcp\Server\Subscription\PublishingEventDispatcher;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistFilter;
-use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
-use Shopware\Core\Framework\Mcp\Controller\McpServerController;
-use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
-use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
-use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersionsNotificationBus;
-use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
-use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -38,15 +23,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\PhpProcess;
-use Symfony\Contracts\Cache\CacheInterface;
 
 /**
- * List changes on the stateless era, end to end: the Admin API server gets the list version bus the way
- * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
+ * List changes on the stateless era, end to end, with the servers the container wires for
+ * `shopware.mcp.protocol_era: auto`: the Admin API server gets the list version bus, the Store API server none.
  *
- * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own to swap servers with both protocol legs
- * into the controllers. It runs without a database transaction on purpose: the bump comes from another PHP
- * process and must be committed to be seen. The list versions are restored afterwards.
+ * It boots a kernel of its own to shorten the stream lifetime of the Admin API server. It runs without a
+ * database transaction on purpose: the bump comes from another PHP process and must be committed to be seen.
+ * The list versions are restored afterwards.
  *
  * What this cannot cover is a real PHP-FPM worker behind a web server; see "List change notifications" in
  * `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
@@ -87,9 +71,13 @@ class McpListenStreamTest extends TestCase
         $kernel = KernelLifecycleManager::createKernel();
         $kernel->boot();
 
+        // Nothing has built the Admin API server yet, so it is built with this lifetime. The rest is the wiring
+        // of `auto`, the default era: the list version bus for the Admin API server, none for the Store API server.
         $container = $kernel->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
-        self::installServers($container);
+        $builder = $container->get('mcp.server.admin.builder');
+        \assert($builder instanceof Builder);
+        $builder->setSubscriptionLifetime(self::LIFETIME);
 
         self::$listenKernel = $kernel;
     }
@@ -169,65 +157,6 @@ class McpListenStreamTest extends TestCase
         );
 
         static::assertSame([], $leaked, 'a sales channel with the domain http://localhost was committed and never removed');
-    }
-
-    private static function installServers(ContainerInterface $container): void
-    {
-        $listVersions = $container->get(McpListVersions::class);
-        $cache = $container->get('cache.app');
-        \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
-
-        $container->set(McpServerController::class, new McpServerController(
-            self::server($container, 'mcp.server.admin.builder', new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger())),
-            $container->get(McpHttpTransportFactory::class),
-            $container->get(McpRateLimiter::class),
-            $container->get(McpSessionIdValidator::class),
-            $container->get(McpAllowlistProvider::class),
-            $container->get(LoggerInterface::class),
-            $container->get(McpAllowlistFilter::class),
-            $container->get(McpListChangedNotifier::class),
-        ));
-
-        $storeNotifier = $container->get('mcp.store_api.list_changed_notifier');
-        \assert($storeNotifier instanceof McpListChangedNotifier);
-
-        $container->set(StoreApiMcpServerController::class, new StoreApiMcpServerController(
-            self::server($container, 'mcp.server.store_api.builder', null),
-            $container->get(McpHttpTransportFactory::class),
-            $container->get(McpRateLimiter::class),
-            $container->get(McpSessionIdValidator::class),
-            $container->get(LoggerInterface::class),
-            $storeNotifier,
-        ));
-    }
-
-    /**
-     * Wires the bus like McpServerBuilderCompilerPass does on `auto`: on the builder, and as the publishing
-     * dispatcher of the registry, which the SDK requires before it announces `listChanged`. The capabilities
-     * the container's builder states are those of `legacy`, so they are stated again with `listChanged`. A
-     * clone, so the builder of the container stays as it is.
-     */
-    private static function server(ContainerInterface $container, string $builderId, ?NotificationBusInterface $bus): Server
-    {
-        $builder = $container->get($builderId);
-        \assert($builder instanceof Builder);
-        $builder = (clone $builder)->setModernVersions([ProtocolVersion::V2026_07_28]);
-
-        if ($bus !== null) {
-            $builder
-                ->setRegistry(new Registry(new PublishingEventDispatcher($bus), new NullLogger()))
-                ->setNotificationBus($bus)
-                ->setSubscriptionLifetime(self::LIFETIME)
-                ->setCapabilities(new ServerCapabilities(
-                    toolsListChanged: true,
-                    resourcesListChanged: true,
-                    promptsListChanged: true,
-                    logging: true,
-                    completions: true,
-                ));
-        }
-
-        return $builder->build();
     }
 
     /**

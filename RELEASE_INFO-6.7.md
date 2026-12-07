@@ -2806,6 +2806,7 @@ The access grant is stored in the session.
 Headless clients send the password to `POST /store-api/maintenance/password`.
 The access grant is stored on the context token returned in the `sw-context-token` header.
 While maintenance mode is active, Store API routes respond with status 503, and `errors[].meta.parameters.passwordProtected` tells whether a password can be used.
+The error body is documented as the `MaintenanceModeError` schema in the Store API specification.
 
 Clients allowed to bypass the maintenance mode, by the maintenance password or the IP allowlist, receive the `sw-cache-hash=not-cacheable` cookie and header.
 Their Storefront and Store API responses are not stored in the HTTP cache, so the shop is not delivered to other visitors from the cache.
@@ -2813,6 +2814,8 @@ Their Storefront and Store API responses are not stored in the HTTP cache, so th
 Failed password attempts are rate limited per client IP.
 Configure `TRUSTED_PROXIES` when Shopware runs behind a reverse proxy or load balancer.
 Otherwise all visitors share the proxy's IP address, and failed attempts by one visitor block the password form for everyone.
+Headless setups with server-side rendering, for example Nuxt, call the Store API from the frontend server.
+They have to forward the visitor's IP address in the `X-Forwarded-For` header, and the frontend server has to be listed in `TRUSTED_PROXIES`.
 
 ### System configuration tabs
 

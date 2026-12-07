@@ -1,0 +1,19 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": [],
+    "components": {
+        "responses": {
+            "MaintenanceModeResponse": {
+                "description": "The sales channel is in maintenance mode, and the client is neither on the IP allowlist nor holds a maintenance access grant.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/MaintenanceModeError"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

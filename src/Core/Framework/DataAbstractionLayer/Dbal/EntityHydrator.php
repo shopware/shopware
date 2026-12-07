@@ -318,31 +318,10 @@ class EntityHydrator
     /**
      * @param array<mixed> $row
      * @param array<string, Field> $fields
-     * @param array<string, true> $customFields
      */
-    protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields = []): void
+    protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields): void
     {
-        $translationRoot = EntityDefinitionQueryHelper::getTranslationRoot($root, $context);
-
-        $translatedFields = $this->getTranslatedFields($definition, $fields);
-
-        foreach ($translatedFields as $field => $typed) {
-            if (isset($customFields[$field])) {
-                // Reserve its position; the dedicated handler supplies the value after extension hydration.
-                $entity->addTranslated($field, null);
-
-                continue;
-            }
-
-            $fieldValue = self::value($row, $root, $field);
-            $translation = $fieldValue !== null ? $typed->getSerializer()->decode($typed, $fieldValue) : null;
-
-            $entity->addTranslated($field, $translation);
-
-            $chainFieldValue = self::value($row, $translationRoot, $field);
-            // @phpstan-ignore property.dynamicName (We have to dynamically set all translated field in the original entity)
-            $entity->$field = $chainFieldValue !== null ? ($fieldValue === $chainFieldValue ? $translation : $typed->getSerializer()->decode($typed, $chainFieldValue)) : null;
-        }
+        $this->translateFields($definition, $entity, $row, $root, $context, $fields);
     }
 
     /**
@@ -353,7 +332,7 @@ class EntityHydrator
      */
     protected function hydrateTranslationsAndExtensions(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context, array $customFields = []): void
     {
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), $customFields);
+        $this->translateFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), $customFields);
         $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
 
         foreach ($customFields as $property => $_) {
@@ -583,6 +562,36 @@ class EntityHydrator
 
         // Performance: an empty merge has a known JSON representation and needs no encoding.
         return $merged === [] ? '[]' : json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<mixed> $row
+     * @param array<string, Field> $fields
+     * @param array<string, true> $customFields
+     */
+    private function translateFields(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields = []): void
+    {
+        $translationRoot = EntityDefinitionQueryHelper::getTranslationRoot($root, $context);
+
+        $translatedFields = $this->getTranslatedFields($definition, $fields);
+
+        foreach ($translatedFields as $field => $typed) {
+            if (isset($customFields[$field])) {
+                // Reserve its position; the dedicated handler supplies the value after extension hydration.
+                $entity->addTranslated($field, null);
+
+                continue;
+            }
+
+            $fieldValue = self::value($row, $root, $field);
+            $translation = $fieldValue !== null ? $typed->getSerializer()->decode($typed, $fieldValue) : null;
+
+            $entity->addTranslated($field, $translation);
+
+            $chainFieldValue = self::value($row, $translationRoot, $field);
+            // @phpstan-ignore property.dynamicName (We have to dynamically set all translated field in the original entity)
+            $entity->$field = $chainFieldValue !== null ? ($fieldValue === $chainFieldValue ? $translation : $typed->getSerializer()->decode($typed, $chainFieldValue)) : null;
+        }
     }
 
     /**

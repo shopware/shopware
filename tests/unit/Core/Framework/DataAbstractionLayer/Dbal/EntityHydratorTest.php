@@ -90,6 +90,34 @@ class EntityHydratorTest extends TestCase
         );
     }
 
+    public function testTranslateSupportsLegacyOverrides(): void
+    {
+        $container = new ContainerBuilder();
+        $hydrator = new class($container) extends TranslatableTestHydrator {
+            public bool $translated = false;
+
+            protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields): void
+            {
+                $this->translated = true;
+                parent::translate($definition, $entity, $row, $root, $context, $fields);
+            }
+        };
+        $container->set(TranslatableTestHydrator::class, $hydrator);
+        $definition = $this->definitionInstanceRegistry->get(TranslatableTestDefinition::class);
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.name' => 'resolved',
+            'test.translation.name' => 'current',
+        ]], 'test', Context::createDefaultContext());
+
+        static::assertTrue($hydrator->translated);
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame('resolved', $entity->getTranslation('name'));
+        static::assertSame('current', $entity->get('name'));
+    }
+
     public function testProjectedFieldUsesItsOrdinarySerializer(): void
     {
         $definition = $this->definitionInstanceRegistry->get(FkExtensionFieldTest::class);

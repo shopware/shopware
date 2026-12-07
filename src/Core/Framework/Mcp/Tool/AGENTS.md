@@ -36,6 +36,7 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   A field of that entity, such as "price" in "average price of a product", matches the same way, when no other part of the tool matches the word.
   A few everyday verbs also match as the verb the tools use: "find" and "show" as "search", "get" as "read", "add" and "new" as "create", "rename" and "deactivate" as "update", and "remove" as "delete".
   Name the operation with these tool verbs; add a verb to `ToolSearch::VERB_SYNONYMS` only when it fixes a query of the evals' tool-search corpus without making another one miss.
+  The search ignores numbers in a query, so "import 100 products" matches like "import products".
 - **Use negative phrasing to break ties.** When two tools share keywords, the description must spell out the contrast: `"Use this — NOT shopware-entity-search — for any 'how many'…"` is more decisive than a positive description alone.
 - **Do not reference other tools as prerequisites unless they truly are.** Phrases like "Use shopware-foo-read to check current values first" train the agent to call the read tool even when the user explicitly asked to write. Declare prerequisites with `#[McpToolDependsOn]`, not in prose.
 - **Mention the use cases the user will name.** If a prompt is "upload this image as a product cover", the description should contain the phrase "product cover" and clarify that no extra parameter is needed for that case. Otherwise the agent often returns no tool selection at all.

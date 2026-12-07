@@ -428,9 +428,10 @@ class ToolSearch
             $queryLower = preg_replace('/\\b' . $phrase . '\\b/u', $replacement, $queryLower) ?? $queryLower;
         }
 
+        // A number, such as "100" of "import 100 products", is an amount or an id, not a word a tool is described by.
         return array_values(array_filter(
             $this->words($queryLower),
-            static fn (string $word): bool => !\in_array($word, self::STOP_WORDS, true),
+            static fn (string $word): bool => !\in_array($word, self::STOP_WORDS, true) && !ctype_digit($word),
         ));
     }
 

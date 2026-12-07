@@ -38,18 +38,6 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Content/ImportExport/Processing/Mapping/UpdateBy.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cannot call method deserialize() on Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\AbstractEntitySerializer|null.',
-    'identifier' => 'method.nonObject',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Content/ImportExport/Processing/Pipe/EntityPipe.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Cannot call method serialize() on Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\AbstractEntitySerializer|null.',
-    'identifier' => 'method.nonObject',
-    'count' => 1,
-    'path' => __DIR__ . '/src/Core/Content/ImportExport/Processing/Pipe/EntityPipe.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Throwing new exceptions within classes are not allowed. Please use domain exception pattern. See https://github.com/shopware/platform/blob/v6.4.20.0/adr/2022-02-24-domain-exceptions.md',
     'identifier' => 'shopware.domainException',
     'count' => 1,

@@ -16,7 +16,7 @@ abstract class AbstractEntitySerializer implements ResetInterface
     protected SerializerRegistry $serializerRegistry;
 
     /**
-     * @param array<string, mixed>|Struct|null $entity
+     * @param array<string, mixed>|iterable<array<string, mixed>>|Struct|null $entity
      *
      * @return iterable<string, mixed>
      */

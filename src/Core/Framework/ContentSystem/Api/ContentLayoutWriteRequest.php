@@ -8,7 +8,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Body of the layout write action. Each row names the live revision it replaces in `expectedHeadRevisionId`, or
- * `null` to create the layout from `fields`.
+ * `null` to create the layout from `fields`. A layout appears in one row only: a second row would read the state the
+ * first one wrote.
  *
  * `fields` admits only the layout's own scalar columns: an association would let the write scope reach the `layout`
  * column of another layout past its row lock and token.
@@ -23,6 +24,7 @@ final readonly class ContentLayoutWriteRequest
      */
     public function __construct(
         #[Assert\Count(min: 1)]
+        #[Assert\Unique(fields: ['id'], errorPath: 'id')]
         #[Assert\All([
             new Assert\Collection(
                 fields: [

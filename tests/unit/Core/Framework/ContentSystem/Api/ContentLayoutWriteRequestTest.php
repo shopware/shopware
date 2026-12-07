@@ -48,6 +48,21 @@ class ContentLayoutWriteRequestTest extends TestCase
         static::assertSame('rows', $violations->get(0)->getPropertyPath());
     }
 
+    #[TestDox('rejects a layout named in a second row, which would read the state the first row wrote')]
+    public function testRejectsALayoutNamedTwice(): void
+    {
+        $id = Uuid::randomHex();
+
+        $violations = $this->validate([
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => []],
+            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => null, 'layout' => []],
+            ['id' => $id, 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => []],
+        ]);
+
+        static::assertCount(1, $violations);
+        static::assertSame('rows[2].id', $violations->get(0)->getPropertyPath());
+    }
+
     /**
      * @param array<string, mixed> $row
      */

@@ -1,5 +1,5 @@
 .sw-sales-channel-detail-test-mode {
-    // The card reserves 40px for its avatar, the design has a 32px icon
+    // A 32px icon instead of the card's 40px avatar
     .mt-card__header .mt-card__avatar {
         width: var(--scale-size-32);
         height: var(--scale-size-32);

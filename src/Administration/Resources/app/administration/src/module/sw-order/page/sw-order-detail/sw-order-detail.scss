@@ -27,10 +27,8 @@
         }
     }
 
-    // Decorative, like the design's watermark: it lies over the cards without taking clicks;
-    // the badge and the banner carry the information.
-    // Outside the scrolling card view, it keeps its place while the cards scroll.
-    // It lies above the data grid's sticky header cells (z-index up to 7), below loaders and overlays (300+).
+    // Decorative watermark: it takes no clicks and keeps its place while the cards scroll.
+    // Above the data grid's sticky header cells (z-index up to 7), below loaders and overlays (300+).
     &__test-order-stamp {
         position: absolute;
         z-index: 10;
@@ -40,10 +38,7 @@
         user-select: none;
     }
 
-    // At scroll 0 the text sits where the design puts it, from the order status down to the line items:
-    // 554px below the content top, plus 106px for the test order banner above the tabs.
-    // The design's size and spot win over keeping it whole: windows below about 1060px tall cut off its lower end.
-    // It reaches the design's 128px from 1320px wide (9.7vw).
+    // top: 554px down to the line items, plus 106px for the test order banner above the tabs.
     &__test-order-stamp-text {
         position: absolute;
         left: 50%;

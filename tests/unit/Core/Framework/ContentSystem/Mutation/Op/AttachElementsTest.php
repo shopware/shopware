@@ -112,15 +112,13 @@ class AttachElementsTest extends TestCase
         ])]);
         $elements = [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')];
 
-        $result = $this->op($elements, 'parent', 'content', 1)->apply($tree);
+        $op = $this->op($elements, 'parent', 'content', 1);
+        $result = $op->apply($tree);
 
-        $children = $result->roots[0]->slots['content'];
         static::assertSame(
-            ['Sw:Card', 'Sw:Block', 'Sw:Block', 'Sw:Card'],
-            array_map(static fn (StoredElement $child): string => $child->component, $children),
+            ['first', ...$op->created(), 'last'],
+            array_map(static fn (StoredElement $child): string => $child->id, $result->roots[0]->slots['content']),
         );
-        static::assertSame('first', $children[0]->id);
-        static::assertSame('last', $children[3]->id);
     }
 
     #[TestDox('leaves the tree untouched for an empty element list')]

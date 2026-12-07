@@ -181,6 +181,31 @@ class PersistedLayoutMutatorTest extends TestCase
         $this->mutate($draft, $this->mutator($this->revisions([]), null, null, null, null), new RemoveElement('block-a'), Context::createDefaultContext());
     }
 
+    #[TestDox('loads the layout by the id it mutates')]
+    public function testLoadsTheLayoutByTheIdItMutates(): void
+    {
+        $entity = new ContentLayoutEntity();
+        $entity->setId(self::LAYOUT_ID);
+        $entity->setUniqueIdentifier(self::LAYOUT_ID);
+        $entity->setRootSource('category');
+        $repository = StaticEntityRepository::of(ContentLayoutCollection::class, [new ContentLayoutCollection([$entity])]);
+
+        $registry = static::createStub(RootSourceRegistry::class);
+        $registry->method('resolveGated')->willReturn([]);
+        $pipeline = static::createStub(MutationPipeline::class);
+        $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($mutation->apply($tree)->roots, $mutation));
+        $diagnostics = static::createStub(LayoutDiagnostics::class);
+        $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
+
+        $mutator = new PersistedLayoutMutator($repository, $registry, $diagnostics, $pipeline, $this->revisions([new StoredElement('block-a', 'text')]));
+        $mutator->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('block-a'), Context::createDefaultContext());
+
+        static::assertSame(
+            [[self::LAYOUT_ID]],
+            array_map(static fn (Criteria $criteria): array => $criteria->getIds(), $repository->searchedCriteria),
+        );
+    }
+
     #[TestDox('answers the moved draft for a draft mutation')]
     public function testADraftMutationAnswersTheMovedDraft(): void
     {
@@ -271,11 +296,7 @@ class PersistedLayoutMutatorTest extends TestCase
             $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
         }
 
-        $search = static function (Criteria $criteria) use ($entity): ContentLayoutCollection {
-            static::assertSame([self::LAYOUT_ID], $criteria->getIds());
-
-            return new ContentLayoutCollection($entity === null ? [] : [$entity]);
-        };
+        $search = static fn (): ContentLayoutCollection => new ContentLayoutCollection($entity === null ? [] : [$entity]);
 
         return new PersistedLayoutMutator(
             StaticEntityRepository::of(ContentLayoutCollection::class, [$search, $search, $search]),

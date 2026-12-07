@@ -9,11 +9,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\InvalidCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -151,6 +155,39 @@ class CriteriaTest extends TestCase
     {
         yield 'plain id list' => [['id1', 'id2']];
         yield 'multiple pks' => [[['pk-1' => 'id1.1', 'pk-2' => 'id1.2'], ['pk-1' => 'id2.1', 'pk-2' => 'id2.2']]];
+    }
+
+    public function testHasFilterMatchesFilterClassAndField(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new RangeFilter('stock', [RangeFilter::GT => 0]));
+        $criteria->addFilter(new EqualsAnyFilter('id', ['a', 'b']));
+
+        static::assertTrue($criteria->hasFilter(RangeFilter::class, 'stock'));
+        static::assertTrue($criteria->hasFilter(EqualsAnyFilter::class, 'id'));
+        static::assertFalse($criteria->hasFilter(EqualsFilter::class, 'stock'));
+        static::assertFalse($criteria->hasFilter(RangeFilter::class, 'price'));
+    }
+
+    public function testHasFilterIgnoresNestedAndPostFilters(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [new EqualsFilter('active', true)]));
+        $criteria->addPostFilter(new EqualsFilter('available', true));
+
+        static::assertFalse($criteria->hasFilter(EqualsFilter::class, 'active'));
+        static::assertFalse($criteria->hasFilter(EqualsFilter::class, 'available'));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testHasEqualsFilter(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('active', true));
+        $criteria->addFilter(new RangeFilter('stock', [RangeFilter::GT => 0]));
+
+        static::assertTrue($criteria->hasEqualsFilter('active'));
+        static::assertFalse($criteria->hasEqualsFilter('stock'));
     }
 
     public function testGetNestingLevel(): void

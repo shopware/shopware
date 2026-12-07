@@ -86,6 +86,18 @@ Implement `Shopware\Core\Checkout\DocumentV2\Renderer\AbstractDocumentRenderer` 
 
 `Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument::getApiAlias()` returned `shopware_core_checkout_document_v2_struct_rendered_document` instead of `shopware_core_checkout_document_renderer_rendered_document`. Consumers that matched serialized data on the previous alias had to switch to the new one.
 
+## `Criteria::hasEqualsFilter()` removed
+
+`Criteria::hasEqualsFilter()` was removed. Use `Criteria::hasFilter()` with the filter class instead:
+
+```php
+// Before
+$criteria->hasEqualsFilter('active');
+
+// After
+$criteria->hasFilter(EqualsFilter::class, 'active');
+```
+
 # Administration
 
 ## `sw-empty-state` removed

@@ -218,13 +218,13 @@ class Criteria extends Struct implements \Stringable
     }
 
     /**
-     * @deprecated tag:v6.8.0 - Will be removed. Use hasFilter(EqualsFilter::class, $field) instead.
+     * @deprecated tag:v6.9.0 - Will be removed. Use hasFilter(EqualsFilter::class, $field) instead.
      *
      * @param string $field
      */
     public function hasEqualsFilter($field): bool
     {
-        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __FUNCTION__, 'v6.8.0.0', 'hasFilter()'));
+        Feature::triggerDeprecationOrThrow('v6.9.0.0', Feature::deprecatedMethodMessage(self::class, __FUNCTION__, 'v6.9.0.0', 'hasFilter()'), silentUntil: 'v6.8.0.0');
 
         return $this->hasFilter(EqualsFilter::class, $field);
     }

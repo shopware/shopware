@@ -1760,18 +1760,6 @@ Use `'sha256'` directly if you computed the imitation token hash yourself.
 `RecurringDataStruct::getSubscriptionId()` and `RecurringDataStruct::getNextSchedule()` were removed.
 Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscriptions by these IDs when you need their schedule.
 
-## `Criteria::hasEqualsFilter()` removed
-
-`Criteria::hasEqualsFilter()` was removed. Use `Criteria::hasFilter()` with the filter class instead:
-
-```php
-// Before
-$criteria->hasEqualsFilter('active');
-
-// After
-$criteria->hasFilter(EqualsFilter::class, 'active');
-```
-
 # Administration
 
 ## Jest helper `test/_helper_/majorFeatureFlags` removed

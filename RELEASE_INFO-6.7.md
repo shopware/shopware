@@ -28,7 +28,7 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 `Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
 Filters nested in a `MultiFilter` and post filters are not checked.
-`Criteria::hasEqualsFilter()` is deprecated, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
+`Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
 ### Larger batches for dynamic product group rebuilds
 

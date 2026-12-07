@@ -105,10 +105,13 @@ class ToolSearchToolTest extends TestCase
         $data = $this->entityAwareTool(['product:read'])('count products', 20);
 
         static::assertIsArray($data->data);
-        $match = $data->data[0]['tool'];
-        static::assertInstanceOf(Tool::class, $match);
-        static::assertSame('shopware-entity-aggregate', $match->name);
-        static::assertSame('product', $data->data[0]['entity']);
+        $entities = [];
+        foreach ($data->data as $entry) {
+            static::assertInstanceOf(Tool::class, $entry['tool']);
+            $entities[$entry['tool']->name] = $entry['entity'] ?? null;
+        }
+
+        static::assertSame(['acme-product-report' => null, 'shopware-entity-aggregate' => 'product'], $entities);
     }
 
     public function testResultNamesNoEntityTheCallerMayNotRead(): void

@@ -210,12 +210,32 @@ class ToolSearchTest extends TestCase
         static::assertNull($bestseller[0]->entity);
     }
 
-    public function testRecognisesAnEntityOfSeveralWordsOnce(): void
+    public function testRecognisesAnEntityOfSeveralWords(): void
     {
-        $results = (new ToolSearch())->search(self::catalogue(), 'shipping methods', 10, self::entities());
+        $results = (new ToolSearch())->search(self::catalogue(), 'delete shipping methods', 10, self::entities());
 
-        static::assertSame('acme-checkout-methods', $results[0]->tool->name);
-        static::assertSame('shipping_method', $results[1]->entity);
+        $delete = array_values(array_filter($results, static fn ($result): bool => $result->tool->name === 'shopware-entity-delete'));
+        static::assertCount(1, $delete);
+        static::assertSame('shipping_method', $delete[0]->entity);
+    }
+
+    public function testEntityAloneDoesNotRankTheEntityTools(): void
+    {
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search(self::catalogue(), 'taxes', 10, self::entities()));
+        static::assertSame(['acme-checkout-methods'], self::names($search->search(self::catalogue(), 'shipping methods', 10, self::entities())));
+    }
+
+    public function testEntityDoesNotAddToTheScore(): void
+    {
+        $search = new ToolSearch();
+
+        $withEntity = $search->search(self::catalogue(), 'delete customer', 10, self::entities());
+        $withLongerEntity = $search->search(self::catalogue(), 'delete shipping methods', 10, self::entities());
+
+        static::assertSame('shopware-entity-delete', $withEntity[0]->tool->name);
+        static::assertSame($withEntity[0]->score, $withLongerEntity[0]->score);
     }
 
     public function testIgnoresTheEntityWhenTheCallerMayNotUseTheTool(): void
@@ -235,12 +255,9 @@ class ToolSearchTest extends TestCase
 
     public function testListsReadOnlyToolsFirstOnAnEqualScore(): void
     {
-        $results = (new ToolSearch())->search(self::catalogue(), 'taxes', 10, self::entities());
+        $results = (new ToolSearch())->search(self::catalogue(), 'entity', 3);
 
-        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
-        static::assertSame('shopware-entity-search', $results[1]->tool->name);
-        static::assertSame('shopware-entity-delete', $results[2]->tool->name);
-        static::assertSame('tax', $results[0]->entity);
+        static::assertSame(['shopware-entity-aggregate', 'shopware-entity-search', 'shopware-entity-delete'], self::names($results));
     }
 
     #[DataProvider('catalogueQueryProvider')]

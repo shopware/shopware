@@ -30,6 +30,7 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   It matches whole words of the query, in their singular form, against the tool name, the title and the first sentence of the description before the parameter names and the rest of the description.
   A word that only a later sentence names, such as "count" in "for counts, use shopware-entity-aggregate instead", ranks the tool low.
   A tool with `#[McpToolRequires(entityParam: ...)]` matches an entity the query names, such as "products", when the caller holds one of its `operations` on that entity, and the result names the entity to pass.
+  The entity does not add to its score, so its description must still name the operation, such as "count" or "delete".
 - **Use negative phrasing to break ties.** When two tools share keywords, the description must spell out the contrast: `"Use this — NOT shopware-entity-search — for any 'how many'…"` is more decisive than a positive description alone.
 - **Do not reference other tools as prerequisites unless they truly are.** Phrases like "Use shopware-foo-read to check current values first" train the agent to call the read tool even when the user explicitly asked to write. Declare prerequisites with `#[McpToolDependsOn]`, not in prose.
 - **Mention the use cases the user will name.** If a prompt is "upload this image as a product cover", the description should contain the phrase "product cover" and clarify that no extra parameter is needed for that case. Otherwise the agent often returns no tool selection at all.

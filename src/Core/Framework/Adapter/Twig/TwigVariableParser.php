@@ -85,6 +85,11 @@ class TwigVariableParser
 
                 $variables += $this->appendAttribute($targetPaths, $node, $aliases);
 
+                if ($targetPaths === []) {
+                    // A target without a path, for example a literal, has nothing to append to.
+                    $variables += $this->getAttributeReads($node, $aliases);
+                }
+
                 // Reads of the target that are not covered by a longer path, for example the condition of a ternary.
                 $variables += array_diff_key($this->getVariables([$target], $aliases), $targetPaths);
 
@@ -104,13 +109,15 @@ class TwigVariableParser
                 $names = $node->getNode('names');
                 $values = $node->getNode('values');
 
+                // `{% set a, b = x, y %}` reads all values before it assigns them by position.
+                $valuePaths = [];
                 foreach ($names as $index => $nameNode) {
-                    $varName = $nameNode->getAttribute('name');
-
-                    // `{% set a, b = x, y %}` assigns the values by position, a captured block is a single value.
+                    // A captured block is a single value.
                     $value = $values instanceof Nodes ? $values->getNode((string) $index) : $values;
-                    $resolvedValues = $this->getValuePaths($value, $aliases);
+                    $valuePaths[$nameNode->getAttribute('name')] = $this->getValuePaths($value, $aliases);
+                }
 
+                foreach ($valuePaths as $varName => $resolvedValues) {
                     // Several paths (e.g. a conditional expression or a fallback) must not be glued together into
                     // one bogus association: keep each path, later accesses are resolved against every one of them.
                     if (\count($resolvedValues) <= 1) {
@@ -144,11 +151,10 @@ class TwigVariableParser
 
         if ($node instanceof FilterExpression) {
             // Filters like first, last, slice or sort return elements of their input.
-            // Twig wraps the input of the default filter in a ternary, which adds the default value below.
             $paths = $this->getValuePaths($node->getNode('node'), $aliases);
 
-            if ($node->getAttribute('name') === 'merge') {
-                // The merged values are part of the result as well.
+            if (\in_array($node->getAttribute('name'), ['default', 'merge'], true)) {
+                // The result of these filters can also come from their arguments.
                 foreach ($node->getNode('arguments') as $argument) {
                     $paths += $this->getValuePaths($argument, $aliases);
                 }
@@ -183,14 +189,8 @@ class TwigVariableParser
 
         // An index such as `items[0]` keeps the path of the target.
         // A dynamic attribute and the arguments of a method call are appended as they are read.
-        $suffix = $attribute instanceof ConstantExpression ? [] : $this->getVariables([$attribute], $aliases);
-        if (\is_string($name) && $name !== '') {
-            $suffix[$name] = $name;
-        }
-
-        if ($node->hasNode('arguments')) {
-            $suffix += $this->getVariables([$node->getNode('arguments')], $aliases);
-        }
+        $suffix = \is_string($name) && $name !== '' ? [$name => $name] : [];
+        $suffix += $this->getAttributeReads($node, $aliases);
 
         $result = [];
         foreach ($paths as $path) {
@@ -201,5 +201,24 @@ class TwigVariableParser
         }
 
         return $result;
+    }
+
+    /**
+     * Returns the reads of a dynamic attribute and of the arguments of a method call.
+     *
+     * @param array<mixed> $aliases
+     *
+     * @return array<mixed>
+     */
+    private function getAttributeReads(GetAttrExpression $node, array $aliases): array
+    {
+        $attribute = $node->getNode('attribute');
+        $reads = $attribute instanceof ConstantExpression ? [] : $this->getVariables([$attribute], $aliases);
+
+        if ($node->hasNode('arguments')) {
+            $reads += $this->getVariables([$node->getNode('arguments')], $aliases);
+        }
+
+        return $reads;
     }
 }

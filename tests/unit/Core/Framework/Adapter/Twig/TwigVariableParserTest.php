@@ -300,6 +300,16 @@ TWIG,
             ],
         ];
 
+        yield 'for loop over the default filter after another filter resolves against the input and the default value' => [
+            '{% for image in product.media|slice(0, 3)|default(product.parent.media) %}{{ image.media.url }}{% endfor %}',
+            [
+                'product.media',
+                'product.media.media.url',
+                'product.parent.media',
+                'product.parent.media.media.url',
+            ],
+        ];
+
         yield 'dynamic attribute is appended to the path of its target' => [
             '{{ product[field].name }}',
             [
@@ -311,6 +321,20 @@ TWIG,
             '{{ product.getFoo(bar.baz).name }}',
             [
                 'product.getFoo.bar.baz.name',
+            ],
+        ];
+
+        yield 'dynamic attribute of a literal is still read' => [
+            '{{ {"a": "Foo", "b": "Bar"}[product.manufacturer.name] }}',
+            [
+                'product.manufacturer.name',
+            ],
+        ];
+
+        yield 'method arguments on a target without a path are still read' => [
+            '{{ date("now").format(product.manufacturer.name) }}',
+            [
+                'product.manufacturer.name',
             ],
         ];
 
@@ -337,6 +361,16 @@ TWIG,
                 'product',
                 'product.cover',
                 'product.cover.media.url',
+            ],
+        ];
+
+        yield 'multi-target set reads all values before it assigns them' => [
+            '{% set main, other = product.cover, product.manufacturer %}{% set main, other = other, main %}{{ main.name }}{{ other.media.url }}',
+            [
+                'product.cover',
+                'product.cover.media.url',
+                'product.manufacturer',
+                'product.manufacturer.name',
             ],
         ];
 

@@ -116,6 +116,7 @@ use Shopware\Storefront\Framework\SystemCheck\Util\SalesChannelDomainProvider;
 use Shopware\Storefront\Framework\SystemCheck\Util\SalesChannelDomainUtil;
 use Shopware\Storefront\Framework\Twig\Components\TwigComponentRenderEventListener;
 use Shopware\Storefront\Framework\Twig\ErrorTemplateResolver;
+use Shopware\Storefront\Framework\Twig\Extension\CmsTemplateExtension;
 use Shopware\Storefront\Framework\Twig\Extension\ConfigExtension;
 use Shopware\Storefront\Framework\Twig\Extension\IconCacheTwigFilter;
 use Shopware\Storefront\Framework\Twig\Extension\UrlEncodingTwigFilter;
@@ -370,6 +371,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('twig.extension');
 
     $services->set(IconExtension::class)
+        ->tag('twig.extension');
+
+    $services->set(CmsTemplateExtension::class)
+        ->args([
+            service(TemplateFinder::class),
+            service('logger'),
+            param('kernel.environment'),
+            param('shopware.logger.enforce_throw_exception'),
+        ])
         ->tag('twig.extension');
 
     $services->set(ThumbnailExtension::class)

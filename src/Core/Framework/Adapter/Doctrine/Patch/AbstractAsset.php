@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+/**
+ * Doctrine breaks all FK fields due namespacing. This reverts that feature
+ * They don't want to include this fix: https://github.com/doctrine/dbal/pull/5132
+ *
+ * for the change we made @see AbstractAsset::_setName()
+ */
+
+// intentional: namespace must match upstream to override Doctrine's class via autoload.files (excluded from classmap in composer.json)
+
 namespace Doctrine\DBAL\Schema;
 
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -26,6 +35,8 @@ if (class_exists(AbstractAsset::class, false)) {
  * recreated during schema migration.
  *
  * @internal This class should be extended only by DBAL itself.
+ *
+ * @deprecated tag:v6.8.0 - Should not be needed with DBAL 5.0 anymore: https://github.com/doctrine/dbal/pull/7031
  *
  * @template N of Name
  */

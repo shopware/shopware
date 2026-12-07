@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\BaseCheck;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
@@ -141,12 +142,13 @@ class AppSystemCheck extends BaseCheck
                     app.name,
                     app.active,
                     app.app_secret IS NOT NULL AS registered,
-                    COALESCE(app.unconfirmed_app_secrets IS NOT NULL AND COALESCE(app.updated_at, app.created_at) < :stuckBefore, 0) AS registration_stuck,
+                    COALESCE(EXISTS (SELECT 1 FROM app_recovery WHERE app_recovery.type = :unconfirmed AND app_recovery.app_name = app.name) AND COALESCE(app.updated_at, app.created_at) < :stuckBefore, 0) AS registration_stuck,
                     COALESCE(integration.last_usage_at < :noActivityBefore, 0) AS no_recent_activity,
                     integration.last_usage_at
              FROM app
              INNER JOIN integration ON integration.id = app.integration_id',
             [
+                'unconfirmed' => AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED,
                 'stuckBefore' => $this->dateTime(self::STUCK_REGISTRATION_AFTER),
                 'noActivityBefore' => $this->dateTime(self::NO_APP_ACTIVITY_AFTER),
             ]

@@ -6,6 +6,9 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\SystemCheck\AppSystemCheck;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -276,26 +279,29 @@ class AppSystemCheckTest extends TestCase
         ?string $updatedAt = '-1 minute',
         ?string $lastUsageAt = null,
     ): string {
-        $appId = (new AppFixture(static::getContainer()->get('app.repository')))
-            ->createAppFromData(['active' => $active, 'appSecret' => $appSecret])
-            ->getId();
+        $app = (new AppFixture(static::getContainer()->get('app.repository')))
+            ->createAppFromData(['active' => $active, 'appSecret' => $appSecret]);
 
-        // timestamps and pending secrets the repository does not let a test set
+        if ($unconfirmedSecrets) {
+            static::getContainer()->get(AppSecretStore::class)
+                ->add(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret($app->getName(), 'pending'));
+        }
+
+        // timestamps the repository does not let a test set
         $this->connection->executeStatement(
             'UPDATE app
              INNER JOIN integration ON integration.id = app.integration_id
-             SET app.unconfirmed_app_secrets = :unconfirmed, app.created_at = :createdAt, app.updated_at = :updatedAt, integration.last_usage_at = :lastUsageAt
+             SET app.created_at = :createdAt, app.updated_at = :updatedAt, integration.last_usage_at = :lastUsageAt
              WHERE app.id = :id',
             [
-                'id' => Uuid::fromHexToBytes($appId),
-                'unconfirmed' => $unconfirmedSecrets ? json_encode(['secret' => 'pending'], \JSON_THROW_ON_ERROR) : null,
+                'id' => Uuid::fromHexToBytes($app->getId()),
                 'createdAt' => $this->date($createdAt),
                 'updatedAt' => $updatedAt !== null ? $this->date($updatedAt) : null,
                 'lastUsageAt' => $lastUsageAt !== null ? $this->date($lastUsageAt) : null,
             ],
         );
 
-        return $appId;
+        return $app->getId();
     }
 
     private function date(string $modifier): string

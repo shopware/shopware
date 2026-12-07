@@ -328,6 +328,24 @@ An interceptor that returns nothing keeps the data, including the changes it mad
 `BuyButton:PreSubmit` is emitted for every buy button on the page, including those of product cards in a slider.
 Compare `data.productId` to change only the request of one product.
 Set `data.cancel` to `true` to stop the request, for example to replace the buy action with your own.
+
+```javascript
+// Requests a quote for one product instead of adding it to the cart.
+window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
+    if (data.productId !== quoteProductId) {
+        return data;
+    }
+
+    data.cancel = true;
+    requestQuote(data.formData);
+
+    return data;
+});
+```
+
+The buy button then sends no request, emits no `BuyButton:Submit` and does not wait for `data.tasks`.
+Interceptors with a lower priority still run, so check `data.cancel` before you start work for a request that is not sent.
+
 Push a promise onto `data.tasks` to finish asynchronous work before the product is added.
 The request is read from `data` after the tasks, so a task can still change it.
 

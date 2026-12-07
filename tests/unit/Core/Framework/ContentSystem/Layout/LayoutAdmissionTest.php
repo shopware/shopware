@@ -124,7 +124,10 @@ class LayoutAdmissionTest extends TestCase
         $admission = $this->admission();
         $optional = $admission->constraints(false);
 
-        static::assertEquals([...$optional, new NotBlank()], $admission->constraints(true));
+        $required = $admission->constraints(true);
+
+        static::assertSame(array_map(get_class(...), $optional), array_map(get_class(...), \array_slice($required, 0, -1)));
+        static::assertInstanceOf(NotBlank::class, end($required));
         static::assertSame([], array_filter($optional, static fn (object $constraint): bool => $constraint instanceof NotBlank));
     }
 

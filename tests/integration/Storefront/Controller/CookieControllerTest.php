@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Storefront\Controller;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\Service\CookieProvider;
 use Shopware\Core\Framework\Feature;
@@ -194,11 +195,22 @@ class CookieControllerTest extends TestCase
         static::assertSame(0, (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM `cookie_consent_log`'));
     }
 
-    public function testLogConsentRejectsInvalidPayload(): void
+    #[DataProvider('invalidConsentLogPayloadProvider')]
+    public function testLogConsentRejectsInvalidPayload(string $payload): void
     {
-        $this->browser->request('POST', $_SERVER['APP_URL'] . '/cookie/consent-log', [], [], ['CONTENT_TYPE' => 'application/json'], '{"consentId": "visitor-a", "consentAction": "invalid"}');
+        $this->browser->request('POST', $_SERVER['APP_URL'] . '/cookie/consent-log', [], [], ['CONTENT_TYPE' => 'application/json'], $payload);
 
         static::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $this->browser->getResponse()->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidConsentLogPayloadProvider(): iterable
+    {
+        yield 'unknown consent action' => ['{"consentId": "visitor-a", "consentAction": "invalid"}'];
+        yield 'missing consent id' => ['{"consentAction": "accept_all"}'];
+        yield 'consent id with forbidden characters' => ['{"consentId": "a b/c", "consentAction": "accept_all"}'];
     }
 
     public function testConsentLogRouteIsNotExposedToTheStorefrontWhileLoggingIsOff(): void

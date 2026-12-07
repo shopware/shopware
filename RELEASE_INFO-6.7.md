@@ -192,6 +192,7 @@ The built-in cookie banner can now record consent decisions on the server, as pr
   With `--snapshots`, the command exports the banner configurations of these decisions instead, once per configuration hash.
   Old records are deleted after `shopware.cookie_consent.retention_days` (default: 120).
 - Headless frontends log decisions via `POST /store-api/cookie-consent-log`.
+
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.

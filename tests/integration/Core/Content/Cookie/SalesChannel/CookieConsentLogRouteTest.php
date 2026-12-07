@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\Cookie\SalesChannel;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\ConsentLog\CookieConsentAction;
 use Shopware\Core\Content\Cookie\ConsentLog\DatabaseCookieConsentLogStorage;
@@ -13,8 +14,10 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\TestDefaults;
@@ -103,6 +106,61 @@ class CookieConsentLogRouteTest extends TestCase
         static::assertSame('accepted', $consent['cookie.groupComfortFeatures']);
         static::assertSame('partial', $withdrawal['cookie.groupComfortFeatures']);
         static::assertSame('["youtube-video"]', $logs[1]['accepted_cookies']);
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[DataProvider('storeApiRequestProvider')]
+    public function testStoreApiRequest(array $server, string $body, int $expectedStatus): void
+    {
+        $accessKey = $this->connection->fetchOne(
+            'SELECT `access_key` FROM `sales_channel` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL)],
+        );
+        static::assertIsString($accessKey);
+
+        $response = $this->storeApiRequest(['HTTP_' . PlatformRequest::HEADER_ACCESS_KEY => $accessKey, ...$server], $body);
+
+        static::assertSame($expectedStatus, $response->getStatusCode(), (string) $response->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, string, int}>
+     */
+    public static function storeApiRequestProvider(): iterable
+    {
+        $json = ['CONTENT_TYPE' => 'application/json'];
+
+        // Logging is off in the default configuration, the route still answers
+        yield 'valid body' => [$json, '{"consentId": "visitor-a", "consentAction": "accept_all"}', Response::HTTP_NO_CONTENT];
+        yield 'malformed JSON' => [$json, '{"consentId": "visitor-a"', Response::HTTP_BAD_REQUEST];
+        yield 'content type other than JSON' => [
+            ['CONTENT_TYPE' => 'text/plain'],
+            '{"consentId": "visitor-a", "consentAction": "accept_all"}',
+            Response::HTTP_UNSUPPORTED_MEDIA_TYPE,
+        ];
+        yield 'missing consent id' => [$json, '{"consentAction": "accept_all"}', Response::HTTP_UNPROCESSABLE_ENTITY];
+        yield 'consent id with forbidden characters' => [$json, '{"consentId": "a b/c", "consentAction": "accept_all"}', Response::HTTP_UNPROCESSABLE_ENTITY];
+        yield 'unknown consent action' => [$json, '{"consentId": "visitor-a", "consentAction": "invalid"}', Response::HTTP_UNPROCESSABLE_ENTITY];
+    }
+
+    public function testStoreApiRequestWithoutAccessKeyIsRejected(): void
+    {
+        $response = $this->storeApiRequest(['CONTENT_TYPE' => 'application/json'], '{"consentId": "visitor-a", "consentAction": "accept_all"}');
+
+        static::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    private function storeApiRequest(array $server, string $body): Response
+    {
+        $browser = KernelLifecycleManager::createBrowser(static::getKernel());
+        $browser->request('POST', '/store-api/cookie-consent-log', [], [], ['HTTP_ACCEPT' => 'application/json', ...$server], $body);
+
+        return $browser->getResponse();
     }
 
     private function log(CookieConsentLogPayload $payload): void

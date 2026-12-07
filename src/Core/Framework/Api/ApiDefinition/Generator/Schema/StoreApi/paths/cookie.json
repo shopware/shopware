@@ -45,10 +45,11 @@
     "/cookie-consent-log": {
       "post": {
         "tags": [
+          "Experimental",
           "Cookies"
         ],
         "summary": "Log a cookie consent decision",
-        "description": "Records a visitor's cookie consent decision together with a snapshot of the current cookie configuration, so shop operators can demonstrate that consent was obtained (GDPR Art. 7(1)). The per-group verdict (`accepted`, `partial`, `rejected`) is derived server-side from the reported cookie names. The record is pseudonymous: apart from the client-generated `consentId` no visitor identifier is stored. While consent logging is off, the request is accepted and nothing is stored. `/cookie-groups` lists the `cookie-consent-id` entry only while logging is on, so clients can skip the request otherwise.",
+        "description": "Records a visitor's cookie consent decision together with a snapshot of the current cookie configuration, so shop operators can demonstrate that consent was obtained (GDPR Art. 7(1)). The per-group verdict (`accepted`, `partial`, `rejected`) is derived server-side from the reported cookie names. The record is pseudonymous: apart from the client-generated `consentId` no visitor identifier is stored. While consent logging is off, the request is accepted and nothing is stored. `/cookie-groups` lists the `cookie-consent-id` entry only while logging is on, so clients can skip the request otherwise. Experimental API, not part of our backwards compatibility promise, thus this API can introduce breaking changes at any time.",
         "operationId": "logCookieConsent",
         "requestBody": {
           "required": true,
@@ -97,6 +98,10 @@
           "400": {
             "$ref": "#/components/responses/400"
           },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
           "415": {
             "description": "The request body is sent with a content type other than JSON.",
             "content": {
@@ -119,7 +124,7 @@
           },
           "429": {
             "$ref": "#/components/responses/429",
-            "description": "Too many consent decisions were logged for this client IP. The number of seconds to wait before retrying is contained in the error."
+            "description": "Too many consent decisions were logged for this client IP. The number of seconds to wait before retrying is contained in the error. The limit also applies while consent logging is off."
           }
         },
         "security": [

@@ -17,9 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Version\Aggregate\VersionCommitData\VersionCommitDataDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\JsonDefinition;
@@ -273,17 +271,10 @@ EOF;
             ],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(1, $ex->getExceptions());
-        static::assertInstanceOf(UnexpectedFieldException::class, $ex->getExceptions()[0]);
-        static::assertSame('extended', $ex->getExceptions()[0]->getFieldName());
+        WriteViolations::assertRejectedAt(
+            ['/0/data/extended' => 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR'],
+            fn () => $this->getWriter()->insert($this->registerDefinition(NestedDefinition::class), [$data], $context)
+        );
     }
 
     public function testModifyFieldsCanExtendJsonPropertyMapping(): void

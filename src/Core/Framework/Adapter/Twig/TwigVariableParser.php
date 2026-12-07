@@ -8,9 +8,7 @@ use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\Node\Expression\ArrowFunctionExpression;
 use Twig\Node\Expression\ConstantExpression;
-use Twig\Node\Expression\FilterExpression;
 use Twig\Node\Expression\GetAttrExpression;
-use Twig\Node\Expression\NameExpression;
 use Twig\Node\Expression\Ternary\ConditionalTernary;
 use Twig\Node\Expression\Variable\AssignContextVariable;
 use Twig\Node\Expression\Variable\ContextVariable;
@@ -89,17 +87,25 @@ class TwigVariableParser
             }
 
             if ($node instanceof GetAttrExpression) {
-                $root = $this->getRootNode($node);
-                $rootName = $root instanceof NameExpression ? $root->getAttribute('name') : null;
+                $target = [$node->getNode('node')];
+                $reads = $this->getVariables($target, $aliases);
 
-                if (\is_string($rootName) && isset($aliases[$rootName]) && \is_array($aliases[$rootName])) {
-                    // the root variable may resolve to several paths: resolve the access against each of them
-                    foreach ($aliases[$rootName] as $aliasPath) {
-                        $path = implode('.', $this->getVariables($node, [$rootName => $aliasPath] + $aliases));
-                        if ($path !== '') {
+                if (\count($reads) !== 1) {
+                    // The accessed expression can have several values, for example a ternary or a fallback.
+                    // Each value gets the attribute on its own, the values must not be glued into one path.
+                    $attribute = array_diff_key($this->getVariables($node, $aliases), $reads);
+                    $values = $this->getAliasPaths($target, $aliases);
+
+                    foreach ($values as $value) {
+                        // A value without a path, for example a variable that holds null, has nothing to append to.
+                        if ($value !== '') {
+                            $path = implode('.', [$value => $value] + $attribute);
                             $variables[$path] = $path;
                         }
                     }
+
+                    // The condition of a ternary is only read, and so is the attribute if there is no value to append it to.
+                    $variables += array_diff_key($reads, $values) + ($values === [] ? $attribute : []);
 
                     continue;
                 }
@@ -125,11 +131,14 @@ class TwigVariableParser
                 $names = $node->getNode('names');
                 $values = $node->getNode('values');
 
-                $resolvedValues = $this->getAliasPaths($values, $aliases);
+                $valuePaths = [];
+                foreach ($names as $index => $nameNode) {
+                    // `{% set a, b = x, y %}` assigns the values by position.
+                    $value = \count($names) > 1 ? [$values->getNode((string) $index)] : $values;
+                    $valuePaths[$nameNode->getAttribute('name')] = $this->getAliasPaths($value, $aliases);
+                }
 
-                foreach ($names as $nameNode) {
-                    $varName = $nameNode->getAttribute('name');
-
+                foreach ($valuePaths as $varName => $resolvedValues) {
                     // Several paths (e.g. a conditional expression or a fallback) must not be glued together into
                     // one bogus association: keep each path, later accesses are resolved against every one of them.
                     if (\count($resolvedValues) <= 1) {
@@ -169,15 +178,5 @@ class TwigVariableParser
         }
 
         return $paths;
-    }
-
-    private function getRootNode(Node $node): Node
-    {
-        // Filters like first, last, slice or sort select elements whose attributes still belong to the input association.
-        while ($node instanceof GetAttrExpression || $node instanceof FilterExpression) {
-            $node = $node->getNode('node');
-        }
-
-        return $node;
     }
 }

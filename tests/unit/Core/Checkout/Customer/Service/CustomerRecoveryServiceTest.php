@@ -23,7 +23,6 @@ use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
@@ -52,7 +51,7 @@ class CustomerRecoveryServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->hasher = new RecoveryTokenHasher('secret');
+        $this->hasher = new RecoveryTokenHasher('secret', CustomerRecoveryDefinition::ENTITY_NAME);
         $this->dispatcher = new EventDispatcher();
         $this->systemConfig = static::createStub(SystemConfigService::class);
         $this->clock = new MockClock('2026-11-11 12:00:00');
@@ -60,9 +59,10 @@ class CustomerRecoveryServiceTest extends TestCase
         $this->context->getSalesChannel()->setTranslated(['name' => 'Example shop']);
     }
 
-    public function testGenerateRecoveryStoresTheDigestAndMailsThePlaintextToken(): void
+    public function testGenerateRecoveryStoresTheFingerprintAndMailsThePlaintextToken(): void
     {
         $recovery = $this->createRecovery();
+        $customerRepository = $this->createCustomerRepository($recovery->getCustomerId());
         $repository = new StaticEntityRepository([
             ['existing-recovery-id'],
             new CustomerRecoveryCollection([$recovery]),
@@ -77,7 +77,7 @@ class CustomerRecoveryServiceTest extends TestCase
             $requestEvent = $event;
         });
 
-        $this->createService($repository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL . '/');
+        $this->createService($repository, $customerRepository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL . '/');
 
         static::assertSame([[['id' => 'existing-recovery-id']]], $repository->deletes);
 
@@ -90,36 +90,14 @@ class CustomerRecoveryServiceTest extends TestCase
         static::assertCount(1, $repository->creates);
         $created = $repository->creates[0][0];
         static::assertSame($recovery->getCustomerId(), $created['customerId']);
-        static::assertSame($this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, $token), $created['hash']);
+        static::assertSame($this->hasher->fingerprint($token), $created['hash']);
         static::assertNotSame($token, $created['hash']);
+        static::assertSame([$created['id']], $repository->searchedCriteria[1]->getIds());
 
         static::assertInstanceOf(CustomerAccountRecoverRequestEvent::class, $requestEvent);
         static::assertSame(self::STOREFRONT_URL . '/account/recover/password?hash=' . $token, $requestEvent->getResetUrl());
         static::assertSame($recovery, $requestEvent->getCustomerRecovery());
         static::assertSame($this->context, $requestEvent->getSalesChannelContext());
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
-     */
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testGenerateRecoveryStoresThePlaintextTokenBeforeV68(): void
-    {
-        $recovery = $this->createRecovery();
-        $repository = new StaticEntityRepository([
-            [],
-            new CustomerRecoveryCollection([$recovery]),
-        ], new CustomerRecoveryDefinition());
-
-        $token = null;
-        $this->dispatcher->addListener(PasswordRecoveryUrlEvent::class, static function (PasswordRecoveryUrlEvent $event) use (&$token): void {
-            $token = $event->getHash();
-        });
-
-        $this->createService($repository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
-
-        static::assertIsString($token);
-        static::assertSame($token, $repository->creates[0][0]['hash']);
     }
 
     public function testGenerateRecoveryDeletesNothingWhenTheCustomerHasNoRecovery(): void
@@ -130,7 +108,8 @@ class CustomerRecoveryServiceTest extends TestCase
             new CustomerRecoveryCollection([$recovery]),
         ], new CustomerRecoveryDefinition());
 
-        $this->createService($repository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
+        $this->createService($repository, $this->createCustomerRepository($recovery->getCustomerId()))
+            ->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
 
         static::assertSame([], $repository->deletes);
         static::assertCount(1, $repository->creates);
@@ -156,7 +135,8 @@ class CustomerRecoveryServiceTest extends TestCase
             $resetUrl = $event->getResetUrl();
         });
 
-        $this->createService($repository)->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
+        $this->createService($repository, $this->createCustomerRepository($recovery->getCustomerId()))
+            ->generateRecovery($recovery->getCustomerId(), $this->context, self::STOREFRONT_URL);
 
         static::assertSame('/configured?hash=%%RECOVERHASH%%', $configuredTemplate);
         static::assertIsString($resetUrl);
@@ -164,20 +144,22 @@ class CustomerRecoveryServiceTest extends TestCase
         static::assertStringNotContainsString('%%RECOVERHASH%%', $resetUrl);
     }
 
-    public function testGenerateRecoveryThrowsWhenTheRecoveryCannotBeLoaded(): void
+    public function testGenerateRecoveryRejectsAnUnknownCustomer(): void
     {
         $customerId = Uuid::randomHex();
-        $repository = new StaticEntityRepository([
-            [],
-            new CustomerRecoveryCollection([]),
-        ], new CustomerRecoveryDefinition());
+        $repository = new StaticEntityRepository([], new CustomerRecoveryDefinition());
+        $service = $this->createService($repository, new StaticEntityRepository([[]], new CustomerDefinition()));
 
         $this->expectExceptionObject(CustomerException::customerNotFoundByIdException($customerId));
 
-        $this->createService($repository)->generateRecovery($customerId, $this->context, self::STOREFRONT_URL);
+        try {
+            $service->generateRecovery($customerId, $this->context, self::STOREFRONT_URL);
+        } finally {
+            static::assertSame([], $repository->creates);
+        }
     }
 
-    public function testIsTokenExpiredLooksUpTheDigestOfTheSubmittedToken(): void
+    public function testIsTokenExpiredLooksUpTheFingerprintOfTheSubmittedToken(): void
     {
         $recovery = $this->createRecovery();
         $recovery->setCreatedAt(new \DateTimeImmutable('2026-11-11 11:00:00'));
@@ -187,25 +169,7 @@ class CustomerRecoveryServiceTest extends TestCase
 
         static::assertFalse($this->createService($repository)->isTokenExpired(self::TOKEN, Context::createDefaultContext()));
 
-        $expectedDigest = $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, self::TOKEN);
-        static::assertEquals([new EqualsFilter('hash', $expectedDigest)], $repository->searchedCriteria[0]->getFilters());
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
-     */
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testIsTokenExpiredLooksUpThePlaintextTokenBeforeV68(): void
-    {
-        $recovery = $this->createRecovery();
-        $recovery->setCreatedAt(new \DateTimeImmutable('2026-11-11 11:00:00'));
-        $repository = new StaticEntityRepository([
-            new CustomerRecoveryCollection([$recovery]),
-        ], new CustomerRecoveryDefinition());
-
-        static::assertFalse($this->createService($repository)->isTokenExpired(self::TOKEN, Context::createDefaultContext()));
-
-        static::assertEquals([new EqualsFilter('hash', self::TOKEN)], $repository->searchedCriteria[0]->getFilters());
+        static::assertEquals([new EqualsFilter('hash', $this->hasher->fingerprint(self::TOKEN))], $repository->searchedCriteria[0]->getFilters());
     }
 
     public function testIsTokenExpiredThrowsForAnUnknownToken(): void
@@ -367,6 +331,14 @@ class CustomerRecoveryServiceTest extends TestCase
             $this->clock,
             $this->hasher,
         );
+    }
+
+    /**
+     * @return StaticEntityRepository<CustomerCollection> a repository that knows the given customer
+     */
+    private function createCustomerRepository(string $customerId): StaticEntityRepository
+    {
+        return new StaticEntityRepository([[$customerId]], new CustomerDefinition());
     }
 
     private function createRecovery(): CustomerRecoveryEntity

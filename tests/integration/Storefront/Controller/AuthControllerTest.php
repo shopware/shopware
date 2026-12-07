@@ -7,7 +7,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryDefinition;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
@@ -26,7 +25,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
 use Shopware\Core\Framework\Log\Package;
@@ -938,14 +936,14 @@ class AuthControllerTest extends TestCase
         $hash = Random::getAlphanumericString(32);
         $hashId = Uuid::randomHex();
 
+        $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
+        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
+
         static::getContainer()->get('customer_recovery.repository')->create([
             [
                 'id' => $hashId,
                 'customerId' => $customer->getId(),
-                // @deprecated tag:v6.8.0 - seed the digest only
-                'hash' => Feature::isActive('v6.8.0.0')
-                    ? static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $hash)
-                    : $hash,
+                'hash' => $hasher->fingerprint($hash),
             ],
         ], Context::createDefaultContext());
 

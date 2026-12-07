@@ -117,26 +117,27 @@ Remove the webhook from your manifest. The events remain available in Flow Build
 
 Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Webhook\NotHookable]` attribute.
 
-## Password recovery tokens are stored as keyed digests
+## Password recovery tokens are no longer stored in plaintext
 
-Admin user and customer password recovery tokens are no longer stored in plaintext.
-`user_recovery.hash` and `customer_recovery.hash` hold an HMAC-SHA256 digest keyed with `APP_SECRET`, so a leaked database copy or a read-only SQL injection no longer yields a usable reset link.
-The token the user or customer receives is unchanged: 32 characters, mailed once, valid for two hours and deleted on use.
-Everything that takes or produces the token over HTTP, in the Storefront form, in the Administration URL and in `core.loginRegistration.pwdRecoverUrl` is unchanged.
+`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
 A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
 
-What changes for extensions and project code:
+Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Code that works with the recovery rows directly has to change:
 
-- `CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest, not the token.
-- A `customer_recovery` or `user_recovery` row written with a plaintext token is not accepted any more, and a lookup of a row by the submitted token finds nothing.
-- A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+- **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
+  `CustomerRecoveryService` exists since 6.7.17.0; both services work with and without the digest, so you can migrate before updating.
+  To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
 
-Extensions that create `customer_recovery` rows themselves, for example to mail a reset link to a customer resolved by customer number, after a guest conversion or after an import, use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` instead, available since 6.7.17.0.
-`generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces the whole sequence of writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`.
-Extensions that look a row up by the submitted token call `resetPassword($token, $newPassword, $context)`, which redeems the token and returns the customer, or `isTokenExpired($token, $context)`.
-When the customer passes the core filters, `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail($data, $context, validateStorefrontUrl: false)` works as well and exists on all supported versions.
+`CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
+`$storefrontUrl` is the sales channel domain the link is built on.
+`resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
+To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
 For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
-To support older versions from the same plugin build, inject the service as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
 
 <details>
 <summary>Example: replacing a self-written customer recovery row</summary>

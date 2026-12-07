@@ -4,21 +4,22 @@ namespace Shopware\Core\Checkout\Customer\Service;
 
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryDefinition;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
 use Shopware\Core\Checkout\Customer\Event\PasswordRecoveryUrlEvent;
+use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException;
+use Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Util\RecoveryTokenHasher;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -29,8 +30,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * Call `generateRecovery()` when you have already resolved the customer yourself, for example after creating
  * one from an import, a point of sale, or a guest conversion. It replaces the customer's current recovery,
  * stores the new token, builds the reset URL and dispatches `CustomerAccountRecoverRequestEvent`, which sends
- * the mail. With `v6.8.0.0` active only a keyed digest of the token is stored: the plaintext token then exists
- * only inside that URL and in `PasswordRecoveryUrlEvent`, and cannot be read back from the entity.
+ * the mail. With `v6.8.0.0` active only a keyed fingerprint of the token is stored: the plaintext token then
+ * exists only inside that URL and in `PasswordRecoveryUrlEvent`, and cannot be read back from the entity.
  *
  * Call `isTokenExpired()` to check a token a customer submits, and `resetPassword()` to redeem it.
  * The token is single use: a successful reset deletes the recovery.
@@ -63,7 +64,10 @@ class CustomerRecoveryService
     }
 
     /**
-     * @param string $storefrontUrl the sales channel domain the reset URL is built on; validate it before calling
+     * @param string $customerId the id of an existing customer.
+     * @param string $storefrontUrl the sales channel domain the reset URL is built on. The service trusts it;
+     *                              the Store API route validates the one a client sends against the sales
+     *                              channel domains before calling.
      *
      * @throws CustomerException when no customer with the given id exists
      */
@@ -71,26 +75,28 @@ class CustomerRecoveryService
     {
         $repoContext = $context->getContext();
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('customerId', $customerId));
-        $criteria->addAssociation('customer.salutation');
+        if ($this->customerRepository->searchIds(new Criteria([$customerId]), $repoContext)->firstId() === null) {
+            throw CustomerException::customerNotFoundByIdException($customerId);
+        }
 
-        $existingRecoveryId = $this->customerRecoveryRepository->searchIds($criteria, $repoContext)->firstId();
+        $existingCriteria = (new Criteria())->addFilter(new EqualsFilter('customerId', $customerId));
+        $existingRecoveryId = $this->customerRecoveryRepository->searchIds($existingCriteria, $repoContext)->firstId();
         if ($existingRecoveryId !== null) {
             $this->customerRecoveryRepository->delete([['id' => $existingRecoveryId]], $repoContext);
         }
 
         $token = Random::getAlphanumericString(self::TOKEN_LENGTH);
+        $recoveryId = Uuid::randomHex();
 
         $this->customerRecoveryRepository->create([[
+            'id' => $recoveryId,
             'customerId' => $customerId,
-            'hash' => $this->toStoredValue($token),
+            'hash' => $this->hasher->fingerprint($token),
         ]], $repoContext);
 
+        $criteria = (new Criteria([$recoveryId]))->addAssociation('customer.salutation');
         $recovery = $this->customerRecoveryRepository->search($criteria, $repoContext)->getEntities()->first();
-        if (!$recovery) {
-            throw CustomerException::customerNotFoundByIdException($customerId);
-        }
+        \assert($recovery !== null, 'the recovery was written in this request');
 
         $resetUrl = $this->buildResetUrl($context, $token, $storefrontUrl, $recovery);
 
@@ -101,7 +107,7 @@ class CustomerRecoveryService
     }
 
     /**
-     * @throws CustomerException when no recovery matches the token
+     * @throws CustomerNotFoundByHashException when no recovery matches the token
      */
     public function isTokenExpired(#[\SensitiveParameter] string $token, Context $context): bool
     {
@@ -117,7 +123,11 @@ class CustomerRecoveryService
      * Sets the new password, clears a legacy password, confirms a pending double opt-in registration
      * and deletes the recovery, so the token cannot be used twice.
      *
-     * @throws CustomerException when the token is unknown or expired, or its customer no longer exists
+     * A token that is unknown, already used or expired is reported as expired: the row of a used token
+     * is deleted, so the service cannot tell it from one that never existed.
+     *
+     * @throws CustomerRecoveryHashExpiredException when the token is unknown, already used or expired
+     * @throws CustomerNotFoundByHashException when the customer behind a valid token no longer exists
      *
      * @return CustomerEntity the customer whose password was reset
      */
@@ -153,24 +163,10 @@ class CustomerRecoveryService
     private function findByToken(#[\SensitiveParameter] string $token, Context $context): ?CustomerRecoveryEntity
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $this->toStoredValue($token)));
+        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->fingerprint($token)));
         $criteria->addAssociation('customer');
 
         return $this->customerRecoveryRepository->search($criteria, $context)->getEntities()->first();
-    }
-
-    /**
-     * The value `customer_recovery.hash` holds for a token: the keyed digest, or the token itself before 6.8,
-     * where extensions still write and read plaintext rows.
-     */
-    private function toStoredValue(#[\SensitiveParameter] string $token): string
-    {
-        // @deprecated tag:v6.8.0 - remove the condition, the stored value is always the digest
-        if (!Feature::isActive('v6.8.0.0')) {
-            return $token;
-        }
-
-        return $this->hasher->hash(CustomerRecoveryDefinition::ENTITY_NAME, $token);
     }
 
     private function isExpired(CustomerRecoveryEntity $recovery): bool

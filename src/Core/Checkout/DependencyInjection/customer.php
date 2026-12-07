@@ -340,6 +340,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExtensionDispatcher::class),
         ]);
 
+    $services->set('shopware.recovery_token_hasher.customer', RecoveryTokenHasher::class)
+        ->args([
+            param('kernel.secret'),
+            CustomerRecoveryDefinition::ENTITY_NAME,
+        ]);
+
     $services->set(CustomerRecoveryService::class)
         ->args([
             service('customer_recovery.repository'),
@@ -347,7 +353,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service(SystemConfigService::class),
             service(ClockInterface::class),
-            service(RecoveryTokenHasher::class),
+            service('shopware.recovery_token_hasher.customer'),
         ]);
 
     $services->set(SendPasswordRecoveryMailRoute::class)

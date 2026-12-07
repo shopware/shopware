@@ -9,7 +9,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
@@ -21,7 +20,6 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParamete
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
@@ -32,6 +30,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('fundamentals@framework')]
 class UserRecoveryService
 {
+    private const TOKEN_LENGTH = 32;
+
     private const TOKEN_LIFETIME = 'PT2H';
 
     /**
@@ -61,29 +61,23 @@ class UserRecoveryService
             return;
         }
 
-        $userIdCriteria = new Criteria();
-        $userIdCriteria->addFilter(new EqualsFilter('userId', $userId));
-        $userIdCriteria->addAssociation('user');
-
-        $existingRecoveryId = $this->userRecoveryRepo->searchIds($userIdCriteria, $context)->firstId();
+        $existingCriteria = (new Criteria())->addFilter(new EqualsFilter('userId', $userId));
+        $existingRecoveryId = $this->userRecoveryRepo->searchIds($existingCriteria, $context)->firstId();
         if ($existingRecoveryId !== null) {
             $this->userRecoveryRepo->delete([['id' => $existingRecoveryId]], $context);
         }
 
-        $token = Random::getAlphanumericString(32);
+        $token = Random::getAlphanumericString(self::TOKEN_LENGTH);
+        $recoveryId = Uuid::randomHex();
 
-        $recoveryData = [
+        $this->userRecoveryRepo->create([[
+            'id' => $recoveryId,
             'userId' => $userId,
-            'hash' => $this->toStoredValue($token),
-        ];
+            'hash' => $this->hasher->fingerprint($token),
+        ]], $context);
 
-        $this->userRecoveryRepo->create([$recoveryData], $context);
-
-        $recovery = $this->getUserRecovery($userIdCriteria, $context);
-
-        if (!$recovery) {
-            return;
-        }
+        $recovery = $this->getUserRecovery((new Criteria([$recoveryId]))->addAssociation('user'), $context);
+        \assert($recovery !== null, 'the recovery was written in this request');
 
         try {
             $url = TrustedOriginUrlGenerator::generateAdministrationUrl($this->router);
@@ -151,7 +145,7 @@ class UserRecoveryService
      */
     public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
     {
-        $recovery = $this->findRecovery($hash, $context, withUser: true);
+        $recovery = $this->findRecovery($hash, $context);
         if ($recovery === null || $this->isExpired($recovery)) {
             return null;
         }
@@ -178,13 +172,11 @@ class UserRecoveryService
     /**
      * Resolves the recovery for a submitted token, so every lookup by token shares one rule.
      */
-    private function findRecovery(#[\SensitiveParameter] string $hash, Context $context, bool $withUser = false): ?UserRecoveryEntity
+    private function findRecovery(#[\SensitiveParameter] string $hash, Context $context): ?UserRecoveryEntity
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $this->toStoredValue($hash)));
-        if ($withUser) {
-            $criteria->addAssociation('user');
-        }
+        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->fingerprint($hash)));
+        $criteria->addAssociation('user');
 
         return $this->getUserRecovery($criteria, $context);
     }
@@ -195,19 +187,6 @@ class UserRecoveryService
         $createdAt = $recovery->getCreatedAt();
 
         return $createdAt === null || $createdAt <= $validSince;
-    }
-
-    /**
-     * The value `user_recovery.hash` holds for a token: the keyed digest, or the token itself before 6.8.
-     */
-    private function toStoredValue(#[\SensitiveParameter] string $token): string
-    {
-        // @deprecated tag:v6.8.0 - remove the condition, the stored value is always the digest
-        if (!Feature::isActive('v6.8.0.0')) {
-            return $token;
-        }
-
-        return $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token);
     }
 
     private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void

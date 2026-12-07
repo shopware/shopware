@@ -43,6 +43,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(UserRecoveryDefinition::class)
         ->tag('shopware.entity.definition');
 
+    $services->set('shopware.recovery_token_hasher.user', RecoveryTokenHasher::class)
+        ->args([
+            param('kernel.secret'),
+            UserRecoveryDefinition::ENTITY_NAME,
+        ]);
+
     $services->set(UserRecoveryService::class)
         ->args([
             service('user_recovery.repository'),
@@ -52,7 +58,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SalesChannelContextService::class),
             service('sales_channel.repository'),
             service(ClockInterface::class),
-            service(RecoveryTokenHasher::class),
+            service('shopware.recovery_token_hasher.user'),
         ]);
 
     $services->set(UserRecoveryController::class)

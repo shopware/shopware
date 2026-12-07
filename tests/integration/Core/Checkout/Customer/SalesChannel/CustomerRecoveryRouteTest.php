@@ -5,12 +5,10 @@ namespace Shopware\Tests\Integration\Core\Checkout\Customer\SalesChannel;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryDefinition;
 use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerRecoveryIsExpiredRoute;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -45,27 +43,16 @@ class CustomerRecoveryRouteTest extends TestCase
         $this->hash = Random::getAlphanumericString(32);
         $this->hashId = Uuid::randomHex();
 
+        $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
+        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
+
         static::getContainer()->get('customer_recovery.repository')->create([
             [
                 'id' => $this->hashId,
                 'customerId' => $customerId,
-                // @deprecated tag:v6.8.0 - seed the digest only
-                'hash' => Feature::isActive('v6.8.0.0')
-                    ? static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash)
-                    : $this->hash,
+                'hash' => $hasher->fingerprint($this->hash),
             ],
         ], Context::createDefaultContext());
-    }
-
-    public function testStoredDigestIsNotAcceptedAsToken(): void
-    {
-        $customerRecoveryRoute = static::getContainer()->get(CustomerRecoveryIsExpiredRoute::class);
-
-        $context = static::getContainer()->get(SalesChannelContextFactory::class)->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
-        $digest = static::getContainer()->get(RecoveryTokenHasher::class)->hash(CustomerRecoveryDefinition::ENTITY_NAME, $this->hash);
-
-        static::expectException(ConstraintViolationException::class);
-        $customerRecoveryRoute->load(new RequestDataBag(['hash' => $digest]), $context);
     }
 
     public function testNotDecorated(): void

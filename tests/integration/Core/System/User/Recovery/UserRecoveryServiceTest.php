@@ -16,7 +16,6 @@ use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
@@ -56,7 +55,9 @@ class UserRecoveryServiceTest extends TestCase
         $this->userRepo = $container->get('user.repository');
         $this->userRecoveryRepo = $container->get('user_recovery.repository');
         $this->userRecoveryService = $container->get(UserRecoveryService::class);
-        $this->hasher = $container->get(RecoveryTokenHasher::class);
+        $hasher = $container->get('shopware.recovery_token_hasher.user');
+        static::assertInstanceOf(RecoveryTokenHasher::class, $hasher);
+        $this->hasher = $hasher;
         $this->context = Context::createDefaultContext();
     }
 
@@ -106,8 +107,7 @@ class UserRecoveryServiceTest extends TestCase
         $userId = $user->getId();
         $creatData = [
             'createdAt' => $createdTime,
-            // @deprecated tag:v6.8.0 - seed the digest only
-            'hash' => Feature::isActive('v6.8.0.0') ? $this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $hash) : $hash,
+            'hash' => $this->hasher->fingerprint($hash),
             'userId' => $userId,
         ];
 
@@ -165,22 +165,7 @@ class UserRecoveryServiceTest extends TestCase
         static::assertInstanceOf(UserRecoveryEntity::class, $recovery);
 
         static::assertNotSame($token, $recovery->getHash());
-        static::assertSame($this->hasher->hash(UserRecoveryDefinition::ENTITY_NAME, $token), $recovery->getHash());
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
-     */
-    public function testStoredHashIsTheMailedTokenBeforeV68(): void
-    {
-        Feature::skipTestIfActive('v6.8.0.0', $this);
-
-        $token = $this->createRecovery(self::VALID_EMAIL);
-
-        $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery);
-
-        static::assertSame($token, $recovery->getHash());
+        static::assertSame($this->hasher->fingerprint($token), $recovery->getHash());
     }
 
     public function testPlaintextRowIsNotRedeemable(): void

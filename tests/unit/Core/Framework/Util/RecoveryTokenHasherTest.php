@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\RecoveryTokenHasher;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
@@ -16,64 +17,37 @@ class RecoveryTokenHasherTest extends TestCase
 {
     private const TOKEN = 'Ynp1oKlXNlLRnjTHVCXBSLnFmQCLLbNe';
 
-    public function testSameInputProducesSameDigest(): void
-    {
-        $hasher = new RecoveryTokenHasher('secret');
-
-        static::assertSame(
-            $hasher->hash('customer_recovery', self::TOKEN),
-            $hasher->hash('customer_recovery', self::TOKEN),
-        );
-    }
-
-    public function testDigestIsStable(): void
+    public function testFingerprintIsStable(): void
     {
         // a changed algorithm or purpose layout would invalidate every stored row
         static::assertSame(
             '1839171e6cf7ff89a3961b92ba663ea1bb62e42272347e765a0b2da8d90e3501',
-            (new RecoveryTokenHasher('secret'))->hash('customer_recovery', self::TOKEN),
+            (new RecoveryTokenHasher('secret', 'customer_recovery'))->fingerprint(self::TOKEN),
         );
     }
 
-    public function testDigestIsSixtyFourLowercaseHexCharacters(): void
-    {
-        $digest = (new RecoveryTokenHasher('secret'))->hash('customer_recovery', self::TOKEN);
-
-        static::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $digest);
-    }
-
-    public function testDigestDoesNotContainTheToken(): void
-    {
-        $digest = (new RecoveryTokenHasher('secret'))->hash('customer_recovery', self::TOKEN);
-
-        static::assertStringNotContainsString(self::TOKEN, $digest);
-    }
-
-    public function testDigestDiffersByPurpose(): void
-    {
-        $hasher = new RecoveryTokenHasher('secret');
-
-        static::assertNotSame(
-            $hasher->hash('user_recovery', self::TOKEN),
-            $hasher->hash('customer_recovery', self::TOKEN),
-        );
-    }
-
-    public function testDigestDiffersBySecret(): void
+    public function testFingerprintDiffersByPurpose(): void
     {
         static::assertNotSame(
-            (new RecoveryTokenHasher('secret-a'))->hash('user_recovery', self::TOKEN),
-            (new RecoveryTokenHasher('secret-b'))->hash('user_recovery', self::TOKEN),
+            (new RecoveryTokenHasher('secret', 'user_recovery'))->fingerprint(self::TOKEN),
+            (new RecoveryTokenHasher('secret', 'customer_recovery'))->fingerprint(self::TOKEN),
         );
     }
 
-    public function testDigestDiffersByToken(): void
+    public function testFingerprintDiffersBySecret(): void
     {
-        $hasher = new RecoveryTokenHasher('secret');
-
         static::assertNotSame(
-            $hasher->hash('user_recovery', self::TOKEN),
-            $hasher->hash('user_recovery', 'other-token'),
+            (new RecoveryTokenHasher('secret-a', 'user_recovery'))->fingerprint(self::TOKEN),
+            (new RecoveryTokenHasher('secret-b', 'user_recovery'))->fingerprint(self::TOKEN),
         );
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of recovery tokens
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testReturnsTheTokenItselfBeforeV68(): void
+    {
+        static::assertSame(self::TOKEN, (new RecoveryTokenHasher('secret', 'customer_recovery'))->fingerprint(self::TOKEN));
     }
 }

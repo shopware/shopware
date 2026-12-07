@@ -658,26 +658,27 @@ Custom conditions that read the cart's line items or deliveries work inside the 
 With the `v6.8.0.0` feature flag active, the rule builder offers "Whole cart" or "This delivery" on the cart weight, cart volume and free shipping item conditions.
 "This delivery" wraps the condition in the new container, "Whole cart" stays the default.
 The Administration doesn't offer rules using it for payment methods or promotions, because only shipping method availability and price rows evaluate a rule per delivery.
-### Password recovery tokens are stored as keyed digests with `v6.8.0.0`
 
-With the `v6.8.0.0` feature flag active, and by default in 6.8, admin user and customer password recovery tokens are no longer stored in plaintext in `user_recovery.hash` and `customer_recovery.hash`.
-Both columns then hold an HMAC-SHA256 digest keyed with `APP_SECRET`, so a leaked database copy or a read-only SQL injection no longer yields a usable reset link, and a row cannot be forged without the secret.
-The token itself is unchanged: it is still 32 characters long, mailed once, valid for two hours and deleted on use.
-Everything that takes or produces the token over HTTP, in the Storefront form, in the Administration URL and in `core.loginRegistration.pwdRecoverUrl` is unchanged.
-Until the flag is active both columns keep the plaintext token, so code that writes its own rows, reads `getHash()` or looks a row up by the submitted token keeps working in 6.7.
-With the flag active `getHash()` returns the digest, a plaintext row is not accepted and a lookup by the submitted token finds nothing; a reset requested before the flag was enabled has to be requested again.
-The same applies to a reset requested before a rotation of `APP_SECRET`, as the digest is keyed with it.
-A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
 
-Such code can migrate now in a forward-compatible way.
-The new `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` issues customer tokens with `generateRecovery()` and redeems them with `resetPassword()` and `isTokenExpired()`; `UserRecoveryService` does the same for admin users with `generateUserRecovery()` and `updatePassword()`.
-The caller never handles the token, and both services are correct on every version that ships them, whatever that version stores.
-See "Password recovery tokens are stored as keyed digests" in the 6.8 upgrade guide for what breaks and for examples.
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` and `user_recovery.hash` hold a keyed digest of the recovery token instead of the token itself.
+A copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
 
-`Shopware\Core\System\User\Recovery\UserRecoveryService::getUserByHash()` returns `null` for an expired token, as `checkHash()` and `updatePassword()` already treated it.
+Nothing changes for shops and extensions that reset passwords through the Store API, the Storefront form or the Administration login.
+You are affected if your code:
 
-The error messages of `CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED` and `CHECKOUT__CUSTOMER_NOT_FOUND_BY_HASH` no longer contain the submitted token, and their `parameters` are empty; error codes and HTTP status codes are unchanged.
-The `$hash` parameter of `CustomerException::customerNotFoundByHash()`, `CustomerException::customerRecoveryHashExpired()` and of the constructors of `CustomerNotFoundByHashException` and `CustomerRecoveryHashExpiredException` is optional now and is removed in 6.8; call them without it.
+- writes `customer_recovery` or `user_recovery` rows itself, or looks a row up by the token.
+  With the flag active such rows are not accepted and such lookups find nothing.
+  Use the new `CustomerRecoveryService`, or `UserRecoveryService` for admin users; both work with and without the flag, so you can migrate now.
+- reads `getHash()` of a recovery entity, for example in a custom mail template.
+  It returns the digest; build links from `resetUrl` as the core templates do.
+- passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
+  The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
+
+A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
+`UserRecoveryService::getUserByHash()` now returns `null` for an expired token, as `checkHash()` and `updatePassword()` already did.
+The 6.8 upgrade guide has the details and examples.
 
 ### Rule Builder: new "Item with longest side and girth" condition
 

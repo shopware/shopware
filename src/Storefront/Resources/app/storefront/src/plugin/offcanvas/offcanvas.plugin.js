@@ -9,14 +9,18 @@ const OFF_CANVAS_CLOSE_TRIGGER_CLASS = 'js-offcanvas-close';
 const REMOVE_OFF_CANVAS_DELAY = 350;
 const backgroundAccessibilityStates = new WeakMap();
 let closeOnPopState = null;
+let historyBackTimeout = null;
 
 function removeOffCanvasHistoryEntry() {
-    if (window.history.state !== 'offcanvas-open') {
+    if (window.history.state !== 'offcanvas-open' || historyBackTimeout) {
         return;
     }
 
     window.removeEventListener('popstate', closeOnPopState);
-    window.history.back();
+    historyBackTimeout = window.setTimeout(() => {
+        historyBackTimeout = null;
+        window.history.back();
+    });
 }
 
 /**
@@ -150,7 +154,14 @@ class OffCanvasSingleton {
         }, { once: true });
 
         OffCanvasSingleton.bsOffcanvas.show();
-        window.history.pushState('offcanvas-open', '');
+
+        // An OffCanvas that opens right after another one closed reuses its history entry.
+        if (historyBackTimeout) {
+            window.clearTimeout(historyBackTimeout);
+            historyBackTimeout = null;
+        } else {
+            window.history.pushState('offcanvas-open', '');
+        }
 
         // if a callback function is being injected execute it after opening the OffCanvas
         if (typeof callback === 'function') {

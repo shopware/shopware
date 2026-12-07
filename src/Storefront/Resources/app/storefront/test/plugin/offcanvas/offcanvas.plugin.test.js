@@ -341,6 +341,35 @@ describe('OffCanvas tests', () => {
         window.history.replaceState(null, '');
     });
 
+    /**
+     * Opening the cookie preferences from the consent OffCanvas closed the new OffCanvas right away,
+     * because the history back of the closed one ran after the new one had opened.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23750#discussion_r4826241309
+     */
+    it('keeps the next OffCanvas open when it opens right after another one closed', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+        const pushStateSpy = jest.spyOn(window.history, 'pushState');
+
+        OffCanvas.open('First');
+        jest.runAllTimers();
+
+        OffCanvas.close();
+        OffCanvas.open('Second');
+        jest.advanceTimersByTime(1);
+
+        expect(OffCanvas.exists()).toBe(true);
+        expect(document.querySelector('.offcanvas').textContent).toBe('Second');
+        expect(backSpy).not.toHaveBeenCalled();
+        expect(pushStateSpy).toHaveBeenCalledTimes(1);
+        expect(window.history.state).toBe('offcanvas-open');
+
+        backSpy.mockRestore();
+        pushStateSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
     it('does not go back again when closed with the browser back button', () => {
         jest.useFakeTimers();
         const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});

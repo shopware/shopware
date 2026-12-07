@@ -41,6 +41,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Test\TestResetCounter;
 use Shopware\Core\Framework\Test\TestSessionStorageFactory;
 use Shopware\Core\Framework\Test\Webhook\StaticWebhookTargetValidatorFactory;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\Test\Integration\App\GuzzleHistoryCollector;
@@ -56,6 +57,12 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
+    // Clearing a filesystem pool scans its hash directories, which is slow when the project directory is a bind mount.
+    $containerConfigurator->parameters()->set(
+        'shopware.test.cache_pool_directory',
+        sys_get_temp_dir() . '/shopware-test-cache-pools/' . Hasher::hash(__DIR__) . '/%kernel.environment%_h%kernel.cache.hash%',
+    );
+
     $containerConfigurator->extension('monolog', [
         'handlers' => [
             'business_event_handler_discard' => [

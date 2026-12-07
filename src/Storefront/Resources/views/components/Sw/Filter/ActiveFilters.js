@@ -8,10 +8,14 @@ export default class ActiveFilters extends ShopwareComponent {
     }
 
     registerEvents() {
-        Shopware.on('Filter:Change', this.handleFilterChange.bind(this));
-        Shopware.on('Filter:Init', this.handleFilterInit.bind(this));
+        this.onFilterChange = this.handleFilterChange.bind(this);
+        this.onFilterInit = this.handleFilterInit.bind(this);
+        this.onResetAll = this.resetAll.bind(this);
 
-        this.resetAllButton.addEventListener('click', this.resetAll.bind(this));
+        Shopware.on('Filter:Change', this.onFilterChange);
+        Shopware.on('Filter:Init', this.onFilterInit);
+
+        this.resetAllButton.addEventListener('click', this.onResetAll);
     }
 
     resetAll() {
@@ -70,12 +74,13 @@ export default class ActiveFilters extends ShopwareComponent {
                 label,
                 option,
                 el: this.createActiveFilterEl({ paramName, label, option }),
+                onClick: this.handleActiveFilterClick.bind(this, { paramName, option }),
             };
 
             this.activeFilters.set(key, filter);
             this.el.prepend(filter.el);
 
-            filter.el.addEventListener('click', this.handleActiveFilterClick.bind(this, { paramName, option }));
+            filter.el.addEventListener('click', filter.onClick);
         }
     }
 
@@ -84,7 +89,7 @@ export default class ActiveFilters extends ShopwareComponent {
         const existingFilter = this.activeFilters.get(key);
 
         if (existingFilter) {
-            existingFilter.el.removeEventListener('click', this.handleActiveFilterClick.bind(this, { paramName, option }));
+            existingFilter.el.removeEventListener('click', existingFilter.onClick);
             existingFilter.el.remove();
             this.activeFilters.delete(key);
         }
@@ -124,9 +129,9 @@ export default class ActiveFilters extends ShopwareComponent {
     }
 
     destroy() {
-        this.resetAllButton.removeEventListener('click', this.resetAll.bind(this));
+        this.resetAllButton.removeEventListener('click', this.onResetAll);
 
-        Shopware.off('Filter:Change', this.handleFilterChange.bind(this));
-        Shopware.off('Filter:Init', this.handleFilterInit.bind(this));
+        Shopware.off('Filter:Change', this.onFilterChange);
+        Shopware.off('Filter:Init', this.onFilterInit);
     }
 }

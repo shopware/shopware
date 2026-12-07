@@ -17,8 +17,11 @@ export default class Modal extends ShopwareComponent {
             return;
         }
 
-        this.el.addEventListener('show.bs.modal', this.addLoadingState.bind(this));
-        this.el.addEventListener('shown.bs.modal', this.fetchContent.bind(this));
+        this.onShow = this.addLoadingState.bind(this);
+        this.onShown = this.fetchContent.bind(this);
+
+        this.el.addEventListener('show.bs.modal', this.onShow);
+        this.el.addEventListener('shown.bs.modal', this.onShown);
     }
 
     addLoadingState() {
@@ -90,7 +93,11 @@ export default class Modal extends ShopwareComponent {
     }
 
     destroy() {
-        this.el.removeEventListener('show.bs.modal', this.addLoadingState.bind(this));
-        this.el.removeEventListener('shown.bs.modal', this.fetchContent.bind(this));
+        if (!this.onShow) {
+            return;
+        }
+
+        this.el.removeEventListener('show.bs.modal', this.onShow);
+        this.el.removeEventListener('shown.bs.modal', this.onShown);
     }
 }

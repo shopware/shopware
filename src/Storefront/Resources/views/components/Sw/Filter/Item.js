@@ -8,7 +8,8 @@ export default class FilterItem extends ShopwareComponent {
     }
 
     registerEvents() {
-        this.filterElement.addEventListener('Filter:UpdateBadge', this.handleFilterUpdateBadge.bind(this));
+        this.onUpdateBadge = this.handleFilterUpdateBadge.bind(this);
+        this.filterElement.addEventListener('Filter:UpdateBadge', this.onUpdateBadge);
     }
 
     reset() {
@@ -31,6 +32,6 @@ export default class FilterItem extends ShopwareComponent {
     }
 
     destroy() {
-        this.filterElement.removeEventListener('Filter:UpdateBadge', this.handleFilterUpdateBadge.bind(this));
+        this.filterElement.removeEventListener('Filter:UpdateBadge', this.onUpdateBadge);
     }
 }

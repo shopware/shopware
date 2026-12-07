@@ -12,13 +12,17 @@ export default class MultiSelectFilter extends ShopwareComponent {
     }
 
     registerEvents() {
-        this.searchInput.addEventListener('input', this.handleSearchInput.bind(this));
+        this.onSearchInput = this.handleSearchInput.bind(this);
+        this.onOptionChange = this.handleOptionChange.bind(this);
+        this.onFilterRemove = this.handleFilterRemove.bind(this);
+
+        this.searchInput.addEventListener('input', this.onSearchInput);
 
         this.optionInputs.forEach(input => {
-            input.addEventListener('change', this.handleOptionChange.bind(this));
+            input.addEventListener('change', this.onOptionChange);
         });
 
-        Shopware.on(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        Shopware.on(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 
     reset() {
@@ -135,12 +139,12 @@ export default class MultiSelectFilter extends ShopwareComponent {
     }
 
     destroy() {
-        this.searchInput.removeEventListener('input', this.handleSearchInput.bind(this));
+        this.searchInput.removeEventListener('input', this.onSearchInput);
 
         this.optionInputs.forEach(input => {
-            input.removeEventListener('change', this.handleOptionChange.bind(this));
+            input.removeEventListener('change', this.onOptionChange);
         });
 
-        Shopware.off(`Filter:Remove:${this.paramName}`, this.handleFilterRemove.bind(this));
+        Shopware.off(`Filter:Remove:${this.paramName}`, this.onFilterRemove);
     }
 }

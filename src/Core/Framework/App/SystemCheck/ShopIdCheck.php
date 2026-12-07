@@ -74,6 +74,11 @@ class ShopIdCheck extends BaseCheck
         return 'ShopId';
     }
 
+    public function ttl(): int
+    {
+        return 900;
+    }
+
     public function tags(): array
     {
         return ['apps'];

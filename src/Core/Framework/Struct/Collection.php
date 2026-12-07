@@ -104,7 +104,8 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function has($key): bool
     {
-        // Templates pass null for a missing id, which is deprecated as a key for array_key_exists().
+        // PHP 8.5 deprecates null as a key for array_key_exists(), it was treated as '' before.
+        // @see https://github.com/shopware/shopware/issues/23897
         return \array_key_exists($key ?? '', $this->elements);
     }
 

@@ -95,9 +95,9 @@ class CollectionTest extends TestCase
     {
         $collection = new TestCollection(['element']);
 
-        /** @phpstan-ignore argument.type (templates pass null for a missing id) */
+        /** @phpstan-ignore argument.type (a null key was treated as '' and stays accepted) */
         static::assertFalse($collection->has(null));
-        /** @phpstan-ignore argument.type (templates pass null for a missing id) */
+        /** @phpstan-ignore argument.type (a null key was treated as '' and stays accepted) */
         static::assertNull($collection->get(null));
     }
 

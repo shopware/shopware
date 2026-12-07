@@ -489,6 +489,25 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Write constraint violation messages list each violation
+
+The message of `WriteConstraintViolationException` lists every violation with its pointer and message, instead of only the number of violations.
+
+Before:
+
+```text
+Caught 2 constraint violation errors.
+```
+
+After:
+
+```text
+Caught 2 constraint violation errors.
+
+1. [/0/name] This value should not be blank.
+2. [/0/stock] This value should be of type int.
+```
+
 ## API
 
 ### App template priority requires a value when set explicitly

@@ -10806,7 +10806,8 @@
                 "sw_product_modal_variant_generation_sidebar_tabs_item_options",
                 "sw_product_modal_variant_generation_sidebar_tabs_item_prices",
                 "sw_product_modal_variant_generation_sidebar_tabs_item_restrictions",
-                "sw_product_modal_variant_generation_sidebar_tabs_items"
+                "sw_product_modal_variant_generation_sidebar_tabs_items",
+                "sw_product_modal_variant_generation_upload_info_box"
             ]
         },
         "sw-product-open-in-storefront-modal": {
@@ -11379,6 +11380,7 @@
                 "sw_product_variants_overview_data_grid",
                 "sw_product_variants_overview_data_grid_action_modals",
                 "sw_product_variants_overview_data_grid_action_modals_buttons",
+                "sw_product_variants_overview_data_grid_action_modals_confirm_delete_text",
                 "sw_product_variants_overview_data_grid_column_active",
                 "sw_product_variants_overview_data_grid_column_media",
                 "sw_product_variants_overview_data_grid_column_media_content",

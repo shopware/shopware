@@ -80,7 +80,7 @@ class IntegrationDefinition extends EntityDefinition
             // The regular Admin API CRUD endpoint authorizes elevated admin changes in the controller; direct DAL writes remain write-protected.
             // @see \Shopware\Core\Framework\Api\Controller\IntegrationController
             (new BoolField('admin', 'admin'))->addFlags((new WriteProtected(Context::SYSTEM_SCOPE))->allowWriteThroughAdminApi())->setDescription('When boolean value is `true`, it indicates this is a administrative integration that requires elevated permissions.'),
-            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->setDescription('Optional per-type MCP allowlist for this integration. Structured as {tools, resources, prompts} where each key is a list of allowed names/URIs. A missing or null key, or no allowlist at all, allows nothing of that type, also for integrations with the admin flag.'),
+            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Optional per-type MCP allowlist for this integration. Structured as {tools, resources, prompts} where each key is a list of allowed names/URIs. A missing or null key, or no allowlist at all, allows nothing of that type, also for integrations with the admin flag.'),
             (new CustomFields())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),
             (new DateTimeField('deleted_at', 'deletedAt'))->setDescription('Date and time when the integration was deleted.'),
 

@@ -792,6 +792,164 @@
                     }
                 }
             }
+        },
+        "/_action/media/{mediaId}/convert-caption-file": {
+            "post": {
+                "tags": [
+                    "Asset Management"
+                ],
+                "summary": "Convert a SubRip caption file to WebVTT",
+                "description": "Stores a WebVTT copy of a SubRip caption file (.srt) as a new media entity in the same folder. The SubRip file stays untouched, the copy of a private file is private as well. Files larger than 5 MB are rejected.",
+                "operationId": "convertCaptionFile",
+                "parameters": [
+                    {
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true,
+                        "description": "ID of the SubRip media entity",
+                        "schema": {
+                            "$ref": "#/components/schemas/MediaId"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The WebVTT copy was created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["mediaId"],
+                                    "properties": {
+                                        "mediaId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "ID of the new WebVTT media entity."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The media is not a SubRip file, contains no captions or is too large"
+                    },
+                    "404": {
+                        "description": "SubRip file not found"
+                    }
+                }
+            }
+        },
+        "/_action/media/{mediaId}/video-caption-file": {
+            "get": {
+                "tags": [
+                    "Asset Management"
+                ],
+                "summary": "Read the text of a caption file",
+                "description": "Returns the content of a caption file (WebVTT) from the API origin, so clients can read it when media is delivered from another origin without CORS headers. Files larger than 5 MB are rejected.",
+                "operationId": "getVideoCaptionFile",
+                "parameters": [
+                    {
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true,
+                        "description": "ID of the WebVTT media entity",
+                        "schema": {
+                            "$ref": "#/components/schemas/MediaId"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Content of the caption file",
+                        "content": {
+                            "text/vtt": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The media is not a caption file or is too large"
+                    },
+                    "404": {
+                        "description": "Caption file not found"
+                    }
+                }
+            }
+        },
+        "/_action/media/{mediaId}/video-captions": {
+            "post": {
+                "tags": [
+                    "Asset Management"
+                ],
+                "summary": "Set the caption files of a video",
+                "description": "Replaces the caption files (WebVTT) linked to a video media entity. An empty list removes all captions. Every caption file needs its own language and can only be linked to one video. At most one caption is the default: the first one marked as `default`. Without a default, players start with captions switched off.",
+                "operationId": "assignVideoCaptions",
+                "parameters": [
+                    {
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true,
+                        "description": "ID of the video media entity",
+                        "schema": {
+                            "$ref": "#/components/schemas/MediaId"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["captions"],
+                                "properties": {
+                                    "captions": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": ["mediaId", "language"],
+                                            "properties": {
+                                                "mediaId": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9a-f]{32}$",
+                                                    "description": "ID of the WebVTT media entity."
+                                                },
+                                                "language": {
+                                                    "type": "string",
+                                                    "description": "Language of the caption file as a BCP 47 language tag, for example `en` or `de-DE`."
+                                                },
+                                                "label": {
+                                                    "type": ["string", "null"],
+                                                    "maxLength": 255,
+                                                    "description": "Name shown in the caption menu of the player. Players fall back to the language when it is empty."
+                                                },
+                                                "default": {
+                                                    "type": "boolean",
+                                                    "description": "Whether this caption file is the default one."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Video captions saved successfully"
+                    },
+                    "400": {
+                        "description": "Invalid request"
+                    },
+                    "404": {
+                        "description": "Video or caption file not found"
+                    }
+                }
+            }
         }
     }
 }

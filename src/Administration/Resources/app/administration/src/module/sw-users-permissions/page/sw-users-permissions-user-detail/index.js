@@ -258,16 +258,11 @@ export default {
     },
 
     watch: {
-        languageId() {
-            this.createdComponent();
-        },
+        languageId: 'createdComponent',
 
         '$route.params.id'() {
-            this.mediaItem = null;
-            this.isEmailAlreadyInUse = false;
-            this.isUsernameUsed = false;
-            this.userThemeSelection = null;
-            this.userModuleIconColorsSelection = null;
+            Object.assign(this, { mediaItem: null, isEmailAlreadyInUse: false, isUsernameUsed: false });
+            Object.assign(this, { userThemeSelection: null, userModuleIconColorsSelection: null });
             this.createdComponent();
         },
     },

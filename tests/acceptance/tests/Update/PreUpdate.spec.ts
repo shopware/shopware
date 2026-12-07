@@ -26,9 +26,12 @@ test(
         await test.step('Store the snapshot', async () => {
             const entities = await readUpdateEntities(AdminApiContext, orderId);
 
-            expect(Object.entries(entities).filter(([, value]) => !value).map(([key]) => key), 'missing entities').toEqual(
-                [],
-            );
+            expect(
+                Object.entries(entities)
+                    .filter(([, value]) => !value)
+                    .map(([key]) => key),
+                'missing entities',
+            ).toEqual([]);
             expect(entities.products, 'parent product and two variants').toHaveLength(3);
 
             writeUpdateSnapshot({ sourceVersion: InstanceMeta.version, orderId, entities });

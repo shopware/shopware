@@ -44,7 +44,7 @@ final class InMemoryUtilFilesystem extends Filesystem
      */
     public function mkdir(string|iterable $dirs, int $mode = 0o777): void
     {
-        foreach (self::canonicalize($dirs) as $dir) {
+        foreach ($this->canonicalize($dirs) as $dir) {
             $this->directories[$dir] = true;
         }
     }
@@ -54,7 +54,7 @@ final class InMemoryUtilFilesystem extends Filesystem
      */
     public function touch(string|iterable $files, ?int $time = null, ?int $atime = null): void
     {
-        foreach (self::canonicalize($files) as $file) {
+        foreach ($this->canonicalize($files) as $file) {
             $this->files[$file] ??= '';
         }
     }
@@ -66,8 +66,8 @@ final class InMemoryUtilFilesystem extends Filesystem
     {
         $entries = [...array_keys($this->files), ...array_keys($this->directories)];
 
-        foreach (self::canonicalize($files) as $path) {
-            if (array_filter($entries, static fn (string $entry): bool => self::isSameOrBelow($entry, $path)) === []) {
+        foreach ($this->canonicalize($files) as $path) {
+            if (array_filter($entries, fn (string $entry): bool => $this->isSameOrBelow($entry, $path)) === []) {
                 return false;
             }
         }
@@ -80,8 +80,8 @@ final class InMemoryUtilFilesystem extends Filesystem
      */
     public function remove(string|iterable $files): void
     {
-        foreach (self::canonicalize($files) as $path) {
-            $keep = static fn (string $entry): bool => !self::isSameOrBelow($entry, $path);
+        foreach ($this->canonicalize($files) as $path) {
+            $keep = fn (string $entry): bool => !$this->isSameOrBelow($entry, $path);
 
             $this->files = array_filter($this->files, $keep, \ARRAY_FILTER_USE_KEY);
             $this->directories = array_filter($this->directories, $keep, \ARRAY_FILTER_USE_KEY);
@@ -185,7 +185,7 @@ final class InMemoryUtilFilesystem extends Filesystem
      *
      * @return list<string>
      */
-    private static function canonicalize(string|iterable $paths): array
+    private function canonicalize(string|iterable $paths): array
     {
         $canonical = [];
         foreach (\is_iterable($paths) ? $paths : [$paths] as $path) {
@@ -195,7 +195,7 @@ final class InMemoryUtilFilesystem extends Filesystem
         return $canonical;
     }
 
-    private static function isSameOrBelow(string $entry, string $path): bool
+    private function isSameOrBelow(string $entry, string $path): bool
     {
         return $entry === $path || str_starts_with($entry, rtrim($path, '/') . '/');
     }

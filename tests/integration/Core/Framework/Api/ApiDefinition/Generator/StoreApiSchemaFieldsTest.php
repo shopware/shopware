@@ -29,6 +29,7 @@ class StoreApiSchemaFieldsTest extends TestCase
         $servedSchemas = $spec['components']['schemas'] ?? [];
 
         $undocumented = [];
+        $checkedSchemas = 0;
 
         foreach (static::getContainer()->get(SalesChannelDefinitionInstanceRegistry::class)->getDefinitions() as $definition) {
             $schemaName = $schemaBuilder->getSchemaName($definition);
@@ -37,6 +38,8 @@ class StoreApiSchemaFieldsTest extends TestCase
             if (!isset($servedSchemas[$schemaName])) {
                 continue;
             }
+
+            ++$checkedSchemas;
 
             $generated = $schemaBuilder->getSchemaByDefinition(
                 $definition,
@@ -57,6 +60,11 @@ class StoreApiSchemaFieldsTest extends TestCase
             }
         }
 
+        static::assertGreaterThan(
+            0,
+            $checkedSchemas,
+            'The Store API spec has no schema that matches an entity definition, so no field was checked.'
+        );
         static::assertSame(
             [],
             $undocumented,

@@ -57,6 +57,7 @@ use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedAssociationsStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedFlagWithoutInheritanceStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithNonStorageAwarePrimaryKeyStub;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\TestDefinitionAwareValidator;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -768,13 +769,7 @@ class DefinitionValidatorTest extends TestCase
         $registry->method('getByEntityName')->willReturn($definition);
         $registry->method('getByClassOrEntityName')->willReturn($definition);
 
-        // @phpstan-ignore class.extendsFinalByPhpDoc
-        return new class($registry, $connection) extends DefinitionValidator {
-            protected function shouldSkipDefinition(string $definitionClass): bool
-            {
-                return false;
-            }
-        };
+        return new TestDefinitionAwareValidator($registry, $connection);
     }
 
     /**
@@ -828,13 +823,7 @@ class DefinitionValidatorTest extends TestCase
             static fn (string $key): EntityDefinition => $byEntityName[$key] ?? $references[0] ?? $definition
         );
 
-        // @phpstan-ignore class.extendsFinalByPhpDoc
-        return new class($registry, $connection) extends DefinitionValidator {
-            protected function shouldSkipDefinition(string $definitionClass): bool
-            {
-                return false;
-            }
-        };
+        return new TestDefinitionAwareValidator($registry, $connection);
     }
 
     /**
@@ -873,13 +862,7 @@ class DefinitionValidatorTest extends TestCase
             return new DefinitionValidator($registry, $connection);
         }
 
-        // @phpstan-ignore class.extendsFinalByPhpDoc
-        return new class($registry, $connection) extends DefinitionValidator {
-            protected function shouldSkipDefinition(string $definitionClass): bool
-            {
-                return false;
-            }
-        };
+        return new TestDefinitionAwareValidator($registry, $connection);
     }
 
     /**
@@ -912,13 +895,7 @@ class DefinitionValidatorTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('createSchemaManager')->willReturn($schemaManager);
 
-        // @phpstan-ignore class.extendsFinalByPhpDoc
-        return new class($registry, $connection) extends DefinitionValidator {
-            protected function shouldSkipDefinition(string $definitionClass): bool
-            {
-                return false;
-            }
-        };
+        return new TestDefinitionAwareValidator($registry, $connection);
     }
 
     private function createValidatorWithNonExistentTable(EntityDefinition $definition): DefinitionValidator
@@ -939,13 +916,7 @@ class DefinitionValidatorTest extends TestCase
         $registry->method('getByEntityName')->willReturn($definition);
         $registry->method('getByClassOrEntityName')->willReturn($definition);
 
-        // @phpstan-ignore class.extendsFinalByPhpDoc
-        return new class($registry, $connection) extends DefinitionValidator {
-            protected function shouldSkipDefinition(string $definitionClass): bool
-            {
-                return false;
-            }
-        };
+        return new TestDefinitionAwareValidator($registry, $connection);
     }
 
     /**

@@ -54,7 +54,7 @@
 {% endif %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>
-    <video {{ attributes.defaults(videoAttributeDefaults) }}>
+    <video {{ attributes.nested('video').defaults(videoAttributeDefaults) }}>
         <source src="{{ media|sw_encode_media_url }}#t=0.001" type="{{ media.mimeType }}">
     </video>
     {% if previewMode %}

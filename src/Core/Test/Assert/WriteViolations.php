@@ -3,13 +3,18 @@
 namespace Shopware\Core\Test\Assert;
 
 use PHPUnit\Framework\Assert;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\WriteFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 
 /**
  * Asserts on a write that the DAL accepts or rejects. A rejection is either a WriteException, as thrown by a
  * repository or the sync API, or a bare WriteConstraintViolationException, as thrown by a field serializer.
+ *
+ * A WriteException can also carry other exceptions than constraint violations. They count with their error code:
+ * a WriteFieldException at its path, any other ShopwareHttpException at the empty pointer.
  *
  * @internal
  */
@@ -77,10 +82,16 @@ final class WriteViolations
 
         $violations = [];
         foreach ($rejection instanceof WriteException ? $rejection->getExceptions() : [$rejection] as $inner) {
-            Assert::assertInstanceOf(WriteConstraintViolationException::class, $inner, $rejection->getMessage());
-            foreach ($inner->getViolations() as $violation) {
-                $violations[] = ['pointer' => $inner->getPath() . $violation->getPropertyPath(), 'code' => $violation->getCode()];
+            if ($inner instanceof WriteConstraintViolationException) {
+                foreach ($inner->getViolations() as $violation) {
+                    $violations[] = ['pointer' => $inner->getPath() . $violation->getPropertyPath(), 'code' => $violation->getCode()];
+                }
+
+                continue;
             }
+
+            Assert::assertInstanceOf(ShopwareHttpException::class, $inner, $rejection->getMessage());
+            $violations[] = ['pointer' => $inner instanceof WriteFieldException ? $inner->getPath() : '', 'code' => $inner->getErrorCode()];
         }
 
         return $violations;

@@ -53,21 +53,21 @@ class ProductConfiguratorLoaderResetTest extends TestCase
 
         $loader = static::getContainer()->get(ProductConfiguratorLoader::class);
 
-        static::assertEqualsCanonicalizing(array_values($ids->getList(['red', 'blue'])), $this->optionIds($loader->load($redShirt, $context)));
+        static::assertEqualsCanonicalizing(array_values($ids->getList(['red', 'blue'])), $this->getOptionIds($loader->load($redShirt, $context)));
 
         $productRepository->delete([['id' => $ids->get('blue-shirt')]], Context::createDefaultContext());
 
-        static::assertEqualsCanonicalizing(array_values($ids->getList(['red', 'blue'])), $this->optionIds($loader->load($redShirt, $context)));
+        static::assertEqualsCanonicalizing(array_values($ids->getList(['red', 'blue'])), $this->getOptionIds($loader->load($redShirt, $context)));
 
         static::getContainer()->get('services_resetter')->reset();
 
-        static::assertSame([$ids->get('red')], $this->optionIds($loader->load($redShirt, $context)));
+        static::assertSame([$ids->get('red')], $this->getOptionIds($loader->load($redShirt, $context)));
     }
 
     /**
      * @return list<string>
      */
-    private function optionIds(PropertyGroupCollection $groups): array
+    private function getOptionIds(PropertyGroupCollection $groups): array
     {
         $optionIds = [];
         foreach ($groups as $group) {

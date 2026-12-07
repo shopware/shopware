@@ -40,7 +40,7 @@ class ProductConfiguratorMemoTest extends TestCase
 
         static::assertEquals($groups, $copy);
         static::assertNotSame($groups, $copy);
-        static::assertNotSame($this->redOption($groups)->getConfiguratorSetting(), $this->redOption($copy)->getConfiguratorSetting());
+        static::assertNotSame($this->getRedOption($groups)->getConfiguratorSetting(), $this->getRedOption($copy)->getConfiguratorSetting());
     }
 
     public function testChangesToTheStoredConfiguratorDoNotReachLaterCopies(): void
@@ -49,13 +49,13 @@ class ProductConfiguratorMemoTest extends TestCase
         $groups = $this->buildGroups();
         $memo->set('key', $groups);
 
-        $this->redOption($groups)->setName('Changed');
-        $this->redOption($groups)->getConfiguratorSetting()?->setPosition(99);
+        $this->getRedOption($groups)->setName('Changed');
+        $this->getRedOption($groups)->getConfiguratorSetting()?->setPosition(99);
 
         $copy = $memo->get('key');
 
-        static::assertSame('Red', $this->redOption($copy)->getName());
-        static::assertSame(1, $this->redOption($copy)->getConfiguratorSetting()?->getPosition());
+        static::assertSame('Red', $this->getRedOption($copy)->getName());
+        static::assertSame(1, $this->getRedOption($copy)->getConfiguratorSetting()?->getPosition());
     }
 
     public function testChangesToACopyDoNotReachLaterCopies(): void
@@ -64,12 +64,12 @@ class ProductConfiguratorMemoTest extends TestCase
         $memo->set('key', $this->buildGroups());
 
         $first = $memo->get('key');
-        $this->redOption($first)->getConfiguratorSetting()?->setPosition(99);
+        $this->getRedOption($first)->getConfiguratorSetting()?->setPosition(99);
         $first?->remove(self::SIZE_GROUP_ID);
 
         $second = $memo->get('key');
 
-        static::assertSame(1, $this->redOption($second)->getConfiguratorSetting()?->getPosition());
+        static::assertSame(1, $this->getRedOption($second)->getConfiguratorSetting()?->getPosition());
         static::assertSame([self::COLOR_GROUP_ID, self::SIZE_GROUP_ID], array_values($second?->getIds() ?? []));
     }
 
@@ -121,7 +121,7 @@ class ProductConfiguratorMemoTest extends TestCase
         return new PropertyGroupCollection([$color, $size]);
     }
 
-    private function redOption(?PropertyGroupCollection $groups): PropertyGroupOptionEntity
+    private function getRedOption(?PropertyGroupCollection $groups): PropertyGroupOptionEntity
     {
         $option = $groups?->get(self::COLOR_GROUP_ID)?->getOptions()?->get(self::RED_ID);
         static::assertInstanceOf(PropertyGroupOptionEntity::class, $option);

@@ -33,7 +33,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldSerializer
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
-use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -113,14 +112,15 @@ class CreateHydratorCommandTest extends TestCase
         yield 'parent current language fills missing child' => [true, ['test.parent.translation.override_1.customFields' => '{"foo":3}'], ['foo' => 3], ['foo' => 3]];
     }
 
-    public function testGeneratedHydratorOnlyDecodesCustomFieldsInTheDedicatedHandler(): void
+    #[DataProvider('customFieldTranslationProvider')]
+    public function testGeneratedHydratorOnlyDecodesCustomFieldsInTheDedicatedHandler(bool $translated): void
     {
         $registry = $this->createCustomFieldRegistry();
         $definition = $registry->get(SinglePassHydratorTestDefinition::class);
         $serializer = $registry->getSerializer(CustomFieldsSerializer::class);
         static::assertInstanceOf(CustomFieldsSerializer::class, $serializer);
         $spy = $this->createMock(CustomFieldsSerializer::class);
-        $spy->expects($this->exactly(2))->method('decode')->willReturnCallback(static fn (Field $field, mixed $value): array|object|null => $serializer->decode($field, $value));
+        $spy->expects($this->exactly($translated ? 2 : 1))->method('decode')->willReturnCallback(static fn (Field $field, mixed $value): array|object|null => $serializer->decode($field, $value));
         $field = new class($spy) extends CustomFields {
             public function __construct(private readonly FieldSerializerInterface $fieldSerializer)
             {
@@ -132,9 +132,13 @@ class CreateHydratorCommandTest extends TestCase
                 return $this->fieldSerializer;
             }
         };
-        $translationDefinition = $definition->getTranslationDefinition();
-        static::assertNotNull($translationDefinition);
-        $translationDefinition->getFields()->addNewField($field);
+        if ($translated) {
+            $translationDefinition = $definition->getTranslationDefinition();
+            static::assertNotNull($translationDefinition);
+            $translationDefinition->getFields()->addNewField($field);
+        } else {
+            $definition->getFields()->addNewField($field);
+        }
         $hydratorClass = $this->generateCustomFieldHydrator($registry);
         $container = new ContainerBuilder();
         $hydrator = new $hydratorClass($container);
@@ -148,10 +152,21 @@ class CreateHydratorCommandTest extends TestCase
         $entity = $entities->first();
         static::assertInstanceOf(SinglePassHydratorTestEntity::class, $entity);
         static::assertSame(['foo' => 1], $entity->customFields);
-        static::assertSame(['foo' => 1], $entity->getTranslation('customFields'));
+        if ($translated) {
+            static::assertSame(['foo' => 1], $entity->getTranslation('customFields'));
+        }
     }
 
-    public function testExtensionHydrationStillObservesTheLegacyIntermediateValue(): void
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function customFieldTranslationProvider(): iterable
+    {
+        yield 'translated custom fields use only the dedicated handler' => [true];
+        yield 'untranslated custom fields are decoded once' => [false];
+    }
+
+    public function testGeneratedHydratorHydratesExtensionsAndCustomFields(): void
     {
         $registry = $this->createCustomFieldRegistry();
         $hydratorClass = $this->generateCustomFieldHydrator($registry);
@@ -170,51 +185,28 @@ class CreateHydratorCommandTest extends TestCase
 
         $entity = $entities->first();
         static::assertInstanceOf(SinglePassHydratorTestEntity::class, $entity);
-        static::assertTrue($entity->extensionObserved);
-        static::assertNull($entity->extensionCustomFields);
         static::assertSame(['default' => 'value'], $entity->customFields);
         static::assertInstanceOf(ArrayEntity::class, $entity->getExtension('linked'));
     }
 
-    public function testHydratorOverridesStillReceiveTheLegacyTranslationCall(): void
-    {
-        $registry = $this->createCustomFieldRegistry();
-        $this->generateCustomFieldHydrator($registry);
-        $definition = $registry->get(SinglePassHydratorTestDefinition::class);
-        $container = new ContainerBuilder();
-        $overrideFile = $this->rootDir . '/OverriddenHydrator.php';
-        $this->filesystem->dumpFile($overrideFile, '<?php namespace ' . __NAMESPACE__ . '; class SinglePassOverriddenHydrator extends SinglePassHydratorTestHydrator implements TranslationObserver {
-            private bool $translated = false;
-            protected function translate(\Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition $definition, \Shopware\Core\Framework\DataAbstractionLayer\Entity $entity, array $row, string $root, \Shopware\Core\Framework\Context $context, array $fields): void {
-                $this->translated = true;
-                parent::translate($definition, $entity, $row, $root, $context, $fields);
-            }
-            public function wasTranslated(): bool { return $this->translated; }
-        }');
-        $overrideClass = __NAMESPACE__ . '\\SinglePassOverriddenHydrator';
-        if (!class_exists($overrideClass, false)) {
-            require $overrideFile;
-        }
-        static::assertTrue(is_subclass_of($overrideClass, EntityHydrator::class));
-        $hydrator = new $overrideClass($container);
-        $container->set(EntityHydrator::class, $hydrator);
-        $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
-            'test.id' => Uuid::randomBytes(),
-            'test.customFields' => null,
-        ]], 'test', Context::createDefaultContext());
-
-        static::assertInstanceOf(TranslationObserver::class, $hydrator);
-        static::assertTrue($hydrator->wasTranslated());
-    }
-
-    public function testArrayEntityGenerationKeepsLegacyAssignment(): void
+    public function testArrayEntityGenerationUsesSharedHydration(): void
     {
         $registry = $this->createCustomFieldRegistry(new SinglePassHydratorTestDefinition(arrayEntity: true));
-        $this->generateCustomFieldHydrator($registry);
+        $hydratorClass = $this->generateCustomFieldHydrator($registry);
+        $definition = $registry->get(SinglePassHydratorTestDefinition::class);
+        $container = new ContainerBuilder();
+        $hydrator = new $hydratorClass($container);
+        $container->set(EntityHydrator::class, $hydrator);
 
-        $source = file_get_contents($this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/SinglePassHydratorTestHydrator.php');
-        static::assertIsString($source);
-        static::assertStringNotContainsString('translateWithoutCustomFields', $source);
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.translation.customFields' => '{"foo":1}',
+        ]], 'test', Context::createDefaultContext());
+
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame(['foo' => 1], $entity->get('customFields'));
+        static::assertSame(['foo' => 1], $entity->getTranslation('customFields'));
     }
 
     public function testExecuteGeneratesPhpServiceDefinitionFile(): void
@@ -288,9 +280,6 @@ EOF;
         $tester = new CommandTester(new CreateHydratorCommand($registry, $this->filesystem, $this->rootDir));
         $tester->execute(['whitelist' => ['single_pass_hydrator_test']]);
         $tester->assertCommandIsSuccessful();
-        if ($registry->get(SinglePassHydratorTestDefinition::class)->getEntityClass() === ArrayEntity::class) {
-            return EntityHydrator::class;
-        }
         $class = __NAMESPACE__ . '\\SinglePassHydratorTestHydrator';
         if (!class_exists($class, false)) {
             require $this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/SinglePassHydratorTestHydrator.php';
@@ -342,14 +331,6 @@ class HydratorCommandTestDefinition extends EntityDefinition
 /**
  * @internal
  */
-interface TranslationObserver
-{
-    public function wasTranslated(): bool;
-}
-
-/**
- * @internal
- */
 class SinglePassHydratorTestEntity extends Entity
 {
     public string $id;
@@ -358,22 +339,6 @@ class SinglePassHydratorTestEntity extends Entity
      * @var array<string, mixed>|null
      */
     public ?array $customFields = ['constructor' => 'value'];
-
-    public bool $extensionObserved = false;
-
-    /**
-     * @var array<string, mixed>|null
-     */
-    public ?array $extensionCustomFields = [];
-
-    public function addExtension(string $name, Struct $extension): void
-    {
-        if ($name === 'linked') {
-            $this->extensionObserved = true;
-            $this->extensionCustomFields = $this->customFields;
-        }
-        parent::addExtension($name, $extension);
-    }
 }
 
 /**

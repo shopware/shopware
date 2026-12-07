@@ -97,8 +97,7 @@ class ProductExportHydrator extends EntityHydrator
         $entity->salesChannelDomain = $this->manyToOne($row, $root, $definition->getField('salesChannelDomain'), $context);
         $entity->currency = $this->manyToOne($row, $root, $definition->getField('currency'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

@@ -35,9 +35,6 @@ class ProductPriceHydrator extends EntityHydrator
         if (isset($row[$root . '.quantityEnd'])) {
             $entity->quantityEnd = (int) $row[$root . '.quantityEnd'];
         }
-        if (\array_key_exists($root . '.customFields', $row)) {
-            $entity->customFields = $definition->decode('customFields', self::value($row, $root, 'customFields'));
-        }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
         }
@@ -47,9 +44,7 @@ class ProductPriceHydrator extends EntityHydrator
         $entity->product = $this->manyToOne($row, $root, $definition->getField('product'), $context);
         $entity->rule = $this->manyToOne($row, $root, $definition->getField('rule'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
 
         return $entity;
     }

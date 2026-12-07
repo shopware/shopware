@@ -35,8 +35,7 @@ class ProductCrossSellingAssignedProductsHydrator extends EntityHydrator
         $entity->product = $this->manyToOne($row, $root, $definition->getField('product'), $context);
         $entity->crossSelling = $this->manyToOne($row, $root, $definition->getField('crossSelling'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

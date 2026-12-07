@@ -53,11 +53,6 @@ class EntityHydrator
     private static array $hydrated = [];
 
     /**
-     * @var array<class-string, bool>
-     */
-    private static array $decodedCustomFields = [];
-
-    /**
      * @var \WeakMap<AssociationField, string>|null
      */
     private static ?\WeakMap $manyToOne = null;
@@ -323,8 +318,9 @@ class EntityHydrator
     /**
      * @param array<mixed> $row
      * @param array<string, Field> $fields
+     * @param array<string, true> $customFields
      */
-    protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields): void
+    protected function translate(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields = []): void
     {
         $languageIndex = \count($context->getLanguageIdChain()) - 1;
         $translationRoot = $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
@@ -332,6 +328,13 @@ class EntityHydrator
         $translatedFields = $this->getTranslatedFields($definition, $fields);
 
         foreach ($translatedFields as $field => $typed) {
+            if (isset($customFields[$field])) {
+                // Reserve its position; the dedicated handler supplies the value after extension hydration.
+                $entity->addTranslated($field, null);
+
+                continue;
+            }
+
             $fieldValue = self::value($row, $root, $field);
             $translation = $fieldValue !== null ? $typed->getSerializer()->decode($typed, $fieldValue) : null;
 
@@ -347,29 +350,15 @@ class EntityHydrator
      * @internal
      *
      * @param array<mixed> $row
-     * @param array<Field> $fields
      * @param array<string, true> $customFields
      */
-    protected function translateWithoutCustomFields(EntityDefinition $definition, Entity $entity, array $row, string $root, Context $context, array $fields, array $customFields): void
+    protected function hydrateTranslationsAndExtensions(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context, array $customFields = []): void
     {
-        $languageIndex = \count($context->getLanguageIdChain()) - 1;
-        $translationRoot = $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
+        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), $customFields);
+        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
 
-        foreach ($this->getTranslatedFields($definition, $fields) as $field => $typed) {
-            if (isset($customFields[$field])) {
-                // Reserve its position; the dedicated handler supplies the value after extension hydration.
-                $entity->addTranslated($field, null);
-
-                continue;
-            }
-
-            $fieldValue = self::value($row, $root, $field);
-            $translation = $fieldValue !== null ? $typed->getSerializer()->decode($typed, $fieldValue) : null;
-            $entity->addTranslated($field, $translation);
-
-            $chainFieldValue = self::value($row, $translationRoot, $field);
-            // @phpstan-ignore property.dynamicName (We have to dynamically set all properties)
-            $entity->$field = $chainFieldValue !== null ? ($fieldValue === $chainFieldValue ? $translation : $typed->getSerializer()->decode($typed, $chainFieldValue)) : null;
+        foreach ($customFields as $property => $_) {
+            $this->customFields($definition, $row, $root, $entity, $definition->getField($property), $context);
         }
     }
 
@@ -451,9 +440,8 @@ class EntityHydrator
 
             if (!$inherited && \count($chain) === 1 && $customField::class === CustomFields::class) {
                 $serializer = $customField->getSerializer();
-                $canDecode = self::$decodedCustomFields[static::class] ??= (new \ReflectionMethod($this, 'mergeJson'))->getDeclaringClass()->getName() === self::class;
                 $source = self::value($row, $chain[0], $propertyName);
-                if ($serializer::class === CustomFieldsSerializer::class && $canDecode && ($source === null || \in_array(ltrim($source)[0] ?? '', ['{', '['], true))) {
+                if ($serializer::class === CustomFieldsSerializer::class && ($source === null || \in_array(ltrim($source)[0] ?? '', ['{', '['], true))) {
                     /** @var array<string, mixed>|null $raw */
                     $raw = $source === null ? null : json_decode($source, true, 512, \JSON_THROW_ON_ERROR);
                     $decoded = $raw === null ? $serializer->decode($customField, null) : $serializer->decodeArray($customField, $raw);

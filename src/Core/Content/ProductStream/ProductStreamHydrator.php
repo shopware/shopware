@@ -36,14 +36,7 @@ class ProductStreamHydrator extends EntityHydrator
             $entity->updatedAt = new \DateTimeImmutable($row[$root . '.updatedAt']);
         }
 
-        $extensionFields = $definition->getExtensionFields();
-        if (static::class === self::class && $entity::class === ProductStreamEntity::class && $extensionFields === []) {
-            $this->translateWithoutCustomFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), ['customFields' => true]);
-        } else {
-            $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        }
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $extensionFields);
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
 
         return $entity;
     }

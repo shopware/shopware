@@ -322,27 +322,6 @@ class EntityHydratorTest extends TestCase
         static::assertSame($translated, $entity->getTranslation('customTranslated'));
     }
 
-    public function testSingleLanguageStillCallsOverriddenMergeJson(): void
-    {
-        $container = new ContainerBuilder();
-        $hydrator = new CustomFieldMergeOverrideTestHydrator($container);
-        $container->set(EntityHydrator::class, $hydrator);
-        $definition = $this->definitionInstanceRegistry->get(CustomFieldTestDefinition::class);
-        $context = new Context(new SystemSource(), languageIdChain: [Defaults::LANGUAGE_SYSTEM], considerInheritance: false);
-        $source = '{"value":null}';
-
-        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
-            'test.id' => Uuid::randomBytes(),
-            'test.translation.customTranslated' => $source,
-        ]], 'test', $context);
-
-        $entity = $entities->first();
-        static::assertInstanceOf(ArrayEntity::class, $entity);
-        static::assertSame([[$source]], $hydrator->mergeInputs);
-        static::assertSame(['value' => null], $entity->get('customTranslated'));
-        static::assertSame(['fromMergeOverride' => true], $entity->getTranslation('customTranslated'));
-    }
-
     public static function singleLanguageCustomFieldsProvider(): \Generator
     {
         yield 'SQL null stays null while translated fields are empty' => [null, null, []];
@@ -1089,8 +1068,7 @@ class SinglePassCustomFieldsTestHydrator extends EntityHydrator
 {
     protected function assign(EntityDefinition $definition, Entity $entity, string $root, array $row, Context $context): Entity
     {
-        $this->translateWithoutCustomFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), ['customTranslated' => true]);
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customTranslated'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customTranslated' => true]);
 
         return $entity;
     }

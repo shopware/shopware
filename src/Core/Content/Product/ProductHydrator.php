@@ -205,14 +205,7 @@ class ProductHydrator extends EntityHydrator
         $entity->openGraphMedia = $this->manyToOne($row, $root, $definition->getField('openGraphMedia'), $context);
         $entity->guaranteeTermsMedia = $this->manyToOne($row, $root, $definition->getField('guaranteeTermsMedia'), $context);
 
-        $extensionFields = $definition->getExtensionFields();
-        if (static::class === self::class && $entity::class === ProductEntity::class && $extensionFields === []) {
-            $this->translateWithoutCustomFields($definition, $entity, $row, $root, $context, $definition->getTranslatedFields(), ['customFields' => true]);
-        } else {
-            $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        }
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $extensionFields);
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
         $this->manyToMany($row, $root, $entity, $definition->getField('options'));
         $this->manyToMany($row, $root, $entity, $definition->getField('properties'));
         $this->manyToMany($row, $root, $entity, $definition->getField('categories'));

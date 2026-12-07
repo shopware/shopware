@@ -36,6 +36,16 @@ class LayoutDiagnosticsResultNormalizerTest extends TestCase
         static::assertSame($expected, $normalized['el-1'][0]['resolved']['configComplete']);
     }
 
+    #[TestDox('leaves the resolved slot null when the property resolved to no candidate')]
+    public function testLeavesTheResolvedSlotNullWithoutACandidate(): void
+    {
+        $resolution = new PropertyResolution('product', PropertyKind::Reference, true, fqcn: 'Some\\Fqcn');
+
+        $normalized = (new LayoutDiagnosticsResultNormalizer())->normalizeResolutions(['el-1' => [$resolution]]);
+
+        static::assertNull($normalized['el-1'][0]['resolved']);
+    }
+
     #[TestDox('serializes a root-ambient candidate as origin root, carrying its context key and a null provider element id')]
     public function testSerializesRootOriginCandidate(): void
     {

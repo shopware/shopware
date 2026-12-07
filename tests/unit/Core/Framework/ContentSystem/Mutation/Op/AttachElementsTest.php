@@ -104,6 +104,25 @@ class AttachElementsTest extends TestCase
         static::assertSame('first', $children[2]->id);
     }
 
+    #[TestDox('inserts every element from a non-zero index on, between the existing children')]
+    public function testInsertsEveryElementFromANonZeroIndex(): void
+    {
+        $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
+            'content' => [new StoredElement('first', 'Sw:Card'), new StoredElement('last', 'Sw:Card')],
+        ])]);
+        $elements = [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')];
+
+        $result = $this->op($elements, 'parent', 'content', 1)->apply($tree);
+
+        $children = $result->roots[0]->slots['content'];
+        static::assertSame(
+            ['Sw:Card', 'Sw:Block', 'Sw:Block', 'Sw:Card'],
+            array_map(static fn (StoredElement $child): string => $child->component, $children),
+        );
+        static::assertSame('first', $children[0]->id);
+        static::assertSame('last', $children[3]->id);
+    }
+
     #[TestDox('leaves the tree untouched for an empty element list')]
     public function testEmptyListInsertsNothing(): void
     {

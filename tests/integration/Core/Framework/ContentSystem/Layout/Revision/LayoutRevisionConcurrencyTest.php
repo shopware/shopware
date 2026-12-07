@@ -124,7 +124,44 @@ class LayoutRevisionConcurrencyTest extends TestCase
         }
 
         static::assertTrue($writer->isSuccessful(), $writer->getErrorOutput());
-        static::assertSame("locked\npublish waited\n", $writer->getOutput());
+        static::assertSame("locked\nwaited\n", $writer->getOutput());
+        static::assertStringContainsString('meanwhile', (string) $this->connection->fetchOne(
+            'SELECT `layout` FROM `content_layout` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($layoutId)],
+        ));
+    }
+
+    #[TestDox('rejects a live edit that waited on the layout lock before deriving, since it sees the layout write committed meanwhile')]
+    public function testALiveEditThatWaitedSeesTheCommittedWrite(): void
+    {
+        $layoutId = Uuid::randomHex();
+        $this->createLayout($layoutId);
+        $liveBefore = $this->service()->createDraft($layoutId, $this->context)->liveAtOpen;
+        $derived = false;
+
+        $writer = $this->writeInAnotherProcess($layoutId, [new StoredElement('meanwhile', TestElementTypeLoader::RESOLVABLE)], (int) $this->connection->fetchOne('SELECT CONNECTION_ID()'));
+        $writer->start();
+        static::assertTrue(
+            $writer->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'locked')),
+            'The writer process ended before it took the lock: ' . $writer->getErrorOutput(),
+        );
+
+        try {
+            $this->service()->edit($layoutId, $liveBefore, static function (array $tree) use (&$derived): StoredTree {
+                $derived = true;
+
+                return new StoredTree($tree);
+            }, false, $this->context);
+            static::fail('The live edit must conflict with the write it waited for.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::LAYOUT_VERSION_CONFLICT, $exception->getErrorCode());
+        } finally {
+            $writer->wait();
+        }
+
+        static::assertFalse($derived);
+        static::assertTrue($writer->isSuccessful(), $writer->getErrorOutput());
+        static::assertSame("locked\nwaited\n", $writer->getOutput());
         static::assertStringContainsString('meanwhile', (string) $this->connection->fetchOne(
             'SELECT `layout` FROM `content_layout` WHERE `id` = :id',
             ['id' => Uuid::fromHexToBytes($layoutId)],
@@ -157,7 +194,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
                     $waited = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND trx_mysql_thread_id = %d")->fetchColumn() > 0;
                 }
                 $pdo->commit();
-                echo $waited ? "publish waited\n" : "publish never waited\n";
+                echo $waited ? "waited\n" : "never waited\n";
                 PHP,
             var_export($dsn, true),
             var_export($params['user'] ?? 'root', true),

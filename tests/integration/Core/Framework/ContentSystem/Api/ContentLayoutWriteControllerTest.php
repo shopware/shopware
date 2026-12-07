@@ -146,6 +146,37 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame('/0/layout', $error['source']['pointer']);
     }
 
+    #[TestDox('points a tree the codec rejects in a later row at that row, and writes no row of the batch')]
+    public function testUndecodableTreeInALaterRowPointsAtThatRow(): void
+    {
+        $layoutId = $this->createLayout();
+        $otherId = $this->createLayout();
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [
+            $this->row($layoutId, $this->liveRevision($layoutId), ['first']),
+            [...$this->row($otherId, $this->liveRevision($otherId), []), 'layout' => ['not-an-element']],
+        ]]);
+
+        $error = $this->errors(Response::HTTP_BAD_REQUEST)[0];
+        static::assertSame(ContentSystemException::INVALID_FIELD_VALUE_TYPE, $error['code']);
+        static::assertSame('/1/layout', $error['source']['pointer']);
+        static::assertSame(['live'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('answers a layout not found for a row naming a live revision of a layout that does not exist, and creates nothing')]
+    public function testWriteToAnUnknownLayoutIsNotFound(): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [[
+            ...$this->row($layoutId, Uuid::randomHex(), ['first']),
+            'fields' => ['name' => 'unknown', 'version' => '1.0.0', 'rootSource' => 'category'],
+        ]]]);
+
+        static::assertSame([ContentSystemException::CONTENT_LAYOUT_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
+        static::assertNull($this->find($layoutId));
+    }
+
     /**
      * @param array<string, mixed> $row
      */
@@ -272,6 +303,21 @@ class ContentLayoutWriteControllerTest extends TestCase
         $this->assertMissingPrivilege('content_layout:read');
     }
 
+    #[TestDox('requires the create privilege for a row that creates a layout, and creates nothing without it')]
+    public function testCreatingALayoutRequiresTheCreatePrivilege(): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $this->actAs(['content_layout:update']);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [[
+            ...$this->row($layoutId, null, ['created']),
+            'fields' => ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'],
+        ]]]);
+
+        $this->assertMissingPrivilege('content_layout:create');
+        static::assertNull($this->find($layoutId));
+    }
+
     private function liveRevision(string $layoutId): string
     {
         return $this->json('POST', 'live-revisions', ['ids' => [$layoutId]])['liveRevisionIds'][$layoutId];
@@ -376,10 +422,15 @@ class ContentLayoutWriteControllerTest extends TestCase
 
     private function reload(string $layoutId): ContentLayoutEntity
     {
-        $layout = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
+        $layout = $this->find($layoutId);
         static::assertInstanceOf(ContentLayoutEntity::class, $layout);
 
         return $layout;
+    }
+
+    private function find(string $layoutId): ?ContentLayoutEntity
+    {
+        return $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
     }
 
     /**

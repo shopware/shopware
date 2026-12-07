@@ -28,6 +28,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\Op\RemoveElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -270,7 +271,11 @@ class PersistedLayoutMutatorTest extends TestCase
             $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
         }
 
-        $search = static fn (): ContentLayoutCollection => new ContentLayoutCollection($entity === null ? [] : [$entity]);
+        $search = static function (Criteria $criteria) use ($entity): ContentLayoutCollection {
+            static::assertSame([self::LAYOUT_ID], $criteria->getIds());
+
+            return new ContentLayoutCollection($entity === null ? [] : [$entity]);
+        };
 
         return new PersistedLayoutMutator(
             StaticEntityRepository::of(ContentLayoutCollection::class, [$search, $search, $search]),

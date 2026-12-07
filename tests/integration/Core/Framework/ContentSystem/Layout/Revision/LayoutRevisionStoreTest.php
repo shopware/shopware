@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Revisio
 
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
@@ -37,6 +38,36 @@ class LayoutRevisionStoreTest extends TestCase
 
         static::assertNotNull($store->tree($otherLayoutId, $otherRevision));
         static::assertNull($store->tree($layoutId, $otherRevision));
+    }
+
+    #[TestDox('compares the layout column only with a revision of the same layout, even when another layout\'s revision holds the same tree')]
+    public function testDivergentLayoutChecksumOfAnotherLayoutsRevisionIsNotFound(): void
+    {
+        $layoutId = $this->createLayout();
+        $otherLayoutId = $this->createLayout();
+        $otherRevision = static::getContainer()->get(LayoutRevisionService::class)
+            ->createDraft($otherLayoutId, Context::createDefaultContext())
+            ->head;
+
+        $this->expectExceptionObject(ContentSystemException::contentLayoutRevisionNotFound($layoutId, $otherRevision));
+
+        static::getContainer()->get(LayoutRevisionStore::class)->divergentLayoutChecksum($layoutId, $otherRevision);
+    }
+
+    #[TestDox('counts the live epoch per layout, so a rollback of one layout leaves the epoch of another at zero')]
+    public function testLiveEpochIsCountedPerLayout(): void
+    {
+        $rolledBackId = $this->createLayout();
+        $otherLayoutId = $this->createLayout();
+        $service = static::getContainer()->get(LayoutRevisionService::class);
+        $store = static::getContainer()->get(LayoutRevisionStore::class);
+        $rolledBackRevision = $service->createDraft($rolledBackId, Context::createDefaultContext())->base;
+        $store->recordLive($rolledBackId, $rolledBackRevision, new \DateTimeImmutable(), null, publication: false, forward: false);
+
+        $service->createDraft($otherLayoutId, Context::createDefaultContext());
+
+        static::assertSame(1, $store->liveEpoch($rolledBackId));
+        static::assertSame(0, $store->liveEpoch($otherLayoutId));
     }
 
     #[TestDox('finds the publication of a layout named by an upper-case id, as a route path may name it')]

@@ -182,6 +182,27 @@ class BindingAttributionPersistenceTest extends TestCase
         static::assertSame('mediaId', $requirement->config->property);
     }
 
+    #[TestDox('drops an attribution whose key names no data requirement of the element, keeping the matching attribution')]
+    public function testReconciliationDropsAttributionWithoutADataRequirement(): void
+    {
+        $layoutId = $this->ids->get('layout');
+        $element = $this->boundImageElement($this->ids->get('element'));
+        $element['attributedSpecifications']['gallery'] = self::CORE_MEDIA_BINDING_ID;
+
+        $this->repository()->create([[
+            'id' => $layoutId,
+            'name' => 'reconcile-unrequired-' . $layoutId,
+            'version' => '1.0.0',
+            'rootSource' => 'none',
+            'layout' => [$element],
+        ]], Context::createDefaultContext());
+
+        static::assertSame(
+            ['media' => self::CORE_MEDIA_BINDING_ID],
+            $this->reload($layoutId)->getLayout()[0]->attributedSpecifications
+        );
+    }
+
     #[TestDox('rejects a write whose element carries a malformed domain-loader dataRequirements config with a clean write-constraint violation, not an uncaught exception')]
     public function testWriteWithMalformedDomainLoaderConfigIsRejectedWithCleanViolation(): void
     {

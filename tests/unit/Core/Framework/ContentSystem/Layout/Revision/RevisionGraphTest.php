@@ -40,6 +40,24 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['discarded', 'edit-1', 'p1'], $delete);
     }
 
+    #[TestDox('keeps the live revision even when the bound keeps no publication')]
+    public function testCompactionKeepsTheLiveRevisionOutsideTheBound(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('p1', null, publishedAt: 1),
+                $this->revision('p2', 'p1', publishedAt: 2),
+                $this->revision('p3', 'p2', publishedAt: 3),
+            ],
+            live: 'p3',
+        );
+
+        $delete = $graph->compaction(0)['delete'];
+        sort($delete);
+
+        static::assertSame(['p1', 'p2'], $delete);
+    }
+
     #[TestDox('ranks revisions live within the same millisecond by the order they went live, not by their id')]
     public function testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence(): void
     {

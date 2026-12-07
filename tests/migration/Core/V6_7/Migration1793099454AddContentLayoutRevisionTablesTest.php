@@ -60,6 +60,48 @@ class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
                 'UNIQUE',
                 TableHelper::getIndexOfTable($this->connection, 'content_layout_revision', 'uniq.content_layout_revision.live_content_layout_id')->type,
             );
+            static::assertTrue(TableHelper::indexSpansColumns($this->connection, 'content_layout_revision', 'uniq.content_layout_revision.live_content_layout_id', ['live_content_layout_id']));
+        });
+    }
+
+    public function testTheRevisionTreeMustBeValidJson(): void
+    {
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+
+            $clause = $this->connection->fetchOne(
+                'SELECT `check`.`CHECK_CLAUSE`
+                    FROM information_schema.TABLE_CONSTRAINTS `constraint`
+                    INNER JOIN information_schema.CHECK_CONSTRAINTS `check`
+                        ON `check`.`CONSTRAINT_SCHEMA` = `constraint`.`CONSTRAINT_SCHEMA` AND `check`.`CONSTRAINT_NAME` = `constraint`.`CONSTRAINT_NAME`
+                    WHERE `constraint`.`TABLE_SCHEMA` = DATABASE() AND `constraint`.`TABLE_NAME` = \'content_layout_revision\'
+                        AND `constraint`.`CONSTRAINT_TYPE` = \'CHECK\' AND `constraint`.`CONSTRAINT_NAME` = \'json.content_layout_revision.layout\'',
+            );
+
+            static::assertIsString($clause);
+            static::assertMatchesRegularExpression('/^json_valid\(`layout`\)$/i', $clause);
+        });
+    }
+
+    public function testRevisionsAndDraftsAreDeletedWithTheirLayout(): void
+    {
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+
+            $keys = $this->connection->fetchAllAssociative(
+                'SELECT `usage`.`CONSTRAINT_NAME` AS `name`, `usage`.`COLUMN_NAME` AS `column`, `rule`.`DELETE_RULE` AS `onDelete`
+                    FROM information_schema.KEY_COLUMN_USAGE `usage`
+                    INNER JOIN information_schema.REFERENTIAL_CONSTRAINTS `rule`
+                        ON `rule`.`CONSTRAINT_SCHEMA` = `usage`.`CONSTRAINT_SCHEMA` AND `rule`.`CONSTRAINT_NAME` = `usage`.`CONSTRAINT_NAME`
+                    WHERE `usage`.`CONSTRAINT_SCHEMA` = DATABASE() AND `usage`.`REFERENCED_TABLE_NAME` = \'content_layout\'
+                        AND `usage`.`TABLE_NAME` IN (\'content_layout_revision\', \'content_layout_draft\')
+                    ORDER BY `usage`.`CONSTRAINT_NAME`',
+            );
+
+            static::assertSame([
+                ['name' => 'fk.content_layout_draft.content_layout_id', 'column' => 'content_layout_id', 'onDelete' => 'CASCADE'],
+                ['name' => 'fk.content_layout_revision.content_layout_id', 'column' => 'content_layout_id', 'onDelete' => 'CASCADE'],
+            ], $keys);
         });
     }
 

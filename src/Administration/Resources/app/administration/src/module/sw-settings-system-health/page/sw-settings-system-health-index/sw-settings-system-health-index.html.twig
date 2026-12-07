@@ -80,7 +80,7 @@
                             :check="check"
                             :is-running="check.name in running"
                             :is-open="openCheck === check.name"
-                            @run="run"
+                            @run="run([$event])"
                             @toggle="toggleCheck"
                         />
                     </template>

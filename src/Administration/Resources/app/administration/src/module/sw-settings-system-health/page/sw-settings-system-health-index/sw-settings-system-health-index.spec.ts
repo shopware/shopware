@@ -23,11 +23,7 @@ function check(name: string, category: string, result: Partial<SystemHealthResul
     };
 }
 
-// the run route answers with every check, by default as they are
-async function createWrapper(
-    getChecks: jest.Mock,
-    run: jest.Mock = jest.fn(() => getChecks() as Promise<SystemHealthCheck[]>),
-) {
+async function createWrapper(getChecks: jest.Mock, run = jest.fn(() => Promise.resolve())) {
     const wrapper = mount(await wrapTestComponent('sw-settings-system-health-index', { sync: true }), {
         global: {
             provide: { systemHealthApiService: { getChecks, run } },
@@ -134,15 +130,12 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
             .mockResolvedValueOnce([
                 check('AppUrlVerification', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00' }),
             ]);
-        const { wrapper, run } = await createWrapper(
-            getChecks,
-            jest.fn(() => Promise.resolve([failing])),
-        );
+        const { wrapper, run } = await createWrapper(getChecks);
 
         await wrapper.find('.check-row').trigger('click');
         await flushPromises();
 
-        expect(run).toHaveBeenCalledWith('AppUrlVerification');
+        expect(run).toHaveBeenCalledWith(['AppUrlVerification']);
         expect(wrapper.find('.check-row').attributes('data-running')).toBe('true');
 
         jest.advanceTimersByTime(2000);
@@ -160,20 +153,18 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
         );
     });
 
-    it('should show the result of a fast check right away', async () => {
-        const getChecks = jest.fn(() => Promise.resolve([check('ShopId', 'EXTERNAL', { status: 'ERROR', healthy: false })]));
-        const { wrapper } = await createWrapper(
-            getChecks,
-            jest.fn(() => Promise.resolve([check('ShopId', 'EXTERNAL', { checkedAt: '2026-11-24T11:00:00+00:00' })])),
+    it('should run the checks without a current result when the page opens', async () => {
+        const { run } = await createWrapper(
+            jest.fn(() =>
+                Promise.resolve([
+                    check('ShopId', 'EXTERNAL', {}),
+                    check('SalesChannelsReadiness', 'FEATURE', { checkedAt: '2026-11-24T08:00:00+00:00' }),
+                    check('LocalesReadiness', 'FEATURE', null),
+                ]),
+            ),
         );
 
-        await wrapper.find('.check-row').trigger('click');
-        await flushPromises();
-        jest.advanceTimersByTime(2000);
-        await flushPromises();
-
-        expect(getChecks).toHaveBeenCalledTimes(1);
-        expect(wrapper.find('.summary').attributes('data-variant')).toBe('positive');
+        expect(run).toHaveBeenCalledWith(['SalesChannelsReadiness', 'LocalesReadiness']);
     });
 
     it('should run all checks with one request', async () => {

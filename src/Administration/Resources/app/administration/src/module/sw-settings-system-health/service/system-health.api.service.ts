@@ -35,15 +35,12 @@ export default class SystemHealthApiService extends ApiService {
     }
 
     /**
-     * Runs all checks, or the one with the given name, and answers with every check like getChecks(). The fast checks
-     * come back with a new result, the slow ones are queued and their results arrive in getChecks() once a worker ran them.
+     * Queues the checks with the given names, or all checks without names. Their results arrive in getChecks() once a
+     * worker ran them.
      */
-    run(name: string | null = null): Promise<SystemHealthCheck[]> {
+    run(names: string[] | null = null): Promise<void> {
         return this.httpClient
-            .post('_action/system-check/run', null, {
-                headers: this.getBasicHeaders(),
-                params: name ? { check: name } : {},
-            })
-            .then((response) => withResults(response.data as LatestResults));
+            .post('_action/system-check/run', names ? { checks: names } : undefined, { headers: this.getBasicHeaders() })
+            .then(() => undefined);
     }
 }

@@ -127,23 +127,30 @@ export default Shopware.Component.wrapComponentConfig({
                 this.checks = await this.systemHealthApiService.getChecks();
             } catch {
                 this.notifyError();
+
+                return;
             } finally {
                 this.isLoading = false;
+            }
+
+            // a check without a result, or with one older than its TTL, runs again
+            const due = this.checks.filter((check) => !check.result || isOutdated(check)).map((check) => check.name);
+            if (due.length > 0) {
+                void this.run(due);
             }
         },
 
         /**
-         * Starts one check, or all of them without a name.
+         * Starts the checks with the given names, or all of them without names.
          */
-        async run(name: string | null = null): Promise<void> {
-            const started = this.checks.filter((check) => name === null || check.name === name);
+        async run(names: string[] | null = null): Promise<void> {
+            const started = this.checks.filter((check) => names === null || names.includes(check.name));
             started.forEach((check) => {
                 this.running = { ...this.running, [check.name]: check.result?.checkedAt ?? null };
             });
 
             try {
-                // the fast checks run in this request, only the slow ones need polling
-                this.checks = await this.systemHealthApiService.run(name);
+                await this.systemHealthApiService.run(names);
             } catch {
                 this.running = {};
                 this.notifyError();
@@ -151,7 +158,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            this.settleRunning();
+            this.schedulePoll();
         },
 
         schedulePoll(): void {

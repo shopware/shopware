@@ -52,7 +52,10 @@ The rejections of the write route of `ContentLayoutWriteController` ([persisted-
 | Condition                                                                         | HTTP | Factory / source                                    |
 |-----------------------------------------------------------------------------------|------|-----------------------------------------------------|
 | The caller lacks `content_layout:update`, or `content_layout:read` on `live-revisions`, or a create privilege a creating row needs, such as `content_layout:create` | 403 | `MissingPrivilegeException` from `AclAnnotationValidator` or the DAL write |
-| A body field the route does not declare, a missing field, an `id` or `expectedHeadRevisionId` that is not a lower-case hex UUID, or a `fields` key other than `name`, `version` and `rootSource` | 400 | `#[MapRequestPayload]` validation |
+| A body field the route does not declare, on `write` or `live-revisions` | 400 | `unknownRequestField` |
+| A missing field, a row key the route does not declare, an `id` that is not a lower-case hex UUID, an `expectedHeadRevisionId` that is neither `null` nor a lower-case hex UUID, or a `fields` key other than `name`, `version` and `rootSource` | 400 | `#[MapRequestPayload]` validation |
+| A layout named in more than one row                                              | 400  | `#[MapRequestPayload]` validation (`Assert\Unique` on `id`) |
+| `live-revisions`: an empty `ids`, or an entry that is null or not a lower-case hex UUID | 400 | `#[MapRequestPayload]` validation |
 | A row's `layout` the codec cannot decode                                          | 400  | `layoutWriteRejection`, pointing at `/{row}/layout` |
 | `expectedHeadRevisionId` is no longer the live revision, or `null` for an existing layout | 409  | `layoutVersionConflict` (nothing written)           |
 | `expectedHeadRevisionId` names a revision of a layout that does not exist         | 404  | `contentLayoutNotFound`                             |

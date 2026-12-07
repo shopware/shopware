@@ -10,12 +10,13 @@ Why: A guessed consumer is wiring that nobody chose. A consumer written onto a m
 
 Decided against: Testing the resolved `contextKey` instead of the written property key against a data requirement or a [provider](README.md#glossary).
 
-Exceptions: `ReplaceElement` rebuilds its target under the same ID and reports it as freshly scaffolded; that new node may regain a consumer removed from the old node. Copies and ordinary reattachments report created IDs without fresh scaffolds and preserve authored choices. Preset insertion explicitly reports fresh scaffolds. Default mapping initialization uses the same set; see [data mapping](data-mapping.md#initialization-preserves-authored-choices).
+Exceptions: `ReplaceElement` rebuilds its target under the same ID and reports it as freshly scaffolded. That new node may regain a consumer removed from the old node. Copies and ordinary reattachments report created IDs without fresh scaffolds and preserve authored choices. Preset insertion explicitly reports fresh scaffolds. Default mapping initialization uses the same set, see [data mapping](data-mapping.md#initialization-preserves-authored-choices).
 
 In code:
 
 - `ContextConsumerMirror::apply()` wires only the elements in `freshlyScaffolded()`.
-- `PersistedLayoutMutator::mutate()` and `mutateDraft()` run the draft pipeline, so the live layout and a layout draft get the same wiring as an unsaved draft with the same root context, which the stateless route takes from the request `rootSource` and the persisted route from the stored layout; `PersistedLayoutMutatorTest` pins that both run it. Every runner seeds compatible default mappings only onto explicit fresh scaffolds.
+- `PersistedLayoutMutator::mutate()` and `mutateDraft()` run the draft pipeline, so the live layout and a layout draft get the same wiring as an unsaved draft with the same root context. The stateless route takes that root context from the request `rootSource`, and the persisted route takes it from the stored layout. Every runner seeds compatible default mappings only onto explicit fresh scaffolds.
+- `PersistedLayoutMutatorTest::testRunsThePipelineOnTheTargetTree` pins that a live and a draft mutation run the pipeline once on the target tree with the layout's root source and root context.
 - `MutationPipelineTest` pins scaffold-only wiring, including preserved authored copies.
 - See [consumer-mirroring.md](../../Mutation/docs/consumer-mirroring.md).
 

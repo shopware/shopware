@@ -10,7 +10,7 @@ Why: A skipped defect appears later as a state that no write could produce. A de
 
 Decided against: A first-wins pick or a precedence rule that resolves an ambiguous entity-name derivation or an ambiguous default specification into a value.
 
-Exceptions: Mapping missing/empty values use documented fallback or token removal, and withdrawn/incompatible mappings are omitted. These are explicit [mapping outcomes](data-mapping.md#admission-and-missing-data-are-separate-outcomes); provider errors and parser/output-limit faults still abort the pipeline. The Storefront may catch the outer failure, while Store API and preview propagate it. A data loader degrades to a not-found result on a collaborator's HTTP exception, under the [degradation rule](data-loading.md#a-loader-degrades-on-a-named-domain-outcome-and-lets-every-other-fault-propagate). It degrades on an entity id that `Uuid::isValid()` rejects, so an unsubstituted placeholder never reaches an id parser. The attribution reconciler drops a diverged attribution, as [extension-surface.md](extension-surface.md#an-app-shipped-declaration-is-validated-and-reconciled-by-the-module-never-trusted-or-patched) states. The type declaration reader reads the `meta`, `properties` and `slots` keys only and ignores every other top-level key. It stays lenient because the binding system reads the inline `bindings:` section of the same file.
+Exceptions: Mapping missing/empty values use documented fallback or token removal, and withdrawn/incompatible mappings are omitted. These are explicit [mapping outcomes](data-mapping.md#admission-and-missing-data-are-separate-outcomes). Provider errors and parser/output-limit faults still abort the pipeline. The Storefront may catch the outer failure, while Store API and preview propagate it. A data loader degrades to a not-found result on a collaborator's HTTP exception, under the [degradation rule](data-loading.md#a-loader-degrades-on-a-named-domain-outcome-and-lets-every-other-fault-propagate). It degrades on an entity id that `Uuid::isValid()` rejects, so an unsubstituted placeholder never reaches an id parser. The attribution reconciler drops a diverged attribution, as [extension-surface.md](extension-surface.md#an-app-shipped-declaration-is-validated-and-reconciled-by-the-module-never-trusted-or-patched) states. The type declaration reader reads the `meta`, `properties` and `slots` keys only and ignores every other top-level key. It stays lenient because the binding system reads the inline `bindings:` section of the same file.
 
 In code:
 
@@ -34,7 +34,7 @@ In code:
 - `DatabaseTypeLoaderTest::testValidatesAllRowsTogetherAndFailsTheWholeLoad` pins that one invalid row fails the whole load.
 - See [architecture.md](../../Layout/Type/docs/architecture.md).
 
-Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation; provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
+Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation, and provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
 
 ## The module drops nothing silently and reports every loss
 
@@ -67,7 +67,8 @@ Exceptions: Mapping admission findings use `MappingProblem`/`InvalidMapping` and
 
 In code:
 
-- `StoredElementListFieldSerializer` wraps a client defect and the write boundary's duplicate-id rejection as a 400 write rejection. Any other module exception met during the write keeps its own status, so a definition-load failure answers 500 and a registry conflict 409.
+- `StoredElementListFieldSerializer` wraps a client defect of the decode as a 400 write rejection.
+- `LayoutAdmission::normalize()` wraps a client defect and the duplicate-id rejection of the write boundary as a 400 write rejection. Any other module exception met during the write keeps its own status, so a definition-load failure answers 500 and a registry conflict 409.
 - `DraftLayoutDecoder` and `LayoutDiagnostics` read `isClientDefect()`.
 - `DraftLayoutDecoder::decode()` remaps a client defect to `invalidLayoutStructure`.
 - `UnknownRequestFieldExceptionListener` remaps an unknown field to `unknownRequestField`.

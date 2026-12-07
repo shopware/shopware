@@ -50,7 +50,8 @@ A `fromRevisionId` that compaction removed is a `404`.
 ## Live writes
 
 `Api/ContentLayoutWriteController` writes the `layout` column for API clients through `LayoutRevisionService::write()`.
-It is the only route that accepts a caller-supplied tree: the field is `WriteProtected`, so the CRUD route and the Sync API reject a `layout` value and still write the other fields.
+It is the only route that writes the `layout` column from a caller-supplied tree.
+The field is `WriteProtected`, so the CRUD route and the Sync API reject a request that carries a `layout` value.
 A row that creates a layout carries a non-empty `layout` and `name`, `version` and `rootSource` in `fields`, otherwise the write is a `400`.
 A clone through the DAL keeps the tree, and its first write names the revision `live-revisions` reports for it.
 

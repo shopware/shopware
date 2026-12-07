@@ -40,7 +40,7 @@
                     "expectedHeadRevisionId": {
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$",
-                        "description": "Optimistic-concurrency token: the revision the caller last saw. Without `draftId`, the live revision, as `POST /api/_action/content-system/layout/live-revisions` or the previous live mutation returned it in `liveRevisionId`; with `draftId`, the draft head (`draft.headRevisionId`). A stale token is rejected with `409` and nothing is written.",
+                        "description": "Optimistic-concurrency token: the revision the caller last saw. Without `draftId`, the live revision, as `POST /api/_action/content-system/layout/live-revisions` returned it in `liveRevisionIds` or the previous live mutation in `liveRevisionId`; with `draftId`, the draft head (`draft.headRevisionId`). A stale token is rejected with `409` and nothing is written.",
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
                     }
                 }

@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -113,13 +114,13 @@ class ProductCategoryDenormalizer
         $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $inserts = [];
-        $productIdsByTree = [];
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
         $productIdsByDeletedCategory = [];
 
         foreach ($changes as $productId => $change) {
             $productId = Uuid::fromHexToBytes((string) $productId);
 
-            $productIdsByTree[$change['tree'] ?? ''][] = $productId;
+            $updates->addUpdate($productId, ['category_tree' => $change['tree']]);
 
             foreach ($change['added'] as $id) {
                 $inserts[] = [
@@ -137,25 +138,9 @@ class ProductCategoryDenormalizer
 
         $this->deleteTree($productIdsByDeletedCategory, $versionId);
 
-        $this->updateTreeColumns($productIdsByTree, $versionId);
+        $updates->execute(['version_id' => $versionId]);
 
         $this->insertTree($inserts);
-    }
-
-    /**
-     * @param array<string, list<string>> $productIdsByTree
-     */
-    private function updateTreeColumns(array $productIdsByTree, string $versionId): void
-    {
-        foreach ($productIdsByTree as $tree => $productIds) {
-            foreach (array_chunk($productIds, 250) as $chunk) {
-                $this->connection->executeStatement(
-                    'UPDATE product SET category_tree = :tree WHERE id IN (:ids) AND version_id = :version',
-                    ['tree' => $tree === '' ? null : $tree, 'ids' => $chunk, 'version' => $versionId],
-                    ['ids' => ArrayParameterType::BINARY]
-                );
-            }
-        }
     }
 
     /**

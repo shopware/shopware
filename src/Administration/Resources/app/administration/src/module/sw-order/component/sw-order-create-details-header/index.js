@@ -12,6 +12,11 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
+    deprecated: {
+        version: 'v6.8.0.0',
+        comment: 'Will be removed, is not used anymore.',
+    },
+
     emits: ['on-select-existing-customer'],
 
     props: {
@@ -40,6 +45,10 @@ export default {
     },
 
     computed: {
+        avatarName() {
+            return Shopware.Utils.string.avatarName(this.customer ?? {});
+        },
+
         customerId: {
             get() {
                 return this.customer ? this.customer.id : '';

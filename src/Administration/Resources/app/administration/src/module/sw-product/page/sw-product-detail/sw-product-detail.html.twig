@@ -1,5 +1,9 @@
 {% block sw_product_detail %}
-<sw-page class="sw-product-detail">
+<sw-page
+    class="sw-product-detail"
+    :back-route="parentProductRoute"
+    :back-label="parentProductBackLabel"
+>
 
     {% block sw_product_detail_header %}
     <template #smart-bar-header>
@@ -135,29 +139,7 @@
 
             {% block sw_product_detail_content_top %}
             <template v-if="!isLoading && isChild">
-                <router-link
-                    v-if="advanceModeEnabled"
-                    class="sw-card__back-link"
-                    :to="{ name: 'sw.product.detail.variants', params: { id: product.parentId } }"
-                >
-                    <mt-icon
-                        name="regular-long-arrow-left"
-                        size="var(--scale-size-16)"
-                    />
-                    {{ $t('sw-product.general.backToParent') }}
-                </router-link>
-
-                <router-link
-                    v-else
-                    class="sw-card__back-link"
-                    :to="{ name: 'sw.product.detail.base', params: { id: product.parentId } }"
-                >
-                    <mt-icon
-                        name="regular-long-arrow-left"
-                        size="var(--scale-size-16)"
-                    />
-                    {{ $t('sw-product.general.backToGeneralOverview') }}
-                </router-link>
+                <!-- keep the v-if chain alive -->
             </template>
             {% endblock %}
 
@@ -189,7 +171,10 @@
                 {% endblock %}
             </template>
 
-            <template v-else>
+            <sw-silence-deprecations
+                v-else
+                flag="V6_9_0_0"
+            >
                 <sw-tabs
                     v-if="productId"
                     class="sw-product-detail-page__tabs"
@@ -287,7 +272,7 @@
                 {% endblock %}
 
                 </sw-tabs>
-            </template>
+            </sw-silence-deprecations>
             {% endblock %}
 
             <sw-extension-component-section

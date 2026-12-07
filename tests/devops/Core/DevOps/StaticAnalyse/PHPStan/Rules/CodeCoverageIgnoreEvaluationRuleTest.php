@@ -38,6 +38,24 @@ class CodeCoverageIgnoreEvaluationRuleTest extends RuleTestCase
      */
     public static function caseProvider(): \Generator
     {
+        yield 'generated entity hydrator passes' => [['GeneratedHydratorClass.php'], []];
+
+        yield 'handwritten entity hydrator still requires coverage' => [
+            ['HandwrittenHydratorClass.php'],
+            [[
+                'Class ' . self::FQCN_PREFIX . 'HandwrittenHydratorClass is annotated @codeCoverageIgnore but method assign() contains logic. Remove the annotation, extract the logic to a covered class, or add a @see pointing to an existing integration test that exercises it.',
+                15,
+            ]],
+        ];
+
+        yield 'generated annotation alone does not exempt other classes' => [
+            ['GeneratedLogicClass.php'],
+            [[
+                'Class ' . self::FQCN_PREFIX . 'GeneratedLogicClass is annotated @codeCoverageIgnore but method describe() contains logic. Remove the annotation, extract the logic to a covered class, or add a @see pointing to an existing integration test that exercises it.',
+                12,
+            ]],
+        ];
+
         yield 'pure getters and setters passes' => [['PureGetterClass.php'], []];
 
         yield 'DTO with no methods passes' => [['EmptyDtoClass.php'], []];

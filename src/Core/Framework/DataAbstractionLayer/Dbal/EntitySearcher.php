@@ -130,7 +130,7 @@ class EntitySearcher implements EntitySearcherInterface
         // execute and fetch ids
         $rows = $query->executeQuery()->fetchAllAssociative();
 
-        $total = $this->getTotalCount($criteria, $countQuery, $rows);
+        $total = $this->getTotalCount($criteria, $countQuery, $rows, $hasGroupBy);
 
         if ($criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_NEXT_PAGES) {
             $rows = \array_slice($rows, 0, $criteria->getLimit());
@@ -252,10 +252,14 @@ class EntitySearcher implements EntitySearcherInterface
      */
     private function buildWindowTotalQuery(QueryBuilder $query, array $columns): QueryBuilder
     {
-        $outer = $this->createOuterQuery($query, $columns, 'counted');
+        $outer = $this->createOuterQuery($query, [...$columns, self::WINDOW_TOTAL], 'counted');
+        $query->orderBy('NULL');
 
-        $outer->addSelect('COUNT(*) OVER() AS ' . EntityDefinitionQueryHelper::escape(self::WINDOW_TOTAL))
-            ->from('(' . $query->getSQL() . ')', 'counted')
+        $outer->from(\sprintf(
+            '(SELECT matched.*, COUNT(*) OVER() AS %s FROM (%s) matched)',
+            EntityDefinitionQueryHelper::escape(self::WINDOW_TOTAL),
+            $query->getSQL()
+        ), 'counted')
             ->setParameters($query->getParameters(), $query->getParameterTypes());
 
         return $outer;
@@ -386,7 +390,7 @@ class EntitySearcher implements EntitySearcherInterface
     /**
      * @param list<array<string, mixed>> $data
      */
-    private function getTotalCount(Criteria $criteria, QueryBuilder $query, array $data): int
+    private function getTotalCount(Criteria $criteria, QueryBuilder $query, array $data, bool $grouped): int
     {
         if ($criteria->getTotalCountMode() !== Criteria::TOTAL_COUNT_MODE_EXACT
             && ($criteria->getTotalCountMode() !== Criteria::TOTAL_COUNT_MODE_NEXT_PAGES || $criteria->getLimit() !== null)) {
@@ -406,7 +410,11 @@ class EntitySearcher implements EntitySearcherInterface
             return $offset + \count($data);
         }
 
-        $query->resetOrderBy();
+        if ($grouped) {
+            $query->orderBy('NULL');
+        } else {
+            $query->resetOrderBy();
+        }
         $query->setMaxResults(null);
         $query->setFirstResult(0);
 

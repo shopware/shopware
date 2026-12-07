@@ -122,6 +122,7 @@ class EntitySearcherTest extends TestCase
         static::assertSame(42, $result->getTotal());
         static::assertSame($scored || $grouped || $toManyJoin, str_contains($statements[0], 'COUNT(*) OVER()'));
         static::assertStringStartsWith('SELECT COUNT(*) FROM', $statements[1]);
+        static::assertSame($grouped || $toManyJoin, str_ends_with($statements[1], 'ORDER BY NULL) total'));
     }
 
     /**
@@ -173,6 +174,7 @@ class EntitySearcherTest extends TestCase
         static::assertSame([$id], $result->getIds());
         static::assertSame(['id' => $id, ...$expectedData], $result->getDataOfId($id));
         static::assertStringContainsString('COUNT(*) OVER()', $statements[0]);
+        static::assertStringContainsString('ORDER BY NULL) matched) counted', $statements[0]);
         static::assertSame($scored, str_contains($statements[0], 'counted.`_score`'));
     }
 

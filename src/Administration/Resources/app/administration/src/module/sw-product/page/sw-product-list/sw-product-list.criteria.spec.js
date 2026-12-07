@@ -20,6 +20,21 @@ function buildCriteria(overrides = {}) {
 }
 
 describe('module/sw-product/page/sw-product-list criteria', () => {
+    it('defaults to indexed insertion order without a redundant tie-breaker', () => {
+        const criteria = buildCriteria(swProductList.data.call({ $t: (key) => key }));
+
+        expect(criteria.sortings).toEqual([
+            expect.objectContaining({ field: 'autoIncrement', order: 'DESC', naturalSorting: false }),
+        ]);
+    });
+
+    it('keeps natural sorting for the product number column', () => {
+        const columns = swProductList.methods.getProductColumns.call({ $t: (key) => key, currenciesColumns: [] });
+
+        expect(columns.find((column) => column.property === 'productNumber').naturalSorting).toBe(true);
+        expect(columns.some((column) => column.property === 'autoIncrement')).toBe(false);
+    });
+
     /**
      * Sorting by stock paged non-deterministically, duplicating and skipping products.
      * @regression

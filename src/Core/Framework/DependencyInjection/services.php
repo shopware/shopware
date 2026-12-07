@@ -175,6 +175,7 @@ use Twig\Extra\String\StringExtension;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service_locator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
@@ -612,7 +613,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(HierarchyAwareLoader::class . '.inner'),
             service(CurrentNamespaceHierarchy::class),
-        ]);
+            service_closure('twig'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(NamespaceHierarchyBuilder::class)
         ->args([

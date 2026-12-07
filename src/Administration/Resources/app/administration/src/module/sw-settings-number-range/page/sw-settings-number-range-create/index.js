@@ -116,7 +116,15 @@ export default {
             this.isShowProductWarning = numberRange && numberRange.technicalName === 'product';
             this.numberRange.global = this.isShowProductWarning;
 
-            this.loadSalesChannels();
+            // @deprecated tag:v6.8.0 - Will be removed, `loadSalesChannels()` is replaced by `buildSelectedSalesChannelsCollection()`
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.loadSalesChannels();
+                });
+                return;
+            }
+
+            this.buildSelectedSalesChannelsCollection();
         },
     },
 };

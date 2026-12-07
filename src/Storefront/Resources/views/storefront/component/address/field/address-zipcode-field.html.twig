@@ -15,16 +15,18 @@
         {% set zipCodeAutocomplete = 'billing postal-code' %}
     {% endif %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
-        label: 'address.zipcodeLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AddressZipcode',
-        name: prefix ~ '[zipcode]',
-        value: zipcodeValue,
-        autocomplete: zipCodeAutocomplete,
-        violationPath: violationPath,
-        additionalClass: additionalClass ?? 'col-md-3',
-        attributes: {
-            'data-input-name': 'zipcodeInput'
-        }
-    } %}
+    {% block component_address_field_zipcode_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
+            label: 'address.zipcodeLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AddressZipcode',
+            name: prefix ~ '[zipcode]',
+            value: zipcodeValue,
+            autocomplete: zipCodeAutocomplete,
+            violationPath: violationPath,
+            additionalClass: additionalClass ?? 'col-md-3',
+            attributes: {
+                'data-input-name': 'zipcodeInput'
+            }
+        } %}
+    {% endblock %}
 {% endblock %}

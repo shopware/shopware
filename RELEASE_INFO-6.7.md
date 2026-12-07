@@ -164,13 +164,6 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
-### Product configurator is loaded once per request
-
-`ProductConfiguratorLoader::load()` now reuses the configurator it loaded last, if the product and the context's sales channel, rules, language and version are the same.
-The product detail route and the buy-box CMS element no longer load it twice.
-In long-running runtimes like FrankenPHP worker mode, RoadRunner or Swoole, the loader clears it between requests only if the `LONGRUNNING_ENVIRONMENT` feature flag is active.
-Without the flag, a later request can get the configurator that an earlier request loaded.
-
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.

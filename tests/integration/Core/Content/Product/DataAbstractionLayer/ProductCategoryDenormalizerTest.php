@@ -246,7 +246,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         static::assertSame($categoryIds, $this->getProductCategoryList($productId));
     }
 
-    public function testUpdateRemovesObsoleteTreeRowsInANonLiveVersionContext(): void
+    public function testUpdateInANonLiveVersionRemovesObsoleteTreeRowsAndKeepsTheLiveTree(): void
     {
         $denormalizer = static::getContainer()->get(ProductCategoryDenormalizer::class);
 
@@ -284,17 +284,45 @@ class ProductCategoryDenormalizerTest extends TestCase
             'category_version_id' => $liveBytes,
         ]);
 
+        // the live version of the same product still has the category
+        $liveTree = json_encode([Uuid::fromBytesToHex($categoryBytes)], \JSON_THROW_ON_ERROR);
+        $this->connection->insert('product', [
+            'id' => $productBytes,
+            'version_id' => $liveBytes,
+            'categories' => $productBytes,
+            'category_tree' => $liveTree,
+            'product_number' => 'denormalizer-version-' . $productId,
+            'stock' => 1,
+            'created_at' => '2000-01-01 00:00:00.000',
+        ]);
+        $this->connection->insert('product_category_tree', [
+            'product_id' => $productBytes,
+            'product_version_id' => $liveBytes,
+            'category_id' => $categoryBytes,
+            'category_version_id' => $liveBytes,
+        ]);
+
         $denormalizer->update([$productId], $this->context->createWithVersionId($versionId));
 
         $remaining = $this->connection->fetchOne(
             'SELECT COUNT(*) FROM product_category_tree WHERE product_id = :productId AND product_version_id = :versionId',
             ['productId' => $productBytes, 'versionId' => $versionBytes]
         );
+        $remainingLiveRows = $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM product_category_tree WHERE product_id = :productId AND product_version_id = :versionId',
+            ['productId' => $productBytes, 'versionId' => $liveBytes]
+        );
+        $remainingLiveTree = $this->connection->fetchOne(
+            'SELECT category_tree FROM product WHERE id = :id AND version_id = :versionId',
+            ['id' => $productBytes, 'versionId' => $liveBytes]
+        );
 
         $this->connection->executeStatement('DELETE FROM product WHERE id = :id', ['id' => $productBytes]);
         $this->connection->executeStatement('DELETE FROM category WHERE id = :id', ['id' => $categoryBytes]);
 
         static::assertSame(0, (int) $remaining);
+        static::assertSame(1, (int) $remainingLiveRows);
+        static::assertJsonStringEqualsJsonString($liveTree, (string) $remainingLiveTree);
     }
 
     /**

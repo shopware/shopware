@@ -84,7 +84,11 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                             (role === 'editor' && privilege === 'experience_studio.editor'),
                     },
                     repositoryFactory: { create: () => ({ get }) },
-                    contentSystemLayoutWriteService: { write, liveRevisionId: () => Promise.resolve('live') },
+                    contentSystemLayoutWriteService: {
+                        write,
+                        liveRevisionIds: (ids: string[]) =>
+                            Promise.resolve(Object.fromEntries(ids.map((id) => [id, 'live']))),
+                    },
                 },
                 mocks: { $route: { params: {} } },
                 stubs: {

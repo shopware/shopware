@@ -412,7 +412,7 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "The draft was published and removed. The revision that became live is the draft head, or a new child of it when the write boundary changed the tree on the way in; `GET /api/_action/content-system/layout/{layoutId}/live-revision` names it."
+                        "description": "The draft was published and removed. The revision that became live is the draft head, or a new child of it when the write boundary changed the tree on the way in; `POST /api/_action/content-system/layout/live-revisions` names it."
                     },
                     "400": {
                         "$ref": "#/components/responses/400"

@@ -53,7 +53,7 @@ async function createWrapper() {
                 provide: {
                     acl: { can: () => true },
                     repositoryFactory: { create: () => ({}) },
-                    contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
+                    contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionIds: jest.fn().mockResolvedValue({}) },
                 },
                 mocks: { $route: { params: {} } },
                 stubs: {

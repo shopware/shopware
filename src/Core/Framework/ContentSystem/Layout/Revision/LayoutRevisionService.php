@@ -118,11 +118,25 @@ readonly class LayoutRevisionService
     {
         $publication = $this->store->publication($layoutId) ?? throw ContentSystemException::contentLayoutNotFound($layoutId);
 
-        if ($publication['revisionId'] !== null && $publication['current']) {
-            return $publication['revisionId'];
+        return $this->publishedRevisionId($layoutId, $publication);
+    }
+
+    /**
+     * {@see liveRevisionId()} of each layout in one read, keyed by layout id; an id no layout has is missing.
+     *
+     * @param list<string> $layoutIds
+     *
+     * @return array<string, string>
+     */
+    public function liveRevisionIds(array $layoutIds): array
+    {
+        $liveRevisionIds = [];
+
+        foreach ($this->store->publications($layoutIds) as $layoutId => $publication) {
+            $liveRevisionIds[$layoutId] = $this->publishedRevisionId($layoutId, $publication);
         }
 
-        return $this->columnRevisionId($layoutId, $publication['checksum']);
+        return $liveRevisionIds;
     }
 
     /**
@@ -376,6 +390,18 @@ readonly class LayoutRevisionService
         $this->store->adoptLayoutColumn($layoutId, $revisionId, $head, $this->now(), $this->userId($context));
 
         return $revisionId;
+    }
+
+    /**
+     * @param array{revisionId: string|null, current: bool, writtenAt: \DateTimeImmutable, checksum: string} $publication
+     */
+    private function publishedRevisionId(string $layoutId, array $publication): string
+    {
+        if ($publication['revisionId'] !== null && $publication['current']) {
+            return $publication['revisionId'];
+        }
+
+        return $this->columnRevisionId($layoutId, $publication['checksum']);
     }
 
     private function columnRevisionId(string $layoutId, string $checksum): string

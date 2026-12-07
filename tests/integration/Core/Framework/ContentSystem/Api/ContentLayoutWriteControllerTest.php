@@ -33,21 +33,80 @@ class ContentLayoutWriteControllerTest extends TestCase
     public function testWriteRoundTrip(): void
     {
         $layoutId = $this->createLayout();
-        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($layoutId);
 
         $first = $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $live, ['first'])]])['liveRevisionIds'][$layoutId];
         static::assertSame(['first'], $this->liveIds($layoutId));
-        static::assertSame($first, $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
+        static::assertSame($first, $this->liveRevision($layoutId));
 
         $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $first, ['second'])]]);
         static::assertSame(['second'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('reads the live revisions of several layouts in one request and leaves out an id no layout has')]
+    public function testLiveRevisionsOfSeveralLayouts(): void
+    {
+        $layoutId = $this->createLayout();
+        $otherId = $this->createLayout();
+        $written = $this->json('POST', 'write', ['rows' => [$this->row($otherId, $this->liveRevision($otherId), ['first'])]])['liveRevisionIds'];
+
+        $liveRevisionIds = $this->json('POST', 'live-revisions', ['ids' => [$layoutId, $otherId, Uuid::randomHex()]])['liveRevisionIds'];
+
+        static::assertEqualsCanonicalizing([$layoutId, $otherId], array_keys($liveRevisionIds));
+        static::assertSame($written[$otherId], $liveRevisionIds[$otherId]);
+        static::assertSame($this->liveRevision($layoutId), $liveRevisionIds[$layoutId]);
+    }
+
+    #[TestDox('answers an empty map when no requested layout exists')]
+    public function testLiveRevisionsOfMissingLayouts(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'live-revisions', ['ids' => [Uuid::randomHex()]]);
+
+        static::assertSame('{"liveRevisionIds":[]}', $this->getBrowser()->getResponse()->getContent());
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    #[DataProvider('invalidLiveRevisionsBodyProvider')]
+    #[TestDox('rejects a live revisions request with $_dataName as a bad request')]
+    public function testInvalidLiveRevisionsBodyIsABadRequest(array $body): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'live-revisions', $body);
+
+        $this->errors(Response::HTTP_BAD_REQUEST);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function invalidLiveRevisionsBodyProvider(): iterable
+    {
+        yield 'no ids' => [['ids' => []]];
+        yield 'an id that is no UUID' => [['ids' => ['not-a-uuid']]];
+        yield 'an unknown field' => [['ids' => [str_repeat('a', 32)], 'layoutId' => str_repeat('a', 32)]];
+    }
+
+    #[TestDox('rejects a write naming one layout in two rows as a bad request and writes nothing')]
+    public function testWriteNamingALayoutTwiceIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout();
+        $live = $this->liveRevision($layoutId);
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [
+            $this->row($layoutId, $live, ['first']),
+            $this->row($layoutId, $live, ['second']),
+        ]]);
+
+        $this->errors(Response::HTTP_BAD_REQUEST);
+        static::assertSame(['live'], $this->liveIds($layoutId));
     }
 
     #[TestDox('rejects a write naming a stale live revision as a conflict and writes nothing')]
     public function testWriteWithAStaleLiveRevisionConflicts(): void
     {
         $layoutId = $this->createLayout();
-        $stale = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $stale = $this->liveRevision($layoutId);
         $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $stale, ['first'])]]);
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$this->row($layoutId, $stale, ['second'])]]);
@@ -67,14 +126,14 @@ class ContentLayoutWriteControllerTest extends TestCase
         ]]])['liveRevisionIds'];
 
         static::assertSame(['created'], $this->liveIds($layoutId));
-        static::assertSame($written[$layoutId], $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
+        static::assertSame($written[$layoutId], $this->liveRevision($layoutId));
     }
 
     #[TestDox('rejects a tree the codec rejects as a write rejection pointing at the row\'s layout')]
     public function testUndecodableTreeIsAWriteRejection(): void
     {
         $layoutId = $this->createLayout();
-        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($layoutId);
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [[
             'id' => $layoutId,
@@ -120,8 +179,8 @@ class ContentLayoutWriteControllerTest extends TestCase
     {
         $layoutId = $this->createLayout();
         $otherId = $this->createLayout();
-        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
-        $otherLive = $this->json('GET', $otherId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($layoutId);
+        $otherLive = $this->liveRevision($otherId);
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [[
             ...$this->row($layoutId, $live, ['first']),
@@ -135,7 +194,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         $this->errors(Response::HTTP_BAD_REQUEST);
         static::assertSame(['live'], $this->liveIds($layoutId));
         static::assertSame(['live'], $this->liveIds($otherId));
-        static::assertSame($otherLive, $this->json('GET', $otherId . '/live-revision')['liveRevisionId']);
+        static::assertSame($otherLive, $this->liveRevision($otherId));
     }
 
     /**
@@ -146,13 +205,13 @@ class ContentLayoutWriteControllerTest extends TestCase
     public function testTheEntityApiCannotWriteALayoutTree(\Closure $request): void
     {
         $layoutId = $this->createLayout();
-        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($layoutId);
 
         $this->getBrowser()->jsonRequest(...$request($layoutId));
 
         static::assertStringContainsString('This field is write-protected.', (string) json_encode($this->errors(Response::HTTP_BAD_REQUEST)));
         static::assertSame(['live'], $this->liveIds($layoutId));
-        static::assertSame($live, $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
+        static::assertSame($live, $this->liveRevision($layoutId));
     }
 
     /**
@@ -190,7 +249,7 @@ class ContentLayoutWriteControllerTest extends TestCase
         $cloneId = $this->decoded(Response::HTTP_OK)['id'];
 
         static::assertSame(['live'], $this->liveIds($cloneId));
-        $live = $this->json('GET', $cloneId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($cloneId);
         $this->json('POST', 'write', ['rows' => [$this->row($cloneId, $live, ['edited'])]]);
         static::assertSame(['edited'], $this->liveIds($cloneId));
         static::assertSame(['live'], $this->liveIds($layoutId));
@@ -200,17 +259,22 @@ class ContentLayoutWriteControllerTest extends TestCase
     public function testRoutesRequireTheirPrivilege(): void
     {
         $layoutId = $this->createLayout();
-        $live = $this->json('GET', $layoutId . '/live-revision')['liveRevisionId'];
+        $live = $this->liveRevision($layoutId);
 
         $this->actAs(['content_layout:read']);
-        static::assertSame($live, $this->json('GET', $layoutId . '/live-revision')['liveRevisionId']);
+        static::assertSame($live, $this->liveRevision($layoutId));
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$this->row($layoutId, $live, ['first'])]]);
         $this->assertMissingPrivilege('content_layout:update');
         static::assertSame(['live'], $this->liveIds($layoutId));
 
         $this->actAs([]);
-        $this->getBrowser()->jsonRequest('GET', self::BASE_URL . $layoutId . '/live-revision');
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'live-revisions', ['ids' => [$layoutId]]);
         $this->assertMissingPrivilege('content_layout:read');
+    }
+
+    private function liveRevision(string $layoutId): string
+    {
+        return $this->json('POST', 'live-revisions', ['ids' => [$layoutId]])['liveRevisionIds'][$layoutId];
     }
 
     /**

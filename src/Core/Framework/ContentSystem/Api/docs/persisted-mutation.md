@@ -60,17 +60,20 @@ Compaction runs under the layout row lock, so no job is needed and an untouched 
 
 `Api/ContentLayoutWriteController` writes the `layout` column for API clients through `LayoutRevisionService::write()`.
 It is their only way to write it: the field is `WriteProtected`, so the CRUD route and the Sync API reject a `layout` value and still write the other fields.
-A clone through the DAL keeps the tree, and its first write names the revision `live-revision` reports for it.
+A clone through the DAL keeps the tree, and its first write names the revision `live-revisions` reports for it.
 
-| Route                                                         | Body     | ACL                     | Response              |
-|---------------------------------------------------------------|----------|-------------------------|-----------------------|
-| `GET /api/_action/content-system/layout/{layoutId}/live-revision` | —        | `content_layout:read`   | `{liveRevisionId}`    |
-| `POST /api/_action/content-system/layout/write`               | `rows`   | `content_layout:update` | `{liveRevisionIds}`, keyed by layout id |
+| Route                                                    | Body   | ACL                     | Response                                |
+|----------------------------------------------------------|--------|-------------------------|-----------------------------------------|
+| `POST /api/_action/content-system/layout/live-revisions` | `ids`  | `content_layout:read`   | `{liveRevisionIds}`, keyed by layout id |
+| `POST /api/_action/content-system/layout/write`          | `rows` | `content_layout:update` | `{liveRevisionIds}`, keyed by layout id |
+
+`live-revisions` leaves out an id no layout has, so a client reads the live revisions of all layouts it loads in one request.
 
 Each row is `{id, expectedHeadRevisionId, layout, fields?}`.
-`expectedHeadRevisionId` is the live revision the row replaces, as `live-revision` or the previous write answered it, or `null` to create the layout from `fields`.
+`expectedHeadRevisionId` is the live revision the row replaces, as `live-revisions` or the previous write answered it, or `null` to create the layout from `fields`.
 `fields` carries the layout's own scalar columns, `name`, `version` and, on create, `rootSource`.
 Any other key is a `400`, an association included, since it could write another layout's `layout` column past that layout's lock and token.
+A layout named in more than one row is a `400` as well.
 Every layout of the request is locked before anything is read, and all rows commit together: one stale token, one missing layout or one rejected tree writes nothing.
 The written tree becomes the new live revision through the DAL write, which runs the full write gate, so a draft opened before the write can no longer be published.
 A live revision that no draft published survives compaction only while it is live or a draft points at it.

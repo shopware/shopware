@@ -2,43 +2,60 @@
     "openapi": "3.1.0",
     "info": [],
     "paths": {
-        "/_action/content-system/layout/{layoutId}/live-revision": {
-            "get": {
+        "/_action/content-system/layout/live-revisions": {
+            "post": {
                 "tags": ["Content System"],
-                "summary": "Read the live revision of a stored layout",
-                "operationId": "contentSystemLayoutLiveRevision",
-                "description": "Returns the id of the revision the `layout` field of the stored layout named by `{layoutId}` holds: the `expectedHeadRevisionId` of the next layout write or live mutation. Requires the `content_layout:read` privilege.",
-                "parameters": [
-                    {
-                        "name": "layoutId",
-                        "in": "path",
-                        "required": true,
-                        "description": "Id of the stored `content_layout`.",
-                        "schema": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
-                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                "summary": "Read the live revisions of stored layouts",
+                "operationId": "contentSystemLayoutLiveRevisions",
+                "description": "Returns, for each stored layout named in `ids`, the id of the revision its `layout` field holds: the `expectedHeadRevisionId` of the next layout write or live mutation. An id no layout has is missing from the answer. Unknown request fields are rejected with `400`. Requires the `content_layout:read` privilege.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["ids"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "ids": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "description": "Ids of the stored `content_layout` entities.",
+                                        "items": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+                                        "example": ["0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"]
+                                    }
+                                }
+                            }
+                        }
                     }
-                ],
+                },
                 "responses": {
                     "200": {
-                        "description": "The live revision of the layout.",
+                        "description": "The live revision of each layout that exists.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
-                                    "required": ["liveRevisionId"],
+                                    "required": ["liveRevisionIds"],
                                     "properties": {
-                                        "liveRevisionId": {
-                                            "type": "string",
-                                            "pattern": "^[0-9a-f]{32}$",
-                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                        "liveRevisionIds": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "description": "The live revision of each layout, keyed by layout id.",
+                                                    "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{32}$" }
+                                                },
+                                                { "type": "array", "maxItems": 0, "description": "No requested layout exists, serialized as `[]`." }
+                                            ],
+                                            "example": { "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d" }
                                         }
                                     }
                                 }
                             }
                         }
                     },
-                    "403": { "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written." },
-                    "404": { "$ref": "#/components/responses/404" }
+                    "400": { "$ref": "#/components/responses/400" },
+                    "403": { "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking one is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read or written." }
                 }
             }
         },
@@ -47,7 +64,7 @@
                 "tags": ["Content System"],
                 "summary": "Write the element trees of stored layouts",
                 "operationId": "contentSystemLayoutWrite",
-                "description": "The only way for an API client to write the `layout` field of a stored layout: the entity API (CRUD and Sync) rejects it as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
+                "description": "The only way for an API client to write the `layout` field of a stored layout: the entity API (CRUD and Sync) rejects it as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -73,7 +90,7 @@
                                                 "expectedHeadRevisionId": {
                                                     "type": ["string", "null"],
                                                     "pattern": "^[0-9a-f]{32}$",
-                                                    "description": "The live revision the write replaces, as `live-revision` or the previous write returned it, or `null` to create the layout. A stale revision is rejected with `409`, a revision for a layout that does not exist with `404`."
+                                                    "description": "The live revision the write replaces, as `live-revisions` or the previous write returned it, or `null` to create the layout. A stale revision is rejected with `409`, a revision for a layout that does not exist with `404`."
                                                 },
                                                 "layout": {
                                                     "type": "array",

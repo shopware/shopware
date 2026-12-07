@@ -75,7 +75,11 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
             global: {
                 provide: {
                     repositoryFactory: { create: () => ({ get }) },
-                    contentSystemLayoutWriteService: { write, liveRevisionId: () => Promise.resolve('live') },
+                    contentSystemLayoutWriteService: {
+                        write,
+                        liveRevisionIds: (ids: string[]) =>
+                            Promise.resolve(Object.fromEntries(ids.map((id) => [id, 'live']))),
+                    },
                     acl: { can: () => true },
                 },
                 mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'about' } } },

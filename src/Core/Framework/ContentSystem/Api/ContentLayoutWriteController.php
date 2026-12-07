@@ -20,7 +20,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 /**
  * The write path of the `layout` column for API clients, see {@see LayoutRevisionService::write()}, and the live
- * revision id a write expects.
+ * revision ids a write expects.
  *
  * @internal
  *
@@ -43,10 +43,12 @@ readonly class ContentLayoutWriteController
     ) {
     }
 
-    #[Route(path: '/api/_action/content-system/layout/{layoutId}/live-revision', name: 'api.action.content_system.layout.revision.live', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_GET])]
-    public function liveRevision(string $layoutId): JsonResponse
-    {
-        return new JsonResponse(['liveRevisionId' => $this->revisionService->liveRevisionId($layoutId)]);
+    #[Route(path: '/api/_action/content-system/layout/live-revisions', name: 'api.action.content_system.layout.revision.live', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
+    public function liveRevisions(
+        #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        ContentLayoutLiveRevisionsRequest $payload,
+    ): JsonResponse {
+        return new JsonResponse(['liveRevisionIds' => $this->revisionService->liveRevisionIds($payload->ids)]);
     }
 
     #[Route(path: '/api/_action/content-system/layout/write', name: 'api.action.content_system.layout.write', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:update']], methods: [Request::METHOD_POST])]

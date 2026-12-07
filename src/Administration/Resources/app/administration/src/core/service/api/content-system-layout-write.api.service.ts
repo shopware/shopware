@@ -31,13 +31,17 @@ class ContentSystemLayoutWriteApiService extends ApiService {
         this.name = 'contentSystemLayoutWriteService';
     }
 
-    async liveRevisionId(layoutId: string): Promise<string> {
-        const response = await this.httpClient.get<{ liveRevisionId: string }>(
-            `/${this.getApiBasePath()}/${layoutId}/live-revision`,
+    /**
+     * Resolves the live revision id of every layout that exists, keyed by layout id.
+     */
+    async liveRevisionIds(layoutIds: string[]): Promise<Record<string, string>> {
+        const response = await this.httpClient.post<{ liveRevisionIds: Record<string, string> }>(
+            `/${this.getApiBasePath()}/live-revisions`,
+            { ids: layoutIds },
             { headers: this.getBasicHeaders() },
         );
 
-        return ApiService.handleResponse<{ liveRevisionId: string }>(response).liveRevisionId;
+        return ApiService.handleResponse<{ liveRevisionIds: Record<string, string> }>(response).liveRevisionIds;
     }
 
     /**

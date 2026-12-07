@@ -39,6 +39,17 @@ class LayoutRevisionStoreTest extends TestCase
         static::assertNull($store->tree($layoutId, $otherRevision));
     }
 
+    #[TestDox('finds the publication of a layout named by an upper-case id, as a route path may name it')]
+    public function testPublicationOfAnUpperCaseId(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $store = static::getContainer()->get(LayoutRevisionStore::class);
+
+        static::assertEquals($store->publication($layoutId), $store->publication(strtoupper($layoutId)));
+        static::assertNotNull($store->publication($layoutId));
+    }
+
     private function createLayout(): string
     {
         $id = Uuid::randomHex();

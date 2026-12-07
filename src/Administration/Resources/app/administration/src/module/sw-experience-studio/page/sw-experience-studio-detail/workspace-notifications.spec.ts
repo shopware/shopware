@@ -22,7 +22,10 @@ describe('Experience Studio canvas save notifications', () => {
             {
                 global: {
                     provide: {
-                        contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
+                        contentSystemLayoutWriteService: {
+                            write: jest.fn(),
+                            liveRevisionIds: jest.fn().mockResolvedValue({}),
+                        },
                         repositoryFactory: { create: jest.fn() },
                         acl: { can: () => true },
                     },

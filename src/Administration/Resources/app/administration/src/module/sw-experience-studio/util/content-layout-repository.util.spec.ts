@@ -43,12 +43,12 @@ function createFakeRepository(entity: unknown, readCalls: unknown[][] = []): Rep
 
 function createWriteService(
     liveRevisionIds: Record<string, string> = {},
-): jest.Mocked<Pick<ContentSystemLayoutWriteApiService, 'liveRevisionId' | 'write'>> {
+): jest.Mocked<Pick<ContentSystemLayoutWriteApiService, 'liveRevisionIds' | 'write'>> {
     return {
-        liveRevisionId: jest.fn((id: string) =>
-            id in liveRevisionIds
-                ? Promise.resolve(liveRevisionIds[id])
-                : Promise.reject(Object.assign(new Error('Not found'), { response: { status: 404 } })),
+        liveRevisionIds: jest.fn((ids: string[]) =>
+            Promise.resolve(
+                Object.fromEntries(ids.filter((id) => id in liveRevisionIds).map((id) => [id, liveRevisionIds[id]])),
+            ),
         ),
         write: jest.fn((rows: ContentLayoutWriteRow[]) =>
             Promise.resolve(Object.fromEntries(rows.map((row) => [row.id, `written-${row.id}`]))),
@@ -137,7 +137,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
             'A content layout search must name its ids',
         );
         expect(search).not.toHaveBeenCalled();
-        expect(writeService.liveRevisionId).not.toHaveBeenCalled();
+        expect(writeService.liveRevisionIds).not.toHaveBeenCalled();
     });
 
     it('rejects a search result when a later entity has a malformed layout', async () => {
@@ -235,10 +235,10 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
     it('reads the live revision before the entity, so a write in between is a conflict on save', async () => {
         const order: string[] = [];
         const writeService = createWriteService({ 'layout-1': 'live-1' });
-        writeService.liveRevisionId.mockImplementation(() => {
-            order.push('live-revision');
+        writeService.liveRevisionIds.mockImplementation(() => {
+            order.push('live-revisions');
 
-            return Promise.resolve('live-1');
+            return Promise.resolve({ 'layout-1': 'live-1' });
         });
         const repository = createContentLayoutRepository(
             {
@@ -254,15 +254,15 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
         const entity = await repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1));
 
         expect(order).toEqual([
-            'live-revision',
+            'live-revisions',
             'entity',
         ]);
         expect(entity?.liveRevisionId).toBe('live-1');
     });
 
-    it('rethrows a live revision read failure other than a missing layout', async () => {
+    it('rethrows a live revision read failure', async () => {
         const writeService = createWriteService();
-        writeService.liveRevisionId.mockRejectedValue(new Error('Network down'));
+        writeService.liveRevisionIds.mockRejectedValue(new Error('Network down'));
         const repository = createContentLayoutRepository(createFakeRepository(createStoredEntity([])), writeService);
 
         await expect(repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1))).rejects.toThrow('Network down');
@@ -282,6 +282,40 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
         expect(entities.map((entity) => entity.liveRevisionId)).toEqual([
             'live-1',
             null,
+        ]);
+    });
+
+    it('reads the live revisions of all layouts a search names in one request, before the entities', async () => {
+        const order: string[] = [];
+        const writeService = createWriteService();
+        writeService.liveRevisionIds.mockImplementation(() => {
+            order.push('live-revisions');
+
+            return Promise.resolve({ 'layout-1': 'live-1', 'layout-2': 'live-2' });
+        });
+        const search = jest.fn(() => {
+            order.push('entities');
+
+            return Promise.resolve([
+                createStoredEntity([]),
+                { id: 'layout-2', layout: [] },
+            ]);
+        });
+        const repository = createContentLayoutRepository(
+            { search } as unknown as Repository<'content_layout'>,
+            writeService,
+        );
+
+        await repository.search(criteriaFor('layout-1', 'layout-2'), Shopware.Context.api);
+
+        expect(writeService.liveRevisionIds).toHaveBeenCalledTimes(1);
+        expect(writeService.liveRevisionIds).toHaveBeenCalledWith([
+            'layout-1',
+            'layout-2',
+        ]);
+        expect(order).toEqual([
+            'live-revisions',
+            'entities',
         ]);
     });
 

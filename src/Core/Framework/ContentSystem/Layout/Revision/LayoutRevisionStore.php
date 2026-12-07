@@ -55,29 +55,45 @@ readonly class LayoutRevisionStore
      */
     public function publication(string $layoutId): ?array
     {
-        $row = $this->connection->fetchAssociative(
+        return $this->publications([$layoutId])[strtolower($layoutId)] ?? null;
+    }
+
+    /**
+     * {@see publication()} of each layout, keyed by its lower-case layout id; an id no layout has is missing.
+     *
+     * @param list<string> $layoutIds
+     *
+     * @return array<string, array{revisionId: string|null, current: bool, writtenAt: \DateTimeImmutable, checksum: string}>
+     */
+    public function publications(array $layoutIds): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
-                SELECT LOWER(HEX(`live`.`id`)) AS `revision_id`,
+                SELECT LOWER(HEX(`layout`.`id`)) AS `layout_id`,
+                    LOWER(HEX(`live`.`id`)) AS `revision_id`,
                     SHA2(`live`.`layout`, 256) = SHA2(`layout`.`layout`, 256) AS `current`,
                     SHA2(`layout`.`layout`, 256) AS `checksum`,
                     COALESCE(`layout`.`updated_at`, `layout`.`created_at`) AS `written_at`
                 FROM `content_layout` `layout`
                 LEFT JOIN `content_layout_revision` `live` ON `live`.`live_content_layout_id` = `layout`.`id`
-                WHERE `layout`.`id` = :id
+                WHERE `layout`.`id` IN (:ids)
                 SQL,
-            ['id' => Uuid::fromHexToBytes($layoutId)],
+            ['ids' => Uuid::fromHexToBytesList($layoutIds)],
+            ['ids' => ArrayParameterType::BINARY],
         );
 
-        if ($row === false) {
-            return null;
+        $publications = [];
+
+        foreach ($rows as $row) {
+            $publications[(string) $row['layout_id']] = [
+                'revisionId' => $row['revision_id'] !== null ? (string) $row['revision_id'] : null,
+                'current' => (bool) $row['current'],
+                'writtenAt' => $this->date((string) $row['written_at']),
+                'checksum' => (string) $row['checksum'],
+            ];
         }
 
-        return [
-            'revisionId' => $row['revision_id'] !== null ? (string) $row['revision_id'] : null,
-            'current' => (bool) $row['current'],
-            'writtenAt' => $this->date((string) $row['written_at']),
-            'checksum' => (string) $row['checksum'],
-        ];
+        return $publications;
     }
 
     /**

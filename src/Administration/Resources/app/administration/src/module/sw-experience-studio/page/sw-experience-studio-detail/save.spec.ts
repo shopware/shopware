@@ -268,7 +268,12 @@ describe('saving a layout through the layout write route', () => {
         );
 
         return {
-            service: { write, liveRevisionId: jest.fn().mockResolvedValue('live-after-reload') },
+            service: {
+                write,
+                liveRevisionIds: jest.fn((ids: string[]) =>
+                    Promise.resolve(Object.fromEntries(ids.map((id) => [id, 'live-after-reload']))),
+                ),
+            },
             finishWrite: () => finishes.shift()?.(),
         };
     }
@@ -396,7 +401,12 @@ describe('a save that conflicts with a write made elsewhere', () => {
         const write = jest
             .fn<Promise<Record<string, string>>, [ContentLayoutWriteRow[]]>()
             .mockRejectedValueOnce(conflict());
-        const service = { write, liveRevisionId: jest.fn().mockResolvedValue('revision-elsewhere') };
+        const service = {
+            write,
+            liveRevisionIds: jest.fn((ids: string[]) =>
+                Promise.resolve(Object.fromEntries(ids.map((id) => [id, 'revision-elsewhere']))),
+            ),
+        };
         const current = new Entity(editor.layout.id, 'content_layout', {
             ...cloneDeep(editor.layout),
             layout: [{ id: 'text', component: 'Sw:Content:Text', properties: { text: 'Changed elsewhere' } }],

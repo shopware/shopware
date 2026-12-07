@@ -258,7 +258,10 @@ describe('Experience Studio settings panel resizing', () => {
                         provide: {
                             acl: { can: () => true },
                             repositoryFactory: { create: jest.fn() },
-                            contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
+                            contentSystemLayoutWriteService: {
+                                write: jest.fn(),
+                                liveRevisionIds: jest.fn().mockResolvedValue({}),
+                            },
                         },
                         mocks: { $route: { params: {} } },
                         stubs: {
@@ -366,7 +369,10 @@ describe('Experience Studio settings panel resizing', () => {
             {
                 global: {
                     provide: {
-                        contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionId: jest.fn() },
+                        contentSystemLayoutWriteService: {
+                            write: jest.fn(),
+                            liveRevisionIds: jest.fn().mockResolvedValue({}),
+                        },
                         acl: { can: () => true },
                         repositoryFactory: { create: jest.fn() },
                     },

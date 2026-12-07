@@ -17,11 +17,18 @@ function createService(): { service: ContentSystemLayoutWriteApiService; clientM
 }
 
 describe('contentSystemLayoutWriteService', () => {
-    it('reads the live revision of a layout', async () => {
+    it('reads the live revisions of several layouts in one request', async () => {
         const { service, clientMock } = createService();
-        clientMock.onGet('/_action/content-system/layout/layout-1/live-revision').reply(200, { liveRevisionId: 'live-1' });
+        clientMock
+            .onPost('/_action/content-system/layout/live-revisions')
+            .reply(200, { liveRevisionIds: { 'layout-1': 'live-1', 'layout-2': 'live-2' } });
 
-        await expect(service.liveRevisionId('layout-1')).resolves.toBe('live-1');
+        await expect(service.liveRevisionIds(['layout-1', 'layout-2'])).resolves.toEqual({
+            'layout-1': 'live-1',
+            'layout-2': 'live-2',
+        });
+        expect(clientMock.history.post).toHaveLength(1);
+        expect(JSON.parse(clientMock.history.post[0].data as string)).toEqual({ ids: ['layout-1', 'layout-2'] });
     });
 
     it('posts the rows and resolves the new live revision ids', async () => {

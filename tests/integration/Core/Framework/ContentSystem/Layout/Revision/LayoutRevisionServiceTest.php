@@ -240,6 +240,29 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($history->live, $this->service->liveRevisionId($layoutId));
     }
 
+    #[TestDox('reads the live revision of several layouts at once as each would read alone, and leaves out an id no layout has')]
+    public function testLiveRevisionIdsMatchTheSingleRead(): void
+    {
+        $neverAdopted = $this->createLayout(['live-a']);
+        $adopted = $this->createLayout(['live-b']);
+        $this->adoptLiveRevision($adopted);
+        $writtenPastTheGate = $this->createLayout(['live-c']);
+        $this->adoptLiveRevision($writtenPastTheGate);
+        $this->writeColumnPastTheWriteGate($writtenPastTheGate, $this->storedTree(['direct']));
+
+        $liveRevisionIds = $this->service->liveRevisionIds([$neverAdopted, $adopted, $writtenPastTheGate, Uuid::randomHex()]);
+
+        $expected = [
+            $neverAdopted => $this->service->liveRevisionId($neverAdopted),
+            $adopted => $this->service->liveRevisionId($adopted),
+            $writtenPastTheGate => $this->service->liveRevisionId($writtenPastTheGate),
+        ];
+        ksort($expected);
+        ksort($liveRevisionIds);
+        static::assertSame($expected, $liveRevisionIds);
+        static::assertNotSame($this->graph($writtenPastTheGate)->live, $liveRevisionIds[$writtenPastTheGate]);
+    }
+
     #[TestDox('rejects a write naming a live revision that is no longer live and writes nothing')]
     public function testWriteWithAStaleLiveRevisionConflicts(): void
     {

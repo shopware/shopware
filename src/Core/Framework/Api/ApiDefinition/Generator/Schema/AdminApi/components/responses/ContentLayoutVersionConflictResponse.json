@@ -5,7 +5,7 @@
     "components": {
         "responses": {
             "ContentLayoutVersionConflict": {
-                "description": "Conflict. The supplied `expectedHeadRevisionId` no longer matches, so the layout or the draft was modified concurrently. Nothing was written. For a live mutation, read the live revision (`GET /api/_action/content-system/layout/{layoutId}/live-revision`) and retry with its `liveRevisionId`. For a draft mutation, reload the draft (`GET /api/_action/content-system/layout/{layoutId}/drafts/{draftId}`) and retry with its `headRevisionId`.",
+                "description": "Conflict. The supplied `expectedHeadRevisionId` no longer matches, so the layout or the draft was modified concurrently. Nothing was written. For a live mutation, read the live revision (`POST /api/_action/content-system/layout/live-revisions`) and retry with its entry in `liveRevisionIds`. For a draft mutation, reload the draft (`GET /api/_action/content-system/layout/{layoutId}/drafts/{draftId}`) and retry with its `headRevisionId`.",
                 "content": {
                     "application/vnd.api+json": {
                         "schema": {

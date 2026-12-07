@@ -40,28 +40,16 @@ export function createContentLayoutRepository(
     repository: Repository<'content_layout'>,
     writeService: ContentSystemLayoutWriteApiService,
 ): ContentLayoutRepository {
-    const liveRevisionId = async (id: string): Promise<string | null> => {
-        try {
-            return await writeService.liveRevisionId(id);
-        } catch (error) {
-            if ((error as { response?: { status?: number } }).response?.status === 404) {
-                return null;
-            }
-
-            throw error;
-        }
-    };
-
     return {
         create(context: apiContext): ContentLayoutEntity {
             return Object.assign(repository.create(context) as ContentLayoutEntity, { liveRevisionId: null });
         },
 
         async get(id: string, context: apiContext, criteria: CriteriaType): Promise<ContentLayoutEntity | null> {
-            const revision = await liveRevisionId(id);
+            const revisions = await writeService.liveRevisionIds([id]);
             const entity = await repository.get(id as EntityKey<'content_layout'>, context, criteria);
 
-            return entity ? Object.assign(validateContentLayout(entity), { liveRevisionId: revision }) : null;
+            return entity ? Object.assign(validateContentLayout(entity), { liveRevisionId: revisions[id] ?? null }) : null;
         },
 
         async search(criteria: CriteriaType, context: apiContext): Promise<ContentLayoutEntity[]> {
@@ -69,12 +57,10 @@ export function createContentLayoutRepository(
                 throw new Error('A content layout search must name its ids, so each layout carries its live revision.');
             }
 
-            const revisions = new Map(
-                await Promise.all(criteria.ids.map(async (id) => [id, await liveRevisionId(id)] as const)),
-            );
+            const revisions = await writeService.liveRevisionIds(criteria.ids);
 
             return Array.from(await repository.search(criteria, context), (entity) =>
-                Object.assign(validateContentLayout(entity), { liveRevisionId: revisions.get(entity.id) ?? null }),
+                Object.assign(validateContentLayout(entity), { liveRevisionId: revisions[entity.id] ?? null }),
             );
         },
 

@@ -487,10 +487,13 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
-## `/store-api/account/list-address` reports all addresses in `total`
+## Search requests without `limit` report the full `total`
 
-A request to `/store-api/account/list-address` without `limit` returns `total` as the number of all addresses that match the request's filters and search term.
-Requests with `limit` still need `"total-count-mode": "exact"` for that number.
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
 
 ## Removal of `/api/_info/queue.json` endpoint
 

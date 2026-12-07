@@ -287,9 +287,12 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
-### The address list reports all matching addresses in `total` in 6.8
+### Search results cut off by the API's max limit report the full `total` in 6.8
 
-With the `v6.8.0.0` feature flag, `total` of `/store-api/account/list-address` is the number of all matching addresses when the request has no `limit`, see `UPGRADE-6.8.md`.
+With the `v6.8.0.0` feature flag, a Store API or Admin API search request without `limit` and without `total-count-mode` counts all matching entities.
+Before, the API cut such a result off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities, so a client could not tell that more existed.
+This affects, for example, `/store-api/account/list-address`, `/store-api/product`, `/store-api/category`, `/store-api/order`, the wishlist and the SEO URL routes.
+A request that sends `limit` or `total-count-mode` is unchanged, see `UPGRADE-6.8.md`.
 
 ### Store API OpenAPI schema lists missing entity fields
 

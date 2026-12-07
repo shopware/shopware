@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Log\Package;
  * @phpstan-ignore class.extendsFinalByPhpDoc
  */
 #[Package('framework')]
-class TestDefinitionAwareValidator extends DefinitionValidator
+class NonSkippingDefinitionValidatorStub extends DefinitionValidator
 {
     protected function shouldSkipDefinition(string $definitionClass): bool
     {

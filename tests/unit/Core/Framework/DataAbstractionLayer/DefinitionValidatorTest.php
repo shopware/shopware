@@ -57,7 +57,7 @@ use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedAssociationsStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedFlagWithoutInheritanceStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithNonStorageAwarePrimaryKeyStub;
-use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\TestDefinitionAwareValidator;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\NonSkippingDefinitionValidatorStub;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -769,7 +769,7 @@ class DefinitionValidatorTest extends TestCase
         $registry->method('getByEntityName')->willReturn($definition);
         $registry->method('getByClassOrEntityName')->willReturn($definition);
 
-        return new TestDefinitionAwareValidator($registry, $connection);
+        return new NonSkippingDefinitionValidatorStub($registry, $connection);
     }
 
     /**
@@ -823,7 +823,7 @@ class DefinitionValidatorTest extends TestCase
             static fn (string $key): EntityDefinition => $byEntityName[$key] ?? $references[0] ?? $definition
         );
 
-        return new TestDefinitionAwareValidator($registry, $connection);
+        return new NonSkippingDefinitionValidatorStub($registry, $connection);
     }
 
     /**
@@ -862,7 +862,7 @@ class DefinitionValidatorTest extends TestCase
             return new DefinitionValidator($registry, $connection);
         }
 
-        return new TestDefinitionAwareValidator($registry, $connection);
+        return new NonSkippingDefinitionValidatorStub($registry, $connection);
     }
 
     /**
@@ -895,7 +895,7 @@ class DefinitionValidatorTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('createSchemaManager')->willReturn($schemaManager);
 
-        return new TestDefinitionAwareValidator($registry, $connection);
+        return new NonSkippingDefinitionValidatorStub($registry, $connection);
     }
 
     private function createValidatorWithNonExistentTable(EntityDefinition $definition): DefinitionValidator
@@ -916,7 +916,7 @@ class DefinitionValidatorTest extends TestCase
         $registry->method('getByEntityName')->willReturn($definition);
         $registry->method('getByClassOrEntityName')->willReturn($definition);
 
-        return new TestDefinitionAwareValidator($registry, $connection);
+        return new NonSkippingDefinitionValidatorStub($registry, $connection);
     }
 
     /**

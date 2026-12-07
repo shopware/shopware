@@ -525,6 +525,40 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice(), 'Should set shipping to lowest fixed price of 20');
     }
 
+    public function testFixedDeliveryDiscountsWithTheSamePriceKeepTheirOrder(): void
+    {
+        $this->quantityPriceCalculator
+            ->method('calculate')
+            ->willReturnCallback(static fn (QuantityPriceDefinition $definition): CalculatedPrice => new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $first = $this->getDiscountItem('first-fixed')
+            ->setPayloadValue('code', 'FIRST')
+            ->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_FIXED_UNIT)
+            ->setPayloadValue('value', 20)
+            ->setPriceDefinition(new AbsolutePriceDefinition(20));
+        $second = $this->getDiscountItem('second-fixed')
+            ->setPayloadValue('code', 'SECOND')
+            ->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_FIXED_UNIT)
+            ->setPayloadValue('value', 20)
+            ->setPriceDefinition(new AbsolutePriceDefinition(20));
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$this->createDelivery('warehouse', 100.0)]));
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$first, $second]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class)
+        );
+
+        static::assertSame(
+            ['warehouse', 'warehouse-first-fixed'],
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery) => $delivery->getIdentifier()))
+        );
+        static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice());
+    }
+
     public function testNotApplicableFixedDeliveryDiscountDoesNotSuppressApplicableOne(): void
     {
         $this->quantityPriceCalculator

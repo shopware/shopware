@@ -45,8 +45,8 @@ methods
   buildStateHistory(allEntries: EntityCollection<'state_machine_history'>): StateMachineHistoryData[]
   createEntry(states: CombinedStates, entry: Entity<'state_machine_history'> | Entity<'order'> | Entity<'order_transaction'>, hideUser?: any = false): StateMachineHistoryData
   createdComponent(): void
+  enumerateShipment(item: StateMachineHistoryData): string
   enumerateTransaction(item: StateMachineHistoryData): string
-  getChangedShipmentTitle(item: StateMachineHistoryData): string
   getShipmentIndex(deliveryId?: string): number
   getStateChangeAuthor(item: StateMachineHistoryData): string
   getStateHistoryEntries(): Promise<EntityCollection<'state_machine_history'>>

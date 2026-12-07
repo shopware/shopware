@@ -134,9 +134,6 @@ export async function createWrapper(options = {}, order = orderProp, stateHistor
                 'sw-provide': { template: `<slot/>`, inheritAttrs: false },
                 'mt-icon': true,
             },
-            mocks: {
-                $t: (key, values) => (values ? key + JSON.stringify(values) : key),
-            },
             provide: {
                 stateStyleDataProviderService: {
                     getStyle: () => {

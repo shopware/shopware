@@ -75,14 +75,14 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
                     ],
                 },
                 {
-                    entity: 'sw-order.detailDeliveries.cardTitleItems{"count":1}',
+                    entity: 'global.entities.order_delivery 1',
                     delivery: [
                         'shipped',
                         'open',
                     ],
                 },
                 {
-                    entity: 'sw-order.detailDeliveries.cardTitleItems{"count":2}',
+                    entity: 'global.entities.order_delivery 2',
                     delivery: [
                         'shipped',
                         'in_progress',

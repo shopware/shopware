@@ -26,12 +26,7 @@
 
         {% block sw_order_state_history_modal_content_columns_entity %}
         <template #column-entity="{ item }">
-            <template v-if="getChangedShipmentTitle(item)">
-                {{ getChangedShipmentTitle(item) }}
-            </template>
-            <template v-else>
-                {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}
-            </template>
+            {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}{{ enumerateShipment(item) }}
         </template>
         {% endblock %}
 

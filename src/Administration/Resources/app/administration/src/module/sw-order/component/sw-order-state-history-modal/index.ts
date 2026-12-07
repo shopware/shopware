@@ -350,20 +350,18 @@ export default Component.wrapComponentConfig({
             return String(idx >= 0 ? idx + 1 : '');
         },
 
-        getShipmentIndex(deliveryId?: string): number {
-            return this.shipments.findIndex((shipment) => shipment.id === deliveryId);
-        },
-
-        getChangedShipmentTitle(item: StateMachineHistoryData): string {
+        enumerateShipment(item: StateMachineHistoryData): string {
             if (item.entity !== 'order_delivery' || !this.hasMultipleShipments) {
                 return '';
             }
 
             const shipmentIndex = this.getShipmentIndex(item.referencedId);
 
-            return shipmentIndex >= 0
-                ? this.$t('sw-order.detailDeliveries.cardTitleItems', { count: shipmentIndex + 1 })
-                : '';
+            return shipmentIndex >= 0 ? String(shipmentIndex + 1) : '';
+        },
+
+        getShipmentIndex(deliveryId?: string): number {
+            return this.shipments.findIndex((shipment) => shipment.id === deliveryId);
         },
 
         getStateChangeAuthor(item: StateMachineHistoryData): string {

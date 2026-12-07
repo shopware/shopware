@@ -72,6 +72,11 @@ class AppSystemCheck extends BaseCheck
         return 'AppSystem';
     }
 
+    public function ttl(): int
+    {
+        return 900;
+    }
+
     public function tags(): array
     {
         return ['apps'];

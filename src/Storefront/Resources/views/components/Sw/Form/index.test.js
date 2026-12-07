@@ -401,29 +401,6 @@ describe('Sw:Form', () => {
         expect(window.fetch).not.toHaveBeenCalled();
     });
 
-    // An interceptor that mutates the payload but forgets `return payload` makes
-    // `emitInterception()` hand back undefined. Before the fallback that threw inside the submit
-    // handler ahead of `preventDefault()`, so the browser navigated away instead of submitting.
-    it('keeps submitting when an interceptor forgets to return the payload', async () => {
-        const { el } = createForm(field('title'), { ajax: true });
-
-        Shopware.emitInterception.mockImplementation((event, payload) => {
-            if (event === 'Form:PreSubmit') {
-                payload.tasks.push(Promise.resolve());
-
-                return undefined;
-            }
-
-            return payload;
-        });
-
-        const notPrevented = submit(el);
-
-        expect(notPrevented).toBe(false);
-        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
-        expect(window.fetch.mock.calls[0][0]).toBe('/some-path');
-    });
-
     // The captcha shape is what `ErrorController::onCaptchaFailure()` answers an XHR with. It
     // carries no `errors` key, so reading the body alone made a rejected captcha look like success.
     it.each([

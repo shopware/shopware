@@ -50,16 +50,14 @@ export default class BuyButton extends ShopwareComponent {
             return;
         }
 
-        const data = Shopware.emitInterception('BuyButton:PreSubmit', {
+        const data = Shopware.emitCancelableInterception('BuyButton:PreSubmit', {
             productId: this.options.productId,
             form: this.el,
             requestUrl: this.el.getAttribute('action'),
             formData: Shopware.serializeForm(this.el),
-            cancel: false,
-            tasks: [],
         });
 
-        if (data.cancel) {
+        if (!data) {
             return;
         }
 

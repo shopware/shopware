@@ -95,13 +95,11 @@ describe('views/components/Sw/Product/VariantSelection', () => {
         selectBlue();
 
         await vi.waitFor(() => expect(redirectToVariant).toHaveBeenCalled());
-        expect(Shopware.emitInterception).toHaveBeenCalledWith('VariantSelection:PreChange', {
+        expect(Shopware.emitCancelableInterception).toHaveBeenCalledWith('VariantSelection:PreChange', {
             productId: 'variant-red',
             switched: 'color',
             options: selection,
             url: '/detail/variant',
-            cancel: false,
-            tasks: [],
         });
         expect(Shopware.emit).toHaveBeenCalledWith('VariantSelection:Change', {
             productId: 'variant-red',

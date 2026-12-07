@@ -18,6 +18,11 @@ type InterceptionRegistryEntry = {
     priority?: number;
 }
 
+type CancelableInterceptionData = Record<string, unknown> & {
+    cancel: boolean;
+    tasks: Promise<unknown>[];
+}
+
 /**
  * Global Shopware class.
  *
@@ -289,6 +294,9 @@ class Shopware extends EventEmitter {
     /**
      * Emit an interceptable event by its registered name.
      *
+     * An interceptor that changes the data in place but forgets to return it keeps the data,
+     * so neither the next interceptor nor the emitting component receives `undefined`.
+     *
      * @param eventName - The name of the event.
      * @param data - The event data passed via the event.
      * @returns The arguments.
@@ -301,10 +309,38 @@ class Shopware extends EventEmitter {
 
         interceptors.sort((a, b) => (b.priority || 0) - (a.priority || 0));
         interceptors.forEach(interceptor => {
-            data = interceptor.callback(data);
+            const result: unknown = interceptor.callback(data);
+
+            if (result !== null && typeof result === 'object') {
+                data = result as Record<string, unknown>;
+            }
         });
 
         return data;
+    }
+
+    /**
+     * Emit an interceptable event before a request or a navigation, following the event conventions:
+     * interceptors stop it by setting `cancel`, or push promises onto `tasks` to finish work first.
+     *
+     * The data is returned as the interceptors left it, because their tasks may still change it.
+     *
+     * @param eventName - The name of the event.
+     * @param data - The event data passed via the event, without `cancel` and `tasks`.
+     * @returns The intercepted data with `tasks` as an array, or `null` when an interceptor cancelled it.
+     */
+    public emitCancelableInterception(eventName: string, data: Record<string, unknown>): CancelableInterceptionData | null {
+        const result = this.emitInterception(eventName, { ...data, cancel: false, tasks: [] });
+
+        if (result.cancel) {
+            return null;
+        }
+
+        if (!Array.isArray(result.tasks)) {
+            result.tasks = [];
+        }
+
+        return result as CancelableInterceptionData;
     }
 
     /**

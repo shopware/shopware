@@ -239,6 +239,73 @@ describe('Shopware runtime component lifecycle', () => {
         expect(Shopware.emitInterception('runtime:interceptor', { order: 'initial' })).toEqual({ order: 'initial' });
     });
 
+    // A plain JavaScript interceptor that changes the data in place often forgets `return data`.
+    // The next interceptor and the emitting component then received undefined and threw.
+    it('keeps the data when an interceptor forgets to return it', () => {
+        const forgetful = ((payload: Record<string, unknown>) => {
+            payload.first = 'in place';
+        }) as unknown as (payload: Record<string, unknown>) => Record<string, unknown>;
+        Shopware.intercept('runtime:interceptor', forgetful, 20);
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, second: 'returned' }), 1);
+
+        expect(Shopware.emitInterception('runtime:interceptor', { order: 'initial' })).toEqual({
+            order: 'initial',
+            first: 'in place',
+            second: 'returned',
+        });
+    });
+
+    it('emits a cancelable interception with cancel and tasks', () => {
+        const interceptor = vi.fn((payload: Record<string, unknown>) => payload);
+        Shopware.intercept('runtime:interceptor', interceptor);
+
+        const result = Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' });
+
+        expect(interceptor).toHaveBeenCalledWith({ productId: 'product', cancel: false, tasks: [] });
+        expect(result).toEqual({ productId: 'product', cancel: false, tasks: [] });
+    });
+
+    it('returns null when an interceptor cancels the interception', () => {
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, cancel: true }));
+
+        expect(Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' })).toBeNull();
+    });
+
+    it('turns tasks that an interceptor dropped into an empty list', () => {
+        Shopware.intercept('runtime:interceptor', (payload) => ({ ...payload, tasks: undefined }));
+
+        expect(Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' })?.tasks).toEqual([]);
+    });
+
+    it('keeps the tasks of an interceptor that forgets to return the data', () => {
+        const task = Promise.resolve();
+        const forgetful = ((payload: { tasks: Promise<unknown>[] }) => {
+            payload.tasks.push(task);
+        }) as unknown as (payload: Record<string, unknown>) => Record<string, unknown>;
+        Shopware.intercept('runtime:interceptor', forgetful);
+
+        expect(Shopware.emitCancelableInterception('runtime:interceptor', { productId: 'product' })?.tasks).toEqual([task]);
+    });
+
+    // The emitting component reads the request after the tasks, so a task must still be able to change it.
+    it('returns the data object that the tasks of the interceptors change', async () => {
+        let interceptedData: Record<string, unknown> | undefined;
+        Shopware.intercept('runtime:interceptor', (payload) => {
+            interceptedData = payload;
+            (payload.tasks as Promise<unknown>[]).push(Promise.resolve().then(() => {
+                payload.requestUrl = '/changed';
+            }));
+
+            return payload;
+        });
+
+        const result = Shopware.emitCancelableInterception('runtime:interceptor', { requestUrl: '/original' });
+        await Promise.all(result?.tasks ?? []);
+
+        expect(result).toBe(interceptedData);
+        expect(result?.requestUrl).toBe('/changed');
+    });
+
     it('emits queued events asynchronously', async () => {
         const listener = vi.fn();
         Shopware.on('runtime:queued', listener);

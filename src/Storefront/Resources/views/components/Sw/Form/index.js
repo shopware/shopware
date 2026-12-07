@@ -78,16 +78,6 @@ export default class Form extends ShopwareComponent {
     }
 
     /**
-     * An interceptor that forgets to return the payload makes `emitInterception()` hand back
-     * undefined. Throwing here, before `preventDefault()`, would let the browser navigate away.
-     */
-    intercept(eventName, payload) {
-        const result = Shopware.emitInterception(eventName, payload);
-
-        return result && typeof result === 'object' ? result : payload;
-    }
-
-    /**
      * The native browser validation is replaced with the accessible one, so `checkValidity()`
      * keeps telling the truth for anything that asks the form itself.
      */
@@ -179,27 +169,25 @@ export default class Form extends ShopwareComponent {
             return;
         }
 
-        const { tasks, cancel } = this.intercept('Form:PreSubmit', { form: this.el, tasks: [], cancel: false });
+        const preSubmit = Shopware.emitCancelableInterception('Form:PreSubmit', { form: this.el });
 
-        if (cancel) {
+        if (!preSubmit) {
             event.preventDefault();
             return;
         }
-
-        const preSubmitTasks = Array.isArray(tasks) ? tasks : [];
 
         this.isSubmitting = true;
         this.startLoading();
 
         // No AJAX and nothing to await: let the browser submit.
-        if (!this.options.ajax && preSubmitTasks.length === 0) {
+        if (!this.options.ajax && preSubmit.tasks.length === 0) {
             this.isNativeSubmit = true;
             return;
         }
 
         event.preventDefault();
 
-        void this.submitForm(preSubmitTasks, event.submitter ?? null);
+        void this.submitForm(preSubmit.tasks, event.submitter ?? null);
     }
 
     async submitForm(tasks, submitter) {
@@ -215,7 +203,7 @@ export default class Form extends ShopwareComponent {
             }
 
             // Serialized after the pre-submit work so fields it wrote, such as a captcha token, are included.
-            const { action, method, formData } = this.intercept('Form:BeforeRequest', {
+            const { action, method, formData } = Shopware.emitInterception('Form:BeforeRequest', {
                 form: this.el,
                 action: this.resolveAction(submitter),
                 method: this.resolveMethod(submitter),

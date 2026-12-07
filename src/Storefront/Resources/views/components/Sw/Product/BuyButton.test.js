@@ -87,12 +87,10 @@ describe('Sw:Product:BuyButton', () => {
 
         submit();
 
-        expect(Shopware.emitInterception).toHaveBeenCalledWith('BuyButton:PreSubmit', expect.objectContaining({
+        expect(Shopware.emitCancelableInterception).toHaveBeenCalledWith('BuyButton:PreSubmit', expect.objectContaining({
             productId: '1',
             form: document.getElementById('product-buy-form-1'),
             requestUrl: '/checkout/line-item/add',
-            cancel: false,
-            tasks: [],
         }));
         component.destroy();
     });

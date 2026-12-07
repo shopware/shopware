@@ -167,14 +167,12 @@ export default class ProductListing extends ShopwareComponent {
     async load() {
         const elementId = this.options.elementId;
         const requestedState = new URLSearchParams(this.activeParams).toString();
-        const data = Shopware.emitInterception('Listing:PreLoad', {
+        const data = Shopware.emitCancelableInterception('Listing:PreLoad', {
             elementId,
             params: { ...this.activeParams },
-            cancel: false,
-            tasks: [],
         });
 
-        if (data.cancel) {
+        if (!data) {
             return;
         }
 

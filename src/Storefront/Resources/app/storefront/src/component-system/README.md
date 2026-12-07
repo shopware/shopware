@@ -292,16 +292,14 @@ export default class BuyButton extends ShopwareComponent {
     onFormSubmit(event) {
         event.preventDefault();
 
-        const data = window.Shopware.emitInterception('BuyButton:PreSubmit', {
+        const data = window.Shopware.emitCancelableInterception('BuyButton:PreSubmit', {
             productId: this.options.productId,
             form: this.el,
             requestUrl: this.el.getAttribute('action'),
             formData: window.Shopware.serializeForm(this.el),
-            cancel: false,
-            tasks: [],
         });
 
-        if (data.cancel) {
+        if (!data) {
             return;
         }
 
@@ -309,6 +307,8 @@ export default class BuyButton extends ShopwareComponent {
     }
 }
 ```
+
+`emitCancelableInterception()` is the variant of `emitInterception()` for events before a request or a navigation, see the [Event Conventions](#event-conventions).
 
 You can see that the event `BuyButton:PreSubmit` offers the opportunity to manipulate the `formData` before it gets sent. From any other script you can intercept this event and work with the arguments send via the event.
 
@@ -323,6 +323,7 @@ window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
 ```
 
 Don't forget to return the data again, so the component logic can work with it.
+An interceptor that returns nothing keeps the data, including the changes it made in place.
 
 `BuyButton:PreSubmit` is emitted for every buy button on the page, including those of product cards in a slider.
 Compare `data.productId` to change only the request of one product.
@@ -393,6 +394,7 @@ The events of the core components follow these conventions, and the events of yo
 - **Interceptions before a request or a navigation offer `cancel` and `tasks`.**
   Set `cancel` to `true` to stop the request, for example to replace it with your own.
   Push promises onto `tasks` to finish asynchronous work first; a rejected task stops the request.
+  Emit them with `emitCancelableInterception()`, which adds both, returns `null` when an interceptor cancels, and always hands back `tasks` as an array.
   Interceptions that only change a value, such as `Pagination:PreChange`, offer neither.
 
 ### Events of the Product Elements
@@ -549,4 +551,5 @@ class ReactiveComponent extends ShopwareComponent {
 | `intercept(eventName, callback, priority)` | Intercept an interception event |
 | `removeInterceptor(eventName, callback)` | Remove an interceptor registered with `intercept()` |
 | `emitInterception(eventName, ...args)` | Emit an interceptable event |
+| `emitCancelableInterception(eventName, data)` | Emit an interceptable event with `cancel` and `tasks` before a request or a navigation; returns `null` when cancelled |
 | `callMethod(name, methodName, ...args)` | Call a method on all instances of a component |

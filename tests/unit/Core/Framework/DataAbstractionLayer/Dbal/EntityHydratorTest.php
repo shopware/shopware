@@ -298,6 +298,59 @@ class EntityHydratorTest extends TestCase
         static::assertSame(Uuid::fromBytesToHex($extended), $foreignKeys->get('extendedFk'));
     }
 
+    /**
+     * @param array<string, mixed>|null $raw
+     * @param array<string, mixed> $translated
+     */
+    #[DataProvider('singleLanguageCustomFieldsProvider')]
+    public function testSingleLanguageCustomFieldsPreserveRawNullsAndTranslatedValues(?string $source, ?array $raw, array $translated): void
+    {
+        $container = new ContainerBuilder();
+        $hydrator = new SinglePassCustomFieldsTestHydrator($container);
+        $container->set(EntityHydrator::class, $hydrator);
+        $definition = $this->definitionInstanceRegistry->get(CustomFieldTestDefinition::class);
+        $context = new Context(new SystemSource(), languageIdChain: [Defaults::LANGUAGE_SYSTEM], considerInheritance: false);
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.translation.customTranslated' => $source,
+        ]], 'test', $context);
+
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame($raw, $entity->get('customTranslated'));
+        static::assertSame($translated, $entity->getTranslation('customTranslated'));
+    }
+
+    public function testSingleLanguageStillCallsOverriddenMergeJson(): void
+    {
+        $container = new ContainerBuilder();
+        $hydrator = new CustomFieldMergeOverrideTestHydrator($container);
+        $container->set(EntityHydrator::class, $hydrator);
+        $definition = $this->definitionInstanceRegistry->get(CustomFieldTestDefinition::class);
+        $context = new Context(new SystemSource(), languageIdChain: [Defaults::LANGUAGE_SYSTEM], considerInheritance: false);
+        $source = '{"value":null}';
+
+        $entities = $hydrator->hydrate(new EntityCollection(), $definition->getEntityClass(), $definition, [[
+            'test.id' => Uuid::randomBytes(),
+            'test.translation.customTranslated' => $source,
+        ]], 'test', $context);
+
+        $entity = $entities->first();
+        static::assertInstanceOf(ArrayEntity::class, $entity);
+        static::assertSame([[$source]], $hydrator->mergeInputs);
+        static::assertSame(['value' => null], $entity->get('customTranslated'));
+        static::assertSame(['fromMergeOverride' => true], $entity->getTranslation('customTranslated'));
+    }
+
+    public static function singleLanguageCustomFieldsProvider(): \Generator
+    {
+        yield 'SQL null stays null while translated fields are empty' => [null, null, []];
+        yield 'empty object stays empty' => ['{}', [], []];
+        yield 'null keys are retained only in raw fields' => ['{"value":null}', ['value' => null], []];
+        yield 'false values and nested data are retained' => ['{"count":0,"enabled":false,"text":"","fraction":1.0,"nested":{"value":null}}', ['count' => 0, 'enabled' => false, 'text' => '', 'fraction' => 1.0, 'nested' => ['value' => null]], ['count' => 0, 'enabled' => false, 'text' => '', 'fraction' => 1.0, 'nested' => ['value' => null]]];
+    }
+
     public function testTranslationWithZeroStringField(): void
     {
         $definition = $this->definitionInstanceRegistry->get(TranslatableTestDefinition::class);

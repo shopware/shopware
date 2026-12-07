@@ -6,14 +6,23 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CustomFields;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\BoolFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\CustomFieldsSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\DateTimeFieldSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\IntFieldSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\JsonFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\JsonUpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommandQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
@@ -153,6 +162,37 @@ class CustomFieldsSerializerTest extends TestCase
         $this->expectException(\JsonException::class);
 
         $this->serializer->decode($this->customFieldsField(), '{');
+    }
+
+    public function testDecodedArrayPreservesTypedValuesAndMappingState(): void
+    {
+        $fields = [
+            'count' => new IntField('count', 'count'),
+            'enabled' => new BoolField('enabled', 'enabled'),
+            'date' => new DateTimeField('date', 'date'),
+            'json' => new JsonField('json', 'json'),
+        ];
+        $attributeService = static::createStub(CustomFieldService::class);
+        $attributeService->method('getCustomField')->willReturnCallback(static fn (string $name) => $fields[$name]);
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $validator = static::createStub(ValidatorInterface::class);
+        $serializers = [
+            IntFieldSerializer::class => new IntFieldSerializer($validator, $registry),
+            BoolFieldSerializer::class => new BoolFieldSerializer($validator, $registry),
+            DateTimeFieldSerializer::class => new DateTimeFieldSerializer($validator, $registry),
+            JsonFieldSerializer::class => new JsonFieldSerializer($validator, $registry),
+        ];
+        $registry->method('getSerializer')->willReturnCallback(static fn (string $class) => $serializers[$class]);
+        $serializer = new CustomFieldsSerializer($registry, $validator, $attributeService);
+        $field = $this->customFieldsField();
+        $input = ['count' => '12', 'enabled' => 1, 'date' => '2026-01-02T03:04:05+00:00', 'json' => ['fraction' => 1.0, 'null' => null]];
+        $expected = ['count' => 12, 'enabled' => true, 'date' => '2026-01-02T03:04:05+00:00', 'json' => ['fraction' => 1.0, 'null' => null]];
+
+        static::assertSame($expected, $serializer->decodeArray($field, $input));
+        static::assertSame(array_values($fields), $field->getPropertyMapping());
+        static::assertSame($expected, $serializer->decode($field, json_encode($input, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION)));
+        static::assertSame([], $serializer->decodeArray($field, []));
+        static::assertSame([], $field->getPropertyMapping());
     }
 
     private function customFieldsField(): CustomFields

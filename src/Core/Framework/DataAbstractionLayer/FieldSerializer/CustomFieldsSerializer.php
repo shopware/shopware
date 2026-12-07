@@ -86,13 +86,30 @@ class CustomFieldsSerializer extends JsonFieldSerializer
 
         if ($value) {
             // set fields dynamically
+            $raw = json_decode((string) $value, true, 512, \JSON_THROW_ON_ERROR);
             /** @var list<string> $attributes */
-            $attributes = array_keys(json_decode((string) $value, true, 512, \JSON_THROW_ON_ERROR));
+            $attributes = array_keys($raw);
 
             $field->setPropertyMapping($this->getFields($attributes));
+
+            return $this->decodeJsonData($field, $raw);
         }
 
         return parent::decode($field, $value);
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, mixed> $value
+     *
+     * @return array<string, mixed>
+     */
+    public function decodeArray(CustomFields $field, array $value): array
+    {
+        $field->setPropertyMapping($this->getFields(array_keys($value)));
+
+        return $this->decodeJsonData($field, $value);
     }
 
     /**

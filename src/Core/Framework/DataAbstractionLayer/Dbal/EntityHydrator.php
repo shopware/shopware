@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\CustomFieldsSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommandQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
@@ -50,6 +51,11 @@ class EntityHydrator
      * @var array<mixed>
      */
     private static array $hydrated = [];
+
+    /**
+     * @var array<class-string, bool>
+     */
+    private static array $decodedCustomFields = [];
 
     /**
      * @var \WeakMap<AssociationField, string>|null
@@ -442,6 +448,23 @@ class EntityHydrator
                 ?? EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
 
             $chain = EntityDefinitionQueryHelper::buildTranslationChain($root, $context, $inherited);
+
+            if (!$inherited && \count($chain) === 1 && $customField::class === CustomFields::class) {
+                $serializer = $customField->getSerializer();
+                $canDecode = self::$decodedCustomFields[static::class] ??= (new \ReflectionMethod($this, 'mergeJson'))->getDeclaringClass()->getName() === self::class;
+                $source = self::value($row, $chain[0], $propertyName);
+                if ($serializer::class === CustomFieldsSerializer::class && $canDecode && ($source === null || \in_array(ltrim($source)[0] ?? '', ['{', '['], true))) {
+                    /** @var array<string, mixed>|null $raw */
+                    $raw = $source === null ? null : json_decode($source, true, 512, \JSON_THROW_ON_ERROR);
+                    $decoded = $raw === null ? $serializer->decode($customField, null) : $serializer->decodeArray($customField, $raw);
+                    $entity->assign([$propertyName => $decoded]);
+
+                    $merged = $raw === null ? [] : array_filter($raw, static fn (mixed $value): bool => $value !== null);
+                    $entity->addTranslated($propertyName, $serializer->decodeArray($customField, $merged));
+
+                    return;
+                }
+            }
 
             $decoded = $customField->getSerializer()->decode($customField, self::value($row, $chain[0], $propertyName));
 

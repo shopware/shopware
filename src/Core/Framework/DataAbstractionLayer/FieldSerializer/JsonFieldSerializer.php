@@ -61,7 +61,11 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             return $field->getDefault();
         }
 
-        $raw = json_decode((string) $value, true);
+        return $this->decodeJsonData($field, json_decode((string) $value, true));
+    }
+
+    protected function decodeJsonData(JsonField $field, mixed $raw): mixed
+    {
         $decoded = $raw;
         if ($field->getPropertyMapping() === []) {
             return $raw;
@@ -72,12 +76,16 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             if (!isset($raw[$key])) {
                 continue;
             }
+            $embedded->compile($this->definitionRegistry);
+            $serializer = $embedded->getSerializer();
+            if ($embedded::class === JsonField::class && $serializer::class === self::class && $embedded->getPropertyMapping() === []) {
+                continue;
+            }
+
             $value = $embedded instanceof JsonField
                 ? Json::encode($raw[$key])
                 : $raw[$key];
-
-            $embedded->compile($this->definitionRegistry);
-            $decodedValue = $embedded->getSerializer()->decode($embedded, $value);
+            $decodedValue = $serializer->decode($embedded, $value);
             if ($decodedValue instanceof \DateTimeInterface) {
                 $format = $embedded instanceof DateField ? Defaults::STORAGE_DATE_FORMAT : \DATE_ATOM;
                 $decodedValue = $decodedValue->format($format);

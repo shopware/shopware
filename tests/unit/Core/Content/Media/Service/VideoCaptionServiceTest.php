@@ -346,6 +346,30 @@ class VideoCaptionServiceTest extends TestCase
         static::assertCount(1, $repository->updates);
     }
 
+    public function testThrowsWhenNewCaptionFileIsPrivate(): void
+    {
+        $privateFile = $this->captionFile(self::ENGLISH_FILE_ID);
+        $privateFile->setPrivate(true);
+
+        $repository = new StaticEntityRepository([
+            new MediaCollection([$this->video(self::VIDEO_ID)]),
+            new MediaCollection([$privateFile]),
+        ]);
+
+        try {
+            (new VideoCaptionService($repository))->assignCaptionsToVideo(
+                self::VIDEO_ID,
+                new VideoCaptionCollection([new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en')]),
+                Context::createDefaultContext(new AdminApiSource(null)),
+            );
+            static::fail('Expected a private caption file to be rejected');
+        } catch (MediaException $exception) {
+            static::assertSame(MediaException::MEDIA_NOT_FOUND, $exception->getErrorCode());
+        }
+
+        static::assertSame([], $repository->updates);
+    }
+
     public function testCaptionFileTheVideoAlreadyShowsStaysLinkedWhenItIsPrivate(): void
     {
         $linkedFile = $this->captionFile(self::ENGLISH_FILE_ID);

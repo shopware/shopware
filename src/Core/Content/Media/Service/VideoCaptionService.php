@@ -140,6 +140,7 @@ class VideoCaptionService
      * and as a caption file at once. A video linked as a caption could reference itself or build a cycle.
      *
      * Linking a caption file publishes its text, so a new caption file has to be readable in the scope of the caller.
+     * Private product downloads are readable there as well, so outside of the system scope a new caption file also has to be public.
      * Files the video already shows stay linked, also when they are private.
      */
     private function validateCaptionFiles(MediaEntity $video, VideoCaptionCollection $captions, Context $context): void
@@ -176,6 +177,10 @@ class VideoCaptionService
             $file = $files->get($mediaId);
 
             if ($file === null) {
+                throw MediaException::mediaNotFound($mediaId);
+            }
+
+            if ($file->isPrivate() && $context->getScope() !== Context::SYSTEM_SCOPE && \in_array($mediaId, $newIds, true)) {
                 throw MediaException::mediaNotFound($mediaId);
             }
 

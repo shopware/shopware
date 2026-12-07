@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Content\Media\Api;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Api\MediaVideoCaptionController;
 use Shopware\Core\Content\Media\MediaCollection;
@@ -108,6 +109,39 @@ class MediaVideoCaptionControllerTest extends TestCase
         static::assertNull($this->getMedia($video)->getMetaData());
     }
 
+    public function testPrivateProductDownloadCannotBeLinked(): void
+    {
+        $folderId = static::getContainer()->get(Connection::class)->fetchOne(
+            <<<'SQL'
+                SELECT LOWER(HEX(`media_folder`.`id`))
+                FROM `media_folder`
+                INNER JOIN `media_default_folder`
+                    ON `media_default_folder`.`id` = `media_folder`.`default_folder_id`
+                WHERE `media_default_folder`.`entity` = 'product_download'
+            SQL,
+        );
+        static::assertIsString($folderId);
+
+        $video = $this->createMedia('video/mp4', 'mp4');
+        $file = $this->createMedia('text/vtt', 'vtt', true, $folderId);
+        $context = Context::createDefaultContext(new AdminApiSource(null));
+
+        static::assertNotNull($this->mediaRepository->search(new Criteria([$file]), $context)->getEntities()->get($file));
+
+        try {
+            $this->getController()->assignVideoCaptions(
+                $video,
+                new Request([], ['captions' => [['mediaId' => $file, 'language' => 'en']]]),
+                $context,
+            );
+            static::fail('Expected the private product download to be rejected');
+        } catch (MediaException $exception) {
+            static::assertEquals(MediaException::mediaNotFound($file), $exception);
+        }
+
+        static::assertNull($this->getMedia($video)->getMetaData());
+    }
+
     public function testPrivateCaptionFileOfTheVideoStaysLinked(): void
     {
         $video = $this->createMedia('video/mp4', 'mp4');
@@ -167,13 +201,14 @@ class MediaVideoCaptionControllerTest extends TestCase
         return static::getContainer()->get(MediaVideoCaptionController::class);
     }
 
-    private function createMedia(string $mimeType, string $fileExtension, bool $private = false): string
+    private function createMedia(string $mimeType, string $fileExtension, bool $private = false, ?string $folderId = null): string
     {
         $id = Uuid::randomHex();
 
         $this->mediaRepository->create([[
             'id' => $id,
             'private' => $private,
+            'mediaFolderId' => $folderId,
             'mimeType' => $mimeType,
             'fileExtension' => $fileExtension,
             'fileName' => 'media-' . $id,

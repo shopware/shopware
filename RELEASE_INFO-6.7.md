@@ -574,7 +574,7 @@ An installation of a Shopware release now reads the translation package of its o
 This applies to the Administration, the `translation:*` commands and the scheduled translation update.
 With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
 
-An installation that sets its own `repository_url`, `metadata_url` or `archive_manifest_url` keeps reading only those, so a mirror is not bypassed.
+An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
 Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
 
 To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.

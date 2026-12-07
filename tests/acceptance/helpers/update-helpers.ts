@@ -69,22 +69,14 @@ interface Entity {
     [key: string]: unknown;
 }
 
-async function search<T = Entity>(
-    api: AdminApiContext,
-    entity: string,
-    criteria: Record<string, unknown>,
-): Promise<T[]> {
+async function search<T = Entity>(api: AdminApiContext, entity: string, criteria: Record<string, unknown>): Promise<T[]> {
     const response = await api.post(`search/${entity}`, { data: criteria });
     expect(response.ok(), `search/${entity}: ${await response.text()}`).toBeTruthy();
 
     return ((await response.json()) as { data: T[] }).data;
 }
 
-async function first<T = Entity>(
-    api: AdminApiContext,
-    entity: string,
-    filter: Record<string, unknown>[],
-): Promise<T> {
+async function first<T = Entity>(api: AdminApiContext, entity: string, filter: Record<string, unknown>[]): Promise<T> {
     const [result] = await search<T>(api, entity, { limit: 1, filter });
     expect(result, `no ${entity} found for ${JSON.stringify(filter)}`).toBeDefined();
 
@@ -505,9 +497,7 @@ export async function readUpdateEntities(api: AdminApiContext, orderId: string):
                 }))
                 .sort(byJson),
             deliveryStates: (order.deliveries ?? []).map((item: ApiRecord) => item.stateMachineState?.technicalName),
-            transactionStates: (order.transactions ?? []).map(
-                (item: ApiRecord) => item.stateMachineState?.technicalName,
-            ),
+            transactionStates: (order.transactions ?? []).map((item: ApiRecord) => item.stateMachineState?.technicalName),
         },
     };
 }

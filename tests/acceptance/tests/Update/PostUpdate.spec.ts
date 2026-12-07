@@ -1,10 +1,5 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
-import {
-    getStorefrontContext,
-    placeStoreApiOrder,
-    readUpdateEntities,
-    readUpdateSnapshot,
-} from '@helpers/update-helpers';
+import { getStorefrontContext, placeStoreApiOrder, readUpdateEntities, readUpdateSnapshot } from '@helpers/update-helpers';
 
 // Runs after Update.spec.ts on the updated shop. In the major run the workflow has enabled the
 // upcoming major flag and run its migrations before, so the shop has to work with the flag active.

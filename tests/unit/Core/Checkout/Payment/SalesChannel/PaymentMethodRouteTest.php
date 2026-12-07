@@ -63,10 +63,12 @@ class PaymentMethodRouteTest extends TestCase
             ->expects($this->once())
             ->method('search')
             ->with(static::callback(static function (Criteria $criteria): bool {
-                return $criteria->getSorting() == [
+                static::assertEquals([
                     new FieldSorting('position'),
                     new FieldSorting('name', FieldSorting::ASCENDING),
-                ];
+                ], $criteria->getSorting());
+
+                return true;
             }))
             ->willReturn(new EntitySearchResult(
                 'payment_method',

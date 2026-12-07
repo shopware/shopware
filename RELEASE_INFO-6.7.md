@@ -233,6 +233,13 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Cache values are read in the format they were written
+
+`CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
+The configured `shopware.cache.compress` and `shopware.cache.compression_method` settings only decide how new values are written.
+Changing these settings no longer requires clearing the object cache.
+A value in an unknown format now throws an `AdapterException` instead of returning `false`.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
@@ -299,6 +306,11 @@ The `recurring` object of the payment payload has a new `subscriptionIds` field 
 It replaces the deprecated `subscriptionId` field.
 
 ## Administration
+
+### Custom Administration paths are deprecated
+
+Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
+If you use a custom path, remove these settings and update your reverse proxy rules and integrations to use `/admin` before upgrading.
 
 ### Address and canonical variant selects load their options page by page in 6.8
 
@@ -3090,7 +3102,7 @@ The product detail page links the terms below the GARAN label, in the new block 
 - Default metrics prefix was changed from `io.opentelemetry.contrib.php.shopware` to `shopware.platform`.
 - `http.server.request.duration` now shows client-facing latency without post-response processing.
 - `cart.calculation.duration` records failed calculations (added `result=success|failed` label).
-- `Telemetry::instrument()` now collects duration metrics also for failed callbacks. 
+- `Telemetry::instrument()` now collects duration metrics also for failed callbacks.
 - Added support for lazy labels calculation in `DurationMetric` and `ConfiguredMetric` (see instrumentors for usage examples).
 - New methods `Telemetry::isMetricEnabled()` / `Meter::isEnabled()` saying if a metric would be emitted, so expensive calculations may be skipped for disabled metrics.
 - Metrics are flushed after all other terminate tasks.

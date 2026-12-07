@@ -7,9 +7,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeDefinition;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
+use Shopware\Core\Checkout\Document\Renderer\DeliveryNoteRenderer;
+use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentFile\DocumentFileCollection;
@@ -21,6 +26,7 @@ use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\DocumentFormat;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentDependencyResolver;
+use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerator as DocumentV2Generator;
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentPersister;
 use Shopware\Core\Checkout\DocumentV2\Generation\ReferencedDocumentResolver;
@@ -29,10 +35,13 @@ use Shopware\Core\Checkout\DocumentV2\Provider\DocumentMetaProvider;
 use Shopware\Core\Checkout\DocumentV2\Renderer\DocumentRendererRegistry;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Flow\Dispatching\Action\GenerateDocumentAction;
+use Shopware\Core\Content\Flow\Dispatching\Aware\OrderDeliveryAware;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
 use Shopware\Core\Content\Media\File\FileNameProvider;
 use Shopware\Core\Content\Media\MediaService;
@@ -225,6 +234,113 @@ class GenerateDocumentActionTest extends TestCase
         static::assertSame($createdOrderVersionId, $documentRepository->creates[0][0]['orderVersionId']);
     }
 
+    /**
+     * @param list<OrderDeliveryEntity> $orderDeliveries
+     */
+    #[DataProvider('flowShipmentProvider')]
+    #[DisabledFeatures(['DOCUMENT_GENERATION_REWORK'])]
+    public function testDocumentOfTheFlowShipment(string $documentType, array $orderDeliveries, ?OrderDeliveryEntity $flowDelivery, ?string $expectedDeliveryId): void
+    {
+        $orderId = Uuid::randomHex();
+        $flow = $this->createDeliveryFlow($orderId, $orderDeliveries, $flowDelivery);
+        $flow->setConfig([
+            'documentType' => $documentType,
+            'documentRangerType' => 'document_' . $documentType,
+        ]);
+
+        $config = $expectedDeliveryId === null ? [] : ['custom' => ['orderDeliveryId' => $expectedDeliveryId]];
+
+        $documentGenerator = $this->createMock(DocumentGenerator::class);
+        $documentGenerator->expects($this->once())
+            ->method('generate')
+            ->with($documentType, [$orderId => new DocumentGenerateOperation($orderId, FileTypes::PDF, $config)], $flow->getContext());
+
+        $this->createAction($documentGenerator)->handleFlow($flow);
+    }
+
+    /**
+     * @param list<OrderDeliveryEntity> $orderDeliveries
+     */
+    #[DataProvider('flowShipmentProvider')]
+    public function testDocumentV2OfTheFlowShipment(string $documentType, array $orderDeliveries, ?OrderDeliveryEntity $flowDelivery, ?string $expectedDeliveryId): void
+    {
+        $orderId = Uuid::randomHex();
+        $flow = $this->createDeliveryFlow($orderId, $orderDeliveries, $flowDelivery);
+        $flow->setConfig([
+            'documentType' => $documentType,
+            'fileFormats' => [DocumentFormat::PDF->value],
+        ]);
+
+        $documentV2Generator = $this->createMock(DocumentV2Generator::class);
+        $documentV2Generator->expects($this->once())
+            ->method('generate')
+            ->with(
+                static::callback(static fn (DocumentGenerationRequest $request): bool => $request->documentType === $documentType
+                    && $request->orderDeliveryId === $expectedDeliveryId
+                    && ($request->deliveryDate !== null) === ($documentType === DeliveryNoteRenderer::TYPE)),
+                $flow->getContext(),
+            );
+
+        $action = new GenerateDocumentAction(
+            static::createStub(DocumentGenerator::class),
+            $documentV2Generator,
+            static::createStub(LoggerInterface::class),
+        );
+
+        Feature::fake(['DOCUMENT_GENERATION_REWORK'], static function () use ($action, $flow): void {
+            $action->handleFlow($flow);
+        });
+    }
+
+    public static function flowShipmentProvider(): \Generator
+    {
+        $firstShipment = self::createOrderDelivery(4.99);
+        $secondShipment = self::createOrderDelivery(0.0);
+        $shippingDiscount = self::createOrderDelivery(-4.99);
+
+        yield 'delivery note in the flow of one of two shipments' => [
+            DeliveryNoteRenderer::TYPE,
+            [$firstShipment, $secondShipment, $shippingDiscount],
+            $secondShipment,
+            $secondShipment->getId(),
+        ];
+
+        yield 'delivery note of an order with one shipment' => [
+            DeliveryNoteRenderer::TYPE,
+            [$firstShipment, $shippingDiscount],
+            $firstShipment,
+            null,
+        ];
+
+        yield 'delivery note in the flow of a shipping discount' => [
+            DeliveryNoteRenderer::TYPE,
+            [$firstShipment, $secondShipment, $shippingDiscount],
+            $shippingDiscount,
+            null,
+        ];
+
+        yield 'delivery note in the flow of a delivery of another order' => [
+            DeliveryNoteRenderer::TYPE,
+            [$firstShipment, $secondShipment],
+            self::createOrderDelivery(4.99),
+            null,
+        ];
+
+        yield 'delivery note in a flow without a delivery' => [
+            DeliveryNoteRenderer::TYPE,
+            [$firstShipment, $secondShipment],
+            null,
+            null,
+        ];
+
+        yield 'invoice in the flow of one of two shipments' => [
+            InvoiceRenderer::TYPE,
+            [$firstShipment, $secondShipment],
+            $secondShipment,
+            null,
+        ];
+    }
+
     private function createAction(?DocumentGenerator $documentGenerator = null): GenerateDocumentAction
     {
         return new GenerateDocumentAction(
@@ -232,6 +348,31 @@ class GenerateDocumentActionTest extends TestCase
             $this->createDocumentV2Generator(static::createStub(EntityRepository::class), Uuid::randomHex())[0],
             static::createStub(LoggerInterface::class),
         );
+    }
+
+    /**
+     * @param list<OrderDeliveryEntity> $orderDeliveries
+     */
+    private function createDeliveryFlow(string $orderId, array $orderDeliveries, ?OrderDeliveryEntity $flowDelivery): StorableFlow
+    {
+        $order = new OrderEntity();
+        $order->setId($orderId);
+        $order->setDeliveries(new OrderDeliveryCollection($orderDeliveries));
+
+        return new StorableFlow('state_enter.order_delivery.state.shipped', Context::createDefaultContext(), [], array_filter([
+            OrderAware::ORDER_ID => $orderId,
+            OrderAware::ORDER => $order,
+            OrderDeliveryAware::ORDER_DELIVERY => $flowDelivery,
+        ]));
+    }
+
+    private static function createOrderDelivery(float $shippingCosts): OrderDeliveryEntity
+    {
+        $orderDelivery = new OrderDeliveryEntity();
+        $orderDelivery->setId(Uuid::randomHex());
+        $orderDelivery->setShippingCosts(new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        return $orderDelivery;
     }
 
     /**

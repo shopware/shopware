@@ -266,7 +266,7 @@
                 ],
                 "summary": "Discard a draft of a stored layout",
                 "operationId": "contentSystemLayoutDiscardDraft",
-                "description": "Removes the draft at the head the caller last saw, then deletes every revision except the live one, the 20 most recently live ones and the base, head and live-at-open revision of each remaining draft. The live layout is not written. A request without `draftId` or `expectedHeadRevisionId` is rejected with `400` (`FRAMEWORK__MISSING_REQUEST_PARAMETER`), and a value of either that is not a lower-case hex UUID with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`). Unknown request fields are rejected with `400` (`unknownRequestField`). Requires the `content_layout:update` privilege.",
+                "description": "Removes the draft at the head the caller last saw, then deletes every revision except the live one, the 20 most recently live publications, the latest of each run of live writes newer than the oldest of them, and the base, head and live-at-open revision of each remaining draft. The live layout is not written. A request without `draftId` or `expectedHeadRevisionId` is rejected with `400` (`FRAMEWORK__MISSING_REQUEST_PARAMETER`), and a value of either that is not a lower-case hex UUID with `400` (`CONTENT_SYSTEM__INVALID_REVISION_ID`). Unknown request fields are rejected with `400` (`unknownRequestField`). Requires the `content_layout:update` privilege.",
                 "parameters": [
                     {
                         "name": "layoutId",

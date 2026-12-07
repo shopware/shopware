@@ -72,6 +72,27 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['l2'], $graph->compaction(4)['delete']);
     }
 
+    #[TestDox('counts only publications toward the bound, so live writes between publications push no publication out of the history')]
+    public function testCompactionCountsOnlyPublicationsTowardTheBound(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('p1', null, publishedAt: 1),
+                $this->revision('l1', 'p1', lastLiveAt: 2),
+                $this->revision('p2', 'l1', publishedAt: 3),
+                $this->revision('l2', 'p2', lastLiveAt: 4),
+                $this->revision('p3', 'l2', publishedAt: 5),
+                $this->revision('l3', 'p3', lastLiveAt: 6),
+            ],
+            live: 'l3',
+        );
+
+        $delete = $graph->compaction(2)['delete'];
+        sort($delete);
+
+        static::assertSame(['l1', 'p1'], $delete);
+    }
+
     #[TestDox('re-parents a survivor onto no revision when compaction deletes every ancestor it had')]
     public function testCompactionReparentsOntoNothingWhenNoAncestorSurvives(): void
     {

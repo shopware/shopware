@@ -546,6 +546,23 @@ class LayoutRevisionServiceTest extends TestCase
         );
     }
 
+    #[TestDox('keeps the 20 most recently live publications on a live write, so a write that bypasses publishing pushes none of them out')]
+    public function testALiveWriteKeepsTheLatestPublishedRevisions(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $this->publishEdit($layoutId, ['edit-1']);
+        $oldestPublication = $this->graph($layoutId)->live;
+        for ($i = 2; $i <= 20; ++$i) {
+            $this->publishEdit($layoutId, ['edit-' . $i]);
+        }
+
+        $this->service->write([$this->writeRow($layoutId, $this->graph($layoutId)->live, ['written'])], $this->context);
+
+        $history = $this->graph($layoutId);
+        static::assertCount(21, $history->revisions);
+        static::assertNotNull($history->revision($oldestPublication));
+    }
+
     #[TestDox('counts a revision restored by a rollback as recently live, so the publish after the rollback can be undone too')]
     public function testARollbackRenewsTheRestoredRevision(): void
     {

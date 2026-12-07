@@ -88,9 +88,11 @@ In code:
 
 ## Compaction bounds the history to the latest publications and the open drafts
 
-After every draft edit, discard, publish and live write, compaction keeps the live revision, the 20 most recently live entries of the live history and every pointer target of an open draft, and deletes every other revision.
-It ranks by the last time a revision was live, and by the live sequence within one timestamp.
-Of consecutive live states that no draft published, only the latest is an entry, so live writes never push a publication out of the history.
+Compaction runs after every draft edit, discard, publish and live write.
+It keeps the live revision, the 20 most recently live publications and every pointer target of an open draft, and deletes every other revision.
+Of consecutive live states that no draft published, it also keeps the latest while it is newer than the oldest of those publications.
+Only publications count toward the 20, so live writes never push a publication out of the history.
+It ranks by the order revisions went live, the live sequence.
 Each survivor is re-parented onto its nearest surviving ancestor, so ancestry among the survivors stays as it was and the publish rule judges the same graph.
 A draft opens from any revision compaction kept; any other `fromRevisionId` is a `404` `CONTENT_LAYOUT_REVISION_NOT_FOUND`.
 
@@ -100,6 +102,10 @@ Decided against: Keeping every revision of a draft for server-side undo.
 
 In code:
 
-- `RevisionGraphTest::testCompactionKeepsLiveRecentlyPublishedAndDraftRevisions` pins the kept set, `testCompactionCollapsesConsecutiveUnpublishedLiveStates` the entries, `testCompactionRanksByTheLastTimeLive` and `testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence` the ranking.
-- `RevisionGraphTest::testCompactionPreservesAncestryAmongSurvivors` pins the re-parenting.
-- `LayoutRevisionServiceTest::testBranchingFromASupersededHeadIsNotFound` pins the `404` for a revision compaction removed.
+- `RevisionGraphTest::testCompactionKeepsLiveRecentlyPublishedAndDraftRevisions` pins that compaction keeps the live revision, the latest publications and each draft's base, head and live-at-open revision, and deletes the rest.
+- `RevisionGraphTest::testCompactionCollapsesConsecutiveUnpublishedLiveStates` pins that only the latest of consecutive unpublished live states survives.
+- `RevisionGraphTest::testCompactionCountsOnlyPublicationsTowardTheBound` pins that live writes between publications take no place among the kept publications.
+- `RevisionGraphTest::testCompactionRanksByTheLastTimeLive` pins that a revision restored by a rollback outranks one published after it first went live, and `testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence` that revisions live within one millisecond rank by the order they went live.
+- `RevisionGraphTest::testCompactionPreservesAncestryAmongSurvivors` pins that ancestry among the survivors is unchanged after re-parenting, and `testCompactionReparentsOntoNothingWhenNoAncestorSurvives` that a survivor whose ancestors were all deleted has no parent.
+- The integration test `LayoutRevisionServiceTest::testPublishingKeepsTheLatestPublishedRevisions` pins that 20 publications push the initial revision out, and `testALiveWriteKeepsTheLatestPublishedRevisions` that a live write after 20 publications keeps all of them.
+- The integration test `LayoutRevisionServiceTest::testBranchingFromASupersededHeadIsNotFound` pins the `404` for a revision compaction removed.

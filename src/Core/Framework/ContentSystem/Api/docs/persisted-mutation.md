@@ -48,8 +48,9 @@ The client reopens a draft from the new live state or discards it; publishing ne
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#draft-routes).
 
 Every draft edit stores the full tree as a new revision, and every edit, publish, discard and live write then compacts the layout's history, see [revision-graph.md](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts).
-It keeps the live revision, the 20 latest entries of the live history and each open draft's base, head and live-at-open revision, and deletes every other.
-Of consecutive live states no draft published, only the latest is an entry, so layout writes that bypass publishing never push a publication out of the history.
+It keeps the live revision, the 20 most recently live publications and each open draft's base, head and live-at-open revision, and deletes every other.
+Of consecutive live states no draft published, it also keeps the latest while it is newer than the oldest of those publications.
+Only publications count toward the 20, so layout writes that bypass publishing never push a publication out of the history.
 A revision restored by a rollback counts from the rollback, not from its first publication.
 A draft therefore holds only its head, and a published draft leaves only the published state.
 Each surviving revision is re-parented onto its nearest surviving ancestor, so the publish rule above judges the same ancestry as before.
@@ -76,7 +77,7 @@ Any other key is a `400`, an association included, since it could write another 
 A layout named in more than one row is a `400` as well.
 Every layout of the request is locked before anything is read, and all rows commit together: one stale token, one missing layout or one rejected tree writes nothing.
 The written tree becomes the new live revision through the DAL write, which runs the full write gate, so a draft opened before the write can no longer be published.
-A live revision that no draft published survives compaction only while it is live or a draft points at it.
+A live revision that no draft published survives [compaction](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts) only while it is live, a draft points at it, or it is the latest of its run of live writes inside the 20 publications kept.
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#write-route).
 
 ## Mutating a draft

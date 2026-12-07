@@ -2539,6 +2539,7 @@
                 "sw_cms_element_video",
                 "sw_cms_element_video_content",
                 "sw_cms_element_video_content_media",
+                "sw_cms_element_video_content_media_captions",
                 "sw_cms_element_video_content_placeholder"
             ]
         },
@@ -7803,6 +7804,17 @@
                 "sw_media_breadcrumbs_root_folder"
             ]
         },
+        "sw-media-caption-preview": {
+            "file": "module/sw-media/component/sw-media-caption-preview",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_caption_preview",
+                "sw_media_caption_preview_cues",
+                "sw_media_caption_preview_empty",
+                "sw_media_caption_preview_loader"
+            ]
+        },
         "sw-media-collapse": {
             "file": "module/sw-media/component/sw-media-collapse",
             "visibility": "public",
@@ -8034,6 +8046,7 @@
             "blocks": [
                 "sw_media_media_item",
                 "sw_media_media_item_additional_context_menu_slot",
+                "sw_media_media_item_caption_mark",
                 "sw_media_media_item_context_group_quick_actions",
                 "sw_media_media_item_context_item_copy_item_link",
                 "sw_media_media_item_context_item_delete",
@@ -8046,10 +8059,46 @@
                 "sw_media_media_item_cover_modal",
                 "sw_media_media_item_delete_modal",
                 "sw_media_media_item_metadata",
+                "sw_media_media_item_metadata_caption_mark",
                 "sw_media_media_item_modal_replace",
                 "sw_media_media_item_move_modal",
                 "sw_media_media_item_name_container",
                 "sw_media_media_item_preview"
+            ]
+        },
+        "sw-media-modal-caption-details": {
+            "file": "module/sw-media/component/sw-media-modal-caption-details",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_modal_caption_details",
+                "sw_media_modal_caption_details_content",
+                "sw_media_modal_caption_details_footer"
+            ]
+        },
+        "sw-media-modal-caption-link": {
+            "file": "module/sw-media/component/sw-media-modal-caption-link",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_modal_caption_link",
+                "sw_media_modal_caption_link_content",
+                "sw_media_modal_caption_link_convert_confirm",
+                "sw_media_modal_caption_link_footer",
+                "sw_media_modal_caption_link_load_more"
+            ]
+        },
+        "sw-media-modal-captions-add": {
+            "file": "module/sw-media/component/sw-media-modal-captions-add",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_modal_captions_add",
+                "sw_media_modal_captions_add_convert_confirm",
+                "sw_media_modal_captions_add_files",
+                "sw_media_modal_captions_add_footer",
+                "sw_media_modal_captions_add_languages",
+                "sw_media_modal_captions_add_load_more"
             ]
         },
         "sw-media-modal-delete": {
@@ -8060,6 +8109,7 @@
                 "sw_media_modal_body",
                 "sw_media_modal_delete",
                 "sw_media_modal_delete_cancel_button",
+                "sw_media_modal_delete_caption_file_warning",
                 "sw_media_modal_delete_confirm_button",
                 "sw_media_modal_delete_usage_extension",
                 "sw_media_modal_footer"
@@ -8207,7 +8257,8 @@
                 "sw_media_preview_v2_file_types",
                 "sw_media_preview_v2_no_media",
                 "sw_media_preview_v2_no_media_icon",
-                "sw_media_preview_v2_unsupported_format_warning"
+                "sw_media_preview_v2_unsupported_format_warning",
+                "sw_media_preview_v2_video_captions"
             ]
         },
         "sw-media-quickinfo": {
@@ -8217,6 +8268,8 @@
             "blocks": [
                 "sw_media_quickinfo",
                 "sw_media_quickinfo_broken_file",
+                "sw_media_quickinfo_caption_link",
+                "sw_media_quickinfo_captions",
                 "sw_media_quickinfo_cover_modal",
                 "sw_media_quickinfo_custom_field_sets",
                 "sw_media_quickinfo_metadata",
@@ -8246,6 +8299,30 @@
                 "sw_media_quickinfo_unsupported_format_banner",
                 "sw_media_quickinfo_usage",
                 "sw_model_editor_modal"
+            ]
+        },
+        "sw-media-quickinfo-caption-link": {
+            "file": "module/sw-media/component/sidebar/sw-media-quickinfo-caption-link",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_quickinfo_caption_link",
+                "sw_media_quickinfo_caption_link_modal",
+                "sw_media_quickinfo_caption_link_select",
+                "sw_media_quickinfo_caption_link_video"
+            ]
+        },
+        "sw-media-quickinfo-captions": {
+            "file": "module/sw-media/component/sidebar/sw-media-quickinfo-captions",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_media_quickinfo_captions",
+                "sw_media_quickinfo_captions_add",
+                "sw_media_quickinfo_captions_add_modal",
+                "sw_media_quickinfo_captions_details_modal",
+                "sw_media_quickinfo_captions_list",
+                "sw_media_quickinfo_captions_row"
             ]
         },
         "sw-media-quickinfo-metadata-item": {

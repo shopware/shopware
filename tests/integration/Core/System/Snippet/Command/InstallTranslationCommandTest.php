@@ -22,6 +22,7 @@ use Shopware\Core\System\Snippet\DataTransfer\Language\Language;
 use Shopware\Core\System\Snippet\Service\TranslationArchiveLoader;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\Service\TranslationUpdater;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
@@ -108,6 +109,7 @@ class InstallTranslationCommandTest extends TestCase
             client: $client,
             config: $this->config,
             eventDispatcher: static::getContainer()->get('event_dispatcher'),
+            sourceResolver: static::getContainer()->get(TranslationSourceResolver::class),
         );
     }
 

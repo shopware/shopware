@@ -19,8 +19,10 @@ use Shopware\Core\System\Snippet\DataTransfer\Metadata\MetadataCollection;
 use Shopware\Core\System\Snippet\DataTransfer\Metadata\MetadataEntry;
 use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMappingCollection;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 /**
@@ -339,15 +341,53 @@ class TranslationMetadataStoreTest extends TestCase
         // The list path fetches the remote metadata once and serves the second call from the cache.
         $client->expects($this->once())->method('request')->willReturn($response);
 
-        $store = new TranslationMetadataStore($this->config, $client, $this->filesystem, new ArrayAdapter());
+        $store = new TranslationMetadataStore($this->config, $client, $this->filesystem, new ArrayAdapter(), $this->createSourceResolver());
 
         $store->getTranslationList();
         $store->getTranslationList();
     }
 
+    public function testRemoteMetadataIsReadFromThePackageTheInstallationReadsFrom(): void
+    {
+        $this->config = new TranslationConfig(
+            new Uri('http://localhost:8000'),
+            ['es-ES'],
+            [],
+            new LanguageCollection([new Language('es-ES', 'Español')]),
+            new PluginMappingCollection(),
+            new Uri('http://localhost:8000/metadata.json'),
+            [],
+            packageFilesUrl: new Uri('http://localhost:8000/packages'),
+        );
+
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects($this->once())
+            ->method('request')
+            ->with('GET', static::callback(
+                static fn (Uri $url): bool => (string) $url === 'http://localhost:8000/packages/v6.7.16.2/crowdin-metadata.json'
+            ))
+            ->willReturn(new Response(body: '[]'));
+
+        $store = new TranslationMetadataStore($this->config, $client, $this->filesystem, new ArrayAdapter(), $this->createSourceResolver('6.7.16.2'));
+
+        static::assertCount(0, $store->getRemoteMetadata());
+    }
+
     private function getTranslationMetadataStore(): TranslationMetadataStore
     {
-        return new TranslationMetadataStore($this->config, $this->client, $this->filesystem, new ArrayAdapter());
+        return new TranslationMetadataStore($this->config, $this->client, $this->filesystem, new ArrayAdapter(), $this->createSourceResolver());
+    }
+
+    private function createSourceResolver(string $shopwareVersion = '6.7.9999999.9999999-dev'): TranslationSourceResolver
+    {
+        return new TranslationSourceResolver(
+            $this->config,
+            static::createStub(ClientInterface::class),
+            new ArrayAdapter(),
+            $shopwareVersion,
+            releasePackageEnforced: true,
+            systemConfigService: new StaticSystemConfigService(),
+        );
     }
 
     /**

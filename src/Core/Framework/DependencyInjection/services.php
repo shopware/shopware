@@ -155,6 +155,7 @@ use Shopware\Core\System\Snippet\Filter\TranslationKeyFilter;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
 use Shopware\Core\System\Snippet\Service\TranslationMetadataStore;
 use Shopware\Core\System\Snippet\Service\TranslationRemover;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\Service\TranslationUpdater;
 use Shopware\Core\System\Snippet\SnippetService;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
@@ -526,6 +527,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TranslationMetadataStore::class),
             service(TranslationUpdater::class),
             service(TranslationRemover::class),
+            service(TranslationSourceResolver::class),
         ])
         ->call('setContainer', [
             service('service_container'),

@@ -74,6 +74,21 @@ describe('translationApiService', () => {
         expect(result).toEqual({ success: true });
     });
 
+    /**
+     * @characterization
+     */
+    it('chooses the source of the translations', async () => {
+        const { translationApiService, clientMock } = createTranslationApiService();
+
+        clientMock
+            .onPost('/api/_action/translation/source', { useReleasePackage: true })
+            .reply(200, { updated: ['es-ES'], skipped: [], unavailable: [] });
+
+        const result = await translationApiService.setSource(true);
+
+        expect(result).toEqual({ updated: ['es-ES'], skipped: [], unavailable: [] });
+    });
+
     it('deletes the translation of a single locale', async () => {
         const { translationApiService, clientMock } = createTranslationApiService();
 

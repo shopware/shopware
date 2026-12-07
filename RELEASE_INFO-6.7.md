@@ -308,6 +308,12 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Translation source in the Admin API
+
+`GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
+The new route `POST /api/_action/translation/source` with the payload `{"useReleasePackage": false}` makes the installation read the newest translations instead of the package of its Shopware release and updates all installed translations, `true` switches back to the package.
+It requires the privilege `system:translation:create`.
+
 ## App System
 
 ### Deprecated the old shop ID format
@@ -326,6 +332,11 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### "Update all snippets" in the language settings can be a split button
+
+On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
+The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
+`translationService` got the method `setSource(useReleasePackage)`.
 ### Custom Administration paths are deprecated
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
@@ -581,6 +592,53 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+## Hosting & Configuration
+
+### `translation:download` can load a specific translation package
+
+`bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
+`--release` loads the package that was published for a Shopware release.
+`--major` loads the newest package of a Shopware major.
+`--package` loads a package by its exact name.
+
+```bash
+bin/console translation:download --release=6.7.16.2
+bin/console translation:download --major=6.7
+bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+The packages are the releases of the [translations repository](https://github.com/shopware/translations/releases).
+Packages for Shopware releases exist from 6.7.2.0 on.
+When the package cannot be loaded, the command fails and does not download the newest translations instead.
+The base URL of the packages can be changed with `shopware.translation.archive_packages_url`.
+
+### Shopware releases read the translations of their own release
+
+The translations follow the Shopware development, so the newest ones can contain changes a released Shopware version does not know, for example renamed placeholders.
+An installation of a Shopware release now reads the translation package of its own release by default.
+This applies to the Administration, the `translation:*` commands and the scheduled translation update.
+With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
+
+An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
+
+To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.
+Both update all installed translations from the chosen source.
+Without the Administration, set the system config, which applies from the next translation update on:
+
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
+
+Set `use_release_package` to enforce the package of the installed release.
+The Administration does not offer the dropdown then.
+
+```yaml
+shopware:
+    translation:
+        use_release_package: true
+```
 
 # 6.7.17.0
 

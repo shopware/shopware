@@ -26,6 +26,7 @@ data
   filterSidebarItem: any  [deprecated tag:v6.8.0]
   isDeleting: any
   isLoading: any
+  isSwitchingTranslationSource: any
   languages: any
   parentLanguages: any
   showAddLanguageModal: any
@@ -35,6 +36,7 @@ data
   sortDirection: any
   total: any
   translationMetadata: any
+  translationSource: any
   updatingLocales: any
 
 computed
@@ -47,11 +49,14 @@ computed
   cardTitle: any
   deleteCandidateInstalledLocales: any
   getColumns: any
+  isTranslationSourceDisabled: any
+  isUpdateAllSnippetsDisabled: any
   isUpdatingSnippets: any
   languageRepository: any
   listingCriteria: any
   selectedLanguages: any
   selectedUpdatableLocales: any
+  showTranslationSource: any
   snackbar: any
   snippetStatusConfig: any
   sortedDeleteCandidates: any
@@ -68,9 +73,11 @@ methods
   invalidateLanguageCaches(): any
   isDefault(languageId: any): any
   isLocaleInstalled(localeCode: any): any
+  isTranslationSourceOptionDisabled(useReleasePackage: any): any
   loadTranslationMetadata(): Promise<any>
   localeLabel(item: any): any
   onAddLanguage(): any
+  onChangeTranslationSource(useReleasePackage: any): Promise<any>
   onInlineEditSave(promise: any): any
   onLanguageAdded(locale: any): Promise<any>
   onRefresh(): any
@@ -122,6 +129,7 @@ blocks
       sw_settings_language_list_smart_bar_actions
         sw_settings_language_list_smart_bar_actions_add  [after v-if]
         sw_settings_language_list_smart_bar_actions_update_snippets
+          sw_settings_language_list_smart_bar_actions_translation_source
       sw_settings_language_list_smart_bar_header
         sw_settings_language_list_smart_bar_header_title
           sw_settings_language_list_smart_bar_header_amount  [deprecated tag:v6.8.0]

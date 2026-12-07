@@ -1689,6 +1689,27 @@
                     ],
                     "default": null
                 },
+                "archive_packages_url": {
+                    "description": "Base URL of the translation packages. `translation:download --package`, `--release` and `--major` read `<url>/<package>/manifest.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "package_files_url": {
+                    "description": "Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "use_release_package": {
+                    "description": "Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.",
+                    "type": "boolean",
+                    "default": false
+                },
                 "scheduled_task": {
                     "type": "object",
                     "additionalProperties": false,

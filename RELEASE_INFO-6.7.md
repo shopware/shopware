@@ -274,11 +274,8 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 ### OpenAPI builders become internal
 
 The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` become internal with 6.8.
-Their methods that return `zircote/swagger-php` annotation objects change or are removed then.
 `DeactivateValidationAnalysis` in the same namespace is deprecated and removed with 6.8 without replacement.
-With 6.8 Shopware no longer requires `zircote/swagger-php`.
-Extensions should contribute API schema through the bundle schema JSON files under `Resources/Schema/` instead of calling or overriding the builders;
-extensions that rely on `zircote/swagger-php` being installed through Shopware must require it themselves.
+Extensions should contribute API schema through the bundle schema JSON files under `Resources/Schema/` instead of calling or overriding the builders.
 
 ## API
 

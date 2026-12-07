@@ -20,10 +20,10 @@ class SalesChannelSeoUrlDefinition extends SeoUrlDefinition implements SalesChan
             new EqualsFilter('salesChannelId', $context->getSalesChannelId()),
             new EqualsFilter('salesChannelId', null),
         ]));
-        if (!$criteria->hasEqualsFilter('isCanonical') && !$criteria->hasEqualsFilter(self::ENTITY_NAME . '.isCanonical')) {
+        if (!$criteria->hasFilter(EqualsFilter::class, 'isCanonical') && !$criteria->hasFilter(EqualsFilter::class, self::ENTITY_NAME . '.isCanonical')) {
             $criteria->addFilter(new EqualsFilter('isCanonical', true));
         }
-        if (!$criteria->hasEqualsFilter('isDeleted') && !$criteria->hasEqualsFilter(self::ENTITY_NAME . '.isDeleted')) {
+        if (!$criteria->hasFilter(EqualsFilter::class, 'isDeleted') && !$criteria->hasFilter(EqualsFilter::class, self::ENTITY_NAME . '.isDeleted')) {
             $criteria->addFilter(new EqualsFilter('isDeleted', false));
         }
     }

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -25,6 +26,7 @@ use Shopware\Core\Test\TestDefaults;
 class CheapestPriceUpdaterTest extends TestCase
 {
     use IntegrationTestBehaviour;
+    use QueueTestBehaviour;
 
     public function testCheapestPriceFilteredBySalesChannelId(): void
     {
@@ -104,6 +106,9 @@ class CheapestPriceUpdaterTest extends TestCase
             'net' => 20.0 / 115 * 100,
             'linked' => false,
         ]]]], $context);
+
+        // the parent of a written variant is indexed by a queued message
+        $this->runWorker();
 
         static::assertNull($this->fetchOwnCheapestPrice($ids->get('formerStandalone')), 'The variant must inherit the cheapest price of its parent');
 

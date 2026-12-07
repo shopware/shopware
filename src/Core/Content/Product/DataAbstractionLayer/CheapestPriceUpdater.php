@@ -48,25 +48,20 @@ class CheapestPriceUpdater
             $this->connection->prepare('UPDATE product SET cheapest_price = :price WHERE id = :id AND version_id = :version')
         );
 
-        // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
-        // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
-        $existingAccessorsByParent = [];
+        $accessorQuery = new RetryableQuery(
+            $this->connection,
+            $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
+        );
 
-        $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(`parent_id`)) AS parentId, `id` AS id, `cheapest_price_accessor` AS accessor, `cheapest_price` IS NOT NULL AS hasCheapestPrice
-             FROM product
-             WHERE `parent_id` IN (:ids) AND `version_id` = :version',
+        // a variant inherits the cheapest price of its parent, an own value is left over from a standalone product
+        $staleVariantIds = $this->connection->fetchFirstColumn(
+            'SELECT `id` FROM product WHERE `parent_id` IN (:ids) AND `version_id` = :version AND `cheapest_price` IS NOT NULL',
             ['ids' => Uuid::fromHexToBytesList(array_values($parentIds)), 'version' => $versionId],
             ['ids' => ArrayParameterType::BINARY]
         );
 
-        foreach ($rows as $row) {
-            $existingAccessorsByParent[$row['parentId']][$row['id']] = $row['accessor'];
-
-            // a variant inherits the cheapest price of its parent, an own value is left over from a standalone product
-            if ((bool) $row['hasCheapestPrice']) {
-                $updateQueue->addUpdate($row['id'], ['cheapest_price' => null]);
-            }
+        foreach ($staleVariantIds as $staleVariantId) {
+            $cheapestPrice->execute(['price' => null, 'id' => $staleVariantId, 'version' => $versionId]);
         }
 
         $variantIdsUpdated = [];

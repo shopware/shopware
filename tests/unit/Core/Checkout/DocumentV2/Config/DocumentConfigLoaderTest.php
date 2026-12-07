@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseC
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelEntity;
 use Shopware\Core\Checkout\DocumentV2\App\AppDocumentTypeConfig;
+use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfig;
 use Shopware\Core\Checkout\DocumentV2\Config\DocumentConfigLoader;
 use Shopware\Core\Checkout\DocumentV2\DocumentType;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
@@ -424,41 +425,6 @@ class DocumentConfigLoaderTest extends TestCase
             ],
             $documentRepo->searchedCriteria[0]->getFilters(),
         );
-        static::assertTrue($documentRepo->searchedCriteria[0]->hasAssociation('logo'));
-    }
-
-    #[DataProvider('legacyVisibilityProvider')]
-    public function testLoadLegacyConfigUsesSalesChannelOverrideWithoutLoadingLogo(?bool $globalVisibility, ?bool $channelVisibility, ?bool $expected): void
-    {
-        $salesChannelId = Uuid::randomHex();
-        $global = $this->createBaseConfig(global: true, pageSize: 'A4', companyName: 'Global');
-        $global->setConfig($globalVisibility === null ? [] : ['displayInCustomerAccount' => $globalVisibility]);
-        $channel = $this->createBaseConfig(global: false, pageSize: 'A4', companyName: 'Channel', salesChannelId: $salesChannelId);
-        $channel->setConfig($channelVisibility === null ? [] : ['displayInCustomerAccount' => $channelVisibility]);
-        $repository = new StaticEntityRepository([new DocumentBaseConfigCollection([$global, $channel])]);
-        $loader = new DocumentConfigLoader(
-            $repository,
-            new StaticEntityRepository([new CountryCollection()]),
-            $this->createMediaRepository(),
-            $this->createSystemConfigService(),
-            $this->documentTypeRegistry,
-        );
-
-        $config = $loader->loadLegacyConfig(DocumentType::INVOICE->value, $salesChannelId, Context::createDefaultContext());
-
-        static::assertSame($expected, $config['displayInCustomerAccount'] ?? null);
-        static::assertFalse($repository->searchedCriteria[0]->hasAssociation('logo'));
-    }
-
-    /**
-     * @return iterable<string, array{?bool, ?bool, ?bool}>
-     */
-    public static function legacyVisibilityProvider(): iterable
-    {
-        yield 'channel enables visibility' => [false, true, true];
-        yield 'channel disables visibility' => [true, false, false];
-        yield 'global visibility is inherited' => [true, null, true];
-        yield 'visibility is not configured' => [null, null, null];
     }
 
     public function testLoadFallsBackToGlobalWhenNoSalesChannelRowMatches(): void
@@ -764,6 +730,48 @@ class DocumentConfigLoaderTest extends TestCase
         static::assertSame('warranty', $bundle->config->filenamePrefix);
     }
 
+    public function testLoadConfigMergesGlobalAndSalesChannelRows(): void
+    {
+        $salesChannelId = Uuid::randomHex();
+
+        $loader = new DocumentConfigLoader(
+            new StaticEntityRepository(
+                [new DocumentBaseConfigCollection([
+                    $this->createBaseConfig(
+                        global: true,
+                        pageSize: 'A4',
+                        companyName: 'Global GmbH',
+                        filenamePrefix: 'global_',
+                        displayInCustomerAccount: true,
+                    ),
+                    $this->createBaseConfig(
+                        global: false,
+                        pageSize: 'A5',
+                        companyName: 'Channel GmbH',
+                        salesChannelId: $salesChannelId,
+                        itemsPerPage: 5,
+                    ),
+                ])],
+                new DocumentBaseConfigDefinition(),
+            ),
+            new StaticEntityRepository([]),
+            $this->createMediaRepository(),
+            $this->createSystemConfigService(),
+            $this->documentTypeRegistry,
+        );
+
+        static::assertEquals(
+            new DocumentConfig(
+                pageSize: 'A5',
+                pageOrientation: 'portrait',
+                itemsPerPage: 5,
+                filenamePrefix: 'global_',
+                displayInCustomerAccount: true,
+            ),
+            $loader->loadConfig(DocumentType::INVOICE->value, $salesChannelId, Context::createDefaultContext()),
+        );
+    }
+
     /**
      * @param array<string, scalar> $appConfig
      */
@@ -798,6 +806,7 @@ class DocumentConfigLoaderTest extends TestCase
         ?array $filenameInfixes = null,
         ?string $filenamePrefix = null,
         ?string $filenameSuffix = null,
+        ?bool $displayInCustomerAccount = null,
     ): DocumentBaseConfigEntity {
         $entity = new DocumentBaseConfigEntity();
         $entity->setUniqueIdentifier(Uuid::randomHex());
@@ -809,6 +818,7 @@ class DocumentConfigLoaderTest extends TestCase
         $entity->setFilenameInfixes($filenameInfixes);
         $entity->setFilenamePrefix($filenamePrefix);
         $entity->setFilenameSuffix($filenameSuffix);
+        $entity->setDisplayInCustomerAccount($displayInCustomerAccount);
         $entity->setConfig([
             'companyName' => $companyName,
             'companyStreet' => 'Example Street 1',

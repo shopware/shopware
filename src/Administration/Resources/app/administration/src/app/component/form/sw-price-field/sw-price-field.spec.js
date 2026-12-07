@@ -1,11 +1,9 @@
 /**
  * @sw-package framework
  */
-
 import { mount } from '@vue/test-utils';
 import 'src/app/component/form/sw-price-field';
 
-// mock data
 const dollarPrice = {
     currencyId: 'a435755c6c4f4fb4b81ec32b4c07e06e',
     net: 250,
@@ -43,10 +41,9 @@ const defaultPrice = {
     linked: true,
 };
 
-// initial component setup
 const setup = async (propOverride) => {
     const props = {
-        value: [dollarPrice, euroPrice],
+        value: [structuredClone(dollarPrice), structuredClone(euroPrice)],
         taxRate,
         currency,
         defaultPrice,
@@ -111,16 +108,18 @@ describe('components/form/sw-price-field', () => {
         expect(wrapper.vm.priceForCurrency.net).toEqual(dollarPrice.net);
     });
 
-    it('should not be an disabled field', async () => {
+    it('should not disable the field', async () => {
         const wrapper = await setup();
 
         expect(wrapper.find('.sw-price-field--disabled').exists()).toBeFalsy();
+        expect(wrapper.get('.sw-price-field__lock').attributes('disabled')).toBeUndefined();
     });
 
-    it('should be an disabled field', async () => {
+    it('should disable the field', async () => {
         const wrapper = await setup({ value: [euroPrice] });
 
         expect(wrapper.find('.sw-price-field--disabled').exists()).toBeTruthy();
+        expect(wrapper.get('.sw-price-field__lock').attributes('disabled')).toBeDefined();
     });
 
     it('should calculate price based on default price', async () => {
@@ -211,6 +210,19 @@ describe('components/form/sw-price-field', () => {
         // New help-text has teleported to document.body
         expect(document.body.innerHTML).toContain('help for gross price');
         expect(document.body.innerHTML).toContain('help for net price');
+    });
+
+    it.each([
+        { cleared: 'gross', linked: true, expected: { gross: null, net: null } },
+        { cleared: 'net', linked: true, expected: { gross: null, net: null } },
+        { cleared: 'gross', linked: false, expected: { gross: null, net: dollarPrice.net } },
+    ])('should clear $cleared with linked $linked', async ({ cleared, linked, expected }) => {
+        const price = { ...dollarPrice, linked };
+        const wrapper = await setup({ allowEmpty: true, value: [price] });
+
+        await wrapper.findComponent(`.sw-price-field__${cleared}`).vm.$emit('input-change', null);
+
+        expect(price).toEqual(expect.objectContaining(expected));
     });
 
     it('should set gross value when the net value is updated', async () => {

@@ -79,6 +79,47 @@ export function addedLineNumbers(patch: string): number[] {
     return added;
 }
 
+const normalizeWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * Like `addedLineNumbers`, minus the lines that add no content: blank lines, and lines
+ * that only re-whitespace a line removed in the same change block. An editor stripping
+ * trailing whitespace in a released section must not read as a misfiled entry.
+ */
+export function contentAddedLineNumbers(patch: string): number[] {
+    const added: number[] = [];
+    let line = 0;
+    // Normalized removed lines of the current change block, consumed by matching additions.
+    let removed: string[] = [];
+
+    for (const patchLine of patch.split('\n')) {
+        const hunk = HUNK_HEADER_PATTERN.exec(patchLine);
+        if (hunk) {
+            line = Number(hunk[1]);
+            removed = [];
+            continue;
+        }
+
+        if (patchLine.startsWith('-')) {
+            removed.push(normalizeWhitespace(patchLine.slice(1)));
+        } else if (patchLine.startsWith('+')) {
+            const text = normalizeWhitespace(patchLine.slice(1));
+            const match = removed.indexOf(text);
+            if (match !== -1) {
+                removed.splice(match, 1);
+            } else if (text !== '') {
+                added.push(line);
+            }
+            line++;
+        } else if (!patchLine.startsWith('\\')) {
+            removed = [];
+            line++;
+        }
+    }
+
+    return added;
+}
+
 /**
  * The version section each line of the file belongs to, indexed by line number - 1.
  * A heading line already belongs to the section it opens; lines above the first
@@ -260,7 +301,7 @@ export function evaluateReleaseInfoSections({
 
         const sections = sectionByLine(file.headContent);
         const linesBySection = new Map<string | null, number>();
-        for (const line of added) {
+        for (const line of contentAddedLineNumbers(file.patch)) {
             const section = sections[line - 1] ?? null;
             linesBySection.set(section, (linesBySection.get(section) ?? 0) + 1);
         }

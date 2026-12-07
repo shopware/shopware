@@ -3,13 +3,13 @@
 namespace Shopware\Tests\Unit\Core\Maintenance\User\Command;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Query\QueryBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Maintenance\MaintenanceException;
 use Shopware\Core\Maintenance\User\Command\UserCreateCommand;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
+use Shopware\Core\Test\Stub\Doctrine\FakeQueryBuilder;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -54,13 +54,9 @@ class UserCreateCommandTest extends TestCase
     private function createConnection(): Connection
     {
         $connection = static::createStub(Connection::class);
-        $builder = static::createStub(QueryBuilder::class);
-        $builder->method('select')->willReturnSelf();
-        $builder->method('from')->willReturnSelf();
-        $builder->method('where')->willReturnSelf();
-        $builder->method('innerJoin')->willReturnSelf();
-        $builder->method('setParameter')->willReturnSelf();
-        $connection->method('createQueryBuilder')->willReturn($builder);
+        $connection->method('createQueryBuilder')->willReturnCallback(
+            static fn (): FakeQueryBuilder => new FakeQueryBuilder($connection, [])
+        );
 
         $connection->method('fetchOne')->willReturn('{"_value": 8}');
 

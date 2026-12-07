@@ -51,8 +51,8 @@
       "snippetStatusLoadError": "Snippet updates could not be loaded.",
       "translationSource": {
         "buttonLabel": "More snippet update options",
-        "loadNewest": "Load newest translations",
-        "loadRelease": "Load translations of {version}",
+        "loadNewest": "Always use newest translations",
+        "loadRelease": "Always use translations of {version}",
         "loadNewestSuccess": "Newest translations have been loaded.",
         "loadReleaseSuccess": "Translations of {version} have been loaded.",
         "loadError": "Translations could not be loaded."

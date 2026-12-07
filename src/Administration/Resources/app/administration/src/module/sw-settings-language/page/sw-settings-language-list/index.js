@@ -186,6 +186,14 @@ export default {
             return Boolean(this.translationSource?.selectable);
         },
 
+        isUpdateAllSnippetsDisabled() {
+            return !this.allowEdit || !this.updatableLocales.length || this.isSwitchingTranslationSource;
+        },
+
+        isTranslationSourceDisabled() {
+            return !this.allowEdit || this.isUpdatingSnippets || this.isSwitchingTranslationSource;
+        },
+
         snippetStatusConfig() {
             return {
                 updateAvailable: {
@@ -284,7 +292,15 @@ export default {
             this.translationSource = metaResponse?.source ?? this.translationSource;
         },
 
+        isTranslationSourceOptionDisabled(useReleasePackage) {
+            return this.isTranslationSourceDisabled || this.translationSource?.useReleasePackage === useReleasePackage;
+        },
+
         async onChangeTranslationSource(useReleasePackage) {
+            if (this.isTranslationSourceOptionDisabled(useReleasePackage)) {
+                return;
+            }
+
             this.isSwitchingTranslationSource = true;
 
             try {

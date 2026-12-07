@@ -61,7 +61,7 @@ class DownloadTranslationCommand extends Command
 
         if (\is_string($release)) {
             if (preg_match('/^v?\d+(\.\d+){3}\z/', $release) !== 1) {
-                $output->writeln(\sprintf('<error>"%s" is no Shopware release like 6.7.16.2.</error>', OutputFormatter::escape($release)));
+                $output->writeln(\sprintf('<error>"%s" is not a valid Shopware release, e.g. 6.7.16.2.</error>', OutputFormatter::escape($release)));
 
                 return self::INVALID;
             }
@@ -77,7 +77,7 @@ class DownloadTranslationCommand extends Command
 
         if (\is_string($major)) {
             if (preg_match('/^v?\d+\.\d+\z/', $major) !== 1) {
-                $output->writeln(\sprintf('<error>"%s" is no Shopware major like 6.7.</error>', OutputFormatter::escape($major)));
+                $output->writeln(\sprintf('<error>"%s" is not a valid Shopware major, e.g. 6.7.</error>', OutputFormatter::escape($major)));
 
                 return self::INVALID;
             }

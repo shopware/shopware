@@ -444,20 +444,18 @@ An installation of a Shopware release now reads the translation package of its o
 This applies to the Administration, the `translation:*` commands and the scheduled translation update.
 With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
 
-A package is published up to a day after its Shopware release.
-Until then, the installation reads the newest package below its own version, which is the first release of its minor or of the minor before it.
-When none of them exists, the newest translations are read.
-When the translation repository cannot be reached, the newest translations are never read instead.
+An installation that sets its own `repository_url`, `metadata_url` or `archive_manifest_url` keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
 
-An installation that sets its own `repository_url` or `metadata_url` keeps reading only those, so a mirror is not bypassed.
-Set `package_files_url` as well to read packages from your mirror.
+To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.
+Both update all installed translations from the chosen source.
+Without the Administration, set the system config, which applies from the next translation update on:
 
-To read the newest translations instead, open the language settings of the Administration.
-The "Update all snippets" button got a dropdown with the options "Load translations of v6.7.x.y" and "Load newest translations".
-Choosing an option updates all installed translations from that source and keeps reading it.
-The Admin API offers the same with `POST /api/_action/translation/source`, and `GET /api/_action/translation/meta` returns the current source and whether it is `selectable`.
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
 
-Set `use_release_package` to enforce the package of the installed release for an installation.
+Set `use_release_package` to enforce the package of the installed release.
 The Administration does not offer the dropdown then.
 
 ```yaml
@@ -465,9 +463,6 @@ shopware:
     translation:
         use_release_package: true
 ```
-
-The files of a package are read from `shopware.translation.package_files_url`, which defaults to `https://raw.githubusercontent.com/shopware/translations`.
-Installations with a version that is no release, for example a development version, always read the newest translations.
 
 # 6.7.17.0
 

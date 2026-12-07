@@ -35,7 +35,16 @@ const updatableLocale = { locale: 'es-ES', name: 'Español', lastUpdate: '2026-0
 
 const slotStub = { template: '<div><slot></slot></div>' };
 
-async function createWrapper(source: TranslationSource, { privileges = ['language.editor'], items = [] as object[] } = {}) {
+// Like the real menu item, a disabled one still passes its click on
+const clickableMenuItemStub = {
+    emits: ['click'],
+    template: '<div @click="$emit(\'click\')"><slot></slot></div>',
+};
+
+async function createWrapper(
+    source: TranslationSource,
+    { privileges = ['language.editor'], items = [] as object[], stubs = {} as Record<string, unknown> } = {},
+) {
     const translationService = {
         getList: jest.fn().mockResolvedValue({ total: items.length, items }),
         getMeta: jest.fn().mockResolvedValue({ builtInLocales: ['de-DE', 'en-GB'], source }),
@@ -70,6 +79,7 @@ async function createWrapper(source: TranslationSource, { privileges = ['languag
                 'sw-settings-language-add-modal': true,
                 'sw-modal': true,
                 'router-link': true,
+                ...stubs,
             },
         },
     });
@@ -185,5 +195,80 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
         const dropdown = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__button-translation-source');
 
         expect(dropdown.element.disabled).toBe(true);
+    });
+
+    /**
+     * The dropdown was only disabled on its inner button, so the menu still opened and switched the source.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23648#discussion_r4822061807
+     */
+    describe('disabled dropdown', () => {
+        /** @regression */
+        it('does not open the menu without the edit privilege', async () => {
+            const { wrapper } = await createWrapper(newestSource, {
+                privileges: [],
+                stubs: { 'sw-context-button': await wrapTestComponent('sw-context-button', { sync: true }) },
+            });
+
+            const dropdown = wrapper.get('.sw-settings-language-list__translation-source');
+            await dropdown.trigger('click');
+            await dropdown.trigger('keydown.enter');
+
+            expect(dropdown.classes()).toContain('is--disabled');
+            expect(wrapper.find('.sw-settings-language-list__load-newest-translations').exists()).toBe(false);
+        });
+
+        /** @regression */
+        it('does not switch the source without the edit privilege', async () => {
+            const { wrapper, translationService } = await createWrapper(releaseSource, {
+                privileges: [],
+                stubs: { 'sw-context-menu-item': clickableMenuItemStub },
+            });
+
+            await wrapper.get('.sw-settings-language-list__load-newest-translations').trigger('click');
+            await flushPromises();
+
+            expect(translationService.setSource).not.toHaveBeenCalled();
+        });
+
+        /** @regression */
+        it('does not switch the source while snippets are updating', async () => {
+            const { wrapper, translationService } = await createWrapper(newestSource, {
+                stubs: { 'sw-context-menu-item': clickableMenuItemStub },
+            });
+            await wrapper.setData({ updatingLocales: ['es-ES'] });
+
+            await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+            await flushPromises();
+
+            expect(translationService.setSource).not.toHaveBeenCalled();
+        });
+    });
+
+    /**
+     * @characterization
+     */
+    it('disables the source the installation already reads', async () => {
+        const { wrapper } = await createWrapper(releaseSource);
+
+        const newest = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__load-newest-translations');
+        const release = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__load-release-translations');
+
+        expect(newest.element.disabled).toBe(false);
+        expect(release.element.disabled).toBe(true);
+    });
+
+    /**
+     * @characterization
+     */
+    it('does not load the source the installation already reads again', async () => {
+        const { wrapper, translationService } = await createWrapper(releaseSource, {
+            stubs: { 'sw-context-menu-item': clickableMenuItemStub },
+        });
+
+        await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+        await flushPromises();
+
+        expect(translationService.setSource).not.toHaveBeenCalled();
     });
 });

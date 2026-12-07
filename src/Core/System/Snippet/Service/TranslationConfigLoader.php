@@ -156,7 +156,8 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
         }
 
         $readsCustomRepository = ($this->translationConfig['repository_url'] ?? null) !== null
-            || ($this->translationConfig['metadata_url'] ?? null) !== null;
+            || ($this->translationConfig['metadata_url'] ?? null) !== null
+            || ($this->translationConfig['archive_manifest_url'] ?? null) !== null;
 
         // The shipped package files belong to the shipped repository and must not bypass a custom one
         if ($readsCustomRepository && ($this->translationConfig['package_files_url'] ?? null) === null) {

@@ -49,6 +49,8 @@ computed
   cardTitle: any
   deleteCandidateInstalledLocales: any
   getColumns: any
+  isTranslationSourceDisabled: any
+  isUpdateAllSnippetsDisabled: any
   isUpdatingSnippets: any
   languageRepository: any
   listingCriteria: any
@@ -71,6 +73,7 @@ methods
   invalidateLanguageCaches(): any
   isDefault(languageId: any): any
   isLocaleInstalled(localeCode: any): any
+  isTranslationSourceOptionDisabled(useReleasePackage: any): any
   loadTranslationMetadata(): Promise<any>
   localeLabel(item: any): any
   onAddLanguage(): any

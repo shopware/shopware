@@ -16,7 +16,7 @@ use Symfony\Contracts\Cache\ItemInterface;
 /**
  * Decides where the translations of this Shopware installation are read from.
  * The newest translations follow the Shopware development, so a released Shopware version reads the package that was
- * published for its own release instead. Versions that are no release, like a development version, read the newest
+ * published for its own release instead. Versions that are not a release, like a development version, read the newest
  * translations.
  *
  * @internal
@@ -67,7 +67,8 @@ class TranslationSourceResolver
     }
 
     /**
-     * @return string|null the package of the installed Shopware release, null when the installation is no release
+     * @return string|null the package of the installed Shopware release, null when the installed version is not a
+     *                     release or no package files URL is configured, for example with a custom repository
      */
     public function getReleasePackage(): ?string
     {

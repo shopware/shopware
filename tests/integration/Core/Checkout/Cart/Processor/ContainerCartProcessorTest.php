@@ -18,13 +18,10 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\TestDefaults;
-use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\AbsoluteItem;
 use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\CalculatedTaxes;
-use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\ContainerItem;
 use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\HighTaxes;
+use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\LineItemFixtures;
 use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\LowTaxes;
-use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\PercentageItem;
-use Shopware\Tests\Integration\Core\Checkout\Cart\Processor\_fixtures\QuantityItem;
 
 /**
  * @internal
@@ -79,67 +76,67 @@ class ContainerCartProcessorTest extends TestCase
     public static function calculationProvider(): \Generator
     {
         yield 'Test empty container will be removed' => [
-            new ContainerItem(),
+            LineItemFixtures::container(),
             null,
         ];
 
         yield 'Test container with one quantity price definition' => [
-            new ContainerItem([
-                new QuantityItem(20, new HighTaxes()),
+            LineItemFixtures::container([
+                LineItemFixtures::quantity(20, new HighTaxes()),
             ]),
             new CalculatedPrice(20, 20, new CalculatedTaxes([19 => 3.19]), new HighTaxes()),
         ];
 
         yield 'Test percentage discount for one item' => [
-            new ContainerItem([
-                new QuantityItem(20, new HighTaxes()),
-                new PercentageItem(-10),
+            LineItemFixtures::container([
+                LineItemFixtures::quantity(20, new HighTaxes()),
+                LineItemFixtures::percentage(-10),
             ]),
             new CalculatedPrice(18, 18, new CalculatedTaxes([19 => 2.87]), new HighTaxes()),
         ];
 
         yield 'Test absolute discount for one item' => [
-            new ContainerItem([
-                new QuantityItem(20, new HighTaxes()),
-                new AbsoluteItem(-10),
+            LineItemFixtures::container([
+                LineItemFixtures::quantity(20, new HighTaxes()),
+                LineItemFixtures::absolute(-10),
             ]),
             new CalculatedPrice(10, 10, new CalculatedTaxes([19 => 1.59]), new HighTaxes()),
         ];
 
         yield 'Test discount calculation for two items' => [
-            new ContainerItem([
-                new QuantityItem(20, new HighTaxes()),
-                new QuantityItem(20, new LowTaxes()),
-                new PercentageItem(-10),
+            LineItemFixtures::container([
+                LineItemFixtures::quantity(20, new HighTaxes()),
+                LineItemFixtures::quantity(20, new LowTaxes()),
+                LineItemFixtures::percentage(-10),
             ]),
             new CalculatedPrice(36, 36, new CalculatedTaxes([19 => 2.87, 7 => 1.18]), new HighTaxes()),
         ];
 
         yield 'Test discount calculation with random order' => [
-            new ContainerItem([
-                new QuantityItem(20, new LowTaxes()),
-                new PercentageItem(-10),
-                new QuantityItem(20, new HighTaxes()),
+            LineItemFixtures::container([
+                LineItemFixtures::quantity(20, new LowTaxes()),
+                LineItemFixtures::percentage(-10),
+                LineItemFixtures::quantity(20, new HighTaxes()),
             ]),
             new CalculatedPrice(36, 36, new CalculatedTaxes([19 => 2.87, 7 => 1.18]), new HighTaxes()),
         ];
 
         yield 'Test nested calculation' => [
-            new ContainerItem([ // 108,40€ - 10% = 97,56€
-                new QuantityItem(20, new HighTaxes()),
-                new QuantityItem(20, new LowTaxes()),
-                new PercentageItem(-10),
+            LineItemFixtures::container([ // 108,40€ - 10% = 97,56€
+                LineItemFixtures::quantity(20, new HighTaxes()),
+                LineItemFixtures::quantity(20, new LowTaxes()),
+                LineItemFixtures::percentage(-10),
 
-                new ContainerItem([ // 76€ - 10% = 68,40€
-                    new QuantityItem(20, new HighTaxes()),
-                    new QuantityItem(20, new LowTaxes()),
+                LineItemFixtures::container([ // 76€ - 10% = 68,40€
+                    LineItemFixtures::quantity(20, new HighTaxes()),
+                    LineItemFixtures::quantity(20, new LowTaxes()),
 
-                    new ContainerItem([                             // 40 - 10% = 36€
-                        new QuantityItem(20, new HighTaxes()),
-                        new QuantityItem(20, new LowTaxes()),
-                        new PercentageItem(-10),
+                    LineItemFixtures::container([                             // 40 - 10% = 36€
+                        LineItemFixtures::quantity(20, new HighTaxes()),
+                        LineItemFixtures::quantity(20, new LowTaxes()),
+                        LineItemFixtures::percentage(-10),
                     ]),
-                    new PercentageItem(-10),
+                    LineItemFixtures::percentage(-10),
                 ]),
             ]),
             // v6.8: PercentagePriceCalculator scales and rounds each calculated tax instead of recalculating

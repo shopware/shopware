@@ -42,11 +42,6 @@ class EntityDefinitionQueryHelper
 {
     final public const HAS_TO_MANY_JOIN = 'has_to_many_join';
 
-    /**
-     * @var \WeakMap<Context, array<string, array<int, array<int, non-empty-list<string>>>>>|null
-     */
-    private static ?\WeakMap $translationChains = null;
-
     public static function escape(string $string): string
     {
         if (!self::isValidIdentifier($string)) {
@@ -648,7 +643,9 @@ class EntityDefinitionQueryHelper
 
     public static function getTranslationRoot(string $root, Context $context): string
     {
-        return self::buildTranslationChain($root, $context, false)[0];
+        $languageIndex = \count($context->getLanguageIdChain()) - 1;
+
+        return $root . '.translation' . ($languageIndex > 0 ? '.override_' . $languageIndex : '');
     }
 
     /**
@@ -656,15 +653,8 @@ class EntityDefinitionQueryHelper
      */
     public static function buildTranslationChain(string $root, Context $context, bool $includeParent): array
     {
-        $cache = self::$translationChains ??= new \WeakMap();
-        // Context::assign() can change the language chain; aliases depend only on its length.
-        $count = \count($context->getLanguageIdChain()) - 1;
-        $chain = $cache[$context][$root][$count][(int) $includeParent] ?? null;
-        if ($chain !== null) {
-            return $chain;
-        }
-
         $chain = [];
+        $count = \count($context->getLanguageIdChain()) - 1;
 
         for ($i = $count; $i >= 1; --$i) {
             $chain[] = $root . '.translation.override_' . $i;
@@ -678,9 +668,7 @@ class EntityDefinitionQueryHelper
             $chain[] = $root . '.parent.translation';
         }
 
-        $cache[$context] ??= [];
-
-        return $cache[$context][$root][$count][(int) $includeParent] = $chain;
+        return $chain;
     }
 
     /**

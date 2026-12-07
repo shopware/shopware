@@ -53,7 +53,6 @@ class EntityDefinitionQueryHelperTest extends TestCase
 
         static::assertSame($expected, EntityDefinitionQueryHelper::buildTranslationChain('product', $context, $includeParent));
         static::assertSame($expected[0], EntityDefinitionQueryHelper::getTranslationRoot('product', $context));
-        static::assertSame($expected, EntityDefinitionQueryHelper::buildTranslationChain('product', $context, $includeParent));
     }
 
     /**
@@ -78,40 +77,11 @@ class EntityDefinitionQueryHelperTest extends TestCase
         ]];
     }
 
-    public function testTranslationChainSeparatesRootsAndParentInheritance(): void
+    public function testTranslationRootSupportsNestedAliases(): void
     {
         $context = Context::createDefaultContext();
 
-        static::assertSame(['product.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product', $context, false));
-        static::assertSame(['product.translation', 'product.parent.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product', $context, true));
-        static::assertSame(['product.manufacturer.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product.manufacturer', $context, false));
-        static::assertSame(['product.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product', $context, false));
-    }
-
-    public function testTranslationChainFollowsContextLanguageChanges(): void
-    {
-        $context = Context::createDefaultContext();
-        static::assertSame(['product.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product', $context, false));
-
-        $context->assign(['languageIdChain' => [str_repeat('1', 32), Defaults::LANGUAGE_SYSTEM]]);
-
-        static::assertSame(['product.translation.override_1', 'product.translation'], EntityDefinitionQueryHelper::buildTranslationChain('product', $context, false));
-        static::assertSame('product.translation.override_1', EntityDefinitionQueryHelper::getTranslationRoot('product', $context));
-
-        $context->assign(['languageIdChain' => [Defaults::LANGUAGE_SYSTEM]]);
-
-        static::assertSame('product.translation', EntityDefinitionQueryHelper::getTranslationRoot('product', $context));
-    }
-
-    public function testTranslationChainDoesNotRetainContext(): void
-    {
-        $context = Context::createDefaultContext();
-        $reference = \WeakReference::create($context);
-        EntityDefinitionQueryHelper::buildTranslationChain('product', $context, true);
-
-        unset($context);
-
-        static::assertNull($reference->get());
+        static::assertSame('product.manufacturer.translation', EntityDefinitionQueryHelper::getTranslationRoot('product.manufacturer', $context));
     }
 
     #[DataProvider('provideTestGetRoot')]

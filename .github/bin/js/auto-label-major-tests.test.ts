@@ -5,6 +5,7 @@ import {
     FEATURE_REGISTRY_PATH,
     detectMajorTestArms,
     diffFromFiles,
+    fetchPullRequestDiff,
     hasAcceptanceTestChanges,
     hasMajorJsMarkers,
     hasMajorMarkers,
@@ -210,6 +211,40 @@ test('registry path mentioned inside a .github file does not match', () => {
         `+export const FEATURE_REGISTRY_PATH = '${FEATURE_REGISTRY_PATH}';`,
     );
     assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), false);
+});
+
+test('Administration and Storefront app files outside source and tests do not match', () => {
+    for (const path of [
+        'src/Administration/Resources/app/administration/scripts/generate-public-api/read/snippets/snippet-units.spec.ts',
+        'src/Administration/Resources/app/administration/scripts/generate-public-api/testing/__fixtures__/snippet-keys/case.json',
+        'src/Administration/Resources/app/administration/package-lock.json',
+        'src/Storefront/Resources/app/storefront/package.json',
+        'src/Storefront/Resources/app/storefront/build/webpack.config.js',
+        'src/Storefront/Resources/app/storefront/dist/assets/icon/default/tag.svg',
+    ]) {
+        const diff = diffFor(path, '+    "majorFlags": ["v6.8.0.0"], "version": "6.8.0"');
+        assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), false, path);
+    }
+});
+
+test('Administration and Storefront source and test files still match', () => {
+    for (const path of [
+        'src/Administration/Resources/app/administration/src/module/sw-example/snippet/deprecated.json',
+        'src/Administration/Resources/app/administration/test/_mocks_/entity-schema.json',
+        'src/Storefront/Resources/app/storefront/src/scss/base.scss',
+        'src/Storefront/Resources/app/storefront/test/helper/feature.helper.test.js',
+    ]) {
+        const diff = diffFor(path, '+    @deprecated tag:v6.8.0');
+        assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), true, path);
+    }
+});
+
+test('app tooling next to a PHP change does not hide the PHP change', () => {
+    const diff =
+        diffFor('src/Administration/Resources/app/administration/scripts/example.ts', "+ const tag = 'v6.8.0';") +
+        '\n' +
+        diffFor('src/Core/CustomCartProcessor.php', "+        if (Feature::isActive('v6.8.0.0')) {");
+    assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), true);
 });
 
 test('mixed diff matches through the non-excluded file only', () => {
@@ -444,4 +479,42 @@ test('detection reads a diff too large for the diff format through the files end
     assert.deepEqual(warnings, [
         'diff too large, read 2 file(s) through the files endpoint instead; 1 without a patch are matched by path only',
     ]);
+});
+
+const readThroughFiles = (files: Array<{ filename: string; patch?: string }>) =>
+    fetchPullRequestDiff({
+        github: {
+            paginate: async () => files,
+            rest: {
+                pulls: {
+                    get: async () => {
+                        throw tooLarge;
+                    },
+                    listFiles: async () => ({ data: [] }),
+                },
+            },
+        },
+        core: { warning: () => {} },
+        context: { repo: { owner: 'shopware', repo: 'shopware' }, payload: { pull_request: { number: 1 } } },
+    });
+
+test('fetchPullRequestDiff treats the native diff as complete', async () => {
+    const { complete } = await fetchPullRequestDiff({
+        github: {
+            paginate: async () => assert.fail('the native diff needs no files endpoint'),
+            rest: { pulls: { get: async () => ({ data: 'diff' }), listFiles: async () => ({ data: [] }) } },
+        },
+        core: { warning: () => {} },
+        context: { repo: { owner: 'shopware', repo: 'shopware' }, payload: { pull_request: { number: 1 } } },
+    });
+    assert.equal(complete, true);
+});
+
+test('fetchPullRequestDiff treats the files endpoint as complete only below its limit and with every patch', async () => {
+    const withPatch = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({ filename: `src/File${index}.php`, patch: '@@ -1 +1 @@\n+x' }));
+
+    assert.equal((await readThroughFiles(withPatch(2999))).complete, true);
+    assert.equal((await readThroughFiles(withPatch(3000))).complete, false);
+    assert.equal((await readThroughFiles([...withPatch(1), { filename: 'src/Huge.php' }])).complete, false);
 });

@@ -4,14 +4,16 @@
 
 The Administration gets a generated snapshot of its public API and a check that blocks unannounced breaks, see [#22591](https://github.com/shopware/shopware/issues/22591).
 Both are built in steps.
-Four parts exist so far: the snapshot of the components with the blocks they render, the markers that announce a change, the break check for blocks, and the fixtures that the generator and the break check have to satisfy.
+Five parts exist so far: the snapshot of the components with their blocks and members, the snapshot of the services, the stores and the `Shopware` object, the markers that announce a change, the break check for all of them, and the fixtures that the generator and the break check have to satisfy.
 The grammar of the markers is in `eslint-rules/deprecation-rules/utils/api-markers.ts`, the code of the generator in `scripts/generate-public-api/`.
 
 ## Snapshot
 
 The snapshot is committed in `public-api/`.
 It lists every component that core registers, with the members its options object declares and the blocks of the template it renders.
-A pull request that adds, renames, moves or removes a block, a prop or a method therefore shows that change in its diff.
+It also lists every service that core registers, with the properties and methods of the object behind it, and every store with its state, getters and actions.
+The global `Shopware` object is listed with the objects below it.
+A pull request that adds, renames, moves or removes a block, a prop, a method, a service or a store therefore shows that change in its diff.
 
 Regenerate it after such a change and commit the result:
 
@@ -30,10 +32,15 @@ It runs on demand so far and blocks nothing.
 A component has one report, named after the component and placed beside its folder, without the leading `src/`.
 `src/module/sw-order/page/sw-order-detail/index.js` gives `public-api/module/sw-order/page/sw-order-detail.api.md`.
 
+The services of a source file share one report, named after that file without the leading `src/`.
+`src/core/service/api/cache.api.service.js` gives `public-api/core/service/api/cache.api.service.api.md`.
+The stores of a source file share one report in the same way.
+The `Shopware` object and the objects below it share the report of the file that builds it, `public-api/core/shopware.api.md`.
+
 | File | Content |
 |---|---|
 | `<name>.api.md` | The report for reviewers, which merges both flag states |
-| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, for tools such as ESLint rules |
+| `index.json` | The components with their file, visibility, parent and the names of the blocks they render, and the services, the stores and the objects of the `Shopware` object with their file and visibility, for tools such as ESLint rules |
 
 The `.d.ts` contracts follow once they can be type-checked, see "Not covered yet".
 All files are marked as generated, so GitHub collapses them in a diff.
@@ -221,6 +228,7 @@ The sections stand in this order, with `blocks` and `crossings` between `methods
   A list of constructors is printed in code point order, so reordering it changes nothing.
 - A method returns a promise when it is `async`, declares a `Promise` return type, or every `return` hands back a promise the source builds: a `.then()`, `.catch()` or `.finally()` chain, a `Promise.*()` call or `new Promise()`.
   A plain call such as `this.repository.save()` may return a promise too, but only the type checker knows, so it does not count.
+  A method returns no promise when it declares a type such as `void` or `string[]`, or when every `return` hands back nothing or a value the source builds, such as a literal, an object, an array or a comparison.
 - The options object is found behind `wrapComponentConfig`, `defineComponent` and a `const` of the same file.
 - `mapPropertyErrors`, `mapCollectionPropertyErrors`, `mapState`, `mapGetters`, `mapWritableState`, `mapActions` and `mapMutations` add the members they list as literals.
   A method keeps its parameters when a helper such as `debounce` wraps the function.
@@ -241,6 +249,130 @@ A note says that a section may miss members, with the start of the source the ge
 `scripts/generate-public-api/read/options/option-members.spec/runtime.spec.ts` loads every component of the Administration and compares the names with the options object at runtime.
 A section with a note may hold fewer names than the runtime, every other section has to hold the same.
 
+### Services
+
+A service is the object that `Shopware.Service('<name>')` returns.
+The generator finds a service by its registration and reads the object behind it from the syntax, without running it.
+
+```text
+service exampleSearchService  public  js  untyped  provider
+  registered src/module/sw-example/init/services.init.js
+  source src/module/sw-example/service/example-search.service.js
+
+properties
+  maxResults: any
+
+methods
+  getFields(entity: any, forceReload: any): any
+  reset(): Promise<any>  [deprecated tag:v6.8.0]
+  search(term: any, limit?: any = 25): any
+```
+
+- The header line names the service, its visibility, the language of its source, what the `ServiceContainer` interface declares for the name, and how the service is registered.
+  `typed` is an entry with a type, `any` an entry with `$TSFixMe` or `any`, and `untyped` a name without an entry.
+- `provider` is a call of `addServiceProvider('<name>', <provider>)` or of `Shopware.Service().register('<name>', <provider>)`.
+  `api-service` is a class below `src/core/service/api/`.
+  The boot sequence creates one instance per file there and registers it under the name the constructor assigns to `this.name`.
+- The generator follows the provider to the object: through `new`, through the call of a factory function, and through names and imports, down to a class or an object literal.
+  `source` is the file of that class or literal.
+  An object that the provider writes itself has the file of the registration as its source.
+- A class gives its methods, properties and getters, what its constructor assigns to `this`, and what it inherits along its `extends` chain.
+  `private`, `protected`, `#private` and static members are left out, because code that holds the service cannot reach them.
+- An object literal gives its keys.
+  A key that names a function of the same file, as in `return { search }`, has the signature and the comment of that function.
+- A method is printed like the method of a component, and a property with the type the source declares for it.
+- A service that is a function has no members, and neither has one whose provider returns nothing.
+- Core registers some services twice with the same object, which is one service in the snapshot.
+
+What the generator cannot follow becomes a line under `notes`, and the service stays in the snapshot with its name:
+
+| Note | Reason |
+|---|---|
+| `unresolved provider ...` | The provider returns something the generator cannot follow, such as a value it gets from a package |
+| `unresolved parent ...` | The class extends one that the sources do not declare under that name |
+| `unresolved members ...` | An object literal spreads something that is no object literal, or has a computed key |
+
+The Administration has one of these notes today.
+
+### Stores
+
+A store is the object that `Shopware.Store.get('<id>')` returns.
+The generator finds a store by its `Store.register` call and reads its definition from the syntax.
+
+```text
+store exampleCart  public  ts  typed  setup
+  registered src/app/store/example-cart.store.ts
+  source src/app/composables/use-example-cart.ts
+
+state
+  discount: any
+  items: string[]
+
+getters
+  total: number
+
+actions
+  addItem(item: string): void
+  clear(): void
+```
+
+- The header line names the store, its visibility, the language of its source, whether `PiniaRootState` has an entry for the id, and the style of its definition.
+- An `options` store is given by `state`, `getters` and `actions`.
+  The id is the `id` option, or the first argument of `register('<id>', { ... })`.
+- A state property has the type the source writes for it: an `as` on its value, or its member in the type that the state function returns or asserts its object to be.
+  That type is read when it is a type literal, or an interface or type alias of the same file.
+- A getter has the return type it declares, and an action is printed like a method.
+  One that the options take from another place, as `actions: { load }` does for an imported `load`, is read from its declaration and carries the markers of that declaration.
+- A `setup` store is a function, which usually stands in a composable.
+  `source` is the file of that function, and the store has what the function returns.
+  A value built by `ref`, `shallowRef`, `reactive`, `shallowReactive` or `readonly` is state, one built by `computed` is a getter, a function is an action, and every other value is state.
+  The type of such a value is the type argument of the call, as in `ref<string[]>([])`, or what the function inside `computed` declares to return.
+- The keys of an object literal that a setup store spreads, as `...state` or `...toRefs(state)`, are state, also when another file declares the object.
+- An unreadable part is a line under `notes`: `unresolved state ...`, `unresolved getters ...`, `unresolved actions ...`, `unresolved members ...` for the object a setup store returns, and `unresolved store ...` for a definition the generator cannot follow.
+  The Administration has none of these notes today.
+
+### The Shopware object
+
+The global `Shopware` object is `ShopwareInstance` in `src/core/shopware.ts`, an instance of `ShopwareClass`.
+The snapshot has one unit for the object and one for every object below it, named as plugin code writes it.
+
+```text
+global Shopware  public  ts  instance
+  registered src/core/shopware.ts
+  source src/core/shopware.ts
+
+properties
+  Example: any
+  Utils: any
+
+methods
+  Service(serviceName: SN): ServiceContainer[SN]
+
+global Shopware.Example  public  ts  object
+  registered src/core/shopware.ts
+  source src/core/shopware.ts
+
+methods
+  getRegistry(): Map<string, unknown>  [private]
+  register(name: string, example: unknown): boolean
+```
+
+- A unit lists what its object holds: a function is a method with the signature of its declaration, and every other value a property.
+  An object below it is a property here and a unit of its own, so `Shopware.Utils.string` is the property `string` of `Shopware.Utils` and the unit `Shopware.Utils.string`.
+- The header line names the unit, its visibility, the language of its source and its shape.
+  `instance` is an instance of a class, `object` an object literal, and `class` a class that plugin code uses through its static members.
+  `source` is the file that declares the object.
+- The units end two objects below `Shopware`, so `Shopware.Utils.string.camelCase` is the deepest member.
+  An object further down is a property without members.
+- A function, and a class without static members, is no unit.
+- A getter of `ShopwareClass` is a property, and what it returns is the unit below it.
+  A function or getter that declares to return a class, as `static get instance(): Store` does, gives an instance of that class.
+- A member that names what another file declares, as `register: ExampleFactory.register` does, has the signature of that declaration.
+  It also has its `@private` tag and its markers, in addition to those in the comment above the member itself.
+
+The generator reads the `Shopware` name in other sources too.
+A service whose provider builds `new RepositoryFactory()` for `const RepositoryFactory = Shopware.Classes._private.RepositoryFactory`, or for a class it takes from `const { EntityHydrator } = Shopware.Data`, has the members of that class.
+
 ### Flag states
 
 The snapshot covers two flag states: `current`, with the next major flag off, and `major`, with that flag and every flag that names it as its `major` in `feature.yaml` on.
@@ -253,6 +385,7 @@ A break behind the major flag would be invisible in a single state.
   Any other condition can be true in both states.
 - A component that is registered inside `if (!Shopware.Feature.isActive('v6.8.0.0'))` exists in the current state only.
   Its report marks the `component` line and its blocks `[until v6.8.0]`.
+  The same holds for a service or a store and its members.
 
 ### Visibility
 
@@ -260,6 +393,39 @@ Everything without `@private` is public.
 A component is private when the comment directly above its `export default`, or directly above its registration, has an `@private` tag.
 A private component stays in the snapshot, and its report marks every line `[private]`.
 A key inside a `@private` data object is private too.
+A service is private when the comment directly above its class, above the function that returns its object, or above the constant that holds that object has an `@private` tag.
+The comment above an `export default` of that class, function or constant below it counts too.
+A `@deprecated` or `@bc-change` marker in the same comment is the marker of the service.
+A store is private when the comment directly above the constant that holds it has an `@private` tag, as in `const exampleStore = Shopware.Store.register(...)`, or the comment above the `export default` of that constant.
+The tag on the exported type of a store says nothing about the store.
+An object of the `Shopware` object is private when the member that holds it is private, when an object above it is, or when one of the comments that make a service private has the tag.
+A member that holds an object that is private by its own comment is private too.
+A member of a private object that holds an object below it stays as it is, because that object is only private through the one above.
+A comment speaks for a value when it stands directly above the declaration that holds the value: the class or the function itself, a `const`, a property of an object literal or a field of a class.
+The comment above the class or the object literal around such a member says nothing about the value, and neither does the comment above a list of exports such as `export { a, b }`.
+A getter hands out what it returns, so the comment above it is about reading the getter: `Shopware.Store` is public although `Store.instance` is `@private`.
+The report of a private object says where that comes from: `visibility-source export` is its own comment, on its class, its declaration or the member that holds it, and `visibility-source parent` the object above it, which applies only when the object has no such comment.
+A private class can make single members public with a `@public` tag in the comment of the member.
+The object is public then, and every member without the tag stays private.
+`Shopware.Application` is such an object: `getContainer`, `addServiceProvider` and `addServiceProviderDecorator` are public, because plugins cannot avoid them.
+`useContext` carries `@public` for the same reason, because it returns the object behind `Shopware.Context`.
+
+### Syntax only
+
+The generator parses every file with the TypeScript parser and builds no type-checked program.
+It follows a name itself: an import or a re-export inside `src/`, a `const`, a destructuring, `object.member`, and a function down to the object it returns.
+A run therefore takes about three seconds, and the break check reads a commit from git without a checkout and without installed packages.
+
+What only the type checker knows is missing from the snapshot:
+
+- A member without a written type is `any`.
+  In November 2026 that was 50% of the public properties, 54% of the return types and 69% of the parameters of the services, the stores and the `Shopware` object, where 77 of 136 services are JavaScript.
+- A value from a package is a property without a signature, so `Shopware.Utils.debounce` and `Shopware.Utils.object.cloneDeep` are `any`.
+- The type parameters of a method are not printed, so `get(id: Id): PiniaRootState[Id]` does not say what `Id` extends.
+- A type is compared as text, so a change inside a type that a signature only names goes unseen.
+
+For such a member the check notices that the name is gone and misses a changed signature.
+Whether the `.d.ts` contracts can be built from the syntax alone is open.
 
 ### Not covered yet
 
@@ -270,6 +436,13 @@ A key inside a `@private` data object is private too.
 - A mixin has no unit of its own, so a member that a mixin loses is not reported.
 - The members of a core `Component.override` are missing.
 - The keys of `data()` have no types.
+- A decorator or a middleware that core adds to a service changes its members at runtime and is not read.
+- The functions that every built plugin bundle calls, such as `overrideComponentSetup`, are private in the snapshot.
+  A change to them is no break yet.
+- A member that an instance of the `Shopware` object inherits from a parent class is listed, but it has no unit below it.
+- The types of a service are those the source writes, so an inferred type is `any`.
+- A state property whose type is an imported interface, and a value without a written type, are `any`.
+- No spec compares the services and the stores with the container and with Pinia at runtime, as `option-members.spec/runtime.spec.ts` does for the options of a component.
 - The `.d.ts` contracts are not generated yet.
   They arrive together with the entry points `current.d.ts` and `major.d.ts`, so they can be type-checked from the start.
   Until then, the fixture views `block-contract` and `member-contract` are on the expected-fail list.
@@ -282,6 +455,12 @@ The generator stops with an error when it cannot read something:
 - a component name that is registered twice
 - an extend chain that names an unregistered component, loops, or has a child with blocks below a parent without a Twig template
 - a core override of an unregistered component, or one that is registered in one flag state only
+- a service registration whose name is no string literal, outside `src/app/init-pre/api-services.init.ts` and `src/core/factory/service.factory.ts`, which pass a service on under a name they get at runtime
+- a file below `src/core/service/api/` whose default export is no class with a literal `this.name`, or an `index.ts` there that loads the files with another glob
+- a service name that two registrations give to two different objects
+- a store registration without a literal id, outside `src/app/store/index.ts`, which implements `register`
+- a store id that is registered twice
+- a `src/core/shopware.ts` that no longer exports `ShopwareInstance` as an instance of a class
 
 ## Markers
 
@@ -361,13 +540,22 @@ Nothing reports a marker on an element its kind does not fit, or a marker whose 
 ## Break check
 
 The break check compares the snapshot of a base commit with that of a head commit and reports what changed for plugins.
-It generates both snapshots with the generator and the major flags of the checkout, and it ignores the committed files.
+It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- <base> <head>
+composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
+`--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
+`--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
+`--json` also writes the report that the compare page reads.
+A commit the check cannot read still fails the command.
+
+The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with both options on every pull request, between the merge commit and its first parent.
+This is the shadow mode of the check: it shows its findings on live pull requests, but it fails no pull request, and `admin-check` does not wait for it.
+On pull requests into trunk, the pipeline also stores the report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
+
 A commit can hold templates that no component uses.
 The generator rejects those for the committed snapshot, and the check leaves them out, because it prints no snapshot.
 
@@ -410,7 +598,7 @@ The rules below those are about what only one kind has.
 
 | Rule | Group | Reported when | A plugin notices |
 |---|---|---|---|
-| `<kind>_missing` | Break | A mixin, injection, provided value, prop, event, slot, data key, computed property, method or template ref is gone | Its override reads `undefined`, or `$super` throws |
+| `<kind>_missing` | Break | A mixin, injection, provided value, prop, event, slot, data key, computed property, method or template ref is gone, or a member of a service or a store | Its override reads `undefined`, or `$super` throws |
 | `<kind>_added` | Addition | A new member, except a ref | Nothing, plugins can rely on it from now on |
 | `prop_now_required` | Break | An optional prop became required | Templates that do not pass it fail prop validation |
 | `param_missing` | Break | A method lost a parameter | Overrides that read the parameter get `undefined`, and the parameters behind it receive the wrong values |
@@ -419,8 +607,8 @@ The rules below those are about what only one kind has.
 | `method_signature_changed` | Break | A method starts or stops returning a promise, its parameters changed their order, or a new parameter stands in front of an existing one | The return value is a Promise, or values arrive in the wrong place |
 | `method_param_renamed` | Info | A parameter has another name at the same position | Nothing |
 | `ref_target_changed` | Break | A ref sits on another tag, or moved into or out of a `v-for` | Methods it calls on the ref are gone |
-| `type_changed` | Break | The declared type of a prop changed | Values it passes may no longer fit |
-| `return_type_changed` | Break | The declared type of a computed property or the return type of a method changed | Code that uses the value may no longer fit |
+| `type_changed` | Break | The declared type of a prop, a property or a state property changed | Values it passes or reads may no longer fit |
+| `return_type_changed` | Break | The declared type of a computed property or a getter, or the return type of a method or an action changed | Code that uses the value may no longer fit |
 | `type_widened` | Info | An untyped member got a type, a typed one lost it, or a prop got a `PropType` on the constructors it had | Nothing |
 | `prop_default_changed` | Break | An optional prop lost its default, or its default value changed | Templates that do not pass it get `undefined` or another value |
 | `param_default_changed` | Break | An optional parameter lost its default, or its default value changed | Calls that do not pass it get `undefined` or another value |
@@ -435,6 +623,8 @@ The rules below those are about what only one kind has.
 - `type_changed` and `return_type_changed` compare the text of the declaration.
   Whether another type still fits needs the type checker, so every other text fails the check until a reviewer has checked it.
   A method with two declared return types is compared by `return_type_changed` only, also when one of them is a `Promise`.
+- A method starts or stops returning a promise only when the source shows it on both sides.
+  `return this.httpClient.get(...)` that gains a `.then()` or becomes `async` is no finding, because the call may already return a promise.
 - A `PropType` on the constructors a prop had is `type_widened`, because Vue checks a value against the same constructors as before.
   Another constructor or another `PropType` is `type_changed`.
 - The defaults compare the text of the value, also when it names a `const` of the same file.
@@ -448,10 +638,48 @@ The rules below those are about what only one kind has.
 - A removed member with exactly one new member of the same kind that differs in the name only gets a `Possible rename`.
 - A removed member has no line in the head commit.
   The finding points to the option that held it, and for a slot or a ref to the closest block around it that is left.
-- The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `method` and `ref`.
+- The id of a member is `<kind>:<name>`, with the kinds `mixin`, `inject`, `provide`, `prop`, `emit`, `slot`, `data`, `computed`, `state`, `getter`, `property`, `method`, `action` and `ref`.
   A nested data key is named by its path, `data:pagination.limit`, and a parameter below its method, `method:onDeleteItem/param:itemIndex`.
 - The arguments of an event and the props of a slot are not compared yet.
 - The break check does not validate markers yet: a `@bc-change` that names a parameter the method does not have is reported as `bc_change_added`.
+
+### Rules for services, stores and the Shopware object
+
+The rules for members apply to the members of a service, of a store and of an object of the `Shopware` object too.
+A service and an object of the `Shopware` object have the kinds `property` and `method`, and a store the kinds `state`, `getter` and `action`.
+Every rule for the parameters, the result and the return type of a method also runs on an action, and its text names the action.
+A finding says how plugin code reaches the member, `Shopware.Service('<name>').<member>`, `Shopware.Store.get('<id>').<member>` or the path of the object such as `Shopware.Utils.string.<member>`, where a finding about a component names `$super`.
+`break-check/plugin-use.ts` holds these wordings.
+
+`break-check/unit-changes.ts` reports a service, a store or an object of the `Shopware` object as a whole:
+
+| Rule | Group | Reported when | A plugin notices |
+|---|---|---|---|
+| `service_missing`, `store_missing` | Break | A service or a store is gone, in both flag states or in one | `Shopware.Service('<name>')` returns `undefined`, and `Shopware.Store.get('<id>')` throws |
+| `service_added`, `store_added` | Addition | A new service or store | Nothing, plugins can rely on it from now on |
+| `visibility_became_private` | Break | A public service or store became `@private` | Its code may change in any release |
+| `global_missing` | Break | The object above still holds the member, but the snapshot can no longer read the object behind it | A change to a member of that object passes the check unnoticed |
+| `global_added` | Addition | The snapshot can read the object behind a member from now on | Nothing, plugins can rely on its members from now on |
+
+- A `@deprecated` marker on the unit announces its removal, and `@bc-change BecomesPrivate` announces `visibility_became_private`.
+- A service or a store that is private in the base commit, and a new private one, are listed as `Private`.
+- A removed unit has no line in the head commit, so its finding has none.
+  The finding about a removed member points to the class or object literal of a service, and to the option or the function of a store.
+- A service is compared with the members it inherits from its parent classes.
+  A change that several services share through a class is reported once, on the class closest to the root of the chain, as in `class:ApiService/property:httpClient`, and the finding lists the services under `Also affects`.
+  Its text names the services as `<instance of ApiService>`.
+  A change that only one service has stays on the service, and so does a change to a service that overrides the member.
+  A class has no entry in the snapshot. Two classes of one name report nothing, and their services keep their own findings.
+- A getter that becomes a state property, or the reverse, is a member that is gone and a new one.
+- An object of the `Shopware` object comes, goes and becomes private with the member that holds it, and that member reports it.
+  One that is gone is `property_missing` on the object above it, a new one is `property_added` there, and one that becomes private is `visibility_became_private` on the member that holds it.
+  The object is reported as a whole only when both commits have that member as public API of a public object.
+  An object that becomes private takes the objects below it along, so it is one finding, as an object that is gone is.
+  That is the case when the snapshot can no longer read the object, for example after `string: Object.assign({}, { ... })`, so its members would drop out of the check.
+  The members of an object are compared when both commits have the object.
+- A member of a private class that loses its `@public` tag is `visibility_became_private`.
+- The id of a unit is `service:<name>`, `store:<id>` or `global:<path>`, and a member stands below it, as in `service:acl/method:can`, `store:notification/action:createNotification` and `global:Shopware.Component/method:register`.
+- A marker that a service or a store gets is not reported yet, while one on a member is `deprecation_added` or `bc_change_added`.
 
 ### Groups
 
@@ -462,7 +690,7 @@ The rule of a finding names the change, and its group says what the change count
 | `Break` | An unannounced break. Only this group fails the check |
 | `Addition` | New public API |
 | `Allowed` | A change that a marker on the block or the member announced |
-| `Private` | A change to a component that is `@private` in the base commit, or to a `@private` member of a public component |
+| `Private` | A change to a component, service, store or object of the `Shopware` object that is private in the base commit, or to a private member of a public one |
 | `Info` | A change that a reviewer may want to look at |
 
 A marker announces a change when it sits in the Twig comments directly before the `{% block %}` tag, or in the comment directly above the member:
@@ -488,7 +716,9 @@ The command takes the version the base branch releases next from the major flag:
 
 An extend child inherits the blocks of its parent, so a change to the parent shows up in the child too.
 It is reported once, on the parent, and the finding lists the children under `Also affects`.
+The services of a class are reported the same way, see "Rules for services".
 A public child of a private parent keeps its own finding, because the change is a break for the child only.
+For the same reason a private service keeps its own finding apart from the one of its public class.
 A component that becomes `@private` with the change was public API until then, so its findings keep their group.
 
 An accepted break, which a file in the repository would allow, does not exist yet.
@@ -496,7 +726,7 @@ An accepted break, which a file in the repository would allow, does not exist ye
 ### Summary
 
 `classifyChanges` in `break-check/break-check.ts` returns the findings as data, and `printFindings` in `break-check/print-findings.ts` prints them as the summary of the break check.
-A finding has a group, a rule such as `block_moved_parent`, the id of its element, the flag states it applies to, an explanation, and optionally a fix, a possible rename, the extend children it also affects and the location in the head commit.
+A finding has a group, a rule such as `block_moved_parent`, the id of its element, the flag states it applies to, an explanation, and optionally a fix, a possible rename, the extend children or services it also affects and the location in the head commit.
 
 ```text
 Public API check failed: 1 unannounced break.
@@ -516,7 +746,23 @@ Break (1)
 
 The element id names the owner first and the element below it, for example `component:sw-example-card/block:sw_example_card_list_item/scope:item`.
 A crossing is named `crossing:<tag>@<opening block>><closing block>`, with `v-if` as the tag of a chain.
-The kind of the element below the owner, `block` in this example, decides which unit kind the finding belongs to.
+A finding about a service or a store as a whole has the id of the unit alone, `service:acl`.
+The owner and the kind of the element below it, `component` and `block` in this example, decide which unit kind the finding belongs to.
+
+`explainChanges` returns the same findings for a view that shows one finding at a time.
+Each has a `detail` beside what the summary prints:
+
+- `headline`: what changed, in a sentence that names the element, such as `The parameter itemIndex is gone`.
+- `atBase`: the file and the line of the element at the base commit.
+- `isGone`: the element has no line at the head commit, so `at` is the line of what held it.
+- `marker`: the comment that the fix adds, as the source writes it: `{# @bc-change ... #}` in a template and `/** @bc-change ... */` in a script.
+- `example`: plugin code that the change breaks, with the index of the line that no longer works.
+
+Only a break has a headline, a marker and an example, and each only when there is one.
+A break that no marker announces has no marker, and a mixin has no example, because a plugin uses its members in no one way.
+
+`check-public-api --json` writes the findings with their detail, and for breaks and announced changes also the changed code.
+The compare page shows them, see `scripts/generate-public-api/README.md`.
 
 ## Fixtures
 
@@ -563,12 +809,28 @@ The members have three unit kinds:
 | `member-contract` | The members of a component besides its blocks in the `.d.ts` contracts |
 | `member-findings` | The findings on props, computed properties, methods and refs |
 
+A service, a store and an object of the `Shopware` object have two unit kinds each:
+
+| Unit kind | Compares |
+|---|---|
+| `service-units` | The header of a service in the reports, its entry in the index, and the findings about the service as a whole |
+| `service-members` | The sections `properties` and `methods` of a service in the reports, and the findings on its properties and methods |
+| `store-units` | The header of a store in the reports, its entry in the index, and the findings about the store as a whole |
+| `store-members` | The sections `state`, `getters` and `actions` of a store in the reports, and the findings on those members |
+| `global-units` | The header of an object of the `Shopware` object in the reports, and its entry in the index |
+| `global-members` | The sections `properties` and `methods` of such an object in the reports, and the findings on its properties and methods |
+
+A unit kind belongs to components, to services, to stores or to the objects of the `Shopware` object, and it only reads the outlines, index entries and findings of those.
+The `methods` section of a service is therefore no part of `component-members`.
+
 A unit kind can only list a part that some case expects.
 No case has mixins, provided values or notes, so `read/options/option-members.spec/snapshot.spec.ts` covers those sections.
 
 `testing/expected-failures.ts` lists what cannot pass yet, in two lists:
 
 - `views` names a unit kind, or `complete`, that no case passes yet.
+  It marks the cases that expect something of that view.
+  A case that expects nothing of it, as a service case does of the blocks, has to pass it already.
 - `comparisons` names single comparisons such as `block-moved/block-findings`, for a view that other cases pass already.
 
 The spec runs every listed comparison with `it.failing`, so the run is green while they fail and turns red as soon as one of them passes.

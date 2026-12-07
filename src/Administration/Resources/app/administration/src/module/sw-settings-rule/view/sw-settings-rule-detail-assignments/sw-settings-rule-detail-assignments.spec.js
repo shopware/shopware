@@ -161,8 +161,9 @@ async function createWrapper(
                     'sw-field-copyable': true,
                     'sw-inheritance-switch': true,
                     'sw-help-text': true,
-                    'sw-popover': {
-                        template: '<div class="sw-popover"><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-context-menu': {
                         template: '<div class="sw-context-menu"><slot></slot></div>',
@@ -715,6 +716,11 @@ describe('src/module/sw-settings-rule/view/sw-settings-rule-detail-assignments',
     });
 
     describe('getRouterLink and hasRoute', () => {
+        /**
+         * Column-level routerLink settings in rule assignments were ignored when rendering links.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/12853
+         */
         it.each([
             {
                 name: 'with manufacturerId',

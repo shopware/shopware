@@ -66,6 +66,11 @@ describe('app/plugins/shortcut.plugin - event guards', () => {
         expect(onEscMock).toHaveBeenCalledWith();
     });
 
+    /**
+     * Pressing Escape in a modal also navigated the detail page back to the listing.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10518
+     */
     it('should NOT call the onEsc method when Escape key is pressed inside a modal', async () => {
         const onEscMock = jest.fn();
 
@@ -97,6 +102,31 @@ describe('app/plugins/shortcut.plugin - event guards', () => {
 
         // Clean up
         document.body.removeChild(modal);
+    });
+
+    it.each([
+        'sw-select__selection',
+        'mt-select__selection',
+    ])('should NOT call the onEsc method when Escape key is pressed on a focused "%s"', async (selectClass) => {
+        const onEscMock = jest.fn();
+
+        wrapper = await createWrapper({
+            template: `<div class="${selectClass}" tabindex="0"></div>`,
+            shortcuts: {
+                Escape: 'onEsc',
+            },
+            methods: {
+                onEsc() {
+                    onEscMock();
+                },
+            },
+        });
+
+        await wrapper.trigger('keydown', {
+            key: 'Escape',
+        });
+
+        expect(onEscMock).not.toHaveBeenCalled();
     });
 
     it('should not trigger shortcuts from inside a meteor modal', async () => {

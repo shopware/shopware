@@ -8,8 +8,22 @@
                     "System Info & Health Check"
                 ],
                 "summary": "The system checks with their latest results",
-                "description": "Every registered system check and the last stored result of each check that ran. Runs nothing. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
+                "description": "Every registered system check and the latest result of each check that ran. Checks allowed in the web context are cheap and run on every request, the others return their last stored result. A stored result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
                 "operationId": "latestSystemCheckResults",
+                "parameters": [
+                    {
+                        "name": "checks[]",
+                        "in": "query",
+                        "description": "Names of the checks to return. Without it, all checks are returned.",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Every registered system check and the latest results",

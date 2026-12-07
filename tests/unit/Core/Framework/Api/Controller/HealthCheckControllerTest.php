@@ -126,12 +126,12 @@ class HealthCheckControllerTest extends TestCase
         $controller = $this->createHealthCheckController();
         $check = static::createStub(BaseCheck::class);
         $check->method('jsonSerialize')->willReturn(['name' => 'ShopId', 'category' => 'EXTERNAL', 'ttl' => 3600]);
-        $this->systemChecker->expects($this->once())->method('checks')->willReturn([$check]);
-        $this->systemChecker->method('latestResults')->willReturn([
+        $this->systemChecker->expects($this->once())->method('checks')->with(null)->willReturn([$check]);
+        $this->systemChecker->expects($this->once())->method('latestResults')->with(null)->willReturn([
             new RecordedResult(new Result('ShopId', Status::OK, 'Shop identity unchanged', true), new \DateTimeImmutable('2026-11-24 10:00:00', new \DateTimeZone('UTC'))),
         ]);
 
-        $response = $controller->latestSystemCheckResults();
+        $response = $controller->latestSystemCheckResults(new Request());
 
         static::assertJsonStringEqualsJsonString(
             json_encode([
@@ -140,6 +140,15 @@ class HealthCheckControllerTest extends TestCase
             ], \JSON_THROW_ON_ERROR),
             (string) $response->getContent(),
         );
+    }
+
+    public function testLatestSystemCheckResultsOfTheNamedChecks(): void
+    {
+        $controller = $this->createHealthCheckController();
+        $this->systemChecker->expects($this->once())->method('checks')->with(['ShopId'])->willReturn([]);
+        $this->systemChecker->expects($this->once())->method('latestResults')->with(['ShopId'])->willReturn([]);
+
+        $controller->latestSystemCheckResults(new Request(['checks' => ['ShopId']]));
     }
 
     public function testRunSystemChecksQueuesTheNamedChecks(): void

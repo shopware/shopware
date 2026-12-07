@@ -71,11 +71,13 @@ class HealthCheckController
      * @internal
      */
     #[Route(path: '/api/_info/system-check/latest-results', name: 'api.info.system-check.latest-results', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['GET'])]
-    public function latestSystemCheckResults(): JsonResponse
+    public function latestSystemCheckResults(Request $request): JsonResponse
     {
+        $names = $request->query->has('checks') ? array_values(array_map(strval(...), $request->query->all('checks'))) : null;
+
         return new JsonResponse([
-            'checks' => $this->systemChecker->checks(),
-            'results' => $this->systemChecker->latestResults(),
+            'checks' => $this->systemChecker->checks($names),
+            'results' => $this->systemChecker->latestResults($names),
         ]);
     }
 

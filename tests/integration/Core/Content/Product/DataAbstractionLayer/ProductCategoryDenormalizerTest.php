@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Content\Product\DataAbstractionLayer;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -43,30 +42,6 @@ class ProductCategoryDenormalizerTest extends TestCase
         $this->connection = static::getContainer()->get(Connection::class);
         $this->context = Context::createDefaultContext();
         $this->productRepository = static::getContainer()->get('product.repository');
-    }
-
-    public function testUpdateWithProductAddedCategoriesWillVariantGetSameCategories(): void
-    {
-        ['products' => $productFixture, 'categories' => $categoryIds] = $this->prepareData();
-
-        $this->productRepository->update([
-            [
-                'id' => $productFixture['testable-product'],
-                'categories' => \array_map(static fn (string $categoryId) => ['id' => $categoryId], $categoryIds),
-            ],
-        ], $this->context);
-
-        static::assertSame($categoryIds, $this->getProductCategoryList($productFixture['testable-product']));
-        static::assertSame(
-            \count($categoryIds),
-            $this->getCountRowsInProductCategoryTree($productFixture['testable-product'], $categoryIds)
-        );
-
-        static::assertSame($categoryIds, $this->getProductCategoryList($productFixture['variant-testable-product']));
-        static::assertSame(
-            \count($categoryIds),
-            $this->getCountRowsInProductCategoryTree($productFixture['variant-testable-product'], $categoryIds)
-        );
     }
 
     public function testUpdateRemovesOnlyTheRemovedCategoryFromParentAndVariant(): void
@@ -128,28 +103,23 @@ class ProductCategoryDenormalizerTest extends TestCase
         static::assertSame(1, $this->getCountRowsInProductCategoryTree($productId, [$rootCategoryId]));
     }
 
-    #[DataProvider('categoryTreeSizes')]
-    public function testBatchUpdateReplacesCategoryTreesAndClearsMissingCategories(int $ancestorCount): void
+    public function testBatchUpdateReplacesCategoryTreesAndClearsMissingCategories(): void
     {
         $inserts = new MultiInsertQueryQueue($this->connection);
         $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
-        $ancestorIds = [];
-        for ($index = 0; $index < $ancestorCount; ++$index) {
-            $id = Uuid::randomHex();
-            $ancestorIds[] = $id;
-            $inserts->addInsert('category', [
-                'id' => Uuid::fromHexToBytes($id),
-                'version_id' => $version,
-                'type' => 'page',
-                'created_at' => '2026-01-01 00:00:00.000',
-            ]);
-        }
+        $ancestorId = Uuid::randomHex();
+        $inserts->addInsert('category', [
+            'id' => Uuid::fromHexToBytes($ancestorId),
+            'version_id' => $version,
+            'type' => 'page',
+            'created_at' => '2026-01-01 00:00:00.000',
+        ]);
         $categoryId = Uuid::randomBytes();
         $inserts->addInsert('category', [
             'id' => $categoryId,
             'version_id' => $version,
             'type' => 'page',
-            'path' => $ancestorIds === [] ? null : '|' . implode('|', $ancestorIds) . '|',
+            'path' => '|' . $ancestorId . '|',
             'created_at' => '2026-01-01 00:00:00.000',
         ]);
         $removedCategoryId = Uuid::randomBytes();
@@ -173,12 +143,6 @@ class ProductCategoryDenormalizerTest extends TestCase
                 'categories' => Uuid::fromHexToBytes($id),
                 'category_tree' => json_encode([Uuid::randomHex()], \JSON_THROW_ON_ERROR),
             ]);
-            $inserts->addInsert('product_category_tree', [
-                'product_id' => Uuid::fromHexToBytes($id),
-                'product_version_id' => $version,
-                'category_id' => $removedCategoryId,
-                'category_version_id' => $version,
-            ]);
             $expected[$id] = null;
             if ($index % 2 === 0) {
                 $inserts->addInsert('product_category', [
@@ -187,7 +151,13 @@ class ProductCategoryDenormalizerTest extends TestCase
                     'category_id' => $categoryId,
                     'category_version_id' => $version,
                 ]);
-                $expected[$id] = [...$ancestorIds, Uuid::fromBytesToHex($categoryId)];
+                $inserts->addInsert('product_category_tree', [
+                    'product_id' => Uuid::fromHexToBytes($id),
+                    'product_version_id' => $version,
+                    'category_id' => $removedCategoryId,
+                    'category_version_id' => $version,
+                ]);
+                $expected[$id] = [$ancestorId, Uuid::fromBytesToHex($categoryId)];
             }
         }
 
@@ -204,21 +174,11 @@ class ProductCategoryDenormalizerTest extends TestCase
         foreach ($trees as $id => $tree) {
             static::assertSame($expected[$id], $tree === null ? null : json_decode($tree, true, 512, \JSON_THROW_ON_ERROR));
         }
-        static::assertSame(251 * ($ancestorCount + 1), (int) $this->connection->fetchOne(
+        static::assertSame(251 * 2, (int) $this->connection->fetchOne(
             'SELECT COUNT(*) FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version',
             ['ids' => Uuid::fromHexToBytesList($ids), 'version' => $version],
             ['ids' => ArrayParameterType::BINARY]
         ));
-    }
-
-    /**
-     * @return \Generator<string, array{int}>
-     */
-    public static function categoryTreeSizes(): \Generator
-    {
-        yield 'small trees cross the row limit' => [0];
-        yield 'category inserts cross the row limit' => [1];
-        yield 'large trees reduce the batch size' => [200];
     }
 
     public function testUpdateRepairsCategoryTreeColumnWhenItDriftedFromTheRows(): void

@@ -1,3 +1,4 @@
+import { findLinkedVideo, getLanguageName, getVideoCaptions, isCaptionFile } from 'src/app/service/video-caption.service';
 import template from './sw-media-modal-delete.html.twig';
 import './sw-media-modal-delete.scss';
 
@@ -37,6 +38,7 @@ export default {
             mediaItems: [],
             folders: [],
             notificationId: null,
+            linkedCaptionVideo: null,
         };
     },
 
@@ -72,7 +74,9 @@ export default {
                 return {
                     successOverall: 'global.sw-media-modal-delete.notification.successOverall.message.media',
                     errorOverall: this.$t('global.sw-media-modal-delete.notification.errorOverall.message.media'),
-                    modalTitle: this.$t('global.default.warning'),
+                    modalTitle: this.linkedCaptionVideo
+                        ? this.$t('global.sw-media-modal-delete.captionFile.title')
+                        : this.$t('global.default.warning'),
                     deleteMessage: this.$t(
                         'global.sw-media-modal-delete.deleteMessage.media',
                         {
@@ -113,6 +117,24 @@ export default {
         mediaIds() {
             return this.mediaItems.map((mediaItem) => mediaItem.id);
         },
+
+        captionFileWarning() {
+            if (!this.linkedCaptionVideo) {
+                return null;
+            }
+
+            const { video, caption } = this.linkedCaptionVideo;
+            const isLastCaption = getVideoCaptions(video).length <= 1;
+            const locale = Shopware.Store.get('session').currentLocale ?? 'en-GB';
+
+            return {
+                keypath: isLastCaption
+                    ? 'global.sw-media-modal-delete.captionFile.messageLastCaption'
+                    : 'global.sw-media-modal-delete.captionFile.message',
+                video: `${video.fileName}.${video.fileExtension}`,
+                language: getLanguageName(caption.language, locale),
+            };
+        },
     },
 
     created() {
@@ -134,6 +156,22 @@ export default {
                 path: 'mediaIds',
                 scope: this,
             });
+
+            this.loadLinkedCaptionVideo();
+        },
+
+        async loadLinkedCaptionVideo() {
+            if (this.mediaItems.length !== 1 || !isCaptionFile(this.mediaItems[0])) {
+                return;
+            }
+
+            try {
+                this.linkedCaptionVideo = await findLinkedVideo(this.mediaItems[0].id);
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('global.sw-media-modal-delete.captionFile.loadError'),
+                });
+            }
         },
 
         closeDeleteModal(originalDomEvent) {

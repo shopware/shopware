@@ -24,7 +24,8 @@ use Shopware\Core\Framework\Log\Package;
  *
  * An entity the query names, such as "products" or "shipping methods", matches a tool that takes any entity as a
  * parameter, see {@see ToolSearchEntities}. It does not add to the score of such a tool: the other words of the
- * query, such as "count" or "delete", decide which of these tools fits. Filler words such as "the", "a" or "of" are
+ * query, such as "count" or "delete", decide which of these tools fits. A field of that entity, such as "price" in
+ * "average price of a product", matches such a tool the same way, when the word matches nothing else. Filler words such as "the", "a" or "of" are
  * ignored, and "how many" and "number of" read as "count". On an equal score, read-only tools come first.
  */
 #[Package('framework')]
@@ -76,10 +77,11 @@ class ToolSearch
         $queryLower = mb_strtolower($query);
         $words = $this->queryWords($queryLower);
         $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $entities);
+        $queryFields = $entities === null ? [] : $this->recognizeFields($words, $queryEntities, $entities);
 
         $results = [];
         foreach ($tools as $tool) {
-            [$score, $matchedIn, $entity] = $this->scoreTool($tool, $queryLower, $words, $queryEntities, $entities);
+            [$score, $matchedIn, $entity] = $this->scoreTool($tool, $queryLower, $words, $queryEntities, $queryFields, $entities);
             if ($score <= self::MIN_SCORE) {
                 continue;
             }
@@ -97,10 +99,11 @@ class ToolSearch
     /**
      * @param list<string> $words
      * @param array<int, string> $queryEntities word position => entity name
+     * @param array<int, string> $queryFields word position => name of the entity the word is a field of
      *
      * @return array{float, list<string>, ?string}
      */
-    private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, ?ToolSearchEntities $entities): array
+    private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, array $queryFields, ?ToolSearchEntities $entities): array
     {
         $nameLower = mb_strtolower($tool->name);
         $nameWords = $this->words($tool->name, splitCamelCase: true);
@@ -144,6 +147,14 @@ class ToolSearch
             }
 
             if ($match === null) {
+                // A field of the entity, such as "price" of a product, matches the tool that runs on the entity, but
+                // does not rank it either.
+                $fieldEntity = $queryFields[$position] ?? null;
+                if ($fieldEntity !== null && $entities?->allows($tool->name, $fieldEntity)) {
+                    $matches[] = 'field';
+                    ++$matchedWords;
+                }
+
                 continue;
             }
 
@@ -318,6 +329,66 @@ class ToolSearch
         }
 
         return $entities;
+    }
+
+    /**
+     * The longest runs of the other query words that name a field of an entity of the query, such as "price" or
+     * "product number" for `productNumber`.
+     *
+     * @param list<string> $words
+     * @param array<int, string> $queryEntities word position => entity name
+     *
+     * @return array<int, string> word position => name of the entity the word is a field of
+     */
+    private function recognizeFields(array $words, array $queryEntities, ToolSearchEntities $known): array
+    {
+        $fieldsByEntity = [];
+        foreach (array_unique($queryEntities) as $entity) {
+            foreach ($known->fields($entity) as $field) {
+                $fieldsByEntity[$entity][implode(' ', $this->words($field, splitCamelCase: true))] = true;
+            }
+        }
+
+        $fields = [];
+        $count = \count($words);
+
+        for ($start = 0; $start < $count; ++$start) {
+            for ($length = min(3, $count - $start); $length > 0; --$length) {
+                $run = \array_slice($words, $start, $length, true);
+                if (array_intersect_key($run, $queryEntities) !== []) {
+                    continue;
+                }
+
+                $entity = $this->entityWithField($fieldsByEntity, implode(' ', $run));
+                if ($entity === null) {
+                    continue;
+                }
+
+                foreach (array_keys($run) as $position) {
+                    $fields[$position] = $entity;
+                }
+
+                $start += $length - 1;
+
+                break;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @param array<string, array<string, true>> $fieldsByEntity
+     */
+    private function entityWithField(array $fieldsByEntity, string $field): ?string
+    {
+        foreach ($fieldsByEntity as $entity => $fields) {
+            if (isset($fields[$field])) {
+                return $entity;
+            }
+        }
+
+        return null;
     }
 
     /**

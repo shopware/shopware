@@ -16,7 +16,7 @@ class ToolSearchEntitiesTest extends TestCase
 {
     public function testExistsAsksTheEntityLookup(): void
     {
-        $entities = new ToolSearchEntities(static fn (string $entity): bool => $entity === 'product', [], static fn (): bool => true);
+        $entities = new ToolSearchEntities(static fn (string $entity): bool => $entity === 'product', [], static fn (): bool => true, static fn (): array => []);
 
         static::assertTrue($entities->exists('product'));
         static::assertFalse($entities->exists('country'));
@@ -33,6 +33,7 @@ class ToolSearchEntitiesTest extends TestCase
 
                 return $privilege === 'product:update';
             },
+            static fn (): array => [],
         );
 
         static::assertTrue($entities->allows('acme-entity-upsert', 'product'));
@@ -42,8 +43,21 @@ class ToolSearchEntitiesTest extends TestCase
 
     public function testDoesNotAllowAToolWithoutEntityParameter(): void
     {
-        $entities = new ToolSearchEntities(static fn (): bool => true, [], static fn (): bool => true);
+        $entities = new ToolSearchEntities(static fn (): bool => true, [], static fn (): bool => true, static fn (): array => []);
 
         static::assertFalse($entities->allows('acme-report', 'product'));
+    }
+
+    public function testFieldsAsksTheFieldLookup(): void
+    {
+        $entities = new ToolSearchEntities(
+            static fn (): bool => true,
+            [],
+            static fn (): bool => true,
+            static fn (string $entity): array => $entity === 'product' ? ['price', 'productNumber'] : [],
+        );
+
+        static::assertSame(['price', 'productNumber'], $entities->fields('product'));
+        static::assertSame([], $entities->fields('order'));
     }
 }

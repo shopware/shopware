@@ -251,6 +251,38 @@ class ToolSearchTest extends TestCase
         static::assertSame($withEntity[0]->score, $withLongerEntity[0]->score);
     }
 
+    public function testMatchesAFieldOfTheEntityWithoutScore(): void
+    {
+        $search = new ToolSearch();
+
+        $withField = $search->search(self::catalogue(), 'average price of a product', 10, self::entities());
+        $withoutField = $search->search(self::catalogue(), 'average weight of a product', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $withField[0]->tool->name);
+        static::assertContains('field', $withField[0]->matchedIn);
+        // Only the all-words bonus differs: "weight" is no field of the catalogue's product.
+        static::assertSame('shopware-entity-aggregate', $withoutField[0]->tool->name);
+        static::assertNotContains('field', $withoutField[0]->matchedIn);
+        static::assertGreaterThan($withoutField[0]->score, $withField[0]->score);
+    }
+
+    public function testMatchesAFieldOfSeveralWords(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'average purchase unit of products', 10, self::entities());
+
+        static::assertSame('shopware-entity-aggregate', $results[0]->tool->name);
+        static::assertContains('field', $results[0]->matchedIn);
+    }
+
+    public function testMatchesNoFieldWithoutTheEntityInTheQuery(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'average price', 10, self::entities());
+
+        foreach ($results as $result) {
+            static::assertNotContains('field', $result->matchedIn);
+        }
+    }
+
     public function testIgnoresTheEntityWhenTheCallerMayNotUseTheTool(): void
     {
         $entities = self::entities(static fn (string $privilege): bool => !str_starts_with($privilege, 'product:'));
@@ -334,6 +366,7 @@ class ToolSearchTest extends TestCase
                 'shopware-entity-search' => ['read'],
             ],
             $isAllowed ?? static fn (string $privilege): bool => true,
+            static fn (string $entity): array => $entity === 'product' ? ['price', 'purchaseUnit', 'stock'] : [],
         );
     }
 

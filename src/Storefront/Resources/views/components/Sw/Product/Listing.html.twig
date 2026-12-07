@@ -19,12 +19,16 @@
     base: 'sw-product-listing',
 }) %}
 
+{% set elementId = attributes.all()['data-element-id'] ?? null %}
+
 {# elementId prunes the content render to this element only; path() folds it into the base-path-safe URL. #}
+{# The controls of the listing carry its elementId, so the listing only reacts to its own controls. #}
 {% set listingOptions = {
     contentUrl: path('frontend.content.layout', {
         path: 'category/' ~ shopware.navigation.id,
-        elementId: attributes.all()['data-element-id'] ?? null,
+        elementId: elementId,
     }),
+    elementId: elementId,
 } %}
 
 {% set attributeDefaults = {
@@ -66,11 +70,11 @@
                 </span>
 
                 {% if showSorting and availableSortings and availableSortings.elements and availableSortings.elements|length > 0 %}
-                    <twig:Sw:Product:Sorting :currentSorting="currentSorting" :sortings="availableSortings.elements" />
+                    <twig:Sw:Product:Sorting :currentSorting="currentSorting" :sortings="availableSortings.elements" :elementId="elementId" />
                 {% endif %}
 
                 {% if showLayoutSwitch %}
-                    <twig:Sw:Product:LayoutSwitch :horizontal="listingLayout == 'horizontal'" />
+                    <twig:Sw:Product:LayoutSwitch :horizontal="listingLayout == 'horizontal'" :elementId="elementId" />
                 {% endif %}
             </div>
         </twig:Sw:Grid:Container>
@@ -110,6 +114,7 @@
                     :total="listing.total"
                     :limit="listing.limit"
                     :scope="listing.entity"
+                    :elementId="elementId"
                 />
             </twig:Sw:Grid:Container>
         </twig:Slot>

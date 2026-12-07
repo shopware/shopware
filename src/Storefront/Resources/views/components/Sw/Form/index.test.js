@@ -523,6 +523,22 @@ describe('Sw:Form', () => {
         expect(el.querySelector('button').getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('stops the submission when an interceptor cancels it, and stays ready for the next one', async () => {
+        const { el } = createForm(`${field('title')}<button type="submit">Save</button>`, { ajax: true });
+
+        Shopware.emitInterception.mockImplementationOnce((_event, payload) => ({ ...payload, cancel: true }));
+
+        const notPrevented = submit(el);
+
+        expect(notPrevented).toBe(false);
+        expect(window.fetch).not.toHaveBeenCalled();
+        expect(el.querySelector('button').hasAttribute('aria-disabled')).toBe(false);
+
+        submit(el);
+
+        await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+    });
+
     it('aborts the submission and cleans up when a pre-submit task rejects', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -563,7 +579,7 @@ describe('Sw:Form', () => {
 
         submit(el);
 
-        expect(payloads['Form:PreSubmit']).toEqual({ form: el, tasks: [] });
+        expect(payloads['Form:PreSubmit']).toEqual({ form: el, tasks: [], cancel: false });
         expect(payloads['Form:BeforeRequest']).toEqual(expect.objectContaining({
             action: '/some-path',
             method: 'post',

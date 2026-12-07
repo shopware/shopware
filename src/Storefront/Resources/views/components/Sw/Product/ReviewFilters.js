@@ -1,17 +1,28 @@
 export default class ProductReviewFilters extends ShopwareComponent {
+
+    static options = {
+        productId: null,
+    };
+
     init() {
         this.onChange = this.onChange.bind(this);
         this.controls = this.el.querySelectorAll('.js-reviews-sort, .js-reviews-language-toggle');
         this.controls.forEach((el) => el.addEventListener('change', this.onChange));
 
         // A submitted review resets the list to the unfiltered default, so keep these controls in sync.
-        this.onReviewSubmitted = this.reset.bind(this);
+        this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
         window.Shopware.on('ReviewForm:Submitted', this.onReviewSubmitted);
     }
 
     destroy() {
         this.controls.forEach((el) => el.removeEventListener('change', this.onChange));
         window.Shopware.off('ReviewForm:Submitted', this.onReviewSubmitted);
+    }
+
+    handleReviewSubmitted({ productId }) {
+        if (productId && productId === this.options.productId) {
+            this.reset();
+        }
     }
 
     reset() {
@@ -40,6 +51,6 @@ export default class ProductReviewFilters extends ShopwareComponent {
         }
 
         // The Sw:Product:Reviews element on the page listens and reloads its list; the filters render none.
-        window.Shopware.emit('ReviewFilters:Change', params);
+        window.Shopware.emit('ReviewFilters:Change', { productId: this.options.productId, params });
     }
 }

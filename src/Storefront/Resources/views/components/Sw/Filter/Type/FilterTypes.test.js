@@ -95,4 +95,17 @@ describe('Sw:Filter:Type', () => {
             expect(Shopware.off).toHaveBeenCalledWith(eventName, callback);
         });
     });
+
+    it('reports a search in the options of a multi-select filter together with the filter', () => {
+        const { component, el } = createFilter('MultiSelectFilter');
+        const search = el.querySelector('.sw-multi-select-filter__search');
+
+        search.value = 'ac';
+        search.dispatchEvent(new Event('input'));
+
+        expect(Shopware.emitInterception).toHaveBeenCalledWith('MultiSelectFilter:PreSearch', { paramName: 'manufacturer', searchTerm: 'ac' });
+        expect(Shopware.emit).toHaveBeenCalledWith('MultiSelectFilter:Search', { paramName: 'manufacturer', searchTerm: 'ac' });
+
+        component.destroy();
+    });
 });

@@ -92,6 +92,7 @@ describe('Sw:Product:BuyButton', () => {
             form: document.getElementById('product-buy-form-1'),
             requestUrl: '/checkout/line-item/add',
             cancel: false,
+            tasks: [],
         }));
         component.destroy();
     });
@@ -103,8 +104,79 @@ describe('Sw:Product:BuyButton', () => {
 
         submit();
 
-        expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything(), expect.anything());
+        expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything());
         expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
+        component.destroy();
+    });
+
+    it('reports the submit together with the product and its request', () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const formData = new FormData();
+        Shopware.serializeForm.mockReturnValueOnce(formData);
+
+        submit();
+
+        expect(Shopware.emit).toHaveBeenCalledWith('BuyButton:Submit', {
+            productId: '1',
+            form: document.getElementById('product-buy-form-1'),
+            requestUrl: '/checkout/line-item/add',
+            formData,
+        });
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledWith('OffCanvasCart', 'openOffCanvas', '/checkout/line-item/add', formData);
+        component.destroy();
+    });
+
+    it('waits for the pre-submit tasks and sends what they changed', async () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const formData = new FormData();
+        Shopware.serializeForm.mockReturnValueOnce(formData);
+        let finishTask;
+        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => {
+            payload.tasks.push(new Promise((resolve) => {
+                finishTask = resolve;
+            }).then(() => {
+                payload.formData.set('configurationId', 'c1');
+            }));
+
+            return payload;
+        });
+
+        submit();
+        // A second click while the tasks run must not add the product twice.
+        submit();
+        await Promise.resolve();
+
+        expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
+
+        finishTask();
+
+        await vi.waitFor(() => expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce());
+        expect(formData.get('configurationId')).toBe('c1');
+        expect(Shopware.emitInterception).toHaveBeenCalledOnce();
+        component.destroy();
+    });
+
+    it('does not add the product when a pre-submit task fails', async () => {
+        document.body.innerHTML = formMarkup;
+        const component = createComponent();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        Shopware.emitInterception.mockImplementationOnce((_eventName, payload) => {
+            payload.tasks.push(Promise.reject(new Error('configuration invalid')));
+
+            return payload;
+        });
+
+        submit();
+
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+        expect(Shopware.emit).not.toHaveBeenCalledWith('BuyButton:Submit', expect.anything());
+        expect(window.PluginManager.callPluginMethod).not.toHaveBeenCalled();
+
+        submit();
+
+        expect(window.PluginManager.callPluginMethod).toHaveBeenCalledOnce();
         component.destroy();
     });
 

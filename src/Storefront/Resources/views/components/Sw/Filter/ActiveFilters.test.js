@@ -48,6 +48,18 @@ describe('Sw:Filter:ActiveFilters', () => {
         component.destroy();
     });
 
+    it('reports resetting all filters with an object payload', () => {
+        const { component, el } = createActiveFilters();
+        listener('Filter:Init')({ paramName: 'shipping-free', value: true, label: 'Free shipping' });
+
+        el.querySelector('.sw-active-filters__btn-reset-all').click();
+
+        expect(Shopware.emit).toHaveBeenCalledWith('Filter:Remove', { paramName: 'shipping-free', option: undefined });
+        expect(Shopware.emit).toHaveBeenCalledWith('Filter:ResetAll', {});
+
+        component.destroy();
+    });
+
     it('stops listening to the bus and the reset button when destroyed', () => {
         const { component, el } = createActiveFilters();
         const onFilterChange = listener('Filter:Change');

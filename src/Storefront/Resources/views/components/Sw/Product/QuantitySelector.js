@@ -24,6 +24,9 @@ export default class ProductQuantitySelector extends ShopwareComponent {
             this.decreaseButton?.addEventListener('click', this.onFirstInteraction, true);
             this.increaseButton?.addEventListener('click', this.onFirstInteraction, true);
         }
+
+        // Elements of the same product learn the starting quantity, which the browser may have restored.
+        this.emitChange({ queued: true });
     }
 
     destroy() {
@@ -69,14 +72,21 @@ export default class ProductQuantitySelector extends ShopwareComponent {
         this.emitChange();
     }
 
-    emitChange() {
+    emitChange({ queued = false } = {}) {
         const quantity = Number.parseFloat(this.input?.value ?? '');
 
         if (Number.isNaN(quantity)) {
             return;
         }
 
-        Shopware.emit('QuantitySelector:Change', { productId: this.options.productId, quantity });
+        const payload = { productId: this.options.productId, quantity };
+
+        if (queued) {
+            Shopware.emitQueued('QuantitySelector:Change', payload);
+            return;
+        }
+
+        Shopware.emit('QuantitySelector:Change', payload);
     }
 
     updateUnit() {

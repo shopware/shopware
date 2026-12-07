@@ -1,7 +1,15 @@
+/**
+ * Reloads the listing when its filters, sorting, layout or page change.
+ *
+ * The sorting, the layout switch and the pagination are rendered by the listing and carry its element id,
+ * so a listing only reacts to its own controls. Filters are page-wide: the filter panel is a separate element,
+ * and every listing of the page shows the same product listing.
+ */
 export default class ProductListing extends ShopwareComponent {
 
     static options = {
         contentUrl: null,
+        elementId: null,
         pageParamName: 'p',
         sortingParamName: 'order',
     };
@@ -10,38 +18,7 @@ export default class ProductListing extends ShopwareComponent {
         this.activeParams = {};
 
         this.domParser = new DOMParser();
-
-        // Create the debounced load function.
-        this.debouncedLoad = this.debounce(async () => {
-            this.el.classList.add('is--loading');
-
-            // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
-            const url = new URL(this.options.contentUrl, window.location.origin);
-            const params = new URLSearchParams(this.activeParams);
-            params.forEach((value, key) => url.searchParams.set(key, value));
-
-            const response = await fetch(url);
-            const html = await response.text();
-            if (params.toString() !== new URLSearchParams(this.activeParams).toString()) {
-                return;
-            }
-
-            const fresh = this.domParser
-                .parseFromString(html, 'text/html')
-                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
-
-            // Replacing the element re-initializes it; the component system rebinds on the fresh node.
-            if (fresh) {
-                const layoutSwitchFocused = this.el.contains(document.activeElement)
-                    && document.activeElement.matches('.sw-product-layout-switch [data-layout]');
-                this.el.replaceWith(fresh);
-                if (layoutSwitchFocused) {
-                    fresh.querySelector('.sw-product-layout-switch [data-layout].is--active')?.focus();
-                }
-            } else {
-                this.el.classList.remove('is--loading');
-            }
-        }, 200);
+        this.debouncedLoad = this.debounce(this.load.bind(this), 200);
 
         this.onFilterChange = this.handleFilterChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
@@ -59,6 +36,13 @@ export default class ProductListing extends ShopwareComponent {
         Shopware.on('LayoutSwitch:Change', this.onLayoutChange);
         Shopware.on('FilterSorting:Change', this.onSortingChange);
         Shopware.on('Filter:Remove', this.onFilterRemove);
+    }
+
+    /**
+     * Without the content system, a listing and its controls both have no element id.
+     */
+    isOwnControl(elementId) {
+        return (elementId ?? null) === (this.options.elementId ?? null);
     }
 
     handleFilterChange({ paramName, value, activeOptions, removedOptions }) {
@@ -129,19 +113,31 @@ export default class ProductListing extends ShopwareComponent {
         this.loadListing();
     }
 
-    handlePageChange(page) {
+    handlePageChange({ elementId, page }) {
+        if (!this.isOwnControl(elementId)) {
+            return;
+        }
+
         this.activeParams[this.options.pageParamName] = page;
         this.updateHistory();
         this.loadListing();
     }
 
-    handleLayoutChange(name, layout) {
-        this.activeParams[name] = layout;
+    handleLayoutChange({ elementId, paramName, layout }) {
+        if (!this.isOwnControl(elementId)) {
+            return;
+        }
+
+        this.activeParams[paramName] = layout;
         this.updateHistory();
         this.loadListing();
     }
 
-    handleSortingChange(sorting) {
+    handleSortingChange({ elementId, sorting }) {
+        if (!this.isOwnControl(elementId)) {
+            return;
+        }
+
         this.activeParams[this.options.sortingParamName] = sorting;
         this.updateHistory();
         this.loadListing();
@@ -162,6 +158,68 @@ export default class ProductListing extends ShopwareComponent {
 
     loadListing() {
         this.debouncedLoad();
+    }
+
+    /**
+     * `Listing:PreLoad` interceptors can add request parameters, finish work through `tasks`,
+     * or take over with `cancel`. The parameters they add are not written to the browser history.
+     */
+    async load() {
+        const elementId = this.options.elementId;
+        const requestedState = new URLSearchParams(this.activeParams).toString();
+        const data = Shopware.emitInterception('Listing:PreLoad', {
+            elementId,
+            params: { ...this.activeParams },
+            cancel: false,
+            tasks: [],
+        });
+
+        if (data.cancel) {
+            return;
+        }
+
+        this.el.classList.add('is--loading');
+
+        try {
+            if (data.tasks.length > 0) {
+                await Promise.all(data.tasks);
+            }
+
+            // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
+            const url = new URL(this.options.contentUrl, window.location.origin);
+            new URLSearchParams(data.params).forEach((value, key) => url.searchParams.set(key, value));
+
+            const response = await fetch(url);
+            const html = await response.text();
+
+            // A newer state was requested meanwhile, and its own load replaces the listing.
+            if (requestedState !== new URLSearchParams(this.activeParams).toString()) {
+                return;
+            }
+
+            const fresh = this.domParser
+                .parseFromString(html, 'text/html')
+                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+
+            if (!fresh) {
+                this.el.classList.remove('is--loading');
+                return;
+            }
+
+            // Replacing the element re-initializes it; the component system rebinds on the fresh node.
+            const layoutSwitchFocused = this.el.contains(document.activeElement)
+                && document.activeElement.matches('.sw-product-layout-switch [data-layout]');
+            this.el.replaceWith(fresh);
+            if (layoutSwitchFocused) {
+                fresh.querySelector('.sw-product-layout-switch [data-layout].is--active')?.focus();
+            }
+
+            Shopware.emit('Listing:Loaded', { elementId, el: fresh, params: data.params });
+        } catch (error) {
+            console.error('[Sw:Product:Listing]: Loading the listing failed.', error);
+
+            this.el.classList.remove('is--loading');
+        }
     }
 
     destroy() {

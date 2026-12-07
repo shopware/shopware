@@ -9,8 +9,8 @@ const BUTTON_LOADER_CLASS = 'is-loading-indicator-inner';
  * Owns the form submission lifecycle and is the only `submit` listener on the form.
  *
  * `Form:PreSubmit` interceptors can push promises onto `payload.tasks` to finish work such as a
- * captcha token or another request before the form is serialized. `Form:BeforeRequest` alters the
- * request itself and therefore only fires on the AJAX path.
+ * captcha token or another request before the form is serialized, or stop the submission with
+ * `payload.cancel`. `Form:BeforeRequest` alters the request itself and therefore only fires on the AJAX path.
  */
 export default class Form extends ShopwareComponent {
 
@@ -179,7 +179,13 @@ export default class Form extends ShopwareComponent {
             return;
         }
 
-        const { tasks } = this.intercept('Form:PreSubmit', { form: this.el, tasks: [] });
+        const { tasks, cancel } = this.intercept('Form:PreSubmit', { form: this.el, tasks: [], cancel: false });
+
+        if (cancel) {
+            event.preventDefault();
+            return;
+        }
+
         const preSubmitTasks = Array.isArray(tasks) ? tasks : [];
 
         this.isSubmitting = true;

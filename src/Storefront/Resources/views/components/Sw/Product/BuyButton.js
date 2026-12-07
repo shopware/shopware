@@ -28,6 +28,7 @@ export default class BuyButton extends ShopwareComponent {
         }
 
         this.disabled = false;
+        this.isSubmitting = false;
 
         this.onFormSubmit = this.onFormSubmit.bind(this);
         this.el.addEventListener('submit', this.onFormSubmit);
@@ -38,30 +39,57 @@ export default class BuyButton extends ShopwareComponent {
         Shopware.on('BuyButton:Enable', this.onEnable);
     }
 
+    /**
+     * `BuyButton:PreSubmit` interceptors can change the request, stop it with `cancel`,
+     * or push promises onto `tasks` to finish work before the product is added.
+     */
     onFormSubmit(event) {
         event.preventDefault();
 
-        if (this.disabled) {
+        if (this.disabled || this.isSubmitting) {
             return;
         }
 
-        let requestUrl = this.el.getAttribute('action');
-        let formData = Shopware.serializeForm(this.el);
-        let cancel = false;
-
-        ({ requestUrl, formData, cancel } = Shopware.emitInterception('BuyButton:PreSubmit', {
+        const data = Shopware.emitInterception('BuyButton:PreSubmit', {
             productId: this.options.productId,
             form: this.el,
-            requestUrl,
-            formData,
-            cancel,
-        }));
+            requestUrl: this.el.getAttribute('action'),
+            formData: Shopware.serializeForm(this.el),
+            cancel: false,
+            tasks: [],
+        });
 
-        if (cancel) {
+        if (data.cancel) {
             return;
         }
 
-        Shopware.emit('BuyButton:Submit', requestUrl, formData);
+        if (data.tasks.length === 0) {
+            this.submit(data);
+            return;
+        }
+
+        void this.submitAfterTasks(data);
+    }
+
+    async submitAfterTasks(data) {
+        this.isSubmitting = true;
+
+        try {
+            await Promise.all(data.tasks);
+
+            this.submit(data);
+        } catch (error) {
+            console.error('[Sw:Product:BuyButton]: A pre-submit task failed, the product was not added.', error);
+        } finally {
+            this.isSubmitting = false;
+        }
+    }
+
+    /**
+     * Reads the request from the payload, because tasks may still have changed it.
+     */
+    submit({ productId, form, requestUrl, formData }) {
+        Shopware.emit('BuyButton:Submit', { productId, form, requestUrl, formData });
 
         window.PluginManager.callPluginMethod('OffCanvasCart', 'openOffCanvas', requestUrl, formData);
     }

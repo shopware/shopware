@@ -8,20 +8,24 @@
     total = null,
     limit = null,
     scope = null,
+    elementId = null,
     pageParameter = 'p',
     searchQuery = '',
     useHref = false,
 %}
 
+{# The element rendering the pagination, so only that element reacts to its page changes. #}
 {% set paginationOptions = {
     useHref: useHref,
+    elementId: elementId,
+    scope: scope,
 } %}
 
 {% set attributeDefaults = {
     class: 'sw-pagination sw-pagination__' ~ scope,
     'aria-label': ('general.pagination.title'|trans|striptags),
     'data-component': 'Sw:Content:Pagination',
-    'data-pagination-options': paginationOptions|json_encode
+    'data-component-options': paginationOptions|json_encode
 } %}
 
 {% set totalPages = totalPages ?? (total / (limit ?: 1))|round(0, 'ceil') %}

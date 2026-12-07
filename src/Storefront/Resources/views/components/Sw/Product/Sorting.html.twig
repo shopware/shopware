@@ -6,14 +6,17 @@
     label = 'general.sortingLabel'|trans|striptags,
     name = 'sorting',
     currentSorting = null,
-    sortings = []
+    sortings = [],
+    elementId = null,
 %}
 
+{# The listing rendering the sorting, so only that listing reacts to it. #}
 {% set attributeDefaults = {
     class: 'sw-product-sorting form-select',
     name: name,
     'aria-label': label,
     'data-component': 'Sw:Product:Sorting',
+    'data-component-options': { elementId: elementId }|json_encode,
 } %}
 
 <select {{ attributes.defaults(attributeDefaults) }}>

@@ -27,7 +27,7 @@ export default class ActiveFilters extends ShopwareComponent {
             Shopware.emit(`Filter:Remove:${filter.paramName}`, eventData);
         });
 
-        Shopware.emit('Filter:ResetAll');
+        Shopware.emit('Filter:ResetAll', {});
         this.updateResetAllButton();
     }
 

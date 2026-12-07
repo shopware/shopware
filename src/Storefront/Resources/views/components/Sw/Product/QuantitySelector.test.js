@@ -107,6 +107,18 @@ describe('Sw:Product:QuantitySelector', () => {
         component.destroy();
     });
 
+    it('reports the starting quantity of its product after initialization', () => {
+        // The browser may restore a changed quantity when the page is reloaded.
+        const { element } = createSelector({ value: 3 });
+        const component = createComponent(element, { productId: 'product-1' });
+
+        expect(Shopware.emitQueued.mock.calls).toEqual([
+            ['QuantitySelector:Change', { productId: 'product-1', quantity: 3 }],
+        ]);
+        expect(Shopware.emit).not.toHaveBeenCalled();
+        component.destroy();
+    });
+
     it('does not emit a change for an empty quantity', () => {
         const { element, input } = createSelector();
         const component = createComponent(element, { productId: 'product-1' });

@@ -33,9 +33,10 @@ export default class MultiSelectFilter extends ShopwareComponent {
     }
 
     handleSearchInput(event) {
+        const paramName = this.paramName;
         let searchTerm = event.target.value;
 
-        ({ searchTerm } = Shopware.emitInterception('MultiSelectFilter:PreSearch', { searchTerm }));
+        ({ searchTerm } = Shopware.emitInterception('MultiSelectFilter:PreSearch', { paramName, searchTerm }));
 
         if (searchTerm.length === 0) {
             this.options.forEach(option => {
@@ -53,7 +54,7 @@ export default class MultiSelectFilter extends ShopwareComponent {
             }
         });
 
-        Shopware.emit('MultiSelectFilter:Search', searchTerm);
+        Shopware.emit('MultiSelectFilter:Search', { paramName, searchTerm });
     }
 
     handleOptionChange(event) {

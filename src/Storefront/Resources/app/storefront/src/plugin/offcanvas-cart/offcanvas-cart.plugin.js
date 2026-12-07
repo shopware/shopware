@@ -56,7 +56,15 @@ export default class OffCanvasCartPlugin extends Plugin {
      * @param {function|null} callback
      */
     openOffCanvas(url, data, callback) {
-        AjaxOffCanvas.open(url, data, this._onOffCanvasOpened.bind(this, callback), this.options.offcanvasPosition, true);
+        const onOpened = this._onOffCanvasOpened.bind(this, callback);
+
+        // Opening with data changes the cart, for example by adding a product.
+        const onResponse = data ? (response) => {
+            onOpened(response);
+            this._emitCartChange();
+        } : onOpened;
+
+        AjaxOffCanvas.open(url, data, onResponse, this.options.offcanvasPosition, true);
         AjaxOffCanvas.setAdditionalClassName(this.options.additionalOffcanvasClass);
     }
 
@@ -235,6 +243,7 @@ export default class OffCanvasCartPlugin extends Plugin {
             })
             .then(response => response.text())
             .then(response => cb(response))
+            .then(() => this._emitCartChange())
             .catch((error) => {
                 // A failed mutation must not block later edits in the queue.
                 ElementLoadingIndicatorUtil.remove(container);
@@ -307,6 +316,15 @@ export default class OffCanvasCartPlugin extends Plugin {
         CartWidgetPluginInstances.forEach(instance => instance.fetch());
 
         this.$emitter.publish('fetchCartWidgets');
+    }
+
+    /**
+     * Tells the components of the page, such as the cart widget, that the cart changed.
+     *
+     * @private
+     */
+    _emitCartChange() {
+        window.Shopware?.emit('Cart:Change', {});
     }
 
     /**

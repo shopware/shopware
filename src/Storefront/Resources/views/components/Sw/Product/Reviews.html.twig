@@ -18,11 +18,16 @@
 {% set maxPoints = matrix ? matrix.maxPoints : 5 %}
 {% set totalPages = (productReviewCount / reviewsPerPage)|round(0, 'ceil') %}
 
+{% set elementId = attributes.all()['data-element-id'] ?? null %}
+
+{# The review filters and the review form of the same product, and the own pagination, reach the list through events. #}
 {% set reviewsOptions = {
     contentUrl: reviews ? path('frontend.content.layout', {
         path: 'product/' ~ (reviews.parentId ?: reviews.productId),
-        elementId: attributes.all()['data-element-id'] ?? null,
+        elementId: elementId,
     }) : null,
+    productId: reviews ? reviews.productId : null,
+    elementId: elementId,
 } %}
 
 {% set attributeDefaults = {
@@ -65,6 +70,7 @@
                                         :total="productReviewCount"
                                         :limit="reviewsPerPage"
                                         scope="reviews"
+                                        :elementId="elementId"
                                     />
                                 </twig:Slot>
                             {% endif %}

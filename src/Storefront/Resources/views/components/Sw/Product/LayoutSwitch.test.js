@@ -12,7 +12,7 @@ function createLayoutSwitch() {
     el.innerHTML = '<button data-layout="horizontal"></button><button data-layout="default"></button>';
 
     // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const component = new LayoutSwitch(el);
+    const component = new LayoutSwitch(el, { elementId: 'listing' });
     component.init();
 
     return { component, horizontalButton: el.querySelector('[data-layout="horizontal"]') };
@@ -35,7 +35,7 @@ function createProductListing() {
     document.body.append(el);
 
     // The `ShopwareComponent` test double does not call `init()` from its constructor.
-    const listing = new ProductListing(el, { contentUrl: '/content/category/test?elementId=listing' });
+    const listing = new ProductListing(el, { contentUrl: '/content/category/test?elementId=listing', elementId: 'listing' });
     listing.init();
 
     return listing;
@@ -65,14 +65,27 @@ describe('Sw:Product:LayoutSwitch', () => {
         expect(LayoutSwitch.options.paramName).toBe(LISTING_LAYOUT_PARAM);
     });
 
-    it('emits the listingLayout parameter name together with the clicked layout', () => {
+    it('emits the listingLayout parameter name together with the clicked layout and its listing', () => {
         const { component, horizontalButton } = createLayoutSwitch();
 
         horizontalButton.click();
 
-        expect(Shopware.emit).toHaveBeenCalledWith('LayoutSwitch:Change', LISTING_LAYOUT_PARAM, 'horizontal');
+        expect(Shopware.emit).toHaveBeenCalledWith('LayoutSwitch:Change', {
+            elementId: 'listing',
+            paramName: LISTING_LAYOUT_PARAM,
+            layout: 'horizontal',
+        });
         expect(horizontalButton.getAttribute('aria-pressed')).toBe('true');
         expect(component.el.querySelector('[data-layout="default"]').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('stops reacting to clicks when destroyed', () => {
+        const { component, horizontalButton } = createLayoutSwitch();
+
+        component.destroy();
+        horizontalButton.click();
+
+        expect(Shopware.emit).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -97,7 +110,7 @@ describe('Sw:Product:LayoutSwitch', () => {
         const listing = createProductListing();
         listing.el.querySelector(`[data-layout="${layout}"]`).focus();
 
-        listing.handleLayoutChange(LayoutSwitch.options.paramName, layout);
+        listing.handleLayoutChange({ elementId: 'listing', paramName: LayoutSwitch.options.paramName, layout });
 
         const expectedParams = { layout: 'legacy', order: 'name-asc', p: '2', listingLayout: layout };
         expect(pushState).toHaveBeenCalledOnce();

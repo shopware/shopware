@@ -2,11 +2,16 @@
 {# @sw-package framework #}
 {# @internal #}
 
-{% props horizontal = false %}
+{% props
+    horizontal = false,
+    elementId = null,
+%}
 
+{# The listing rendering the layout switch, so only that listing reacts to it. #}
 {% set attributeDefaults = {
     class: 'sw-product-layout-switch btn-group',
     'data-component': 'Sw:Product:LayoutSwitch',
+    'data-component-options': { elementId: elementId }|json_encode,
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>

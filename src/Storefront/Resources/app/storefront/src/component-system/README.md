@@ -252,7 +252,7 @@ export default class MyComponent extends ShopwareComponent {
     doSomething() {
         const message = 'Hello World!';
 
-        window.Shopware.emit('MyComponent:DoSomething', message);
+        window.Shopware.emit('MyComponent:DoSomething', { message });
     }
 }
 ```
@@ -265,7 +265,7 @@ Other components can then subscribe to this event to react on that.
 export default class SomeOtherComponent extends ShopwareComponent {
 
     init() {
-        window.Shopware.on('MyComponent:DoSomething', (message) => {
+        window.Shopware.on('MyComponent:DoSomething', ({ message }) => {
             this.el.innerText = message;
         });
     }
@@ -292,25 +292,20 @@ export default class BuyButton extends ShopwareComponent {
     onFormSubmit(event) {
         event.preventDefault();
 
-        let requestUrl = this.el.getAttribute('action');
-        let formData = window.Shopware.serializeForm(this.el);
-        let cancel = false;
-
-        ({ requestUrl, formData, cancel } = window.Shopware.emitInterception('BuyButton:PreSubmit', {
+        const data = window.Shopware.emitInterception('BuyButton:PreSubmit', {
             productId: this.options.productId,
             form: this.el,
-            requestUrl,
-            formData,
-            cancel,
-        }));
+            requestUrl: this.el.getAttribute('action'),
+            formData: window.Shopware.serializeForm(this.el),
+            cancel: false,
+            tasks: [],
+        });
 
-        if (cancel) {
+        if (data.cancel) {
             return;
         }
 
-        window.Shopware.emit('BuyButton:Submit', requestUrl, formData);
-
-        window.PluginManager.callPluginMethod('OffCanvasCart', 'openOffCanvas', requestUrl, formData);
+        // Waits for `data.tasks`, then sends `data.formData` to `data.requestUrl`.
     }
 }
 ```
@@ -332,6 +327,18 @@ Don't forget to return the data again, so the component logic can work with it.
 `BuyButton:PreSubmit` is emitted for every buy button on the page, including those of product cards in a slider.
 Compare `data.productId` to change only the request of one product.
 Set `data.cancel` to `true` to stop the request, for example to replace the buy action with your own.
+Push a promise onto `data.tasks` to finish asynchronous work before the product is added.
+The request is read from `data` after the tasks, so a task can still change it.
+
+```javascript
+window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
+    data.tasks.push(saveConfiguration().then((configurationId) => {
+        data.formData.set('configurationId', configurationId);
+    }));
+
+    return data;
+});
+```
 
 Remove an interceptor with `removeInterceptor()` when your component is destroyed, just like a listener registered with `on()`.
 
@@ -370,6 +377,24 @@ window.Shopware.intercept('BuyButton:PreSubmit', (data) => {
 }, -10);
 ```
 
+### Event Conventions
+
+The events of the core components follow these conventions, and the events of your own components should follow them, too.
+
+- **Payloads are objects.**
+  Pass one object instead of several arguments, so fields can be added without breaking listeners.
+- **Every payload names its source.**
+  Elements of a product carry its `productId`.
+  Controls that an element renders itself, such as the pagination of a product listing, carry the `elementId` of that element.
+  A form carries its `form` element.
+  Listeners compare the source and ignore events of other products and elements.
+- **State that other elements depend on is reported on initialization.**
+  Report it with `emitQueued()`, so the components initialized in the same run receive it, too.
+- **Interceptions before a request or a navigation offer `cancel` and `tasks`.**
+  Set `cancel` to `true` to stop the request, for example to replace it with your own.
+  Push promises onto `tasks` to finish asynchronous work first; a rejected task stops the request.
+  Interceptions that only change a value, such as `Pagination:PreChange`, offer neither.
+
 ### Events of the Product Elements
 
 Elements placed next to each other in a product layout work together through these events.
@@ -377,17 +402,64 @@ Every payload carries the `productId`, so an element only reacts to the product 
 
 | Event | Kind | Payload | Description |
 |-------|------|---------|-------------|
-| `BuyButton:PreSubmit` | interception | `{ productId, form, requestUrl, formData, cancel }` | Emitted before the product is added to the cart. |
-| `BuyButton:Submit` | emitted | `requestUrl, formData` | Emitted when the product is added to the cart. |
+| `BuyButton:PreSubmit` | interception | `{ productId, form, requestUrl, formData, cancel, tasks }` | Emitted before the product is added to the cart. |
+| `BuyButton:Submit` | emitted | `{ productId, form, requestUrl, formData }` | Emitted when the product is added to the cart. |
 | `BuyButton:Disable` | listened to | `{ productId }` | Hides the buy button of the product and ignores its submits. |
 | `BuyButton:Enable` | listened to | `{ productId }` | Shows the buy button of the product again. |
-| `QuantitySelector:Change` | emitted | `{ productId, quantity }` | Emitted when the quantity of the product changes. |
+| `QuantitySelector:Change` | emitted | `{ productId, quantity }` | Emitted when the quantity of the product changes, and queued once on initialization. |
+| `VariantSelection:PreChange` | interception | `{ productId, switched, options, url, cancel, tasks }` | Emitted before the page navigates to the selected variant at `url`. |
+| `VariantSelection:Change` | emitted | `{ productId, switched, options, url }` | Emitted right before the page navigates to the selected variant. |
+| `ReviewFilters:Change` | emitted | `{ productId, params }` | Emitted when the sorting or the language filter of the reviews changes. |
+| `ReviewForm:Submitted` | emitted | `{ productId, form }` | Emitted when the customer saved a review. |
 
 An element that disables the buy button while it initializes should use `emitQueued()`, because the buy button may not be initialized yet.
 
 ```javascript
 window.Shopware.emitQueued('BuyButton:Disable', { productId });
 ```
+
+### Events of the Listing Elements
+
+The product listing, its controls and the filter panel work together through these events.
+The sorting, the layout switch and the pagination carry the `elementId` of the listing that renders them.
+The pagination of the product reviews carries the `elementId` of the reviews element in the same way.
+Filter events are page-wide, because the filter panel is a separate element and all listings of a page show the same products.
+
+| Event | Kind | Payload | Description |
+|-------|------|---------|-------------|
+| `Listing:PreLoad` | interception | `{ elementId, params, cancel, tasks }` | Emitted before the listing loads; added `params` are sent, but not written to the browser history. |
+| `Listing:Loaded` | emitted | `{ elementId, el, params }` | Emitted after the listing replaced its content; `el` is the new listing element. |
+| `Pagination:PreChange` | interception | `{ elementId, scope, page }` | Emitted before the page changes. |
+| `Pagination:Change` | emitted | `{ elementId, scope, page }` | Emitted when a page is selected. |
+| `FilterSorting:Change` | emitted | `{ elementId, sorting }` | Emitted when the sorting of the listing changes. |
+| `LayoutSwitch:Change` | emitted | `{ elementId, paramName, layout }` | Emitted when the layout of the listing changes. |
+| `Filter:Init` | emitted | `{ paramName, value, label }` | Queued on initialization by every filter that is active from the URL. |
+| `Filter:Change` | emitted | `{ paramName, value, label }` | Emitted when a filter changes; multi-select filters add `option`, `activeOptions` and `removedOptions`, range filters add `unit`. |
+| `Filter:Remove` | emitted | `{ paramName, option }` | Emitted when an active filter is removed, also as `Filter:Remove:{paramName}`. |
+| `Filter:ResetAll` | emitted | `{}` | Emitted when all active filters are removed. |
+| `BooleanFilter:PreChange`, `MultiSelectFilter:PreChange`, `RangeFilter:PreChange`, `RatingFilter:PreChange` | interception | Same as `Filter:Change` | Emitted before the filter of that type changes. |
+| `BooleanFilter:Change`, `MultiSelectFilter:Change`, `RangeFilter:Change`, `RatingFilter:Change` | emitted | Same as `Filter:Change` | Emitted together with `Filter:Change`. |
+| `MultiSelectFilter:PreSearch` | interception | `{ paramName, searchTerm }` | Emitted before the options of a multi-select filter are searched. |
+| `MultiSelectFilter:Search` | emitted | `{ paramName, searchTerm }` | Emitted when the options of a multi-select filter were searched. |
+
+### Events of Forms
+
+Every payload carries the `form` element, so a listener only reacts to its own form.
+
+| Event | Kind | Payload | Description |
+|-------|------|---------|-------------|
+| `Form:PreSubmit` | interception | `{ form, tasks, cancel }` | Emitted before the form is serialized and submitted. |
+| `Form:BeforeRequest` | interception | `{ form, action, method, formData }` | Emitted right before the AJAX request is sent. |
+| `Form:Submit` | emitted | `{ form, action, method, formData }` | Emitted when the AJAX request is sent. |
+| `Form:Response` | emitted | `{ form, payload }` or `{ form, html }` | Emitted with the JSON or HTML response of a successful AJAX request. |
+| `Form:Error` | emitted | `{ form, error }` or `{ form, response, payload }` | Emitted when the submission failed. |
+| `Form:ValidationFailed` | emitted | `{ form, invalidFields }` | Emitted when the validation blocked the submission. |
+
+### Cart Events
+
+| Event | Kind | Payload | Description |
+|-------|------|---------|-------------|
+| `Cart:Change` | emitted | `{}` | Emitted after the off-canvas cart changed the cart, for example after a product was added. |
 
 ### Method Calling
 

@@ -113,6 +113,7 @@ blocks
           sw_product_modal_variant_generation_sidebar_tabs_item_options  [until v6.8.0]
           sw_product_modal_variant_generation_sidebar_tabs_item_prices  [until v6.8.0]
           sw_product_modal_variant_generation_sidebar_tabs_item_restrictions  [until v6.8.0]
+    sw_product_modal_variant_generation_upload_info_box
 
 crossings
   v-if  sw_product_modal_variant_generation_sidebar_descriptions_options -> sw_product_modal_variant_generation_sidebar_descriptions_restrictions

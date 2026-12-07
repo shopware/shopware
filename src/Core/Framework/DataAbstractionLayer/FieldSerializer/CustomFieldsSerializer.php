@@ -78,6 +78,7 @@ class CustomFieldsSerializer extends JsonFieldSerializer
             throw DataAbstractionLayerException::invalidSerializerField(CustomFields::class, $field);
         }
 
+        // Performance: empty JSON objects and arrays need neither parsing nor field lookup.
         if ($value === '{}' || $value === '[]') {
             $field->setPropertyMapping([]);
 
@@ -92,6 +93,7 @@ class CustomFieldsSerializer extends JsonFieldSerializer
 
             $field->setPropertyMapping($this->getFields($attributes));
 
+            // Performance: reuse the parsed data instead of decoding the JSON again in parent::decode().
             return $this->decodeJsonData($field, $raw);
         }
 
@@ -100,6 +102,8 @@ class CustomFieldsSerializer extends JsonFieldSerializer
 
     /**
      * @internal
+     *
+     * Reuses decoded JSON for performance, avoiding another encode/decode round trip during hydration.
      *
      * @param array<string, mixed> $value
      *

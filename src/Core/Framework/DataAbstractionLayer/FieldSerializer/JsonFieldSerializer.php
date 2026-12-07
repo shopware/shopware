@@ -70,6 +70,7 @@ class JsonFieldSerializer extends AbstractFieldSerializer
     protected function decodeJsonData(JsonField $field, mixed $raw): mixed
     {
         $decoded = $raw;
+        // Performance: JSON without mapped properties is already fully decoded.
         if ($field->getPropertyMapping() === []) {
             return $raw;
         }
@@ -81,6 +82,8 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             }
             $embedded->compile($this->definitionRegistry);
             $serializer = $embedded->getSerializer();
+            // Performance: the outer JSON decode already produced this nested value.
+            // Without a property mapping, the standard JSON serializer would only encode and decode it again.
             if ($embedded::class === JsonField::class && $serializer::class === self::class && $embedded->getPropertyMapping() === []) {
                 continue;
             }

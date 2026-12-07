@@ -437,6 +437,7 @@ class EntityHydrator
 
             $chain = EntityDefinitionQueryHelper::buildTranslationChain($root, $context, $inherited);
 
+            // Performance: a single source can reuse one JSON decode without a merge round trip.
             if (!$inherited && \count($chain) === 1 && $customField::class === CustomFields::class) {
                 $serializer = $customField->getSerializer();
                 $source = self::value($row, $chain[0], $propertyName);
@@ -580,6 +581,7 @@ class EntityHydrator
             }
         }
 
+        // Performance: an empty merge has a known JSON representation and needs no encoding.
         return $merged === [] ? '[]' : json_encode($merged, \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR);
     }
 

@@ -1,12 +1,23 @@
 {#- @internal -#}
 {%- set concatSymbol = ['-', '~'] -%}
 {%- set spacelessSymbol = [',', '.'] -%}
+{%- set renderedLines = [] -%}
 
 {%- for line in format -%}
     {%- set lineSnippets = [] -%}
     {%- for snippetPath in line -%}
         {%- set snippetRendered -%}
-            {%- sw_include '@Framework/snippets/' ~ snippetPath ~ '.html.twig' -%}
+            {%- if snippetPath starts with 'custom_fields/' -%}
+                {#- custom fields have no snippet file, their value is read from the address directly -#}
+                {%- set customFieldValue = address.customFields[snippetPath|slice(14)] ?? null -%}
+                {%- if customFieldValue is iterable -%}
+                    {{- customFieldValue|filter(value => value is scalar)|join(', ') -}}
+                {%- elseif customFieldValue is scalar and customFieldValue is not bool -%}
+                    {{- customFieldValue -}}
+                {%- endif -%}
+            {%- else -%}
+                {%- sw_include '@Framework/snippets/' ~ snippetPath ~ '.html.twig' -%}
+            {%- endif -%}
         {%- endset -%}
 
         {%- set snippetRendered = snippetRendered|trim -%}
@@ -46,7 +57,9 @@
         {%- endif -%}
     {%- endfor -%}
     {%- if lineSnippets|length > 0 -%}
-        {{- lineSnippets|join('')|trim|raw -}}
-        {%- if not loop.last -%}<br/>{%- endif -%}
+        {%- set renderedLines = renderedLines|merge([lineSnippets|join('')|trim]) -%}
     {%- endif -%}
 {%- endfor -%}
+
+{#- join only the non-empty lines, so an empty last line does not leave a trailing line break -#}
+{{- renderedLines|join('<br/>')|raw -}}

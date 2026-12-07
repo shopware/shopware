@@ -22,9 +22,24 @@ layout:
           areas: [[a1]]
     slots:
       content:
-        - component: Sw:Content:Text
+        - component: Sw:Content:Heading
           properties:
-            text: "<h1>{{map:product.name}}</h1>"
+            semantic: h1
+            # Follows the h1 size of the Shopware default theme, which shrinks on smaller screens.
+            fontSize:
+              xs: 26
+              sm: 29
+              md: 32
+              lg: 36
+          acceptsContext:
+            text:
+              type: single
+              required: false
+              scope: root
+              source:
+                type: root
+                id: product
+                path: name
         - component: Sw:Product:Manufacturer
           style:
             justify-self:

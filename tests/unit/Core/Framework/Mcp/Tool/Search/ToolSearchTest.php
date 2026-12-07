@@ -17,7 +17,6 @@ use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchResult;
  */
 #[Package('framework')]
 #[CoversClass(ToolSearch::class)]
-#[CoversClass(ToolSearchEntities::class)]
 class ToolSearchTest extends TestCase
 {
     public function testEmptyQueryReturnsNoResults(): void

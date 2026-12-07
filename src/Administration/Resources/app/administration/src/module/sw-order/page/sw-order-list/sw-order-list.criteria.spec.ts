@@ -2,7 +2,6 @@
  * @sw-package checkout
  */
 
-import type Criteria from 'src/core/data/criteria.data';
 import swOrderList from './index';
 
 describe('sw-order-list criteria', () => {
@@ -12,7 +11,7 @@ describe('sw-order-list criteria', () => {
             page: 1,
             limit: 25,
             term: null,
-        }) as Criteria;
+        });
 
         expect(criteria.sortings).toEqual([
             expect.objectContaining({ field: 'autoIncrement', order: 'DESC', naturalSorting: false }),

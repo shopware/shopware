@@ -1671,6 +1671,11 @@ Switch agents, prompts and integration allowlists that use it to `shopware-state
 
 Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` applies nothing when a transition is invalid up front, and stops at the first transition that fails while applying.
 
+`shopware-order-state` no longer wraps its transitions in one database transaction either, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed` or `notAttempted`, and the transitions applied before the failure are kept.
+
 The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated

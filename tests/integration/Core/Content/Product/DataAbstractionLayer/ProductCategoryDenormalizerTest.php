@@ -152,6 +152,13 @@ class ProductCategoryDenormalizerTest extends TestCase
             'path' => $ancestorIds === [] ? null : '|' . implode('|', $ancestorIds) . '|',
             'created_at' => '2026-01-01 00:00:00.000',
         ]);
+        $removedCategoryId = Uuid::randomBytes();
+        $inserts->addInsert('category', [
+            'id' => $removedCategoryId,
+            'version_id' => $version,
+            'type' => 'page',
+            'created_at' => '2026-01-01 00:00:00.000',
+        ]);
         $ids = [];
         $expected = [];
 
@@ -165,6 +172,12 @@ class ProductCategoryDenormalizerTest extends TestCase
                 'stock' => 1,
                 'categories' => Uuid::fromHexToBytes($id),
                 'category_tree' => json_encode([Uuid::randomHex()], \JSON_THROW_ON_ERROR),
+            ]);
+            $inserts->addInsert('product_category_tree', [
+                'product_id' => Uuid::fromHexToBytes($id),
+                'product_version_id' => $version,
+                'category_id' => $removedCategoryId,
+                'category_version_id' => $version,
             ]);
             $expected[$id] = null;
             if ($index % 2 === 0) {

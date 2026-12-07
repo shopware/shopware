@@ -8,7 +8,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -57,12 +56,12 @@ class ProductCategoryDenormalizer
 
         // One transaction: until the new rows are inserted, other connections would see these products without
         // categories, and e.g. ProductStreamUpdater::updateProducts() would drop them from category based streams
-        RetryableTransaction::retryable($this->connection, function () use ($categories, $changes, $versionId): void {
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $context, $changes, $versionId): void {
             $storedColumns = $this->lockProducts(array_keys($changes), $versionId);
 
             $this->write(
                 $this->diff(
-                    array_intersect_key($categories, $storedColumns),
+                    array_intersect_key($this->fetchMapping($ids, $context), $storedColumns),
                     $storedColumns,
                     $this->fetchStoredTrees(array_keys($storedColumns), $versionId)
                 ),
@@ -114,13 +113,13 @@ class ProductCategoryDenormalizer
         $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $inserts = [];
-        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: self::BATCH_SIZE);
-        $deletes = [];
+        $productIdsByTree = [];
+        $productIdsByDeletedCategory = [];
 
         foreach ($changes as $productId => $change) {
             $productId = Uuid::fromHexToBytes((string) $productId);
 
-            $updates->addUpdate($productId, ['category_tree' => $change['tree']]);
+            $productIdsByTree[$change['tree'] ?? ''][] = $productId;
 
             foreach ($change['added'] as $id) {
                 $inserts[] = [
@@ -132,15 +131,31 @@ class ProductCategoryDenormalizer
             }
 
             foreach ($change['deleted'] as $id) {
-                $deletes[] = ['product_id' => $productId, 'category_id' => Uuid::fromHexToBytes($id)];
+                $productIdsByDeletedCategory[$id][] = $productId;
             }
         }
 
-        $this->deleteTree($deletes, $versionId);
+        $this->deleteTree($productIdsByDeletedCategory, $versionId);
 
-        $updates->execute(['version_id' => $versionId]);
+        $this->updateTreeColumns($productIdsByTree, $versionId);
 
         $this->insertTree($inserts);
+    }
+
+    /**
+     * @param array<string, list<string>> $productIdsByTree
+     */
+    private function updateTreeColumns(array $productIdsByTree, string $versionId): void
+    {
+        foreach ($productIdsByTree as $tree => $productIds) {
+            foreach (array_chunk($productIds, 250) as $chunk) {
+                $this->connection->executeStatement(
+                    'UPDATE product SET category_tree = :tree WHERE id IN (:ids) AND version_id = :version',
+                    ['tree' => $tree === '' ? null : $tree, 'ids' => $chunk, 'version' => $versionId],
+                    ['ids' => ArrayParameterType::BINARY]
+                );
+            }
+        }
     }
 
     /**
@@ -225,30 +240,18 @@ class ProductCategoryDenormalizer
      * category version, so matching it against `$versionId` would never delete anything in a non
      * live version context.
      *
-     * @param list<array{product_id: string, category_id: string}> $deletes
+     * @param array<string, list<string>> $productIdsByDeletedCategory
      */
-    private function deleteTree(array $deletes, string $versionId): void
+    private function deleteTree(array $productIdsByDeletedCategory, string $versionId): void
     {
-        if ($deletes === []) {
-            return;
-        }
-
-        foreach (array_chunk($deletes, 250) as $chunk) {
-            // one placeholder pair per row to delete, so the whole chunk is a single statement
-            $tuples = implode(', ', array_fill(0, \count($chunk), '(?, ?)'));
-
-            $parameters = [$versionId];
-            foreach ($chunk as $delete) {
-                $parameters[] = $delete['product_id'];
-                $parameters[] = $delete['category_id'];
+        foreach ($productIdsByDeletedCategory as $categoryId => $productIds) {
+            foreach (array_chunk($productIds, 250) as $chunk) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_id = :category',
+                    ['ids' => $chunk, 'version' => $versionId, 'category' => Uuid::fromHexToBytes($categoryId)],
+                    ['ids' => ArrayParameterType::BINARY]
+                );
             }
-
-            $this->connection->executeStatement(
-                'DELETE FROM product_category_tree
-                    WHERE `product_version_id` = ?
-                        AND (`product_id`, `category_id`) IN (' . $tuples . ')',
-                $parameters
-            );
         }
     }
 

@@ -105,13 +105,59 @@ class ProductCategoryDenormalizerTest extends TestCase
 
         static::assertCount(1, $deletes);
         static::assertSame(
-            [Uuid::fromHexToBytes(Defaults::LIVE_VERSION), Uuid::fromHexToBytes($productId), Uuid::fromHexToBytes($staleId)],
+            ['ids' => [Uuid::fromHexToBytes($productId)], 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'category' => Uuid::fromHexToBytes($staleId)],
             $deletes[0]['params']
         );
 
         static::assertCount(1, $inserts);
         static::assertContains(Uuid::fromHexToBytes($addedId), $inserts[0]['params']);
         static::assertNotContains(Uuid::fromHexToBytes($keptId), $inserts[0]['params']);
+    }
+
+    public function testWritesNothingWhenTheCategoriesReadAfterTheLockMatchTheStoredTree(): void
+    {
+        $changedId = Uuid::randomHex();
+        $unchangedId = Uuid::randomHex();
+        $categoryId = Uuid::randomHex();
+        $tree = '["' . $categoryId . '"]';
+
+        $result = static::createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturnOnConsecutiveCalls(
+            [
+                ['product_id' => $changedId, 'paths' => '', 'ids' => Uuid::randomHex(), 'tree' => $tree],
+                ['product_id' => $unchangedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+            ],
+            [
+                ['product_id' => $changedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+                ['product_id' => $unchangedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+            ],
+        );
+
+        /** @var list<string> $statements */
+        $statements = [];
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
+        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->method('executeQuery')->willReturn($result);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('fetchAllKeyValue')->willReturn([$changedId => $tree]);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $changedId, 'category_id' => $categoryId],
+            ['product_id' => $unchangedId, 'category_id' => $categoryId],
+        ]);
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql) use (&$statements): int {
+                $statements[] = $sql;
+
+                return 1;
+            }
+        );
+
+        (new ProductCategoryDenormalizer($connection))->update([$changedId, $unchangedId], Context::createDefaultContext());
+
+        static::assertSame([], $statements, 'Only the locked product is diffed again, and its categories changed back.');
     }
 
     /**

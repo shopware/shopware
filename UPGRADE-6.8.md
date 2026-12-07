@@ -128,7 +128,7 @@ Code that works with the recovery rows directly has to change:
 
 - **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
   Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
-  `CustomerRecoveryService` exists since 6.7.17.0; both services work with and without the digest, so you can migrate before updating.
+  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
   To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
 - **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
   A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.

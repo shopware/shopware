@@ -149,15 +149,15 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
      */
     private function applyConfigOverrides(array $config): array
     {
+        $readsCustomRepository = ($this->translationConfig['repository_url'] ?? null) !== null
+            || ($this->translationConfig['metadata_url'] ?? null) !== null
+            || $this->readsCustomArchive($config[self::ARCHIVE_PACKAGES_URL] ?? null);
+
         foreach (self::OVERRIDE_KEY_MAP as $overrideKey => $configKey) {
             if (($this->translationConfig[$overrideKey] ?? null) !== null) {
                 $config[$configKey] = $this->translationConfig[$overrideKey];
             }
         }
-
-        $readsCustomRepository = ($this->translationConfig['repository_url'] ?? null) !== null
-            || ($this->translationConfig['metadata_url'] ?? null) !== null
-            || ($this->translationConfig['archive_manifest_url'] ?? null) !== null;
 
         // The shipped package files belong to the shipped repository and must not bypass a custom one
         if ($readsCustomRepository && ($this->translationConfig['package_files_url'] ?? null) === null) {
@@ -165,6 +165,25 @@ class TranslationConfigLoader extends AbstractTranslationConfigLoader
         }
 
         return $config;
+    }
+
+    /**
+     * The archive download is switched on by its manifest URL, so a manifest among the shipped packages is not a
+     * custom source and must not keep a release from reading its package.
+     */
+    private function readsCustomArchive(mixed $shippedPackagesUrl): bool
+    {
+        $manifestUrl = $this->translationConfig['archive_manifest_url'] ?? null;
+
+        if (!\is_string($manifestUrl)) {
+            return false;
+        }
+
+        if (!\is_string($shippedPackagesUrl)) {
+            return true;
+        }
+
+        return !str_starts_with($manifestUrl, \dirname($shippedPackagesUrl) . '/');
     }
 
     /**

@@ -210,6 +210,14 @@ class TranslationConfigLoaderTest extends TestCase
         yield 'custom repository' => [['repository_url' => 'https://example.com/repo'], null];
         yield 'custom metadata' => [['metadata_url' => 'https://example.com/metadata.json'], null];
         yield 'custom archive manifest' => [['archive_manifest_url' => 'https://example.com/manifest.json'], null];
+        yield 'archive manifest of the shipped repository keeps the shipped package files' => [
+            ['archive_manifest_url' => 'https://github.com/shopware/translations/releases/latest/download/manifest.json'],
+            'https://raw.githubusercontent.com/shopware/translations',
+        ];
+        yield 'custom archive manifest with its own package files' => [
+            ['archive_manifest_url' => 'https://example.com/manifest.json', 'package_files_url' => 'https://example.com/files'],
+            'https://example.com/files',
+        ];
         yield 'custom repository with its own package files' => [
             ['repository_url' => 'https://example.com/repo', 'package_files_url' => 'https://example.com/files'],
             'https://example.com/files',

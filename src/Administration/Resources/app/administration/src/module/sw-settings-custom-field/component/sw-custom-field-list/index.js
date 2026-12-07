@@ -80,6 +80,7 @@ export default {
 
     methods: {
         onSearchTermChange() {
+            this.page = 1;
             this.loadCustomFields();
         },
 
@@ -95,8 +96,21 @@ export default {
             criteria.addFilter(Criteria.equals('customFieldSetId', this.set.id));
             criteria.addSorting(Criteria.sort('config.customFieldPosition', 'ASC'));
 
-            if (this.term) {
-                criteria.setTerm(this.term);
+            const term = this.term.trim();
+
+            if (term) {
+                const locales = new Set([
+                    this.swInlineSnippetLocale,
+                    this.swInlineSnippetFallbackLocale,
+                ]);
+
+                criteria.addFilter(
+                    Criteria.multi('OR', [
+                        Criteria.contains('name', term),
+                        Criteria.contains('type', term),
+                        ...[...locales].filter(Boolean).map((locale) => Criteria.contains(`config.label.${locale}`, term)),
+                    ]),
+                );
             }
 
             return this.customFieldRepository

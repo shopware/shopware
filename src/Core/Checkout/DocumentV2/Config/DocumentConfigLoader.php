@@ -141,14 +141,19 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
         return $this->bundles[$documentType][$salesChannelId] = $bundle;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    public function loadLegacyConfig(string $documentType, string $salesChannelId, Context $context): array
+    public function loadConfig(string $documentType, string $salesChannelId, Context $context): DocumentConfig
     {
-        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, new Criteria());
+        $criteria = (new Criteria())->addAssociation('logo');
+        [$globalRow, $salesChannelRow] = $this->loadConfigRows($documentType, $salesChannelId, $context, $criteria);
 
-        return $this->mergeJsonConfig($globalRow, $salesChannelRow);
+        return $this->buildDocumentConfig(
+            $globalRow,
+            $salesChannelRow,
+            $this->resolveCompanyInfoFromSystemConfig($salesChannelId),
+            $documentType,
+            $context,
+            $this->documentTypeRegistry->getAppConfig($documentType),
+        );
     }
 
     /**
@@ -274,6 +279,7 @@ final class DocumentConfigLoader implements EventSubscriberInterface, ResetInter
                 $salesChannelRow?->getFilenameInfixes() ?? [],
             ),
             logo: $logo,
+            displayInCustomerAccount: $salesChannelRow?->getDisplayInCustomerAccount() ?? $globalRow?->getDisplayInCustomerAccount() ?? false,
         );
     }
 

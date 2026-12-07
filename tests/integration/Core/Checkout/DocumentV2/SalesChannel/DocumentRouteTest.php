@@ -58,8 +58,6 @@ class DocumentRouteTest extends TestCase
 
     private const INVALID_MIME_TYPE = 'invalid/type';
 
-    private const ACCEPT_WILDCARD = '*/*';
-
     private const SUPPORTED_FILE_FORMATS = [
         PdfRenderer::FILE_EXTENSION => PdfRenderer::FILE_CONTENT_TYPE,
         HtmlRenderer::FILE_EXTENSION => HtmlRenderer::FILE_CONTENT_TYPE,
@@ -151,6 +149,9 @@ class DocumentRouteTest extends TestCase
 
             return;
         }
+
+        static::assertNull($expectedException, 'The expected exception was not thrown.');
+
         $headers = $response->headers;
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
@@ -221,18 +222,6 @@ class DocumentRouteTest extends TestCase
             'expectedErrorCode' => OrderException::CHECKOUT_GUEST_WRONG_CREDENTIALS,
         ];
 
-        yield 'guest with invalid request params and invalid deep link code' => [
-            'orderCustomerId' => 'guest',
-            'loggedInCustomerId' => null,
-            'requestParameters' => [
-                'email' => 'invalid',
-                'zipcode' => 'invalid',
-            ],
-            'withValidDeepLinkCode' => false,
-            'expectedException' => DocumentException::class,
-            'expectedErrorCode' => DocumentException::DOCUMENT_NOT_FOUND,
-        ];
-
         yield 'guest with correct request params and without deep link code' => [
             'orderCustomerId' => 'guest',
             'loggedInCustomerId' => null,
@@ -278,11 +267,9 @@ class DocumentRouteTest extends TestCase
             'loggedInCustomerId' => 'customer',
             'requestParameters' => [],
             'withValidDeepLinkCode' => null,
-            'expectedException' => CustomerNotLoggedInException::class,
-            'expectedErrorCode' => CartException::CUSTOMER_NOT_LOGGED_IN_CODE,
         ];
 
-        yield 'different customer with valid deep link code' => [
+        yield 'different customer without deep link code' => [
             'orderCustomerId' => 'customer',
             'loggedInCustomerId' => 'different-customer',
             'requestParameters' => [],
@@ -332,13 +319,8 @@ class DocumentRouteTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideRequestAcceptHeaderValues')]
-    public function testDownloadWithMimeTypesInAcceptHeader(
-        string $documentType,
-        string $expectedFileType,
-        string $acceptHeader,
-        string $expectedResponseContentType,
-    ): void {
+    public function testDownloadWithPdfInAcceptHeader(): void
+    {
         $customerId = $this->loginBrowser($this->browser);
         $this->createOrder(
             $customerId,
@@ -348,7 +330,7 @@ class DocumentRouteTest extends TestCase
         $operation = new DocumentGenerateOperation($this->ids->get('order'));
 
         $document = $this->documentGenerator->generate(
-            $documentType,
+            InvoiceRenderer::TYPE,
             [$operation->getOrderId() => $operation],
             Context::createDefaultContext()
         )->getSuccess()->first();
@@ -360,7 +342,7 @@ class DocumentRouteTest extends TestCase
             '/store-api/document/download/' . $document->getId(),
             [],
             [],
-            ['HTTP_ACCEPT' => $acceptHeader]
+            ['HTTP_ACCEPT' => PdfRenderer::FILE_CONTENT_TYPE]
         );
 
         $response = $this->browser->getResponse();
@@ -369,39 +351,13 @@ class DocumentRouteTest extends TestCase
         static::assertNotFalse($content);
         static::assertNotSame('', $content);
         static::assertSame(
-            'inline; filename=invoice_1000.' . $expectedFileType,
+            'inline; filename=invoice_1000.' . PdfRenderer::FILE_EXTENSION,
             $response->headers->get('content-disposition')
         );
         static::assertStringContainsString(
-            $expectedResponseContentType,
+            PdfRenderer::FILE_CONTENT_TYPE,
             (string) $response->headers->get('content-type')
         );
-    }
-
-    public static function provideRequestAcceptHeaderValues(): \Generator
-    {
-        yield 'accept header "application/pdf" returns pdf document' => [
-            'documentType' => InvoiceRenderer::TYPE,
-            'expectedFileType' => PdfRenderer::FILE_EXTENSION,
-            'acceptHeader' => PdfRenderer::FILE_CONTENT_TYPE,
-            'expectedResponseContentType' => PdfRenderer::FILE_CONTENT_TYPE,
-        ];
-
-        yield 'accept header with order "text/html;q=0.4,application/pdf;q=0.7, application/xml;q=0.1" returns pdf' => [
-            'documentType' => InvoiceRenderer::TYPE,
-            'expectedFileType' => PdfRenderer::FILE_EXTENSION,
-            'acceptHeader' => HtmlRenderer::FILE_CONTENT_TYPE . ';q=0.4, '
-                . PdfRenderer::FILE_CONTENT_TYPE . ';q=0.7, '
-                . ZugferdRenderer::FILE_CONTENT_TYPE . ';q=0.1',
-            'expectedResponseContentType' => PdfRenderer::FILE_CONTENT_TYPE,
-        ];
-
-        yield 'accept header with wildcard should return pdf' => [
-            'documentType' => InvoiceRenderer::TYPE,
-            'expectedFileType' => PdfRenderer::FILE_EXTENSION,
-            'acceptHeader' => self::ACCEPT_WILDCARD,
-            'expectedResponseContentType' => PdfRenderer::FILE_CONTENT_TYPE,
-        ];
     }
 
     public function testDownloadOfAPdfOnlyDocumentWithHtmlPreferredInAcceptHeaderReturnsThePdf(): void

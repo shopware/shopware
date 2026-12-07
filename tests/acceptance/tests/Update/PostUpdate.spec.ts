@@ -1,8 +1,14 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
+import {
+    getStorefrontContext,
+    placeStoreApiOrder,
+    readUpdateEntities,
+    readUpdateSnapshot,
+} from '@helpers/update-helpers';
 
 // Runs after Update.spec.ts on the updated shop. In the major run the workflow has enabled the
 // upcoming major flag and run its migrations before, so the shop has to work with the flag active.
-// The entity and smoke checks are added in https://github.com/shopware/shopware/issues/22863.
+// The data and smoke checks belong to https://github.com/shopware/shopware/issues/22863.
 test(
     `Check the Shopware instance updated from ${process.env.SHOPWARE_UPDATE_FROM}.`,
     { tag: '@PostUpdate' },
@@ -26,5 +32,74 @@ test(
         await expect(page.locator('css=.sw-version__info').first()).toContainText(InstanceMeta.version, {
             timeout: 60000,
         });
+    },
+);
+
+test(
+    `Check that the data created on ${process.env.SHOPWARE_UPDATE_FROM} is unchanged after the update.`,
+    { tag: '@PostUpdate' },
+    async ({ AdminApiContext }) => {
+        const snapshot = readUpdateSnapshot();
+        const after = await readUpdateEntities(AdminApiContext, snapshot.orderId);
+
+        for (const [name, before] of Object.entries(snapshot.entities)) {
+            expect.soft(after[name], `${name} after the update from ${snapshot.sourceVersion}`).toEqual(before);
+        }
+
+        await test.step('The customer created before the update orders the variant through the Store API', async () => {
+            const orderId = await placeStoreApiOrder(await getStorefrontContext(AdminApiContext));
+            const order = (await readUpdateEntities(AdminApiContext, orderId)).order as { lineItems: unknown[] };
+
+            expect(order.lineItems).toEqual((snapshot.entities.order as { lineItems: unknown[] }).lineItems);
+        });
+    },
+);
+
+test(
+    `Place an order in the Storefront after the update from ${process.env.SHOPWARE_UPDATE_FROM}.`,
+    { tag: '@PostUpdate' },
+    async ({
+        ShopCustomer,
+        ShopAdmin,
+        TestDataService,
+        DefaultSalesChannel,
+        AdminApiContext,
+        StorefrontProductDetail,
+        StorefrontCheckoutFinish,
+        AdminOrderDetail,
+        Login,
+        AddProductToCart,
+        ProceedFromProductToCheckout,
+        ConfirmTermsAndConditions,
+        SelectPaymentMethod,
+        SelectShippingMethod,
+        SubmitOrder,
+    }) => {
+        // the updated shop shows the first run wizard again, which would cover the Administration
+        const firstRunWizardResponse = await AdminApiContext.post('./_action/store/frw/finish');
+        expect(firstRunWizardResponse.ok(), '/_action/store/frw/finish request failed').toBeTruthy();
+
+        const product = await TestDataService.createBasicProduct();
+
+        await ShopCustomer.attemptsTo(Login());
+        await ShopCustomer.goesTo(StorefrontProductDetail.url(product));
+        await ShopCustomer.attemptsTo(AddProductToCart(product));
+        await ShopCustomer.attemptsTo(ProceedFromProductToCheckout());
+        await ShopCustomer.attemptsTo(ConfirmTermsAndConditions());
+        await ShopCustomer.attemptsTo(SelectPaymentMethod('Invoice'));
+        await ShopCustomer.attemptsTo(SelectShippingMethod('Standard'));
+        await ShopCustomer.attemptsTo(SubmitOrder());
+
+        const orderId = StorefrontCheckoutFinish.getOrderId();
+        TestDataService.addCreatedRecord('order', orderId);
+
+        const orderResponse = await AdminApiContext.get(`order/${orderId}`);
+        expect(orderResponse.ok(), `order/${orderId} request failed`).toBeTruthy();
+        const order = (await orderResponse.json()) as { data: { orderNumber: string } };
+
+        await ShopAdmin.goesTo(AdminOrderDetail.url(orderId));
+        await ShopAdmin.expects(AdminOrderDetail.page.getByText(order.data.orderNumber).first()).toBeVisible();
+        await ShopAdmin.expects(AdminOrderDetail.lineItem.filter({ hasText: product.translated.name })).toBeVisible();
+        await ShopAdmin.expects(AdminOrderDetail.page.getByText(DefaultSalesChannel.customer.email).first()).toBeVisible();
     },
 );

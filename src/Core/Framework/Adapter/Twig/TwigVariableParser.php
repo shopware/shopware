@@ -110,6 +110,8 @@ class TwigVariableParser
                 $values = $node->getNode('values');
 
                 // `{% set a, b = x, y %}` reads all values before it assigns them by position.
+                $variables += $this->getVariables([$values], $aliases);
+
                 $valuePaths = [];
                 foreach ($names as $index => $nameNode) {
                     // A captured block is a single value.
@@ -126,6 +128,8 @@ class TwigVariableParser
                         $aliases[$varName] = array_values($resolvedValues);
                     }
                 }
+
+                continue;
             }
 
             if ($node instanceof Node) {
@@ -153,7 +157,7 @@ class TwigVariableParser
             // Filters like first, last, slice or sort return elements of their input.
             $paths = $this->getValuePaths($node->getNode('node'), $aliases);
 
-            if (\in_array($node->getAttribute('name'), ['default', 'merge'], true)) {
+            if (\in_array($node->getAttribute('name'), ['batch', 'default', 'merge', 'reduce'], true)) {
                 // The result of these filters can also come from their arguments.
                 foreach ($node->getNode('arguments') as $argument) {
                     $paths += $this->getValuePaths($argument, $aliases);
@@ -191,6 +195,11 @@ class TwigVariableParser
         // A dynamic attribute and the arguments of a method call are appended as they are read.
         $suffix = \is_string($name) && $name !== '' ? [$name => $name] : [];
         $suffix += $this->getAttributeReads($node, $aliases);
+
+        if (\count($paths) > 1) {
+            // A value without a path, for example a variable that holds null, adds no path next to the others.
+            unset($paths['']);
+        }
 
         $result = [];
         foreach ($paths as $path) {

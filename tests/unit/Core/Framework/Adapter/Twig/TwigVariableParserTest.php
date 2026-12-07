@@ -310,6 +310,26 @@ TWIG,
             ],
         ];
 
+        yield 'set value with the reduce filter keeps the input and the initial value' => [
+            '{% set brand = product.media|reduce((carry, item) => carry, product.manufacturer) %}{{ brand.media.url }}',
+            [
+                'product.manufacturer',
+                'product.manufacturer.media.url',
+                'product.media',
+                'product.media.media.url',
+            ],
+        ];
+
+        yield 'for loop over the batch filter resolves against the input and the fill value' => [
+            '{% for row in product.media|batch(3, product.cover) %}{% for image in row %}{{ image.media.url }}{% endfor %}{% endfor %}',
+            [
+                'product.cover',
+                'product.cover.media.url',
+                'product.media',
+                'product.media.media.url',
+            ],
+        ];
+
         yield 'dynamic attribute is appended to the path of its target' => [
             '{{ product[field].name }}',
             [
@@ -361,6 +381,23 @@ TWIG,
                 'product',
                 'product.cover',
                 'product.cover.media.url',
+            ],
+        ];
+
+        yield 'variable without a path adds no path to a fallback' => [
+            '{% set fallback = null %}{{ (product.cover ?: fallback).media.url }}',
+            [
+                'product.cover.media.url',
+            ],
+        ];
+
+        yield 'set reads its value before it assigns the name' => [
+            '{% set entry = product.manufacturer %}{% set entry = entry.media ? product.cover : null %}{{ entry.position }}',
+            [
+                'product.cover',
+                'product.cover.position',
+                'product.manufacturer',
+                'product.manufacturer.media',
             ],
         ];
 

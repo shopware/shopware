@@ -256,6 +256,17 @@ class ViteFileAccessorDecoratorTest extends TestCase
         static::assertSame([], $decorator->getData('_default', FileAccessor::ENTRYPOINTS));
     }
 
+    public function testRemoteFallbackIgnoresManifestFileType(): void
+    {
+        $assetFilesystem = $this->createMock(FilesystemOperator::class);
+        $assetFilesystem->expects($this->never())->method('fileExists');
+        $assetFilesystem->expects($this->never())->method('read');
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', __DIR__ . '/Fixtures/NoLocal'));
+
+        static::assertFalse($decorator->hasFile('_default', FileAccessor::MANIFEST));
+        static::assertSame([], $decorator->getData('_default', FileAccessor::MANIFEST));
+    }
+
     public function testManifestIsReadOnlyOncePerBundleAndFileType(): void
     {
         $assetFilesystem = $this->createMock(FilesystemOperator::class);

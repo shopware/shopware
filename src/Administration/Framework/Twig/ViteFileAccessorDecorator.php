@@ -105,6 +105,13 @@ class ViteFileAccessorDecorator extends FileAccessor
             return $this->filesystem->readFile($localPath);
         }
 
+        // Only the entrypoints (< 1 KB) are needed from remote storage, they feed getBundleData().
+        // The manifest (about 1 MB for the Administration) is only requested for the Administration bundle,
+        // which always ships it locally. Skipping it keeps large values out of the object cache.
+        if ($fileType !== self::ENTRYPOINTS) {
+            return null;
+        }
+
         // same target directory as AssetService::getTargetDirectory()
         $remotePath = \sprintf(
             'bundles/%s/administration/.vite/%s',

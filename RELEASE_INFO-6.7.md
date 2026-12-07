@@ -233,6 +233,13 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Cache values are read in the format they were written
+
+`CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
+The configured `shopware.cache.compress` and `shopware.cache.compression_method` settings only decide how new values are written.
+Changing these settings no longer requires clearing the object cache.
+A value in an unknown format now throws an `AdapterException` instead of returning `false`.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.

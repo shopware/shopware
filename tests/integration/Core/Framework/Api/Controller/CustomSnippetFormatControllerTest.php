@@ -331,6 +331,97 @@ class CustomSnippetFormatControllerTest extends TestCase
             ],
             'expectedHtml' => 'Vin Le',
         ];
+
+        yield 'render without trailing line break when the last line is empty' => [
+            'payload' => [
+                'format' => [
+                    [
+                        'address/first_name',
+                    ],
+                    [
+                        'address/country',
+                    ],
+                ],
+                'data' => [
+                    'address' => [
+                        'firstName' => 'Vin',
+                    ],
+                ],
+            ],
+            'expectedHtml' => 'Vin',
+        ];
+
+        yield 'render custom fields' => [
+            'payload' => [
+                'format' => [
+                    [
+                        'address/first_name',
+                        'custom_fields/floor',
+                    ],
+                    [
+                        'custom_fields/delivery_note',
+                    ],
+                    [
+                        'custom_fields/tags',
+                    ],
+                ],
+                'data' => [
+                    'address' => [
+                        'firstName' => 'Vin',
+                        'customFields' => [
+                            'floor' => 3,
+                            'delivery_note' => '<b>Ring twice</b>',
+                            'tags' => ['front door', ['nested'], 'garage'],
+                        ],
+                    ],
+                ],
+            ],
+            'expectedHtml' => 'Vin 3<br/>&lt;b&gt;Ring twice&lt;/b&gt;<br/>front door, garage',
+        ];
+
+        yield 'render custom fields ignores missing, empty and boolean values' => [
+            'payload' => [
+                'format' => [
+                    [
+                        'address/first_name',
+                        'custom_fields/missing',
+                        'custom_fields/empty',
+                        'custom_fields/flag',
+                    ],
+                    [
+                        'custom_fields/missing',
+                    ],
+                ],
+                'data' => [
+                    'address' => [
+                        'firstName' => 'Vin',
+                        'customFields' => [
+                            'empty' => '',
+                            'flag' => true,
+                        ],
+                    ],
+                ],
+            ],
+            'expectedHtml' => 'Vin',
+        ];
+
+        yield 'render custom fields without custom fields on the address' => [
+            'payload' => [
+                'format' => [
+                    [
+                        'address/first_name',
+                        'custom_fields/floor',
+                    ],
+                ],
+                'data' => [
+                    'address' => [
+                        'firstName' => 'Vin',
+                        'customFields' => null,
+                    ],
+                ],
+            ],
+            'expectedHtml' => 'Vin',
+        ];
     }
 }
 

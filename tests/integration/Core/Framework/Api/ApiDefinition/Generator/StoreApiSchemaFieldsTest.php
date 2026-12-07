@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Api\ApiDefinition\Generator;
 
-use OpenApi\Annotations\Property;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
@@ -41,21 +40,18 @@ class StoreApiSchemaFieldsTest extends TestCase
 
             ++$checkedSchemas;
 
-            $generated = $schemaBuilder->getSchemaByDefinition(
+            $generated = $schemaBuilder->createSchemas(
                 $definition,
                 '/' . $definition->getEntityName(),
                 true,
                 true,
                 DefinitionService::TYPE_JSON
             );
-            $properties = $generated[$schemaName]->properties;
             $documented = $this->getDocumentedProperties($servedSchemas[$schemaName]);
 
-            foreach (\is_array($properties) ? $properties : [] as $property) {
-                static::assertInstanceOf(Property::class, $property);
-
-                if (!\array_key_exists($property->property, $documented)) {
-                    $undocumented[] = $schemaName . '.' . $property->property;
+            foreach (array_keys($generated[$schemaName]['properties'] ?? []) as $property) {
+                if (!\array_key_exists($property, $documented)) {
+                    $undocumented[] = $schemaName . '.' . $property;
                 }
             }
         }

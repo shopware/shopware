@@ -32,16 +32,8 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "parentVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "manufacturerId": {
                         "description": "Unique identity of the manufacturer.",
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
-                    "productManufacturerVersionId": {
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
@@ -60,10 +52,6 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "productMediaVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "deliveryTimeId": {
                         "description": "Unique identity of delivery time.",
                         "type": "string",
@@ -74,21 +62,18 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "canonicalProductVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "cmsPageId": {
                         "description": "Unique identity of CMS page.",
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "cmsPageVersionId": {
+                    "openGraphMediaId": {
+                        "description": "Media used as Open Graph image for social media sharing.",
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "openGraphMediaId": {
-                        "description": "Media used as Open Graph image for social media sharing.",
+                    "guaranteeTermsMediaId": {
+                        "description": "Unique identity of the document with the producer commercial durability guarantee terms.",
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
@@ -132,6 +117,19 @@
                     },
                     "manufacturerNumber": {
                         "description": "Unique number that describes the manufacturer.",
+                        "type": "string"
+                    },
+                    "guaranteeMonths": {
+                        "description": "Commercial durability guarantee duration in months.",
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "guaranteeConfirmed": {
+                        "description": "Merchant confirmation that the producer commercial durability guarantee information is accurate and has been made available.",
+                        "type": "boolean"
+                    },
+                    "guaranteeTermsUrl": {
+                        "description": "URL of the producer commercial durability guarantee terms.",
                         "type": "string"
                     },
                     "ean": {
@@ -434,6 +432,13 @@
                             "$ref": "#/components/schemas/ProductDownload"
                         }
                     },
+                    "documents": {
+                        "description": "Documents of the product per language, such as manuals, datasheets or certificates",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProductDocument"
+                        }
+                    },
                     "parent": {
                         "$ref": "#/components/schemas/Product",
                         "description": "Unique identity of the product."
@@ -468,6 +473,10 @@
                     "openGraphMedia": {
                         "$ref": "#/components/schemas/Media",
                         "description": "Open Graph image for social media sharing"
+                    },
+                    "guaranteeTermsMedia": {
+                        "$ref": "#/components/schemas/Media",
+                        "description": "Document with the producer commercial durability guarantee terms"
                     },
                     "cmsPage": {
                         "$ref": "#/components/schemas/CmsPage",
@@ -568,21 +577,6 @@
                     "apiAlias": {
                         "type": "string",
                         "const": "product"
-                    },
-                    "variantListingConfig": {
-                        "oneOf": [
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "displayParent": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     }
                 },
                 "type": "object"

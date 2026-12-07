@@ -170,6 +170,14 @@ Callers then target inner elements explicitly:
 
 Using `attributes` more than once is fine for alternative roots in separate `{% if %}` / `{% else %}` branches, because only one of them renders.
 
+On a child component tag, spread the attributes with `...`. Keys matching the child's props become props.
+A `<twig:…>` tag compiles to a component call that needs key/value pairs, not a rendered attribute string. Without `...` the template fails with a Twig syntax error.
+
+```twig
+<div {{ attributes.nested('content').defaults({ class: 'sw-filter-item__content' }) }}></div>
+<twig:Sw:Button {{ ...attributes.nested('button').defaults({ variant: 'filter' }) }} />
+```
+
 ### With JS interactivity — add to `attributeDefaults`:
 ```twig
 {% set jsOptions = { layout } %}

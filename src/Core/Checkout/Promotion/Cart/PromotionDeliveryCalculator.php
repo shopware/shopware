@@ -25,6 +25,7 @@ use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
@@ -98,7 +99,7 @@ class PromotionDeliveryCalculator
                 // hide the notEligibleErrors on automatic discounts
                 if (!$this->isAutomaticDiscount($discountItem)) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
-                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction')) {
+                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && !$this->isPersonaRuleMatching($discountItem, $toCalculate, $context)) {
                         $toCalculate->addErrors(new PromotionNotEligibleError($name, 'not-logged-in'));
                     } else {
                         $ruleIds = \is_array($discountItem->getPayloadValue('conditionRuleIds'))
@@ -251,6 +252,18 @@ class PromotionDeliveryCalculator
      * Validates the included requirements and returns if the
      * line item is allowed to be added to the actual cart.
      */
+    private function isPersonaRuleMatching(LineItem $lineItem, Cart $cart, SalesChannelContext $context): bool
+    {
+        $requirement = $lineItem->getRequirement();
+        if (!$requirement instanceof AndRule) {
+            return false;
+        }
+
+        $personaRule = $requirement->getRules()[0] ?? null;
+
+        return $personaRule !== null && $personaRule->match(new CartRuleScope($cart, $context));
+    }
+
     private function isRequirementValid(LineItem $lineItem, Cart $calculated, SalesChannelContext $context): bool
     {
         // if we dont have any requirement

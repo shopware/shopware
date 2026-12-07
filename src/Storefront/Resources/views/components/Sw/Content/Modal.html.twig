@@ -60,6 +60,7 @@
 } %}
 
 {% set attributeDefaults = {
+    class: modalCVA.apply({ size, animation }),
     id: id,
     tabindex: '-1',
     'aria-labelledby': id ~ '-title',
@@ -69,8 +70,8 @@
     'data-component-options': options|json_encode,
 } %}
 
-<div class="{{ modalCVA.apply({ size, animation }, attributes.render('class')) }}" {{ attributes.defaults(attributeDefaults) }}>
-    <div class="{{ modalDialogCVA.apply({ scrollable, verticallyCentered, fullscreen }, attributes.render('class')) }}">
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <div {{ attributes.nested('dialog').defaults({ class: modalDialogCVA.apply({ scrollable, verticallyCentered, fullscreen }) }) }}>
         <div class="sw-modal__content modal-content">
             {% block modal_content %}
                 <div class="sw-modal__header modal-header">

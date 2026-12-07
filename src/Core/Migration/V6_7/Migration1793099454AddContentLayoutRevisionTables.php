@@ -9,8 +9,8 @@ use Shopware\Core\Framework\Migration\MigrationStep;
 /**
  * Existing layouts need no backfill: a layout without a live revision gets its first revision from its `layout`
  * column on its first write through `LayoutRevisionService`, see `LayoutRevisionService::reconcile()`.
- * `live_content_layout_id` is set on the one revision a layout's column holds and `NULL` on every other, so the
- * unique key allows one live revision per layout.
+ * `live_content_layout_id` is set on at most one revision of a layout, the one its column holds, and `NULL` on
+ * every other, so the unique key allows one live revision per layout.
  *
  * @internal
  */

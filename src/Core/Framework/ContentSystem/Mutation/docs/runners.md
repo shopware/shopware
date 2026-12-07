@@ -29,8 +29,8 @@ mirroring.
 `@internal`, `@final` annotation. The persisted counterpart to `MutationPipeline`: `mutate()` edits the live tree, `mutateDraft()` the head of a draft, and both run `MutationPipeline::run()`, consumer mirroring included.
 
 `mutate()` first checks the mutation's declared write privilege (below), then hands a derivation to `Layout/Revision/LayoutRevisionService::edit()`.
-`edit()` runs inside `Layout/LayoutRowLock::run()`: one transaction that locks the layout row before it reads anything, the same lock publishing and every other revision write take, so they serialize and the later one sees the earlier one's write.
-A deadlock with a writer of another layout retries the whole transaction, derivation included, until the DAL write starts its success callbacks; [revision-graph.md](../../docs/principles/revision-graph.md#every-write-of-the-layout-column-goes-through-the-revision-service-under-the-layouts-row-lock) states what that means for listeners.
+`edit()` runs inside `Layout/LayoutRowLock::run()`, one transaction under the [layout's row lock](../../docs/principles/revision-graph.md#every-write-of-the-layout-column-goes-through-the-revision-service-under-the-layouts-row-lock).
+A deadlock the lock retries runs the derivation again.
 `expectedHeadRevisionId` is the live revision the caller last saw, as `live-revisions`, the write route or the previous mutation answered it; any other revision is `layoutVersionConflict`, 409, before the derivation runs.
 The derivation loads the layout by id (`ContentSystemException::contentLayoutNotFound`, 404, if absent) and runs the pipeline against the live tree, its `root_source` and the resolved root context.
 `edit()` writes the result as the new live revision through the DAL, which runs the full write gate and rejects a resolvability-breaking edit, and answers the new live revision id and the tree the write boundary stored.
@@ -64,9 +64,7 @@ A rejected operation or admission appends nothing and leaves the head where it w
 
 ### Writes outside the revision service
 
-The `layout` field is `WriteProtected` to `LayoutRevisionService::WRITE_SCOPE` and the system scope, so no API client writes it past the lock and the token.
-A system-scope DAL write, for example a clone, and raw SQL still do.
-The revision graph detects such a write: the next revision write adopts the column as the live revision, a live token read before it is a `409`, and drafts opened before it can no longer be published, see `LayoutRevisionService::reconcile()`.
+A system-scope DAL write, for example a clone, and raw SQL write the `layout` column past the lock and the token, and the next revision write [adopts](../../docs/principles/revision-graph.md#a-column-state-that-no-revision-holds-is-adopted-before-the-next-write) their state.
 
 ## MutationResult assembly
 

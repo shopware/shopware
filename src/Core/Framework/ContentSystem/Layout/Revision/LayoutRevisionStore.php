@@ -196,7 +196,8 @@ readonly class LayoutRevisionStore
      * Records that `$revisionId` went live, after the live pointer moved onto it: `last_live_at` and `live_sequence`
      * move with every time, so a rollback renews a revision's place in the history, while `published_at` and
      * `published_by_id` keep the first draft publication. The live epoch counts the moves onto a revision that does
-     * not descend from the previous live one, so a draft can tell that a rollback happened since it was opened.
+     * not descend from the previous live one, other than an adoption, which passes `$forward` as `true`, so a draft
+     * can tell that a rollback happened since it was opened.
      */
     public function recordLive(string $layoutId, string $revisionId, \DateTimeImmutable $at, ?string $publishedBy, bool $publication, bool $forward): void
     {

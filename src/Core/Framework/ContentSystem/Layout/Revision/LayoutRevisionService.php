@@ -28,11 +28,13 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
 /**
  * Drafts of a content layout are named pointers into its revision graph. A draft edit appends a revision to a
  * draft; publishing it, a live mutation and {@see write()} write the `layout` column through the DAL, which runs the
- * full write gate including resolvability, and move the live pointer onto the written tree. Every write runs under
- * the {@see LayoutRowLock} and first reconciles the live pointer with the `layout` column, see {@see reconcile()};
- * concurrent writers of one layout therefore serialize and the stale one fails its `expectedHeadRevisionId` check.
+ * full write gate including resolvability, and move the live pointer onto the written tree. Every write of an
+ * existing layout runs under the {@see LayoutRowLock} and first reconciles the live pointer with the `layout` column,
+ * see {@see reconcile()}; concurrent writers of one layout therefore serialize and the stale one fails its
+ * `expectedHeadRevisionId` check. A row of {@see write()} that creates a layout takes no row lock, because no row
+ * exists yet.
  * Reading drafts and the published history take neither, since reconciling never changes a draft or a stored tree,
- * so a reader never waits for a writer. Every write but opening a draft compacts the history, see
+ * so a reader never waits for a writer. Every write of an existing layout but opening a draft compacts the history, see
  * {@see RevisionGraph::compaction()}. The rules: `docs/principles/revision-graph.md`.
  *
  * @internal

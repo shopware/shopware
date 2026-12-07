@@ -38,24 +38,14 @@ Discarding a draft whose head is no longer `expectedHeadRevisionId` is a `409`, 
 A `name` is at most 255 characters and not blank; without one the draft is named `Draft`.
 A new draft starts at the live revision, or at `fromRevisionId`, any revision compaction kept, for example to roll back.
 `published-revisions` lists the revisions a rollback can start from as `{id, live, createdAt, createdById, publishedAt, publishedById, lastLiveAt}`.
-Like the draft reads it takes no lock: `live` marks the revision the `layout` column holds, so after a system-scope write that no revision records yet, no entry is live until the next write adopts it.
+`live` marks the revision the `layout` column holds, which a system-scope write leaves unrecorded until [adoption](../../docs/principles/revision-graph.md#a-column-state-that-no-revision-holds-is-adopted-before-the-next-write).
 Publishing writes the draft head to the live layout through the DAL, which enforces resolvability, and removes the draft.
-Publishing is a `409` `LAYOUT_PUBLISH_CONFLICT` once a rollback happened since the draft was opened, or when the live revision changed and did not only move forward into the draft.
-Another draft or a direct layout write that went live in the meantime therefore conflicts, and so does any rollback, even one back to the revision the draft was opened at.
-A draft branched from another draft's head can be published after that draft,
-unless the write gate changed that draft's head on publishing it, for example by seeding a type default added since the edit.
-The client reopens a draft from the new live state or discards it; publishing never replaces a live state the draft has not seen.
+Publishing is a `409` `LAYOUT_PUBLISH_CONFLICT` once a rollback happened since the draft was opened, or when the live revision changed and did not only move forward into the draft, by the [publish rule](../../docs/principles/revision-graph.md#publishing-never-replaces-a-live-state-the-draft-has-not-seen).
+The client then reopens a draft from the new live state or discards it.
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#draft-routes).
 
-Every draft edit stores the full tree as a new revision, and every edit, publish, discard and live write then compacts the layout's history, see [revision-graph.md](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts).
-It keeps the live revision, the 20 most recently live publications and each open draft's base, head and live-at-open revision, and deletes every other.
-Of consecutive live states no draft published, it also keeps the latest, unless it is older than the 20th of those publications.
-Only publications count toward the 20, so layout writes that bypass publishing never push a publication out of the history.
-A revision restored by a rollback counts from the rollback, not from its first publication.
-A draft therefore holds only its head, and a published draft leaves only the published state.
-Each surviving revision is re-parented onto its nearest surviving ancestor, so the publish rule above judges the same ancestry as before.
+Every draft edit stores the full tree as a new revision, and [compaction](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts) bounds the layout's history.
 A `fromRevisionId` that compaction removed is a `404`.
-Compaction runs under the layout row lock, so no job is needed and an untouched draft costs at most three revisions.
 
 ## Live writes
 
@@ -76,9 +66,9 @@ Each row is `{id, expectedHeadRevisionId, layout, fields?}`.
 `fields` carries the layout's own scalar columns, `name`, `version` and, on create, `rootSource`.
 Any other key is a `400`, an association included, since it could write another layout's `layout` column past that layout's lock and token.
 A layout named in more than one row is a `400` as well.
-Every layout of the request is locked before anything is read, and all rows commit together: one stale token, one missing layout or one rejected tree writes nothing.
-The written tree becomes the new live revision through the DAL write, which runs the full write gate, so a draft opened before the write can no longer be published.
-A live revision that no draft published survives [compaction](../../docs/principles/revision-graph.md#compaction-bounds-the-history-to-the-latest-publications-and-the-open-drafts) only while it is live, a draft points at it, or it is the latest of its run of live writes and not older than the 20th most recently live publication.
+Every existing layout of the request is [locked](../../docs/principles/revision-graph.md#every-write-of-the-layout-column-goes-through-the-revision-service-under-the-layouts-row-lock) before anything is read, and all rows commit together.
+One stale token, one missing layout or one rejected tree writes nothing.
+Each row's tree goes live through the DAL write, which runs the full write gate, and a draft opened before the write then publishes only under the [publish rule](../../docs/principles/revision-graph.md#publishing-never-replaces-a-live-state-the-draft-has-not-seen).
 Rejections: [persisted-mutation-errors.md](persisted-mutation-errors.md#write-route).
 
 ## Mutating a draft

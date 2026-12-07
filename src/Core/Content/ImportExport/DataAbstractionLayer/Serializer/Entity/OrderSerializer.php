@@ -54,8 +54,9 @@ class OrderSerializer extends EntitySerializer
         if (isset($entity['deliveries']) && $entity['deliveries'] instanceof OrderDeliveryCollection && $entity['deliveries']->count() > 0) {
             $entity['deliveries'] = $entity['deliveries']->first()?->jsonSerialize();
 
-            if (!empty($entity['deliveries']['trackingCodes'])) {
-                $entity['deliveries']['trackingCodes'] = implode('|', $entity['deliveries']['trackingCodes']);
+            $trackingCodes = $entity['deliveries']['trackingCodes'] ?? null;
+            if (\is_array($trackingCodes) && $trackingCodes !== []) {
+                $entity['deliveries']['trackingCodes'] = implode('|', $trackingCodes);
             }
 
             if (isset($entity['deliveries']['shippingCosts']) && $entity['deliveries']['shippingCosts'] instanceof CalculatedPrice) {
@@ -66,8 +67,9 @@ class OrderSerializer extends EntitySerializer
         if (isset($entity['transactions']) && $entity['transactions'] instanceof OrderTransactionCollection && $entity['transactions']->count() > 0) {
             $entity['transactions'] = $entity['transactions']->first()?->jsonSerialize();
 
-            if (!empty($entity['transactions']['stateMachineState']) && $entity['transactions']['stateMachineState'] instanceof StateMachineStateEntity) {
-                $entity['transactions']['stateMachineState'] = $entity['transactions']['stateMachineState']->jsonSerialize();
+            $state = $entity['transactions']['stateMachineState'] ?? null;
+            if ($state instanceof StateMachineStateEntity) {
+                $entity['transactions']['stateMachineState'] = $state->jsonSerialize();
             }
 
             if (isset($entity['transactions']['amount']) && $entity['transactions']['amount'] instanceof CalculatedPrice) {

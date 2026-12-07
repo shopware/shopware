@@ -8,14 +8,15 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\ListDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -125,30 +126,14 @@ EOF;
             'data' => [false, 10, 'string', 10.123],
         ];
 
-        $ex = null;
-
-        try {
-            $this->getWriter()->insert($this->registerDefinition(ListDefinition::class), [$data], $context);
-        } catch (WriteException $ex) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $ex);
-        static::assertCount(3, $ex->getExceptions());
-
-        $fieldExceptionOne = $ex->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionOne);
-        static::assertSame('/0/data', $fieldExceptionOne->getPath());
-        static::assertSame('/0', $fieldExceptionOne->getViolations()->get(0)->getPropertyPath());
-
-        $fieldExceptionTwo = $ex->getExceptions()[1];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionTwo);
-        static::assertSame('/0/data', $fieldExceptionTwo->getPath());
-        static::assertSame('/1', $fieldExceptionTwo->getViolations()->get(0)->getPropertyPath());
-
-        $fieldExceptionThree = $ex->getExceptions()[2];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $fieldExceptionThree);
-        static::assertSame('/0/data', $fieldExceptionThree->getPath());
-        static::assertSame('/3', $fieldExceptionThree->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/data/0' => [Type::INVALID_TYPE_ERROR, NotBlank::IS_BLANK_ERROR],
+                '/0/data/1' => Type::INVALID_TYPE_ERROR,
+                '/0/data/3' => Type::INVALID_TYPE_ERROR,
+            ],
+            fn () => $this->getWriter()->insert($this->registerDefinition(ListDefinition::class), [$data], $context)
+        );
     }
 
     public function testWriteUtf8(): void

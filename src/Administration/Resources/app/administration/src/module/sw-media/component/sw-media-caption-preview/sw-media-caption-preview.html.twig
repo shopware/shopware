@@ -1,0 +1,37 @@
+{% block sw_media_caption_preview %}
+<div class="sw-media-caption-preview">
+    {% block sw_media_caption_preview_loader %}
+    <mt-loader
+        v-if="isLoading"
+        size="30px"
+    />
+    {% endblock %}
+
+    {% block sw_media_caption_preview_empty %}
+    <p
+        v-else-if="hasFailed || cues.length === 0"
+        class="sw-media-caption-preview__empty"
+    >
+        {{ hasFailed ? $t('sw-media.captions.preview.unreadable') : $t('sw-media.captions.preview.empty') }}
+    </p>
+    {% endblock %}
+
+    {% block sw_media_caption_preview_cues %}
+    <template v-else>
+        <p class="sw-media-caption-preview__summary">
+            {{ summary }}
+        </p>
+        <ol class="sw-media-caption-preview__cues">
+            <li
+                v-for="(cue, index) in cues"
+                :key="index"
+                class="sw-media-caption-preview__cue"
+            >
+                <span class="sw-media-caption-preview__time">{{ formatTime(cue.start) }}</span>
+                <span class="sw-media-caption-preview__text">{{ cue.text }}</span>
+            </li>
+        </ol>
+    </template>
+    {% endblock %}
+</div>
+{% endblock %}

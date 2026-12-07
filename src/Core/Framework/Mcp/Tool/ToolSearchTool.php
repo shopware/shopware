@@ -70,7 +70,14 @@ class ToolSearchTool extends AbstractToolSearchTool
 
         $context = $this->contextProvider->getContext();
 
-        return new ToolSearchEntities($this->definitions->has(...), $toolOperations, $context->isAllowed(...));
+        $definitions = $this->definitions;
+
+        return new ToolSearchEntities(
+            $definitions->has(...),
+            $toolOperations,
+            $context->isAllowed(...),
+            static fn (string $entity): array => array_map(\strval(...), $definitions->getByEntityName($entity)->getFields()->getKeys()),
+        );
     }
 
     #[\Override]

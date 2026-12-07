@@ -10,14 +10,17 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
+use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -102,7 +105,7 @@ class ToolSearchToolTest extends TestCase
 
     public function testResultNamesTheEntityOfTheQueryForAnEntityTool(): void
     {
-        $data = $this->entityAwareTool(['product:read'])('count products', 20);
+        $data = $this->entityAwareTool(['tax:read'])('count taxes', 20);
 
         static::assertIsArray($data->data);
         $entities = [];
@@ -111,12 +114,23 @@ class ToolSearchToolTest extends TestCase
             $entities[$entry['tool']->name] = $entry['entity'] ?? null;
         }
 
-        static::assertSame(['acme-product-report' => null, 'shopware-entity-aggregate' => 'product'], $entities);
+        static::assertSame(['acme-tax-report' => null, 'shopware-entity-aggregate' => 'tax'], $entities);
+    }
+
+    public function testMatchesAFieldOfTheEntityOfTheQuery(): void
+    {
+        $data = $this->entityAwareTool(['tax:read'])('average position of taxes', 20);
+
+        static::assertIsArray($data->data);
+        $first = $data->data[0];
+        static::assertInstanceOf(Tool::class, $first['tool']);
+        static::assertSame('shopware-entity-aggregate', $first['tool']->name);
+        static::assertSame(['description:token', 'field', 'entity'], $first['matchedIn']);
     }
 
     public function testResultNamesNoEntityTheCallerMayNotRead(): void
     {
-        $data = $this->entityAwareTool([])('count products', 20);
+        $data = $this->entityAwareTool([])('count taxes', 20);
 
         static::assertIsArray($data->data);
         static::assertNotSame([], $data->data);
@@ -132,10 +146,13 @@ class ToolSearchToolTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerTool(self::tool('shopware-entity-aggregate', 'The correct tool for count, sum and average questions.'), 'Acme\\AggregateTool');
-        $registry->registerTool(self::tool('acme-product-report', 'Reports the count of products sold.'), 'Acme\\ReportTool');
+        $registry->registerTool(self::tool('acme-tax-report', 'Reports the count of taxes applied.'), 'Acme\\ReportTool');
 
-        $definitions = static::createStub(DefinitionInstanceRegistry::class);
-        $definitions->method('has')->willReturnCallback(static fn (string $entity): bool => $entity === 'product');
+        $definitions = new StaticDefinitionInstanceRegistry(
+            [TaxDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
 
         $source = new AdminApiSource(null);
         $source->setPermissions($permissions);
@@ -144,7 +161,7 @@ class ToolSearchToolTest extends TestCase
 
         return new ToolSearchTool($registry, new ToolSearch(), null, null, null, $definitions, $contextProvider, [
             'shopware-entity-aggregate' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read']],
-            'acme-product-report' => ['static' => ['order:read'], 'entityParam' => null, 'operations' => []],
+            'acme-tax-report' => ['static' => ['order:read'], 'entityParam' => null, 'operations' => []],
         ]);
     }
 

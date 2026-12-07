@@ -10350,7 +10350,12 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 100
+      "count": 56
+    }
+  },
+  "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec/product-comparison-templates.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 40
     }
   },
   "src/module/sw-sales-channel/page/sw-sales-channel-list/index.js": {

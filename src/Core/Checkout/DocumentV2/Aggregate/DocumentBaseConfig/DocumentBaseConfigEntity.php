@@ -93,6 +93,11 @@ class DocumentBaseConfigEntity extends Entity
      */
     protected ?bool $displayCustomerVatId = null;
 
+    /**
+     * @internal
+     */
+    protected ?bool $displayInCustomerAccount = null;
+
     protected ?DocumentBaseConfigSalesChannelCollection $salesChannels = null;
 
     protected ?DocumentTypeEntity $documentType = null;
@@ -419,5 +424,21 @@ class DocumentBaseConfigEntity extends Entity
     public function setDisplayCustomerVatId(?bool $displayCustomerVatId): void
     {
         $this->displayCustomerVatId = $displayCustomerVatId;
+    }
+
+    /**
+     * @internal
+     */
+    public function getDisplayInCustomerAccount(): ?bool
+    {
+        return $this->displayInCustomerAccount;
+    }
+
+    /**
+     * @internal
+     */
+    public function setDisplayInCustomerAccount(?bool $displayInCustomerAccount): void
+    {
+        $this->displayInCustomerAccount = $displayInCustomerAccount;
     }
 }

@@ -193,15 +193,15 @@ class DownloadTranslationCommandTest extends TestCase
         ];
         yield 'release without a patch version' => [
             ['--release' => '6.7.16'],
-            '"6.7.16" is no Shopware release like 6.7.16.2.',
+            '"6.7.16" is not a valid Shopware release, e.g. 6.7.16.2.',
         ];
         yield 'major given as a release' => [
             ['--release' => '6.7'],
-            '"6.7" is no Shopware release like 6.7.16.2.',
+            '"6.7" is not a valid Shopware release, e.g. 6.7.16.2.',
         ];
         yield 'major with a minor version' => [
             ['--major' => '6.7.16'],
-            '"6.7.16" is no Shopware major like 6.7.',
+            '"6.7.16" is not a valid Shopware major, e.g. 6.7.',
         ];
         yield 'release older than the first package' => [
             ['--release' => '6.7.1.2'],

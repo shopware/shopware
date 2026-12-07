@@ -220,7 +220,7 @@ class TranslationArchiveLoaderTest extends TestCase
     #[DataProvider('provideInvalidPackageNames')]
     public function testDownloadPackageRejectsAnInvalidPackageName(string $package): void
     {
-        $this->expectExceptionObject(SnippetException::translationArchiveUnavailable(\sprintf('"%s" is no valid package name', $package)));
+        $this->expectExceptionObject(SnippetException::translationArchiveUnavailable(\sprintf('"%s" is not a valid package name', $package)));
 
         try {
             $this->createLoader()->downloadPackage(['es-ES'], $package);

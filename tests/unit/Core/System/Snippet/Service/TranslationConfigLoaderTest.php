@@ -209,6 +209,7 @@ class TranslationConfigLoaderTest extends TestCase
     {
         yield 'custom repository' => [['repository_url' => 'https://example.com/repo'], null];
         yield 'custom metadata' => [['metadata_url' => 'https://example.com/metadata.json'], null];
+        yield 'custom archive manifest' => [['archive_manifest_url' => 'https://example.com/manifest.json'], null];
         yield 'custom repository with its own package files' => [
             ['repository_url' => 'https://example.com/repo', 'package_files_url' => 'https://example.com/files'],
             'https://example.com/files',

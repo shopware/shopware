@@ -102,14 +102,21 @@
                                         "source": {
                                             "description": "Where the translations of this installation are read from.",
                                             "type": "object",
+                                            "required": [
+                                                "package",
+                                                "releasePackage",
+                                                "useReleasePackage",
+                                                "enforced",
+                                                "selectable"
+                                            ],
                                             "properties": {
                                                 "package": {
                                                     "description": "The translation package that is read, for example `v6.7.16.2`, or null when the newest translations are read. While the package of the installed release is not published yet, this is the newest package below it.",
-                                                    "type": "string"
+                                                    "type": ["string", "null"]
                                                 },
                                                 "releasePackage": {
-                                                    "description": "The translation package of the installed Shopware release, or null when the installed version is no release.",
-                                                    "type": "string"
+                                                    "description": "The translation package of the installed Shopware release, or null when the installed version is not a release or no package files URL is configured, for example with a custom repository.",
+                                                    "type": ["string", "null"]
                                                 },
                                                 "useReleasePackage": {
                                                     "description": "Whether the package of the installed Shopware release is always read.",
@@ -193,6 +200,9 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "description": "The source cannot be chosen. Error code `SYSTEM__TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE` when there is no translation package for the installed Shopware version, `SYSTEM__TRANSLATION_RELEASE_PACKAGE_ENFORCED` when the source is set by the configuration `shopware.translation.use_release_package`."
                     }
                 }
             }

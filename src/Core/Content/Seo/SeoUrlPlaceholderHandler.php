@@ -139,7 +139,14 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
 
         $mapped = [];
 
-        // Bound IN lists to avoid exhausting MySQL's range optimizer memory.
+        /**
+         * Keep reads batched even with idx.path_info: large IN lists can exceed MySQL 8's
+         * range_optimizer_max_mem_size (default 8388608 bytes / 8 MiB), causing warning 3170
+         * and a much slower plan that abandons the composite index's range access.
+         * eq_range_index_dive_limit (default 200) also affects row estimates, but is not an IN-list limit.
+         * Batches of 1000 unique paths leave headroom for range optimization without requiring server tuning;
+         * the safe size depends on the query and indexes, so larger batches are not necessarily faster.
+         */
         foreach (array_chunk(array_unique($mapping), self::BATCH_SIZE) as $paths) {
             $query->setParameter('pathInfo', $paths, ArrayParameterType::STRING);
             $seoUrls = $query->executeQuery()->fetchAllAssociative();

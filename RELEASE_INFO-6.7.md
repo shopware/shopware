@@ -569,6 +569,12 @@ In the tabbed layout of 6.8, the mixin writes the search term into the route, wh
 
 ## Storefront
 
+### Base slider accessibility selectors can be extended
+
+The `BaseSlider` option `selectableElementsSelectors` now controls which elements in cloned slides leave the keyboard tab order.
+It's initialized with `a`, `button` and `img`.
+Theme and plugin developers can extend the option in a `BaseSlider` override for custom interactive elements in slides.
+
 ### Videos render their caption tracks
 
 Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.

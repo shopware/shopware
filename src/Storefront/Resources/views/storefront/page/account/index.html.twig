@@ -69,11 +69,12 @@
                                         {% block page_account_overview_profile_company %}
                                             {% sw_include '@Storefront/storefront/component/account/customer-overview-personal-company.html.twig' with {
                                                 customer: context.customer,
+                                                paragraphClass: 'mb-0',
                                             } %}
                                         {% endblock %}
 
                                         {% block page_account_overview_profile_email %}
-                                            <p class="mb-0">
+                                            <p>
                                                 {{ context.customer.email|decodeIdnEmail }}
                                             </p>
                                         {% endblock %}

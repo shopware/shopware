@@ -67,12 +67,6 @@
             "default"
         ]
     },
-    "sw-mail-template-index.getList() is deprecated. Will be removed together with listing mixin.": {
-        "sw-mail-template-index": [
-            "default",
-            "major"
-        ]
-    },
     "sw-order-detail-documents.isV68Active is deprecated. Will be removed without replacement.": {
         "sw-order-detail-documents": [
             "default",

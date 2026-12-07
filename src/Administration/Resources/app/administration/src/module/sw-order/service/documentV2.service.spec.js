@@ -140,6 +140,7 @@ describe('core/service/documentV2.service.ts', () => {
                 documentComment: '',
                 documentDate: expect.any(String),
                 documentNumber: '',
+                orderDeliveryId: null,
                 requestedFileFormats: [],
             },
         ],

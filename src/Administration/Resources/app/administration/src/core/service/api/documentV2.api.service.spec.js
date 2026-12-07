@@ -158,6 +158,8 @@ describe('documentV2ApiService', () => {
             '1000',
             '2021-02-22T04:34:56.441Z',
             '',
+            null,
+            null,
             {
                 'sw-language-id': 'language-id',
             },
@@ -172,6 +174,65 @@ describe('documentV2ApiService', () => {
             documentNumber: '1000',
             documentDate: '2021-02-22T04:34:56.441Z',
             documentComment: '',
+        });
+    });
+
+    /** @characterization */
+    it('creates the delivery note of one shipment', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/create').reply(200, {});
+
+        await documentV2ApiService.createDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'delivery_note',
+            ['pdf'],
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            '2021-02-23T04:34:56.441Z',
+            null,
+            'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'delivery_note',
+            formats: ['pdf'],
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            deliveryDate: '2021-02-23T04:34:56.441Z',
+            orderDeliveryId: 'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        });
+    });
+
+    /** @characterization */
+    it('previews the delivery note of one shipment with its delivery date', async () => {
+        const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
+
+        clientMock.onPost('/_action/order/document-v2/preview').reply(200, {});
+
+        await documentV2ApiService.previewDocument(
+            '4a4a687257644d52bf481b4c20e59213',
+            'delivery_note',
+            'pdf',
+            '1000',
+            '2021-02-22T04:34:56.441Z',
+            '',
+            '2021-02-23T04:34:56.441Z',
+            'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
+        );
+
+        expect(JSON.parse(clientMock.history.post[0].data)).toEqual({
+            orderId: '4a4a687257644d52bf481b4c20e59213',
+            documentType: 'delivery_note',
+            format: 'pdf',
+            documentNumber: '1000',
+            documentDate: '2021-02-22T04:34:56.441Z',
+            documentComment: '',
+            deliveryDate: '2021-02-23T04:34:56.441Z',
+            orderDeliveryId: 'a5c1b1e1a37f4dd5b2c6d0b5f7a9a8e1',
         });
     });
 

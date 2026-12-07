@@ -658,6 +658,7 @@ export default {
                 params.documentComment,
                 params.deliveryDate,
                 referencedDocumentId,
+                params.orderDeliveryId,
             );
         },
 
@@ -669,6 +670,8 @@ export default {
                 params.documentNumber,
                 params.documentDate,
                 params.documentComment,
+                params.deliveryDate,
+                params.orderDeliveryId,
             );
         },
 

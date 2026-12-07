@@ -11,6 +11,7 @@ interface DocumentConfig {
 
 interface DeliveryNoteConfig extends DocumentConfig {
     deliveryDate: string;
+    orderDeliveryId: string | null;
 }
 
 /**
@@ -157,6 +158,7 @@ export default class DocumentV2Service {
                 documentDate: now,
                 documentNumber: '',
                 deliveryDate: now,
+                orderDeliveryId: null,
                 requestedFileFormats: [],
             } as DeliveryNoteConfig;
         }

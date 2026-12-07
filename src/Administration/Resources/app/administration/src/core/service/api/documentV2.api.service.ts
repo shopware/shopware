@@ -31,6 +31,7 @@ type CreateDocumentPayload = DocumentRequestPayload & {
     documentComment: string;
     deliveryDate?: string;
     referencedDocumentId?: string;
+    orderDeliveryId?: string;
     formats: string[];
 };
 
@@ -45,6 +46,7 @@ type PreviewDocumentPayload = DocumentRequestPayload & {
     documentComment: string;
     deliveryDate?: string;
     referencedDocumentId?: string;
+    orderDeliveryId?: string;
     format: string;
 };
 
@@ -86,6 +88,7 @@ export default class DocumentV2ApiService extends ApiService {
         documentComment: string = '',
         deliveryDate: string | null = null,
         referencedDocumentId: string | null = null,
+        orderDeliveryId: string | null = null,
         additionalHeaders: Record<string, string> = {},
     ): Promise<DocumentCreateResponse> {
         const headers = this.getBasicHeaders(additionalHeaders);
@@ -104,6 +107,10 @@ export default class DocumentV2ApiService extends ApiService {
 
         if (referencedDocumentId) {
             payload.referencedDocumentId = referencedDocumentId;
+        }
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && orderDeliveryId) {
+            payload.orderDeliveryId = orderDeliveryId;
         }
 
         return this.httpClient
@@ -162,6 +169,8 @@ export default class DocumentV2ApiService extends ApiService {
         documentNumber: string,
         documentDate: string,
         documentComment = '',
+        deliveryDate: string | null = null,
+        orderDeliveryId: string | null = null,
         additionalHeaders: Record<string, string> = {},
     ): Promise<DocumentFileResponse> {
         const headers = this.getBasicHeaders(additionalHeaders);
@@ -173,6 +182,14 @@ export default class DocumentV2ApiService extends ApiService {
             documentDate,
             documentComment,
         };
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && deliveryDate) {
+            payload.deliveryDate = deliveryDate;
+        }
+
+        if (documentTypeName === DOCUMENT_TYPES.DELIVERY_NOTE && orderDeliveryId) {
+            payload.orderDeliveryId = orderDeliveryId;
+        }
 
         return this.httpClient
             .post<Blob>('/_action/order/document-v2/preview', payload, {

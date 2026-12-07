@@ -106,7 +106,7 @@ class LayoutAdmissionParityTest extends TestCase
     /**
      * @param list<array<string, mixed>> $tree
      *
-     * @return list<array{code: ?string, path: string, message: string}>
+     * @return list<array{code: ?string, pointer: string, message: string}>
      */
     private function layoutWriteRejection(string $layoutId, array $tree): array
     {
@@ -129,7 +129,7 @@ class LayoutAdmissionParityTest extends TestCase
     /**
      * @param list<array<string, mixed>> $tree
      *
-     * @return list<array{code: ?string, path: string, message: string}>
+     * @return list<array{code: ?string, pointer: string, message: string}>
      */
     private function draftRejection(string $layoutId, array $tree): array
     {
@@ -147,14 +147,14 @@ class LayoutAdmissionParityTest extends TestCase
     }
 
     /**
-     * @return list<array{code: ?string, path: string, message: string}>
+     * @return list<array{code: ?string, pointer: string, message: string}>
      */
     private function violations(WriteConstraintViolationException $exception): array
     {
         $violations = [];
 
         foreach ($exception->getViolations() as $violation) {
-            $violations[] = ['code' => $violation->getCode(), 'path' => $violation->getPropertyPath(), 'message' => (string) $violation->getMessage()];
+            $violations[] = ['code' => $violation->getCode(), 'pointer' => $exception->getPath() . $violation->getPropertyPath(), 'message' => (string) $violation->getMessage()];
         }
 
         return $violations;

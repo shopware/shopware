@@ -1643,9 +1643,9 @@ class ContentSystemException extends HttpException
         return new WriteConstraintViolationException(new ConstraintViolationList([$violation]), $writePath);
     }
 
-    public static function layoutAdmissionRejection(ConstraintViolationList $violations): WriteConstraintViolationException
+    public static function layoutAdmissionRejection(ConstraintViolationList $violations, string $writePath): WriteConstraintViolationException
     {
-        return new WriteConstraintViolationException($violations, '');
+        return new WriteConstraintViolationException($violations, $writePath);
     }
 
     public static function violationMessages(ConstraintViolationListInterface $violations): string

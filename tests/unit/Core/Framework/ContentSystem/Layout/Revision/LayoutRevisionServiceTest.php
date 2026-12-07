@@ -38,12 +38,15 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -228,6 +231,58 @@ class LayoutRevisionServiceTest extends TestCase
             'recordLive ' . $adopted,
             'commit',
         ], $events);
+    }
+
+    #[DataProvider('rowRejectionProvider')]
+    #[TestDox('points a DAL rejection of a later row of a write at that row: $_dataName')]
+    public function testWritePointsADalRejectionAtItsRow(WriteConstraintViolationException $rejection, string $rejectedId, string $expectedPointer): void
+    {
+        $original = iterator_to_array($rejection->getErrors(), false);
+        $events = [];
+        $rowLock = static::createStub(LayoutRowLock::class);
+        $rowLock->method('runAll')->willReturnCallback(static fn (array $layoutIds, \Closure $operation): mixed => $operation(array_fill_keys($layoutIds, true)));
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('update')->willReturnCallback(static function (array $rows) use ($rejection, $rejectedId): EntityWrittenContainerEvent {
+            if ($rows[0]['id'] === $rejectedId) {
+                throw (new WriteException())->add($rejection);
+            }
+
+            return EntityWrittenContainerEvent::createWithWrittenEvents([], Context::createDefaultContext(), []);
+        });
+        $rows = array_map(
+            static fn (string $id): array => ['id' => $id, 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([]), 'fields' => []],
+            ['first', 'second', 'third'],
+        );
+
+        try {
+            $this->service(static::createStub(AttributionReconciler::class), $rowLock, $this->store($events), null, $repository)
+                ->write($rows, Context::createDefaultContext());
+            static::fail('Expected the DAL rejection to propagate.');
+        } catch (WriteException $exception) {
+            $pointed = $exception->getExceptions();
+        }
+
+        static::assertCount(1, $pointed);
+        static::assertInstanceOf(WriteConstraintViolationException::class, $pointed[0]);
+        static::assertSame(
+            array_map(static fn (array $error): array => [...$error, 'source' => ['pointer' => $expectedPointer]], $original),
+            iterator_to_array($pointed[0]->getErrors(), false),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{WriteConstraintViolationException, string, string}>
+     */
+    public static function rowRejectionProvider(): iterable
+    {
+        $violations = static fn (): ConstraintViolationList => new ConstraintViolationList([new ConstraintViolation('missing', 'missing {{ field }}', ['{{ field }}' => 'name'], null, '/name', null, null, 'name-missing')]);
+        $immutable = new ConstraintViolationList([new ConstraintViolation('immutable', 'immutable {{ field }}', ['field' => 'root_source'], 'category', 'root_source', 'product', null, 'root-source-immutable')]);
+
+        yield 'a violation of the row' => [new WriteConstraintViolationException($violations(), '/0'), 'second', '/1/name'];
+        yield 'a violation inside the row' => [new WriteConstraintViolationException($violations(), '/0/categoryContentLayouts/0'), 'second', '/1/categoryContentLayouts/0/name'];
+        yield 'a violation of the third row' => [new WriteConstraintViolationException($violations(), '/0'), 'third', '/2/name'];
+        yield 'a violation without a write path' => [new WriteConstraintViolationException($violations(), ''), 'second', '/1/name'];
+        yield 'an immutable field violation without a write path or a leading slash' => [new WriteConstraintViolationException($immutable), 'second', '/1/root_source'];
     }
 
     public static function graphOperationProvider(): \Generator

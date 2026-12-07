@@ -56,9 +56,11 @@ class LayoutAdmissionTest extends TestCase
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
         ]);
 
-        $violation = $this->rejection(fn () => $this->admission()->admit($tree, 'layout', true))->get(0);
+        $rejection = $this->rejection(fn () => $this->admission()->admit($tree, 'layout', true));
+        $violation = $rejection->getViolations()->get(0);
 
         static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $violation->getCode());
+        static::assertSame('/0', $rejection->getPath());
         static::assertSame('/layout', $violation->getPropertyPath());
     }
 
@@ -70,8 +72,10 @@ class LayoutAdmissionTest extends TestCase
             new ConstraintViolation('bad option', null, [], null, '[0][style][gap]', 'x', null, 'STYLE_CODE'),
         ]));
 
-        $violation = $this->rejection(fn () => $this->admission($validator)->admit($this->singleElement(), 'layout', false))->get(0);
+        $rejection = $this->rejection(fn () => $this->admission($validator)->admit($this->singleElement(), 'layout', false));
+        $violation = $rejection->getViolations()->get(0);
 
+        static::assertSame('/0', $rejection->getPath());
         static::assertSame('/layout/0/style/gap', $violation->getPropertyPath());
         static::assertSame('STYLE_CODE', $violation->getCode());
     }
@@ -87,7 +91,7 @@ class LayoutAdmissionTest extends TestCase
         $gate = $this->createMock(LayoutGate::class);
         $gate->expects($this->never())->method('wellFormedness');
 
-        $violations = $this->rejection(fn () => $this->admission($validator, $gate)->admit($this->singleElement(), 'layout', false));
+        $violations = $this->rejection(fn () => $this->admission($validator, $gate)->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertCount(1, $violations);
         static::assertSame('/layout', $violations->get(0)->getPropertyPath());
@@ -101,7 +105,7 @@ class LayoutAdmissionTest extends TestCase
             new Violation(ViolationCode::UnregisteredComponent, 'a', null, 'unregistered'),
         ]));
 
-        $violations = $this->rejection(fn () => $this->admission(null, $gate)->admit($this->singleElement(), 'layout', false));
+        $violations = $this->rejection(fn () => $this->admission(null, $gate)->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertSame(ViolationCode::UnregisteredComponent->value, $violations->get(0)->getCode());
     }
@@ -139,12 +143,12 @@ class LayoutAdmissionTest extends TestCase
     /**
      * @param \Closure(): mixed $admit
      */
-    private function rejection(\Closure $admit): ConstraintViolationList
+    private function rejection(\Closure $admit): WriteConstraintViolationException
     {
         try {
             $admit();
         } catch (WriteConstraintViolationException $exception) {
-            return $exception->getViolations();
+            return $exception;
         }
 
         static::fail('Expected the tree to be rejected.');

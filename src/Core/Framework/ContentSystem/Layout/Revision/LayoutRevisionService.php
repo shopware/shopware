@@ -18,9 +18,12 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * Drafts of a content layout are named pointers into its revision graph. A draft edit appends a revision to a
@@ -141,9 +144,10 @@ readonly class LayoutRevisionService
 
     /**
      * Writes the `layout` column of each row as its new live revision, a child of the live revision the row names
-     * in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. Every layout is locked
-     * before anything is read and all rows commit together, so one stale token, one missing layout or one tree the
-     * write gate refuses writes nothing.
+     * in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. Every existing layout
+     * is locked before anything is read, a creating row takes no row lock, and all rows commit together, so one
+     * stale token, one missing layout or one tree the write gate refuses writes nothing. The pointer of a DAL
+     * constraint violation names the row it rejects.
      *
      * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}> $rows
      *
@@ -154,10 +158,14 @@ readonly class LayoutRevisionService
         $written = $this->rowLock->runAll(array_column($rows, 'id'), function (array $existing) use ($rows, $context): array {
             $written = [];
 
-            foreach ($rows as $row) {
-                $written[$row['id']] = isset($existing[$row['id']])
-                    ? $this->replaceLive($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context)
-                    : $this->create($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context);
+            foreach ($rows as $index => $row) {
+                try {
+                    $written[$row['id']] = isset($existing[$row['id']])
+                        ? $this->replaceLive($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context)
+                        : $this->create($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context);
+                } catch (WriteException $exception) {
+                    throw $this->pointedAtRow($exception, $index);
+                }
             }
 
             return $written;
@@ -407,6 +415,72 @@ readonly class LayoutRevisionService
     private function columnRevisionId(string $layoutId, string $checksum): string
     {
         return Uuid::fromStringToHex('content-layout-revision:' . $layoutId . ':' . $checksum);
+    }
+
+    /**
+     * Each row is a DAL write of its own, so every rejection the DAL raises belongs to that row: it points at `/0`,
+     * or, like an immutable field change, carries no write path and a property path without a leading slash. This
+     * moves the pointers of the rejection onto the row `$index` of the request. Only a
+     * {@see WriteConstraintViolationException} carries a pointer; a row's fields are its name, version and root
+     * source, which raise no other path-carrying write exception.
+     */
+    private function pointedAtRow(WriteException $exception, int $index): WriteException
+    {
+        $pointed = new WriteException();
+
+        foreach ($exception->getExceptions() as $inner) {
+            $pointed->add($inner instanceof WriteConstraintViolationException ? $this->withRowPath($inner, $index) : $inner);
+        }
+
+        return $pointed;
+    }
+
+    private function withRowPath(WriteConstraintViolationException $exception, int $index): WriteConstraintViolationException
+    {
+        $violations = $exception->getViolations();
+
+        foreach ($violations as $offset => $violation) {
+            $violations->set($offset, $this->withLeadingSlash($violation));
+        }
+
+        $exception->setPath($this->rowPath($exception->getPath(), $index));
+
+        return $exception;
+    }
+
+    private function withLeadingSlash(ConstraintViolationInterface $violation): ConstraintViolationInterface
+    {
+        $propertyPath = $violation->getPropertyPath();
+
+        if ($propertyPath === '' || str_starts_with($propertyPath, '/')) {
+            return $violation;
+        }
+
+        return new ConstraintViolation(
+            $violation->getMessage(),
+            $violation->getMessageTemplate(),
+            $violation->getParameters(),
+            $violation->getRoot(),
+            '/' . $propertyPath,
+            $violation->getInvalidValue(),
+            $violation->getPlural(),
+            $violation->getCode(),
+            $violation->getConstraint(),
+            $violation->getCause(),
+        );
+    }
+
+    private function rowPath(string $path, int $index): string
+    {
+        if ($path === '') {
+            return '/' . $index;
+        }
+
+        if ($path !== '/0' && !str_starts_with($path, '/0/')) {
+            return $path;
+        }
+
+        return '/' . $index . substr($path, 2);
     }
 
     private function compact(string $layoutId, string $live): void

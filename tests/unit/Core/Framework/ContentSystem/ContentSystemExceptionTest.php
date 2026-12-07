@@ -296,6 +296,18 @@ class ContentSystemExceptionTest extends TestCase
         static::assertSame('CONTENT_SYSTEM__INVALID_ELEMENT_ID', $violation->getCode());
     }
 
+    #[TestDox('rejects an admitted tree with its violations under the write path it is given')]
+    public function testLayoutAdmissionRejection(): void
+    {
+        $violations = new ConstraintViolationList([new ConstraintViolation('bad option', null, [], null, '/layout/0/style/gap', 'x')]);
+
+        $rejection = ContentSystemException::layoutAdmissionRejection($violations, '/7');
+
+        static::assertSame('/7', $rejection->getPath());
+        static::assertSame($violations, $rejection->getViolations());
+        static::assertSame(Response::HTTP_BAD_REQUEST, $rejection->getStatusCode());
+    }
+
     #[TestDox('builds a 403 missing-privilege exception that lists the missing privilege')]
     public function testMissingPrivileges(): void
     {

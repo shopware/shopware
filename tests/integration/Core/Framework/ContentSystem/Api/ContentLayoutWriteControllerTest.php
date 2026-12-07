@@ -163,6 +163,93 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame(['live'], $this->liveIds($layoutId));
     }
 
+    /**
+     * @param \Closure(self): array<string, mixed> $rejectedRow
+     */
+    #[DataProvider('laterRowTheDalRejectsProvider')]
+    #[TestDox('points a DAL rejection of $_dataName in a later row at that row, and writes no row of the batch')]
+    public function testDalRejectionInALaterRowPointsAtThatRow(\Closure $rejectedRow, int $rowIndex, string $pointer): void
+    {
+        $earlier = [];
+        for ($index = 0; $index < $rowIndex; ++$index) {
+            $id = $this->createLayout();
+            $earlier[$id] = $this->liveRevision($id);
+        }
+
+        $rejected = $rejectedRow($this);
+        $rows = [];
+        foreach ($earlier as $id => $live) {
+            $rows[] = $this->row($id, $live, ['first']);
+        }
+        $rows[] = $rejected;
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => $rows]);
+
+        static::assertSame([$pointer], array_column(array_column($this->errors(Response::HTTP_BAD_REQUEST), 'source'), 'pointer'));
+        foreach ($earlier as $id => $live) {
+            static::assertSame(['live'], $this->liveIds($id));
+            static::assertSame($live, $this->liveRevision($id));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(self): array<string, mixed>, int, string}>
+     */
+    public static function laterRowTheDalRejectsProvider(): iterable
+    {
+        yield 'a created layout without its name' => [
+            static fn (self $test): array => [
+                ...$test->row(Uuid::randomHex(), null, ['created']),
+                'fields' => ['version' => '1.0.0', 'rootSource' => 'category'],
+            ],
+            1,
+            '/1/name',
+        ];
+
+        yield 'a property of the wrong type' => [
+            static function (self $test): array {
+                $otherId = $test->createLayout();
+
+                return [
+                    ...$test->row($otherId, $test->liveRevision($otherId), []),
+                    'layout' => [['id' => 'a', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => ['nested' => true]]]],
+                ];
+            },
+            1,
+            '/1/layout/0/properties/headline',
+        ];
+
+        yield 'a created layout without its name in the third row' => [
+            static fn (self $test): array => [
+                ...$test->row(Uuid::randomHex(), null, ['created']),
+                'fields' => ['version' => '1.0.0', 'rootSource' => 'category'],
+            ],
+            2,
+            '/2/name',
+        ];
+    }
+
+    #[TestDox('points the rejection of a later row changing an immutable field of its layout at that row, and writes no row of the batch')]
+    public function testImmutableFieldChangeInALaterRowPointsAtThatRow(): void
+    {
+        $layoutId = $this->createLayout();
+        $otherId = $this->createLayout();
+        $live = $this->liveRevision($layoutId);
+        $otherLive = $this->liveRevision($otherId);
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [
+            $this->row($layoutId, $live, ['first']),
+            [...$this->row($otherId, $otherLive, ['first']), 'fields' => ['rootSource' => 'product']],
+        ]]);
+
+        static::assertSame(['/1/root_source'], array_column(array_column($this->errors(Response::HTTP_BAD_REQUEST), 'source'), 'pointer'));
+        static::assertSame(['live'], $this->liveIds($layoutId));
+        static::assertSame($live, $this->liveRevision($layoutId));
+        static::assertSame(['live'], $this->liveIds($otherId));
+        static::assertSame('category', $this->reload($otherId)->getRootSource());
+        static::assertSame($otherLive, $this->liveRevision($otherId));
+    }
+
     #[TestDox('answers a layout not found for a row naming a live revision of a layout that does not exist, and creates nothing')]
     public function testWriteToAnUnknownLayoutIsNotFound(): void
     {

@@ -28,6 +28,11 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[Package('framework')]
 final readonly class LayoutAdmission
 {
+    /**
+     * The write path of the one row a layout update writes, so a draft rejection points where a live one does.
+     */
+    private const WRITE_PATH = '/0';
+
     public function __construct(
         private StoredTreeCodec $treeCodec,
         private LayoutWriteBoundary $writeBoundary,
@@ -87,7 +92,7 @@ final readonly class LayoutAdmission
      */
     public function admit(StoredTree $tree, string $fieldKey, bool $required): array
     {
-        $tree = $this->normalize($tree, $fieldKey, $this->treeCodec->encode($tree), '');
+        $tree = $this->normalize($tree, $fieldKey, $this->treeCodec->encode($tree), self::WRITE_PATH);
 
         $violations = $this->constraintViolations($this->treeCodec->encode($tree), $fieldKey, $required);
 
@@ -96,7 +101,7 @@ final readonly class LayoutAdmission
         }
 
         if ($violations->count() > 0) {
-            throw ContentSystemException::layoutAdmissionRejection($violations);
+            throw ContentSystemException::layoutAdmissionRejection($violations, self::WRITE_PATH);
         }
 
         return $tree->roots;

@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Seo\SeoUrlTemplate;
 
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Content\Seo\SeoUrlUpdater;
@@ -36,7 +37,7 @@ final class SeoUrlTemplateIndexingHandler
         private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
         private readonly MessageBusInterface $messageBus,
         private readonly iterable $entitySeoUrlRoutes,
-        private readonly int $indexingBatchSize = 500,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 

@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Seo;
 
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlMapping;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteConfig;
@@ -56,7 +57,7 @@ class SeoUrlGenerator
         private readonly Environment $twig,
         TwigVariableParserFactory $parserFactory,
         private readonly LoggerInterface $logger,
-        private readonly int $indexingBatchSize = 500,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $this->twigVariableParser = $parserFactory->getParser($twig);
     }

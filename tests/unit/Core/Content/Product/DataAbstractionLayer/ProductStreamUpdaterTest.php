@@ -517,7 +517,8 @@ class ProductStreamUpdaterTest extends TestCase
         yield 'disabled OpenSearch does not restrict SQL batches' => [false, 2, 3, 3];
         yield 'small result windows are respected' => [true, 2, 2, 3];
         yield 'the configured batch stays below a larger window' => [true, 10000, 500, 500];
-        yield 'larger configured batches do not exceed the safety cap' => [true, 100000, 50000, 100000];
+        yield 'configured batches can exceed the old safety cap' => [true, 100000, 50001, 50001];
+        yield 'large configured batches remain bounded by the result window' => [true, 750, 750, 1000];
     }
 
     public function testRejectsAnEmptyResultWindow(): void

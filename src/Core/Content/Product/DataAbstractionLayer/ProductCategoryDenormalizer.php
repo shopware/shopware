@@ -21,8 +21,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class ProductCategoryDenormalizer
 {
-    private const INSERT_BATCH_SIZE = 500;
-
     /**
      * @internal
      *
@@ -265,7 +263,7 @@ class ProductCategoryDenormalizer
             return;
         }
 
-        $queue = new MultiInsertQueryQueue($this->connection, self::INSERT_BATCH_SIZE, true);
+        $queue = new MultiInsertQueryQueue($this->connection, ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, true);
         foreach ($inserts as $insert) {
             $queue->addInsert('product_category_tree', $insert);
         }

@@ -156,7 +156,7 @@ shopware:
 The setting applies to synchronous and queued DAL indexing.
 Larger messages can require more memory and make individual synchronous writes take longer.
 Product and category updaters also use this setting for entity read and write batches, including search keywords, variant listings, category trees, breadcrumbs, ratings, cheapest prices, product-stream mappings and SEO URL generation.
-SEO-template regeneration messages use the same setting, and product-stream search pages remain capped by the OpenSearch result window and their existing safety limit.
+SEO-template regeneration messages use the same setting, and product-stream search pages remain capped by the OpenSearch result window.
 Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
 Calls to `IteratorFactory::createIterator()` that omit the limit also use this setting; pass an explicit limit when the caller needs its own size.
 Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.

@@ -14,6 +14,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTag\ProductTagDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
@@ -48,7 +49,7 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
         private readonly EntityRepository $repository,
         private readonly ElasticsearchFieldBuilder $fieldBuilder,
         private readonly int $indexingBatchSize,
-        private readonly int $dalIndexingBatchSize = 500
+        private readonly int $dalIndexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 

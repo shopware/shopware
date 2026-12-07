@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Seo\SeoUrlTemplate;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteConfig;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteInterface;
@@ -29,8 +30,6 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(SeoUrlTemplateIndexingHandler::class)]
 class SeoUrlTemplateIndexingHandlerTest extends TestCase
 {
-    private const BATCH_SIZE = 500;
-
     /**
      * @param positive-int $batchSize
      */
@@ -117,7 +116,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
 
     public function testRegeneratesOnlyTheSalesChannelsOfTheChangedTemplateAndKeepsThatScopeForTheNextBatch(): void
     {
-        $ids = $this->randomHexIds(self::BATCH_SIZE);
+        $ids = $this->randomHexIds(ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE);
 
         $definitionRegistry = static::createStub(DefinitionInstanceRegistry::class);
         $definitionRegistry->method('has')->willReturn(true);
@@ -177,7 +176,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
         $iteratorFactory = $this->createMock(IteratorFactory::class);
         $iteratorFactory->expects($this->once())
             ->method('createIterator')
-            ->with($definition, ['offset' => 4711], self::BATCH_SIZE, null)
+            ->with($definition, ['offset' => 4711], ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, null)
             ->willReturn($iterator);
 
         $seoUrlUpdater = $this->createMock(SeoUrlUpdater::class);
@@ -317,7 +316,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
         SeoUrlRouteRegistry $seoUrlRouteRegistry,
         MessageBusInterface $messageBus,
         iterable $entitySeoUrlRoutes = [],
-        int $indexingBatchSize = 500,
+        int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ): SeoUrlTemplateIndexingHandler {
         return new SeoUrlTemplateIndexingHandler(
             $seoUrlUpdater,

@@ -14,11 +14,21 @@ describe('src/app/component/media/sw-media-field', () => {
                 stubs: {
                     'sw-media-media-item': true,
                     'sw-popover': {
+                        name: 'sw-popover',
+                        props: {
+                            popoverConfigExtension: Object,
+                            constrainToViewport: Boolean,
+                            floatingUiOptions: Object,
+                            autoUpdateOptions: Object,
+                            useFloatingUiOnLegacy: Boolean,
+                            detached: Boolean,
+                            anchorElement: Object,
+                        },
                         template: `
-                        <div>
-                            <slot />
-                        </div>
-                    `,
+                            <div>
+                                <slot />
+                            </div>
+                        `,
                     },
                     'sw-media-upload-v2': true,
                     'sw-upload-listener': true,
@@ -82,7 +92,7 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(wrapper.find('.sw-media-field__label').text()).toBe('Media');
     });
 
-    it('should stop propagation when sw-popover content is clicked', async () => {
+    it('should stop propagation when the media picker content is clicked', async () => {
         const wrapper = await createWrapper();
 
         await wrapper.setData({
@@ -151,6 +161,21 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(config).toEqual({
             targetSelector: '.mt-modal',
         });
+    });
+
+    it('should configure sw-popover to use constrained Meteor positioning', async () => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({ showPicker: true });
+
+        const popover = wrapper.findComponent({ name: 'sw-popover' });
+        expect(popover.exists()).toBe(true);
+        expect(popover.props('popoverConfigExtension')).toEqual({});
+        expect(popover.props('constrainToViewport')).toBe(true);
+        expect(popover.props('floatingUiOptions')).toEqual({ placement: 'bottom-end' });
+        expect(popover.props('autoUpdateOptions')).toEqual({ animationFrame: true });
+        expect(popover.props('useFloatingUiOnLegacy')).toBe(true);
+        expect(popover.props('detached')).toBe(true);
+        expect(popover.props('anchorElement')).toBe(wrapper.find('.sw-media-field__toggle-button').element);
     });
 
     it('should render sw-upload-listener with correct upload tag and auto-upload', async () => {

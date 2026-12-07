@@ -54,22 +54,26 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
     .sw-media-field__empty-preview {
         background: $transparent-background-url;
     }
-
-    &__popover {
-        position: absolute;
-        top: 0;
-        width: 100%;
-        height: 100%;
-    }
 }
 
-.sw-media-field__expanded-content {
+.sw-media-field__popover:not(.mt-floating-ui, .mt-floating-ui__content) {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.sw-media-field__expanded-content:not(.mt-floating-ui) {
     width: 380px;
     padding: 30px;
+    z-index: 1100;
     background-color: var(--color-elevation-surface-raised);
     border: 1px solid $sw-media-field-border-color-picker;
     border-radius: $sw-media-field-border-radius-picker;
-    transform: translate(calc(-100% + 45px), 6px);
+
+    &:not(.mt-floating-ui__content) {
+        transform: translate(calc(-100% + 45px), 6px);
+    }
 
     .sw-simple-search-field {
         margin-bottom: 8px;
@@ -104,7 +108,7 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
 
     .sw-media-field__actions_bar {
         display: grid;
-        grid-template-columns: 50% 50%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-column-gap: 8px;
         margin-bottom: 22px;
     }
@@ -139,7 +143,8 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
     }
 }
 
-.mt-modal:has(.sw-popover__wrapper.sw-media-field__expanded-content) {
+.mt-modal:has(.sw-popover__wrapper.sw-media-field__expanded-content),
+.mt-modal:has(.mt-floating-ui__content.sw-media-field__expanded-content) {
     overflow: visible;
 
     .mt-modal__header,
@@ -152,6 +157,14 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
 .sw-popover__wrapper.sw-media-field__expanded-content.--placement-bottom-outside {
     transform: translate(calc(-100% + 45px), calc(-100% - 50px));
 
+    &::before {
+        top: auto;
+        bottom: -5px;
+        transform: rotate(225deg);
+    }
+}
+
+.sw-media-field__expanded-content.mt-floating-ui__content.mt-floating-ui--bottom {
     &::before {
         top: auto;
         bottom: -5px;

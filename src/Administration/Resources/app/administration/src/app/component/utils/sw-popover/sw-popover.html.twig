@@ -6,7 +6,12 @@
     v-bind="$attrs"
     :class="$attrs.popoverClass ?? $attrs['popover-class']"
     :is-opened="isOpened"
+    :detached="detached"
+    :teleport-target="floatingUiTeleportTarget"
     :match-reference-width="computedMatchReferenceWidth"
+    :constrain-to-viewport="$attrs.constrainToViewport ?? $attrs['constrain-to-viewport']"
+    :floating-ui-options="$attrs.floatingUiOptions ?? $attrs['floating-ui-options']"
+    @close="onFloatingUiClose"
 >
     <template
         v-for="(index, name) in getSlots()"

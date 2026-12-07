@@ -51,6 +51,13 @@
                 popover-class="sw-media-field__expanded-content"
                 class="sw-media-field__popover"
                 :popover-config-extension="popoverConfig"
+                use-floating-ui-on-legacy
+                :detached="true"
+                :anchor-element="mediaPickerFloatingUiAnchor"
+                constrain-to-viewport
+                :floating-ui-options="mediaPickerFloatingUiOptions"
+                :auto-update-options="{ animationFrame: true }"
+                @close="onTogglePicker"
             >
                 <div @click.stop>
                     {% block sw_media_field_action_bar %}

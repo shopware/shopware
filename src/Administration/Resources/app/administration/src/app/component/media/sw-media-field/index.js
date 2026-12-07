@@ -86,6 +86,22 @@ export default {
             return this.repositoryFactory.create('media');
         },
 
+        /**
+         * @private
+         */
+        mediaPickerFloatingUiOptions() {
+            return {
+                placement: 'bottom-end',
+            };
+        },
+
+        /**
+         * @private
+         */
+        mediaPickerFloatingUiAnchor() {
+            return this.$el?.querySelector('.sw-media-field__toggle-button') ?? null;
+        },
+
         popoverConfig() {
             if (!this.showPicker || !this.$el) {
                 return {};

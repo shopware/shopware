@@ -177,7 +177,7 @@ class AdminSearcherTest extends TestCase
         $registry->method('hasIndexer')->willReturn(true);
         $registry->method('getIndexer')->willReturnCallback(function (string $entityName): AbstractAdminIndexer {
             if ($entityName === 'flow') {
-                throw ElasticsearchException::indexingError(['reason' => 'Indexer for name flow not found']);
+                throw ElasticsearchException::indexingError([['reason' => 'Indexer for name flow not found']]);
             }
 
             return $this->productIndexer;

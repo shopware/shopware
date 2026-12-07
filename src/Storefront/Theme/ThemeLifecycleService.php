@@ -141,11 +141,12 @@ class ThemeLifecycleService
         /** @deprecated tag:v6.8.0 - Remove whole next line as $configurationCollection will become a part of method signature */
         $configurationCollection = \func_num_args() === 3 ? \func_get_arg(2) : null;
 
-        // we don't resolve files as theme can be refreshed before it's built
         if ($configurationCollection === null) {
             $configurationCollection = $this->pluginRegistry->getConfigurations();
         }
-        $this->runtimeConfigService->refreshRuntimeConfig($themeData['id'], $configuration, $context, false, $configurationCollection);
+
+        // we don't resolve files as theme can be refreshed before it's built
+        $this->runtimeConfigService->refreshRuntimeConfig($themeData['id'], $configuration, $context, configCollection: $configurationCollection);
         $this->runtimeConfigService->resetCaches();
     }
 

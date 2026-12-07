@@ -81,7 +81,11 @@ class ContextController extends StorefrontController
                 $params = [];
             }
         }
-        /** @var array<string, mixed> $params */
+
+        if (!\is_array($params)) {
+            $params = [];
+        }
+
         $languageCode = $request->request->get('languageCode_' . $languageId);
         if ($languageCode) {
             $params['_locale'] = $languageCode;

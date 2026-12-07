@@ -279,9 +279,12 @@ export default {
                 this.swapItems(clonedMapping, nextMapping);
             }
 
-            this.profile.mapping = clonedMappings;
+            const swappedMappings = new Map(clonedMappings.map((mapping) => [mapping.id, mapping]));
+            const mergedMappings = this.profile.mapping.map((mapping) => swappedMappings.get(mapping.id) ?? mapping);
+
+            this.profile.mapping = mergedMappings;
             this.loadMappings();
-            this.$emit('update-mapping', clonedMappings);
+            this.$emit('update-mapping', mergedMappings);
         },
 
         /**

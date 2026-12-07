@@ -50,6 +50,11 @@ class SearchKeywordUpdaterTest extends TestCase
      */
     private array $insertedKeywords = [];
 
+    /**
+     * @var list<int|null>
+     */
+    private array $writeTransactions = [];
+
     public function testDisabledIndexingSkipsUpdate(): void
     {
         $languageRepository = $this->createMock(EntityRepository::class);
@@ -159,6 +164,8 @@ class SearchKeywordUpdaterTest extends TestCase
 
         sort($this->insertedKeywords);
         static::assertSame(['added', 'reranked', 'unchanged'], $this->insertedKeywords);
+        static::assertNotContains(null, $this->writeTransactions);
+        static::assertCount(1, array_unique($this->writeTransactions));
     }
 
     public function testUpdateRestoresMissingDictionaryRowsOfUnchangedProducts(): void
@@ -385,13 +392,26 @@ class SearchKeywordUpdaterTest extends TestCase
      */
     private function captureWrittenKeywords(Connection&Stub $connection, array $candidates): void
     {
+        $transaction = new KeywordTransactionState();
+        $connection->method('getTransactionNestingLevel')->willReturnCallback(static fn (): int => $transaction->depth);
         // the insert queue writes inside a transaction, without invoking the closure nothing runs
         $connection->method('transactional')->willReturnCallback(
-            static fn (\Closure $closure): mixed => $closure($connection)
+            static function (\Closure $closure) use ($connection, $transaction): mixed {
+                if ($transaction->depth === 0) {
+                    ++$transaction->number;
+                }
+                ++$transaction->depth;
+                try {
+                    return $closure($connection);
+                } finally {
+                    --$transaction->depth;
+                }
+            }
         );
 
         $connection->method('executeStatement')->willReturnCallback(
-            function (string $query, array $params = [], array $types = []) use ($candidates): int {
+            function (string $query, array $params = [], array $types = []) use ($candidates, $transaction): int {
+                $this->writeTransactions[] = $transaction->depth > 0 ? $transaction->number : null;
                 // the batched delete passes the products to rewrite as a named parameter
                 if (isset($params['ids']) && \is_array($params['ids'])) {
                     foreach (array_values($params['ids']) as $productId) {
@@ -429,6 +449,9 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->method('fetchAllKeyValue')->willReturnCallback(
+            static fn (string $query, array $params): array => array_combine(array_map(bin2hex(...), $params['ids']), $params['ids'])
+        );
 
         return $connection;
     }
@@ -502,4 +525,14 @@ class SearchKeywordUpdaterTest extends TestCase
 
         return $result;
     }
+}
+
+/**
+ * @internal
+ */
+class KeywordTransactionState
+{
+    public int $depth = 0;
+
+    public int $number = 0;
 }

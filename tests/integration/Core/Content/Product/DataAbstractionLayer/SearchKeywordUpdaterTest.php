@@ -143,6 +143,99 @@ class SearchKeywordUpdaterTest extends TestCase
         static::assertSame($before, $this->connection->fetchAllKeyValue($sql, $params));
     }
 
+    public function testPreservesKeywordsWrittenBeforeTheProductLockIsAcquired(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'concurrent'))->price(10)->build()], $context);
+
+        $keywordId = Uuid::randomBytes();
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturnCallback(function (ProductEntity $product, Context $context) use ($keywordId): AnalyzedKeywordCollection {
+            if ($context->getLanguageId() !== Defaults::LANGUAGE_SYSTEM) {
+                return new AnalyzedKeywordCollection();
+            }
+
+            // Another worker publishes the same result after the unlocked read.
+            $this->connection->insert('product_search_keyword', [
+                'id' => $keywordId,
+                'version_id' => Uuid::fromHexToBytes($context->getVersionId()),
+                'product_id' => Uuid::fromHexToBytes($product->getId()),
+                'product_version_id' => Uuid::fromHexToBytes($context->getVersionId()),
+                'language_id' => Uuid::fromHexToBytes($context->getLanguageId()),
+                'keyword' => 'concurrent',
+                'ranking' => 500,
+                'created_at' => '2026-01-01 00:00:00.000',
+            ]);
+
+            return new AnalyzedKeywordCollection([new AnalyzedKeyword('concurrent', 500)]);
+        });
+
+        $updater = new SearchKeywordUpdater(
+            $this->connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
+        $updater->update([$ids->get('concurrent')], Context::createDefaultContext());
+
+        static::assertSame($keywordId, $this->connection->fetchOne(
+            'SELECT id FROM product_search_keyword WHERE product_id = ? AND language_id = ?',
+            [Uuid::fromHexToBytes($ids->get('concurrent')), Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+        ));
+        $this->assertDictionary(Defaults::LANGUAGE_SYSTEM, ['concurrent']);
+    }
+
+    public function testRollsBackKeywordDeletionWhenInsertionFails(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        $this->productRepository->create([(new ProductBuilder($ids, 'rollback'))->price(10)->build()], $context);
+        $this->createUpdaterWithKeywords(new AnalyzedKeywordCollection([new AnalyzedKeyword('before', 500)]))
+            ->update([$ids->get('rollback')], Context::createDefaultContext());
+
+        $before = $this->connection->fetchAllAssociative('SELECT * FROM product_search_keyword ORDER BY id');
+        static::assertCount(1, $before);
+
+        $failure = new \RuntimeException('Keyword insertion failed');
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback($this->connection->createQueryBuilder(...));
+        $connection->method('fetchAllAssociative')->willReturnCallback($this->connection->fetchAllAssociative(...));
+        $connection->method('fetchAllKeyValue')->willReturnCallback($this->connection->fetchAllKeyValue(...));
+        $connection->method('fetchFirstColumn')->willReturnCallback($this->connection->fetchFirstColumn(...));
+        $connection->method('getTransactionNestingLevel')->willReturnCallback($this->connection->getTransactionNestingLevel(...));
+        $connection->method('transactional')->willReturnCallback($this->connection->transactional(...));
+        $connection->method('executeStatement')->willReturnCallback(function (string $sql, array $params = [], array $types = []) use ($failure): int|string {
+            if (str_contains($sql, 'INTO `product_search_keyword`')) {
+                throw $failure;
+            }
+
+            return $this->connection->executeStatement($sql, $params, $types);
+        });
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([new AnalyzedKeyword('after', 750)]));
+        $updater = new SearchKeywordUpdater(
+            $connection,
+            static::getContainer()->get('language.repository'),
+            $this->productRepository,
+            $analyzer,
+            new MockClock()
+        );
+
+        try {
+            $updater->update([$ids->get('rollback')], Context::createDefaultContext());
+            static::fail('The keyword insert must fail.');
+        } catch (\RuntimeException $exception) {
+            static::assertSame($failure, $exception);
+        }
+
+        static::assertSame($before, $this->connection->fetchAllAssociative('SELECT * FROM product_search_keyword ORDER BY id'));
+    }
+
     public function testCustomFields(): void
     {
         $ids = new IdsCollection();

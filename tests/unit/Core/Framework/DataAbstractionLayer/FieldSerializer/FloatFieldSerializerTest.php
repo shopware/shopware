@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\Range;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -128,16 +129,10 @@ class FloatFieldSerializerTest extends TestCase
         $field = new FloatField('test', 'test', $min, $max);
         $field->compile($this->definitionInstanceRegistry);
 
-        try {
-            iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()));
-            static::fail('A value outside the range has to be rejected');
-        } catch (WriteConstraintViolationException $exception) {
-            $violations = $exception->getViolations();
-
-            static::assertCount(1, $violations);
-            static::assertSame($expectedCode, $violations->get(0)->getCode());
-            static::assertSame('/test', $violations->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/test' => $expectedCode],
+            fn () => iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()))
+        );
     }
 
     /**

@@ -8,6 +8,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 
 /**
+ * Asserts on a write that the DAL accepts or rejects. A rejection is either a WriteException, as thrown by a
+ * repository or the sync API, or a bare WriteConstraintViolationException, as thrown by a field serializer.
+ *
  * @internal
  */
 #[Package('framework')]
@@ -19,7 +22,7 @@ final class WriteViolations
 
         try {
             $write();
-        } catch (WriteException $exception) {
+        } catch (WriteException|WriteConstraintViolationException $exception) {
             $rejection = $exception;
         }
 
@@ -31,22 +34,55 @@ final class WriteViolations
      */
     public static function assertRejected(array $expectedCodes, callable $write): void
     {
-        try {
-            $write();
-        } catch (WriteException $exception) {
-            $codes = [];
-            foreach ($exception->getExceptions() as $inner) {
-                Assert::assertInstanceOf(WriteConstraintViolationException::class, $inner, $exception->getMessage());
-                foreach ($inner->getViolations() as $violation) {
-                    $codes[] = $violation->getCode();
-                }
-            }
+        Assert::assertSame($expectedCodes, array_column(self::violations($write), 'code'));
+    }
 
-            Assert::assertSame($expectedCodes, $codes);
+    /**
+     * The pointer is the path of the violation as the API reports it, for example `/0/name`.
+     * A pointer with several violations takes the list of their codes.
+     *
+     * @param non-empty-array<string, string|non-empty-list<string>> $expectedCodesByPointer
+     */
+    public static function assertRejectedAt(array $expectedCodesByPointer, callable $write): void
+    {
+        $expected = array_map(static fn (string|array $codes): array => (array) $codes, $expectedCodesByPointer);
 
-            return;
+        $codesByPointer = [];
+        foreach (self::violations($write) as $violation) {
+            $codesByPointer[$violation['pointer']][] = $violation['code'];
         }
 
-        Assert::fail('Expected the write to be rejected, but it was accepted.');
+        ksort($expected);
+        ksort($codesByPointer);
+
+        Assert::assertSame($expected, $codesByPointer);
+    }
+
+    /**
+     * @return list<array{pointer: string, code: string|null}>
+     */
+    private static function violations(callable $write): array
+    {
+        $rejection = null;
+
+        try {
+            $write();
+        } catch (WriteException|WriteConstraintViolationException $exception) {
+            $rejection = $exception;
+        }
+
+        if ($rejection === null) {
+            Assert::fail('Expected the write to be rejected, but it was accepted.');
+        }
+
+        $violations = [];
+        foreach ($rejection instanceof WriteException ? $rejection->getExceptions() : [$rejection] as $inner) {
+            Assert::assertInstanceOf(WriteConstraintViolationException::class, $inner, $rejection->getMessage());
+            foreach ($inner->getViolations() as $violation) {
+                $violations[] = ['pointer' => $inner->getPath() . $violation->getPropertyPath(), 'code' => $violation->getCode()];
+            }
+        }
+
+        return $violations;
     }
 }

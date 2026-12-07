@@ -24,7 +24,7 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 
 /**
  * The attribution round-trip at the content_layout write boundary: absent, populated, and stale
- * `attributedSpecifications` across a direct DAL write, the Sync API, and a nested slot element.
+ * `attributedSpecifications` across a direct DAL write, the layout write route, and a nested slot element.
  * {@see AttributionReconciler} drops a stale entry once the wiring is edited away from the specification.
  *
  * @internal
@@ -131,7 +131,7 @@ class BindingAttributionPersistenceTest extends TestCase
 
         $this->repository()->create([[
             'id' => $layoutId,
-            'name' => 'reconcile-sync-' . $layoutId,
+            'name' => 'reconcile-write-route-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
             'layout' => [$this->boundImageElement($elementId)],

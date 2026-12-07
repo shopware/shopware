@@ -31,13 +31,10 @@ class LayoutRowLockConcurrencyTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    private Connection $connection;
-
     private string $layoutId;
 
     protected function setUp(): void
     {
-        $this->connection = static::getContainer()->get(Connection::class);
         $this->layoutId = Uuid::randomHex();
 
         $this->repository()->create([[
@@ -54,10 +51,10 @@ class LayoutRowLockConcurrencyTest extends TestCase
         $this->repository()->delete([['id' => $this->layoutId]], Context::createDefaultContext());
     }
 
-    #[TestDox('another writer cannot lock the layout row while an operation runs under the lock, and can once it finished')]
+    #[TestDox('keeps another writer from locking the layout row while an operation runs under the lock, and lets it lock once the operation finished')]
     public function testAnotherWriterWaitsForTheLock(): void
     {
-        $other = DriverManager::getConnection($this->connection->getParams());
+        $other = DriverManager::getConnection(static::getContainer()->get(Connection::class)->getParams());
         $other->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
 
         try {
@@ -70,7 +67,7 @@ class LayoutRowLockConcurrencyTest extends TestCase
         }
     }
 
-    #[TestDox('a deadlock before any DAL write retries the whole operation')]
+    #[TestDox('retries the whole operation after a deadlock before any DAL write')]
     public function testDeadlockBeforeAWriteIsRetried(): void
     {
         $attempts = 0;
@@ -87,7 +84,7 @@ class LayoutRowLockConcurrencyTest extends TestCase
         static::assertSame(2, $attempts);
     }
 
-    #[TestDox('a deadlock after a DAL write is not retried, so its callbacks never run twice, and nothing is written')]
+    #[TestDox('does not retry a deadlock after a DAL write, so its callbacks never run twice, and writes nothing')]
     public function testDeadlockAfterAWriteIsNotRetried(): void
     {
         $attempts = 0;

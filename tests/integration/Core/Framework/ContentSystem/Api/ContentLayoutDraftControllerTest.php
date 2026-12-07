@@ -30,35 +30,88 @@ class ContentLayoutDraftControllerTest extends TestCase
 
     private const BASE_URL = '/api/_action/content-system/layout/';
 
-    #[TestDox('creates a draft, edits it through a mutation route, lists, reads and publishes it')]
-    public function testDraftRoundTrip(): void
+    #[TestDox('creates a named draft with a creator id, based on the revision live when it opened')]
+    public function testCreateDraft(): void
     {
         $layoutId = $this->createLayout();
 
         $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
+
         static::assertSame('My draft', $draft['name']);
         static::assertIsString($draft['createdById']);
         static::assertSame($draft['baseRevisionId'], $draft['liveAtOpenRevisionId']);
+    }
+
+    #[TestDox('edits a draft through a mutation route without touching the live layout')]
+    public function testEditDraftThroughAMutationRoute(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
 
         $edited = $this->removeElement($layoutId, $draft);
+
         static::assertSame($draft['id'], $edited['draft']['id']);
         static::assertSame(['live'], array_column($edited['layout'], 'id'));
+        static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+    }
 
-        static::assertSame([$edited['draft']], $this->json('GET', $layoutId . '/drafts')['drafts']);
+    #[TestDox('lists an edited draft with its moved head')]
+    public function testListDrafts(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
+        $edited = $this->removeElement($layoutId, $draft);
+
+        $drafts = $this->json('GET', $layoutId . '/drafts')['drafts'];
+
+        static::assertSame([$edited['draft']], $drafts);
+    }
+
+    #[TestDox('reads the head and the tree of an edited draft')]
+    public function testReadDraftDetail(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
+        $edited = $this->removeElement($layoutId, $draft);
 
         $detail = $this->json('GET', $layoutId . '/drafts/' . $draft['id']);
+
         static::assertSame($edited['draft']['headRevisionId'], $detail['draft']['headRevisionId']);
         static::assertSame(['live'], array_column($detail['layout'], 'id'));
-        static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('publishes an edited draft to the live layout and removes the draft')]
+    public function testPublishDraft(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft', ['name' => 'My draft'])['draft'];
+        $edited = $this->removeElement($layoutId, $draft);
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/publish-draft', [
             'draftId' => $draft['id'],
             'expectedHeadRevisionId' => $edited['draft']['headRevisionId'],
         ]);
-        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
 
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
         static::assertSame(['live'], $this->liveIds($layoutId));
         static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
+    }
+
+    #[TestDox('discards an edited draft without publishing its head')]
+    public function testDiscardDraft(): void
+    {
+        $layoutId = $this->createLayout();
+        $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
+        $edited = $this->removeElement($layoutId, $draft)['draft'];
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
+            'draftId' => $draft['id'],
+            'expectedHeadRevisionId' => $edited['headRevisionId'],
+        ]);
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
+
+        static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
+        static::assertSame(['live', 'other'], $this->liveIds($layoutId));
     }
 
     #[TestDox('lists the published revisions newest first, flags the live one and answers the declared fields')]
@@ -106,29 +159,16 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertSame($draft['baseRevisionId'], $this->json('GET', $layoutId . '/published-revisions')['revisions'][0]['id']);
     }
 
-    #[TestDox('answers 404 for the published revisions of an unknown layout')]
-    public function testPublishedRevisionsOfAnUnknownLayoutAreNotFound(): void
-    {
-        $this->getBrowser()->jsonRequest('GET', self::BASE_URL . Uuid::randomHex() . '/published-revisions');
-
-        static::assertSame([ContentSystemException::CONTENT_LAYOUT_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
-    }
-
-    #[TestDox('discards an edited draft without publishing its head')]
-    public function testDiscardDraft(): void
+    #[TestDox('reads the drafts, a draft and the published revisions with the read privilege alone')]
+    public function testReadingRoutesNeedOnlyTheReadPrivilege(): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
-        $edited = $this->removeElement($layoutId, $draft)['draft'];
+        $this->actAs(['content_layout:read']);
 
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/discard-draft', [
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $edited['headRevisionId'],
-        ]);
-        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
-
-        static::assertSame([], $this->json('GET', $layoutId . '/drafts')['drafts']);
-        static::assertSame(['live', 'other'], $this->liveIds($layoutId));
+        static::assertSame([$draft], $this->json('GET', $layoutId . '/drafts')['drafts']);
+        static::assertSame($draft['headRevisionId'], $this->json('GET', $layoutId . '/drafts/' . $draft['id'])['draft']['headRevisionId']);
+        static::assertSame([$draft['baseRevisionId']], array_column($this->json('GET', $layoutId . '/published-revisions')['revisions'], 'id'));
     }
 
     #[TestDox('rejects discarding a head the client has not seen with a 409 and keeps the draft')]
@@ -164,18 +204,6 @@ class ContentLayoutDraftControllerTest extends TestCase
         static::assertStringContainsString(ContentSystemException::LAYOUT_VERSION_CONFLICT, (string) $response->getContent());
         static::assertSame([$edited['headRevisionId']], array_column($this->json('GET', $layoutId . '/drafts')['drafts'], 'headRevisionId'));
         static::assertSame(['live', 'other'], $this->liveIds($layoutId));
-    }
-
-    #[TestDox('answers 404 for an unknown draft')]
-    public function testUnknownDraftIsNotFound(): void
-    {
-        $layoutId = $this->createLayout();
-
-        $this->getBrowser()->request('GET', self::BASE_URL . $layoutId . '/drafts/' . Uuid::randomHex());
-
-        $response = $this->getBrowser()->getResponse();
-        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
-        static::assertStringContainsString(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, (string) $response->getContent());
     }
 
     #[TestDox('rejects publishing without the head token with a 400')]
@@ -214,6 +242,18 @@ class ContentLayoutDraftControllerTest extends TestCase
     {
         yield 'discarding a draft' => ['discard-draft'];
         yield 'publishing a draft' => ['publish-draft'];
+    }
+
+    #[TestDox('answers 404 for an unknown draft')]
+    public function testUnknownDraftIsNotFound(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $this->getBrowser()->request('GET', self::BASE_URL . $layoutId . '/drafts/' . Uuid::randomHex());
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+        static::assertStringContainsString(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, (string) $response->getContent());
     }
 
     #[TestDox('rejects a body field the draft route does not declare with a 400 instead of ignoring it')]
@@ -270,18 +310,23 @@ class ContentLayoutDraftControllerTest extends TestCase
         yield 'a name longer than the 255-character column' => [str_repeat('a', 256)];
     }
 
+    #[TestDox('answers 404 for the published revisions of an unknown layout')]
+    public function testPublishedRevisionsOfAnUnknownLayoutAreNotFound(): void
+    {
+        $this->getBrowser()->jsonRequest('GET', self::BASE_URL . Uuid::randomHex() . '/published-revisions');
+
+        static::assertSame([ContentSystemException::CONTENT_LAYOUT_NOT_FOUND], $this->errorCodes(Response::HTTP_NOT_FOUND));
+    }
+
     #[DataProvider('writingRouteProvider')]
     #[TestDox('requires the update privilege for $_dataName and changes nothing without it')]
-    public function testWritingRouteRequiresTheUpdatePrivilege(string $route, bool $sendsDraft): void
+    public function testWritingRouteRequiresTheUpdatePrivilege(string $route, \Closure $payload): void
     {
         $layoutId = $this->createLayout();
         $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
         $this->actAs(['content_layout:read']);
 
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/' . $route, $sendsDraft ? [
-            'draftId' => $draft['id'],
-            'expectedHeadRevisionId' => $draft['headRevisionId'],
-        ] : []);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $layoutId . '/' . $route, $payload($draft));
 
         $this->assertMissingPrivilege('content_layout:update');
         static::assertSame([$draft], $this->json('GET', $layoutId . '/drafts')['drafts']);
@@ -289,25 +334,16 @@ class ContentLayoutDraftControllerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, bool}>
+     * @return iterable<string, array{string, \Closure(array<string, mixed>): array<string, mixed>}>
      */
     public static function writingRouteProvider(): iterable
     {
-        yield 'creating a draft' => ['create-draft', false];
-        yield 'discarding a draft' => ['discard-draft', true];
-        yield 'publishing a draft' => ['publish-draft', true];
-    }
+        $noBody = static fn (array $draft): array => [];
+        $draftHead = static fn (array $draft): array => ['draftId' => $draft['id'], 'expectedHeadRevisionId' => $draft['headRevisionId']];
 
-    #[TestDox('reads the drafts, a draft and the published revisions with the read privilege alone')]
-    public function testReadingRoutesNeedOnlyTheReadPrivilege(): void
-    {
-        $layoutId = $this->createLayout();
-        $draft = $this->json('POST', $layoutId . '/create-draft')['draft'];
-        $this->actAs(['content_layout:read']);
-
-        static::assertSame([$draft], $this->json('GET', $layoutId . '/drafts')['drafts']);
-        static::assertSame($draft['headRevisionId'], $this->json('GET', $layoutId . '/drafts/' . $draft['id'])['draft']['headRevisionId']);
-        static::assertSame([$draft['baseRevisionId']], array_column($this->json('GET', $layoutId . '/published-revisions')['revisions'], 'id'));
+        yield 'creating a draft' => ['create-draft', $noBody];
+        yield 'discarding a draft' => ['discard-draft', $draftHead];
+        yield 'publishing a draft' => ['publish-draft', $draftHead];
     }
 
     #[DataProvider('readingRouteProvider')]

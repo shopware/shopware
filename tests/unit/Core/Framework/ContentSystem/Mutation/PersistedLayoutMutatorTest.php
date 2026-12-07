@@ -69,7 +69,7 @@ class PersistedLayoutMutatorTest extends TestCase
             ->with(static::identicalTo($mutation), static::equalTo(new StoredTree($tree, 'category')), $rootContext)
             ->willReturn($this->pipelineResult([$tree[1]], $mutation));
 
-        $this->mutate($draft, $this->mutator($this->revisions($tree), $registry, $pipeline), $mutation, $context);
+        $this->mutate($draft, $this->mutator($this->revisions($tree), $registry, $pipeline, $this->cleanDiagnostics(), $this->categoryLayout()), $mutation, $context);
     }
 
     #[DataProvider('targetProvider')]
@@ -88,7 +88,7 @@ class PersistedLayoutMutatorTest extends TestCase
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())->method('analyze')->with($stored, $rootContext, 'category')->willReturn($analysis);
 
-        $result = $this->mutate($draft, $this->mutator($this->revisions([new StoredElement('block-a', 'text')], $stored), $registry, $pipeline, $diagnostics), $mutation, Context::createDefaultContext());
+        $result = $this->mutate($draft, $this->mutator($this->revisions([new StoredElement('block-a', 'text')], $stored), $registry, $pipeline, $diagnostics, $this->categoryLayout()), $mutation, Context::createDefaultContext());
 
         static::assertEquals(new StoredTree($stored, 'category'), $result->layout);
         static::assertSame(['block-b'], $result->affectedElementIds);
@@ -99,7 +99,7 @@ class PersistedLayoutMutatorTest extends TestCase
     {
         $revisions = $this->revisions([new StoredElement('block-a', 'text')]);
 
-        $result = $this->mutator($revisions)->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('block-a'), Context::createDefaultContext());
+        $result = $this->mutator($revisions, $this->emptyRootSources(), $this->passThroughPipeline(), $this->cleanDiagnostics(), $this->categoryLayout())->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('block-a'), Context::createDefaultContext());
 
         static::assertSame('written-revision', $result->liveRevisionId);
     }
@@ -125,26 +125,25 @@ class PersistedLayoutMutatorTest extends TestCase
             $tree->roots,
         ));
 
-        $result = $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('gone'), Context::createDefaultContext());
+        $result = $this->mutator($revisions, $this->emptyRootSources(), $pipeline, $this->cleanDiagnostics(), $this->categoryLayout())->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('gone'), Context::createDefaultContext());
 
         static::assertSame(['second'], $result->mutation->affectedElementIds);
         static::assertSame(['second'], array_map(static fn (StoredElement $element): string => $element->id, $result->mutation->orphaned));
     }
 
     /**
-     * @return iterable<string, array{?string, bool}>
+     * @return iterable<string, array{LayoutMutation, bool}>
      */
     public static function writePrivilegeProvider(): iterable
     {
-        yield 'the caller\'s scope for an operation declaring no write privilege' => [null, false];
-        yield 'system scope for an operation declaring a write privilege its caller holds' => ['content_layout:translate', true];
+        yield 'the caller\'s scope for an operation declaring no write privilege' => [new RemoveElement('block-a'), false];
+        yield 'system scope for an operation declaring a write privilege its caller holds' => [self::privilegedMutation(), true];
     }
 
     #[DataProvider('writePrivilegeProvider')]
     #[TestDox('writes the live tree in $_dataName')]
-    public function testScopesTheLiveWriteByTheDeclaredWritePrivilege(?string $writePrivilege, bool $systemScope): void
+    public function testScopesTheLiveWriteByTheDeclaredWritePrivilege(LayoutMutation $mutation, bool $systemScope): void
     {
-        $mutation = $writePrivilege === null ? new RemoveElement('block-a') : $this->privilegedMutation();
         $revisions = $this->createMock(LayoutRevisionService::class);
         $revisions->expects($this->once())->method('edit')
             ->with(self::LAYOUT_ID, self::LIVE, static::anything(), $systemScope, static::anything())
@@ -154,18 +153,27 @@ class PersistedLayoutMutatorTest extends TestCase
         $pipeline = static::createStub(MutationPipeline::class);
         $pipeline->method('run')->willReturn($this->pipelineResult([], $mutation));
 
-        $this->mutator($revisions, null, $pipeline)->mutate(self::LAYOUT_ID, self::LIVE, $mutation, $this->adminApiContext(['content_layout:translate']));
+        $this->mutator($revisions, $this->emptyRootSources(), $pipeline, $this->cleanDiagnostics(), $this->categoryLayout())->mutate(self::LAYOUT_ID, self::LIVE, $mutation, $this->adminApiContext(['content_layout:translate']));
     }
 
-    #[DataProvider('targetProvider')]
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function guardedWriteProvider(): iterable
+    {
+        yield 'a live mutation' => ['edit', false];
+        yield 'a draft mutation' => ['appendRevision', true];
+    }
+
+    #[DataProvider('guardedWriteProvider')]
     #[TestDox('rejects $_dataName by a caller lacking the declared write privilege with a 403 before anything is read or written')]
-    public function testRejectsACallerLackingTheWritePrivilegeFirst(bool $draft): void
+    public function testRejectsACallerLackingTheWritePrivilegeFirst(string $writeMethod, bool $draft): void
     {
         $revisions = $this->createMock(LayoutRevisionService::class);
-        $revisions->expects($this->never())->method($draft ? 'appendRevision' : 'edit');
+        $revisions->expects($this->never())->method($writeMethod);
 
         try {
-            $this->mutate($draft, $this->mutator($revisions), $this->privilegedMutation(), $this->adminApiContext());
+            $this->mutate($draft, $this->mutator($revisions, $this->emptyRootSources(), $this->passThroughPipeline(), $this->cleanDiagnostics(), $this->categoryLayout()), self::privilegedMutation(), $this->adminApiContext());
             static::fail('Expected the missing write privilege to be rejected.');
         } catch (\Throwable $exception) {
             static::assertEquals(ContentSystemException::missingPrivileges(['content_layout:translate']), $exception);
@@ -178,26 +186,15 @@ class PersistedLayoutMutatorTest extends TestCase
     {
         $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound(self::LAYOUT_ID));
 
-        $this->mutate($draft, $this->mutator($this->revisions([]), null, null, null, null), new RemoveElement('block-a'), Context::createDefaultContext());
+        $this->mutate($draft, $this->mutator($this->revisions([]), $this->emptyRootSources(), $this->passThroughPipeline(), $this->cleanDiagnostics(), null), new RemoveElement('block-a'), Context::createDefaultContext());
     }
 
     #[TestDox('loads the layout by the id it mutates')]
     public function testLoadsTheLayoutByTheIdItMutates(): void
     {
-        $entity = new ContentLayoutEntity();
-        $entity->setId(self::LAYOUT_ID);
-        $entity->setUniqueIdentifier(self::LAYOUT_ID);
-        $entity->setRootSource('category');
-        $repository = StaticEntityRepository::of(ContentLayoutCollection::class, [new ContentLayoutCollection([$entity])]);
+        $repository = StaticEntityRepository::of(ContentLayoutCollection::class, [new ContentLayoutCollection([$this->categoryLayout()])]);
 
-        $registry = static::createStub(RootSourceRegistry::class);
-        $registry->method('resolveGated')->willReturn([]);
-        $pipeline = static::createStub(MutationPipeline::class);
-        $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($mutation->apply($tree)->roots, $mutation));
-        $diagnostics = static::createStub(LayoutDiagnostics::class);
-        $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-
-        $mutator = new PersistedLayoutMutator($repository, $registry, $diagnostics, $pipeline, $this->revisions([new StoredElement('block-a', 'text')]));
+        $mutator = new PersistedLayoutMutator($repository, $this->emptyRootSources(), $this->cleanDiagnostics(), $this->passThroughPipeline(), $this->revisions([new StoredElement('block-a', 'text')]));
         $mutator->mutate(self::LAYOUT_ID, self::LIVE, new RemoveElement('block-a'), Context::createDefaultContext());
 
         static::assertSame(
@@ -211,7 +208,7 @@ class PersistedLayoutMutatorTest extends TestCase
     {
         $revisions = $this->revisions([new StoredElement('block-a', 'text')]);
 
-        $result = $this->mutator($revisions)->mutateDraft(self::LAYOUT_ID, 'draft', 'head', new RemoveElement('block-a'), Context::createDefaultContext());
+        $result = $this->mutator($revisions, $this->emptyRootSources(), $this->passThroughPipeline(), $this->cleanDiagnostics(), $this->categoryLayout())->mutateDraft(self::LAYOUT_ID, 'draft', 'head', new RemoveElement('block-a'), Context::createDefaultContext());
 
         static::assertSame('appended-revision', $result->draft->head);
     }
@@ -268,34 +265,16 @@ class PersistedLayoutMutatorTest extends TestCase
         return $derived;
     }
 
+    /**
+     * `$entity` is the layout every search finds; null makes the layout not exist.
+     */
     private function mutator(
         LayoutRevisionService $revisions,
-        ?RootSourceRegistry $registry = null,
-        ?MutationPipeline $pipeline = null,
-        ?LayoutDiagnostics $diagnostics = null,
-        ?ContentLayoutEntity $entity = new ContentLayoutEntity(),
+        RootSourceRegistry $registry,
+        MutationPipeline $pipeline,
+        LayoutDiagnostics $diagnostics,
+        ?ContentLayoutEntity $entity,
     ): PersistedLayoutMutator {
-        if ($entity !== null) {
-            $entity->setId(self::LAYOUT_ID);
-            $entity->setUniqueIdentifier(self::LAYOUT_ID);
-            $entity->setRootSource('category');
-        }
-
-        if ($registry === null) {
-            $registry = static::createStub(RootSourceRegistry::class);
-            $registry->method('resolveGated')->willReturn([]);
-        }
-
-        if ($pipeline === null) {
-            $pipeline = static::createStub(MutationPipeline::class);
-            $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($mutation->apply($tree)->roots, $mutation));
-        }
-
-        if ($diagnostics === null) {
-            $diagnostics = static::createStub(LayoutDiagnostics::class);
-            $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        }
-
         $search = static fn (): ContentLayoutCollection => new ContentLayoutCollection($entity === null ? [] : [$entity]);
 
         return new PersistedLayoutMutator(
@@ -305,6 +284,43 @@ class PersistedLayoutMutatorTest extends TestCase
             $pipeline,
             $revisions,
         );
+    }
+
+    private function categoryLayout(): ContentLayoutEntity
+    {
+        $entity = new ContentLayoutEntity();
+        $entity->setId(self::LAYOUT_ID);
+        $entity->setUniqueIdentifier(self::LAYOUT_ID);
+        $entity->setRootSource('category');
+
+        return $entity;
+    }
+
+    private function emptyRootSources(): RootSourceRegistry
+    {
+        $registry = static::createStub(RootSourceRegistry::class);
+        $registry->method('resolveGated')->willReturn([]);
+
+        return $registry;
+    }
+
+    /**
+     * A pipeline that applies the mutation to the tree for real and reports every element it keeps as affected.
+     */
+    private function passThroughPipeline(): MutationPipeline
+    {
+        $pipeline = static::createStub(MutationPipeline::class);
+        $pipeline->method('run')->willReturnCallback(fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => $this->pipelineResult($mutation->apply($tree)->roots, $mutation));
+
+        return $pipeline;
+    }
+
+    private function cleanDiagnostics(): LayoutDiagnostics
+    {
+        $diagnostics = static::createStub(LayoutDiagnostics::class);
+        $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
+
+        return $diagnostics;
     }
 
     /**
@@ -343,7 +359,7 @@ class PersistedLayoutMutatorTest extends TestCase
         );
     }
 
-    private function privilegedMutation(): LayoutMutation
+    private static function privilegedMutation(): LayoutMutation
     {
         return new class implements LayoutMutation {
             public function apply(StoredTree $tree): StoredTree

@@ -36,7 +36,7 @@ class LayoutRowLockTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestDox('a layout id without a row is not found and the operation never runs')]
+    #[TestDox('finds no row for a layout id without one and never runs the operation')]
     public function testUnknownLayoutIsNotFound(): void
     {
         $layoutId = Uuid::randomHex();
@@ -54,7 +54,7 @@ class LayoutRowLockTest extends TestCase
         static::assertSame('result', $this->rowLock->run($layoutId, static fn (): string => 'result'));
     }
 
-    #[TestDox('a failing operation rolls back what it wrote')]
+    #[TestDox('rolls back what a failing operation wrote')]
     public function testOperationFailureRollsBack(): void
     {
         $layoutId = $this->createLayout('before');

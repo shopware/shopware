@@ -55,35 +55,28 @@ class DefaultMappingCreationTest extends TestCase
         ]];
     }
 
-    #[DataProvider('directWritePaths')]
-    public function testDirectCreationSeedsStoredDefaultsWithoutInventingMappings(bool $writeRoute): void
+    public function testPlainDalCreationSeedsStoredDefaults(): void
+    {
+        $id = Uuid::randomHex();
+
+        $this->repository()->create([$this->layoutPayload($id, [['id' => 'product-price', 'component' => self::COMPONENT]])], Context::createDefaultContext());
+
+        $this->assertStoredDefaults($id);
+    }
+
+    public function testLayoutWriteRouteCreationSeedsStoredDefaults(): void
     {
         $id = Uuid::randomHex();
         $payload = $this->layoutPayload($id, [['id' => 'product-price', 'component' => self::COMPONENT]]);
+        $fields = array_diff_key($payload, ['id' => true, 'layout' => true]);
 
-        if ($writeRoute) {
-            $fields = array_diff_key($payload, ['id' => true, 'layout' => true]);
-            $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [
-                ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => $payload['layout'], 'fields' => $fields],
-            ]]);
-            $response = $this->getBrowser()->getResponse();
-            static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-        } else {
-            $this->repository()->create([$payload], Context::createDefaultContext());
-        }
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => $payload['layout'], 'fields' => $fields],
+        ]]);
 
-        $element = $this->reload($id)->getLayout()[0];
-        static::assertSame([], $element->contextDefinitions->getAllConsumers());
-        static::assertTrue($element->property('showTaxInfo')?->asBool());
-    }
-
-    /**
-     * @return iterable<string, array{bool}>
-     */
-    public static function directWritePaths(): iterable
-    {
-        yield 'plain DAL creation' => [false];
-        yield 'layout write route creation' => [true];
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        $this->assertStoredDefaults($id);
     }
 
     public function testPersistedInsertionSeedsTheRootMapping(): void
@@ -168,6 +161,13 @@ class DefaultMappingCreationTest extends TestCase
     {
         yield 'default mapping is copied' => [true, ['type' => 'root', 'id' => 'product']];
         yield 'deliberate unmapping is copied' => [false, null];
+    }
+
+    private function assertStoredDefaults(string $id): void
+    {
+        $element = $this->reload($id)->getLayout()[0];
+        static::assertSame([], $element->contextDefinitions->getAllConsumers());
+        static::assertTrue($element->property('showTaxInfo')?->asBool());
     }
 
     /**

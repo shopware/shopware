@@ -396,8 +396,8 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame('renamed', $this->reload($layoutId)->getName());
     }
 
-    #[TestDox('keeps the tree of a clone and accepts its first write naming the live revision the clone reports')]
-    public function testACloneKeepsItsTreeAndCanBeWritten(): void
+    #[TestDox('keeps the tree of the layout it cloned')]
+    public function testACloneKeepsItsTree(): void
     {
         $layoutId = $this->createLayout();
 
@@ -405,14 +405,24 @@ class ContentLayoutWriteControllerTest extends TestCase
         $cloneId = $this->decoded(Response::HTTP_OK)['id'];
 
         static::assertSame(['live'], $this->liveIds($cloneId));
+    }
+
+    #[TestDox('accepts the first write to a clone naming the live revision the clone reports, and leaves the original untouched')]
+    public function testACloneAcceptsItsFirstWrite(): void
+    {
+        $layoutId = $this->createLayout();
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/clone/content-layout/' . $layoutId, ['overwrites' => ['name' => 'clone']]);
+        $cloneId = $this->decoded(Response::HTTP_OK)['id'];
         $live = $this->liveRevision($cloneId);
+
         $this->json('POST', 'write', ['rows' => [$this->row($cloneId, $live, ['edited'])]]);
+
         static::assertSame(['edited'], $this->liveIds($cloneId));
         static::assertSame(['live'], $this->liveIds($layoutId));
     }
 
-    #[TestDox('requires the update privilege for writing and the read privilege for reading the live revision')]
-    public function testRoutesRequireTheirPrivilege(): void
+    #[TestDox('requires the update privilege for writing, and writes nothing with the read privilege alone')]
+    public function testWriteRequiresTheUpdatePrivilege(): void
     {
         $layoutId = $this->createLayout();
         $live = $this->liveRevision($layoutId);
@@ -420,11 +430,19 @@ class ContentLayoutWriteControllerTest extends TestCase
         $this->actAs(['content_layout:read']);
         static::assertSame($live, $this->liveRevision($layoutId));
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$this->row($layoutId, $live, ['first'])]]);
+
         $this->assertMissingPrivilege('content_layout:update');
         static::assertSame(['live'], $this->liveIds($layoutId));
+    }
+
+    #[TestDox('requires the read privilege for reading the live revision')]
+    public function testLiveRevisionRequiresTheReadPrivilege(): void
+    {
+        $layoutId = $this->createLayout();
 
         $this->actAs([]);
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'live-revisions', ['ids' => [$layoutId]]);
+
         $this->assertMissingPrivilege('content_layout:read');
     }
 

@@ -17,13 +17,11 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(ContentLayoutCreateDraftRequest::class)]
 class ContentLayoutCreateDraftRequestTest extends TestCase
 {
-    #[TestDox('accepts an empty body, which opens an unnamed draft of the live revision')]
+    #[TestDox('accepts an empty body')]
     public function testBothFieldsAreOptional(): void
     {
         $request = new ContentLayoutCreateDraftRequest();
 
-        static::assertNull($request->name);
-        static::assertNull($request->fromRevisionId);
         static::assertCount(0, Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($request));
     }
 

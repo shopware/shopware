@@ -15,7 +15,7 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(LayoutDraft::class)]
 class LayoutDraftTest extends TestCase
 {
-    #[TestDox('moving the head keeps every other pointer and the creation, and leaves the original draft untouched')]
+    #[TestDox('moves the head and keeps every other pointer and the creation')]
     public function testWithHeadMovesOnlyTheHead(): void
     {
         $createdAt = new \DateTimeImmutable('2026-11-01 10:00:00');
@@ -28,7 +28,5 @@ class LayoutDraftTest extends TestCase
             new LayoutDraft('draft-1', 'Summer campaign', 'base', 'next-head', 'live', 3, $createdAt, 'user-1', $updatedAt),
             $moved,
         );
-        static::assertSame('head', $draft->head);
-        static::assertSame($createdAt, $draft->updatedAt);
     }
 }

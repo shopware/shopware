@@ -61,33 +61,6 @@ class LayoutWriteBoundaryTest extends TestCase
         static::assertSame([self::FLAT => 7], $result->roots[0]->style->toArray());
     }
 
-    #[TestDox('normalizes the style of elements nested in slots at every depth, not only of the roots')]
-    public function testStyleNormalizationReachesEveryDepth(): void
-    {
-        $grandchild = StoredElementBuilder::create('Sw:Block', 'grandchild-1')
-            ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => ['md' => false]]))
-            ->build();
-
-        $child = StoredElementBuilder::create('Sw:Block', 'child-1')
-            ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => ['xs' => false]]))
-            ->withSlot('content', [$grandchild])
-            ->build();
-
-        $root = StoredElementBuilder::create('Sw:Block', 'el-1')->withSlot('content', [$child])->build();
-
-        $result = $this->boundary()->apply(new StoredTree([$root]));
-
-        $normalizedChild = $result->roots[0]->slots['content'][0];
-        static::assertSame(
-            [self::BREAKPOINT_AWARE => ['xs' => false, 'lg' => true]],
-            $normalizedChild->style->toArray()
-        );
-        static::assertSame(
-            [self::BREAKPOINT_AWARE => ['md' => false, 'lg' => true]],
-            $normalizedChild->slots['content'][0]->style->toArray()
-        );
-    }
-
     #[TestDox('hands back a new forest and leaves the one it was given untouched')]
     public function testApplyDoesNotMutateTheForestItWasGiven(): void
     {

@@ -201,6 +201,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         );
     }
 
+    #[TestDox('propagates an internal codec failure from normalize without wrapping it as a layout write rejection')]
     public function testNormalizePropagatesInternalCodecFailure(): void
     {
         $failure = ContentSystemException::invalidFieldType('expected', 'actual');
@@ -220,6 +221,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         ], $this->parameters());
     }
 
+    #[TestDox('wraps a client defect raised by the write boundary as a write rejection')]
     public function testNormalizeWrapsAClientDefectFromTheBoundary(): void
     {
         $seeder = static::createStub(LayoutDefaultSeeder::class);

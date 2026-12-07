@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Mapping;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
@@ -24,6 +25,7 @@ class AttachmentMappingStateTest extends TestCase
     use AdminFunctionalTestBehaviour;
 
     #[DataProvider('attachmentStateProvider')]
+    #[TestDox('keeps the authored mapping state of an attached element: $_dataName')]
     public function testAttachmentPreservesAuthoredState(bool $persisted, bool $nested, bool $mapped, bool $selectedProduct): void
     {
         $body = $this->mutate('insert-element', [

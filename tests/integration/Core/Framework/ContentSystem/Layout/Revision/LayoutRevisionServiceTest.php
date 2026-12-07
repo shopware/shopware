@@ -50,17 +50,26 @@ class LayoutRevisionServiceTest extends TestCase
         $this->context = Context::createDefaultContext();
     }
 
-    #[TestDox('records the admin user who created a draft, and on a revision the one whose draft first published it')]
-    public function testDraftAndPublicationRecordTheAdminUser(): void
+    #[TestDox('records the admin user who created a draft')]
+    public function testRecordsTheAdminUserWhoCreatedADraft(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $this->adoptLiveRevision($layoutId);
+        $creator = $this->createUser();
+
+        $draft = $this->service->createDraft($layoutId, $this->asUser($creator));
+
+        static::assertSame($creator, $draft->createdBy);
+        static::assertSame($creator, $this->service->listDrafts($layoutId)[0]->createdBy);
+    }
+
+    #[TestDox('records on a revision the admin user whose draft first published it, including a restore')]
+    public function testRecordsTheAdminUserWhoPublishedARevision(): void
     {
         $layoutId = $this->createLayout(['live-a']);
         $initial = $this->adoptLiveRevision($layoutId);
-        $creator = $this->createUser();
         $publisher = $this->createUser();
-
-        $draft = $this->service->createDraft($layoutId, $this->asUser($creator));
-        static::assertSame($creator, $draft->createdBy);
-        static::assertSame($creator, $this->service->listDrafts($layoutId)[0]->createdBy);
+        $draft = $this->service->createDraft($layoutId, $this->context);
 
         $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
         $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->asUser($publisher));
@@ -131,6 +140,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $history = $this->graph($layoutId);
         static::assertSame($first, $second);
+        static::assertSame($first, $history->live);
         static::assertCount(1, $history->revisions);
         $adopted = $history->revision($first);
         static::assertNotNull($adopted);
@@ -268,16 +278,19 @@ class LayoutRevisionServiceTest extends TestCase
     {
         $layoutId = $this->createLayout(['live-a']);
         $stale = $this->service->liveRevisionId($layoutId);
-        $this->service->write([$this->writeRow($layoutId, $stale, ['first'])], $this->context);
+        $first = $this->service->write([$this->writeRow($layoutId, $stale, ['first'])], $this->context)[$layoutId];
+        $rowsBefore = $this->revisionRows($layoutId);
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
             fn () => $this->service->write([$this->writeRow($layoutId, $stale, ['second'])], $this->context),
         );
         static::assertSame(['first'], $this->liveIds($layoutId));
+        static::assertSame($first, $this->service->liveRevisionId($layoutId));
+        static::assertSame($rowsBefore, $this->revisionRows($layoutId));
     }
 
-    #[TestDox('creates the layout and records its first revision on a write without a live revision, and rejects that write for an existing layout')]
+    #[TestDox('creates the layout and records its first revision on a write without a live revision')]
     public function testWriteWithoutALiveRevisionCreatesTheLayout(): void
     {
         $layoutId = Uuid::randomHex();
@@ -287,6 +300,12 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame(['created'], $this->liveIds($layoutId));
         static::assertSame([$layoutId => $this->graph($layoutId)->live], $written);
         static::assertNull($this->graph($layoutId)->revision($written[$layoutId])?->parent);
+    }
+
+    #[TestDox('rejects a write without a live revision for an existing layout as a version conflict')]
+    public function testWriteWithoutALiveRevisionForAnExistingLayoutConflicts(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,

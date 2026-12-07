@@ -25,7 +25,7 @@ class LayoutRevisionStoreTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    #[TestDox('the tree of a revision is only found through the layout it belongs to')]
+    #[TestDox('finds the tree of a revision only through the layout it belongs to')]
     public function testTreeOfAnotherLayoutsRevisionIsNotFound(): void
     {
         $layoutId = $this->createLayout();

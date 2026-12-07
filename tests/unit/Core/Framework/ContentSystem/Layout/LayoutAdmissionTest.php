@@ -45,7 +45,7 @@ class LayoutAdmissionTest extends TestCase
     {
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()]);
 
-        static::assertEquals($tree->roots, $this->admission()->admit($tree, 'layout', true));
+        static::assertEquals($tree->roots, $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
     }
 
     #[TestDox('rejects a repeated element id with the field-level violation a layout write gives it')]
@@ -56,7 +56,7 @@ class LayoutAdmissionTest extends TestCase
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
         ]);
 
-        $rejection = $this->rejection(fn () => $this->admission()->admit($tree, 'layout', true));
+        $rejection = $this->rejection(fn () => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $violation->getCode());
@@ -72,7 +72,7 @@ class LayoutAdmissionTest extends TestCase
             new ConstraintViolation('bad option', null, [], null, '[0][style][gap]', 'x', null, 'STYLE_CODE'),
         ]));
 
-        $rejection = $this->rejection(fn () => $this->admission($validator)->admit($this->singleElement(), 'layout', false));
+        $rejection = $this->rejection(fn () => $this->admission($validator, $this->passingGate(), $this->passingReconciler())->admit($this->singleElement(), 'layout', false));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame('/0', $rejection->getPath());
@@ -83,15 +83,16 @@ class LayoutAdmissionTest extends TestCase
     #[TestDox('skips the gate on a tree that already violates a constraint, as a layout write does')]
     public function testTheGateDoesNotRunPastAConstraintViolation(): void
     {
+        $constraintCount = \count($this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->constraints(false));
         $validator = static::createStub(ValidatorInterface::class);
-        $calls = 0;
-        $validator->method('validate')->willReturnCallback(static function () use (&$calls): ConstraintViolationList {
-            return new ConstraintViolationList($calls++ === 0 ? [new ConstraintViolation('bad', null, [], null, '', null, null, 'CONSTRAINT_CODE')] : []);
-        });
+        $validator->method('validate')->willReturnOnConsecutiveCalls(
+            new ConstraintViolationList([new ConstraintViolation('bad', null, [], null, '', null, null, 'CONSTRAINT_CODE')]),
+            ...array_fill(0, $constraintCount - 1, new ConstraintViolationList()),
+        );
         $gate = $this->createMock(LayoutGate::class);
         $gate->expects($this->never())->method('wellFormedness');
 
-        $violations = $this->rejection(fn () => $this->admission($validator, $gate)->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn () => $this->admission($validator, $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertCount(1, $violations);
         static::assertSame('/layout', $violations->get(0)->getPropertyPath());
@@ -105,7 +106,7 @@ class LayoutAdmissionTest extends TestCase
             new Violation(ViolationCode::UnregisteredComponent, 'a', null, 'unregistered'),
         ]));
 
-        $violations = $this->rejection(fn () => $this->admission(null, $gate)->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn () => $this->admission($this->passingValidator(), $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertSame(ViolationCode::UnregisteredComponent->value, $violations->get(0)->getCode());
     }
@@ -119,13 +120,13 @@ class LayoutAdmissionTest extends TestCase
 
         $this->expectExceptionObject($fault);
 
-        $this->admission(null, null, $reconciler)->admit($this->singleElement(), 'layout', false);
+        $this->admission($this->passingValidator(), $this->passingGate(), $reconciler)->admit($this->singleElement(), 'layout', false);
     }
 
     #[TestDox('adds NotBlank to the constraint descriptor of a required layout field')]
     public function testARequiredFieldAddsNotBlank(): void
     {
-        $admission = $this->admission();
+        $admission = $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler());
         $optional = $admission->constraints(false);
 
         $required = $admission->constraints(true);
@@ -154,28 +155,37 @@ class LayoutAdmissionTest extends TestCase
         static::fail('Expected the tree to be rejected.');
     }
 
-    private function admission(?ValidatorInterface $validator = null, ?LayoutGate $gate = null, ?AttributionReconciler $reconciler = null): LayoutAdmission
+    private function passingValidator(): ValidatorInterface
+    {
+        $validator = static::createStub(ValidatorInterface::class);
+        $validator->method('validate')->willReturn(new ConstraintViolationList());
+
+        return $validator;
+    }
+
+    private function passingGate(): LayoutGate
+    {
+        $gate = static::createStub(LayoutGate::class);
+        $gate->method('wellFormedness')->willReturn(new DiagnosticsReport([]));
+
+        return $gate;
+    }
+
+    private function passingReconciler(): AttributionReconciler
+    {
+        $reconciler = static::createStub(AttributionReconciler::class);
+        $reconciler->method('reconcile')->willReturnArgument(0);
+
+        return $reconciler;
+    }
+
+    private function admission(ValidatorInterface $validator, LayoutGate $gate, AttributionReconciler $reconciler): LayoutAdmission
     {
         $styleOptions = static::createStub(AbstractContentSystemStyleOptionRegistry::class);
         $styleOptions->method('all')->willReturn([]);
 
         $seeder = static::createStub(LayoutDefaultSeeder::class);
         $seeder->method('seed')->willReturnArgument(0);
-
-        if ($reconciler === null) {
-            $reconciler = static::createStub(AttributionReconciler::class);
-            $reconciler->method('reconcile')->willReturnArgument(0);
-        }
-
-        if ($gate === null) {
-            $gate = static::createStub(LayoutGate::class);
-            $gate->method('wellFormedness')->willReturn(new DiagnosticsReport([]));
-        }
-
-        if ($validator === null) {
-            $validator = static::createStub(ValidatorInterface::class);
-            $validator->method('validate')->willReturn(new ConstraintViolationList());
-        }
 
         return new LayoutAdmission(
             new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class))),

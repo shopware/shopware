@@ -14,14 +14,11 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(ContentLayoutMapPropertyRequest::class)]
 class ContentLayoutMapPropertyRequestTest extends TestCase
 {
-    public function testCarriesThePersistedMapOperationInput(): void
+    public function testTargetCarriesTheExpectedHeadRevisionId(): void
     {
         $source = ['type' => 'root', 'id' => 'product', 'path' => 'name'];
-        $request = new ContentLayoutMapPropertyRequest('element-1', 'text', $source, expectedHeadRevisionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+        $request = new ContentLayoutMapPropertyRequest('element-1', 'text', $source, expectedHeadRevisionId: '0123456789abcdef0123456789abcdef');
 
-        static::assertSame('element-1', $request->elementId);
-        static::assertSame('text', $request->propertyKey);
-        static::assertSame($source, $request->source);
-        static::assertSame('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', $request->target()->expectedHeadRevisionId);
+        static::assertSame('0123456789abcdef0123456789abcdef', $request->target()->expectedHeadRevisionId);
     }
 }

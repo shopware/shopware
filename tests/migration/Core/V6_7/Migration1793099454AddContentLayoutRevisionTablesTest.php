@@ -35,7 +35,7 @@ class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
         static::assertSame(1793099454, (new Migration1793099454AddContentLayoutRevisionTables())->getCreationTimestamp());
     }
 
-    public function testUpdateCreatesTheTablesAndIsIdempotent(): void
+    public function testUpdateCreatesTheTablesOnEveryRun(): void
     {
         $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
             $migration->update($this->connection);

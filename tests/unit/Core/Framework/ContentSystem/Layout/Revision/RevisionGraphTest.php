@@ -181,11 +181,10 @@ class RevisionGraphTest extends TestCase
 
         $compaction = $before->compaction(1);
         $survivors = array_values(array_filter($revisions, static fn (LayoutRevision $revision): bool => !\in_array($revision->id, $compaction['delete'], true)));
+        $parents = array_replace(array_column($survivors, 'parent', 'id'), $compaction['reparent']);
         $after = $this->graph(
             array_map(
-                static fn (LayoutRevision $revision): LayoutRevision => \array_key_exists($revision->id, $compaction['reparent'])
-                    ? new LayoutRevision($revision->id, $compaction['reparent'][$revision->id], $revision->createdAt, null, $revision->publishedAt, lastLiveAt: $revision->lastLiveAt)
-                    : $revision,
+                static fn (LayoutRevision $revision): LayoutRevision => new LayoutRevision($revision->id, $parents[$revision->id], $revision->createdAt, null, $revision->publishedAt, lastLiveAt: $revision->lastLiveAt, liveSequence: $revision->liveSequence),
                 $survivors,
             ),
             live: 'p3',

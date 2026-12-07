@@ -407,6 +407,11 @@ After a customer logs out, the storefront session now holds the context token th
 
 # API
 
+## Business account registration requires a company
+
+`POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
+Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
+
 <details>
 
 ## Plain JSON is the default Admin API response format
@@ -549,6 +554,12 @@ $location = $scope instanceof DeliveryRuleScope
 ```
 
 A rule without the branch keeps working and decides by the sales channel context for every delivery.
+
+## Existing order deliveries keep their state
+
+`Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer` no longer returned a `stateId` for a cart delivery with the `OrderConverter::ORIGINAL_ID` extension, the same as `TransactionTransformer` for transactions.
+Upserting the converted order kept the state of every existing delivery, so a recalculation no longer reset shipped deliveries.
+Code that wrote such a delivery as a new `order_delivery` row had to set `stateId` itself or remove the extension, because the state is required.
 
 ## Multiple SQL statements restricted to migrations and installation
 
@@ -721,7 +732,7 @@ Previously, a result had two mutable entity lists: the collection inherited from
 
 Changes affecting all three classes:
 
-- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
+- Collection methods (`first`, `last`, `filter`, `getElements`, `slice`, `map`, `getIds`, `merge`, `sortBy`, …) were removed from the results. Call them on `$result->getEntities()`; the `entities` property remained available in PHP and Twig as the single collection of result entities.
 - The results are no longer iterable or countable: use `foreach ($result->getEntities() as $entity)` instead of `foreach ($result as $entity)`, and `$result->getEntities()->count()` (or `getTotal()` for the overall match count) instead of `count($result)` or `$result->count()`.
 - Twig: iterate `searchResult.entities` instead of `searchResult`, and read `searchResult.entities` instead of `searchResult.elements`.
 - A parameter or return type declared as `EntityCollection` no longer matches a result — narrow it to `EntitySearchResult`. A type declared as `EntitySearchResult` still matches a `ProductListingResult` or a `ProductReviewResult`.
@@ -1775,6 +1786,12 @@ Use `RecurringDataStruct::getSubscriptionIds()` instead, and load the subscripti
 
 # Administration
 
+## Administration path fixed to `/admin`
+
+The `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and the `shopware_administration.path_name` container parameter were removed.
+Remove both settings from your deployment configuration and update bookmarks, reverse proxy rules, and integrations that use a custom path to use `/admin`.
+Extensions that need the Administration URL can generate it using the `administration.index` route.
+
 ## Product prices card extension points
 
 The product prices card renders the new `sw-product-price-card-form` instead of `sw-product-price-form`.
@@ -2066,6 +2083,14 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Address and canonical variant selects based on `sw-entity-single-select`
+
+The address select of `sw-order-customer-address-select` and the canonical variant select of `sw-product-seo-form` are based on `sw-entity-single-select`.
+The members that loaded the options for the old `sw-single-select` were removed.
+Change the loaded options through `customerAddressCriteria` and `canonicalVariantCriteria`.
+The Twig blocks `sw_product_seo_form_canonical_url_select`, `sw_product_seo_form_canonical_url_select_selection` and `sw_product_seo_form_canonical_url_select_result` were removed.
+Override `sw_order_customer_address_select_entity_select`, `sw_product_seo_form_canonical_url_entity_select`, `sw_product_seo_form_canonical_url_entity_select_selection` and `sw_product_seo_form_canonical_url_entity_select_result` instead.
 
 ## Product indexing members removed from `sw-category-tree`
 
@@ -3219,8 +3244,6 @@ Changes in `sw-mail-template-list` and `sw-mail-header-footer-list`:
 * `@page-change` handler now uses `onPageChange` directly
 
 Changes in `sw-mail-template-index`:
-* `listing` mixin was removed
-* `term` data property was removed
 * `onChangeLanguage` method now only calls `tabContent` ref
 
 ## Removal of increment-based message queue notifications

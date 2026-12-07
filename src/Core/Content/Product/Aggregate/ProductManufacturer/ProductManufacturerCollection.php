@@ -7,8 +7,6 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * @extends EntityCollection<ProductManufacturerEntity>
- *
- * @codeCoverageIgnore
  */
 #[Package('inventory')]
 class ProductManufacturerCollection extends EntityCollection
@@ -24,6 +22,13 @@ class ProductManufacturerCollection extends EntityCollection
     public function filterByMediaId(string $id): self
     {
         return $this->filter(static fn (ProductManufacturerEntity $productManufacturer) => $productManufacturer->getMediaId() === $id);
+    }
+
+    public function sortByName(): self
+    {
+        $this->sortBy(static fn (ProductManufacturerEntity $manufacturer): string => mb_strtolower($manufacturer->getTranslated()['name'] ?? '', 'UTF-8'));
+
+        return $this;
     }
 
     public function getApiAlias(): string

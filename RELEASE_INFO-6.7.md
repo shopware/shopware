@@ -1848,6 +1848,9 @@ ADMIN_VITE_8=1 composer watch:admin
 ADMIN_VITE_8=1 composer build:js:admin
 ```
 
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
+
 With the flag, building the Administration requires Node.js `^20.19.0 || >=22.12.0`.
 The `postinstall` script of the Administration installs Vite 8 into `build/vite-8`.
 If your CI restores the Administration dependencies from a cache without running that script, also run `npm ci` in `build/vite-8`.

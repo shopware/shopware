@@ -328,6 +328,7 @@ A field of a named entity matches the same way, so "average price of a product" 
 
 The search also matches whole words only, so "count" no longer matches "account".
 A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
 The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
 If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 

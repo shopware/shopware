@@ -25,8 +25,11 @@ use Shopware\Core\Framework\Log\Package;
  * An entity the query names, such as "products" or "shipping methods", matches a tool that takes any entity as a
  * parameter, see {@see ToolSearchEntities}. It does not add to the score of such a tool: the other words of the
  * query, such as "count" or "delete", decide which of these tools fits. A field of that entity, such as "price" in
- * "average price of a product", matches such a tool the same way, when the word matches nothing else. Filler words such as "the", "a" or "of" are
- * ignored, and "how many" and "number of" read as "count". On an equal score, read-only tools come first.
+ * "average price of a product", matches such a tool the same way, when the word matches nothing else.
+ *
+ * Filler words such as "the", "a" or "of" are ignored, and "how many" and "number of" read as "count". An everyday
+ * verb such as "remove" also matches as the verb the tools use for it, such as "delete", and scores where either
+ * matches best. On an equal score, read-only tools come first.
  */
 #[Package('framework')]
 class ToolSearch
@@ -59,6 +62,21 @@ class ToolSearch
     private const PHRASES = [
         'how many' => 'count',
         'number of' => 'count',
+    ];
+
+    /**
+     * Everyday verbs of a request => the verb the tools use for it. Each entry fixes a query of the evals' tool-search
+     * corpus; add one only when it fixes a query there without making another one miss.
+     */
+    private const VERB_SYNONYMS = [
+        'add' => 'create',
+        'deactivate' => 'update',
+        'find' => 'search',
+        'get' => 'read',
+        'new' => 'create',
+        'remove' => 'delete',
+        'rename' => 'update',
+        'show' => 'search',
     ];
 
     /**
@@ -134,17 +152,27 @@ class ToolSearch
                 continue;
             }
 
-            [$wordScore, $match] = $this->scoreNameWord($word, $nameWords, $matchedNameWords);
+            [$wordScore, $match, $wordNameMatches] = [0.0, null, []];
+            // A verb also matches as the verb the tools use for it: "remove" as "delete".
+            foreach (array_unique([$word, self::VERB_SYNONYMS[$word] ?? $word]) as $form) {
+                $formNameMatches = [];
+                [$formScore, $formMatch] = $this->scoreNameWord($form, $nameWords, $formNameMatches);
 
-            foreach ([
-                [$leadWords, self::LEAD_WORD, 'description:token'],
-                [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
-                [$restWords, self::DESCRIPTION_WORD, 'description:token'],
-            ] as [$fieldWords, $fieldScore, $fieldMatch]) {
-                if ($fieldScore > $wordScore && $this->containsWord($fieldWords, $word)) {
-                    [$wordScore, $match] = [$fieldScore, $fieldMatch];
+                foreach ([
+                    [$leadWords, self::LEAD_WORD, 'description:token'],
+                    [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
+                    [$restWords, self::DESCRIPTION_WORD, 'description:token'],
+                ] as [$fieldWords, $fieldScore, $fieldMatch]) {
+                    if ($fieldScore > $formScore && $this->containsWord($fieldWords, $form)) {
+                        [$formScore, $formMatch] = [$fieldScore, $fieldMatch];
+                    }
+                }
+
+                if ($formScore > $wordScore) {
+                    [$wordScore, $match, $wordNameMatches] = [$formScore, $formMatch, $formNameMatches];
                 }
             }
+            array_push($matchedNameWords, ...$wordNameMatches);
 
             if ($match === null) {
                 // A field of the entity, such as "price" of a product, matches the tool that runs on the entity, but

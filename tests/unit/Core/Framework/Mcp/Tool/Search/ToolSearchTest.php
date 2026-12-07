@@ -165,6 +165,31 @@ class ToolSearchTest extends TestCase
         static::assertSame(['acme-report'], self::names($search->search($tools, 'created', 10)));
     }
 
+    public function testMatchesAnEverydayVerbAsTheVerbTheToolsUse(): void
+    {
+        $tools = [
+            self::tool('acme-delete', 'Deletes records.'),
+            self::tool('acme-upsert', 'Creates or updates records.'),
+            self::tool('acme-read', 'Reads one record.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame(['acme-delete'], self::names($search->search($tools, 'remove', 10)));
+        static::assertSame(['acme-upsert'], self::names($search->search($tools, 'add', 10)));
+        static::assertSame(['acme-upsert'], self::names($search->search($tools, 'rename', 10)));
+        static::assertSame(['acme-read'], self::names($search->search($tools, 'get', 10)));
+    }
+
+    public function testMatchesAnEverydayVerbAsItselfAsWell(): void
+    {
+        $results = (new ToolSearch())->search([
+            self::tool('acme-lookup', 'Find a customer by email.'),
+            self::tool('acme-list', 'Search records.'),
+        ], 'find', 10);
+
+        static::assertEqualsCanonicalizing(['acme-lookup', 'acme-list'], self::names($results));
+    }
+
     public function testMatchesAPartialNameWord(): void
     {
         $results = (new ToolSearch())->search([

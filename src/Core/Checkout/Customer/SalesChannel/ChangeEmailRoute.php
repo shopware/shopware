@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Customer\Extension\ChangeEmailRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerPasswordMatches;
+use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -22,7 +23,6 @@ use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
@@ -31,8 +31,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('checkout')]
@@ -120,48 +118,12 @@ class ChangeEmailRoute extends AbstractChangeEmailRoute
 
         $this->validator->validate($data->all(), $validation);
 
-        $this->tryValidateEqualToConstraint($data->all(), 'email', $validation);
+        FieldEqualityValidator::validate($data->all(), 'email', $validation);
     }
 
     private function dispatchValidationEvent(DataValidationDefinition $definition, DataBag $data, Context $context): void
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function tryValidateEqualToConstraint(array $data, string $field, DataValidationDefinition $validation): void
-    {
-        $validations = $validation->getProperties();
-
-        $fieldValidations = $validations[$field] ?? [];
-
-        $equalityValidation = null;
-
-        foreach ($fieldValidations as $emailValidation) {
-            if ($emailValidation instanceof EqualTo) {
-                $equalityValidation = $emailValidation;
-
-                break;
-            }
-        }
-
-        if (!$equalityValidation instanceof EqualTo) {
-            return;
-        }
-
-        $compareValue = $data[$equalityValidation->propertyPath ?? ''] ?? null;
-        if ($data[$field] === $compareValue) {
-            return;
-        }
-
-        $message = str_replace('{{ compared_value }}', $compareValue ?? '', $equalityValidation->message);
-
-        $violations = new ConstraintViolationList();
-        $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
-
-        throw new ConstraintViolationException($violations, $data);
     }
 }

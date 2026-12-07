@@ -269,7 +269,7 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.
 The note lists only that shipment, like a note generated with `custom.orderDeliveryId`.
-Orders with one shipment, other document types and flows without a delivery get the note of the whole order as before.
+Orders with one shipment and flows without a delivery get the note of the whole order as before.
 
 ## API
 

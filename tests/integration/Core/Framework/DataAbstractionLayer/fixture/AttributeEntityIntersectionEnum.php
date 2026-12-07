@@ -11,8 +11,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity as EntityStruct;
 /**
  * @internal
  */
-#[Entity('attribute_entity_union_enum', since: '6.6.10.0')]
-class AttributeEntityUnionEnum extends EntityStruct
+#[Entity('attribute_entity_intersection_enum', since: '6.6.10.0')]
+class AttributeEntityIntersectionEnum extends EntityStruct
 {
     #[PrimaryKey]
     #[Field(type: FieldType::UUID)]

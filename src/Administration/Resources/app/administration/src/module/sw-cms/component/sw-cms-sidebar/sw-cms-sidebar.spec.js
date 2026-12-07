@@ -31,7 +31,7 @@ function getSectionCollection(sections) {
 }
 
 async function createWrapper(
-    { cmsBlockRegistry } = { cmsBlockRegistry: null },
+    { cmsBlockRegistry, stubs = {} } = { cmsBlockRegistry: null },
     pageType = CMS.PAGE_TYPES.LISTING,
     privileges = [
         'system_config:read',
@@ -191,6 +191,7 @@ async function createWrapper(
                     'sw-product-variant-info': true,
                     'sw-select-result': true,
                     'sw-empty-state': true,
+                    ...stubs,
                 },
                 provide: {
                     acl: {
@@ -722,6 +723,57 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
             'Mango',
             'Zebra',
         ]);
+    });
+
+    it('should sort blocks with the same label by their technical name', async () => {
+        const wrapper = await createWrapper({
+            cmsBlockRegistry: {
+                product_list_block_text_b: {
+                    name: 'product_list_block_text_b',
+                    label: 'Text',
+                    category: 'text',
+                    hidden: false,
+                    previewComponent: 'preview-text-b',
+                },
+                product_list_block_text_a: {
+                    name: 'product_list_block_text_a',
+                    label: 'Text',
+                    category: 'text',
+                    hidden: false,
+                    previewComponent: 'preview-text-a',
+                },
+            },
+            stubs: {
+                'preview-text-a': { template: '<div class="preview-text">a</div>' },
+                'preview-text-b': { template: '<div class="preview-text">b</div>' },
+            },
+        });
+
+        await flushPromises();
+
+        expect(wrapper.findAll('.preview-text').map((preview) => preview.text())).toStrictEqual([
+            'a',
+            'b',
+        ]);
+    });
+
+    it('should sort the block labels by the Administration locale', async () => {
+        const sessionStore = Shopware.Store.get('session');
+        const previousLocale = sessionStore.currentLocale;
+        sessionStore.currentLocale = 'sv-SE';
+        const wrapper = await createWrapper({
+            cmsBlockRegistry: {
+                product_list_block_umlaut: { name: 'product_list_block_umlaut', label: 'Äpple', category: 'text' },
+                product_list_block_zebra: { name: 'product_list_block_zebra', label: 'Zebra', category: 'text' },
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.findAll('.sw-cms-sidebar__block-label').map((label) => label.text())).toStrictEqual([
+            'Zebra',
+            'Äpple',
+        ]);
+        sessionStore.currentLocale = previousLocale;
     });
 
     it('should render also new block types', async () => {

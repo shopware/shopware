@@ -313,11 +313,16 @@ export default Shopware.Component.wrapComponentConfig({
 
         cmsBlocksBySelectedBlockCategory() {
             const blocks = Object.values(this.cmsBlocks);
+            const collator = new Intl.Collator(Shopware.Store.get('session').currentLocale ?? undefined);
             const sortLabel = (block: (typeof blocks)[number]) =>
                 block?.label ? this.$t(block.label) : (block?.name ?? '');
             const result = blocks
                 .filter((block) => block && !block.hidden)
-                .sort((first, second) => sortLabel(first).localeCompare(sortLabel(second)));
+                .sort(
+                    (first, second) =>
+                        collator.compare(sortLabel(first), sortLabel(second)) ||
+                        collator.compare(first?.name ?? '', second?.name ?? ''),
+                );
 
             if (this.currentBlockCategory === 'favorite') {
                 return result.filter((block) => block && this.cmsBlockFavorites.isFavorite(block.name));

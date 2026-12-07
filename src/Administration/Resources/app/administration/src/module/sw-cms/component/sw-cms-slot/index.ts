@@ -78,10 +78,13 @@ export default Shopware.Component.wrapComponentConfig({
 
         groupedCmsElements() {
             const result = [];
+            const collator = new Intl.Collator(Shopware.Store.get('session').currentLocale ?? undefined);
             const sortLabel = (element: (typeof this.cmsElements)[string]) =>
                 element?.label ? this.$t(element.label) : (element?.name ?? '');
-            const elements = Object.values(this.cmsElements).sort((first, second) =>
-                sortLabel(first).localeCompare(sortLabel(second)),
+            const elements = Object.values(this.cmsElements).sort(
+                (first, second) =>
+                    collator.compare(sortLabel(first), sortLabel(second)) ||
+                    collator.compare(first?.name ?? '', second?.name ?? ''),
             );
             const favorites = elements.filter((element) => element && this.cmsElementFavorites.isFavorite(element.name));
             const nonFavorites = elements.filter(

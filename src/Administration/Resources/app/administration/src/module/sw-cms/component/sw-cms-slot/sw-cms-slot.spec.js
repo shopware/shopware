@@ -303,6 +303,45 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         ]);
     });
 
+    it('should list selectable elements with the same label sorted by their technical name', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        ['b', 'a'].forEach((suffix) => {
+            cmsService.registerCmsElement({
+                name: `shop_slot_same_${suffix}`,
+                label: 'Same label',
+                component: 'foo-bar',
+                configComponent: 'foo-bar',
+                previewComponent: `preview-same-${suffix}`,
+                allowedPageTypes: [CMS.PAGE_TYPES.SHOP],
+            });
+        });
+        Shopware.Store.get('cmsPage').currentPageType = CMS.PAGE_TYPES.SHOP;
+
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'with_config_and_unlocked',
+                    locked: false,
+                },
+                active: true,
+            },
+            {
+                'sw-sidebar-collapse': {
+                    template: '<div><slot name="content"></slot></div>',
+                },
+                'preview-same-a': { template: '<div class="preview-same">a</div>' },
+                'preview-same-b': { template: '<div class="preview-same">b</div>' },
+            },
+        );
+
+        await wrapper.find('.sw-cms-slot__element-action').trigger('click');
+
+        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual([
+            'a',
+            'b',
+        ]);
+    });
+
     it('should have modalVariant "large" if the element type is not "html"', async () => {
         const wrapper = await createWrapper();
 

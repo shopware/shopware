@@ -1067,7 +1067,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
      * Credit note and cancellation previews rendered against the latest invoice of the order,
      * because the referenced invoice was not sent.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/PR_NUMBER
+     * @see https://github.com/shopware/shopware/pull/23894
      */
     it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
         'should preview a V2 document against the selected invoice',

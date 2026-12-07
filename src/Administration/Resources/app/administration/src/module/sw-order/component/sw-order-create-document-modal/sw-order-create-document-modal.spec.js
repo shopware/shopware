@@ -473,7 +473,7 @@ describe('src/module/sw-order/component/sw-order-create-document-modal', () => {
      * Credit note and cancellation previews rendered against the latest invoice of the order,
      * because the referenced invoice was not sent.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/PR_NUMBER
+     * @see https://github.com/shopware/shopware/pull/23894
      */
     it('emits the selected invoice when previewing a cancellation invoice', async () => {
         const wrapper = await createWrapper({

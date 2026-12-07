@@ -180,7 +180,7 @@ describe('documentV2ApiService', () => {
      * Credit note and cancellation previews rendered against the latest invoice of the order,
      * because the referenced invoice was not sent.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/PR_NUMBER
+     * @see https://github.com/shopware/shopware/pull/23894
      */
     it('previews a document against the referenced invoice', async () => {
         const { documentV2ApiService, clientMock } = createDocumentV2ApiService();

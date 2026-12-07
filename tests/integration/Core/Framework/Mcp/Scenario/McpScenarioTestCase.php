@@ -96,7 +96,7 @@ abstract class McpScenarioTestCase extends TestCase
         $stateMachineRegistry = $container->get(StateMachineRegistry::class);
         \assert($stateMachineRegistry instanceof StateMachineRegistry);
         $stateTransitions = new McpStateTransitionService($stateMachineRegistry);
-        $this->orderStateTool = new OrderStateTool($registry, $contextProvider, $stateTransitions, $container->get(Connection::class));
+        $this->orderStateTool = new OrderStateTool($registry, $contextProvider, $stateTransitions, $container->get(McpToolErrorMapper::class));
         $this->stateTransitionTool = new StateTransitionTool($registry, $contextProvider, $stateTransitions, $container->get(McpToolErrorMapper::class));
     }
 

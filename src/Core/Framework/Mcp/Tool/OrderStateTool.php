@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryDefinition;
@@ -20,6 +19,7 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 
@@ -31,7 +31,7 @@ use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
     name: self::NAME,
     title: 'Order State',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Deprecated, use shopware-state-transition instead, which also moves transactions and deliveries and every other entity with a state machine. This tool will be removed. Change the state of an order, its transactions, and/or its deliveries in one call. Looks up the order by orderNumber or orderId. Provide at least one of orderAction, transactionAction, or deliveryAction. Common actions: cancel, process, complete, reopen, paid, refund, ship, retour. Always use dryRun=true (default) to preview available transitions before executing with dryRun=false. See shopware://state-machines resource for all valid states and transitions.'
+    description: 'Deprecated, use shopware-state-transition instead, which also moves transactions and deliveries and every other entity with a state machine. This tool will be removed. Change the state of an order, its transactions, and/or its deliveries in one call. Looks up the order by orderNumber or orderId. Provide at least one of orderAction, transactionAction, or deliveryAction. The transitions are applied one by one: a record that does not offer the action is skipped, and the call stops at the first transition that fails. Each is reported as applied, skipped, failed or notAttempted. Common actions: cancel, process, complete, reopen, paid, refund, ship, retour. Always use dryRun=true (default) to preview available transitions before executing with dryRun=false. See shopware://state-machines resource for all valid states and transitions.'
 )]
 #[McpToolGroup('order', description: 'Deprecated, use the state toolset: it covers every state machine. Change the status of an order, its payment or its delivery, for example cancel, mark as paid, refund or ship. Reading orders is in the entity toolset.')]
 #[McpToolRequires('order:read')]
@@ -42,6 +42,14 @@ class OrderStateTool extends McpToolResponse
 {
     final public const NAME = 'shopware-order-state';
 
+    private const STATUS_APPLIED = 'applied';
+
+    private const STATUS_SKIPPED = 'skipped';
+
+    private const STATUS_FAILED = 'failed';
+
+    private const STATUS_NOT_ATTEMPTED = 'notAttempted';
+
     /**
      * @internal
      */
@@ -49,7 +57,7 @@ class OrderStateTool extends McpToolResponse
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
         private readonly McpStateTransitionService $stateTransitions,
-        private readonly Connection $connection,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
@@ -83,84 +91,135 @@ class OrderStateTool extends McpToolResponse
         ];
 
         if ($dryRun) {
-            $transitionResult = $this->applyTransitions($order, $orderAction, $transactionAction, $deliveryAction, $context, true);
-        } else {
-            // Wrap all transitions in one transaction so a mid-sequence failure rolls back prior changes.
-            // Nested DAL transactions are handled via DBAL savepoints. Note: Redis cache invalidations
-            // enqueued during the operation are NOT rolled back on DB rollback.
-            $transitionResult = $this->connection->transactional(
-                fn () => $this->applyTransitions($order, $orderAction, $transactionAction, $deliveryAction, $context, false)
-            );
+            return $this->successResult(array_merge($base, $this->preview($order, $orderAction, $transactionAction, $deliveryAction, $context)), ['dryRun' => true]);
         }
 
-        return $this->successResult(array_merge($base, $transitionResult), ['dryRun' => $dryRun]);
+        return $this->apply($order, $base, $orderAction, $transactionAction, $deliveryAction, $context);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function applyTransitions(
-        OrderEntity $order,
-        string $orderAction,
-        string $transactionAction,
-        string $deliveryAction,
-        Context $context,
-        bool $dryRun,
-    ): array {
+    private function preview(OrderEntity $order, string $orderAction, string $transactionAction, string $deliveryAction, Context $context): array
+    {
         $result = [];
-
-        if ($orderAction !== '') {
-            $result['order'] = $this->resolveTransition(
-                OrderDefinition::ENTITY_NAME,
-                $order->getId(),
-                $orderAction,
-                $order->getStateMachineState()?->getTechnicalName() ?? 'unknown',
-                $context,
-                $dryRun,
-            );
-        }
-
-        if ($transactionAction !== '') {
-            $result['transactions'] = $this->applyToTransactions($order, $transactionAction, $context, $dryRun);
-        }
-
-        if ($deliveryAction !== '') {
-            $result['deliveries'] = $this->applyToDeliveries($order, $deliveryAction, $context, $dryRun);
+        foreach ($this->plan($order, $orderAction, $transactionAction, $deliveryAction) as [$section, $entityName, $id, $from, $action]) {
+            $this->addEntry($result, $section, $this->resolveTransition($entityName, $id, $action, $from, $context, true));
         }
 
         return $result;
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * Applies the transitions one by one in the order: order, transactions, deliveries. Each transition is written
+     * in its own database transaction by the state machine registry, and there is no transaction around the whole
+     * call: a transition dispatches its events (flows, mails, webhooks) right away, and a rollback could not take
+     * those back. A record that does not offer the action is skipped, the call stops at the first transition that
+     * fails.
+     *
+     * @param array{orderId: string, orderNumber: string|null} $base
      */
-    private function applyToTransactions(OrderEntity $order, string $action, Context $context, bool $dryRun): array
+    private function apply(OrderEntity $order, array $base, string $orderAction, string $transactionAction, string $deliveryAction, Context $context): McpToolResult
     {
-        $results = [];
-        foreach ($order->getTransactions()?->getElements() ?? [] as $tx) {
-            \assert($tx instanceof OrderTransactionEntity);
-            $currentState = $tx->getStateMachineState()?->getTechnicalName() ?? 'unknown';
+        $result = [];
+        $failure = null;
+        foreach ($this->plan($order, $orderAction, $transactionAction, $deliveryAction) as [$section, $entityName, $id, $from, $action]) {
+            $entry = ['id' => $id, 'from' => $from, 'action' => $action, 'executed' => false];
 
-            $results[] = $this->resolveTransition(OrderTransactionDefinition::ENTITY_NAME, $tx->getId(), $action, $currentState, $context, $dryRun);
+            if ($failure !== null) {
+                $this->addEntry($result, $section, $entry + ['status' => self::STATUS_NOT_ATTEMPTED]);
+
+                continue;
+            }
+
+            try {
+                $entry = $this->resolveTransition($entityName, $id, $action, $from, $context, false);
+            } catch (\Throwable $e) {
+                $failure = [$entityName, $id, $action, $this->errorMapper->map($e)];
+                $this->addEntry($result, $section, $entry + ['status' => self::STATUS_FAILED, 'error' => $this->errorOf($failure[3])]);
+
+                continue;
+            }
+
+            $this->addEntry($result, $section, $entry + ['status' => $entry['executed'] === true ? self::STATUS_APPLIED : self::STATUS_SKIPPED]);
         }
 
-        return $results;
+        if ($failure === null) {
+            return $this->successResult(array_merge($base, $result), ['dryRun' => false]);
+        }
+
+        [$entityName, $id, $action, $error] = $failure;
+
+        return $this->errorResult(
+            \sprintf(
+                'Transition "%s" of %s "%s" failed: %s The transitions applied before it are kept, the ones after it were not attempted. The status of each transition is in details.',
+                $action,
+                $entityName,
+                $id,
+                $error->message,
+            ),
+            $error->code,
+            $base + ['failed' => ['entity' => $entityName, 'id' => $id, 'action' => $action]] + $result + $error->details,
+        );
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array{0: string, 1: string, 2: string, 3: string, 4: string}> section, entity, id, current state, action
      */
-    private function applyToDeliveries(OrderEntity $order, string $action, Context $context, bool $dryRun): array
+    private function plan(OrderEntity $order, string $orderAction, string $transactionAction, string $deliveryAction): array
     {
-        $results = [];
-        foreach ($order->getDeliveries()?->getElements() ?? [] as $delivery) {
-            \assert($delivery instanceof OrderDeliveryEntity);
-            $currentState = $delivery->getStateMachineState()?->getTechnicalName() ?? 'unknown';
+        $plan = [];
 
-            $results[] = $this->resolveTransition(OrderDeliveryDefinition::ENTITY_NAME, $delivery->getId(), $action, $currentState, $context, $dryRun);
+        if ($orderAction !== '') {
+            $plan[] = ['order', OrderDefinition::ENTITY_NAME, $order->getId(), $order->getStateMachineState()?->getTechnicalName() ?? 'unknown', $orderAction];
         }
 
-        return $results;
+        if ($transactionAction !== '') {
+            foreach ($order->getTransactions()?->getElements() ?? [] as $tx) {
+                \assert($tx instanceof OrderTransactionEntity);
+                $plan[] = ['transactions', OrderTransactionDefinition::ENTITY_NAME, $tx->getId(), $tx->getStateMachineState()?->getTechnicalName() ?? 'unknown', $transactionAction];
+            }
+        }
+
+        if ($deliveryAction !== '') {
+            foreach ($order->getDeliveries()?->getElements() ?? [] as $delivery) {
+                \assert($delivery instanceof OrderDeliveryEntity);
+                $plan[] = ['deliveries', OrderDeliveryDefinition::ENTITY_NAME, $delivery->getId(), $delivery->getStateMachineState()?->getTechnicalName() ?? 'unknown', $deliveryAction];
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * The order is one entry, transactions and deliveries are lists, as before.
+     *
+     * @param array<string, mixed> $result
+     * @param array<string, mixed> $entry
+     */
+    private function addEntry(array &$result, string $section, array $entry): void
+    {
+        if ($section === 'order') {
+            $result['order'] = $entry;
+
+            return;
+        }
+
+        $result[$section][] = $entry;
+    }
+
+    /**
+     * @return array{code: string, message: string, details?: array<string, mixed>}
+     */
+    private function errorOf(McpToolError $error): array
+    {
+        $described = ['code' => $error->code, 'message' => $error->message];
+
+        if ($error->details !== []) {
+            $described['details'] = $error->details;
+        }
+
+        return $described;
     }
 
     private function loadOrder(string $orderId, string $orderNumber, Context $context): ?OrderEntity

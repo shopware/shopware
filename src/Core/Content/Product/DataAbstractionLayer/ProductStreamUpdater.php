@@ -554,9 +554,40 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $accessors[0] = '';
         $accessors = implode('.', $accessors);
 
+        $defaultPriceQuery = [...$filter, ...['field' => $prefix . 'price' . $accessors]];
+        $advancedPriceQuery = [...$filter, ...['field' => $prefix . 'prices.price' . $accessors]];
+
+        if (!$this->isEmptyQuery($filter)) {
+            return [$defaultPriceQuery, $advancedPriceQuery];
+        }
+
+        // a product without advanced prices has no value on that side either, so "is empty" would match every such product
         return [
-            [...$filter, ...['field' => $prefix . 'price' . $accessors]],
-            [...$filter, ...['field' => $prefix . 'prices.price' . $accessors]],
+            $defaultPriceQuery,
+            [
+                'type' => 'multi',
+                'operator' => 'AND',
+                'queries' => [
+                    $advancedPriceQuery,
+                    [
+                        'type' => 'not',
+                        'operator' => 'AND',
+                        'queries' => [
+                            ['type' => 'equals', 'field' => $prefix . 'prices.id', 'value' => null],
+                        ],
+                    ],
+                ],
+            ],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $filter
+     */
+    private function isEmptyQuery(array $filter): bool
+    {
+        return ($filter['type'] ?? null) === 'equals'
+            && \array_key_exists('value', $filter)
+            && $filter['value'] === null;
     }
 }

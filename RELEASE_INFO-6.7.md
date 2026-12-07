@@ -238,7 +238,6 @@ If a database trigger, a binlog based replication or a CDC pipeline observes the
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
-## Core
 
 ### Percentage conditions of dynamic product groups use the price/list price ratio
 

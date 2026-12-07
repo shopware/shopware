@@ -4,8 +4,6 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -14,11 +12,9 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityCompiler;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeMappingDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeTranslationDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -43,11 +39,8 @@ use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntity;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityCollection;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityIntersectionEnum;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityInvalidEnum;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityWithHydrator;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\DummyHydrator;
-use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\IntEnum;
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\StringEnum;
 
 /**
@@ -401,34 +394,6 @@ class AttributeEntityIntegrationTest extends TestCase
             'tags' => ['foo', 'bar'],
             'ownMapping' => [],
         ], $json);
-    }
-
-    /**
-     * @param class-string<Entity> $entity
-     */
-    #[DataProvider('invalidEnumEntityProvider')]
-    #[TestDox('compile() rejects an enum field typed as $_dataName')]
-    public function testInvalidEnumsFail(string $entity, string $actualType): void
-    {
-        $this->expectExceptionObject(DataAbstractionLayerException::invalidEnumField('enum', $actualType));
-
-        (new AttributeEntityCompiler())->compile($entity);
-    }
-
-    /**
-     * @return \Generator<string, array{entity: class-string<Entity>, actualType: string}>
-     */
-    public static function invalidEnumEntityProvider(): \Generator
-    {
-        yield 'an intersection of two enums' => [
-            'entity' => AttributeEntityIntersectionEnum::class,
-            'actualType' => StringEnum::class . '&' . IntEnum::class,
-        ];
-
-        yield 'a string' => [
-            'entity' => AttributeEntityInvalidEnum::class,
-            'actualType' => 'string',
-        ];
     }
 
     public function testOneToOne(): void

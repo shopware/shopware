@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\OAuth\Scope\UserVerifiedScope;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -32,16 +33,13 @@ class McpAllowlistListChangedTest extends TestCase
     private const BEFORE = ['tools' => ['shopware-order-search'], 'resources' => null, 'prompts' => null];
 
     /**
-     * The entity and Sync API writes of a user need a freshly verified admin login (`user-verified` scope),
-     * so for users the repository write stands in for them: it is the DAL write both end in.
+     * Dedicated actions and trusted system-scope repository writes can update allowlists.
      *
-     * @return iterable<string, array{'integration'|'user', 'action'|'entity'|'sync'|'repository'}>
+     * @return iterable<string, array{'integration'|'user', 'action'|'repository'}>
      */
     public static function writePathProvider(): iterable
     {
         yield 'integration allowlist action' => ['integration', 'action'];
-        yield 'integration entity API' => ['integration', 'entity'];
-        yield 'integration Sync API' => ['integration', 'sync'];
         yield 'integration repository' => ['integration', 'repository'];
         yield 'user allowlist action' => ['user', 'action'];
         yield 'user repository' => ['user', 'repository'];
@@ -49,7 +47,7 @@ class McpAllowlistListChangedTest extends TestCase
 
     /**
      * @param 'integration'|'user' $entity
-     * @param 'action'|'entity'|'sync'|'repository' $path
+     * @param 'action'|'repository' $path
      */
     #[DataProvider('writePathProvider')]
     public function testAnAllowlistEditRaisesTheVersionsOfTheChangedLists(string $entity, string $path): void
@@ -67,7 +65,7 @@ class McpAllowlistListChangedTest extends TestCase
 
     /**
      * @param 'integration'|'user' $entity
-     * @param 'action'|'entity'|'sync'|'repository' $path
+     * @param 'action'|'repository' $path
      */
     #[DataProvider('writePathProvider')]
     public function testRemovingTheAllowlistRaisesTheVersionsOfTheRestrictedLists(string $entity, string $path): void
@@ -88,7 +86,7 @@ class McpAllowlistListChangedTest extends TestCase
         $id = $this->createPrincipal('integration');
         $before = $this->versions();
 
-        $this->writeAllowlist('integration', 'entity', $id, ['prompts' => null, 'resources' => null, 'tools' => ['shopware-order-search']]);
+        $this->writeAllowlist('integration', 'action', $id, ['prompts' => null, 'resources' => null, 'tools' => ['shopware-order-search']]);
 
         static::assertSame($before, $this->versions());
     }
@@ -102,6 +100,44 @@ class McpAllowlistListChangedTest extends TestCase
         static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode(), (string) $this->getBrowser()->getResponse()->getContent());
 
         static::assertSame($before, $this->versions());
+    }
+
+    /**
+     * @param 'integration'|'user' $entity
+     * @param 'entity'|'sync' $path
+     */
+    #[DataProvider('protectedWritePathProvider')]
+    public function testRejectedAllowlistWriteRaisesNothing(string $entity, string $path): void
+    {
+        $id = $this->createPrincipal($entity);
+        $before = $this->versions();
+        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER]);
+
+        match ($path) {
+            'entity' => $browser->jsonRequest('PATCH', \sprintf('/api/%s/%s', $entity, $id), ['mcpAllowlist' => null]),
+            'sync' => $browser->jsonRequest('POST', '/api/_action/sync', [[
+                'key' => 'allowlist',
+                'action' => 'upsert',
+                'entity' => $entity,
+                'payload' => [['id' => $id, 'mcpAllowlist' => null]],
+            ]]),
+        };
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertSame($before, $this->versions());
+    }
+
+    /**
+     * @return iterable<string, array{'integration'|'user', 'entity'|'sync'}>
+     */
+    public static function protectedWritePathProvider(): iterable
+    {
+        yield 'integration entity API' => ['integration', 'entity'];
+        yield 'integration Sync API' => ['integration', 'sync'];
+        yield 'user entity API' => ['user', 'entity'];
+        yield 'user Sync API' => ['user', 'sync'];
     }
 
     /**
@@ -144,7 +180,7 @@ class McpAllowlistListChangedTest extends TestCase
 
     /**
      * @param 'integration'|'user' $entity
-     * @param 'action'|'entity'|'sync'|'repository' $path
+     * @param 'action'|'repository' $path
      * @param array<string, list<string>|null>|null $allowlist
      */
     private function writeAllowlist(string $entity, string $path, string $id, ?array $allowlist): void
@@ -159,16 +195,7 @@ class McpAllowlistListChangedTest extends TestCase
 
         $browser = $this->getBrowser();
 
-        match ($path) {
-            'action' => $browser->jsonRequest('POST', \sprintf('/api/_action/%s/%s/mcp-allowlist', $entity, $id), ['allowlist' => $allowlist]),
-            'entity' => $browser->jsonRequest('PATCH', \sprintf('/api/%s/%s', $entity, $id), ['mcpAllowlist' => $allowlist]),
-            'sync' => $browser->jsonRequest('POST', '/api/_action/sync', [[
-                'key' => 'allowlist',
-                'action' => 'upsert',
-                'entity' => $entity,
-                'payload' => [['id' => $id, 'mcpAllowlist' => $allowlist]],
-            ]]),
-        };
+        $browser->jsonRequest('POST', \sprintf('/api/_action/%s/%s/mcp-allowlist', $entity, $id), ['allowlist' => $allowlist]);
 
         $response = $browser->getResponse();
         static::assertLessThan(300, $response->getStatusCode(), (string) $response->getContent());

@@ -212,8 +212,8 @@ An empty slot renders the slider's default card.
 A card the slider brings on insertion is authored as `default`, because the slider's default card keeps the default layout.
 
 An item carries only what the element's collection loaded; neither an item mapping nor an element inside the slot loads more.
-The category page loads the listing's products with the associations of the default product card: the cover with its media and thumbnails, and the manufacturer.
-Inside a listing item, `product.media` therefore resolves to no value, a `Sw:Product:Manufacturer` shows no logo, and a `Sw:Product:Properties` shows no properties.
+The category page loads the listing's products with the cover and its media and thumbnails, the manufacturer, the media with their files, and the properties with their groups.
+Inside a listing item, `product.media` and a `Sw:Product:Properties` therefore resolve, but a `Sw:Product:Manufacturer` shows no logo, because the manufacturer's media is not loaded.
 The slider's loader loads the scalars, the cover with its media and the calculated prices of each product.
 It loads neither the manufacturer, nor `media`, nor the properties, nor the option groups, so inside a slider item `product.media` resolves to no value, a `Sw:Product:Manufacturer` shows nothing, a `Sw:Product:Properties` shows no properties, and a Product Card, like the slider's default card, shows no variant summary.
 With `core.listing.partialDataLoading` on, the category listing loads no description and no keywords, so `product.description` and `product.keywords` resolve to null inside a listing item.

@@ -469,6 +469,57 @@ describe('src/module/sw-order/component/sw-order-create-document-modal', () => {
         expect(wrapper.emitted()['preview-show'][0][1]).toBe('pdf');
     });
 
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/PR_NUMBER
+     */
+    it('emits the selected invoice when previewing a cancellation invoice', async () => {
+        const wrapper = await createWrapper({
+            order: {
+                ...orderFixture,
+                documents: [
+                    { id: 'older-invoice-id', documentNumber: '1000', type: 'invoice', number: '1000' },
+                    { id: 'latest-invoice-id', documentNumber: '1001', type: 'invoice', number: '1001' },
+                ],
+            },
+        });
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-order-create-document-modal__document-type .mt-select-selection-list__input')
+            .trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-create-document-modal__document-type .mt-select-option--storno').trigger('click');
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-order-create-document-modal__file-formats .mt-select-selection-list__input')
+            .trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-create-document-modal__file-formats .mt-select-option--pdf').trigger('click');
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-order-create-document-modal__referenced-document-number .mt-select-selection-list__input')
+            .trigger('click');
+        await flushPromises();
+
+        await wrapper
+            .find(
+                '.sw-order-create-document-modal__referenced-document-number .mt-select-result-list .mt-select-option--1000',
+            )
+            .trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-create-document-modal__preview-button').trigger('click');
+
+        expect(wrapper.emitted('preview-show')[0][2]).toBe('older-invoice-id');
+    });
+
     it('should clear the selected referenced document when switching between document types', async () => {
         const wrapper = await createWrapper();
         await flushPromises();

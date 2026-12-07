@@ -321,6 +321,7 @@ export default Component.wrapComponentConfig({
                         this.documentConfig.requestedFileFormats,
                         FILE_FORMATS.PDF,
                     ),
+                this.getReferencedDocumentId(),
             );
         },
 

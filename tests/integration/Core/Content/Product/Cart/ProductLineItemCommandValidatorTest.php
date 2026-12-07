@@ -10,8 +10,6 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
-use Shopware\Core\Content\Product\Exception\ProductLineItemDifferentIdException;
-use Shopware\Core\Content\Product\Exception\ProductLineItemInconsistentException;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Sync\SyncBehavior;
@@ -21,7 +19,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -32,6 +29,7 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 
 /**
@@ -161,15 +159,12 @@ class ProductLineItemCommandValidatorTest extends TestCase
         static::assertIsArray($first->getPayload());
         static::assertArrayHasKey('productNumber', $first->getPayload());
 
-        $this->expectExceptionObject(
-            (new WriteException())
-                ->add(new ProductLineItemDifferentIdException($first->getId()))
-                ->add(new ProductLineItemInconsistentException($first->getId()))
+        WriteViolations::assertRejected(
+            ['CONTENT__PRODUCT_REFERENCED_ID_DIFFERENT', 'CONTENT__PRODUCT_LINE_ITEM_INCONSISTENT'],
+            fn () => $this->lineItemRepository->update([
+                ['id' => $first->getId(), 'productId' => $secondId],
+            ], $context)
         );
-
-        $this->lineItemRepository->update([
-            ['id' => $first->getId(), 'productId' => $secondId],
-        ], $context);
     }
 
     public function testSwitchLineItemProduct(): void

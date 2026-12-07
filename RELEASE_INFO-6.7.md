@@ -282,6 +282,13 @@ Send `true` or `false` when setting these fields.
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
 
+### Changing an immutable field reports its own error code and a JSON pointer
+
+A write that changes an immutable field, for example `private` of a media or `productId` of a product document, is still rejected with status 400.
+The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
+Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
+Adjust clients that match this error by the old code or pointer.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.

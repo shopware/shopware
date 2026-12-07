@@ -1,0 +1,125 @@
+name: Public API report
+
+# Checks the Administration public API of every push to a pull request into trunk, stores the report for the compare
+# page and links it from the commit status "Public API". Report only: the status is a success with the counts. The job
+# fails when it can't build or store the report, for example without the R2 secrets. A run that fails, is cancelled or
+# times out marks the report as failed, unless a newer push replaced it.
+#
+# A pull request of this repository runs on pull_request, with the workflow and the checker of its merge with trunk,
+# so a pull request that branched off before the checker existed still has it. A pull request from a fork has no
+# secrets there, so it runs on pull_request_target instead: the workflow, the checker and its dependencies
+# come from trunk, and its commits are only fetched as git objects. Never install, build or run anything of a fork
+# here, the checker only parses its files. Each event skips the pull requests of the other one. The R2 credentials are
+# only in the steps that upload.
+on:
+  pull_request:
+    branches: [trunk]
+    types: [opened, synchronize, reopened]
+    paths:
+      - src/Administration/Resources/app/administration/**
+      - src/Core/Framework/Resources/config/packages/feature.yaml
+      - .github/workflows/public-api-report.yml
+      - .github/bin/public-api-report.bash
+  pull_request_target:
+    branches: [trunk]
+    types: [opened, synchronize, reopened]
+    paths:
+      - src/Administration/Resources/app/administration/**
+      - src/Core/Framework/Resources/config/packages/feature.yaml
+
+concurrency:
+  group: public-api-report-${{ github.event_name }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+env:
+  PAGE: https://public-admin-api-compare.shopware-team.workers.dev
+  BUCKET: public-admin-api-reports
+  ADMINISTRATION: src/Administration/Resources/app/administration
+  PULL_REQUEST: ${{ github.event.pull_request.number }}
+  HEAD: ${{ github.event.pull_request.head.sha }}
+  BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  # Without these, newer AWS CLIs send checksums that R2 may refuse.
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+  AWS_DEFAULT_REGION: auto
+
+jobs:
+  report:
+    if: >-
+      (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    # The compare page counts a report that is building for longer than BUILDING_AT_MOST in compare-request.ts as failed.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      - name: Find the merge base
+        id: commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_BRANCH}...${HEAD}?per_page=1&page=2" --jq .merge_base_commit.sha)
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub named no merge base: ${base}"
+            exit 1
+          fi
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+
+      - name: Mark the report as building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.commits.outputs.base }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
+        run: .github/bin/public-api-report.bash building
+
+      - name: Fetch the commits of the pull request
+        env:
+          BASE: ${{ steps.commits.outputs.base }}
+        run: git fetch --no-tags --depth=1 origin "$BASE" "$HEAD"
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: src/Administration/Resources/app/administration/package-lock.json
+
+      - name: Install the dependencies of the checker
+        run: npm --prefix "$ADMINISTRATION" ci
+
+      - name: Check the public API
+        working-directory: src/Administration/Resources/app/administration
+        env:
+          BASE: ${{ steps.commits.outputs.base }}
+        run: npm run check-public-api -- --report-only --json "${RUNNER_TEMP}/report.json" "$BASE" "$HEAD"
+
+      - name: Store the report and link it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.commits.outputs.base }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
+        run: .github/bin/public-api-report.bash ready "${RUNNER_TEMP}/report.json"
+
+      - name: Mark the report as failed
+        if: (failure() || cancelled()) && steps.commits.outputs.base != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.commits.outputs.base }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.PUBLIC_ADMIN_API_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_ADMIN_API_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.PUBLIC_ADMIN_API_R2_ENDPOINT }}
+        run: .github/bin/public-api-report.bash failed

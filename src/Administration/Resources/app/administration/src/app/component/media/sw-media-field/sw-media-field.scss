@@ -56,24 +56,14 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
     }
 }
 
-.sw-media-field__popover:not(.mt-floating-ui, .mt-floating-ui__content) {
-    position: absolute;
-    top: 0;
-    width: 100%;
-    height: 100%;
-}
-
-.sw-media-field__expanded-content:not(.mt-floating-ui) {
+// The class also sits on the always rendered floating-ui wrapper, so the styles target only its content.
+.mt-floating-ui__content.sw-media-field__expanded-content {
+    z-index: $z-index-context-menu;
     width: 380px;
     padding: 30px;
-    z-index: 1100;
     background-color: var(--color-elevation-surface-raised);
     border: 1px solid $sw-media-field-border-color-picker;
     border-radius: $sw-media-field-border-radius-picker;
-
-    &:not(.mt-floating-ui__content) {
-        transform: translate(calc(-100% + 45px), 6px);
-    }
 
     .sw-simple-search-field {
         margin-bottom: 8px;
@@ -106,9 +96,15 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
         z-index: $z-index-context-menu;
     }
 
+    &.mt-floating-ui--bottom::before {
+        top: auto;
+        bottom: -5px;
+        transform: rotate(225deg);
+    }
+
     .sw-media-field__actions_bar {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: 50% 50%;
         grid-column-gap: 8px;
         margin-bottom: 22px;
     }
@@ -140,34 +136,5 @@ $sw-media-field-border-color-picker: var(--color-border-secondary-default);
 
     .sw-pagination {
         border: none;
-    }
-}
-
-.mt-modal:has(.sw-popover__wrapper.sw-media-field__expanded-content),
-.mt-modal:has(.mt-floating-ui__content.sw-media-field__expanded-content) {
-    overflow: visible;
-
-    .mt-modal__header,
-    .mt-modal__content,
-    .mt-modal__footer {
-        overflow-x: hidden;
-    }
-}
-
-.sw-popover__wrapper.sw-media-field__expanded-content.--placement-bottom-outside {
-    transform: translate(calc(-100% + 45px), calc(-100% - 50px));
-
-    &::before {
-        top: auto;
-        bottom: -5px;
-        transform: rotate(225deg);
-    }
-}
-
-.sw-media-field__expanded-content.mt-floating-ui__content.mt-floating-ui--bottom {
-    &::before {
-        top: auto;
-        bottom: -5px;
-        transform: rotate(225deg);
     }
 }

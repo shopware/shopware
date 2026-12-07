@@ -2,6 +2,18 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
+
+const floatingUiStub = {
+    props: [
+        'isOpened',
+        'anchorElement',
+        'floatingUiOptions',
+    ],
+    template: '<div><slot v-if="isOpened"></slot></div>',
+};
+
+const popoverConfigDeprecation = 'sw-media-field.popoverConfig is deprecated.';
 
 describe('src/app/component/media/sw-media-field', () => {
     async function createWrapper() {
@@ -13,23 +25,7 @@ describe('src/app/component/media/sw-media-field', () => {
                 renderStubDefaultSlot: true,
                 stubs: {
                     'sw-media-media-item': true,
-                    'sw-popover': {
-                        name: 'sw-popover',
-                        props: {
-                            popoverConfigExtension: Object,
-                            constrainToViewport: Boolean,
-                            floatingUiOptions: Object,
-                            autoUpdateOptions: Object,
-                            useFloatingUiOnLegacy: Boolean,
-                            detached: Boolean,
-                            anchorElement: Object,
-                        },
-                        template: `
-                            <div>
-                                <slot />
-                            </div>
-                        `,
-                    },
+                    'mt-floating-ui': floatingUiStub,
                     'sw-media-upload-v2': true,
                     'sw-upload-listener': true,
                     'sw-simple-search-field': true,
@@ -92,7 +88,7 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(wrapper.find('.sw-media-field__label').text()).toBe('Media');
     });
 
-    it('should stop propagation when the media picker content is clicked', async () => {
+    it('should stop propagation when the picker content is clicked', async () => {
         const wrapper = await createWrapper();
 
         await wrapper.setData({
@@ -136,21 +132,31 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(wrapper.vm.fetchSuggestions).toHaveBeenCalled();
     });
 
-    it('returns empty config when picker is false', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with sw-media-field.popoverConfig.
+    it.deprecated('v6.8.0.0')('returns empty config when picker is false', async () => {
         const wrapper = await createWrapper();
 
         expect(wrapper.vm.popoverConfig).toEqual({});
+        expect(deprecations).toHaveTriggered(popoverConfigDeprecation);
     });
 
-    it('returns empty config when not inside a modal', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with sw-media-field.popoverConfig.
+    it.deprecated('v6.8.0.0')('returns empty config when not inside a modal', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({ showPicker: true });
 
         wrapper.element.closest = jest.fn(() => null);
         expect(wrapper.vm.popoverConfig).toEqual({});
+        expect(deprecations).toHaveTriggered(popoverConfigDeprecation);
     });
 
-    it('returns modal targetSelector when picker open inside modal', async () => {
+    // @deprecated tag:v6.8.0 - The test will be removed with sw-media-field.popoverConfig.
+    /**
+     * The media picker popover in a modal was blocked by the focus trap, so search was unusable.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8869
+     */
+    it.deprecated('v6.8.0.0')('returns modal targetSelector when picker open inside modal', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({ showPicker: true });
 
@@ -161,23 +167,14 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(config).toEqual({
             targetSelector: '.mt-modal',
         });
+        expect(deprecations).toHaveTriggered(popoverConfigDeprecation);
     });
 
-    it('should configure sw-popover to use constrained Meteor positioning', async () => {
-        const wrapper = await createWrapper();
-        await wrapper.setData({ showPicker: true });
-
-        const popover = wrapper.findComponent({ name: 'sw-popover' });
-        expect(popover.exists()).toBe(true);
-        expect(popover.props('popoverConfigExtension')).toEqual({});
-        expect(popover.props('constrainToViewport')).toBe(true);
-        expect(popover.props('floatingUiOptions')).toEqual({ placement: 'bottom-end' });
-        expect(popover.props('autoUpdateOptions')).toEqual({ animationFrame: true });
-        expect(popover.props('useFloatingUiOnLegacy')).toBe(true);
-        expect(popover.props('detached')).toBe(true);
-        expect(popover.props('anchorElement')).toBe(wrapper.find('.sw-media-field__toggle-button').element);
-    });
-
+    /**
+     * Uploads in media custom fields stayed stuck at 0% because they were never run.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14640
+     */
     it('should render sw-upload-listener with correct upload tag and auto-upload', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({ showPicker: true });
@@ -199,5 +196,14 @@ describe('src/app/component/media/sw-media-field', () => {
         expect(wrapper.emitted('update:value')).toEqual([[targetId]]);
         expect(wrapper.vm.showUploadField).toBe(false);
         expect(wrapper.vm.showPicker).toBe(false);
+    });
+
+    it('anchors the picker to the toggle button and aligns it with the button end', async () => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({ showPicker: true });
+        const floatingUi = wrapper.getComponent(floatingUiStub);
+
+        expect(floatingUi.props('anchorElement')).toBe(wrapper.get('.sw-media-field__toggle-button').element);
+        expect(floatingUi.props('floatingUiOptions')).toEqual({ placement: 'bottom-end' });
     });
 });

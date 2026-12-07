@@ -75,6 +75,10 @@ async function createWrapper({ salesChannelResponse = {} } = {}) {
                 customFieldDataProviderService: {
                     getCustomFieldSets: () => Promise.resolve([]),
                 },
+                salesChannelService: {
+                    getMaintenancePasswordStatus: () => Promise.resolve({ isSet: false }),
+                    saveMaintenancePassword: () => Promise.resolve(),
+                },
             },
             mocks: {
                 $route: { params: { id: '1a2b3c4d' }, name: '' },

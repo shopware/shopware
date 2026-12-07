@@ -39,7 +39,23 @@ class AfterSort
             }
         }
 
-        $ordered = array_merge($roots, $linked);
+        return self::sortByIndex(array_merge($roots, $linked), $propertyName);
+    }
+
+    /**
+     * Index successors by predecessor ID, preserving their input order when several elements share a predecessor.
+     * Follow these lists with forward-only cursors and fall back to the first remaining element when a chain breaks.
+     * Each input position is consumed once, keeping traversal linear while preserving the scanning algorithm's ordering.
+     * The caller places elements without a predecessor first and validates string IDs and nullable string predecessors.
+     *
+     * @template TElement of Struct
+     *
+     * @param list<TElement> $ordered
+     *
+     * @return array<array-key, TElement>
+     */
+    private static function sortByIndex(array $ordered, string $propertyName): array
+    {
         $remaining = [];
         $successors = [];
         foreach ($ordered as $index => $element) {
@@ -78,6 +94,7 @@ class AfterSort
 
             unset($remaining[$index]);
             $element = $ordered[$index];
+            // @phpstan-ignore method.notFound (The caller validates that every element has a string ID.)
             $lastId = $element->getId();
             $sorted[$lastId] = $element;
         }

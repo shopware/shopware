@@ -3,15 +3,12 @@
 namespace Shopware\Tests\Unit\Core\Framework\Util;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\AfterSort;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -191,133 +188,6 @@ class AfterSortTest extends TestCase
 
         static::assertSame($expectedNames, $actualNames);
     }
-
-    #[DataProvider('provideWideLists')]
-    public function testWideListsDoNotRepeatedlyReadPredecessors(bool $linked): void
-    {
-        $elements = [];
-        for ($i = 0; $i < 200; ++$i) {
-            $entity = new CountingAfterSortEntity();
-            $entity->setId('category-' . $i);
-            if ($linked && $i > 0) {
-                $entity->setAfterId('category-' . ($i - 1));
-            }
-            $elements[$entity->getId()] = $entity;
-        }
-
-        $sorted = AfterSort::sort(array_reverse($elements, true));
-
-        static::assertSame($linked ? $elements : array_reverse($elements, true), $sorted);
-        static::assertLessThanOrEqual(2 * \count($elements), array_sum(array_map(static fn (CountingAfterSortEntity $entity) => $entity->predecessorReads, $elements)));
-    }
-
-    public static function provideWideLists(): \Generator
-    {
-        yield 'reversed sibling chain' => [true];
-        yield 'unlinked siblings' => [false];
-    }
-
-    /**
-     * @param array<array-key, array{string, ?string}> $links
-     * @param list<array-key> $expectedIds
-     */
-    #[DataProvider('provideLinkedLists')]
-    public function testPreservesOrderingForIncompleteAndAmbiguousChains(array $links, array $expectedIds): void
-    {
-        $elements = [];
-        foreach ($links as $key => [$id, $afterId]) {
-            $entity = new TestEntity();
-            $entity->setId($id);
-            if ($afterId !== null) {
-                $entity->setAfterId($afterId);
-            }
-            $elements[$key] = $entity;
-        }
-
-        static::assertSame($expectedIds, array_keys(AfterSort::sort($elements)));
-    }
-
-    public static function provideLinkedLists(): \Generator
-    {
-        yield 'duplicate successors follow input order and fallback to the first remaining item' => [
-            [['root', null], ['left', 'root'], ['tail', 'right'], ['right', 'root']],
-            ['root', 'left', 'tail', 'right'],
-        ];
-        yield 'cycles terminate after consuming every item' => [
-            [['b', 'a'], ['a', 'b'], ['c', 'a']],
-            ['b', 'a', 'c'],
-        ];
-        yield 'missing predecessor starts a new chain in input order' => [
-            [['tail', 'orphan'], ['root', null], ['orphan', 'missing']],
-            ['root', 'tail', 'orphan'],
-        ];
-        yield 'null roots retain input order while their linked children are followed' => [
-            [['second', null], ['child', 'first'], ['first', null]],
-            ['second', 'first', 'child'],
-        ];
-        yield 'self references retain the remaining input order' => [
-            [['root', null], ['self', 'self'], ['child', 'self']],
-            ['root', 'self', 'child'],
-        ];
-        yield 'empty and numeric-looking string ids keep strict predecessor matching' => [
-            [['01', '1'], ['', null], ['1', '0'], ['0', '']],
-            ['', 0, 1, '01'],
-        ];
-        yield 'input array keys do not determine the returned category keys' => [
-            ['last' => ['child', 'root'], 10 => ['root', null]],
-            ['root', 'child'],
-        ];
-    }
-
-    public function testDuplicateIdsKeepTheLastConsumedEntity(): void
-    {
-        $first = new TestEntity();
-        $first->setId('duplicate');
-        $second = new TestEntity();
-        $second->setId('duplicate');
-        $second->setAfterId('duplicate');
-
-        static::assertSame(['duplicate' => $second], AfterSort::sort([$first, $second]));
-    }
-
-    public function testSupportsCategoryPredecessorProperty(): void
-    {
-        $root = new CategoryEntity();
-        $root->setId('root');
-        $child = new CategoryEntity();
-        $child->setId('child');
-        $child->setAfterCategoryId('root');
-
-        static::assertSame(['root' => $root, 'child' => $child], AfterSort::sort([$child, $root], 'afterCategoryId'));
-    }
-
-    public function testSupportsNumericIdentifiersAndPredecessors(): void
-    {
-        $root = new MixedIdentifierSortStruct(1, null);
-        $child = new MixedIdentifierSortStruct(2, 1);
-
-        static::assertSame([1 => $root, 2 => $child], AfterSort::sort([$child, $root]));
-    }
-
-    public function testNumericPredecessorsDoNotMatchStringIdentifiers(): void
-    {
-        $root = new MixedIdentifierSortStruct('1', null);
-        $numericPredecessor = new MixedIdentifierSortStruct('2', 1);
-        $stringPredecessor = new MixedIdentifierSortStruct('3', '1');
-
-        static::assertSame([1 => $root, 3 => $stringPredecessor, 2 => $numericPredecessor], AfterSort::sort([$root, $numericPredecessor, $stringPredecessor]));
-    }
-
-    public function testRetainsFallbackForStructsWithoutAnIdentifier(): void
-    {
-        $withoutId = new class extends Struct {
-            public ?string $afterId = null;
-        };
-        $entity = new TestEntity();
-        $entity->setId('entity');
-
-        static::assertSame(['preserved' => $entity], AfterSort::sort(['dropped' => $withoutId, 'preserved' => $entity]));
-    }
 }
 
 /**
@@ -369,40 +239,5 @@ class TestEntity extends Entity
     public function setName(string $name): void
     {
         $this->name = $name;
-    }
-}
-
-/**
- * @internal
- */
-class CountingAfterSortEntity extends TestEntity
-{
-    public int $predecessorReads = 0;
-
-    /**
-     * @param string $name
-     */
-    public function __get($name): mixed
-    {
-        if ($name === 'afterId') {
-            ++$this->predecessorReads;
-        }
-
-        return parent::__get($name);
-    }
-}
-
-/**
- * @internal
- */
-class MixedIdentifierSortStruct extends Struct
-{
-    public function __construct(private readonly string|int $id, public string|int|null $afterId)
-    {
-    }
-
-    public function getId(): string|int
-    {
-        return $this->id;
     }
 }

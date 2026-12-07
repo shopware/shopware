@@ -550,6 +550,12 @@ $location = $scope instanceof DeliveryRuleScope
 
 A rule without the branch keeps working and decides by the sales channel context for every delivery.
 
+## Existing order deliveries keep their state
+
+`Shopware\Core\Checkout\Cart\Order\Transformer\DeliveryTransformer` no longer returned a `stateId` for a cart delivery with the `OrderConverter::ORIGINAL_ID` extension, the same as `TransactionTransformer` for transactions.
+Upserting the converted order kept the state of every existing delivery, so a recalculation no longer reset shipped deliveries.
+Code that wrote such a delivery as a new `order_delivery` row had to set `stateId` itself or remove the extension, because the state is required.
+
 ## Multiple SQL statements restricted to migrations and installation
 
 Application database connections no longer accepted multiple SQL statements in a single call.

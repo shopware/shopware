@@ -222,6 +222,31 @@
             <directory>tests/integration/Core/Framework/Webhook</directory>
         </testsuite>
 
+        <!-- Checkout and Content are split in two: batch2 lists its directories, batch1 runs everything else, so a new directory is never left out -->
+        <testsuite name="core-checkout-batch1">
+            <directory>tests/integration/Core/Checkout</directory>
+            <exclude>tests/integration/Core/Checkout/Customer</exclude>
+            <exclude>tests/integration/Core/Checkout/Document</exclude>
+            <exclude>tests/integration/Core/Checkout/DocumentV2</exclude>
+        </testsuite>
+
+        <testsuite name="core-checkout-batch2">
+            <directory>tests/integration/Core/Checkout/Customer</directory>
+            <directory>tests/integration/Core/Checkout/Document</directory>
+            <directory>tests/integration/Core/Checkout/DocumentV2</directory>
+        </testsuite>
+
+        <testsuite name="core-content-batch1">
+            <directory>tests/integration/Core/Content</directory>
+            <exclude>tests/integration/Core/Content/Media</exclude>
+            <exclude>tests/integration/Core/Content/Product</exclude>
+        </testsuite>
+
+        <testsuite name="core-content-batch2">
+            <directory>tests/integration/Core/Content/Media</directory>
+            <directory>tests/integration/Core/Content/Product</directory>
+        </testsuite>
+
         <testsuite name="devops">
             <directory>tests/devops</directory>
         </testsuite>

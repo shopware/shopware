@@ -267,6 +267,15 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Sales channel short name validation
+
+Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.
+
+### Store API can return explicit `null` values
+
+Store API responses can now include `null` for `addressFormat`, `customerTax`, and `companyTax` on countries and `hreflangActive` on sales channels.
+Clients that check for missing keys should also handle explicit `null` values.
+
 ### Payment change of orders with payment-bound promotions
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association

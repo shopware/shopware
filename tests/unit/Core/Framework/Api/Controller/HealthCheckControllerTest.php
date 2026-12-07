@@ -142,20 +142,18 @@ class HealthCheckControllerTest extends TestCase
         );
     }
 
-    public function testRunSystemChecksQueuesTheNamedCheckAndAnswersWithTheLatestResults(): void
+    public function testRunSystemChecksQueuesTheNamedChecks(): void
     {
         $controller = $this->createHealthCheckController();
-        $this->systemChecker->expects($this->once())->method('queueCheck')->with('ShopId');
-        $this->systemChecker->method('checks')->willReturn([]);
-        $this->systemChecker->method('latestResults')->willReturn([]);
+        $this->systemChecker->expects($this->once())->method('queueCheck')->with(['ShopId', 'AppSystem']);
 
-        $response = $controller->runSystemChecks(new Request(['check' => 'ShopId']));
+        $response = $controller->runSystemChecks(new Request([], ['checks' => ['ShopId', 'AppSystem']]));
 
         static::assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
-        static::assertJsonStringEqualsJsonString('{"checks": [], "results": []}', (string) $response->getContent());
+        static::assertSame('', $response->getContent());
     }
 
-    public function testRunSystemChecksQueuesAllChecksWithoutAName(): void
+    public function testRunSystemChecksQueuesAllChecksWithoutNames(): void
     {
         $controller = $this->createHealthCheckController();
         $this->systemChecker->expects($this->once())->method('queueCheck')->with(null);

@@ -20,6 +20,6 @@ final readonly class RunSystemChecksHandler
 
     public function __invoke(RunSystemChecks $message): void
     {
-        $this->systemChecker->check(SystemCheckExecutionContext::cases(), $message->check);
+        $this->systemChecker->check(SystemCheckExecutionContext::cases(), $message->checks);
     }
 }

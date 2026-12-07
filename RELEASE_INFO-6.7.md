@@ -55,6 +55,13 @@ An extension that copies them into its own `Required` field needs the flag there
 
 The shipped customer and order mail templates, the mail recipient names, the Storefront account pages, the document buyer name and the Administration lists use the display name now. Two migrations rewrite the shipped mail templates a shop has not edited. A template of your own that greets by name needs the same change.
 
+### Doctrine DBAL 4.6
+
+Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
+`dal:migration:create` now explicitly sets the `utf8mb4_unicode_ci` collation when generating a new table.
+Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
+See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
+
 ### Locale codes in translations resolve to the system language first
 
 When several languages share a locale, for example child languages that inherit from the system language with the same locale, translations written with locale codes as keys (`['de-DE' => ...]`) now go to the system language.
@@ -126,6 +133,18 @@ Local benchmarks on a catalogue with three million products showed approximately
 
 The import now updates the existing entity of a one-to-one association whose foreign key lives on the associated entity, for example `order.orderCustomer` or an entity extension referencing `product_id`, when the CSV contains the parent's id but leaves out the associated entity's id or leaves its column empty.
 Before, it tried to create a second associated entity and the row failed.
+
+### Delegated user profile updates
+
+Admin API callers with `user:update` can update other users' profile fields and non-administrator usernames again.
+Changing another user's password or email still requires administrator privileges.
+Changing an existing administrator's username or active state also requires administrator privileges.
+The delegated user-management boundary is documented in [the authorization decision](adr/2026-12-03-delegated-user-management-boundary.md).
+Restrictions on deleting users and managing their access keys remain unchanged.
+The user field `lastUpdatedPasswordAt` is server-managed and write-protected.
+API clients must omit it from user write payloads.
+The `mcpAllowlist` fields on users and integrations are write-protected.
+API clients must update them through the dedicated MCP allowlist endpoints, which require both the allowlist action privilege and the corresponding entity update privilege.
 
 ### Moving a category re-indexes its products
 
@@ -233,6 +252,13 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Cache values are read in the format they were written
+
+`CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
+The configured `shopware.cache.compress` and `shopware.cache.compression_method` settings only decide how new values are written.
+Changing these settings no longer requires clearing the object cache.
+A value in an unknown format now throws an `AdapterException` instead of returning `false`.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
@@ -260,6 +286,15 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 `MediaThumbnail` also allows `null` for `mediaThumbnailSizeId` and `path`.
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
+
+### Store API OpenAPI schema lists missing entity fields
+
+The Store API OpenAPI schema now lists fields that the responses already contain: the GARAN fields of `Product` (`guaranteeMonths`, `guaranteeConfirmed`, `guaranteeTermsMediaId`, `guaranteeTermsUrl` and `guaranteeTermsMedia`), `Product.documents`, `Document.typeName` and `SalesChannelDomain.isExternalStorefront`.
+The scalar fields are required, because every response carries them; the guarantee fields are `null` when unset.
+`guaranteeTermsMedia` and `documents` stay optional like every other association.
+`Document.typeName` lists the type names Shopware ships, stays open for the types plugins and apps add, and is `null` for a document without a known type.
+If you generate types from the schema, regenerate them.
+Objects you build by hand against these types, such as test fixtures, then need the new required keys.
 
 ### Legal guarantee notice text in the Store API
 
@@ -302,6 +337,11 @@ It replaces the deprecated `subscriptionId` field.
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+### Custom Administration paths are deprecated
+
+Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
+If you use a custom path, remove these settings and update your reverse proxy rules and integrations to use `/admin` before upgrading.
+
 ### Address and canonical variant selects load their options page by page in 6.8
 
 With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
@@ -475,6 +515,12 @@ Where the result works on Shopware 6.7.17 and 6.8 alike, it rewrites the code, f
 Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement above the spot.
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
+
+### `sw-mail-template-index` keeps the `listing` mixin in 6.8
+
+The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
+This reverses their removal announced in 6.7.7.0.
+In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
 ## Storefront
 
@@ -3139,7 +3185,7 @@ The product detail page links the terms below the GARAN label, in the new block 
 - Default metrics prefix was changed from `io.opentelemetry.contrib.php.shopware` to `shopware.platform`.
 - `http.server.request.duration` now shows client-facing latency without post-response processing.
 - `cart.calculation.duration` records failed calculations (added `result=success|failed` label).
-- `Telemetry::instrument()` now collects duration metrics also for failed callbacks. 
+- `Telemetry::instrument()` now collects duration metrics also for failed callbacks.
 - Added support for lazy labels calculation in `DurationMetric` and `ConfiguredMetric` (see instrumentors for usage examples).
 - New methods `Telemetry::isMetricEnabled()` / `Meter::isEnabled()` saying if a metric would be emitted, so expensive calculations may be skipped for disabled metrics.
 - Metrics are flushed after all other terminate tasks.

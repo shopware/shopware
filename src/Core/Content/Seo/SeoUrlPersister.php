@@ -97,7 +97,7 @@ class SeoUrlPersister
     private function persistSalesChannelSeoUrls(Context $context, string $routeName, array $foreignKeys, array $seoUrls, ?string $salesChannelId, bool $overwrite): void
     {
         $languageId = $context->getLanguageId();
-        $canonicals = $seoUrls === [] ? [] : $this->findCanonicalPaths($routeName, $languageId, $foreignKeys, [$salesChannelId]);
+        $canonicals = $seoUrls === [] ? [] : $this->findCanonicalPaths($routeName, $languageId, $foreignKeys, $salesChannelId);
         $dateTime = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
         $table = $this->seoUrlRepository->getDefinition()->getEntityName();
         $insertQuery = new MultiInsertQueryQueue($this->connection, 250, false, false);
@@ -128,7 +128,7 @@ class SeoUrlPersister
             if (($seoUrl['error'] ?? '') !== '') {
                 continue;
             }
-            $existing = $canonicals[$fk][$salesChannelId ?? ''] ?? null;
+            $existing = $canonicals[$fk] ?? null;
 
             if ($existing !== null) {
                 if ($existing['pathInfo'] !== $seoUrl['pathInfo']) {
@@ -223,19 +223,15 @@ class SeoUrlPersister
     }
 
     /**
-     * Only the canonical URLs of the given sales channels are loaded, so the cost does not grow with the number of sales channels.
+     * Only the canonical URLs of the given sales channel are loaded, so the cost does not grow with the number of sales channels.
      *
      * @param array<string> $foreignKeys
-     * @param list<string|null> $salesChannelIds `null` stands for SEO URLs without a sales channel
+     * @param string|null $salesChannelId `null` stands for SEO URLs without a sales channel
      *
-     * @return array<string, mixed>
+     * @return array<string, array<string, mixed>> the canonical URL of each foreign key
      */
-    private function findCanonicalPaths(string $routeName, string $languageId, array $foreignKeys, array $salesChannelIds): array
+    private function findCanonicalPaths(string $routeName, string $languageId, array $foreignKeys, ?string $salesChannelId): array
     {
-        if ($salesChannelIds === []) {
-            return [];
-        }
-
         $fks = Uuid::fromHexToBytesList($foreignKeys);
         $languageId = Uuid::fromHexToBytes($languageId);
 
@@ -259,17 +255,11 @@ class SeoUrlPersister
         $query->setParameter('language_id', $languageId);
         $query->setParameter('foreign_keys', $fks, ArrayParameterType::BINARY);
 
-        $salesChannelIdBytes = Uuid::fromHexToBytesList(array_values(array_filter($salesChannelIds, static fn (?string $id): bool => $id !== null)));
-        if ($salesChannelIdBytes === []) {
+        if ($salesChannelId === null) {
             $query->andWhere('seo_url.sales_channel_id IS NULL');
         } else {
-            $salesChannelCondition = 'seo_url.sales_channel_id IN (:sales_channel_ids)';
-            if (\in_array(null, $salesChannelIds, true)) {
-                $salesChannelCondition = '(' . $salesChannelCondition . ' OR seo_url.sales_channel_id IS NULL)';
-            }
-
-            $query->andWhere($salesChannelCondition);
-            $query->setParameter('sales_channel_ids', $salesChannelIdBytes, ArrayParameterType::BINARY);
+            $query->andWhere('seo_url.sales_channel_id = :sales_channel_id');
+            $query->setParameter('sales_channel_id', Uuid::fromHexToBytes($salesChannelId));
         }
 
         $rows = $query->executeQuery()->fetchAllAssociative();
@@ -278,8 +268,7 @@ class SeoUrlPersister
         foreach ($rows as $row) {
             $row['isModified'] = (bool) $row['isModified'];
             $foreignKey = (string) $row['foreignKey'];
-            // URLs without a sales channel are keyed by an empty string, null is deprecated as an array offset.
-            $canonicals[$foreignKey][$row['salesChannelId'] ?? ''] = $row;
+            $canonicals[$foreignKey] = $row;
         }
 
         return $canonicals;

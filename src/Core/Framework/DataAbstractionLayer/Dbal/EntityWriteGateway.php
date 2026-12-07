@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
@@ -829,16 +830,20 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                     continue;
                 }
 
-                $this->addImmutableViolation($immutableField, $changeset->getBefore($immutableField), $changeset->getAfter($immutableField), $command->getEntityName(), $context);
+                $this->addImmutableViolation($command, $immutableField, $changeset->getBefore($immutableField), $changeset->getAfter($immutableField), $context);
             }
         }
 
         $context->getExceptions()->tryToThrow();
     }
 
-    private function addImmutableViolation(string $fieldName, mixed $initialValue, mixed $invalidValue, string $entityName, WriteContext $context): void
+    private function addImmutableViolation(UpdateCommand $command, string $fieldName, mixed $initialValue, mixed $invalidValue, WriteContext $context): void
     {
+        $entityName = $command->getEntityName();
         $message = \sprintf('The field "%s" of "%s" is immutable and cannot be updated.', $fieldName, $entityName);
+
+        // The pointer names the property as the API knows it, the message keeps the storage name.
+        $field = $this->definitionInstanceRegistry->getByEntityName($entityName)->getFields()->getByStorageName($fieldName);
 
         $violationList = new ConstraintViolationList();
         $violationList->add(
@@ -850,13 +855,15 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
                     'entity' => $entityName,
                 ],
                 $initialValue,
-                $fieldName,
-                $invalidValue
+                '/' . ($field?->getPropertyName() ?? $fieldName),
+                $invalidValue,
+                null,
+                Immutable::VIOLATION_IMMUTABLE_FIELD_CHANGED
             )
         );
 
         $context->getExceptions()->add(
-            new WriteConstraintViolationException($violationList)
+            new WriteConstraintViolationException($violationList, $command->getPath())
         );
     }
 }

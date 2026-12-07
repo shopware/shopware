@@ -44,6 +44,7 @@ computed
   userRepository: any
 
 methods
+  canDeleteUser(user: any): any
   closeInvitationModal(): any
   deleteUser(context: any): any
   getItemToDelete(item: any): any

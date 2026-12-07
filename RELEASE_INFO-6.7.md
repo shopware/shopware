@@ -369,17 +369,17 @@ The report lists these spots under "Needs manual work" until they are resolved, 
 
 ## Storefront
 
-### Slider clones skip form elements in the tab order
+### Slider clones skip more focusable elements in the tab order
 
-Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take `input`, `select` and `textarea` elements out of the tab order, not only links, buttons and images.
+Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take form elements, iframes, `summary` elements and elements with a `tabindex` or `contenteditable` attribute out of the tab order, not only links, buttons and images.
 Clones only exist for sliders with the tiny-slider option `loop` enabled.
-The new plugin option `focusableElementsSelector` holds the selector, with the default `a, button, img, input, select, textarea`.
-Plugins that put other focusable elements into slides can extend it per slider, for example for the CMS product slider:
+The new plugin option `focusableElementsSelector` holds the selector, with the default `a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable]`.
+Plugins that need further elements skipped can extend it per slider, for example for the CMS product slider:
 
 ```twig
 {% block element_product_slider_slider %}
     {% set productSliderOptions = productSliderOptions|merge({
-        focusableElementsSelector: 'a, button, img, input, select, textarea, [tabindex]'
+        focusableElementsSelector: 'a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable], .my-focusable'
     }) %}
     {{ parent() }}
 {% endblock %}

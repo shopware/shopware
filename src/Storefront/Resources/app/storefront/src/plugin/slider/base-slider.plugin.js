@@ -8,7 +8,7 @@ export default class BaseSliderPlugin extends Plugin {
         initializedCls: 'js-slider-initialized',
         containerSelector: '[data-base-slider-container=true]',
         controlsSelector: '[data-base-slider-controls=true]',
-        focusableElementsSelector: 'a, button, img, input, select, textarea',
+        focusableElementsSelector: 'a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable]',
         slider: {
             enabled: true,
             responsive: {

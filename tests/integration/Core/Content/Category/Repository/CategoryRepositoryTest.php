@@ -8,14 +8,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeletedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -243,17 +245,9 @@ class CategoryRepositoryTest extends TestCase
     {
         $id = Uuid::randomHex();
 
-        try {
-            $this->repository->create([
-                ['id' => $id, 'name' => 'test', $field => str_repeat('a', 256)],
-            ], Context::createDefaultContext());
-
-            static::fail('A value longer than 255 characters must be rejected');
-        } catch (WriteException $e) {
-            $errors = iterator_to_array($e->getErrors());
-            static::assertCount(1, $errors);
-            static::assertStringEndsWith('/' . $field, $errors[0]['source']['pointer']);
-        }
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/' . $field => Length::TOO_LONG_ERROR], fn () => $this->repository->create([
+            ['id' => $id, 'name' => 'test', $field => str_repeat('a', 256)],
+        ], Context::createDefaultContext()));
 
         $this->repository->create([
             ['id' => $id, 'name' => 'test', $field => str_repeat('a', 255)],

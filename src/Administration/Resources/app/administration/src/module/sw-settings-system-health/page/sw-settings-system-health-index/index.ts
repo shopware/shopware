@@ -169,8 +169,10 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async poll(): Promise<void> {
+            let polled: SystemHealthCheck[];
             try {
-                this.checks = await this.systemHealthApiService.getChecks();
+                // only the started checks, so the web checks do not run again on every poll
+                polled = await this.systemHealthApiService.getChecks(Object.keys(this.running));
             } catch {
                 this.running = {};
                 this.notifyError();
@@ -178,6 +180,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
+            this.checks = this.checks.map((check) => polled.find((candidate) => candidate.name === check.name) ?? check);
             this.settleRunning();
         },
 

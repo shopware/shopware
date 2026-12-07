@@ -45,6 +45,15 @@ describe('module/sw-settings-system-health/service/system-health.api.service', (
         expect(await service.getChecks()).toEqual(joined);
     });
 
+    it('should load only the checks with the given names', async () => {
+        const { service, mock } = createService();
+        mock.onGet('/_info/system-check/latest-results').reply(200, latest);
+
+        await service.getChecks(['AppUrlVerification']);
+
+        expect(mock.history.get[0].params).toEqual({ checks: ['AppUrlVerification'] });
+    });
+
     it('should queue all checks without names', async () => {
         const { service, mock } = createService();
         mock.onPost('/_action/system-check/run').reply(202);

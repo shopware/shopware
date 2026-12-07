@@ -23,6 +23,6 @@ properties
 methods
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
-  getChecks(): Promise<SystemHealthCheck[]>  [private]
+  getChecks(names?: string[] | null = null): Promise<SystemHealthCheck[]>  [private]
   run(names?: string[] | null = null): Promise<void>  [private]
 ```

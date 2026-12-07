@@ -145,6 +145,7 @@ describe('module/sw-settings-system-health/page/sw-settings-system-health-index'
         jest.advanceTimersByTime(2000);
         await flushPromises();
         expect(getChecks).toHaveBeenCalledTimes(3);
+        expect(getChecks).toHaveBeenLastCalledWith(['AppUrlVerification']);
 
         // the new result passed, so the check moved to the closed "Passed" group
         await wrapper.findAll('.sw-settings-system-health-index__group-header')[1].trigger('click');

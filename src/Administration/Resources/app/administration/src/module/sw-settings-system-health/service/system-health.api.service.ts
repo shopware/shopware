@@ -28,9 +28,15 @@ export default class SystemHealthApiService extends ApiService {
         this.name = 'systemHealthApiService';
     }
 
-    getChecks(): Promise<SystemHealthCheck[]> {
+    /**
+     * The checks with the given names, or all checks without names, each with its latest result.
+     */
+    getChecks(names: string[] | null = null): Promise<SystemHealthCheck[]> {
         return this.httpClient
-            .get('_info/system-check/latest-results', { headers: this.getBasicHeaders() })
+            .get('_info/system-check/latest-results', {
+                headers: this.getBasicHeaders(),
+                params: names ? { checks: names } : undefined,
+            })
             .then((response) => withResults(response.data as LatestResults));
     }
 

@@ -8,11 +8,11 @@
     preview = false,
 %}
 
-{% set manufacturerCVA = cva({
-    base: 'sw-product-manufacturer',
-}) %}
+{% set attributeDefaults = {
+    class: 'sw-product-manufacturer',
+} %}
 
-<div class="{{ manufacturerCVA.apply({}, attributes.render('class')) }}" {{ attributes.defaults({}) }}>
+<div {{ attributes.defaults(attributeDefaults) }}>
     {% if product is null or product.manufacturer is null %}
         {% block fallback %}
             {% if preview %}

@@ -33,7 +33,9 @@ data
 
 computed
   columns: Array<{ property: string; label: string }>
+  hasMultipleShipments: boolean
   hasMultipleTransactions: boolean
+  shipments: Entity<'order_delivery'>[]
   stateHistory: StateMachineHistoryData[]
   stateMachineHistoryCriteria: CriteriaType
   stateMachineHistoryRepository: RepositoryType<'state_machine_history'>
@@ -44,6 +46,8 @@ methods
   createEntry(states: CombinedStates, entry: Entity<'state_machine_history'> | Entity<'order'> | Entity<'order_transaction'>, hideUser?: any = false): StateMachineHistoryData
   createdComponent(): void
   enumerateTransaction(item: StateMachineHistoryData): string
+  getChangedShipmentTitle(item: StateMachineHistoryData): string
+  getShipmentIndex(deliveryId?: string): number
   getStateChangeAuthor(item: StateMachineHistoryData): string
   getStateHistoryEntries(): Promise<EntityCollection<'state_machine_history'>>
   getVariantState(entity: string, state: Entity<'state_machine_state'>): string

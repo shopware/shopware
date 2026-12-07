@@ -85,6 +85,7 @@ export const orderProp = {
     deliveries: getCollection('order_delivery', [
         {
             id: '3',
+            shippingCosts: { totalPrice: 4.99 },
             stateMachineState: {
                 technicalName: 'open',
                 translated: {
@@ -132,6 +133,9 @@ export async function createWrapper(options = {}, order = orderProp, stateHistor
                 'sw-loader': true,
                 'sw-provide': { template: `<slot/>`, inheritAttrs: false },
                 'mt-icon': true,
+            },
+            mocks: {
+                $t: (key, values) => (values ? key + JSON.stringify(values) : key),
             },
             provide: {
                 stateStyleDataProviderService: {

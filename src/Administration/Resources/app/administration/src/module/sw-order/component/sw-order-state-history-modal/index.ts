@@ -2,6 +2,7 @@ import './sw-order-state-history-modal.scss';
 import type RepositoryType from 'src/core/data/repository.data';
 import type CriteriaType from 'src/core/data/criteria.data';
 import template from './sw-order-state-history-modal.html.twig';
+import { getShipments } from '../../order-delivery.helper';
 
 /**
  * @sw-package checkout
@@ -14,6 +15,7 @@ interface StateMachineHistoryData {
     order: Entity<'state_machine_state'>;
     transaction: Entity<'state_machine_state'>;
     delivery: Entity<'state_machine_state'>;
+    shipmentStates: Entity<'state_machine_state'>[];
     createdAt: string;
     user?: {
         username: string;
@@ -32,6 +34,7 @@ interface CombinedStates {
     order: Entity<'state_machine_state'>;
     ['order_transaction']: Entity<'state_machine_state'>;
     ['order_delivery']: Entity<'state_machine_state'>;
+    shipmentStates: Entity<'state_machine_state'>[];
 }
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -152,6 +155,14 @@ export default Component.wrapComponentConfig({
             ];
         },
 
+        shipments(): Entity<'order_delivery'>[] {
+            return getShipments(this.order);
+        },
+
+        hasMultipleShipments(): boolean {
+            return this.shipments.length > 1;
+        },
+
         hasMultipleTransactions(): boolean {
             return (this.order?.transactions?.filter((v, idx, a) => a.indexOf(v) === idx)?.length ?? 0) > 1;
         },
@@ -205,10 +216,15 @@ export default Component.wrapComponentConfig({
 
         buildStateHistory(allEntries: EntityCollection<'state_machine_history'>): StateMachineHistoryData[] {
             const initialStates = new Map<string, Entity<'state_machine_state'> | undefined>();
+            const initialStatesByReferencedId = new Map<string, Entity<'state_machine_state'> | undefined>();
 
             allEntries.forEach((entry) => {
                 if (!initialStates.has(entry.entityName)) {
                     initialStates.set(entry.entityName, entry.fromStateMachineState);
+                }
+
+                if (!initialStatesByReferencedId.has(entry.referencedId)) {
+                    initialStatesByReferencedId.set(entry.referencedId, entry.fromStateMachineState);
                 }
             });
 
@@ -216,7 +232,12 @@ export default Component.wrapComponentConfig({
                 order: initialStates.get('order') ?? this.order.stateMachineState,
                 order_transaction:
                     initialStates.get('order_transaction') ?? this.order.transactions?.last()?.stateMachineState,
-                order_delivery: initialStates.get('order_delivery') ?? this.order.deliveries?.first()?.stateMachineState,
+                order_delivery: initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
+                shipmentStates: this.hasMultipleShipments
+                    ? this.shipments.map((shipment) => {
+                          return initialStatesByReferencedId.get(shipment.id) ?? shipment.stateMachineState;
+                      })
+                    : [],
             };
 
             const entries = [] as Array<StateMachineHistoryData>;
@@ -227,6 +248,18 @@ export default Component.wrapComponentConfig({
 
             const knownTransactionIds: string[] = [];
             allEntries.forEach((entry: Entity<'state_machine_history'>) => {
+                if (entry.entityName === 'order_delivery' && this.hasMultipleShipments) {
+                    const shipmentIndex = this.getShipmentIndex(entry.referencedId);
+
+                    if (shipmentIndex < 0) {
+                        return;
+                    }
+
+                    states.shipmentStates = states.shipmentStates.map((shipmentState, index) => {
+                        return index === shipmentIndex ? entry.toStateMachineState : shipmentState;
+                    });
+                }
+
                 if (entry.entityName === 'order_transaction' && !knownTransactionIds.includes(entry.referencedId)) {
                     if (knownTransactionIds.length > 0) {
                         const transaction = this.order.transactions?.get(entry.referencedId);
@@ -283,6 +316,7 @@ export default Component.wrapComponentConfig({
                 order: states.order,
                 transaction: states.order_transaction,
                 delivery: states.order_delivery,
+                shipmentStates: states.shipmentStates,
                 createdAt: 'orderDateTime' in entry ? entry.orderDateTime : entry.createdAt,
                 user: !hideUser && 'user' in entry ? entry.user : undefined,
                 integration: 'integration' in entry ? entry.integration : undefined,
@@ -314,6 +348,22 @@ export default Component.wrapComponentConfig({
             const idx = this.order.transactions?.findIndex((transaction) => transaction.id === item.referencedId) ?? -1;
 
             return String(idx >= 0 ? idx + 1 : '');
+        },
+
+        getShipmentIndex(deliveryId?: string): number {
+            return this.shipments.findIndex((shipment) => shipment.id === deliveryId);
+        },
+
+        getChangedShipmentTitle(item: StateMachineHistoryData): string {
+            if (item.entity !== 'order_delivery' || !this.hasMultipleShipments) {
+                return '';
+            }
+
+            const shipmentIndex = this.getShipmentIndex(item.referencedId);
+
+            return shipmentIndex >= 0
+                ? this.$t('sw-order.detailDeliveries.cardTitleItems', { count: shipmentIndex + 1 })
+                : '';
         },
 
         getStateChangeAuthor(item: StateMachineHistoryData): string {

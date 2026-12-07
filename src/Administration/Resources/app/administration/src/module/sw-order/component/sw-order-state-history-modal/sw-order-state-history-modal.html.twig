@@ -26,7 +26,12 @@
 
         {% block sw_order_state_history_modal_content_columns_entity %}
         <template #column-entity="{ item }">
-            {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}
+            <template v-if="getChangedShipmentTitle(item)">
+                {{ getChangedShipmentTitle(item) }}
+            </template>
+            <template v-else>
+                {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}
+            </template>
         </template>
         {% endblock %}
 
@@ -49,8 +54,26 @@
 
         {% block sw_order_state_history_modal_content_columns_delivery_state %}
         <template #column-delivery="{ item }">
+            <div
+                v-if="hasMultipleShipments"
+                class="sw-order-state-history-modal__shipment-states"
+            >
+                <div
+                    v-for="(shipmentState, index) in item.shipmentStates"
+                    :key="index"
+                    class="sw-order-state-history-modal__shipment-state"
+                >
+                    {{ index + 1 }}
+                    <sw-label
+                        :variant="getVariantState('order_delivery', shipmentState)"
+                        appearance="badged"
+                    >
+                        {{ shipmentState.translated.name }}
+                    </sw-label>
+                </div>
+            </div>
             <sw-label
-                v-if="item.delivery"
+                v-else-if="item.delivery"
                 :variant="getVariantState('order_delivery', item.delivery)"
                 appearance="badged"
             >

@@ -520,6 +520,9 @@ module.exports = {
             sw_profile_index_tabs_item_general: { tab: 'profileTabs' },
             sw_profile_index_tabs_item_search_preferences: { tab: 'profileTabs' },
         }),
+        deprecated('sw-promotion-v2-cart-condition-form', {
+            sw_promotion_v2_cart_condition_setgroup_card_title: { extend: 'sw_promotion_v2_cart_condition_setgroup_card' },
+        }),
         legacyTabs('sw-promotion-v2-detail', {
             sw_promotion_v2_detail_content_tabs_general: { tab: 'promotionDetailTabs' },
             sw_promotion_v2_detail_content_tabs_conditions: { tab: 'promotionDetailTabs' },

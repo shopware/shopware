@@ -2981,6 +2981,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.

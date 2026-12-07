@@ -387,6 +387,12 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Deprecated title block of the promotion set group cards
+
+`sw-promotion-v2-cart-condition-form` passes the set group title as the `title` property of the card.
+The block `sw_promotion_v2_cart_condition_setgroup_card_title` is empty, deprecated and will be removed in v6.8.0, so an override of it no longer changes the title.
+Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
+
 ## Storefront
 
 ### Stable JSON-LD identifiers

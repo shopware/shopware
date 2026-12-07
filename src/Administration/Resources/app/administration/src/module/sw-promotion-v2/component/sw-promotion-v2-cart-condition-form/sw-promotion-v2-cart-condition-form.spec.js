@@ -17,7 +17,7 @@ Shopware.Service().register('syncService', () => {
     };
 });
 
-async function createWrapper({ promotion = {}, stubs = {} } = {}) {
+async function createWrapper({ promotion = {} } = {}) {
     return mount(
         await wrapTestComponent('sw-promotion-v2-cart-condition-form', {
             sync: true,
@@ -28,16 +28,12 @@ async function createWrapper({ promotion = {}, stubs = {} } = {}) {
                     'sw-container': {
                         template: '<div class="sw-container"><slot></slot></div>',
                     },
-                    'mt-card': {
-                        template: '<div class="mt-card"><slot></slot></div>',
-                    },
                     'sw-select-rule-create': {
                         template: '<div class="sw-select-rule-create"></div>',
                         props: ['disabled', 'ruleFilter'],
                     },
                     'sw-context-menu-item': true,
                     'sw-select-field': true,
-                    ...stubs,
                 },
                 provide: {
                     promotionSyncService: {
@@ -144,22 +140,6 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-fo
                     { id: 'setGroup1', packagerKey: 'COUNT', sorterKey: 'PRICE_ASC', value: 1, setGroupRules: [] },
                     { id: 'setGroup2', packagerKey: 'COUNT', sorterKey: 'PRICE_ASC', value: 1, setGroupRules: [] },
                 ],
-            },
-            stubs: {
-                'mt-card': {
-                    props: ['title'],
-                    template: `
-                        <div class="mt-card">
-                            <header v-if="title || $slots.title" class="mt-card__header">
-                                <div class="mt-card__title"><slot name="title">{{ title }}</slot></div>
-                                <div v-if="$slots['context-actions']" class="mt-card__context-menu">
-                                    <slot name="context-actions"></slot>
-                                </div>
-                            </header>
-                            <slot></slot>
-                        </div>
-                    `,
-                },
             },
         });
         await flushPromises();

@@ -7,11 +7,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\DeletedApps\RememberDeletedAppsSecretSubscriber;
 use Shopware\Core\Framework\App\Event\AppDeletedEvent;
 use Shopware\Core\Framework\App\Event\AppInstalledEvent;
+use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdChangedEvent;
 use Shopware\Core\Framework\App\ShopId\ShopIdDeletedEvent;
 use Shopware\Core\Framework\Context;
@@ -26,7 +28,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(RememberDeletedAppsSecretSubscriber::class)]
 class RememberDeletedAppsSecretSubscriberTest extends TestCase
 {
-    private DeletedAppsGateway&MockObject $deletedAppsGateway;
+    private AppSecretStore&MockObject $appSecretStore;
 
     /**
      * @var StaticEntityRepository<AppCollection>
@@ -37,18 +39,18 @@ class RememberDeletedAppsSecretSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->deletedAppsGateway = $this->createMock(DeletedAppsGateway::class);
+        $this->appSecretStore = $this->createMock(AppSecretStore::class);
         $this->appRepository = new StaticEntityRepository([]);
 
         $this->subscriber = new RememberDeletedAppsSecretSubscriber(
             $this->appRepository,
-            $this->deletedAppsGateway
+            $this->appSecretStore
         );
     }
 
     public function testGetSubscribedEvents(): void
     {
-        $this->deletedAppsGateway->expects($this->never())->method('deleteSecretForApp');
+        $this->appSecretStore->expects($this->never())->method('forget');
 
         static::assertSame([
             AppDeletedEvent::class => 'saveSecretFromDeletedApp',
@@ -73,32 +75,12 @@ class RememberDeletedAppsSecretSubscriberTest extends TestCase
 
         $this->appRepository->searches = [[$foundApp]];
 
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('insertSecretsForDeletedApp')
-            ->with('test-app', 'secret-123', []);
-
-        $this->subscriber->saveSecretFromDeletedApp($event);
-    }
-
-    public function testPendingCandidatesAreSavedAlongsideTheCommittedSecret(): void
-    {
-        $appId = Uuid::randomHex();
-        $event = new AppDeletedEvent(
-            $appId,
-            Context::createDefaultContext()
-        );
-
-        $foundApp = new AppEntity();
-        $foundApp->setId($appId);
-        $foundApp->setName('test-app');
-        $foundApp->setAppSecret('committed-secret');
-        $foundApp->setUnconfirmedAppSecrets(['pending-secret']);
-
-        $this->appRepository->searches = [[$foundApp]];
-
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('insertSecretsForDeletedApp')
-            ->with('test-app', 'committed-secret', ['pending-secret']);
+        $this->appSecretStore->expects($this->once())
+            ->method('forget')
+            ->with(AppManager::APP_SECRET_TYPE_DELETED, 'test-app');
+        $this->appSecretStore->expects($this->once())
+            ->method('add')
+            ->with(AppManager::APP_SECRET_TYPE_DELETED, new AppSecret('test-app', 'secret-123'));
 
         $this->subscriber->saveSecretFromDeletedApp($event);
     }
@@ -117,8 +99,8 @@ class RememberDeletedAppsSecretSubscriberTest extends TestCase
 
         $this->appRepository->searches = [[$foundApp]];
 
-        $this->deletedAppsGateway->expects($this->never())
-            ->method('insertSecretsForDeletedApp');
+        $this->appSecretStore->expects($this->never())
+            ->method('add');
 
         $this->subscriber->saveSecretFromDeletedApp($event);
     }
@@ -137,8 +119,8 @@ class RememberDeletedAppsSecretSubscriberTest extends TestCase
 
         $this->appRepository->searches = [[$foundApp]];
 
-        $this->deletedAppsGateway->expects($this->never())
-            ->method('insertSecretsForDeletedApp');
+        $this->appSecretStore->expects($this->never())
+            ->method('add');
 
         $this->subscriber->saveSecretFromDeletedApp($event);
     }
@@ -154,17 +136,18 @@ class RememberDeletedAppsSecretSubscriberTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('deleteSecretForApp')
-            ->with('test-app');
+        $this->appSecretStore->expects($this->once())
+            ->method('forget')
+            ->with(AppManager::APP_SECRET_TYPE_DELETED, 'test-app');
 
         $this->subscriber->removeDeletedAppSecret($event);
     }
 
     public function testPurgeOldSecrets(): void
     {
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('purgeOldSecrets');
+        $this->appSecretStore->expects($this->once())
+            ->method('forgetType')
+            ->with(AppManager::APP_SECRET_TYPE_DELETED);
 
         $this->subscriber->purgeOldSecrets();
     }

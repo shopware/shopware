@@ -12,12 +12,15 @@ use Shopware\Core\Content\ProductStream\DataAbstractionLayer\ProductStreamWriteR
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\RepositoryIterator;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException as DeprecatedUnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
@@ -205,10 +208,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $streams = $this->connection->fetchAllAssociative('SELECT id, api_filter FROM product_stream WHERE invalid = 0 AND api_filter IS NOT NULL');
 
-        $languageContexts = $this->getLanguageContexts($context);
+        $languageContexts = $streams === [] ? [] : $this->getLanguageContexts($context);
 
-        /** @var list<array{streamId: string, productIds: list<string>}> $matches */
-        $matches = [];
+        /** @var array<string, list<string>> $matchesByStream */
+        $matchesByStream = [];
 
         foreach ($streams as $stream) {
             $filter = json_decode((string) $stream['api_filter'], true, 512, \JSON_THROW_ON_ERROR);
@@ -230,26 +233,33 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
-            if ($matchedIds === []) {
-                continue;
-            }
-
-            $matches[] = ['streamId' => (string) $stream['id'], 'productIds' => $matchedIds];
+            $matchesByStream[(string) $stream['id']] = $matchedIds;
         }
 
-        RetryableTransaction::retryable($this->connection, function () use ($ids, $matches): void {
-            if ($matches !== []) {
-                $this->lockProducts($ids);
+        if ($this->diffMappings($ids, $matchesByStream) === ['inserts' => [], 'deletes' => []]) {
+            return;
+        }
+
+        // deleting and inserting in one transaction keeps readers from seeing a product that is
+        // temporarily missing from a stream it still belongs to
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $matchesByStream): void {
+            $this->lockProducts($ids);
+
+            ['inserts' => $inserts, 'deletes' => $deletes] = $this->diffMappings($ids, $matchesByStream);
+
+            foreach ($deletes as $streamId => $productIds) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
+                    [
+                        'ids' => $productIds,
+                        'streamId' => (string) $streamId,
+                    ],
+                    ['ids' => ArrayParameterType::BINARY],
+                );
             }
 
-            $this->connection->executeStatement(
-                'DELETE FROM product_stream_mapping WHERE product_id IN (:ids)',
-                ['ids' => Uuid::fromHexToBytesList($ids)],
-                ['ids' => ArrayParameterType::BINARY]
-            );
-
-            foreach ($matches as $match) {
-                $this->insertMappings($match['productIds'], $match['streamId']);
+            foreach ($inserts as $streamId => $productIds) {
+                $this->insertMappings($productIds, (string) $streamId);
             }
         });
     }
@@ -263,6 +273,54 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
     public function getDecorated(): EntityIndexer
     {
         throw new DecorationPatternException(static::class);
+    }
+
+    /**
+     * @param string[] $ids
+     * @param array<string, list<string>> $matchesByStream
+     *
+     * @return array{inserts: array<string, list<string>>, deletes: array<string, array<string>>}
+     */
+    private function diffMappings(array $ids, array $matchesByStream): array
+    {
+        // Every existing mapping of these products, across all streams: mappings of streams that were
+        // not evaluated (invalid, deleted, unparsable filter) have to be removed as well.
+        /** @var list<array<string, string>> $result */
+        $result = $this->connection->fetchAllAssociative(
+            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds) AND product_version_id = :version',
+            ['productIds' => Uuid::fromHexToBytesList($ids), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+            ['productIds' => ArrayParameterType::BINARY]
+        );
+
+        $oldMatches = FetchModeHelper::group(
+            $result,
+            static fn (array $row): string => (string) $row['product_id']
+        );
+
+        $inserts = [];
+        $deletes = [];
+
+        foreach ($matchesByStream as $streamId => $matchedIds) {
+            $oldMatchesOfStream = $oldMatches[$streamId] ?? [];
+
+            $toBeAdded = array_values(array_diff($matchedIds, $oldMatchesOfStream));
+            $toBeDeleted = array_values(array_diff($oldMatchesOfStream, $matchedIds));
+
+            if ($toBeAdded !== []) {
+                $inserts[$streamId] = $toBeAdded;
+            }
+
+            if ($toBeDeleted !== []) {
+                $deletes[$streamId] = Uuid::fromHexToBytesList($toBeDeleted);
+            }
+        }
+
+        // mappings of streams that were not evaluated no longer apply to any of the products
+        foreach (array_keys(array_diff_key($oldMatches, $matchesByStream)) as $obsoleteStreamId) {
+            $deletes[$obsoleteStreamId] = Uuid::fromHexToBytesList($ids);
+        }
+
+        return ['inserts' => $inserts, 'deletes' => $deletes];
     }
 
     /**
@@ -346,6 +404,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         /** @var array<string, true> $matches */
         $matches = [];
 
+        if (\count($languageContexts) > 1 && !$this->hasLanguageDependentFilters($criteria)) {
+            $languageContexts = [$languageContexts[0]];
+        }
+
         foreach ($languageContexts as $languageContext) {
             $languageMatches = $languageContext->enableInheritance(
                 fn (Context $context): array => $this->searchIds($criteria, $context)
@@ -357,6 +419,36 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         }
 
         return array_keys($matches);
+    }
+
+    private function hasLanguageDependentFilters(Criteria $criteria): bool
+    {
+        try {
+            foreach ($criteria->getFilters() as $filter) {
+                foreach ($filter->getFields() as $accessor) {
+                    $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($this->productDefinition, $accessor, false);
+                    $path = EntityDefinitionQueryHelper::removeExtensionPathSegments($accessor, $this->productDefinition);
+                    $segments = explode('.', $path);
+                    if ($segments[0] === ProductDefinition::ENTITY_NAME) {
+                        array_shift($segments);
+                    }
+                    // An unresolved segment may use a custom accessor. Preserve the per-language search.
+                    if (\count($fields) !== \count($segments)) {
+                        return true;
+                    }
+                    foreach ($fields as $field) {
+                        if ($field instanceof TranslatedField) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Let the searcher resolve extension fields or report the original error.
+            return true;
+        }
+
+        return false;
     }
 
     /**

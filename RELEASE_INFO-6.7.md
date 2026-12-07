@@ -287,10 +287,9 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
-### Store API product schema lists the fields the responses send
+### Store API product schema drops fields the responses never send
 
-The `Product` schema of the Store API now lists `guaranteeMonths`, `guaranteeConfirmed`, `guaranteeTermsUrl`, `guaranteeTermsMediaId`, the `guaranteeTermsMedia` association and the `documents` association.
-It no longer lists `parentVersionId`, `productManufacturerVersionId`, `productMediaVersionId`, `canonicalProductVersionId`, `cmsPageVersionId` and `variantListingConfig`, which the Store API never returned.
+The `Product` schema of the Store API no longer lists `parentVersionId`, `productManufacturerVersionId`, `productMediaVersionId`, `canonicalProductVersionId`, `cmsPageVersionId` and `variantListingConfig`, which the Store API never returned.
 The responses are unchanged.
 If you generate types from the schema, regenerate them and drop reads of the removed fields, which were always `undefined`.
 ### Store API OpenAPI schema lists missing entity fields

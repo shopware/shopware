@@ -42,8 +42,8 @@ final readonly class RevisionGraph
 
     /**
      * Keeps the live revision, the `$publishedKept` most recently live publications, the latest of each run of
-     * unpublished live states newer than the oldest of them, and each draft's base, head and live-at-open revision,
-     * and deletes every other. Ranking by the last time live rather than the first keeps a revision restored by a
+     * unpublished live states unless it is older than the last of those publications, and each draft's base, head and
+     * live-at-open revision, and deletes every other. Ranking by the last time live rather than the first keeps a revision restored by a
      * rollback, so the publish after it can be undone. Only publications count toward the bound, so writes that
      * bypass publishing never push a publication out of the history. Each survivor is re-parented onto its nearest
      * surviving ancestor, which keeps ancestry among the survivors exactly as it was: the publish rule reads only

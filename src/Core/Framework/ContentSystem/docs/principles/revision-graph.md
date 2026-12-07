@@ -8,7 +8,7 @@ The live pointer names the one revision the `layout` column holds, and layout dr
 Storefront reads stay on the `layout` column.
 After every locked write, the column holds the live revision's tree.
 After every locked write, exactly one revision per layout carries the live pointer: the revision whose tree the column holds.
-Between a system-scope write and the next locked write, no revision holds the column state, see [adoption](#a-column-state-that-no-revision-holds-is-adopted-before-the-next-write).
+Between a system-scope write and the next locked write, the column may hold a state that no revision holds, see [adoption](#a-column-state-that-no-revision-holds-is-adopted-before-the-next-write).
 A [layout draft](README.md#terms-that-are-easy-to-confuse) is a named set of three pointers into the layout's revision graph: `base`, the revision it was opened from; `head`, its current state; and `liveAtOpen`, the revision live when it was opened.
 A revision's tree never changes after insert.
 Revisions and drafts live in `content_layout_revision` and `content_layout_draft`, which only `LayoutRevisionStore` reads and writes, over the connection.
@@ -21,7 +21,8 @@ In code:
 
 - `RevisionGraph` holds the revisions, the drafts and the live pointer of one layout, without any tree.
 - The integration test `LayoutRevisionServiceTest::testPublishingADraft` pins that publishing writes the head to the column and moves the live pointer onto it.
-- No test pins that exactly one revision carries the live pointer, or that a revision's tree never changes after insert.
+- `Migration1793099454AddContentLayoutRevisionTablesTest::testTheLiveKeyAllowsOneLiveRevisionPerLayout` pins that at most one revision per layout carries the live pointer.
+- No test pins that one revision always carries it, or that a revision's tree never changes after insert.
 - See [Layout/README.md](../../Layout/README.md) and [persisted-mutation.md](../../Api/docs/persisted-mutation.md#drafts).
 
 ## Every write of the `layout` column goes through the revision service under the layout's row lock
@@ -71,7 +72,7 @@ In code:
 - The integration test `LayoutRevisionServiceTest::testFirstWriteAdoptsTheLayoutColumn` pins that two adoptions of an unchanged column leave a single revision.
 - The integration test `LayoutRevisionServiceTest::testLiveRevisionIdNamesTheColumnBeforeItIsAdopted` pins that no revision is marked live before the adoption, and that `liveRevisionId()` answers the id the next write adopts the column under.
 - The integration test `LayoutRevisionServiceTest::testReadingDraftsDoesNotReconcile` pins that listing and reading drafts insert no revision.
-- No test pins that a re-adopted tree keeps the parent and the author of its first adoption, or that a column written and reverted between two writes leaves no revision for the intermediate state.
+- No test pins that the first revision of a layout created through `write()` records the writing user, that a re-adopted tree keeps the parent and the author of its first adoption, or that a column written and reverted between two writes leaves no revision for the intermediate state.
 
 ## Publishing never replaces a live state the draft has not seen
 
@@ -102,7 +103,7 @@ In code:
 
 Compaction runs after every draft edit, discard, publish and live write.
 It keeps the live revision, the 20 most recently live publications and every pointer target of an open draft, and deletes every other revision.
-Of consecutive live states that no draft published, it also keeps the latest while it is newer than the oldest of those publications.
+Of consecutive live states that no draft published, it also keeps the latest, unless it is older than the 20th of those publications.
 Only publications count toward the 20, so live writes never push a publication out of the history.
 It ranks by the order revisions went live, the live sequence.
 Each survivor is re-parented onto its nearest surviving ancestor, so ancestry among the survivors stays as it was and the publish rule judges the same graph.
@@ -117,6 +118,7 @@ In code:
 - `RevisionGraphTest::testCompactionKeepsLiveRecentlyPublishedAndDraftRevisions` pins that compaction keeps the live revision, the latest publications and each draft's base, head and live-at-open revision, and deletes the rest.
 - `RevisionGraphTest::testCompactionCollapsesConsecutiveUnpublishedLiveStates` pins that only the latest of consecutive unpublished live states survives.
 - `RevisionGraphTest::testCompactionCountsOnlyPublicationsTowardTheBound` pins that live writes between publications take no place among the kept publications.
+- `RevisionGraphTest::testCompactionKeepsAnOlderUnpublishedStateUnderTheBound` pins that an unpublished live state older than every publication survives while fewer publications exist than the bound.
 - `RevisionGraphTest::testCompactionRanksByTheLastTimeLive` pins that a revision restored by a rollback outranks one published after it first went live, and `testCompactionBreaksATieInTheLastLiveTimeByTheLiveSequence` that revisions live within one millisecond rank by the order they went live.
 - `RevisionGraphTest::testCompactionPreservesAncestryAmongSurvivors` pins that ancestry among the survivors is unchanged after re-parenting, and `testCompactionReparentsOntoNothingWhenNoAncestorSurvives` that a survivor whose ancestors were all deleted has no parent.
 - The integration test `LayoutRevisionServiceTest::testPublishingKeepsTheLatestPublishedRevisions` pins that 20 publications push the initial revision out, and `testALiveWriteKeepsTheLatestPublishedRevisions` that a live write after 20 publications keeps all of them.

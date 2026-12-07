@@ -40,6 +40,22 @@ class RevisionGraphTest extends TestCase
         static::assertSame(['discarded', 'edit-1', 'p1'], $delete);
     }
 
+    #[TestDox('keeps an unpublished live state older than every publication while fewer publications exist than the bound')]
+    public function testCompactionKeepsAnOlderUnpublishedStateUnderTheBound(): void
+    {
+        $graph = $this->graph(
+            [
+                $this->revision('l0', null, lastLiveAt: 1),
+                $this->revision('p1', 'l0', publishedAt: 2),
+                $this->revision('p2', 'p1', publishedAt: 3),
+            ],
+            live: 'p2',
+        );
+
+        static::assertSame([], $graph->compaction(3)['delete']);
+        static::assertSame(['l0'], $graph->compaction(2)['delete']);
+    }
+
     #[TestDox('keeps the live revision even when the bound keeps no publication')]
     public function testCompactionKeepsTheLiveRevisionOutsideTheBound(): void
     {

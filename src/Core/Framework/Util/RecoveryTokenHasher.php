@@ -24,7 +24,8 @@ final class RecoveryTokenHasher
     private const ALGORITHM = 'sha256';
 
     public function __construct(
-        #[\SensitiveParameter] private readonly string $secret,
+        #[\SensitiveParameter]
+        private readonly string $secret,
         private readonly string $purpose,
     ) {
     }

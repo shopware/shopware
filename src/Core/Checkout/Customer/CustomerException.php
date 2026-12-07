@@ -222,7 +222,7 @@ class CustomerException extends HttpException
     }
 
     #[ParameterRemoval(version: 'v6.8.0', parameterName: 'hash', description: 'The submitted token is a secret and is not part of the message or the parameters.')]
-    public static function customerNotFoundByHash(#[\SensitiveParameter] ?string $hash = null): CustomerNotFoundByHashException
+    public static function customerNotFoundByHash(#[\SensitiveParameter] string $hash = ''): CustomerNotFoundByHashException
     {
         if (\func_num_args() > 0) {
             Feature::triggerDeprecationOrThrow(
@@ -245,7 +245,7 @@ class CustomerException extends HttpException
     }
 
     #[ParameterRemoval(version: 'v6.8.0', parameterName: 'hash', description: 'The submitted token is a secret and is not part of the message or the parameters.')]
-    public static function customerRecoveryHashExpired(#[\SensitiveParameter] ?string $hash = null): CustomerRecoveryHashExpiredException
+    public static function customerRecoveryHashExpired(#[\SensitiveParameter] string $hash = ''): CustomerRecoveryHashExpiredException
     {
         if (\func_num_args() > 0) {
             Feature::triggerDeprecationOrThrow(

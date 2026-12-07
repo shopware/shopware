@@ -30,6 +30,7 @@ use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\NativeClock;
@@ -340,6 +341,9 @@ class UserRecoveryServiceTest extends TestCase
         $this->getGeneratedRecoveryUrl($router);
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the support for SHOPWARE_ADMINISTRATION_PATH_NAME
+     */
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testRecoveryUrlUsesConfiguredAdministrationPathName(): void
     {
@@ -395,7 +399,7 @@ class UserRecoveryServiceTest extends TestCase
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
-        static::assertTrue($this->createLookupService($recoveryRepository)->checkHash(self::HASH, Context::createDefaultContext()));
+        static::assertTrue($this->createService($recoveryRepository)->checkHash(self::HASH, Context::createDefaultContext()));
 
         static::assertEquals(
             [new EqualsFilter('hash', $this->hasher->fingerprint(self::HASH))],
@@ -407,9 +411,9 @@ class UserRecoveryServiceTest extends TestCase
     {
         $recoveryEntity = $this->createRecoveryEntity(new \DateTimeImmutable('2026-11-11 10:00:00'));
 
-        $service = $this->createLookupService(new StaticEntityRepository([
+        $service = $this->createService(new StaticEntityRepository([
             new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition()), new MockClock('2026-11-11 12:00:00'));
+        ], new UserRecoveryDefinition()), clock: new MockClock('2026-11-11 12:00:00'));
 
         static::assertFalse($service->checkHash(self::HASH, Context::createDefaultContext()));
     }
@@ -426,7 +430,7 @@ class UserRecoveryServiceTest extends TestCase
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
 
-        static::assertSame($user, $this->createLookupService($recoveryRepository)->getUserByHash(self::HASH, Context::createDefaultContext()));
+        static::assertSame($user, $this->createService($recoveryRepository)->getUserByHash(self::HASH, Context::createDefaultContext()));
 
         $criteria = $recoveryRepository->searchedCriteria[0];
         static::assertEquals(
@@ -441,9 +445,9 @@ class UserRecoveryServiceTest extends TestCase
         $recoveryEntity = $this->createRecoveryEntity(new \DateTimeImmutable('2026-11-11 10:00:00'));
         $recoveryEntity->setUser(new UserEntity());
 
-        $service = $this->createLookupService(new StaticEntityRepository([
+        $service = $this->createService(new StaticEntityRepository([
             new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition()), new MockClock('2026-11-11 12:00:00'));
+        ], new UserRecoveryDefinition()), clock: new MockClock('2026-11-11 12:00:00'));
 
         static::assertNull($service->getUserByHash(self::HASH, Context::createDefaultContext()));
     }
@@ -457,7 +461,7 @@ class UserRecoveryServiceTest extends TestCase
         ], new UserRecoveryDefinition());
         $userRepository = new StaticEntityRepository([], new UserDefinition());
 
-        static::assertTrue($this->createLookupService($recoveryRepository, userRepository: $userRepository)->updatePassword(self::HASH, 'newPassword', Context::createDefaultContext()));
+        static::assertTrue($this->createService($recoveryRepository, $userRepository)->updatePassword(self::HASH, 'newPassword', Context::createDefaultContext()));
 
         static::assertSame([[['id' => $recoveryEntity->getUserId(), 'password' => 'newPassword']]], $userRepository->updates);
         static::assertSame([[['id' => $recoveryEntity->getId()]]], $recoveryRepository->deletes);
@@ -466,9 +470,9 @@ class UserRecoveryServiceTest extends TestCase
     public function testUpdatePasswordRejectsAnUnknownToken(): void
     {
         $userRepository = new StaticEntityRepository([], new UserDefinition());
-        $service = $this->createLookupService(new StaticEntityRepository([
+        $service = $this->createService(new StaticEntityRepository([
             new UserRecoveryCollection([]),
-        ], new UserRecoveryDefinition()), userRepository: $userRepository);
+        ], new UserRecoveryDefinition()), $userRepository);
 
         static::assertFalse($service->updatePassword(self::HASH, 'newPassword', Context::createDefaultContext()));
         static::assertSame([], $userRepository->updates);
@@ -482,7 +486,7 @@ class UserRecoveryServiceTest extends TestCase
             new UserRecoveryCollection([$recoveryEntity]),
         ], new UserRecoveryDefinition());
         $userRepository = new StaticEntityRepository([], new UserDefinition());
-        $service = $this->createLookupService($recoveryRepository, new MockClock('2026-11-11 12:00:00'), $userRepository);
+        $service = $this->createService($recoveryRepository, $userRepository, new MockClock('2026-11-11 12:00:00'));
 
         static::assertFalse($service->updatePassword(self::HASH, 'newPassword', Context::createDefaultContext()));
 
@@ -491,11 +495,17 @@ class UserRecoveryServiceTest extends TestCase
     }
 
     /**
+     * The router, dispatcher and sales channel collaborators are stubs: the methods that redeem a token never
+     * reach them. `getGeneratedRecoveryUrl()` wires the full service for `generateUserRecovery()`.
+     *
      * @param StaticEntityRepository<UserRecoveryCollection> $recoveryRepository
      * @param StaticEntityRepository<UserCollection>|null $userRepository
      */
-    private function createLookupService(StaticEntityRepository $recoveryRepository, ?ClockInterface $clock = null, ?StaticEntityRepository $userRepository = null): UserRecoveryService
-    {
+    private function createService(
+        StaticEntityRepository $recoveryRepository,
+        ?StaticEntityRepository $userRepository = null,
+        ?ClockInterface $clock = null,
+    ): UserRecoveryService {
         return new UserRecoveryService(
             $recoveryRepository,
             $userRepository ?? new StaticEntityRepository([], new UserDefinition()),

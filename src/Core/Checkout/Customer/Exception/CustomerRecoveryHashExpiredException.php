@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class CustomerRecoveryHashExpiredException extends CustomerException
 {
     #[ParameterRemoval(version: 'v6.8.0', parameterName: 'hash', description: 'The submitted token is a secret and is not part of the message or the parameters.')]
-    public function __construct(#[\SensitiveParameter] ?string $hash = null) // @phpstan-ignore constructor.unusedParameter (deprecated parameter, removed in v6.8.0; the token must not reach the message or the parameters)
+    public function __construct(#[\SensitiveParameter] string $hash = '') // @phpstan-ignore constructor.unusedParameter (deprecated parameter, removed in v6.8.0; the token must not reach the message or the parameters)
     {
         if (\func_num_args() > 0) {
             Feature::triggerDeprecationOrThrow(

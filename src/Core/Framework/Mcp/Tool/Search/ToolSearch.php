@@ -9,6 +9,22 @@ use Shopware\Core\Framework\Log\Package;
  * @experimental stableVersion:v6.8.0
  *
  * @internal
+ *
+ * Ranks tools by how well their name, title, description and parameter names match the words of a query.
+ * Words match whole, in their singular form: "count" does not match "account", and "orders" matches "order".
+ * A word scores once, where it matches best:
+ *
+ * 1. A word of the tool name.
+ * 2. An entity the query names, for a tool that takes the entity as a parameter: "products" for
+ *    `shopware-entity-aggregate`, see {@see ToolSearchEntities}.
+ * 3. A word of the title or of the first sentence of the description. Tool descriptions lead with the requests
+ *    they serve, while later sentences point to other tools ("for counts, use ... instead"), which must not count
+ *    as much.
+ * 4. A word of a parameter name.
+ * 5. A word of the rest of the description.
+ *
+ * An entity of several words, such as "shipping methods", scores once. Filler words such as "the", "a" or "of" are
+ * ignored, and "how many" and "number of" read as "count". On an equal score, read-only tools come first.
  */
 #[Package('framework')]
 class ToolSearch
@@ -16,12 +32,40 @@ class ToolSearch
     private const DEFAULT_MAX_RESULTS = 3;
     private const MIN_SCORE = 1.0;
 
+    private const NAME_WORD = 3.0;
+    private const NAME_WORD_PARTIAL = 1.5;
+    private const ENTITY = 3.0;
+    private const LEAD_WORD = 2.0;
+    private const PARAMETER_WORD = 1.0;
+    private const DESCRIPTION_WORD = 0.75;
+
+    private const ALL_WORDS = 2.0;
+    private const ALL_WORDS_IN_NAME = 3.0;
+    private const NAME_IS_QUERY = 1.0;
+    private const QUERY_IN_NAME = 5.0;
+    private const NAME_STARTS_WITH_QUERY = 1.5;
+    private const NAME_EQUALS_QUERY_WORDS = 2.5;
+    private const QUERY_IN_DESCRIPTION = 2.0;
+    private const QUERY_IN_PARAMETER = 1.0;
+    private const UNMATCHED_NAME_WORD = 0.3;
+
+    private const STOP_WORDS = [
+        'a', 'all', 'an', 'and', 'any', 'are', 'by', 'can', 'do', 'does', 'for', 'from', 'how', 'i', 'in', 'is', 'it',
+        'me', 'my', 'of', 'on', 'or', 'our', 'please', 'some', 'that', 'the', 'their', 'there', 'these', 'this', 'to',
+        'we', 'what', 'which', 'with', 'you', 'your',
+    ];
+
+    private const PHRASES = [
+        'how many' => 'count',
+        'number of' => 'count',
+    ];
+
     /**
      * @param list<Tool> $tools
      *
      * @return list<ToolSearchResult>
      */
-    public function search(array $tools, string $query, int $maxResults = self::DEFAULT_MAX_RESULTS): array
+    public function search(array $tools, string $query, int $maxResults = self::DEFAULT_MAX_RESULTS, ?ToolSearchEntities $entities = null): array
     {
         $query = trim($query);
         if ($query === '') {
@@ -30,118 +74,268 @@ class ToolSearch
 
         $maxResults = max(1, $maxResults);
         $queryLower = mb_strtolower($query);
-        $queryTokens = preg_split('/\s+/', $queryLower, -1, \PREG_SPLIT_NO_EMPTY) ?: [];
-        $normalizedQueryCompact = str_replace([' ', '_'], '', $queryLower);
+        $words = $this->queryWords($queryLower);
+        $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $entities);
 
         $results = [];
         foreach ($tools as $tool) {
-            [$score, $matchedIn] = $this->scoreTool($tool, $queryLower, $queryTokens, $normalizedQueryCompact);
+            [$score, $matchedIn, $entity] = $this->scoreTool($tool, $queryLower, $words, $queryEntities, $entities);
             if ($score <= self::MIN_SCORE) {
                 continue;
             }
 
-            $results[] = new ToolSearchResult($tool, $score, $matchedIn);
+            $results[] = new ToolSearchResult($tool, $score, $matchedIn, $entity);
         }
 
-        usort($results, static fn (ToolSearchResult $a, ToolSearchResult $b): int => $b->score <=> $a->score);
+        // A query that names no operation, such as "taxes", finds the tools that only read before those that write.
+        usort($results, static fn (ToolSearchResult $a, ToolSearchResult $b): int => [$b->score, $b->tool->annotations?->readOnlyHint === true]
+            <=> [$a->score, $a->tool->annotations?->readOnlyHint === true]);
 
         return \array_slice($results, 0, $maxResults);
     }
 
     /**
-     * @param list<string> $queryTokens
+     * @param list<string> $words
+     * @param array<int, string> $queryEntities word position => entity name
      *
-     * @return array{float, list<string>}
+     * @return array{float, list<string>, ?string}
      */
-    private function scoreTool(Tool $tool, string $queryLower, array $queryTokens, string $normalizedQueryCompact): array
+    private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, ?ToolSearchEntities $entities): array
     {
         $nameLower = mb_strtolower($tool->name);
-        $descriptionLower = mb_strtolower($tool->description ?? '');
-        $normalizedNameCompact = str_replace('_', '', $nameLower);
-        $nameTokens = $this->splitTokens($nameLower);
-        $propertyNames = $this->lowerInputPropertyNames($tool->inputSchema);
+        $nameWords = $this->words($tool->name, splitCamelCase: true);
+        $description = $tool->description ?? '';
+        $descriptionLower = mb_strtolower($description);
+        [$lead, $rest] = $this->splitLead($description);
+        $leadWords = array_flip([...$this->words($tool->title ?? ''), ...$this->words($lead)]);
+        $restWords = array_flip($this->words($rest));
+        $propertyNames = $this->inputPropertyNames($tool->inputSchema);
+        $propertyWords = array_flip($this->words(implode(' ', $propertyNames), splitCamelCase: true));
+
+        $score = 0.0;
         $matches = [];
+        $matchedWords = 0;
+        $matchedNameWords = [];
+        $entity = null;
+
+        foreach ($words as $position => $word) {
+            [$wordScore, $match] = $this->scoreNameWord($word, $nameWords, $matchedNameWords);
+
+            $wordEntity = $queryEntities[$position] ?? null;
+            if ($wordEntity !== null && $wordEntity === $entity) {
+                // The next word of an entity the previous word already scored, such as "methods" of "shipping methods"
+                $match ??= 'entity';
+            } elseif ($wordEntity !== null && $wordScore < self::ENTITY && $entities?->allows($tool->name, $wordEntity)) {
+                [$wordScore, $match] = [self::ENTITY, 'entity'];
+                $entity = $wordEntity;
+            }
+
+            foreach ([
+                [$leadWords, self::LEAD_WORD, 'description:token'],
+                [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
+                [$restWords, self::DESCRIPTION_WORD, 'description:token'],
+            ] as [$fieldWords, $fieldScore, $fieldMatch]) {
+                if ($fieldScore > $wordScore && isset($fieldWords[$word])) {
+                    [$wordScore, $match] = [$fieldScore, $fieldMatch];
+                }
+            }
+
+            if ($match === null) {
+                continue;
+            }
+
+            $score += $wordScore;
+            $matches[] = $match;
+            ++$matchedWords;
+        }
+
+        if (\count($words) > 1 && $matchedWords === \count($words)) {
+            $score += self::ALL_WORDS;
+        }
+
+        if ($words !== [] && \count(array_unique($matchedNameWords)) >= \count(array_unique($words))) {
+            $score += self::ALL_WORDS_IN_NAME;
+            if (\count($nameWords) === \count($words)) {
+                $score += self::NAME_IS_QUERY;
+            }
+        }
+
+        // A shorter name that matches as well is the more specific tool. The first word of a name is its vendor
+        // prefix, such as "shopware", and does not make a name less specific.
+        if ($matchedNameWords !== []) {
+            $unmatched = \count(array_diff(\array_slice($nameWords, 1), $matchedNameWords));
+            $score -= $unmatched * self::UNMATCHED_NAME_WORD;
+        }
+
+        $score += $this->scoreWholeQuery($nameLower, $descriptionLower, $propertyNames, $queryLower, $words, $matches);
+
+        return [$score, array_values(array_unique($matches)), $entity];
+    }
+
+    /**
+     * @param list<string> $nameWords
+     * @param list<string> $matchedNameWords
+     *
+     * @return array{float, ?string}
+     */
+    private function scoreNameWord(string $word, array $nameWords, array &$matchedNameWords): array
+    {
+        if (\in_array($word, $nameWords, true)) {
+            $matchedNameWords[] = $word;
+
+            return [self::NAME_WORD, 'name:token'];
+        }
+
+        foreach ($nameWords as $nameWord) {
+            // "config" for "configuration", or a typo such as "prodcut" for "product"
+            $partial = min(\strlen($word), \strlen($nameWord)) >= 4
+                && (str_starts_with($nameWord, $word) || str_starts_with($word, $nameWord));
+            $typo = \strlen($word) >= 5 && levenshtein($word, $nameWord) <= (\strlen($word) >= 7 ? 2 : 1);
+
+            if ($partial || $typo) {
+                $matchedNameWords[] = $nameWord;
+
+                return [self::NAME_WORD_PARTIAL, 'name:token'];
+            }
+        }
+
+        return [0.0, null];
+    }
+
+    /**
+     * @param list<string> $propertyNames
+     * @param list<string> $words
+     * @param list<string> $matches
+     */
+    private function scoreWholeQuery(string $nameLower, string $descriptionLower, array $propertyNames, string $queryLower, array $words, array &$matches): float
+    {
         $score = 0.0;
 
         if (str_contains($nameLower, $queryLower)) {
-            $score += 5.0;
+            $score += self::QUERY_IN_NAME;
             $matches[] = 'name:substring';
         }
+
         if (str_starts_with($nameLower, $queryLower)) {
-            $score += 1.5;
+            $score += self::NAME_STARTS_WITH_QUERY;
             $matches[] = 'name:prefix';
         }
-        if ($normalizedNameCompact === $normalizedQueryCompact && \count($queryTokens) > 1) {
-            $score += 2.5;
+
+        $compact = static fn (string $value): string => str_replace([' ', '_', '-'], '', $value);
+        if (\count($words) > 1 && $compact($nameLower) === $compact($queryLower)) {
+            $score += self::NAME_EQUALS_QUERY_WORDS;
             $matches[] = 'name:exact-tokens';
         }
-        if ($descriptionLower !== '' && str_contains($descriptionLower, $queryLower)) {
-            $score += 2.0;
+
+        if (\count($words) > 1 && str_contains($descriptionLower, $queryLower)) {
+            $score += self::QUERY_IN_DESCRIPTION;
             $matches[] = 'description';
         }
 
         foreach ($propertyNames as $propertyName) {
-            if (str_contains($propertyName, $queryLower)) {
-                $score += 1.0;
+            if (str_contains(mb_strtolower($propertyName), $queryLower)) {
+                $score += self::QUERY_IN_PARAMETER;
                 $matches[] = 'parameter';
             }
         }
 
-        $matchedTokens = [];
-        foreach ($queryTokens as $token) {
-            if (str_contains($nameLower, $token)) {
-                $score += 1.0;
-                $matchedTokens[$token] = true;
-                $matches[] = 'name:token';
-            } elseif (str_contains($descriptionLower, $token)) {
-                $score += 0.6;
-                $matchedTokens[$token] = true;
-                $matches[] = 'description:token';
-            }
+        return $score;
+    }
 
-            foreach ($propertyNames as $propertyName) {
-                if (str_contains($propertyName, $token)) {
-                    $score += 0.4;
-                    $matchedTokens[$token] = true;
-                    $matches[] = 'parameter:token';
-                    break;
+    /**
+     * The longest runs of query words that name an entity, such as "tax rules" for `tax_rule`.
+     *
+     * @param list<string> $words
+     *
+     * @return array<int, string> word position => entity name
+     */
+    private function recognizeEntities(array $words, ToolSearchEntities $known): array
+    {
+        $entities = [];
+        $count = \count($words);
+
+        for ($start = 0; $start < $count; ++$start) {
+            for ($length = min(3, $count - $start); $length > 0; --$length) {
+                $name = implode('_', \array_slice($words, $start, $length));
+                if (!$known->exists($name)) {
+                    continue;
                 }
-            }
-        }
 
-        $score += \count($matchedTokens) * 0.8;
-        if (\count($queryTokens) > 1 && \count($matchedTokens) === \count($queryTokens)) {
-            $score += 2.0;
-        }
-
-        $nameTokenMatches = 0;
-        foreach ($queryTokens as $queryToken) {
-            foreach ($nameTokens as $nameToken) {
-                if (str_contains($nameToken, $queryToken)) {
-                    ++$nameTokenMatches;
-                    break;
+                for ($position = $start; $position < $start + $length; ++$position) {
+                    $entities[$position] = $name;
                 }
+
+                // Continue after the matched words.
+                $start += $length - 1;
+
+                break;
             }
         }
 
-        if ($nameTokenMatches === \count($queryTokens)) {
-            $score += 4.0;
-            if (\count($nameTokens) === \count($queryTokens)) {
-                $score += 2.0;
-            }
+        return $entities;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function queryWords(string $queryLower): array
+    {
+        foreach (self::PHRASES as $phrase => $replacement) {
+            $queryLower = preg_replace('/\\b' . $phrase . '\\b/u', $replacement, $queryLower) ?? $queryLower;
         }
 
-        $extraTokens = \count($nameTokens) - $nameTokenMatches;
-        if ($extraTokens > 0) {
-            $score -= $extraTokens * 0.5;
+        return array_values(array_filter(
+            $this->words($queryLower),
+            static fn (string $word): bool => !\in_array($word, self::STOP_WORDS, true),
+        ));
+    }
+
+    /**
+     * The words of a text, lowercased and singular. A camelCase name is split into its words with `$splitCamelCase`;
+     * in a description it is a field name, such as `orderCount` of a result, and not a word of the text.
+     *
+     * @return list<string>
+     */
+    private function words(string $text, bool $splitCamelCase = false): array
+    {
+        if ($splitCamelCase) {
+            $text = preg_replace('/(?<=\p{Ll}|\d)(?=\p{Lu})/u', ' ', $text) ?? $text;
         }
 
-        $score += $this->normalizedSimilarity($nameLower, $queryLower) * 2.0;
-        $score += $this->normalizedSimilarity($descriptionLower, $queryLower) * 0.8;
-        $score += $this->bestPropertySimilarity($propertyNames, $queryLower) * 0.6;
-        $score += $this->normalizedSimilarity(trim($nameLower . ' ' . $descriptionLower . ' ' . implode(' ', $propertyNames)), $queryLower) * 0.5;
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, \PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return [$score, array_values(array_unique($matches))];
+        return array_map($this->singular(...), $words);
+    }
+
+    private function singular(string $word): string
+    {
+        if (\strlen($word) <= 3) {
+            return $word;
+        }
+
+        if (str_ends_with($word, 'ies')) {
+            return substr($word, 0, -3) . 'y';
+        }
+
+        if (preg_match('/(ss|x|ch|sh)es\\z/', $word)) {
+            return substr($word, 0, -2);
+        }
+
+        if (str_ends_with($word, 's') && !preg_match('/(ss|us|is)\\z/', $word)) {
+            return substr($word, 0, -1);
+        }
+
+        return $word;
+    }
+
+    /**
+     * @return array{string, string} the first sentence and the rest
+     */
+    private function splitLead(string $description): array
+    {
+        $parts = preg_split('/(?<=[.!?])\s+/', trim($description), 2) ?: [];
+
+        return [$parts[0] ?? '', $parts[1] ?? ''];
     }
 
     /**
@@ -149,45 +343,12 @@ class ToolSearch
      *
      * @return list<string>
      */
-    private function lowerInputPropertyNames(array $inputSchema): array
+    private function inputPropertyNames(array $inputSchema): array
     {
         if (!\is_array($inputSchema['properties'] ?? null)) {
             return [];
         }
 
-        return array_map(static fn (string|int $propertyName): string => mb_strtolower((string) $propertyName), array_keys($inputSchema['properties']));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function splitTokens(string $value): array
-    {
-        return preg_split('/[_\-\s]+/', $value, -1, \PREG_SPLIT_NO_EMPTY) ?: [];
-    }
-
-    /**
-     * @param list<string> $propertyNames
-     */
-    private function bestPropertySimilarity(array $propertyNames, string $queryLower): float
-    {
-        $best = 0.0;
-        foreach ($propertyNames as $propertyName) {
-            $best = max($best, $this->normalizedSimilarity($propertyName, $queryLower));
-        }
-
-        return $best;
-    }
-
-    private function normalizedSimilarity(string $a, string $b): float
-    {
-        if ($a === '' || $b === '') {
-            return 0.0;
-        }
-
-        $distance = levenshtein($a, $b);
-        $maxLength = max(\strlen($a), \strlen($b));
-
-        return max(0.0, 1 - ($distance / $maxLength));
+        return array_map(static fn (string|int $propertyName): string => (string) $propertyName, array_keys($inputSchema['properties']));
     }
 }

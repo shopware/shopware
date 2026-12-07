@@ -319,6 +319,15 @@ A field an entity does not have, or one that cannot be written, fails the call i
 `SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
 Only the MCP tool sets that state.
 Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+"count products" now finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account".
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
 ## API
 

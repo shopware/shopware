@@ -20,7 +20,7 @@ class CartContextHashStruct extends Struct
     /**
      * @var array<string, mixed>
      */
-    protected array $lineItems;
+    protected array $lineItems = [];
 
     /**
      * @var list<array{shippingMethod: string, address: array{id: string, hash: string|null}|null, positions: array<string, int>}>

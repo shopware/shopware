@@ -230,6 +230,18 @@ class ToolSearchTest extends TestCase
         static::assertSame(['order-list'], self::names($results));
     }
 
+    public function testIgnoresNumbers(): void
+    {
+        $tools = [
+            self::tool('acme-import', 'Imports records.'),
+            self::tool('acme-list', 'Lists up to 100 records.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, '100', 10));
+        static::assertSame('acme-import', $search->search($tools, 'import 100 records', 10)[0]->tool->name);
+    }
+
     public function testRecognisesTheEntityOfAQueryForATool(): void
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'count products', 10, self::entities());

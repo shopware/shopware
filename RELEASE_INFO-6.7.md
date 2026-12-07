@@ -273,6 +273,11 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Required boolean fields reject `null`
+
+Admin API writes that send `null` for a required boolean field, now return HTTP 400 with a validation error that identifies the field.
+Send `true` or `false` when setting these fields.
+
 ### Payment change of orders with payment-bound promotions
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association

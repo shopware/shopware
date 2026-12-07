@@ -195,7 +195,7 @@ class SeoUrlPersister
     }
 
     /**
-     * @param array{isModified: bool, seoPathInfo: string, salesChannelId: string} $existing
+     * @param array{isModified: bool, seoPathInfo: string, salesChannelId: string|null, ...} $existing
      * @param array<string, mixed> $seoUrl the raw seo url as generated/handed in, so its keys are not statically typed
      */
     private function skipUpdate(array $existing, array $seoUrl, bool $overwrite = false): bool
@@ -228,7 +228,7 @@ class SeoUrlPersister
      * @param array<string> $foreignKeys
      * @param string|null $salesChannelId `null` stands for SEO URLs without a sales channel
      *
-     * @return array<string, array<string, mixed>> the canonical URL of each foreign key
+     * @return array<string, array{id: string, salesChannelId: string|null, isModified: bool, seoPathInfo: string, pathInfo: string}> the canonical URL of each foreign key
      */
     private function findCanonicalPaths(string $routeName, string $languageId, array $foreignKeys, ?string $salesChannelId): array
     {
@@ -266,9 +266,13 @@ class SeoUrlPersister
 
         $canonicals = [];
         foreach ($rows as $row) {
-            $row['isModified'] = (bool) $row['isModified'];
-            $foreignKey = (string) $row['foreignKey'];
-            $canonicals[$foreignKey] = $row;
+            $canonicals[(string) $row['foreignKey']] = [
+                'id' => (string) $row['id'],
+                'salesChannelId' => $row['salesChannelId'] === null ? null : (string) $row['salesChannelId'],
+                'isModified' => (bool) $row['isModified'],
+                'seoPathInfo' => (string) $row['seoPathInfo'],
+                'pathInfo' => (string) $row['pathInfo'],
+            ];
         }
 
         return $canonicals;

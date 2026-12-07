@@ -207,7 +207,11 @@ describe('documentV2ApiService', () => {
         });
     });
 
-    /** @characterization */
+    /**
+     * The preview of a delivery note dropped the delivery date, so the generation always failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23876
+     */
     it('previews the delivery note of one shipment with its delivery date', async () => {
         const { documentV2ApiService, clientMock } = createDocumentV2ApiService();
 

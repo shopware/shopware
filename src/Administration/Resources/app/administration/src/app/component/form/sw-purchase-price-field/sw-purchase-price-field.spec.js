@@ -1,11 +1,9 @@
 /**
  * @sw-package framework
  */
-
 import { mount } from '@vue/test-utils';
 import 'src/app/component/form/sw-purchase-price-field';
 
-// mock data
 const dollarPrice = {
     currencyId: 'a435755c6c4f4fb4b81ec32b4c07e06e',
     net: 250,
@@ -42,10 +40,9 @@ const defaultPrice = {
     linked: true,
 };
 
-// initial component setup
 const setup = async (propOverride) => {
     const props = {
-        price: [dollarPrice, euroPrice],
+        price: [structuredClone(dollarPrice), structuredClone(euroPrice)],
         taxRate,
         currency,
         defaultPrice,
@@ -55,16 +52,44 @@ const setup = async (propOverride) => {
 
     return mount(await wrapTestComponent('sw-purchase-price-field', { sync: true }), {
         global: {
-            stubs: ['sw-price-field', 'sw-field'],
+            stubs: {
+                'sw-price-field': {
+                    props: {
+                        value: Array,
+                        allowEmpty: Boolean,
+                    },
+                    template: '<div class="sw-price-field-stub" />',
+                },
+                'sw-field': true,
+            },
         },
         props,
     });
 };
 
 describe('components/form/sw-purchase-price-field', () => {
-    it('should contain the dollar price', async () => {
-        const wrapper = await setup();
-        expect(wrapper.vm.purchasePrice[0].gross).toEqual(dollarPrice.gross);
-        expect(wrapper.vm.purchasePrice[0].net).toEqual(dollarPrice.net);
+    const changed = { ...dollarPrice, gross: 60, net: 50 };
+    const cleared = { ...dollarPrice, gross: null, net: null };
+
+    it('should pass the price of the selected currency and allow it to be empty', async () => {
+        const priceField = (await setup()).findComponent('.sw-purchase-price-field');
+
+        expect(priceField.props('value')).toEqual([dollarPrice]);
+        expect(priceField.props('allowEmpty')).toBe(true);
+    });
+
+    it.each([
+        { name: 'update a price', price: [dollarPrice, euroPrice], change: changed, expected: [changed, euroPrice] },
+        { name: 'add a price', price: [euroPrice], change: changed, expected: [euroPrice, changed] },
+        { name: 'remove a cleared price', price: [dollarPrice, euroPrice], change: cleared, expected: [euroPrice] },
+        { name: 'emit null without prices', price: [dollarPrice], change: cleared, expected: null },
+    ])('should $name', async ({ price, change, expected }) => {
+        const passedPrice = structuredClone(price);
+        const wrapper = await setup({ price: passedPrice });
+
+        wrapper.findComponent('.sw-purchase-price-field').vm.$emit('change', change);
+
+        expect(wrapper.emitted('update:value')[0]).toEqual([expected]);
+        expect(passedPrice).toEqual(price);
     });
 });

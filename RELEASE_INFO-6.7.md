@@ -326,6 +326,7 @@ The tools that take an entity as a parameter, such as `shopware-entity-aggregate
 The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
 
 The search also matches whole words only, so "count" no longer matches "account".
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
 The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
 If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 

@@ -152,6 +152,20 @@ class ToolSearchTest extends TestCase
         static::assertContains('name:token', $results[0]->matchedIn);
     }
 
+    public function testMatchesThePastAndProgressiveFormOfADescriptionWord(): void
+    {
+        $tools = [
+            self::tool('acme-transition', 'Set an order to paid, cancelled or shipped.'),
+            self::tool('acme-report', 'Creating reports.'),
+            self::tool('acme-other', 'Lists the canals.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame(['acme-transition'], self::names($search->search($tools, 'cancel', 10)));
+        static::assertSame(['acme-transition'], self::names($search->search($tools, 'ship', 10)));
+        static::assertSame(['acme-report'], self::names($search->search($tools, 'created', 10)));
+    }
+
     public function testMatchesAPartialNameWord(): void
     {
         $results = (new ToolSearch())->search([

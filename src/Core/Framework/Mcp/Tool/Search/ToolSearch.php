@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
  *
  * Ranks tools by how well their name, title, description and parameter names match the words of a query.
  * Words match whole, in their singular form: "count" does not match "account", and "orders" matches "order".
+ * In a description or parameter name, a verb also matches its past or progressive form: "cancel" matches "cancelled".
  * A word scores once, where it matches best:
  *
  * 1. A word of the tool name.
@@ -137,7 +138,7 @@ class ToolSearch
                 [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
                 [$restWords, self::DESCRIPTION_WORD, 'description:token'],
             ] as [$fieldWords, $fieldScore, $fieldMatch]) {
-                if ($fieldScore > $wordScore && isset($fieldWords[$word])) {
+                if ($fieldScore > $wordScore && $this->containsWord($fieldWords, $word)) {
                     [$wordScore, $match] = [$fieldScore, $fieldMatch];
                 }
             }
@@ -244,6 +245,46 @@ class ToolSearch
         }
 
         return $score;
+    }
+
+    /**
+     * Whether the words contain the word or a past or progressive form of it: "cancel" matches "cancelled", "ship"
+     * matches "shipped", and "created" matches "create".
+     *
+     * @param array<string, int> $words word => position
+     */
+    private function containsWord(array $words, string $word): bool
+    {
+        if (isset($words[$word])) {
+            return true;
+        }
+
+        $stem = $this->verbStem($word);
+        if (\strlen($stem) < 4) {
+            return false;
+        }
+
+        foreach ($words as $candidate => $_) {
+            if ($this->verbStem((string) $candidate) === $stem) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * "cancelled", "cancelling" and "cancel" give "cancel"; "created", "creating" and "create" give "creat".
+     */
+    private function verbStem(string $word): string
+    {
+        $stem = preg_replace('/(ed|ing)\z/', '', $word) ?? $word;
+        if ($stem !== $word && \strlen($stem) >= 3 && $stem[-1] === $stem[-2]) {
+            // The doubled consonant of "cancelled" or "shipped"
+            return substr($stem, 0, -1);
+        }
+
+        return $stem === $word ? rtrim($word, 'e') : $stem;
     }
 
     /**

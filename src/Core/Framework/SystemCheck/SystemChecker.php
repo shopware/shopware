@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\SystemCheck;
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\RecordedResult;
@@ -26,25 +27,46 @@ class SystemChecker
         private readonly iterable $checks,
         private readonly SystemCheckResultStorage $resultStorage,
         private readonly MessageBusInterface $messageBus,
+        private readonly ClockInterface $clock,
     ) {
     }
 
     /**
+     * The checks with the given names, or all checks without names.
+     *
+     * @param list<string>|null $names
+     *
      * @return list<BaseCheck>
      */
-    public function checks(): array
+    public function checks(?array $names = null): array
     {
-        return array_values([...$this->checks]);
+        return array_values(array_filter(
+            [...$this->checks],
+            static fn (BaseCheck $check) => $names === null || \in_array($check->name(), $names, true),
+        ));
     }
 
     /**
-     * The stored result of every check that ran. Runs nothing.
+     * The latest result of the checks with the given names, or of all checks without names. Web checks are cheap, so
+     * they run now. The others come from storage.
+     *
+     * @param list<string>|null $names
      *
      * @return list<RecordedResult>
      */
-    public function latestResults(): array
+    public function latestResults(?array $names = null): array
     {
-        return array_values($this->resultStorage->all());
+        $results = $this->resultStorage->all();
+        if ($names !== null) {
+            $results = array_intersect_key($results, array_flip($names));
+        }
+
+        [$webChecks] = $this->groupByPermissionToRun([SystemCheckExecutionContext::WEB], $names);
+        foreach ($this->runChecksByCategory($this->groupByCategory($webChecks)) as $result) {
+            $results[$result->name] = new RecordedResult($result, $this->clock->now());
+        }
+
+        return array_values($results);
     }
 
     /**

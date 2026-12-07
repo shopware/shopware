@@ -8,7 +8,7 @@
                     "System Info & Health Check"
                 ],
                 "summary": "The system checks with their latest results",
-                "description": "Runs the checks that are fast enough for a web request. Every other check gives its last stored result, and a check that never ran has none. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
+                "description": "Every registered system check and the last stored result of each check that ran. Runs nothing. A result older than its check's `ttl` is outdated. Stored results are removed on a cache clear.",
                 "operationId": "latestSystemCheckResults",
                 "responses": {
                     "200": {
@@ -29,30 +29,31 @@
                 "tags": [
                     "System Info & Health Check"
                 ],
-                "summary": "Run the system checks",
-                "description": "Queues the checks that are too slow for a web request, all of them or the one named in `check`, and answers like `\/_info\/system-check\/latest-results`. The queued results show up there once a worker ran them.",
+                "summary": "Run system checks in the background",
+                "description": "Queues the checks named in `checks`, all checks without it. Their results show up in `\/_info\/system-check\/latest-results` once a worker ran them.",
                 "operationId": "runSystemChecks",
-                "parameters": [
-                    {
-                        "name": "check",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Name of the check to run. Without it, all checks run."
-                    }
-                ],
-                "responses": {
-                    "202": {
-                        "description": "The slow checks are queued. Every registered system check and the latest results",
-                        "content": {
-                            "application\/json": {
-                                "schema": {
-                                    "$ref": "#\/components\/schemas\/SystemCheckLatestResults"
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "checks": {
+                                        "type": "array",
+                                        "description": "Names of the checks to run. Without it, all checks run.",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
                                 }
                             }
                         }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "The checks are queued"
                     },
                     "400": {
                         "description": "No check has this name"

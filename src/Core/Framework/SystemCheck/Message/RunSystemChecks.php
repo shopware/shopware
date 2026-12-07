@@ -13,7 +13,10 @@ use Shopware\Core\Framework\MessageQueue\AsyncMessageInterface;
 #[Package('framework')]
 final readonly class RunSystemChecks implements AsyncMessageInterface
 {
-    public function __construct(public ?string $check = null)
+    /**
+     * @param list<string>|null $checks all checks without names
+     */
+    public function __construct(public ?array $checks = null)
     {
     }
 }

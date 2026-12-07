@@ -20,8 +20,8 @@ class RunSystemChecksHandlerTest extends TestCase
     public function testRunsTheRequestedCheckInEveryContext(): void
     {
         $systemChecker = $this->createMock(SystemChecker::class);
-        $systemChecker->expects($this->once())->method('check')->with(SystemCheckExecutionContext::cases(), 'AppUrlVerification');
+        $systemChecker->expects($this->once())->method('check')->with(SystemCheckExecutionContext::cases(), ['AppUrlVerification']);
 
-        (new RunSystemChecksHandler($systemChecker))(new RunSystemChecks('AppUrlVerification'));
+        (new RunSystemChecksHandler($systemChecker))(new RunSystemChecks(['AppUrlVerification']));
     }
 }

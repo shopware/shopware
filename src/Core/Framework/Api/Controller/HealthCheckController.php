@@ -80,19 +80,18 @@ class HealthCheckController
     }
 
     /**
-     * Queues the checks too slow for a web request and answers like latestSystemCheckResults().
+     * Queues the checks named in the body, all checks without names. Their results show up in latestSystemCheckResults()
+     * once a worker ran them.
      *
      * @internal
      */
     #[Route(path: '/api/_action/system-check/run', name: 'api.action.system-check.run', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system:system_health']], methods: ['POST'])]
-    public function runSystemChecks(Request $request): JsonResponse
+    public function runSystemChecks(Request $request): Response
     {
-        $this->systemChecker->queueCheck($request->query->has('check') ? $request->query->getString('check') : null);
+        $names = $request->request->has('checks') ? array_values(array_map(strval(...), $request->request->all('checks'))) : null;
+        $this->systemChecker->queueCheck($names);
 
-        return new JsonResponse([
-            'checks' => $this->systemChecker->checks(),
-            'results' => $this->systemChecker->latestResults(),
-        ], Response::HTTP_ACCEPTED);
+        return new Response(null, Response::HTTP_ACCEPTED);
     }
 
     /**

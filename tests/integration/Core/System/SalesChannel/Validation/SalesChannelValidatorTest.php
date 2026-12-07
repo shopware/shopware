@@ -308,6 +308,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         try {
@@ -371,6 +372,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         $this->createSalesChannelAndRethrowConstraintViolation($data);
@@ -394,6 +396,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         try {
@@ -419,6 +422,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         try {
@@ -497,6 +501,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         try {
@@ -541,6 +546,7 @@ class SalesChannelValidatorTest extends TestCase
                     null,
                 ),
             ]),
+            '/'
         ));
 
         try {

@@ -21,13 +21,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -47,7 +47,7 @@ class CartPriceFieldSerializerTest extends TestCase
     protected function setUp(): void
     {
         $validator = new RecursiveValidator(
-            new ExecutionContextFactory(static::createStub(TranslatorInterface::class)),
+            new ExecutionContextFactory(new IdentityTranslator()),
             new BlackHoleMetadataFactory(),
             new ConstraintValidatorFactory()
         );
@@ -108,7 +108,8 @@ class CartPriceFieldSerializerTest extends TestCase
         $this->expectExceptionObject(new WriteConstraintViolationException(
             new ConstraintViolationList([
                 new ConstraintViolation('This value should be of type array.', 'This value should be of type {{ type }}.', [], null, '/someField', $value),
-            ])
+            ]),
+            '/0'
         ));
 
         iterator_to_array($this->serializer->encode(

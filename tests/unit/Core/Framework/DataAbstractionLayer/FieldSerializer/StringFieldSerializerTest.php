@@ -24,13 +24,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -51,7 +51,7 @@ class StringFieldSerializerTest extends TestCase
     {
         $this->definitionInstanceRegistry = static::createStub(DefinitionInstanceRegistry::class);
         $this->validator = new RecursiveValidator(
-            new ExecutionContextFactory(static::createStub(TranslatorInterface::class)),
+            new ExecutionContextFactory(new IdentityTranslator()),
             new BlackHoleMetadataFactory(),
             new ConstraintValidatorFactory()
         );
@@ -99,7 +99,7 @@ class StringFieldSerializerTest extends TestCase
 
         static::expectExceptionObject(new WriteConstraintViolationException(
             new ConstraintViolationList([
-                new ConstraintViolation('Invalid choice.', 'Invalid choice.', [], null, '/test', 'c'),
+                new ConstraintViolation('The value you selected is not a valid choice.', 'The value you selected is not a valid choice.', [], null, '/test', 'c'),
             ])
         ));
 

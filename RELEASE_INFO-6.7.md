@@ -246,6 +246,25 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Write constraint violation messages list each violation
+
+The message of `WriteConstraintViolationException` lists every violation with its pointer and message, instead of only the number of violations.
+
+Before:
+
+```text
+Caught 2 constraint violation errors.
+```
+
+After:
+
+```text
+Caught 2 constraint violation errors.
+
+1. [/0/name] This value should not be blank.
+2. [/0/stock] This value should be of type int.
+```
+
 ## API
 
 ### Payment change of orders with payment-bound promotions

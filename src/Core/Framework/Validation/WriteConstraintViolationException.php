@@ -22,6 +22,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
 #[Package('framework')]
 class WriteConstraintViolationException extends DataAbstractionLayerException implements WriteFieldException, ConstraintViolationExceptionInterface
 {
+    private const MESSAGE = 'Caught {{ count }} constraint violation errors.';
+
     public function __construct(
         private readonly ConstraintViolationList $constraintViolationList,
         private string $path = '',
@@ -30,9 +32,11 @@ class WriteConstraintViolationException extends DataAbstractionLayerException im
         parent::__construct(
             $statusCode,
             'FRAMEWORK__WRITE_CONSTRAINT_VIOLATION',
-            'Caught {{ count }} constraint violation errors.',
+            self::MESSAGE,
             ['count' => $constraintViolationList->count()]
         );
+
+        $this->updateMessage();
     }
 
     public function getViolations(): ConstraintViolationList
@@ -43,6 +47,7 @@ class WriteConstraintViolationException extends DataAbstractionLayerException im
     public function setPath(string $path): void
     {
         $this->path = $path;
+        $this->updateMessage();
     }
 
     public function getPath(): string
@@ -100,5 +105,22 @@ class WriteConstraintViolationException extends DataAbstractionLayerException im
 
             yield $error;
         }
+    }
+
+    private function updateMessage(): void
+    {
+        $this->message = $this->parse(self::MESSAGE, $this->parameters);
+
+        $messages = [];
+        foreach ($this->constraintViolationList as $index => $violation) {
+            $messages[] = \sprintf('%d. [%s] %s', $index + 1, $this->path . $violation->getPropertyPath(), $violation->getMessage());
+        }
+
+        if ($messages === []) {
+            return;
+        }
+
+        // appended instead of parsed, as violation messages may contain user input with `$` or `\` characters
+        $this->message .= \PHP_EOL . \PHP_EOL . implode(\PHP_EOL, $messages);
     }
 }

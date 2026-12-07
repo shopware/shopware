@@ -6,25 +6,26 @@ import type { ComponentPublicInstance } from 'vue';
 import repositoryFactory from 'test/_setup/_mocks_/repositoryFactory.service.mock';
 import ChangesetGenerator from 'src/core/data/changeset-generator.data';
 import EntityFactory from 'src/core/data/entity-factory.data';
-import { mockSnackbar, createProduct, cleanupWrappers, createWrapper, createMedia, getDocuments } from './helpers';
+import {
+    mockSnackbar,
+    createProduct,
+    cleanupWrappers,
+    createWrapper,
+    createMedia,
+    getDocuments,
+    clickButton,
+    selectMedia,
+    addPersistedDocument,
+} from './helpers';
 
-function addPersistedDocument(product: Entity<'product'>, media: Entity<'media'>, position: number) {
-    const document = repositoryFactory.create('product_document').create();
-    const title = media.fileName ?? '';
-    const values = {
-        productId: product.id,
-        title,
-        mediaId: media.id,
-        position,
-        translated: { title, mediaId: media.id },
-    };
-    Object.assign(document, values);
-    Object.assign(document.getOrigin(), values);
-    document._isNew = false;
-    product.documents?.add(document);
-    product.getOrigin().documents = Shopware.Data.EntityCollection.fromCollection(product.documents!);
-    product._isNew = false;
-    return document;
+function addTranslation(document: Entity<'product_document'>, values: Record<string, unknown>) {
+    const translation = new EntityFactory().create(
+        'product_document_translation',
+        null,
+        Shopware.Context.api,
+    ) as Entity<'product_document_translation'>;
+    Object.assign(translation, values);
+    document.translations.add(translation);
 }
 
 function getRow(wrapper: VueWrapper, name: string) {
@@ -151,23 +152,25 @@ describe('sw-product-document-form variant restore', () => {
         ]);
     });
 
+    /** @behavior */
+    it('does not restore a document without permission to add documents', async () => {
+        const store = Shopware.Store.get('swProductDetail');
+        store.product.documents!.remove(variantDocuments[1].id);
+        Object.assign(global, { activeAclRoles: ['product.viewer'] });
+        const wrapper = await createWrapper();
+
+        await getRow(wrapper, 'manual').get('.sw-product-document-form__restore-action').trigger('click');
+        await flushPromises();
+
+        expect(getDocuments()).toHaveLength(3);
+        expect(mockSnackbar).not.toHaveBeenCalled();
+    });
+
     /** @characterization */
     it('recognises a copy that shares the parent file only in another language', async () => {
         const sharedMediaId = createMedia('manual-de').id;
-        const translation = new EntityFactory().create(
-            'product_document_translation',
-            null,
-            Shopware.Context.api,
-        ) as Entity<'product_document_translation'>;
-        Object.assign(translation, { languageId: 'german', title: 'Handbuch', mediaId: sharedMediaId });
-        parentDocuments[0].translations.add(translation);
-        const copyTranslation = new EntityFactory().create(
-            'product_document_translation',
-            null,
-            Shopware.Context.api,
-        ) as Entity<'product_document_translation'>;
-        Object.assign(copyTranslation, { languageId: 'german', title: 'Handbuch', mediaId: sharedMediaId });
-        variantDocuments[1].translations.add(copyTranslation);
+        addTranslation(parentDocuments[0], { languageId: 'german', title: 'Handbuch', mediaId: sharedMediaId });
+        addTranslation(variantDocuments[1], { languageId: 'german', title: 'Handbuch', mediaId: sharedMediaId });
         variantDocuments[1].translated = { ...variantDocuments[1].translated, mediaId: createMedia('manual-v2').id };
 
         const wrapper = await createWrapper();
@@ -180,6 +183,32 @@ describe('sw-product-document-form variant restore', () => {
         ]);
         expect(wrapper.findAll('.sw-product-document-form__variant-badge')).toHaveLength(1);
         expect(getRow(wrapper, 'variant-sheet').find('.sw-product-document-form__variant-badge').exists()).toBe(true);
+    });
+
+    /** @behavior */
+    it('marks a copy as Variant only right after its file is replaced', async () => {
+        addTranslation(variantDocuments[1], {
+            languageId: Shopware.Context.api.systemLanguageId,
+            title: 'manual',
+            mediaId: parentDocuments[0].mediaId,
+            _isNew: false,
+        });
+        const wrapper = await createWrapper();
+
+        await getRow(wrapper, 'manual').findAll('sw-context-menu-item-stub')[0].trigger('click');
+        await flushPromises();
+        await selectMedia(wrapper, [createMedia('manual-v2')]);
+        await clickButton(wrapper, 'global.default.apply');
+        await flushPromises();
+
+        expect(getRowNames(wrapper)).toEqual([
+            '1 variant-sheet',
+            '2 manual',
+            '– manual',
+            '3 guide',
+            '4 warranty',
+        ]);
+        expect(wrapper.findAll('.document-row')[1].find('.sw-product-document-form__variant-badge').exists()).toBe(true);
     });
 
     /** @behavior */
@@ -222,6 +251,22 @@ describe('sw-product-document-form variant restore', () => {
         expect(mockSnackbar).toHaveBeenCalledWith(
             expect.objectContaining({ variant: 'success', message: 'sw-product.documentForm.restoreForVariantSuccess' }),
         );
+    });
+
+    /** @behavior */
+    it('keeps a Removed row in place when the document above it moves down', async () => {
+        const wrapper = await createWrapper();
+        await removeDocument(wrapper, 'guide');
+
+        await getRow(wrapper, 'manual').get('[aria-label="sw-product.documentForm.contextMoveDown"]').trigger('click');
+        await flushPromises();
+
+        expect(getRowNames(wrapper)).toEqual([
+            '1 variant-sheet',
+            '2 warranty',
+            '– guide',
+            '3 manual',
+        ]);
     });
 
     /** @behavior */

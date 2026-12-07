@@ -123,7 +123,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         matchedVariantDocuments(): Map<string, Entity<'product_document'>> {
-            return matchParentDocuments([...(this.parentProduct.documents ?? [])], [...this.documents]);
+            return matchParentDocuments(this.parentProduct.documents ?? [], this.documents);
         },
 
         /**
@@ -146,14 +146,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         gridDocuments(): Entity<'product_document'>[] {
-            if (!this.removedParentDocuments.length) {
-                return this.currentDocuments;
-            }
-
             return placeRemovedDocuments(
                 this.currentDocuments,
                 this.parentProduct.documents ?? [],
-                this.matchedVariantDocuments,
+                this.removedDocumentIds,
+                this.matchedVariantDocumentIds,
             );
         },
 
@@ -456,7 +453,6 @@ export default Shopware.Component.wrapComponentConfig({
             const documents = Array.isArray(document) ? document : [document];
             this.documentsToRemove = documents.filter((item) => !this.isMissingLanguageVersion(item));
 
-            // A variant can restore removed documents, so it skips the confirmation unless it removes all of them.
             const keepsDocuments = this.documentsToRemove.length < this.documents.length;
             if (this.product.parentId && this.isSystemDefaultLanguage && this.documentsToRemove.length && keepsDocuments) {
                 const [{ translated }] = this.documentsToRemove;
@@ -490,16 +486,15 @@ export default Shopware.Component.wrapComponentConfig({
                 return '–';
             }
 
-            return String(this.currentDocuments.findIndex((item) => item.id === document.id) + 1);
+            return String(this.currentDocuments.indexOf(document) + 1);
         },
 
         restoreDocuments(documents: Entity<'product_document'>[]): void {
-            const restored = documents.filter((document) => this.isRemoved(document));
-            if (!this.canAddDocuments || !restored.length) {
+            if (!this.canAddDocuments || !documents.length) {
                 return;
             }
 
-            const isRestored = ({ id }: Entity<'product_document'>) => restored.some((document) => document.id === id);
+            const isRestored = ({ id }: Entity<'product_document'>) => documents.some((document) => document.id === id);
             // Walk the grid without the other removed rows, so each copy lands at its row's index.
             this.gridDocuments
                 .filter((document) => !this.isRemoved(document) || isRestored(document))
@@ -516,8 +511,8 @@ export default Shopware.Component.wrapComponentConfig({
                 variant: 'success',
                 message: this.$t(
                     'sw-product.documentForm.restoreForVariantSuccess',
-                    { count: restored.length, name: restored[0].translated?.title ?? '' },
-                    restored.length,
+                    { count: documents.length, name: documents[0].translated?.title ?? '' },
+                    documents.length,
                 ),
             });
         },

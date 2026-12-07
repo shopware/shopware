@@ -52,10 +52,12 @@ export function getSavedDocumentValues(document: Entity<'product_document'>): {
 }
 
 function getMediaIds(document: Entity<'product_document'>): string[] {
+    // `translated` has the current file; the saved translation of the current language keeps the old one until saving.
     const mediaIds: (string | null | undefined)[] = [
         document.translated?.mediaId,
-        document.mediaId,
-        ...(document.translations ?? []).map((translation) => translation.mediaId),
+        ...(document.translations ?? [])
+            .filter(({ languageId }) => languageId !== Shopware.Context.api.languageId)
+            .map(({ mediaId }) => mediaId),
     ];
 
     return mediaIds.filter((mediaId): mediaId is string => !!mediaId);
@@ -71,10 +73,13 @@ export function matchParentDocuments(
     documents: Entity<'product_document'>[],
 ): Map<string, Entity<'product_document'>> {
     const matches = new Map<string, Entity<'product_document'>>();
+    const documentMediaIds = documents.map((document) => ({ document, mediaIds: getMediaIds(document) }));
 
     parentDocuments.forEach((parentDocument) => {
         const mediaIds = getMediaIds(parentDocument);
-        const match = documents.find((document) => getMediaIds(document).some((mediaId) => mediaIds.includes(mediaId)));
+        const match = documentMediaIds.find((entry) =>
+            entry.mediaIds.some((mediaId) => mediaIds.includes(mediaId)),
+        )?.document;
         if (match) {
             matches.set(parentDocument.id, match);
         }
@@ -84,36 +89,25 @@ export function matchParentDocuments(
 }
 
 /**
- * Adds the parent documents without a match to the variant's documents, at their place in the parent's order.
+ * Adds the removed parent documents to the variant's documents, each at its index in the parent's list.
+ * The index counts only rows of parent documents, so the variant's own documents don't shift it.
  *
  * @private
  */
 export function placeRemovedDocuments(
     documents: Entity<'product_document'>[],
     parentDocuments: Entity<'product_document'>[],
-    matches: Map<string, Entity<'product_document'>>,
+    removedDocumentIds: Set<string>,
+    matchedDocumentIds: Set<string>,
 ): Entity<'product_document'>[] {
     const grid = [...documents];
-    let lastIndex = -1;
-
-    parentDocuments.forEach((parentDocument, parentIndex) => {
-        const match = matches.get(parentDocument.id);
-        if (match) {
-            lastIndex = Math.max(lastIndex, grid.indexOf(match));
+    parentDocuments.forEach((parentDocument, index) => {
+        if (!removedDocumentIds.has(parentDocument.id)) {
             return;
         }
 
-        if (lastIndex < 0) {
-            const nextMatch = parentDocuments
-                .slice(parentIndex + 1)
-                .map((next) => matches.get(next.id))
-                .find(Boolean);
-            lastIndex = nextMatch ? grid.indexOf(nextMatch) : grid.length;
-        } else {
-            lastIndex += 1;
-        }
-
-        grid.splice(lastIndex, 0, parentDocument);
+        const nextParentRow = grid.filter(({ id }) => matchedDocumentIds.has(id) || removedDocumentIds.has(id))[index];
+        grid.splice(nextParentRow ? grid.indexOf(nextParentRow) : grid.length, 0, parentDocument);
     });
 
     return grid;

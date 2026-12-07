@@ -8,9 +8,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\ExpectedArrayException;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\UnexpectedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\System\Locale\Exception\InvalidLocaleCodeException;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -66,12 +69,41 @@ class WriteViolationsTest extends TestCase
         WriteViolations::assertRejected(['A'], static function (): void {});
     }
 
-    #[TestDox('A write rejected for another reason than a constraint violation fails the rejected assertion')]
-    public function testAWriteRejectedForAnotherReasonFailsTheRejectedAssertion(): void
+    #[TestDox('A write rejected with an exception that has no error code fails the rejected assertion')]
+    public function testAWriteRejectedWithAnExceptionWithoutErrorCodeFailsTheRejectedAssertion(): void
     {
         $this->expectException(ExpectationFailedException::class);
 
-        WriteViolations::assertRejected(['A'], static fn () => throw (new WriteException())->add(new \RuntimeException('no violation')));
+        WriteViolations::assertRejected(['A'], static fn () => throw (new WriteException())->add(new \RuntimeException('no error code')));
+    }
+
+    #[TestDox('A rejected write has the error codes of its other exceptions next to the codes of its violations')]
+    public function testARejectedWriteHasTheErrorCodesOfItsOtherExceptions(): void
+    {
+        $rejection = (new WriteException())
+            ->add(self::violationException('/0', '/name', 'A'))
+            ->add(new UnexpectedFieldException('/0/data', 'extended'))
+            ->add(new InvalidLocaleCodeException('xx'));
+
+        WriteViolations::assertRejected(
+            ['A', 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR', 'SYSTEM__INVALID_LOCALE_CODE'],
+            static fn () => throw $rejection
+        );
+    }
+
+    #[TestDox('A field exception has its error code at its path, another exception at the empty pointer')]
+    public function testAFieldExceptionHasItsErrorCodeAtItsPath(): void
+    {
+        $rejection = (new WriteException())
+            ->add(new UnexpectedFieldException('/0/data', 'extended'))
+            ->add(new ExpectedArrayException('/0/children'))
+            ->add(new InvalidLocaleCodeException('xx'));
+
+        WriteViolations::assertRejectedAt([
+            '/0/data' => 'FRAMEWORK__WRITE_UNEXPECTED_FIELD_ERROR',
+            '/0/children' => 'FRAMEWORK__WRITE_MALFORMED_INPUT',
+            '' => 'SYSTEM__INVALID_LOCALE_CODE',
+        ], static fn () => throw $rejection);
     }
 
     #[TestDox('A rejected write has its codes at the pointer of the record and the field')]

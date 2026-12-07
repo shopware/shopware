@@ -241,6 +241,12 @@ Payment handlers can identify the subscriptions with it instead of relying on cl
 
 ## API
 
+### Store API cookie groups can omit the YouTube and Vimeo entries
+
+`GET /store-api/cookie-groups` no longer returns the `youtube-video` and `vimeo-video` entries for a sales channel where `core.basicInformation.hideYoutubeVideoCookieEntry` or `core.basicInformation.hideVimeoVideoCookieEntry` is enabled.
+If both are enabled and no extension adds entries, the comfort features group is missing entirely.
+Headless frontends that render the cookie consent from this response should not expect these entries.
+
 ### Payment change of orders with payment-bound promotions
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
@@ -499,7 +505,7 @@ Two new settings in Basic information > Legal and compliance hide the "YouTube v
 Both default to `false`, so existing shops keep both entries.
 Enable them when the matching CMS element is not used, so customers are not asked for consent to unused services.
 The CMS elements are not changed and still ask for consent in their own overlay.
-The entries are removed in `CookieProvider::getCookieGroups()`, so they are also missing in the `/store-api/cookie-groups` response.
+
 ### Manufacturer filter sorting
 
 The Storefront manufacturer filter precomputes lowercase translated names before sorting.

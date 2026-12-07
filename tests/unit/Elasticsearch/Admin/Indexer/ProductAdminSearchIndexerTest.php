@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Admin\Indexer;
 use Doctrine\DBAL\Connection;
 use OpenSearchDSL\Search;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -279,11 +280,15 @@ class ProductAdminSearchIndexerTest extends TestCase
         static::assertSame([$productId, $variantId], $indexer->getUpdatedIds($event));
     }
 
-    public function testGetUpdatedIdsLeavesTheVariantsOfLargeFamiliesToTheQueuedInheritanceUpdate(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('documentFamilyBatchSizes')]
+    public function testGetUpdatedIdsUsesConfiguredDocumentFamilyLimit(int $batchSize, int $variantCount, bool $includeVariants): void
     {
         $productId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 49));
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $variantCount));
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn($variantIds);
@@ -293,7 +298,8 @@ class ProductAdminSearchIndexerTest extends TestCase
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
-            100
+            100,
+            $batchSize
         );
 
         $event = $this->createWrittenEvent([
@@ -310,7 +316,19 @@ class ProductAdminSearchIndexerTest extends TestCase
             ], Context::createDefaultContext()),
         ]);
 
-        static::assertSame([$productId], $indexer->getUpdatedIds($event));
+        static::assertSame($includeVariants ? [$productId, ...$variantIds] : [$productId], $indexer->getUpdatedIds($event));
+    }
+
+    /**
+     * @return \Generator<string, array{positive-int, positive-int, bool}>
+     */
+    public static function documentFamilyBatchSizes(): \Generator
+    {
+        yield 'below configured family limit' => [3, 1, true];
+        yield 'at configured family limit' => [3, 2, false];
+        yield 'legacy family limit' => [50, 49, false];
+        yield 'default includes families larger than the old limit' => [500, 60, true];
+        yield 'at default DAL family limit' => [500, 499, false];
     }
 
     public function testGetUpdatedIdsCountsVariantsWithOwnDocumentsOnceForTheFamilySize(): void

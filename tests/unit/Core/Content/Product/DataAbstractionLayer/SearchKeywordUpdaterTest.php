@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
@@ -283,16 +284,20 @@ class SearchKeywordUpdaterTest extends TestCase
         static::assertNull($child->getParent());
     }
 
-    public function testUpdateReadsRemainingIdsAfterEmptyChunk(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('indexingBatchSizes')]
+    public function testUpdateReadsRemainingIdsAfterEmptyChunk(int $batchSize): void
     {
         $ids = [];
-        for ($i = 0; $i < 501; ++$i) {
+        for ($i = 0; $i <= $batchSize; ++$i) {
             $ids[] = Uuid::randomHex();
         }
-        $product = $this->createProduct($ids[500], null);
+        $product = $this->createProduct($ids[$batchSize], null);
         $repository = StaticEntityRepository::of(ProductCollection::class, [
-            static function (Criteria $criteria) use ($ids): ProductCollection {
-                static::assertSame(\array_slice($ids, 0, 500), $criteria->getIds());
+            static function (Criteria $criteria) use ($ids, $batchSize): ProductCollection {
+                static::assertSame(\array_slice($ids, 0, $batchSize), $criteria->getIds());
 
                 return new ProductCollection();
             },
@@ -305,7 +310,16 @@ class SearchKeywordUpdaterTest extends TestCase
         $analyzer = $this->createMock(ProductSearchKeywordAnalyzerInterface::class);
         $analyzer->expects($this->once())->method('analyze')->with($product)->willReturn(new AnalyzedKeywordCollection());
 
-        $this->createUpdater($repository, analyzer: $analyzer)->update($ids, Context::createDefaultContext());
+        $this->createUpdater($repository, analyzer: $analyzer, indexingBatchSize: $batchSize)->update($ids, Context::createDefaultContext());
+    }
+
+    /**
+     * @return \Generator<string, array{positive-int}>
+     */
+    public static function indexingBatchSizes(): \Generator
+    {
+        yield 'configured read batch' => [2];
+        yield 'default read batch' => [500];
     }
 
     public function testUpdateFiltersTranslationsByLanguageChain(): void
@@ -353,12 +367,14 @@ class SearchKeywordUpdaterTest extends TestCase
     /**
      * @param EntityRepository<ProductCollection> $productRepository
      * @param EntityRepository<LanguageCollection>|null $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     private function createUpdater(
         EntityRepository $productRepository,
         ?Connection $connection = null,
         ?ProductSearchKeywordAnalyzerInterface $analyzer = null,
         ?EntityRepository $languageRepository = null,
+        int $indexingBatchSize = 500,
     ): SearchKeywordUpdater {
         if ($analyzer === null) {
             $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
@@ -372,7 +388,8 @@ class SearchKeywordUpdaterTest extends TestCase
             ]),
             $productRepository,
             $analyzer,
-            new MockClock()
+            new MockClock(),
+            indexingBatchSize: $indexingBatchSize
         );
     }
 

@@ -252,7 +252,7 @@ class CategoryIndexerTest extends TestCase
 
     public static function productBatchCases(): \Generator
     {
-        yield 'default product batch size' => [ProductIndexer::UPDATE_IDS_CHUNK_SIZE, 501, [500, 1]];
+        yield 'default product batch size' => [ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, 501, [500, 1]];
         yield 'custom product batch size' => [250, 501, [250, 250, 1]];
         yield 'previous product batch size' => [50, 51, [50, 1]];
     }

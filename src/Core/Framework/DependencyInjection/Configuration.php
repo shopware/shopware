@@ -937,7 +937,7 @@ class Configuration implements ConfigurationInterface
                     ->defaultValue(125)
                 ->end()
                 ->integerNode('indexing_batch_size')
-                    ->info('Default number of IDs per full DAL indexing message and maximum product or category IDs per message after DAL writes.')
+                    ->info('Default number of IDs per DAL indexing message and entity batch in product and category updaters, also used for Admin OpenSearch document-family expansion.')
                     ->min(1)
                     ->defaultValue(500)
                 ->end()

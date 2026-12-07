@@ -20,11 +20,14 @@ class CheapestPriceUpdater
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
         private readonly AbstractCheapestPriceQuantitySelector $quantitySelector,
-        private readonly EventDispatcherInterface $dispatcher
+        private readonly EventDispatcherInterface $dispatcher,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
@@ -43,7 +46,7 @@ class CheapestPriceUpdater
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
-        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product');
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
 
         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Seo\SeoUrlTemplate;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteConfig;
@@ -28,11 +29,15 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(SeoUrlTemplateIndexingHandler::class)]
 class SeoUrlTemplateIndexingHandlerTest extends TestCase
 {
-    private const BATCH_SIZE = 250;
+    private const BATCH_SIZE = 500;
 
-    public function testProcessesFullBatchAndChainsFollowUpMessage(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('indexingBatchSizes')]
+    public function testProcessesFullBatchAndChainsFollowUpMessage(int $batchSize): void
     {
-        $ids = $this->randomHexIds(self::BATCH_SIZE);
+        $ids = $this->randomHexIds($batchSize);
 
         $definition = static::createStub(EntityDefinition::class);
         $definition->method('isVersionAware')->willReturn(true);
@@ -52,7 +57,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
         $iteratorFactory = $this->createMock(IteratorFactory::class);
         $iteratorFactory->expects($this->once())
             ->method('createIterator')
-            ->with($definition, null, self::BATCH_SIZE, Defaults::LIVE_VERSION)
+            ->with($definition, null, $batchSize, Defaults::LIVE_VERSION)
             ->willReturn($iterator);
 
         $seoUrlUpdater = $this->createMock(SeoUrlUpdater::class);
@@ -70,7 +75,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
                 && $message->offset === ['offset' => 4711]))
             ->willReturn(new Envelope(new \stdClass()));
 
-        $handler = $this->createHandler($seoUrlUpdater, $iteratorFactory, $definitionRegistry, $seoUrlRouteRegistry, $messageBus);
+        $handler = $this->createHandler($seoUrlUpdater, $iteratorFactory, $definitionRegistry, $seoUrlRouteRegistry, $messageBus, indexingBatchSize: $batchSize);
         $handler->__invoke(new SeoUrlTemplateIndexingMessage('frontend.navigation.page', 'category'));
     }
 
@@ -293,7 +298,17 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
     }
 
     /**
+     * @return \Generator<string, array{positive-int}>
+     */
+    public static function indexingBatchSizes(): \Generator
+    {
+        yield 'default entity batch' => [500];
+        yield 'configured entity batch' => [3];
+    }
+
+    /**
      * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
+     * @param positive-int $indexingBatchSize
      */
     private function createHandler(
         SeoUrlUpdater $seoUrlUpdater,
@@ -302,6 +317,7 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
         SeoUrlRouteRegistry $seoUrlRouteRegistry,
         MessageBusInterface $messageBus,
         iterable $entitySeoUrlRoutes = [],
+        int $indexingBatchSize = 500,
     ): SeoUrlTemplateIndexingHandler {
         return new SeoUrlTemplateIndexingHandler(
             $seoUrlUpdater,
@@ -309,7 +325,8 @@ class SeoUrlTemplateIndexingHandlerTest extends TestCase
             $definitionRegistry,
             $seoUrlRouteRegistry,
             $messageBus,
-            $entitySeoUrlRoutes
+            $entitySeoUrlRoutes,
+            $indexingBatchSize
         );
     }
 

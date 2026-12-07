@@ -13,13 +13,14 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('discovery')]
 class CategoryBreadcrumbUpdater
 {
-    private const WRITE_CHUNK_SIZE = 250;
-
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = 500
     ) {
     }
 
@@ -163,7 +164,7 @@ class CategoryBreadcrumbUpdater
             ];
         }
 
-        foreach (array_chunk($rows, self::WRITE_CHUNK_SIZE) as $chunk) {
+        foreach (array_chunk($rows, $this->indexingBatchSize) as $chunk) {
             $this->write($chunk);
         }
     }

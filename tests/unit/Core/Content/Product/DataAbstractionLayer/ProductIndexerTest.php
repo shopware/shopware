@@ -87,7 +87,7 @@ class ProductIndexerTest extends TestCase
 
     public static function writtenProductBatchCases(): \Generator
     {
-        yield 'new default' => [ProductIndexer::UPDATE_IDS_CHUNK_SIZE, 501, [500, 1]];
+        yield 'new default' => [ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, 501, [500, 1]];
         yield 'custom size' => [3, 7, [3, 3, 1]];
         yield 'single ID messages' => [1, 3, [1, 1, 1]];
         yield 'previous default can be restored' => [50, 51, [50, 1]];
@@ -254,7 +254,7 @@ class ProductIndexerTest extends TestCase
     /**
      * @param positive-int $indexingBatchSize
      */
-    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null, int $indexingBatchSize = ProductIndexer::UPDATE_IDS_CHUNK_SIZE, ?MessageBusInterface $messageBus = null): ProductIndexer
+    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null, int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, ?MessageBusInterface $messageBus = null): ProductIndexer
     {
         return new ProductIndexer(
             $iteratorFactory ?? static::createStub(IteratorFactory::class),

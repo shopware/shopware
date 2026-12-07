@@ -15,6 +15,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\AbstractCheapestPriceQuan
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
@@ -53,6 +54,24 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $this->connection = static::createStub(Connection::class);
         $this->connection->method('createQueryBuilder')->willReturn($this->queryBuilder);
+    }
+
+    public function testUpdateUsesConfiguredEntityBatchSize(): void
+    {
+        $rows = [];
+        $price = json_encode([
+            Defaults::CURRENCY => ['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 10, 'linked' => true],
+        ], \JSON_THROW_ON_ERROR);
+        $ids = [Uuid::randomHex(), Uuid::randomHex(), Uuid::randomHex()];
+        foreach ($ids as $id) {
+            $rows[] = $this->createPriceRow($id, $id, 'default', $price);
+        }
+        $writtenPrices = $this->captureWrittenCheapestPrices();
+        $updater = $this->createMockedUpdater($rows, [], indexingBatchSize: 2);
+
+        $updater->update($ids, Context::createDefaultContext());
+
+        static::assertCount(2, $writtenPrices, 'Three product containers must be written in two batches.');
     }
 
     public function testDispatchesProductIndexerEvent(): void
@@ -421,8 +440,9 @@ class CheapestPriceUpdaterTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $dataResults
      * @param array<int, array<string, mixed>> $visibilityResults
+     * @param positive-int $indexingBatchSize
      */
-    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null): CheapestPriceUpdater
+    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null, int $indexingBatchSize = 500): CheapestPriceUpdater
     {
         $result1 = static::createStub(Result::class);
         $result1->method('fetchAllAssociative')->willReturn($dataResults);
@@ -441,7 +461,8 @@ class CheapestPriceUpdaterTest extends TestCase
         return new CheapestPriceUpdater(
             $this->connection,
             $this->quantitySelector,
-            $dispatcher ?? static::createStub(EventDispatcherInterface::class)
+            $dispatcher ?? static::createStub(EventDispatcherInterface::class),
+            $indexingBatchSize
         );
     }
 

@@ -25,10 +25,13 @@ class TreeUpdater
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = 500
     ) {
     }
 
@@ -339,7 +342,7 @@ class TreeUpdater
         /** @var TreeLevelField|null $levelField */
         $levelField = $definition->getFields()->filterInstance(TreeLevelField::class)->first();
 
-        $updateQueue = new MultiUpdateQueryQueue($this->connection, $definition->getEntityName());
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, $definition->getEntityName(), chunkSize: $this->indexingBatchSize);
 
         foreach ($updateIds as $updateId) {
             $entity = $this->updatePath($updateId, $bag);

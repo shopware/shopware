@@ -58,7 +58,7 @@ class CategoryIndexer extends EntityIndexer
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly MessageBusInterface $messageBus,
         private readonly EntityIndexer $productIndexer,
-        private readonly int $indexingBatchSize = ProductIndexer::UPDATE_IDS_CHUNK_SIZE,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 

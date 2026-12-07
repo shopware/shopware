@@ -39,8 +39,6 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('framework')]
 class SearchKeywordUpdater implements ResetInterface
 {
-    private const READ_BATCH_SIZE = 500;
-
     /**
      * @var array<string, array<int, ConfigField>>
      */
@@ -51,6 +49,7 @@ class SearchKeywordUpdater implements ResetInterface
      *
      * @param EntityRepository<LanguageCollection> $languageRepository
      * @param EntityRepository<ProductCollection> $productRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -59,6 +58,7 @@ class SearchKeywordUpdater implements ResetInterface
         private readonly ProductSearchKeywordAnalyzerInterface $analyzer,
         private readonly ClockInterface $clock,
         private readonly bool $searchKeywordIndexingEnabled = true,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 
@@ -124,7 +124,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $this->buildCriteria(array_column($configFields, 'field'), $criteria, $context);
 
-        foreach (array_chunk($ids, self::READ_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $criteria->setIds($chunk);
             $products = $this->productRepository->search($criteria, $context);
             foreach ($products->getEntities() as $product) {
@@ -421,7 +421,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $criteria->addFields(['name']);
 
-        foreach (array_chunk(array_keys($productsByParentId), self::READ_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk(array_keys($productsByParentId), $this->indexingBatchSize) as $chunk) {
             $criteria->setIds($chunk);
             $parentProducts = $this->productRepository->search($criteria, $context);
             foreach ($parentProducts->getEntities() as $parent) {

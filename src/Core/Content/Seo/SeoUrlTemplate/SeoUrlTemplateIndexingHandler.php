@@ -26,13 +26,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class SeoUrlTemplateIndexingHandler
 {
     /**
-     * Number of entity ids processed per message. Keeps the runtime and memory of
-     * a single message bounded for shops with many products or categories.
-     */
-    private const ITERATE_BATCH_SIZE = 250;
-
-    /**
      * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly SeoUrlUpdater $seoUrlUpdater,
@@ -41,6 +36,7 @@ final class SeoUrlTemplateIndexingHandler
         private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
         private readonly MessageBusInterface $messageBus,
         private readonly iterable $entitySeoUrlRoutes,
+        private readonly int $indexingBatchSize = 500,
     ) {
     }
 
@@ -65,7 +61,7 @@ final class SeoUrlTemplateIndexingHandler
         $iterator = $this->iteratorFactory->createIterator(
             $definition,
             $message->offset,
-            self::ITERATE_BATCH_SIZE,
+            $this->indexingBatchSize,
             $definition->isVersionAware() ? Defaults::LIVE_VERSION : null
         );
 
@@ -76,7 +72,7 @@ final class SeoUrlTemplateIndexingHandler
 
         // Dispatched before the update so a permanently failing batch cannot abort the
         // rest of the chain; regeneration is idempotent, so a retry only repeats a pass.
-        if (\count($hexIds) === self::ITERATE_BATCH_SIZE) {
+        if (\count($hexIds) === $this->indexingBatchSize) {
             $this->messageBus->dispatch(
                 new SeoUrlTemplateIndexingMessage(
                     $routeName,

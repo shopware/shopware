@@ -97,6 +97,10 @@ return [
         // DefinitionValidator is @final; optional parameter added with default [], existing callers are unaffected
         preg_quote('ADDED: Parameter toleratedNonStandardForeignKeys was added to Method validate() of class Shopware\Core\Framework\DataAbstractionLayer\DefinitionValidator', '/'),
 
+        // IteratorFactory is @final, so subclass signature compatibility is not part of its public contract.
+        // Existing integer arguments remain valid; omitted limits intentionally use the configured batch size.
+        preg_quote('CHANGED: Default parameter value for parameter $limit of Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory#createIterator() changed from 50 to NULL', '/'),
+
         // DocumentType translations were incorrectly typed as product translations
         preg_quote('CHANGED: Type of property Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity#$translations changed from Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection|null', '/'),
         preg_quote('CHANGED: The return type of Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity#getTranslations() changed from Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection|null', '/'),

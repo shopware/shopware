@@ -139,12 +139,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CategoryBreadcrumbUpdater::class)
         ->args([
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(TreeUpdater::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(CategoryBreadcrumbBuilder::class)

@@ -36,19 +36,19 @@ use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
 #[Package('inventory')]
 final class ProductAdminSearchIndexer extends AbstractAdminIndexer
 {
-    private const DOCUMENT_UPDATE_FAMILY_LIMIT = 50;
-
     /**
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
+     * @param positive-int $dalIndexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
         private readonly IteratorFactory $factory,
         private readonly EntityRepository $repository,
         private readonly ElasticsearchFieldBuilder $fieldBuilder,
-        private readonly int $indexingBatchSize
+        private readonly int $indexingBatchSize,
+        private readonly int $dalIndexingBatchSize = 500
     ) {
     }
 
@@ -566,14 +566,14 @@ SQL,
         }
 
         $variantIds = $this->connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . self::DOCUMENT_UPDATE_FAMILY_LIMIT,
+            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . $this->dalIndexingBatchSize,
             ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
         $variantIds = array_values(array_filter($variantIds, '\is_string'));
 
         $familyIds = array_values(array_unique([...$productIds, ...$variantIds]));
-        if (\count($familyIds) >= self::DOCUMENT_UPDATE_FAMILY_LIMIT) {
+        if (\count($familyIds) >= $this->dalIndexingBatchSize) {
             return $productIds;
         }
 

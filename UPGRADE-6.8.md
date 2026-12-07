@@ -91,6 +91,12 @@ The `@experimental` annotations on the v2 surface were removed. The classes list
 
 The shared document classes moved into `Shopware\Core\Checkout\DocumentV2` with 6.7.16.0 (see "Shared document classes moved to `DocumentV2`" in `UPGRADE-6.7.md`). Their previous class names and service IDs remained available as aliases throughout 6.8 and were removed with 6.9.
 
+## Product indexing batch-size constant removed
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` was removed.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` for the configured batch size.
+The deprecated constant retained the legacy value of 50 throughout 6.7.
+
 ## State machine actions enforce a single destination per source state
 
 A state machine action now maps to exactly one destination state per source state:

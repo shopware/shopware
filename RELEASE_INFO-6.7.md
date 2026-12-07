@@ -155,8 +155,14 @@ shopware:
 
 The setting applies to synchronous and queued DAL indexing.
 Larger messages can require more memory and make individual synchronous writes take longer.
+Product and category updaters also use this setting for entity read and write batches, including search keywords, variant listings, category trees, breadcrumbs, ratings, cheapest prices, product-stream mappings and SEO URL generation.
+SEO-template regeneration messages use the same setting, and product-stream search pages remain capped by the OpenSearch result window and their existing safety limit.
+Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
 Calls to `IteratorFactory::createIterator()` that omit the limit also use this setting; pass an explicit limit when the caller needs its own size.
-Elasticsearch and OpenSearch retain their separate indexing settings.
+Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` is deprecated and retains its previous value of 50 until removal in 6.8.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` when the configured value is needed.
 
 ### Environment-specific bundle and plugin configuration
 

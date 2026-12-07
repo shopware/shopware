@@ -48,7 +48,11 @@ class ProductIndexer extends EntityIndexer
      * @deprecated tag:v6.8.0 - Will be removed, as product states are deprecated.
      */
     final public const STATES_UPDATER = 'product.states';
-    final public const UPDATE_IDS_CHUNK_SIZE = 500;
+    /**
+     * @deprecated tag:v6.8.0 - Use DEFAULT_INDEXING_BATCH_SIZE for the default or shopware.dal.indexing_batch_size for the configured batch size.
+     */
+    final public const UPDATE_IDS_CHUNK_SIZE = 50;
+    final public const DEFAULT_INDEXING_BATCH_SIZE = 500;
 
     /**
      * @internal
@@ -74,7 +78,7 @@ class ProductIndexer extends EntityIndexer
         private readonly MessageBusInterface $messageBus,
         private readonly ?StatesUpdater $statesUpdater,
         private readonly ClockInterface $clock,
-        private readonly int $indexingBatchSize = self::UPDATE_IDS_CHUNK_SIZE
+        private readonly int $indexingBatchSize = self::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 

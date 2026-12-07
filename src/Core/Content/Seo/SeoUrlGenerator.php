@@ -46,6 +46,8 @@ class SeoUrlGenerator
 
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $definitionRegistry,
@@ -54,6 +56,7 @@ class SeoUrlGenerator
         private readonly Environment $twig,
         TwigVariableParserFactory $parserFactory,
         private readonly LoggerInterface $logger,
+        private readonly int $indexingBatchSize = 500,
     ) {
         $this->twigVariableParser = $parserFactory->getParser($twig);
     }
@@ -93,7 +96,7 @@ class SeoUrlGenerator
             $route->prepareCriteria($criteria, $salesChannel);
 
             $templateName = $this->getTemplateName($template);
-            $criteria->setLimit(50);
+            $criteria->setLimit($this->indexingBatchSize);
             // A route's sort order or offset applies to the whole result set, across ID batches.
             if ($criteria->getSorting() !== [] || $criteria->getOffset() > 0) {
                 $iterator = $context->enableInheritance(static fn (Context $context): RepositoryIterator => new RepositoryIterator($repository, $context, $criteria));
@@ -104,7 +107,7 @@ class SeoUrlGenerator
                 return;
             }
 
-            foreach (array_chunk(array_unique($criteria->getIds(), \SORT_REGULAR), 50) as $chunk) {
+            foreach (array_chunk(array_unique($criteria->getIds(), \SORT_REGULAR), $this->indexingBatchSize) as $chunk) {
                 $criteria->setIds($chunk);
                 $searchResult = $context->enableInheritance(
                     static fn (Context $context): EntitySearchResult => $repository->search($criteria, $context)

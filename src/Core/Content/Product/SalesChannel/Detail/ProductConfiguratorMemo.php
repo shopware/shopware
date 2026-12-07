@@ -23,32 +23,16 @@ class ProductConfiguratorMemo implements ResetInterface
             return null;
         }
 
-        return $this->copy($this->loaded[$key]);
+        return clone $this->loaded[$key];
     }
 
     public function set(string $key, PropertyGroupCollection $groups): void
     {
-        $this->loaded = [$key => $this->copy($groups)];
+        $this->loaded = [$key => clone $groups];
     }
 
     public function reset(): void
     {
         $this->loaded = [];
-    }
-
-    private function copy(PropertyGroupCollection $groups): PropertyGroupCollection
-    {
-        $copy = clone $groups;
-
-        foreach ($copy as $group) {
-            foreach ($group->getOptions() ?? [] as $option) {
-                $setting = $option->getConfiguratorSetting();
-                if ($setting !== null) {
-                    $option->setConfiguratorSetting(clone $setting);
-                }
-            }
-        }
-
-        return $copy;
     }
 }

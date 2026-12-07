@@ -13,9 +13,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Log\Package;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('inventory')]
 class PropertyGroupOptionEntity extends Entity
 {
@@ -50,6 +47,15 @@ class PropertyGroupOptionEntity extends Entity
      * @internal
      */
     private ?ProductConfiguratorSettingEntity $configuratorSetting = null;
+
+    public function __clone()
+    {
+        parent::__clone();
+
+        if ($this->configuratorSetting !== null) {
+            $this->configuratorSetting = clone $this->configuratorSetting;
+        }
+    }
 
     public function getGroupId(): string
     {

@@ -8,8 +8,17 @@
     hidden = false,
 %}
 
+{% set booleanFilterCVA = cva({
+    base: 'sw-boolean-filter sw-filter',
+    variants: {
+        hidden: {
+            true: 'is--hidden',
+        },
+    },
+}) %}
+
 {% set attributeDefaults = {
-    class: 'sw-boolean-filter sw-filter' ~ (hidden ? ' is--hidden' : ''),
+    class: booleanFilterCVA.apply({ hidden }),
     'data-component': 'Sw:Filter:Type:BooleanFilter',
 } %}
 

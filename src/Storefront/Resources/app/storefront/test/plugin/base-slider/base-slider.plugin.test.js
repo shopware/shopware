@@ -81,6 +81,34 @@ describe('BaseSliderPlugin tests', () => {
         expect(typeof baseSliderPlugin).toBe('object');
     });
 
+    describe('CMS slider settings', () => {
+        const originalMatchMedia = window.matchMedia;
+
+        afterEach(() => {
+            window.matchMedia = originalMatchMedia;
+        });
+
+        test.each([
+            { reducedMotion: true, autoplay: true, expected: { speed: 0, autoplay: false, ariaLive: true } },
+            { reducedMotion: false, autoplay: true, expected: { speed: 500, autoplay: true, ariaLive: false } },
+            { reducedMotion: true, autoplay: false, expected: { speed: 0, autoplay: false, ariaLive: false } },
+        ])('resolves viewport settings with reduced motion $reducedMotion and autoplay $autoplay', ({ reducedMotion, autoplay, expected }) => {
+            window.matchMedia = jest.fn(() => ({ matches: reducedMotion }));
+            baseSliderPlugin.options.slider = {
+                speed: 300,
+                autoplay: false,
+                ariaLive: true,
+                responsive: { 1200: { speed: 500, autoplay, ariaLive: false } },
+            };
+
+            baseSliderPlugin._getSettings('xl');
+
+            expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+            expect(baseSliderPlugin._sliderSettings).toMatchObject(expected);
+            expect(baseSliderPlugin.options.slider.responsive[1200]).toEqual({ speed: 500, autoplay, ariaLive: false });
+        });
+    });
+
     test('_initSlider should be call when slider init', () => {
         const spyInitSlider = jest.spyOn(baseSliderPlugin, '_initSlider');
 

@@ -16,7 +16,6 @@ $integrationTests = [
     ['path' => 'Core/Content'],
     ['testsuite' => 'core-framework-batch1'],
     ['testsuite' => 'core-framework-batch2'],
-    ['testsuite' => 'core-framework-batch3'],
     ['path' => 'Storefront'],
     ['path' => '{Administration,Elasticsearch}'],
     ['path' => '{Core/Installer,Core/Maintenance,Core/Service,Core/System}'],

@@ -1159,6 +1159,16 @@ The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()
 
 The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler::getNextExecutionTime()` method was not used anymore and was removed.
 
+## OpenAPI builders are internal and `zircote/swagger-php` was removed
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` are internal.
+They no longer return `zircote/swagger-php` annotation objects, and `DeactivateValidationAnalysis` was removed without replacement.
+Do not call, extend or decorate the builders.
+Contribute API schema through the bundle schema JSON files under `Resources/Schema/`, which did not change.
+
+The `zircote/swagger-php` package was removed from the Shopware dependencies.
+Extensions that used it through the Shopware installation must require the package in their own `composer.json`.
+
 ## SnippetValidator becomes internal
 
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.

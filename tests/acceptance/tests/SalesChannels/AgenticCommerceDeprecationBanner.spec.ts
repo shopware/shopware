@@ -26,7 +26,7 @@ test(
             '@AgenticCommerce',
         ],
     },
-    async ({ ShopAdmin, TestDataService, page }) => {
+    async ({ ShopAdmin, TestDataService, InstanceMeta, page }) => {
         // Create an Agentic Commerce sales channel
         const sc = TestDataService.defaultSalesChannel as unknown as {
             paymentMethodId: string;
@@ -69,7 +69,10 @@ test(
 
         const deprecationBanner = page.locator('.sw-sales-channel-detail__agentic-commerce-deprecation-banner');
 
-        if (!pluginInstalled) {
+        // The banner is removed with 6.8, Agentic Commerce moves to the SwagAgenticCommerce extension.
+        const bannerExpected = !pluginInstalled && !InstanceMeta.features['V6_8_0_0'];
+
+        if (bannerExpected) {
             await test.step('deprecation banner is visible', async () => {
                 await ShopAdmin.expects(deprecationBanner).toBeVisible();
             });
@@ -103,7 +106,7 @@ test(
                 }
             });
         } else {
-            await test.step('banner is hidden when plugin is installed', async () => {
+            await test.step('banner is hidden when the plugin is installed or the 6.8 flag is active', async () => {
                 await ShopAdmin.expects(deprecationBanner).not.toBeVisible();
             });
         }

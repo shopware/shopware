@@ -15,7 +15,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * The lock is taken before anything else is read: under REPEATABLE READ the transaction's snapshot starts at its
  * first plain read, which then already sees the write of the transaction this one waited for. That holds only when
  * `run()` opens the outermost transaction: nested in one that has already read, the lock still serializes writers,
- * but the plain reads see the outer snapshot. Its callers are Admin API actions, which open no transaction.
+ * but the plain reads see the outer snapshot. No caller may therefore call it inside a transaction of its own.
  *
  * @internal
  *

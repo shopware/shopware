@@ -104,6 +104,8 @@ jobs:
     runs-on: ubuntu-24.04
     needs: acceptance
     if: ${{ !cancelled() && inputs.profile == 'nightly' }}
+    # A lost Slack report shows as a failed job, but it must not turn a nightly red whose shards are green.
+    continue-on-error: true
     permissions:
       actions: read
     steps:

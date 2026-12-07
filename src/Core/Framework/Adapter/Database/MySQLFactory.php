@@ -143,44 +143,46 @@ class MySQLFactory
     private static function addReplicaParameters(array $parameters): array
     {
         $replicaUrl = (string) EnvironmentHelper::getVariable('DATABASE_REPLICA_0_URL');
-        if ($replicaUrl !== '') {
-            if (!isset($parameters['wrapperClass'])) {
-                $parameters['wrapperClass'] = PrimaryReadReplicaConnection::class;
-            }
-
-            // Keep the replica connection distinct from the primary one, so
-            // ReplicaConnectionResetter can switch back to the replica between
-            // requests. Without this option DBAL aliases the replica to the
-            // primary once the primary was used, which pins long running
-            // workers to the primary for their whole lifetime.
-            // See https://symfony.com/doc/current/doctrine/dbal.html#using-primary-replica-connections-read-replicas
-            if (!\array_key_exists('keepReplica', $parameters)) {
-                $parameters['keepReplica'] = true;
-            } else {
-                $parameters['keepReplica'] = (bool) self::castValue($parameters['keepReplica']);
-            }
-
-            $parameters['primary'] = $parameters;
-            unset($parameters['primary']['wrapperClass'], $parameters['primary']['primary'], $parameters['primary']['replica'], $parameters['primary']['keepReplica'], $parameters['primary']['sid']);
-
-            $replicas = [];
-            $dsnParser = new DsnParser(['mysql' => 'pdo_mysql']);
-
-            $i = 0;
-            do {
-                $replicaParams = self::parseDsn($dsnParser, $replicaUrl);
-                unset($replicaParams['primary'], $replicaParams['replica'], $replicaParams['keepReplica'], $replicaParams['sid']);
-
-                $replicaParams['charset'] ??= $parameters['charset'];
-                $replicaParams['driverOptions'] = $parameters['driverOptions'] + ($replicaParams['driverOptions'] ?? []);
-                $replicas[] = $replicaParams;
-
-                ++$i;
-                $replicaUrl = (string) EnvironmentHelper::getVariable('DATABASE_REPLICA_' . $i . '_URL');
-            } while ($replicaUrl !== '');
-
-            $parameters['replica'] = $replicas;
+        if ($replicaUrl === '') {
+            return $parameters;
         }
+
+        if (!isset($parameters['wrapperClass'])) {
+            $parameters['wrapperClass'] = PrimaryReadReplicaConnection::class;
+        }
+
+        // Keep the replica connection distinct from the primary one, so
+        // ReplicaConnectionResetter can switch back to the replica between
+        // requests. Without this option DBAL aliases the replica to the
+        // primary once the primary was used, which pins long running
+        // workers to the primary for their whole lifetime.
+        // See https://symfony.com/doc/current/doctrine/dbal.html#using-primary-replica-connections-read-replicas
+        if (!\array_key_exists('keepReplica', $parameters)) {
+            $parameters['keepReplica'] = true;
+        } else {
+            $parameters['keepReplica'] = (bool) self::castValue($parameters['keepReplica']);
+        }
+
+        $parameters['primary'] = $parameters;
+        unset($parameters['primary']['wrapperClass'], $parameters['primary']['primary'], $parameters['primary']['replica'], $parameters['primary']['keepReplica'], $parameters['primary']['sid']);
+
+        $replicas = [];
+        $dsnParser = new DsnParser(['mysql' => 'pdo_mysql']);
+
+        $i = 0;
+        do {
+            $replicaParams = self::parseDsn($dsnParser, $replicaUrl);
+            unset($replicaParams['primary'], $replicaParams['replica'], $replicaParams['keepReplica'], $replicaParams['sid']);
+
+            $replicaParams['charset'] ??= $parameters['charset'];
+            $replicaParams['driverOptions'] = $parameters['driverOptions'] + ($replicaParams['driverOptions'] ?? []);
+            $replicas[] = $replicaParams;
+
+            ++$i;
+            $replicaUrl = (string) EnvironmentHelper::getVariable('DATABASE_REPLICA_' . $i . '_URL');
+        } while ($replicaUrl !== '');
+
+        $parameters['replica'] = $replicas;
 
         return $parameters;
     }

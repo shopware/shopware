@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -116,13 +117,20 @@ class SchemaBuilderTest extends TestCase
         static::assertFalse($table->hasColumn('runtime'));
         static::assertFalse($table->hasColumn('translated'));
 
-        static::assertSame('utf8mb4', $table->getOption('charset'));
-        static::assertSame('utf8mb4_unicode_ci', $table->getOption('collate'));
-
         $pks = $table->getPrimaryKeyConstraint()->getColumnNames();
         static::assertCount(1, $pks);
         $firstPk = $pks[0];
         static::assertSame('id', $firstPk->toString());
+    }
+
+    public function testCreateTableSqlUsesShopwareCollation(): void
+    {
+        $definition = $this->registry->get(TestEntityWithSkippedFieldsDefinition::class);
+        $table = (new SchemaBuilder())->buildSchemaOfDefinition($definition);
+
+        $sql = (new MySQLPlatform())->getCreateTableSQL($table)[0];
+
+        static::assertStringContainsString('DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci`', $sql);
     }
 
     public function testDifferentFieldTypes(): void

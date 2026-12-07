@@ -58,6 +58,7 @@ The shipped customer and order mail templates, the mail recipient names, the Sto
 ### Doctrine DBAL 4.6
 
 Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
+`dal:migration:create` now explicitly sets the `utf8mb4_unicode_ci` collation when generating a new table.
 Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
 See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
 

@@ -171,7 +171,7 @@ class SchemaBuilder
     {
         $table = Table::editor()
             ->setUnquotedName($definition->getEntityName())
-            ->setOptions(['charset' => 'utf8mb4', 'collate' => 'utf8mb4_unicode_ci']);
+            ->setOptions(['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci']);
 
         foreach ($definition->getFields() as $field) {
             if ($field->isAny([Runtime::class, Projected::class])) {

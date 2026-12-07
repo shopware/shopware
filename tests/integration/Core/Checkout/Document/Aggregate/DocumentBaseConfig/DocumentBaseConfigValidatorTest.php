@@ -105,8 +105,10 @@ class DocumentBaseConfigValidatorTest extends TestCase
         $config = $this->salesChannelConfig('delivery_note', ['pdf' => '_pdf']);
         $this->documentBaseConfigRepository->create([$config], $this->context);
 
-        try {
-            static::getContainer()->get(SyncService::class)->sync([
+        // Codes only: the pointers name one of the two operations, which is not what this test is about.
+        WriteViolations::assertRejected(
+            [DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX, DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX],
+            fn () => static::getContainer()->get(SyncService::class)->sync([
                 new SyncOperation('infixes', 'document_base_config', SyncOperation::ACTION_UPSERT, [[
                     'id' => $config['id'],
                     'filenameInfixes' => ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same'],
@@ -115,11 +117,8 @@ class DocumentBaseConfigValidatorTest extends TestCase
                     'id' => $config['id'],
                     'documentTypeId' => $this->documentTypeId('invoice'),
                 ]]),
-            ], $this->context, new SyncBehavior());
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertNotSame([], $this->duplicateInfixPaths($exception));
-        }
+            ], $this->context, new SyncBehavior())
+        );
     }
 
     public function testRejectsGlobalInfixThatCollidesWithAnAssignedSalesChannelOverride(): void

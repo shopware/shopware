@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Loader\ClosureLoader;
@@ -101,6 +102,7 @@ class TrustedOriginUrlGeneratorTest extends TestCase
         static::assertSame('https://shop.example.com/admin', TrustedOriginUrlGenerator::generateAdministrationUrl($router));
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testAdministrationUrlUsesConfiguredPathName(): void
     {
         $this->setEnvVars([
@@ -110,6 +112,16 @@ class TrustedOriginUrlGeneratorTest extends TestCase
 
         static::assertSame(
             'https://shop.example.com/backoffice',
+            TrustedOriginUrlGenerator::generateAdministrationUrl(static::createStub(RouterInterface::class))
+        );
+    }
+
+    public function testAdministrationUrlUsesDefaultPathWithMajorFlagActive(): void
+    {
+        $this->setEnvVars(['SHOPWARE_ADMINISTRATION_PATH_NAME' => 'backoffice']);
+
+        static::assertSame(
+            'https://shop.example.com/admin',
             TrustedOriginUrlGenerator::generateAdministrationUrl(static::createStub(RouterInterface::class))
         );
     }

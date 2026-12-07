@@ -19,6 +19,7 @@ use Shopware\Core\Content\Cms\CmsPageDefinition;
 use Shopware\Core\Content\LandingPage\Event\LandingPageIndexerEvent;
 use Shopware\Core\Content\LandingPage\SalesChannel\LandingPageRoute;
 use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
+use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\SalesChannel\MediaRoute;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsDefinition;
@@ -380,39 +381,22 @@ class CacheInvalidationSubscriber
         $this->cacheInvalidator->invalidate($logs);
     }
 
+    public function onMediaWritten(EntityWrittenContainerEvent $event): void
+    {
+        /** @var list<string> $mediaIds */
+        $mediaIds = $event->getPrimaryKeys(MediaDefinition::ENTITY_NAME);
+        $this->invalidateMediaIds($mediaIds);
+    }
+
     /**
-     * @codeCoverageIgnore
-     *
-     * @see \Shopware\Tests\Integration\Core\Framework\Adapter\Cache\MediaCacheInvalidationTest
+     * @deprecated tag:v6.8.0 - Cache invalidation is handled automatically on DAL media writes.
      */
     public function invalidateMedia(MediaIndexerEvent $event): void
     {
-        $mediaIds = $event->getIds();
-        if ($mediaIds === []) {
-            return;
-        }
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Cache invalidation is handled automatically on DAL media writes.');
 
-        $pending = [];
-        foreach ($this->getMediaProductBatches($mediaIds) as $ids) {
-            foreach ($ids as $id) {
-                $pending[Uuid::fromBytesToHex($id)] = true;
-                if (\count($pending) === $this->mediaBatchSize) {
-                    $this->cacheInvalidator->invalidate($this->getMediaProductTags(array_keys($pending)));
-                    $pending = [];
-                }
-            }
-        }
-
-        $tags = [
-            ...$this->getMediaProductTags(array_keys($pending)),
-            ...$this->getMediaUsageTags($mediaIds),
-        ];
-        if (Feature::isActive('CACHE_REWORK')) {
-            $tags = array_merge($tags, array_map(MediaRoute::buildName(...), $mediaIds));
-        }
-        if ($tags !== []) {
-            $this->cacheInvalidator->invalidate($tags);
-        }
+        $mediaIds = Feature::silent('v6.8.0.0', static fn () => $event->getIds());
+        $this->invalidateMediaIds($mediaIds);
     }
 
     public function invalidateContext(EntityWrittenContainerEvent $event): void
@@ -511,6 +495,40 @@ class CacheInvalidationSubscriber
         $this->cacheInvalidator->invalidate(
             array_map(EntityCacheKeyGenerator::buildStreamTag(...), $ids)
         );
+    }
+
+    /**
+     * @param array<string> $mediaIds
+     */
+    private function invalidateMediaIds(array $mediaIds): void
+    {
+        if ($mediaIds === []) {
+            return;
+        }
+
+        $mediaIds = array_values(array_unique($mediaIds));
+
+        $pending = [];
+        foreach ($this->getMediaProductBatches($mediaIds) as $ids) {
+            foreach ($ids as $id) {
+                $pending[Uuid::fromBytesToHex($id)] = true;
+                if (\count($pending) === $this->mediaBatchSize) {
+                    $this->cacheInvalidator->invalidate($this->getMediaProductTags(array_keys($pending)));
+                    $pending = [];
+                }
+            }
+        }
+
+        $tags = [
+            ...$this->getMediaProductTags(array_keys($pending)),
+            ...$this->getMediaUsageTags($mediaIds),
+        ];
+        if (Feature::isActive('CACHE_REWORK')) {
+            $tags = array_merge($tags, array_map(MediaRoute::buildName(...), $mediaIds));
+        }
+        if ($tags !== []) {
+            $this->cacheInvalidator->invalidate($tags);
+        }
     }
 
     /**

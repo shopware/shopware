@@ -27,9 +27,9 @@ export default {
         const data = {
             products: null,
             currencies: [],
-            sortBy: 'createdAt',
+            sortBy: 'autoIncrement',
             sortDirection: 'DESC',
-            naturalSorting: true,
+            naturalSorting: false,
             isLoading: false,
             isBulkLoading: false,
             total: 0,
@@ -113,7 +113,7 @@ export default {
             productCriteria.setTerm(this.term);
             productCriteria.addSorting(sorting);
 
-            if (!productCriteria.sortings.some((existing) => existing.field === 'id')) {
+            if (!productCriteria.sortings.some((existing) => ['id', 'autoIncrement'].includes(existing.field))) {
                 productCriteria.addSorting(Criteria.sort('id'));
             }
 
@@ -336,7 +336,12 @@ export default {
             }
 
             // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria);
+            const variantCriteria = cloneDeep(criteria).setPage(1);
+            variantCriteria.resetSorting();
+            variantCriteria.associations = [];
+            variantCriteria.setTotalCountMode(0);
+            variantCriteria.addFields('parentId');
+            variantCriteria.addIncludes({ product: ['id', 'parentId'] });
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
@@ -360,11 +365,7 @@ export default {
                         inheritance: true,
                     });
                     if (variants.length > 0) {
-                        const parentIds = [];
-
-                        variants.forEach((variant) => {
-                            parentIds.push(variant.parentId);
-                        });
+                        const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];
 
                         criteria.addQuery(Criteria.equalsAny('id', parentIds), searchRankingPoint.HIGH_SEARCH_RANKING);
                     }
@@ -472,7 +473,7 @@ export default {
                 },
                 {
                     property: 'productNumber',
-                    naturalSorting: this.naturalSorting,
+                    naturalSorting: true,
                     label: this.$t('sw-product.list.columnProductNumber'),
                     align: 'right',
                     allowResize: true,

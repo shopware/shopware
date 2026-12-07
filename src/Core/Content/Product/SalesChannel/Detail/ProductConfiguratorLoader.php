@@ -51,6 +51,10 @@ class ProductConfiguratorLoader
             $context->getRuleIds(),
             $context->getLanguageIdChain(),
             $context->getVersionId(),
+            $context->getCustomerId(),
+            $context->getShippingLocation()->getCountry()->getId(),
+            $context->getShippingLocation()->getState()?->getId(),
+            $context->getShippingLocation()->getAddress()?->getId(),
         ]);
 
         $loaded = $this->memo->get($key);

@@ -5,6 +5,9 @@ namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Detail;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Delivery\Struct\ShippingLocation;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductConfiguratorSetting\ProductConfiguratorSettingEntity;
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingConfig;
@@ -20,6 +23,8 @@ use Shopware\Core\Content\Property\PropertyGroupEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
+use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -43,6 +48,10 @@ class ProductConfiguratorLoaderTest extends TestCase
     private const LANGUAGE_ID = '019c040bf56271d8b812ed5d5ac305b1';
     private const VERSION_ID = '019c040bf56271d8b812ed5d5bd416c2';
     private const OTHER_SALES_CHANNEL_ID = '019c040bf56271d8b812ed5d5ce527d3';
+    private const CUSTOMER_ID = '019c040bf56271d8b812ed5d5df638e4';
+    private const COUNTRY_ID = '019c040bf56271d8b812ed5d5e0749f5';
+    private const COUNTRY_STATE_ID = '019c040bf56271d8b812ed5d5f185a06';
+    private const ADDRESS_ID = '019c040bf56271d8b812ed5d60296b17';
 
     public function testLoadReadsTheConfiguratorOnceForTheSameProductAndContext(): void
     {
@@ -193,6 +202,32 @@ class ProductConfiguratorLoaderTest extends TestCase
         yield 'the context switched to another version' => [
             static function (SalesChannelContext $context): void {
                 $context->getContext()->assign(['versionId' => self::VERSION_ID]);
+            },
+        ];
+
+        yield 'another customer logged in' => [
+            static function (SalesChannelContext $context): void {
+                $customer = new CustomerEntity();
+                $customer->setId(self::CUSTOMER_ID);
+                $context->assign(['customer' => $customer]);
+            },
+        ];
+
+        yield 'the shipping location moved to another country' => [
+            static function (SalesChannelContext $context): void {
+                $context->assign(['shippingLocation' => self::buildShippingLocation(self::COUNTRY_ID, Generator::COUNTRY_STATE, Generator::CUSTOMER_ADDRESS)]);
+            },
+        ];
+
+        yield 'the shipping location moved to another state' => [
+            static function (SalesChannelContext $context): void {
+                $context->assign(['shippingLocation' => self::buildShippingLocation(Generator::COUNTRY, self::COUNTRY_STATE_ID, Generator::CUSTOMER_ADDRESS)]);
+            },
+        ];
+
+        yield 'the shipping location moved to another address' => [
+            static function (SalesChannelContext $context): void {
+                $context->assign(['shippingLocation' => self::buildShippingLocation(Generator::COUNTRY, Generator::COUNTRY_STATE, self::ADDRESS_ID)]);
             },
         ];
     }
@@ -649,6 +684,22 @@ class ProductConfiguratorLoaderTest extends TestCase
         ))->loadFromCombinations($product, new AvailableCombinationResult(), Generator::generateSalesChannelContext());
 
         static::assertCount(0, $groups);
+    }
+
+    private static function buildShippingLocation(string $countryId, string $countryStateId, string $addressId): ShippingLocation
+    {
+        $country = new CountryEntity();
+        $country->setId($countryId);
+
+        $countryState = new CountryStateEntity();
+        $countryState->setId($countryStateId);
+
+        $address = new CustomerAddressEntity();
+        $address->setId($addressId);
+        $address->setCountry($country);
+        $address->setCountryState($countryState);
+
+        return ShippingLocation::createFromAddress($address);
     }
 
     private function buildRedVariant(): SalesChannelProductEntity

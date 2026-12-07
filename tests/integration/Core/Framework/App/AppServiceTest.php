@@ -12,6 +12,7 @@ use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -53,7 +54,8 @@ class AppServiceTest extends TestCase
         $this->appService = new AppService(
             new AppLifecycleIterator(
                 $this->appRepository,
-                $this->getAppLoader(__DIR__ . '/Manifest/_fixtures/test')
+                $this->getAppLoader(__DIR__ . '/Manifest/_fixtures/test'),
+                static::getContainer()->get(AppSecretStore::class),
             ),
             static::getContainer()->get(AppLifecycle::class)
         );
@@ -245,7 +247,8 @@ class AppServiceTest extends TestCase
         $appService = new AppService(
             new AppLifecycleIterator(
                 $this->appRepository,
-                $this->getAppLoader(__DIR__ . '/Manifest/_fixtures')
+                $this->getAppLoader(__DIR__ . '/Manifest/_fixtures'),
+                static::getContainer()->get(AppSecretStore::class),
             ),
             static::getContainer()->get(AppLifecycle::class)
         );
@@ -276,7 +279,8 @@ class AppServiceTest extends TestCase
         $appService = new AppService(
             new AppLifecycleIterator(
                 $this->appRepository,
-                $this->getAppLoader($appDir)
+                $this->getAppLoader($appDir),
+                static::getContainer()->get(AppSecretStore::class),
             ),
             static::getContainer()->get(AppLifecycle::class)
         );

@@ -26,7 +26,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 #[Package('checkout')]
 class LineItemFixtures
 {
-    public static function absolute(float $price, ?string $id = null): LineItem
+    public function absolute(float $price, ?string $id = null): LineItem
     {
         $item = new LineItem($id ?? Uuid::randomHex(), LineItem::DISCOUNT_LINE_ITEM);
         $item->setPriceDefinition(new CurrencyPriceDefinition(new PriceCollection([
@@ -37,7 +37,7 @@ class LineItemFixtures
         return $item;
     }
 
-    public static function percentage(int $percentage, ?string $id = null): LineItem
+    public function percentage(int $percentage, ?string $id = null): LineItem
     {
         $item = new LineItem($id ?? Uuid::randomHex(), LineItem::DISCOUNT_LINE_ITEM);
         $item->setPriceDefinition(new PercentagePriceDefinition($percentage));
@@ -49,7 +49,7 @@ class LineItemFixtures
     /**
      * @param array<LineItem> $items
      */
-    public static function container(array $items = []): LineItem
+    public function container(array $items = []): LineItem
     {
         $item = new LineItem(Uuid::randomHex(), LineItem::CONTAINER_LINE_ITEM);
         $item->setChildren(new LineItemCollection($items));
@@ -59,7 +59,7 @@ class LineItemFixtures
         return $item;
     }
 
-    public static function quantity(float $price, TaxRuleCollection $taxes, bool $good = true, int $quantity = 1): LineItem
+    public function quantity(float $price, TaxRuleCollection $taxes, bool $good = true, int $quantity = 1): LineItem
     {
         $item = new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE, null, $quantity);
         $item->setPriceDefinition(new QuantityPriceDefinition($price, $taxes, $quantity));
@@ -68,7 +68,7 @@ class LineItemFixtures
         return $item;
     }
 
-    public static function calculated(float $price, TaxRuleCollection $taxes, SalesChannelContext $context, bool $good = true, int $quantity = 1): LineItem
+    public function calculated(float $price, TaxRuleCollection $taxes, SalesChannelContext $context, bool $good = true, int $quantity = 1): LineItem
     {
         $definition = new QuantityPriceDefinition($price, $taxes, $quantity);
 

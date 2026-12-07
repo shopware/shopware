@@ -75,68 +75,70 @@ class ContainerCartProcessorTest extends TestCase
 
     public static function calculationProvider(): \Generator
     {
+        $fixtures = new LineItemFixtures();
+
         yield 'Test empty container will be removed' => [
-            LineItemFixtures::container(),
+            $fixtures->container(),
             null,
         ];
 
         yield 'Test container with one quantity price definition' => [
-            LineItemFixtures::container([
-                LineItemFixtures::quantity(20, new HighTaxes()),
+            $fixtures->container([
+                $fixtures->quantity(20, new HighTaxes()),
             ]),
             new CalculatedPrice(20, 20, new CalculatedTaxes([19 => 3.19]), new HighTaxes()),
         ];
 
         yield 'Test percentage discount for one item' => [
-            LineItemFixtures::container([
-                LineItemFixtures::quantity(20, new HighTaxes()),
-                LineItemFixtures::percentage(-10),
+            $fixtures->container([
+                $fixtures->quantity(20, new HighTaxes()),
+                $fixtures->percentage(-10),
             ]),
             new CalculatedPrice(18, 18, new CalculatedTaxes([19 => 2.87]), new HighTaxes()),
         ];
 
         yield 'Test absolute discount for one item' => [
-            LineItemFixtures::container([
-                LineItemFixtures::quantity(20, new HighTaxes()),
-                LineItemFixtures::absolute(-10),
+            $fixtures->container([
+                $fixtures->quantity(20, new HighTaxes()),
+                $fixtures->absolute(-10),
             ]),
             new CalculatedPrice(10, 10, new CalculatedTaxes([19 => 1.59]), new HighTaxes()),
         ];
 
         yield 'Test discount calculation for two items' => [
-            LineItemFixtures::container([
-                LineItemFixtures::quantity(20, new HighTaxes()),
-                LineItemFixtures::quantity(20, new LowTaxes()),
-                LineItemFixtures::percentage(-10),
+            $fixtures->container([
+                $fixtures->quantity(20, new HighTaxes()),
+                $fixtures->quantity(20, new LowTaxes()),
+                $fixtures->percentage(-10),
             ]),
             new CalculatedPrice(36, 36, new CalculatedTaxes([19 => 2.87, 7 => 1.18]), new HighTaxes()),
         ];
 
         yield 'Test discount calculation with random order' => [
-            LineItemFixtures::container([
-                LineItemFixtures::quantity(20, new LowTaxes()),
-                LineItemFixtures::percentage(-10),
-                LineItemFixtures::quantity(20, new HighTaxes()),
+            $fixtures->container([
+                $fixtures->quantity(20, new LowTaxes()),
+                $fixtures->percentage(-10),
+                $fixtures->quantity(20, new HighTaxes()),
             ]),
             new CalculatedPrice(36, 36, new CalculatedTaxes([19 => 2.87, 7 => 1.18]), new HighTaxes()),
         ];
 
         yield 'Test nested calculation' => [
-            LineItemFixtures::container([ // 108,40€ - 10% = 97,56€
-                LineItemFixtures::quantity(20, new HighTaxes()),
-                LineItemFixtures::quantity(20, new LowTaxes()),
-                LineItemFixtures::percentage(-10),
+            $fixtures->container([ // 108,40€ - 10% = 97,56€
+                $fixtures->quantity(20, new HighTaxes()),
+                $fixtures->quantity(20, new LowTaxes()),
+                $fixtures->percentage(-10),
 
-                LineItemFixtures::container([ // 76€ - 10% = 68,40€
-                    LineItemFixtures::quantity(20, new HighTaxes()),
-                    LineItemFixtures::quantity(20, new LowTaxes()),
+                $fixtures->container([ // 76€ - 10% = 68,40€
+                    $fixtures->quantity(20, new HighTaxes()),
+                    $fixtures->quantity(20, new LowTaxes()),
 
-                    LineItemFixtures::container([                             // 40 - 10% = 36€
-                        LineItemFixtures::quantity(20, new HighTaxes()),
-                        LineItemFixtures::quantity(20, new LowTaxes()),
-                        LineItemFixtures::percentage(-10),
+                    $fixtures->container([                             // 40 - 10% = 36€
+                        $fixtures->quantity(20, new HighTaxes()),
+                        $fixtures->quantity(20, new LowTaxes()),
+                        $fixtures->percentage(-10),
                     ]),
-                    LineItemFixtures::percentage(-10),
+                    $fixtures->percentage(-10),
                 ]),
             ]),
             // v6.8: PercentagePriceCalculator scales and rounds each calculated tax instead of recalculating

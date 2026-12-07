@@ -94,105 +94,107 @@ class DiscountProcessorTest extends TestCase
 
     public static function processorProvider(): \Generator
     {
+        $fixtures = new LineItemFixtures();
+
         $context = Generator::generateSalesChannelContext();
         $context->setTaxState(CartPrice::TAX_STATE_GROSS);
         $context->setItemRounding(new CashRoundingConfig(2, 0.01, true));
 
         yield 'Remove discounts when cart is empty' => [
-            [LineItemFixtures::percentage(10, self::DISCOUNT_ID)],
+            [$fixtures->percentage(10, self::DISCOUNT_ID)],
             null,
         ];
 
         yield 'Remove discount when cart gets negative' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::absolute(-20, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->absolute(-20, self::DISCOUNT_ID),
             ],
             null,
         ];
 
         yield 'Remove second discount when cart gets negative' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::absolute(-5),
-                LineItemFixtures::absolute(-6, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->absolute(-5),
+                $fixtures->absolute(-6, self::DISCOUNT_ID),
             ],
             null,
         ];
 
         yield 'Remove second discount when cart gets negative and check price' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::absolute(-5, self::DISCOUNT_ID),
-                LineItemFixtures::absolute(-5),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->absolute(-5, self::DISCOUNT_ID),
+                $fixtures->absolute(-5),
             ],
             new CalculatedPrice(-5, -5, new CalculatedTaxes([19 => -0.8]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate discount for one item' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::percentage(-10, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->percentage(-10, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-1, -1, new CalculatedTaxes([19 => -0.16]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate absolute discount' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::absolute(-1, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->absolute(-1, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-1, -1, new CalculatedTaxes([19 => -0.16]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate discount for multiple items' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::percentage(-10, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->percentage(-10, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-2, -2, new CalculatedTaxes([19 => -0.32]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate discount for mixed taxes' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::calculated(10, new LowTaxes(), $context),
-                LineItemFixtures::percentage(-10, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->calculated(10, new LowTaxes(), $context),
+                $fixtures->percentage(-10, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-2, -2, new CalculatedTaxes([19 => -0.16, 7 => -0.07]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate absolute for mixed taxes' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::calculated(10, new LowTaxes(), $context),
-                LineItemFixtures::absolute(-2, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->calculated(10, new LowTaxes(), $context),
+                $fixtures->absolute(-2, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-2, -2, new CalculatedTaxes([19 => -0.16, 7 => -0.07]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate discount only for goods' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context, false),
-                LineItemFixtures::calculated(10, new HighTaxes(), $context, true),
-                LineItemFixtures::absolute(-1, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context, false),
+                $fixtures->calculated(10, new HighTaxes(), $context, true),
+                $fixtures->absolute(-1, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(-1, -1, new CalculatedTaxes([19 => -0.16]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate surcharge for one item' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::percentage(10, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->percentage(10, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(1, 1, new CalculatedTaxes([19 => 0.16]), new TaxRuleCollection()),
         ];
 
         yield 'Calculate surcharge discount' => [
             [
-                LineItemFixtures::calculated(10, new HighTaxes(), $context),
-                LineItemFixtures::absolute(1, self::DISCOUNT_ID),
+                $fixtures->calculated(10, new HighTaxes(), $context),
+                $fixtures->absolute(1, self::DISCOUNT_ID),
             ],
             new CalculatedPrice(1, 1, new CalculatedTaxes([19 => 0.16]), new TaxRuleCollection()),
         ];

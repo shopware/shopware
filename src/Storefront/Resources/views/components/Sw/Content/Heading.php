@@ -10,8 +10,9 @@ use Symfony\UX\TwigComponent\Attribute\AsTwigComponent;
  * Renders a plain-text heading whose HTML element is chosen independently of its look.
  *
  * Stored element values are not checked against the declared enums, so every value that reaches markup is
- * checked here: an unknown element or alignment falls back to its default, a breakpoint without a font size of
- * at least one pixel takes the default size, and a color or margin that could leave its CSS declaration is dropped.
+ * checked here: an unknown element falls back to h2, an unknown alignment or font weight adds no class, a breakpoint
+ * without a font size of at least one pixel takes the default size, and a color or margin that could leave its CSS
+ * declaration is dropped.
  * Only an explicit null font size leaves the size to the semantic element.
  *
  * @internal
@@ -34,6 +35,11 @@ class Heading
         'end' => 'text-end',
     ];
 
+    private const FONT_WEIGHT_CLASSES = [
+        'normal' => 'fw-normal',
+        'bold' => 'fw-bold',
+    ];
+
     // WHY: A value inside a style attribute must neither end its declaration nor name another origin.
     private const CSS_VALUE_PATTERN = '/^[#%(),.+\w -]+\z/';
 
@@ -45,6 +51,8 @@ class Heading
      * @var array<string, int|null>|int|null
      */
     public array|int|null $fontSize = self::DEFAULT_FONT_SIZE;
+
+    public ?string $fontWeight = 'bold';
 
     public ?string $textColor = null;
 
@@ -67,6 +75,7 @@ class Heading
         $classes = [
             'sw-heading',
             self::TEXT_ALIGN_CLASSES[$this->textAlign ?? ''] ?? null,
+            self::FONT_WEIGHT_CLASSES[$this->fontWeight ?? ''] ?? null,
         ];
 
         $variables = $this->marginVariables();

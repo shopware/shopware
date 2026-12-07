@@ -21,8 +21,9 @@ class HeadingTest extends TestCase
     {
         $this->heading = new Heading();
         $this->heading->text = 'Summer sale';
-        // The scenarios below look at one setting each, so the default font size stays out of their markup.
+        // The scenarios below look at one setting each, so the default font size and weight stay out of their markup.
         $this->heading->fontSize = null;
+        $this->heading->fontWeight = null;
     }
 
     public function testDefaultsRenderAStartAlignedSecondLevelHeadingInTheH2FontSize(): void
@@ -33,7 +34,7 @@ class HeadingTest extends TestCase
         static::assertSame(
             [
                 'tag' => 'h2',
-                'attributes' => ['class' => 'sw-heading text-start has-heading-font-size', 'style' => '--sw-heading-font-size: 28px; '],
+                'attributes' => ['class' => 'sw-heading text-start fw-bold has-heading-font-size', 'style' => '--sw-heading-font-size: 28px; '],
             ],
             $heading->getPresentation(),
         );
@@ -150,6 +151,25 @@ class HeadingTest extends TestCase
             '--sw-heading-font-size-xs: 20px; --sw-heading-font-size-sm: 20px; --sw-heading-font-size-md: 28px; '
             . '--sw-heading-font-size-lg: 28px; --sw-heading-font-size-xl: 28px; --sw-heading-font-size-xxl: 28px; ',
         ];
+    }
+
+    #[DataProvider('fontWeightProvider')]
+    public function testFontWeightAppliesIndependentlyOfTheElement(string $semantic, ?string $fontWeight, string $expectedClass): void
+    {
+        $this->heading->semantic = $semantic;
+        $this->heading->fontWeight = $fontWeight;
+
+        static::assertSame($expectedClass, $this->heading->getPresentation()['attributes']['class'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null, string}>
+     */
+    public static function fontWeightProvider(): iterable
+    {
+        yield 'a normal heading' => ['h1', 'normal', 'sw-heading text-start fw-normal'];
+        yield 'a bold paragraph' => ['p', 'bold', 'sw-heading text-start fw-bold'];
+        yield 'an unknown weight keeps the weight of the element' => ['h2', '900', 'sw-heading text-start'];
     }
 
     public function testUnknownAlignmentAddsNoClass(): void

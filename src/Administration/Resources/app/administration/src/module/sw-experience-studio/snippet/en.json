@@ -233,6 +233,17 @@
             "title": "Font size (XXL)"
           }
         },
+        "fontWeight": {
+          "title": "Font weight",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "bold": {
+              "label": "Bold"
+            }
+          }
+        },
         "textColor": {
           "title": "Text color"
         },

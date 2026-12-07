@@ -1,7 +1,7 @@
 meta:
   label: "Heading"
   labelSnippet: "sw-experience-studio.elements.content-heading.label"
-  description: "Plain-text heading with a selectable HTML element, font size, text color, alignment and margin."
+  description: "Plain-text heading with a selectable HTML element, font size, font weight, text color, alignment and margin."
   icon: "regular-bold"
   illustration: "content-heading"
   category: "content"
@@ -10,7 +10,7 @@ meta:
     summary: "Heading content element."
     hints:
       - "Renders plain text; HTML is escaped."
-      - "The semantic element sets the document outline, the font size only changes the look."
+      - "The semantic element sets the document outline, the font size and weight only change the look."
       - "The text can be mapped from a text field of the layout's root entity."
 
 properties:
@@ -118,6 +118,26 @@ properties:
         title: "Font size (XXL)"
         titleSnippet: "sw-experience-studio.elements.content-heading.fontSize.xxl.title"
         description: "Font size in pixels on extra extra large breakpoint."
+
+  fontWeight:
+    type: string
+    title: "Font weight"
+    titleSnippet: "sw-experience-studio.elements.content-heading.fontWeight.title"
+    description: "Font weight, independent of the semantic element."
+    default: "bold"
+    enum:
+      - "normal"
+      - "bold"
+    adminUI:
+      component: "select"
+      props:
+        options:
+          - value: "normal"
+            label: "Normal"
+            labelSnippet: "sw-experience-studio.elements.content-heading.fontWeight.options.normal.label"
+          - value: "bold"
+            label: "Bold"
+            labelSnippet: "sw-experience-studio.elements.content-heading.fontWeight.options.bold.label"
 
   textColor:
     type: string

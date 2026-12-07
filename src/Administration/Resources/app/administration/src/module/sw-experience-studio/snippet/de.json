@@ -233,6 +233,17 @@
             "title": "Schriftgröße (XXL)"
           }
         },
+        "fontWeight": {
+          "title": "Schriftstärke",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "bold": {
+              "label": "Fett"
+            }
+          }
+        },
         "textColor": {
           "title": "Textfarbe"
         },

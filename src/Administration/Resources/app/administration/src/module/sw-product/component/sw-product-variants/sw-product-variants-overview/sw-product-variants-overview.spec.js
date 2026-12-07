@@ -528,20 +528,26 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
 
         const currency = { id: 'eurCurrencyId', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } };
         const store = Shopware.Store.get('swProductDetail');
-        store.currencies = [currency];
+        const chfCurrency = {
+            id: 'chfCurrencyId',
+            isoCode: 'CHF',
+            isSystemDefault: false,
+            translated: { name: 'Swiss franc' },
+        };
+        store.currencies = [currency, chfCurrency];
         store.defaultCurrency = currency;
         store.variants = [variant];
 
         const wrapper = await createWrapper();
         await flushPromises();
 
-        await wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-eurCurrencyId-net').trigger('dblclick');
+        await wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-chfCurrencyId-net').trigger('dblclick');
 
         const inheritanceSwitch = wrapper.findComponent('.sw-product-detail-context-prices__inherited-icon');
         await inheritanceSwitch.vm.$emit('inheritance-restore');
 
         expect(variant.price).toEqual([
-            { currencyId: 'chfCurrencyId', gross: '123', net: '123' },
+            { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
             { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
         ]);
     });

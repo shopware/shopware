@@ -545,7 +545,7 @@ export default {
                 variant.price.splice(foundVariantIndex, 1);
             }
 
-            if (variant.price.length <= 0 || Object.keys(variant.price).length <= 0) {
+            if (variant.price.length <= 0) {
                 variant.price = null;
             }
         },

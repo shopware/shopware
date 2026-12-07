@@ -144,7 +144,17 @@ class TwigVariableParser
 
         if ($node instanceof FilterExpression) {
             // Filters like first, last, slice or sort return elements of their input.
-            return $this->getValuePaths($node->getNode('node'), $aliases);
+            // Twig wraps the input of the default filter in a ternary, which adds the default value below.
+            $paths = $this->getValuePaths($node->getNode('node'), $aliases);
+
+            if ($node->getAttribute('name') === 'merge') {
+                // The merged values are part of the result as well.
+                foreach ($node->getNode('arguments') as $argument) {
+                    $paths += $this->getValuePaths($argument, $aliases);
+                }
+            }
+
+            return $paths;
         }
 
         if ($node instanceof OperatorEscapeInterface) {

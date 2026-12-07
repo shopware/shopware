@@ -247,6 +247,73 @@ TWIG,
             ],
         ];
 
+        yield 'attribute after a filter on a ternary set value with a null branch resolves against the other branch' => [
+            '{% set media = product.cover ? product.cover.media : null %}{{ media.thumbnails|first.url }}',
+            [
+                'product.cover',
+                'product.cover.media',
+                'product.cover.media.thumbnails.url',
+            ],
+        ];
+
+        yield 'attribute of a short ternary resolves against each operand' => [
+            '{{ (product.cover ?: product.manufacturer).media.url }}',
+            [
+                'product.cover.media.url',
+                'product.manufacturer.media.url',
+            ],
+        ];
+
+        yield 'filter argument that is only read stays a separate path' => [
+            '{{ (product.media|slice(0, product.stock)|first).media.url }}',
+            [
+                'product.media.media.url',
+                'product.stock',
+            ],
+        ];
+
+        yield 'attribute after the merge filter resolves against the input and the merged value' => [
+            '{{ (product.media|merge(product.parent.media)|first).media.url }}',
+            [
+                'product.media.media.url',
+                'product.parent.media.media.url',
+            ],
+        ];
+
+        yield 'set value with the merge filter keeps the input and the merged value' => [
+            '{% set images = product.media|merge(product.parent.media) %}{{ (images|first).media.url }}',
+            [
+                'product.media',
+                'product.media.media.url',
+                'product.parent.media',
+                'product.parent.media.media.url',
+            ],
+        ];
+
+        yield 'for loop over the merge filter resolves against the input and the merged value' => [
+            '{% for image in product.media|merge(product.parent.media) %}{{ image.media.url }}{% endfor %}',
+            [
+                'product.media',
+                'product.media.media.url',
+                'product.parent.media',
+                'product.parent.media.media.url',
+            ],
+        ];
+
+        yield 'dynamic attribute is appended to the path of its target' => [
+            '{{ product[field].name }}',
+            [
+                'product.field.name',
+            ],
+        ];
+
+        yield 'method arguments are appended to the path of the method' => [
+            '{{ product.getFoo(bar.baz).name }}',
+            [
+                'product.getFoo.bar.baz.name',
+            ],
+        ];
+
         yield 'attribute after an index keeps the path of the collection' => [
             '{{ product.options[0].group.name }}',
             [

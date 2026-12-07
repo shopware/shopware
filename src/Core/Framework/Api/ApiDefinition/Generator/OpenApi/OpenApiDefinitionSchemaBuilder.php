@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\Schema;
 use Shopware\Core\Content\MeasurementSystem\Field\MeasurementUnitsField;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -41,7 +40,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
@@ -322,57 +320,6 @@ class OpenApiDefinitionSchemaBuilder
                 'type' => 'object',
             ],
         ];
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, the class becomes internal
-     *
-     * @return array<string, Schema>
-     */
-    public function getSchemaByDefinition(
-        EntityDefinition $definition,
-        string $path,
-        bool $forSalesChannel,
-        bool $onlyFlat = false,
-        string $apiType = DefinitionService::TYPE_JSON_API
-    ): array {
-        Feature::triggerDeprecationOrThrow(
-            'v6.8.0.0',
-            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
-        );
-
-        return $this->createSchemaAnnotations($this->createSchemas($definition, $path, $forSalesChannel, $onlyFlat, $apiType));
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, the class becomes internal
-     *
-     * @return array<string, Schema>
-     */
-    public function getExtensionSchemaByDefinition(EntityDefinition $definition, string $path, bool $forSalesChannel): array
-    {
-        Feature::triggerDeprecationOrThrow(
-            'v6.8.0.0',
-            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
-        );
-
-        return $this->createSchemaAnnotations($this->createExtensionSchemas($definition, $path, $forSalesChannel));
-    }
-
-    /**
-     * @param array<string, OpenApiSchema> $schemas
-     *
-     * @return array<string, Schema>
-     */
-    private function createSchemaAnnotations(array $schemas): array
-    {
-        $annotations = [];
-
-        foreach ($schemas as $schemaName => $schema) {
-            $annotations[$schemaName] = new Schema(['schema' => $schemaName] + $schema);
-        }
-
-        return $annotations;
     }
 
     /**

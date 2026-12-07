@@ -158,8 +158,7 @@
         "symfony/yaml": "~7.4.23",
         "twig/intl-extra": "^3.26.0",
         "twig/string-extra": "^3.24.0",
-        "twig/twig": "^3.31.1",
-        "zircote/swagger-php": "^6.4"
+        "twig/twig": "^3.31.1"
     },
     "suggest": {
         "shopware/dev-tools": "For development tools, profiler, faker, etc",

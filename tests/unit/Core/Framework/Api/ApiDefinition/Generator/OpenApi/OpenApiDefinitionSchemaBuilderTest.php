@@ -2,15 +2,12 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\DefinitionWithJsonOverride;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\PluginExtensionForJsonOverride;
@@ -255,57 +252,5 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         static::assertSame('object', $resource['properties']['relationships']['properties']['simpleTo']['type']);
         static::assertSame('simple', $resource['properties']['relationships']['properties']['simpleTo']['properties']['data']['properties']['type']['example']);
         static::assertSame('array', $resource['properties']['relationships']['properties']['simpleManys']['properties']['data']['type']);
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Remove together with OpenApiDefinitionSchemaBuilder::getSchemaByDefinition()
-     */
-    #[DataProvider('definitionProvider')]
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testGetSchemaByDefinitionSerializesToTheCreatedSchemas(string $definitionClass, string $path): void
-    {
-        $definition = $this->definitionRegistry->get($definitionClass);
-
-        $annotations = $this->schemaBuilder->getSchemaByDefinition($definition, $path, false);
-        $schemas = $this->schemaBuilder->createSchemas($definition, $path, false);
-
-        static::assertSame(array_keys($schemas), array_keys($annotations));
-        foreach ($schemas as $schemaName => $schema) {
-            static::assertInstanceOf(Schema::class, $annotations[$schemaName]);
-            static::assertSame($schemaName, $annotations[$schemaName]->schema);
-            static::assertSame(['schema' => $schemaName] + $schema, json_decode($annotations[$schemaName]->toJson(), true, flags: \JSON_THROW_ON_ERROR));
-        }
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Remove together with OpenApiDefinitionSchemaBuilder::getExtensionSchemaByDefinition()
-     */
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testGetExtensionSchemaByDefinitionSerializesToTheCreatedSchemas(): void
-    {
-        $definition = $this->definitionRegistry->get(DefinitionWithJsonOverride::class);
-        $extension = new PluginExtensionForJsonOverride();
-        $definition->addExtension($extension);
-
-        try {
-            $annotations = $this->schemaBuilder->getExtensionSchemaByDefinition($definition, '/json-override-entity', true);
-            $schemas = $this->schemaBuilder->createExtensionSchemas($definition, '/json-override-entity', true);
-
-            static::assertSame(['JsonOverrideEntity'], array_keys($annotations));
-            static::assertInstanceOf(Schema::class, $annotations['JsonOverrideEntity']);
-            static::assertSame(
-                ['schema' => 'JsonOverrideEntity'] + $schemas['JsonOverrideEntity'],
-                json_decode($annotations['JsonOverrideEntity']->toJson(), true, flags: \JSON_THROW_ON_ERROR)
-            );
-        } finally {
-            $definition->removeExtension($extension);
-        }
-    }
-
-    public static function definitionProvider(): \Generator
-    {
-        yield 'simple definition' => [SimpleDefinition::class, '/simple'];
-        yield 'definition with associations' => [ComplexDefinition::class, '/complex'];
-        yield 'definition with extensions' => [SimpleExtendedDefinition::class, '/simple-extended'];
     }
 }

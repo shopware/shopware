@@ -2,17 +2,7 @@
 
 namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\Delete;
-use OpenApi\Annotations\Get;
-use OpenApi\Annotations\Operation;
-use OpenApi\Annotations\Patch;
-use OpenApi\Annotations\PathItem;
-use OpenApi\Annotations\Post;
-use OpenApi\Annotations\Response as OpenApiResponse;
-use OpenApi\Annotations\Tag;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,7 +15,6 @@ use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter
  * @phpstan-type OpenApiPathItem array<'get'|'post'|'patch'|'delete', OpenApiOperation>
  */
 #[Package('framework')]
-#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiPathBuilder
 {
     private const EXPERIMENTAL_ANNOTATION_NAME = 'experimental';
@@ -77,71 +66,6 @@ class OpenApiPathBuilder
         $humanReadableName = $this->convertToHumanReadable($definition->getEntityName());
 
         return ['name' => $humanReadableName, 'description' => 'The endpoint for operations on ' . $humanReadableName];
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, the class becomes internal
-     *
-     * @return PathItem[]
-     */
-    public function getPathActions(EntityDefinition $definition, string $path): array
-    {
-        Feature::triggerDeprecationOrThrow(
-            'v6.8.0.0',
-            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
-        );
-
-        $pathItems = [];
-
-        foreach ($this->createPathItems($definition, $path) as $itemPath => $operations) {
-            $annotations = [];
-
-            foreach ($operations as $method => $operation) {
-                $annotations[$method] = $this->createOperationAnnotation($method, $operation);
-            }
-
-            $pathItems[$itemPath] = new PathItem(['path' => $itemPath] + $annotations);
-        }
-
-        return $pathItems;
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, the class becomes internal
-     */
-    public function getTag(EntityDefinition $definition): Tag
-    {
-        Feature::triggerDeprecationOrThrow(
-            'v6.8.0.0',
-            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
-        );
-
-        return new Tag($this->createTag($definition));
-    }
-
-    /**
-     * @param 'get'|'post'|'patch'|'delete' $method
-     * @param OpenApiOperation $operation
-     */
-    private function createOperationAnnotation(string $method, array $operation): Operation
-    {
-        $responses = [];
-        foreach ($operation['responses'] as $statusCode => $response) {
-            if (isset($response['$ref'])) {
-                $response = ['ref' => $response['$ref']];
-            }
-
-            $responses[] = new OpenApiResponse(['response' => $statusCode] + $response);
-        }
-
-        $operation['responses'] = $responses;
-
-        return match ($method) {
-            'get' => new Get($operation),
-            'post' => new Post($operation),
-            'patch' => new Patch($operation),
-            'delete' => new Delete($operation),
-        };
     }
 
     /**

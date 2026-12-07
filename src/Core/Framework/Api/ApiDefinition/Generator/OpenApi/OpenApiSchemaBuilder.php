@@ -2,17 +2,8 @@
 
 namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\Components;
-use OpenApi\Annotations\Info;
-use OpenApi\Annotations\OpenApi;
-use OpenApi\Annotations\Response as OpenApiResponse;
-use OpenApi\Annotations\Schema;
-use OpenApi\Annotations\SecurityScheme;
-use OpenApi\Annotations\Server;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
-use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,7 +15,6 @@ use Symfony\Component\HttpFoundation\Response;
  * @phpstan-type OpenApiDocument array{openapi: string, info: array<string, mixed>, servers: list<array{url: string}>, paths: array<string, array<string, mixed>>, components: array<string, array<array-key, mixed>>, security: list<array<string, list<string>>>, tags?: list<array<string, mixed>>}
  */
 #[Package('framework')]
-#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiSchemaBuilder
 {
     final public const OPENAPI_VERSION = '3.2.0';
@@ -75,41 +65,6 @@ class OpenApiSchemaBuilder
             'components' => $components,
             'security' => [$this->createSecurity($api)],
         ];
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed, the class becomes internal
-     */
-    public function enrich(OpenApi $openApi, string $api): void
-    {
-        Feature::triggerDeprecationOrThrow(
-            'v6.8.0.0',
-            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
-        );
-
-        $spec = $this->createSpec($api);
-
-        $openApi->merge(array_map(static fn (array $server): Server => new Server($server), $spec['servers']));
-        $openApi->info = new Info($spec['info']);
-
-        $security = $openApi->security;
-        $openApi->security = [array_merge(\is_array($security) ? $security : [], $spec['security'][0])];
-
-        if (!$openApi->components instanceof Components) {
-            $openApi->components = new Components([]);
-        }
-
-        foreach ($spec['components']['schemas'] ?? [] as $name => $schema) {
-            $openApi->components->merge([new Schema(['schema' => $name] + $schema)]);
-        }
-
-        foreach ($spec['components']['securitySchemes'] as $name => $securityScheme) {
-            $openApi->components->merge([new SecurityScheme(['securityScheme' => $name] + $securityScheme)]);
-        }
-
-        foreach ($spec['components']['responses'] as $statusCode => $response) {
-            $openApi->components->merge([new OpenApiResponse(['response' => $statusCode] + $response)]);
-        }
     }
 
     /**

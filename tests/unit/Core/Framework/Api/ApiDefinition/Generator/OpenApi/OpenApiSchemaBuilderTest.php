@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\OpenApi;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -10,7 +9,6 @@ use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiSchemaBuilder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
-use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -162,31 +160,5 @@ class OpenApiSchemaBuilderTest extends TestCase
         $spec = (new OpenApiSchemaBuilder('6.7.0.0'))->createSpec(DefinitionService::STORE_API);
 
         static::assertArrayNotHasKey('schemas', $spec['components']);
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Remove together with OpenApiSchemaBuilder::enrich()
-     */
-    #[DataProvider('apiProvider')]
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testEnrichSerializesToTheCreatedSpec(string $api): void
-    {
-        $this->setEnvVars(['APP_URL' => 'https://shop.example']);
-        $builder = new OpenApiSchemaBuilder('6.7.0.0');
-
-        $openApi = new OpenApi(['openapi' => OpenApiSchemaBuilder::OPENAPI_VERSION]);
-        $builder->enrich($openApi, $api);
-
-        $expected = $builder->createSpec($api);
-        // swagger-php leaves the empty path map out of the document
-        unset($expected['paths']);
-
-        static::assertSame($expected, json_decode($openApi->toJson(), true, flags: \JSON_THROW_ON_ERROR));
-    }
-
-    public static function apiProvider(): \Generator
-    {
-        yield 'admin api' => [DefinitionService::API];
-        yield 'store api' => [DefinitionService::STORE_API];
     }
 }

@@ -2,13 +2,11 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
-use OpenApi\Annotations\PathItem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiPathBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SalesChannelSimpleDefinition;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SimpleDefinition;
@@ -95,39 +93,6 @@ class OpenApiPathBuilderTest extends TestCase
         static::assertSame(
             ['name' => 'Simple', 'description' => 'The endpoint for operations on Simple'],
             $this->pathBuilder->createTag($this->definitionRegistry->get(SimpleDefinition::class))
-        );
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Remove together with OpenApiPathBuilder::getPathActions()
-     */
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testGetPathActionsSerializesToTheCreatedPathItems(): void
-    {
-        $definition = $this->definitionRegistry->get(SimpleDefinition::class);
-
-        $pathActions = $this->pathBuilder->getPathActions($definition, '/simple');
-        $pathItems = $this->pathBuilder->createPathItems($definition, '/simple');
-
-        static::assertSame(array_keys($pathItems), array_keys($pathActions));
-        foreach ($pathItems as $path => $pathItem) {
-            static::assertInstanceOf(PathItem::class, $pathActions[$path]);
-            static::assertSame($path, $pathActions[$path]->path);
-            static::assertSame(['path' => $path] + $pathItem, json_decode($pathActions[$path]->toJson(), true, flags: \JSON_THROW_ON_ERROR));
-        }
-    }
-
-    /**
-     * @deprecated tag:v6.8.0 - Remove together with OpenApiPathBuilder::getTag()
-     */
-    #[DisabledFeatures(['v6.8.0.0'])]
-    public function testGetTagSerializesToTheCreatedTag(): void
-    {
-        $definition = $this->definitionRegistry->get(SimpleDefinition::class);
-
-        static::assertSame(
-            $this->pathBuilder->createTag($definition),
-            json_decode($this->pathBuilder->getTag($definition)->toJson(), true, flags: \JSON_THROW_ON_ERROR)
         );
     }
 }

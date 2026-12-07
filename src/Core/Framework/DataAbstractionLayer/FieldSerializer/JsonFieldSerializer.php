@@ -64,6 +64,9 @@ class JsonFieldSerializer extends AbstractFieldSerializer
         return $this->decodeJsonData($field, json_decode((string) $value, true));
     }
 
+    /**
+     * @internal
+     */
     protected function decodeJsonData(JsonField $field, mixed $raw): mixed
     {
         $decoded = $raw;

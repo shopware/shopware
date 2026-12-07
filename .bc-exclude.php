@@ -174,6 +174,9 @@ return [
         preg_quote('CHANGED: Type of property Shopware\Core\Content\Product\ProductEntity#$guaranteeConfirmed changed from bool to bool|null', '/'),
         preg_quote('CHANGED: Property Shopware\Core\Content\Product\ProductEntity#$guaranteeConfirmed changed default value from false to NULL', '/'),
 
+        // An uninitialized typed property cannot be read, so initializing it with [] does not break any working caller.
+        preg_quote('CHANGED: Property Shopware\Core\Checkout\Cart\CartContextHashStruct#$lineItems changed default value from NULL to array', '/'),
+
         // parent method has no type. not really a break
         preg_quote('CHANGED: The return type of Shopware\Core\Framework\Migration\Command\RefreshMigrationCommand#configure() changed from void to ', '/'),
 

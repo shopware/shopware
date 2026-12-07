@@ -13,9 +13,11 @@ It preserves blob-only prices already migrated by 6.8 indexing and does not reca
 Run product price indexing during 6.8 to reduce the work remaining at upgrade time; untouched products still require copying during the 6.9 upgrade.
 Keep storefront traffic stopped until `system:update:finish` completes and the remaining data is available in the blob column.
 
-The destructive migration completes any pending normal copy before dropping the legacy column, so a failed copy retains its source for retry.
-When the normal migration was already recorded as complete, the destructive step only removes the unused legacy column and preserves newer blob values.
+The destructive migration was only scheduled after the normal copy completed successfully.
+A failed copy retained its source for retry and prevented destructive removal.
+The destructive step only removed the unused legacy column and preserved newer blob values.
 The default safe migration mode retains the unused legacy column for later removal.
+
 ## Drain legacy media indexing iterations before upgrading
 
 Shopware 6.8 workers acknowledged pending `media.indexer` iteration messages from 6.7 after the service was removed.

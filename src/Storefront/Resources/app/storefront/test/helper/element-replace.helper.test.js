@@ -84,7 +84,7 @@ describe('element-replace.helper', () => {
             });
         });
 
-        test('it throws if src has more elements than target', () => {
+        test('it skips surplus src elements if src has more elements than target', () => {
             const listEntries = (new DOMParser()).parseFromString(
                 `
             <ul>
@@ -98,12 +98,20 @@ describe('element-replace.helper', () => {
                 'text/html'
             );
 
+            let result;
             expect(() => {
-                ElementReplaceHelper.replaceElement(
+                result = ElementReplaceHelper.replaceElement(
                     listEntries.querySelectorAll('li.replaced-item'),
                     document.querySelectorAll('li.replaceable-item')
                 );
-            }).toThrow();
+            }).not.toThrow();
+
+            expect(result).toBe(true);
+            const replacedItems = document.querySelectorAll('li.replaceable-item');
+            expect(replacedItems).toHaveProperty('length', 4);
+            replacedItems.forEach((node) => {
+                expect(node.textContent).toBe('this is replaced');
+            });
         });
 
         test('it does not remove content if innerHtml is empty', () => {

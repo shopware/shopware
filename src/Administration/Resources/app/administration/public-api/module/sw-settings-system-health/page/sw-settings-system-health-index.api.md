@@ -31,7 +31,7 @@ methods
   loadChecks(): Promise<void>  [private]
   notifyError(): void  [private]
   poll(): Promise<void>  [private]
-  run(name?: string | null = null): Promise<void>  [private]
+  run(names?: string[] | null = null): Promise<void>  [private]
   schedulePoll(): void  [private]
   settleRunning(): void  [private]
   stopPolling(): void  [private]

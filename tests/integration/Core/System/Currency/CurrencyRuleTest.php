@@ -8,12 +8,12 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\Rule\CurrencyRule;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
@@ -46,24 +46,15 @@ class CurrencyRuleTest extends TestCase
 
     public function testValidateWithMissingValue(): void
     {
-        try {
-            $this->conditionRepository->create([
-                [
-                    'type' => (new CurrencyRule())->getName(),
-                    'ruleId' => Uuid::randomHex(),
-                ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $errors = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $errors);
-
-            static::assertSame('/0/value/currencyIds', $errors[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $errors[0]['code']);
-
-            static::assertSame('/0/value/operator', $errors[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $errors[1]['code']);
-        }
+        WriteViolations::assertRejectedAt([
+            '/0/value/currencyIds' => NotBlank::IS_BLANK_ERROR,
+            '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+        ], fn () => $this->conditionRepository->create([
+            [
+                'type' => (new CurrencyRule())->getName(),
+                'ruleId' => Uuid::randomHex(),
+            ],
+        ], $this->context));
     }
 
     public function testIfRuleIsConsistent(): void

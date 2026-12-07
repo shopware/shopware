@@ -160,6 +160,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
@@ -357,6 +358,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CriteriaQueryBuilder::class),
             service('logger'),
             service(CriteriaFieldsResolver::class),
+            tagged_locator('shopware.dal.projection'),
         ]);
 
     $services->set(CriteriaFieldsResolver::class);

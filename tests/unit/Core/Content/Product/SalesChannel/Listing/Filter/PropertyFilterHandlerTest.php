@@ -244,6 +244,39 @@ class PropertyFilterHandlerTest extends TestCase
         static::assertEquals($expected, $result);
     }
 
+    public function testReduceAggregationsBuildNoGroupBucketsThatNoProductCanFill(): void
+    {
+        $ids = new IdsCollection();
+
+        $request = new Request([], [
+            'properties' => $ids->get('red') . '|' . $ids->get('XL') . '|' . $ids->get('cotton'),
+            'reduce-aggregations' => '1',
+        ]);
+        $request->setMethod(Request::METHOD_POST);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('red'), 'without_properties' => '0', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('size'), 'id' => $ids->get('XL'), 'without_properties' => '1', 'without_options' => '0'],
+            ['property_group_id' => $ids->get('material'), 'id' => $ids->get('cotton'), 'without_properties' => '0', 'without_options' => '1'],
+        ]);
+
+        $result = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
+
+        static::assertNotNull($result);
+        static::assertSame(
+            [
+                'properties-base',
+                'options-base',
+                'properties-group-' . $ids->get('color'),
+                'options-group-' . $ids->get('color'),
+                'options-group-' . $ids->get('size'),
+                'properties-group-' . $ids->get('material'),
+            ],
+            array_map(static fn (Aggregation $aggregation): string => $aggregation->getName(), $result->getAggregations())
+        );
+    }
+
     public function testProcess(): void
     {
         $request = new Request();

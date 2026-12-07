@@ -261,6 +261,57 @@ describe('reportAcceptanceStatus', () => {
         );
     });
 
+    const slackCalls = (fetchMock: { mock: { calls: { arguments: unknown[] }[] } }) =>
+        fetchMock.mock.calls.filter((call) => call.arguments[0] === WEBHOOK_URL).length;
+
+    it('posts again when Slack answers 429', async () => {
+        let slackAttempt = 0;
+        const fetchMock = mock.fn(async (url: string) => {
+            if (url !== WEBHOOK_URL) {
+                return response({ jobs: [job(1, 'acceptance / acceptance (Platform, 8.4, 1, 3, true)')] });
+            }
+
+            return ++slackAttempt === 1 ? response('rate limited', 429) : response('ok');
+        });
+        const sleep = mock.fn(noSleep);
+        const warn = mock.method(console, 'warn', () => {});
+
+        try {
+            await reportAcceptanceStatus(options, sleep, fetchMock as unknown as typeof fetch);
+        } finally {
+            warn.mock.restore();
+        }
+
+        assert.equal(slackCalls(fetchMock), 2);
+        assert.equal(sleep.mock.callCount(), 1);
+    });
+
+    for (const [name, slackAnswer] of [
+        ['a server error', async () => response('bad gateway', 502)],
+        [
+            'a timeout',
+            async () => {
+                throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+            },
+        ],
+    ] as const) {
+        it(`does not post a second time after ${name}, Slack may have taken the message`, async () => {
+            const fetchMock = mock.fn(async (url: string) =>
+                url === WEBHOOK_URL
+                    ? slackAnswer()
+                    : response({ jobs: [job(1, 'acceptance / acceptance (Platform, 8.4, 1, 3, true)')] }),
+            );
+            const sleep = mock.fn(noSleep);
+
+            await assert.rejects(
+                reportAcceptanceStatus(options, sleep, fetchMock as unknown as typeof fetch),
+                /Slack webhook request failed after 1 attempt/,
+            );
+            assert.equal(slackCalls(fetchMock), 1);
+            assert.equal(sleep.mock.callCount(), 0);
+        });
+    }
+
     it('fails without posting when the run has no acceptance job', async () => {
         const fetchMock = fetchFor([job(1, 'integration / phpunit (8.4, mysql)')]);
 

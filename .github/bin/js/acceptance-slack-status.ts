@@ -10,7 +10,13 @@
  *   RUN_LABEL               first line of the message, to tell concurrent runs apart (e.g. "Major")
  */
 
-import { HttpError, REQUEST_TIMEOUT_MS, describeError, withRetry } from './push-coverage-to-getdx.ts';
+import {
+    HttpError,
+    REQUEST_RETRY_DELAYS_MS,
+    REQUEST_TIMEOUT_MS,
+    describeError,
+    withRetry,
+} from './push-coverage-to-getdx.ts';
 
 /**
  * The jobs endpoint answers 502 for some large runs at 100 jobs per page, on every attempt.
@@ -72,6 +78,7 @@ export async function fetchRunJobs(
 
     for (let page = 1; ; page++) {
         const url = runJobsUrl(apiUrl, repo, runId, page);
+        // Reading is safe to repeat: retried on network errors, timeouts, 429 and 5xx.
         const pageJobs = await withRetry(
             `GitHub jobs request (page ${page})`,
             () => fetchRunJobsPage(url, token, fetchImpl),
@@ -167,6 +174,10 @@ export async function postToSlack(webhookUrl: string, message: string, fetchImpl
     }
 }
 
+function isRateLimited(error: unknown): boolean {
+    return error instanceof HttpError && error.status === 429;
+}
+
 export interface ReportOptions {
     apiUrl: string;
     repo: string;
@@ -190,7 +201,15 @@ export async function reportAcceptanceStatus(
     }
 
     const message = buildMessage(acceptanceJobs, options.repo, options.runId, options.runLabel);
-    await withRetry('Slack webhook request', () => postToSlack(options.webhookUrl, message, fetchImpl), sleep);
+    // Retried on 429 only: after a timeout or a 5xx Slack may have taken the message, and a retry would post it twice.
+    await withRetry(
+        'Slack webhook request',
+        () => postToSlack(options.webhookUrl, message, fetchImpl),
+        sleep,
+        REQUEST_RETRY_DELAYS_MS,
+        console.warn,
+        isRateLimited,
+    );
 
     return message;
 }

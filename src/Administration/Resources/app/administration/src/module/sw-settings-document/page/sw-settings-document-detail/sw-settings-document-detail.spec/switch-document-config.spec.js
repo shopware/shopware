@@ -69,7 +69,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail - swi
         expect(salesChannelSelect.props('value')).toEqual([]);
         expect(salesChannelSelect.props('options')).toEqual([]);
         expect(salesChannelSelect.find('sw-select-result').attributes('disabled')).toBe('false');
-        expect(deprecations).toHaveTriggered(
+        expect(deprecations).not.toHaveTriggered(
             'sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated.',
         );
         createSpy.mockRestore();

@@ -111,8 +111,6 @@ class AfterSort
      */
     private static function sortByScanning(array $elements, string $propertyName): array
     {
-        // @codeCoverageIgnoreStart - This is covered randomly
-
         // pre-sort elements to pull elements without an after id parent to the front
         uasort($elements, static function (Struct $a, Struct $b) use ($propertyName) {
             // @phpstan-ignore property.dynamicName (We can use any property to sort the elements)
@@ -133,7 +131,6 @@ class AfterSort
 
             return 0;
         });
-        // @codeCoverageIgnoreEnd
 
         // add first element to sorted list as this will be the absolute first item
         $first = array_shift($elements);

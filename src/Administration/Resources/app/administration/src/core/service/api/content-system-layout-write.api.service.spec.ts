@@ -31,6 +31,13 @@ describe('contentSystemLayoutWriteService', () => {
         expect(JSON.parse(clientMock.history.post[0].data as string)).toEqual({ ids: ['layout-1', 'layout-2'] });
     });
 
+    it('resolves the empty array the server answers when it knows none of the layouts', async () => {
+        const { service, clientMock } = createService();
+        clientMock.onPost('/_action/content-system/layout/live-revisions').reply(200, { liveRevisionIds: [] });
+
+        await expect(service.liveRevisionIds(['layout-1'])).resolves.toEqual([]);
+    });
+
     it('posts the rows and resolves the new live revision ids', async () => {
         const { service, clientMock } = createService();
         const rows = [

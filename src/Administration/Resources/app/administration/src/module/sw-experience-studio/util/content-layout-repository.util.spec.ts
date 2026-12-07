@@ -268,6 +268,16 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
         await expect(repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1))).rejects.toThrow('Network down');
     });
 
+    it('carries no live revision when the server knows none of the layouts', async () => {
+        const writeService = createWriteService();
+        writeService.liveRevisionIds.mockResolvedValue([]);
+        const repository = createContentLayoutRepository(createFakeRepository(createStoredEntity([])), writeService);
+
+        const entity = await repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1));
+
+        expect(entity?.liveRevisionId).toBeNull();
+    });
+
     it('carries the live revision of each layout a search names by id, and none for a missing one', async () => {
         const search = jest.fn().mockResolvedValue([
             createStoredEntity([]),

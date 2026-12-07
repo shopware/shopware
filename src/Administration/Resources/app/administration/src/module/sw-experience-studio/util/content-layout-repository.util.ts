@@ -2,6 +2,7 @@ import type CriteriaType from 'src/core/data/criteria.data';
 import type Repository from 'src/core/data/repository.data';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
+import type { LiveRevisionIds } from 'src/core/service/api/content-system-layout-write.api.service';
 
 /**
  * A `content_layout` entity whose `layout` field carries the canonical element type. `liveRevisionId` is the live
@@ -49,7 +50,9 @@ export function createContentLayoutRepository(
             const revisions = await writeService.liveRevisionIds([id]);
             const entity = await repository.get(id as EntityKey<'content_layout'>, context, criteria);
 
-            return entity ? Object.assign(validateContentLayout(entity), { liveRevisionId: revisions[id] ?? null }) : null;
+            return entity
+                ? Object.assign(validateContentLayout(entity), { liveRevisionId: liveRevisionId(revisions, id) })
+                : null;
         },
 
         async search(criteria: CriteriaType, context: apiContext): Promise<ContentLayoutEntity[]> {
@@ -60,7 +63,7 @@ export function createContentLayoutRepository(
             const revisions = await writeService.liveRevisionIds(criteria.ids);
 
             return Array.from(await repository.search(criteria, context), (entity) =>
-                Object.assign(validateContentLayout(entity), { liveRevisionId: revisions[entity.id] ?? null }),
+                Object.assign(validateContentLayout(entity), { liveRevisionId: liveRevisionId(revisions, entity.id) }),
             );
         },
 
@@ -81,6 +84,14 @@ export function createContentLayoutRepository(
             layout.liveRevisionId = written[layout.id];
         },
     };
+}
+
+/**
+ * The live revision of `layoutId`; the server answers an empty array when it knows none of the layouts it was asked
+ * about.
+ */
+function liveRevisionId(revisions: LiveRevisionIds, layoutId: string): string | null {
+    return Array.isArray(revisions) ? null : (revisions[layoutId] ?? null);
 }
 
 function validateContentLayout(entity: Entity<'content_layout'>): ContentLayoutEntity {

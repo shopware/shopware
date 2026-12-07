@@ -44,6 +44,7 @@ class ContentLayoutLiveRevisionsRequestTest extends TestCase
     public static function invalidIdsProvider(): iterable
     {
         yield 'a request naming no layout' => [[], 'ids'];
+        yield 'a null id' => [[null], 'ids[0]'];
         yield 'an id that is no UUID' => [[Uuid::randomHex(), 'not-a-uuid'], 'ids[1]'];
         yield 'an upper-case id, which no layout id matches' => [[str_repeat('A', 32)], 'ids[0]'];
     }

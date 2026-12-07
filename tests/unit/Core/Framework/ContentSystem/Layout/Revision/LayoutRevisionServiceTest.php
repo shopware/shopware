@@ -38,6 +38,7 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -283,6 +284,30 @@ class LayoutRevisionServiceTest extends TestCase
         yield 'a violation of the third row' => [new WriteConstraintViolationException($violations(), '/0'), 'third', '/2/name'];
         yield 'a violation without a write path' => [new WriteConstraintViolationException($violations(), ''), 'second', '/1/name'];
         yield 'an immutable field violation without a write path or a leading slash' => [new WriteConstraintViolationException($immutable), 'second', '/1/root_source'];
+    }
+
+    #[TestDox('passes a rejection of a row that carries no pointer through the write unchanged')]
+    public function testWritePassesANonConstraintRejectionThroughUnchanged(): void
+    {
+        $events = [];
+        $rejection = new WriteTypeIntendException(new ContentLayoutDefinition(), 'logged', 'written');
+        $rowLock = static::createStub(LayoutRowLock::class);
+        $rowLock->method('runAll')->willReturnCallback(static fn (array $layoutIds, \Closure $operation): mixed => $operation(array_fill_keys($layoutIds, true)));
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('update')->willThrowException((new WriteException())->add($rejection));
+        $rows = [
+            ['id' => 'first', 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([]), 'fields' => []],
+        ];
+
+        try {
+            $this->service(static::createStub(AttributionReconciler::class), $rowLock, $this->store($events), null, $repository)
+                ->write($rows, Context::createDefaultContext());
+            static::fail('Expected the DAL rejection to propagate.');
+        } catch (WriteException $exception) {
+            $pointed = $exception->getExceptions();
+        }
+
+        static::assertSame([$rejection], $pointed);
     }
 
     public static function graphOperationProvider(): \Generator

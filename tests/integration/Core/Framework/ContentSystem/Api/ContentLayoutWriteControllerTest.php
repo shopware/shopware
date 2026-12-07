@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -190,6 +191,8 @@ class ContentLayoutWriteControllerTest extends TestCase
             static::assertSame(['live'], $this->liveIds($id));
             static::assertSame($live, $this->liveRevision($id));
         }
+        static::assertIsString($rejected['id']);
+        static::assertNull($this->find($rejected['id']));
     }
 
     /**
@@ -207,14 +210,11 @@ class ContentLayoutWriteControllerTest extends TestCase
         ];
 
         yield 'a property of the wrong type' => [
-            static function (self $test): array {
-                $otherId = $test->createLayout();
-
-                return [
-                    ...$test->row($otherId, $test->liveRevision($otherId), []),
-                    'layout' => [['id' => 'a', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => ['nested' => true]]]],
-                ];
-            },
+            static fn (self $test): array => [
+                ...$test->row(Uuid::randomHex(), null, []),
+                'layout' => [['id' => 'a', 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => ['headline' => ['nested' => true]]]],
+                'fields' => ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'],
+            ],
             1,
             '/1/layout/0/properties/headline',
         ];
@@ -248,6 +248,44 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame(['live'], $this->liveIds($otherId));
         static::assertSame('category', $this->reload($otherId)->getRootSource());
         static::assertSame($otherLive, $this->liveRevision($otherId));
+    }
+
+    /**
+     * @param \Closure(): array<string, mixed> $row
+     */
+    #[DataProvider('createRowMissingARequiredFieldProvider')]
+    #[TestDox('rejects $_dataName as blank at its field, and creates no layout')]
+    public function testCreateRowMissingARequiredFieldIsABadRequest(\Closure $row, string $pointer): void
+    {
+        $payload = $row();
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$payload]]);
+
+        $error = $this->errors(Response::HTTP_BAD_REQUEST)[0];
+        static::assertSame(NotBlank::IS_BLANK_ERROR, $error['code']);
+        static::assertSame($pointer, $error['source']['pointer']);
+        static::assertIsString($payload['id']);
+        static::assertNull($this->find($payload['id']));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): array<string, mixed>, string}>
+     */
+    public static function createRowMissingARequiredFieldProvider(): iterable
+    {
+        $fields = ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'];
+        $layout = [['id' => 'created', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]];
+        $row = static fn (array $fields, array $layout): array => [
+            'id' => Uuid::randomHex(),
+            'expectedHeadRevisionId' => null,
+            'layout' => $layout,
+            'fields' => $fields,
+        ];
+
+        yield 'a created layout without its name' => [static fn (): array => $row(array_diff_key($fields, ['name' => true]), $layout), '/0/name'];
+        yield 'a created layout without its version' => [static fn (): array => $row(array_diff_key($fields, ['version' => true]), $layout), '/0/version'];
+        yield 'a created layout without its root source' => [static fn (): array => $row(array_diff_key($fields, ['rootSource' => true]), $layout), '/0/rootSource'];
+        yield 'a created layout whose tree is empty' => [static fn (): array => $row($fields, []), '/0/layout'];
     }
 
     #[TestDox('answers a layout not found for a row naming a live revision of a layout that does not exist, and creates nothing')]

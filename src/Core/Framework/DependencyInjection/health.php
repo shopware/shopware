@@ -34,7 +34,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             tagged_iterator('shopware.system_check'),
             service(SystemCheckResultStorage::class),
             service('messenger.default_bus'),
-            service(ClockInterface::class),
         ]);
 
     $services->set(RunSystemChecksHandler::class)

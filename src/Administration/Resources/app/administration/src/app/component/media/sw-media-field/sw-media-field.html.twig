@@ -54,6 +54,8 @@
                 :anchor-element="$refs.toggleButton?.$el"
                 :floating-ui-options="{ placement: 'bottom-end' }"
                 detached
+                constrain-to-viewport
+                @close="showPicker = false"
             >
                 <div @click.stop>
                     {% block sw_media_field_action_bar %}

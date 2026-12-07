@@ -298,16 +298,10 @@ The admin menu only supports up to three levels of nesting.`,
             this.menuDropdownObserver = null;
             this.openMenuDropdownTrigger = null;
 
-            const isFreshLogin = this.loginService.notifyOnLoginListener() !== null;
+            this.loginService.notifyOnLoginListener();
 
             this.viewportWidth = this.$device.getViewportWidth();
-
-            if (isFreshLogin || !Shopware.Store.get('session').currentUser) {
-                this.getUser();
-            } else {
-                this.isUserLoading = false;
-            }
-
+            this.getUser();
             this.loadShopName();
 
             Shopware.Utils.EventBus.on('sw-admin-menu/toggle-offcanvas', this.onToggleCanvas);

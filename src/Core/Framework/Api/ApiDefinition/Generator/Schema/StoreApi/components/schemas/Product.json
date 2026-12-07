@@ -36,16 +36,8 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "parentVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "manufacturerId": {
                         "description": "Unique identity of the manufacturer.",
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
-                    "productManufacturerVersionId": {
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
@@ -64,10 +56,6 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "productMediaVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "deliveryTimeId": {
                         "description": "Unique identity of delivery time.",
                         "type": "string",
@@ -78,16 +66,8 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
-                    "canonicalProductVersionId": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
                     "cmsPageId": {
                         "description": "Unique identity of CMS page.",
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{32}$"
-                    },
-                    "cmsPageVersionId": {
                         "type": "string",
                         "pattern": "^[0-9a-f]{32}$"
                     },
@@ -608,21 +588,6 @@
                     "apiAlias": {
                         "type": "string",
                         "const": "product"
-                    },
-                    "variantListingConfig": {
-                        "oneOf": [
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "displayParent": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     }
                 },
                 "type": "object"

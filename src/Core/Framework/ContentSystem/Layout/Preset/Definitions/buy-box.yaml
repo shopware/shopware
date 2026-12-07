@@ -10,7 +10,6 @@ layout:
     properties:
       gap: 10
       align: start
-      justify: start
       justifyContent: start
     slots:
       content:

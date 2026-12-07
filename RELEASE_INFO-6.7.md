@@ -278,7 +278,6 @@ The generated documents are unchanged.
 
 The public methods of `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` that return `zircote/swagger-php` annotation objects (`enrich()`, `getPathActions()`, `getTag()`, `getSchemaByDefinition()`, `getExtensionSchemaByDefinition()`) are deprecated.
 They are removed with 6.8 together with the `zircote/swagger-php` dependency, and the three classes become internal.
-`DeactivateValidationAnalysis` is deprecated as well and removed with 6.8 without replacement.
 Extensions should contribute API schema through the bundle schema JSON files instead of calling the builders;
 extensions relying on `zircote/swagger-php` being installed through Shopware must require it themselves.
 

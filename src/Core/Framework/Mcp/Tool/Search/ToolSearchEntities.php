@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Log\Package;
  *
  * The entities a tool search recognises in a query, and the tools that take any entity as a parameter.
  * "count products" names the entity `product`, which no tool name or description of a generic entity tool
- * contains, so these tools match the entity through their entity parameter instead.
+ * contains, so these tools match the entity through their entity parameter instead, without ranking higher for it.
  */
 #[Package('framework')]
 final readonly class ToolSearchEntities

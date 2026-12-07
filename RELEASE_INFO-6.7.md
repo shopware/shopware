@@ -323,7 +323,7 @@ Like every MCP tool, it is only callable after it was added to the MCP allowlist
 
 `shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
 The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
-"count products" now finds `shopware-entity-aggregate` first.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
 
 The search also matches whole words only, so "count" no longer matches "account".
 The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".

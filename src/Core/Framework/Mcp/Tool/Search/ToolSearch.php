@@ -15,15 +15,15 @@ use Shopware\Core\Framework\Log\Package;
  * A word scores once, where it matches best:
  *
  * 1. A word of the tool name.
- * 2. An entity the query names, for a tool that takes the entity as a parameter: "products" for
- *    `shopware-entity-aggregate`, see {@see ToolSearchEntities}.
- * 3. A word of the title or of the first sentence of the description. Tool descriptions lead with the requests
+ * 2. A word of the title or of the first sentence of the description. Tool descriptions lead with the requests
  *    they serve, while later sentences point to other tools ("for counts, use ... instead"), which must not count
  *    as much.
- * 4. A word of a parameter name.
- * 5. A word of the rest of the description.
+ * 3. A word of a parameter name.
+ * 4. A word of the rest of the description.
  *
- * An entity of several words, such as "shipping methods", scores once. Filler words such as "the", "a" or "of" are
+ * An entity the query names, such as "products" or "shipping methods", matches a tool that takes any entity as a
+ * parameter, see {@see ToolSearchEntities}. It does not add to the score of such a tool: the other words of the
+ * query, such as "count" or "delete", decide which of these tools fits. Filler words such as "the", "a" or "of" are
  * ignored, and "how many" and "number of" read as "count". On an equal score, read-only tools come first.
  */
 #[Package('framework')]
@@ -34,7 +34,6 @@ class ToolSearch
 
     private const NAME_WORD = 3.0;
     private const NAME_WORD_PARTIAL = 1.5;
-    private const ENTITY = 3.0;
     private const LEAD_WORD = 2.0;
     private const PARAMETER_WORD = 1.0;
     private const DESCRIPTION_WORD = 0.75;
@@ -115,20 +114,23 @@ class ToolSearch
         $score = 0.0;
         $matches = [];
         $matchedWords = 0;
+        $scoredWords = 0;
         $matchedNameWords = [];
         $entity = null;
 
         foreach ($words as $position => $word) {
-            [$wordScore, $match] = $this->scoreNameWord($word, $nameWords, $matchedNameWords);
-
             $wordEntity = $queryEntities[$position] ?? null;
-            if ($wordEntity !== null && $wordEntity === $entity) {
-                // The next word of an entity the previous word already scored, such as "methods" of "shipping methods"
-                $match ??= 'entity';
-            } elseif ($wordEntity !== null && $wordScore < self::ENTITY && $entities?->allows($tool->name, $wordEntity)) {
-                [$wordScore, $match] = [self::ENTITY, 'entity'];
-                $entity = $wordEntity;
+            if ($wordEntity !== null && $entities?->allows($tool->name, $wordEntity)) {
+                // The tool runs on any entity, so the entity matches but does not rank it: the other words decide
+                // which of the generic entity tools fits.
+                $entity ??= $wordEntity;
+                $matches[] = 'entity';
+                ++$matchedWords;
+
+                continue;
             }
+
+            [$wordScore, $match] = $this->scoreNameWord($word, $nameWords, $matchedNameWords);
 
             foreach ([
                 [$leadWords, self::LEAD_WORD, 'description:token'],
@@ -147,9 +149,11 @@ class ToolSearch
             $score += $wordScore;
             $matches[] = $match;
             ++$matchedWords;
+            ++$scoredWords;
         }
 
-        if (\count($words) > 1 && $matchedWords === \count($words)) {
+        // An entity alone, such as "shipping methods", says nothing about which tool to run on it.
+        if (\count($words) > 1 && $scoredWords > 0 && $matchedWords === \count($words)) {
             $score += self::ALL_WORDS;
         }
 

@@ -49,11 +49,11 @@ class TwigVariableParser
      *
      * @return array<mixed>
      */
-    private function getVariables(iterable $nodes, array $aliases = []): array
+    private function getVariables(iterable $nodes, array $aliases = [], ?Node $skip = null): array
     {
         $variables = [];
         foreach ($nodes as $node) {
-            if ($node instanceof AssignContextVariable || $node instanceof ArrowFunctionExpression) {
+            if ($node === $skip || $node instanceof AssignContextVariable || $node instanceof ArrowFunctionExpression) {
                 continue;
             }
 
@@ -87,14 +87,16 @@ class TwigVariableParser
             }
 
             if ($node instanceof GetAttrExpression) {
-                $target = [$node->getNode('node')];
-                $reads = $this->getVariables($target, $aliases);
+                $target = $node->getNode('node');
+                $reads = $this->getVariables([$target], $aliases);
+                // The attribute and its arguments. The accessed expression is already resolved.
+                $attribute = $this->getVariables($node, $aliases, $target);
 
                 if (\count($reads) !== 1) {
                     // The accessed expression can have several values, for example a ternary or a fallback.
                     // Each value gets the attribute on its own, the values must not be glued into one path.
-                    $attribute = array_diff_key($this->getVariables($node, $aliases), $reads);
-                    $values = $this->getAliasPaths($target, $aliases);
+                    $attribute = array_diff_key($attribute, $reads);
+                    $values = $target instanceof ConditionalTernary ? $this->getAliasPaths([$target], $aliases) : $reads;
 
                     foreach ($values as $value) {
                         // A value without a path, for example a variable that holds null, has nothing to append to.
@@ -110,7 +112,7 @@ class TwigVariableParser
                     continue;
                 }
 
-                $path = implode('.', $this->getVariables($node, $aliases));
+                $path = implode('.', $reads + $attribute);
                 if ($path !== '') {
                     $variables[$path] = $path;
                 }
